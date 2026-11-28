@@ -189,6 +189,45 @@ ESCANEO_ACTIVO = str(secretos().get("escaneo_activo", False)).strip().lower() in
 AVISO_ISSPSE = ("🧾 **ISSPSE (indicación de Germán, ROC):** en **mostrador** imprimí la **validación**; en **caja/perfumería**, "
                 "una **copia de la factura**. Adjuntala con las **recetas diarias** para auditoría.")
 
+# Reglas de venta de productos puntuales (se muestran arriba de la búsqueda, haya o no stock cargado).
+# Se activan si lo buscado, o el laboratorio de lo encontrado en ofertas/vademécum, tiene alguna de las palabras.
+# Para sumar otra: agregar una línea con las palabras (sin tildes, en minúscula) y el texto.
+REGLAS_PRODUCTO = [
+    # Pedido de Edu, 28/11/2026: no se pueden traer de otras sucursales para completar la receta o la venta.
+    (("lotoquis", "lotoquiz", "rubifen", "concerta", "ritalin", "luminal", "consiv", "dolofrix", "codelasa"),
+     "🚫 **No se trae de otra sucursal** (Lotoquis, Rubifen, Concerta, Ritalina, Luminal, Consiv, Dolofrix, Codelasa): "
+     "si **no hay stock** para completar la receta o la venta, enviá al paciente/cliente a la "
+     "**sucursal más cercana con stock**."),
+    (("lotoquis", "lotoquiz"),
+     "💊 **Lotoquis (anticonvulsivo):** además, **no se puede pedir por droguería**."),
+    # Pedido de Edu, 28/11/2026.
+    (("dominguez",),
+     "🏷️ **Laboratorio Domínguez:** a **todos** sus productos se les aplica **descuento**."),
+]
+
+
+def reglas_del_producto(pregunta: str, laboratorios: list[str] = ()) -> list[str]:
+    """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado."""
+    p = consultas.normalizar(" ".join([pregunta, *laboratorios]))
+    return [texto for palabras, texto in REGLAS_PRODUCTO if any(w in p for w in palabras)]
+
+
+# Botón "Psicotrópicos y estupefacientes" (pedido de Edu, 28/11/2026). Drogas y laboratorios: del sistema
+# de la farmacia (capturas de Edu) o, donde dice "a confirmar", sin dato cargado todavía.
+CONTROLADOS_ETIQUETA = "💊 Psicotrópicos y estupefacientes (ANMAT)"
+CONTROLADOS = [
+    ("Lotoquis", "Difenilhidantoinato de calcio (Simple) · con fenobarbital (Lotoquis y Lotoquis 5)", "Beta"),
+    ("Rubifen", "Metilfenidato", "a confirmar"),
+    ("Concerta", "Metilfenidato", "a confirmar"),
+    ("Ritalina", "Metilfenidato", "a confirmar"),
+    ("Consiv", "Metilfenidato", "Raffo"),
+    ("Luminal", "Fenobarbital", "a confirmar"),
+    ("Dolofrix", "Codeína + paracetamol (Forte, 30 mg) · tramadol (Tram) · tramadol + paracetamol (Plus) · "
+                 "diclofenac + codeína (Plus 50)", "Richmond"),
+    ("Codelasa", "a confirmar", "a confirmar"),
+]
+
+
 # Contraseña para entrar a la app (pedido de Edu, 24/11/2026). Se activa poniendo en Secrets
 #   clave_app = "la-clave"
 # Sin esa línea la app abre como siempre. Se pide una vez por sesión del navegador.
@@ -1330,7 +1369,9 @@ if consultas.ARCHIVO.exists():
 
         st.markdown(
             "<style>.st-key-categorias [data-testid='stButtonGroup'] button p { font-size: .95rem !important; }"
-            ".st-key-categorias [data-testid='stButtonGroup'] button { min-height: 2.2rem; padding: .3rem .5rem !important; }</style>",
+            ".st-key-categorias [data-testid='stButtonGroup'] button { min-height: 2.2rem; padding: .3rem .5rem !important; }"
+            # El de psicotrópicos (último) ocupa todo el ancho, así se lee el nombre entero.
+            ".st-key-categorias [data-testid='stButtonGroup'] [role='radiogroup'] > :last-child { grid-column: 1 / -1; }</style>",
             unsafe_allow_html=True,
         )
         # Botones de categoría (pedido de Edu: solo estos). El resto se encuentra escribiendo en el buscador.
@@ -1339,6 +1380,7 @@ if consultas.ARCHIVO.exists():
             etiquetas.append(OFERTAS_ETIQUETA)
         if items_cajones:
             etiquetas.append(CAJONES_ETIQUETA)
+        etiquetas.append(CONTROLADOS_ETIQUETA)
         with st.container(key="categorias"):
             categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed")
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
@@ -1437,6 +1479,10 @@ if consultas.ARCHIVO.exists():
                 st.link_button("Vale Salud (vademécum)", "https://valesalud.ar/vademecum.html", use_container_width=True)
             pregunta = medicamento  # además, lo que haya del producto (ofertas, cajón, catálogo)
         if pregunta.strip():
+            labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
+            labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
+            for regla in reglas_del_producto(pregunta, labs):
+                st.error(regla)
             r = consultas.buscar(base, pregunta, hoy)
             if r["salud"]:
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
@@ -1490,6 +1536,14 @@ if consultas.ARCHIVO.exists():
                                     + quote(f"site:farmacialaesquina.com.ar {pregunta.strip()}") + ")")
         elif categoria == AYUDA_ETIQUETA:
             st.markdown(ayuda.AYUDA)
+        elif categoria == CONTROLADOS_ETIQUETA:
+            st.markdown("**Medicamentos con control especial del Estado (ANMAT)**")
+            st.error("🚫 **No se traen de otra sucursal** para completar la receta o la venta. Si no hay stock, "
+                     "enviá al paciente/cliente a la **sucursal más cercana con stock**.")
+            st.warning("💊 **Lotoquis:** además, **no se puede pedir por droguería**.")
+            for m, d, lab in CONTROLADOS:  # una línea por medicamento (se lee mejor en el celular que una tabla)
+                st.markdown(f"**{m}** · Lab. {lab}  \n<small>{d}</small>", unsafe_allow_html=True)
+            st.caption("Ante cualquier duda con la receta, consultá con la farmacéutica.")
         elif categoria == CATALOGO_ETIQUETA:
             st.markdown(f"**{len(productos)} productos** en el catálogo. Buscá por nombre, marca o categoría arriba.")
             st.markdown("\n".join(f"- {c}: {n}" for c, n in catalogo.categorias(productos).most_common()))

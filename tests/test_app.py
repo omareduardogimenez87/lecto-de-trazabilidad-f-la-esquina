@@ -318,6 +318,45 @@ def test_medicamento_con_resumen_de_todo_lo_cargado():
     assert "Ofertas" in resumen and "Vale Salud" in resumen and "PAMI" in resumen
 
 
+def test_regla_de_lotoquis_sin_stock_a_otra_sucursal():
+    for busqueda in ("Lotoquis", "lotoquis cobertura"):
+        at = AppTest.from_file(APP, default_timeout=60).run()
+        at.text_input(key="consulta_txt").input(busqueda)
+        at.button(key="btn_buscar").click().run()
+        avisos = " ".join(e.value for e in at.error)
+        assert "droguería" in avisos and "sucursal más cercana" in avisos and "No se trae de otra sucursal" in avisos
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("tafirol")
+    at.button(key="btn_buscar").click().run()
+    assert not any("sucursal" in e.value for e in at.error)
+
+
+def test_medicamentos_que_no_se_traen_de_otra_sucursal():
+    for busqueda in ("rubifen", "Concerta", "ritalina", "luminal", "consiv", "dolofrix", "codelasa"):
+        at = AppTest.from_file(APP, default_timeout=60).run()
+        at.text_input(key="consulta_txt").input(busqueda)
+        at.button(key="btn_buscar").click().run()
+        avisos = [e.value for e in at.error]
+        assert any("No se trae de otra sucursal" in a for a in avisos), busqueda
+        assert not any("droguería" in a for a in avisos), busqueda  # eso es solo de Lotoquis
+
+
+def test_regla_de_laboratorio_dominguez():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("dominguez")
+    at.button(key="btn_buscar").click().run()
+    assert any("Domínguez" in e.value and "descuento" in e.value for e in at.error)
+
+
+def test_boton_psicotropicos_y_estupefacientes():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.pills(key="consulta_cat").set_value("💊 Psicotrópicos y estupefacientes (ANMAT)").run()
+    assert any("No se traen de otra sucursal" in e.value for e in at.error)
+    assert any("droguería" in w.value for w in at.warning)
+    texto = " ".join(m.value for m in at.markdown)
+    assert all(f"**{m}**" in texto for m in ("Lotoquis", "Consiv", "Dolofrix", "Codelasa"))
+
+
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
