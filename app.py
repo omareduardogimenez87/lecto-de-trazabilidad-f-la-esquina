@@ -189,6 +189,26 @@ ESCANEO_ACTIVO = str(secretos().get("escaneo_activo", False)).strip().lower() in
 AVISO_ISSPSE = ("🧾 **ISSPSE (indicación de Germán, ROC):** en **mostrador** imprimí la **validación**; en **caja/perfumería**, "
                 "una **copia de la factura**. Adjuntala con las **recetas diarias** para auditoría.")
 
+# Reglas de venta de productos puntuales (se muestran arriba de la búsqueda, haya o no stock cargado).
+# Se activan si lo buscado, o el laboratorio de lo encontrado en ofertas/vademécum, tiene alguna de las palabras.
+# Para sumar otra: agregar una línea con las palabras (sin tildes, en minúscula) y el texto.
+REGLAS_PRODUCTO = [
+    # Pedido de Edu, 28/11/2026.
+    (("lotoquis", "lotoquiz"),
+     "💊 **Lotoquis (anticonvulsivo):** si **no hay stock para la venta**, **no se puede pedir por droguería**. "
+     "Enviá al paciente/cliente a la **sucursal más cercana con stock**."),
+    # Pedido de Edu, 28/11/2026.
+    (("dominguez",),
+     "🏷️ **Laboratorio Domínguez:** a **todos** sus productos se les aplica **descuento**."),
+]
+
+
+def reglas_del_producto(pregunta: str, laboratorios: list[str] = ()) -> list[str]:
+    """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado."""
+    p = consultas.normalizar(" ".join([pregunta, *laboratorios]))
+    return [texto for palabras, texto in REGLAS_PRODUCTO if any(w in p for w in palabras)]
+
+
 # Contraseña para entrar a la app (pedido de Edu, 24/11/2026). Se activa poniendo en Secrets
 #   clave_app = "la-clave"
 # Sin esa línea la app abre como siempre. Se pide una vez por sesión del navegador.
@@ -1437,6 +1457,10 @@ if consultas.ARCHIVO.exists():
                 st.link_button("Vale Salud (vademécum)", "https://valesalud.ar/vademecum.html", use_container_width=True)
             pregunta = medicamento  # además, lo que haya del producto (ofertas, cajón, catálogo)
         if pregunta.strip():
+            labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
+            labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
+            for regla in reglas_del_producto(pregunta, labs):
+                st.error(regla)
             r = consultas.buscar(base, pregunta, hoy)
             if r["salud"]:
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")

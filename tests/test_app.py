@@ -318,6 +318,26 @@ def test_medicamento_con_resumen_de_todo_lo_cargado():
     assert "Ofertas" in resumen and "Vale Salud" in resumen and "PAMI" in resumen
 
 
+def test_regla_de_lotoquis_sin_stock_a_otra_sucursal():
+    for busqueda in ("Lotoquis", "lotoquis cobertura"):
+        at = AppTest.from_file(APP, default_timeout=60).run()
+        at.text_input(key="consulta_txt").input(busqueda)
+        at.button(key="btn_buscar").click().run()
+        aviso = next(e.value for e in at.error if "Lotoquis" in e.value)
+        assert "droguería" in aviso and "sucursal más cercana" in aviso
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("tafirol")
+    at.button(key="btn_buscar").click().run()
+    assert not any("Lotoquis" in e.value for e in at.error)
+
+
+def test_regla_de_laboratorio_dominguez():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("dominguez")
+    at.button(key="btn_buscar").click().run()
+    assert any("Domínguez" in e.value and "descuento" in e.value for e in at.error)
+
+
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"

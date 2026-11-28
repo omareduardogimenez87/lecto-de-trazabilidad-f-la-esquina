@@ -148,6 +148,11 @@ Este repositorio es **privado**. No se suben fotos ni registros (lo impide el `.
 ### Lista de precios de la quincena (Word de comercial)
 El asistente también busca en [`consultas/Precios_Quincena.docx`](consultas/Precios_Quincena.docx): el Word con las tablas por rubro (producto, código, precio regular, oferta y fechas). Aparece junto con las Ofertas OTC. Cuando llegue la lista nueva, se sube el Word con **el mismo nombre** `Precios_Quincena.docx` a la carpeta `consultas` (Add file → Upload files), igual que el Excel de ofertas.
 
+### Avisos de venta por producto o laboratorio
+Al buscar, la app muestra arriba un aviso en rojo para casos puntuales (lista `REGLAS_PRODUCTO` en `app.py`):
+- **Lotoquis** (anticonvulsivo): sin stock no se pide por droguería; se envía al cliente a la sucursal más cercana con stock.
+- **Laboratorio Domínguez**: todos sus productos llevan descuento (se activa al escribir "dominguez" o si lo encontrado en ofertas/vademécum es de ese laboratorio).
+
 ### Cobertura de medicamentos (Vale Salud y PAMI)
 En el buscador: **medicamento + "cobertura"** (ej.: "clinal cobertura"). Con "vale" o "vale salud" muestra solo Vale Salud; con "pami" solo PAMI (Alfabeta); sin nombrarla, las dos.
 La app arma una tabla **obra social → %** con cada vademécum cargado en `consultas/` con el nombre `Vademecum_<Obra_social>.csv` (o `.xlsx`), por ejemplo `Vademecum_Vale_Salud.csv` (el que se baja con el ícono ⬇ de valesalud.ar). Para sumar otra obra social, se sube su archivo con ese formato de nombre; para actualizar, el archivo nuevo con el mismo nombre. PAMI se consulta por link a Alfabeta hasta tener un archivo.
