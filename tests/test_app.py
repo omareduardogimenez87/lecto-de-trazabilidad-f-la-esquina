@@ -323,12 +323,22 @@ def test_regla_de_lotoquis_sin_stock_a_otra_sucursal():
         at = AppTest.from_file(APP, default_timeout=60).run()
         at.text_input(key="consulta_txt").input(busqueda)
         at.button(key="btn_buscar").click().run()
-        aviso = next(e.value for e in at.error if "Lotoquis" in e.value)
-        assert "droguería" in aviso and "sucursal más cercana" in aviso
+        avisos = " ".join(e.value for e in at.error)
+        assert "droguería" in avisos and "sucursal más cercana" in avisos and "No se trae de otra sucursal" in avisos
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.text_input(key="consulta_txt").input("tafirol")
     at.button(key="btn_buscar").click().run()
-    assert not any("Lotoquis" in e.value for e in at.error)
+    assert not any("sucursal" in e.value for e in at.error)
+
+
+def test_medicamentos_que_no_se_traen_de_otra_sucursal():
+    for busqueda in ("rubifen", "Concerta", "ritalina", "luminal", "consiv", "dolofrix", "codelasa"):
+        at = AppTest.from_file(APP, default_timeout=60).run()
+        at.text_input(key="consulta_txt").input(busqueda)
+        at.button(key="btn_buscar").click().run()
+        avisos = [e.value for e in at.error]
+        assert any("No se trae de otra sucursal" in a for a in avisos), busqueda
+        assert not any("droguería" in a for a in avisos), busqueda  # eso es solo de Lotoquis
 
 
 def test_regla_de_laboratorio_dominguez():

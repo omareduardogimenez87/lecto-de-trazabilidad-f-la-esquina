@@ -150,7 +150,8 @@ El asistente también busca en [`consultas/Precios_Quincena.docx`](consultas/Pre
 
 ### Avisos de venta por producto o laboratorio
 Al buscar, la app muestra arriba un aviso en rojo para casos puntuales (lista `REGLAS_PRODUCTO` en `app.py`):
-- **Lotoquis** (anticonvulsivo): sin stock no se pide por droguería; se envía al cliente a la sucursal más cercana con stock.
+- **No se traen de otra sucursal** para completar receta o venta: Lotoquis, Rubifen, Concerta, Ritalina, Luminal, Consiv, Dolofrix y Codelasa. Sin stock, se envía al cliente a la sucursal más cercana con stock.
+- **Lotoquis** (anticonvulsivo): además, no se pide por droguería.
 - **Laboratorio Domínguez**: todos sus productos llevan descuento (se activa al escribir "dominguez" o si lo encontrado en ofertas/vademécum es de ese laboratorio).
 
 ### Cobertura de medicamentos (Vale Salud y PAMI)

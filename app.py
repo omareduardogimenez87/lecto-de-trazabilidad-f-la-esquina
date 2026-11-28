@@ -193,10 +193,13 @@ AVISO_ISSPSE = ("🧾 **ISSPSE (indicación de Germán, ROC):** en **mostrador**
 # Se activan si lo buscado, o el laboratorio de lo encontrado en ofertas/vademécum, tiene alguna de las palabras.
 # Para sumar otra: agregar una línea con las palabras (sin tildes, en minúscula) y el texto.
 REGLAS_PRODUCTO = [
-    # Pedido de Edu, 28/11/2026.
+    # Pedido de Edu, 28/11/2026: no se pueden traer de otras sucursales para completar la receta o la venta.
+    (("lotoquis", "lotoquiz", "rubifen", "concerta", "ritalin", "luminal", "consiv", "dolofrix", "codelasa"),
+     "🚫 **No se trae de otra sucursal** (Lotoquis, Rubifen, Concerta, Ritalina, Luminal, Consiv, Dolofrix, Codelasa): "
+     "si **no hay stock** para completar la receta o la venta, enviá al paciente/cliente a la "
+     "**sucursal más cercana con stock**."),
     (("lotoquis", "lotoquiz"),
-     "💊 **Lotoquis (anticonvulsivo):** si **no hay stock para la venta**, **no se puede pedir por droguería**. "
-     "Enviá al paciente/cliente a la **sucursal más cercana con stock**."),
+     "💊 **Lotoquis (anticonvulsivo):** además, **no se puede pedir por droguería**."),
     # Pedido de Edu, 28/11/2026.
     (("dominguez",),
      "🏷️ **Laboratorio Domínguez:** a **todos** sus productos se les aplica **descuento**."),
