@@ -348,6 +348,15 @@ def test_regla_de_laboratorio_dominguez():
     assert any("Domínguez" in e.value and "descuento" in e.value for e in at.error)
 
 
+def test_boton_psicotropicos_y_estupefacientes():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.pills(key="consulta_cat").set_value("💊 Psicotrópicos y estupefacientes (ANMAT)").run()
+    assert any("No se traen de otra sucursal" in e.value for e in at.error)
+    assert any("droguería" in w.value for w in at.warning)
+    texto = " ".join(m.value for m in at.markdown)
+    assert all(f"**{m}**" in texto for m in ("Lotoquis", "Consiv", "Dolofrix", "Codelasa"))
+
+
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
