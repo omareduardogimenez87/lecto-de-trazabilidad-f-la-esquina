@@ -63,7 +63,7 @@ def _normal(texto: str) -> str:
 
 
 # Palabras que no sirven para distinguir un producto de otro.
-COMUNES = {"de", "del", "la", "el", "los", "las", "x", "y", "con", "sin", "para", "en", "por",
+COMUNES = {"de", "del", "la", "el", "los", "las", "x", "y", "con", "para", "en", "por",
            "ml", "g", "gr", "grs", "mg", "cc", "l", "kg", "un", "u", "unid", "unidades"}
 
 
@@ -151,7 +151,8 @@ def _elegido_de_la_esquina(datos, ean: str = "", nombre: str = "", marca: str = 
             eans = {str(v.get("ean") or "").lstrip("0") for v in prod.get("variants") or [] if isinstance(v, dict)}
             if ean.lstrip("0") in eans:
                 return prod
-        return None
+        if not nombre:
+            return None
     puntaje, prod = max(((parecido(nombre, p.get("name") or "", marca), p) for p in productos),
                         default=(0, None), key=lambda x: x[0])
     return prod if puntaje >= MINIMO else None
@@ -227,7 +228,7 @@ def _en_la_esquina(ean: str = "", nombre: str = "", marca: str = "", busqueda: s
     """(foto, ficha con link y precio web) en la página de La Esquina; (None, None) si no está."""
     try:
         datos = _pedir(f"{TIENDA}/api/catalog/shop",
-                       {"filters": ["shop"], "page": 1, "limit": 24, "search": ean or busqueda or nombre})
+                       {"filters": ["shop"], "page": 1, "limit": 24, "search": busqueda or ean or nombre})
     except Exception:
         return None, None  # la tienda no contesta: se prueban las otras
     prod = _elegido_de_la_esquina(datos, ean, nombre, marca)
@@ -247,9 +248,8 @@ def _en_vtex(base: str, ean: str = "", nombre: str = "", marca: str = "", busque
         try:
             datos = _pedir(url)
         except Exception:
-            continue
-        if _productos_vtex(datos):
-            return url_de_la_respuesta(datos, "" if ean else nombre, marca)
+            continue  # solo si falla se prueba la otra búsqueda (si contesta vacío, no está)
+        return url_de_la_respuesta(datos, "" if ean else nombre, marca)
     return None
 
 
@@ -267,6 +267,16 @@ def busqueda_corta(nombre: str, marca: str = "") -> str:
     marca_n = _palabras(marca) or _palabras(nombre)[:1]
     resto = [w for w in _palabras(nombre) if w not in marca_n and not w.isdigit() and len(w) > 2]
     return " ".join(marca_n + resto[:2])
+
+
+def busquedas(nombre: str, marca: str = "") -> list[str]:
+    """De más precisa a más amplia: nombre completo, búsqueda corta y solo la marca.
+
+    Con solo la marca ("bengue") la tienda devuelve todos los de esa marca y se elige el
+    que más se parece (o el del mismo código de barras).
+    """
+    solo_marca = " ".join(_palabras(marca) or _palabras(nombre)[:1])
+    return list(dict.fromkeys(x for x in (nombre, busqueda_corta(nombre, marca), solo_marca) if x))
 
 
 _memoria: dict[tuple[str, str, str], str | None] = {}
@@ -291,11 +301,12 @@ def foto_de_la_tienda(ean: str = "", nombre: str = "", marca: str = "") -> str |
         foto, link = _en_la_esquina(ean=ean)
         foto = foto or _en_las_otras(ean=ean)
     if nombre and not (foto and link):  # por nombre: el nombre completo y, si no, una búsqueda corta
-        for busqueda in dict.fromkeys((nombre, busqueda_corta(nombre, marca))):
-            if not link:
-                f, link = _en_la_esquina(nombre=nombre, marca=marca, busqueda=busqueda)
+        for i, busqueda in enumerate(busquedas(nombre, marca)):
+            if not link:  # con el código de barras también: si aparece ese mismo producto, es ese
+                f, link = _en_la_esquina(ean=ean, nombre=nombre, marca=marca, busqueda=busqueda)
                 foto = foto or f
-            foto = foto or _en_las_otras(nombre=nombre, marca=marca, busqueda=busqueda)
+            if i < 2:  # en las otras farmacias, solo marca sola sería demasiado amplio y lento
+                foto = foto or _en_las_otras(nombre=nombre, marca=marca, busqueda=busqueda)
             if foto and link:
                 break
     _links[clave] = link
@@ -313,5 +324,43 @@ def precargar(pedidos: list[tuple]) -> None:
     pedidos = [tuple((x or "").strip() for x in (tuple(p) + ("", "", ""))[:3]) for p in pedidos]
     faltan = [p for p in dict.fromkeys(pedidos) if p not in _memoria and (p[0] or p[1])]
     if faltan:
-        with ThreadPoolExecutor(max_workers=6) as ex:
+        with ThreadPoolExecutor(max_workers=10) as ex:
             list(ex.map(lambda p: foto_de_la_tienda(*p), faltan))
+
+
+def link_de_busqueda(texto: str) -> str:
+    """El buscador de la página de La Esquina con lo escrito (ej. .../shop?search=Bengue)."""
+    return f"{TIENDA}/shop?search=" + urllib.parse.quote(texto.strip())
+
+
+_busquedas_web: dict[str, list[dict]] = {}
+
+
+def productos_de_la_esquina(texto: str, limite: int = 10) -> list[dict]:
+    """Lo que muestra la página de La Esquina al buscar ese texto (igual que su buscador).
+
+    Cada uno: nombre, marca, foto, link, precio, antes, sku, ean, descripcion, accion.
+    Lista vacía si no hay nada o la página no contesta.
+    """
+    clave = _normal(texto)
+    if not clave:
+        return []
+    if clave in _busquedas_web:
+        return _busquedas_web[clave]
+    try:
+        datos = _pedir(f"{TIENDA}/api/catalog/shop",
+                       {"filters": ["shop"], "page": 1, "limit": limite, "search": texto.strip()})
+    except Exception:
+        return []  # no se guarda: la próxima vez se vuelve a probar
+    productos = (((datos or {}).get("data") or {}).get("shop") or {}).get("products") if isinstance(datos, dict) else None
+    salida = []
+    for prod in productos or []:
+        if not isinstance(prod, dict):
+            continue
+        ficha = link_drubbit(prod)
+        if not ficha:
+            continue
+        marca = (prod.get("brand") or {}).get("name", "") if isinstance(prod.get("brand"), dict) else ""
+        salida.append({"nombre": prod.get("name") or "", "marca": marca, "foto": _foto_drubbit(prod), **ficha})
+    _busquedas_web[clave] = salida
+    return salida
