@@ -53,7 +53,7 @@ def test_prueba_la_esquina_y_despues_farmacity(monkeypatch):
     monkeypatch.setattr(miniaturas, "_pedir", falso)
     miniaturas._memoria.clear()
     assert miniaturas.foto_de_la_tienda("7795328053595", "OXAGESIC") == "https://fc/ox.jpg"
-    assert "farmacity" in pedidos[-1] and "Ean" in pedidos[-1]
+    assert any("farmacity" in u and "Ean" in u for u in pedidos)
     n = len(pedidos)
     miniaturas.precargar([("7795328053595", "OXAGESIC")])  # ya está en memoria: no vuelve a pedir
     assert len(pedidos) == n
@@ -67,5 +67,79 @@ def test_foto_de_la_esquina_por_codigo_y_por_nombre():
          "images": [{"thumb": {"fullUrl": "https://le/a.jpg"}}]}]}}}
     assert miniaturas.foto_de_la_esquina(datos, ean="7790000000222") == "https://le/a.jpg"
     assert miniaturas.foto_de_la_esquina(datos, ean="999") is None
-    assert miniaturas.foto_de_la_esquina(datos, nombre="ADERMICINA x 100 g") == "https://le/a.jpg"
+    assert miniaturas.foto_de_la_esquina(datos, nombre="ADERMICINA crema facial") == "https://le/a.jpg"
+    assert miniaturas.foto_de_la_esquina(datos, nombre="ADERMICINA crema x 100 g") is None  # otro tamaño
     assert miniaturas.foto_de_la_esquina({"error": 1}, nombre="x") is None
+
+
+def test_por_nombre_elige_el_mas_parecido_y_no_otro_producto():
+    from lector import miniaturas
+    # Caso real (Dermaglos): el catálogo pone la marca en el medio y la tienda escribe distinto.
+    datos = {"products": [
+        {"productName": "Dermaglós Facial Serum Retinol 25 Ml", "items": [{"images": [{"imageUrl": "https://fc/retinol.jpg"}]}]},
+        {"productName": "Sérum Facial Dermaglós Niacinamida x 30 ml", "items": [{"images": [{"imageUrl": "https://fc/nia.jpg"}]}]}]}
+    assert miniaturas.url_de_la_respuesta(datos, "Dermaglos Facial Serum Facial Niacinamida 30 ml", "Dermaglos") == "https://fc/nia.jpg"
+    assert miniaturas.url_de_la_respuesta({"products": datos["products"][:1]},
+                                          "Dermaglos Facial Serum Facial Niacinamida 30 ml", "Dermaglos") is None
+    assert miniaturas.parecido("Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g",
+                               "Dermaglós Crema Gel Facial Ultra Hidratación Repuesto x 50 g", "Dermaglos") == 1
+    assert miniaturas.busqueda_corta("Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g", "Dermaglos") == "dermaglos crema gel"
+
+
+def test_si_el_nombre_largo_no_encuentra_prueba_la_busqueda_corta(monkeypatch):
+    from lector import miniaturas
+    busquedas = []
+
+    def falso(url, cuerpo=None):
+        if cuerpo:  # La Esquina
+            busquedas.append(cuerpo["search"])
+            if cuerpo["search"] == "dermaglos crema gel":
+                return {"data": {"shop": {"products": [{"name": "Dermaglós Crema Gel Ultra Hidratación Repuesto 50 g",
+                                                        "images": [{"square": {"fullUrl": "https://le/cg.jpg"}}]}]}}}
+            return {"data": {"shop": {"products": []}}}
+        return {"products": []}  # Farmacity sin resultados
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    assert miniaturas.foto_de_la_tienda("", "Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g", "Dermaglos") == "https://le/cg.jpg"
+    assert busquedas[-1] == "dermaglos crema gel"
+
+
+def test_link_y_precio_web_de_la_esquina(monkeypatch):
+    from lector import miniaturas
+
+    def falso(url, cuerpo=None):
+        if cuerpo:
+            return {"data": {"shop": {"products": [{
+                "id": 123, "urlName": "serum-retinol-dermaglos", "name": "Serum Retinol Dermaglós Facial Antiage 25 ml",
+                "variants": [{"ean": "7790", "pvPrice": {"price": 25683, "prevPrice": 51365}}],
+                "images": [{"square": {"fullUrl": "https://le/r.jpg"}}]}]}}}
+        return {"products": []}
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    miniaturas.precargar([("", "Dermaglos Facial Serum Retinol 25 ml", "Dermaglos")])
+    web = miniaturas.web_de_la_esquina("", "Dermaglos Facial Serum Retinol 25 ml", "Dermaglos")
+    assert web == {"link": "https://farmacialaesquina.com.ar/p/serum-retinol-dermaglos/123",
+                   "precio": 25683, "antes": 51365, "sku": "", "ean": "7790", "descripcion": "", "accion": ""}
+
+
+def test_si_no_esta_en_la_esquina_ni_farmacity_prueba_otras_farmacias(monkeypatch):
+    from lector import miniaturas
+
+    def falso(url, cuerpo=None):
+        if cuerpo or "farmacity" in url or "farmalife" in url:
+            return {"data": {"shop": {"products": []}}} if cuerpo else []
+        return [{"productName": "Minicam 2 mg x 10 comprimidos", "items": [{"images": [{"imageUrl": "https://fo/m.jpg"}]}]}]
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    assert miniaturas.foto_de_la_tienda("7796285286507", "MINICAM 2 mg comp.x 10") == "https://fo/m.jpg"
+    assert miniaturas.web_de_la_esquina("7796285286507", "MINICAM 2 mg comp.x 10") is None
+
+
+def test_accion_terapeutica_copiada_de_la_ficha_web():
+    from lector import miniaturas
+    prod = {"name": "Minicam 2 mg", "description": "<p><b>Acción terapéutica:</b> Antidiarreico.</p><p>Presentación x 10</p>"}
+    assert miniaturas.accion_de_la_ficha(prod) == "Antidiarreico"
+    assert miniaturas.accion_de_la_ficha({"name": "Crema", "description": "Hidrata la piel"}) == ""

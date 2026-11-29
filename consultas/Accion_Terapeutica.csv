@@ -1,2 +1,93 @@
-sku;droga;accion;indicacion;fuente
-0000044525;;Antinflamatorio y Analgésico;"dolores; musculares, de espalda, menstruales y articulares";farmacialaesquina.com.ar
+sku;droga;accion;indicacion;fuente;etiqueta
+0000044525;;Antinflamatorio y Analgésico;"dolores; musculares, de espalda, menstruales y articulares";farmacialaesquina.com.ar;
+;acetilsalicílico,ác.;Analgésico, antipirético y antiagregante plaquetario;;referencia general por droga, a confirmar con la farmacéutica;
+;bisacodilo;Laxante estimulante;;referencia general por droga, a confirmar con la farmacéutica;
+;carisoprolol+paracetamol;Relajante muscular y analgésico;;referencia general por droga, a confirmar con la farmacéutica;
+;dehidrocólico,ác.+asoc.;Colerético (digestivo);;referencia general por droga, a confirmar con la farmacéutica;
+;dexketoprofeno;Antiinflamatorio no esteroide (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac dietilamina;Antiinflamatorio no esteroide (AINE) de uso tópico;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac potásico;Antiinflamatorio no esteroide (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac potásico+asoc.;Antiinflamatorio no esteroide (AINE) y analgésico (asociación);;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac potásico+betametasona;Antiinflamatorio (AINE) con corticoide;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac potásico+paracetamol;Antiinflamatorio (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac sódico;Antiinflamatorio no esteroide (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac sódico+paracetamol;Antiinflamatorio (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac+pridinol;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac+vit.b,complejo;Antiinflamatorio (AINE) con vitaminas del complejo B (neuritis, dolor);;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac+vit.b12+asoc.;Antiinflamatorio (AINE) con vitamina B12;;referencia general por droga, a confirmar con la farmacéutica;
+;diclofenac+vit.b12+betametasona;Antiinflamatorio (AINE) con vitamina B12 y corticoide;;referencia general por droga, a confirmar con la farmacéutica;
+;dimeticona+asoc.;Antiflatulento;;referencia general por droga, a confirmar con la farmacéutica;
+;dipirona;Analgésico y antipirético;;referencia general por droga, a confirmar con la farmacéutica;
+;econazol,nitrato;Antimicótico de uso tópico;;referencia general por droga, a confirmar con la farmacéutica;
+;esomeprazol;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica;
+;etoricoxib;Antiinflamatorio no esteroide (AINE, inhibidor COX-2);;referencia general por droga, a confirmar con la farmacéutica;
+;flurbiprofeno;Antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica;
+;fosfato disódico+fosfato monosód;Laxante osmótico / evacuante;;referencia general por droga, a confirmar con la farmacéutica;
+;ibuprofeno;Antiinflamatorio no esteroide (AINE), analgésico y antipirético;;referencia general por droga, a confirmar con la farmacéutica;
+;ibuprofeno+clorzoxazona;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica;
+;indometacina;Antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica;
+;ketorolac;Analgésico antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica;
+;lansoprazol;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica;
+;loperamida;Antidiarreico;;referencia general por droga, a confirmar con la farmacéutica;
+;meloxicam;Antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica;
+;meloxicam+pridinol;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica;
+;naproxeno;Antiinflamatorio no esteroide (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica;
+;naproxeno+carisoprodol;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica;
+;omeprazol;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica;
+;orlistat;Inhibidor de la absorción de grasas (tratamiento de la obesidad);;referencia general por droga, a confirmar con la farmacéutica;
+;pantoprazol;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica;
+;pantoprazol magnésico;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica;
+;paracetamol;Analgésico y antipirético;;referencia general por droga, a confirmar con la farmacéutica;
+;paracetamol+clorfeniramina+asoc.;Antigripal (analgésico, antipirético y antihistamínico);;referencia general por droga, a confirmar con la farmacéutica;
+;paracetamol+dipirona;Analgésico y antipirético;;referencia general por droga, a confirmar con la farmacéutica;
+;paracetamol+ibuprofeno;Analgésico, antipirético y antiinflamatorio;;referencia general por droga, a confirmar con la farmacéutica;
+;paracetamol+pseudoefedrina+asoc.;Antigripal (analgésico y descongestivo);;referencia general por droga, a confirmar con la farmacéutica;
+;piroxicam;Antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica;
+;piroxicam+carisoprodol;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica;
+;piroxicam+carisoprodol+asoc.;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica;
+;piroxicam+dexametasona+asoc.;Antiinflamatorio (AINE) con corticoide;;referencia general por droga, a confirmar con la farmacéutica;
+;plántago ovata;Laxante formador de volumen (fibra);;referencia general por droga, a confirmar con la farmacéutica;
+;plántago ovata+cassia angustif.;Laxante (fibra con estimulante vegetal);;referencia general por droga, a confirmar con la farmacéutica;
+;propinox;Antiespasmódico;;referencia general por droga, a confirmar con la farmacéutica;
+;sodio,fosfato;Laxante osmótico / evacuante;;referencia general por droga, a confirmar con la farmacéutica;
+;tióctico,ác.;Antioxidante (neuropatía);;referencia general por droga, a confirmar con la farmacéutica;
+;ulipristal,acetato;Anticonceptivo de emergencia;;referencia general por droga, a confirmar con la farmacéutica;
+;ác.docosahexaenoico (dha);Suplemento de omega 3 (DHA);;referencia general por droga, a confirmar con la farmacéutica;
+;vit.+minerales+asoc.;Suplemento vitamínico y mineral;;referencia general por droga, a confirmar con la farmacéutica;
+;alcohol cetílico+asoc.;Emoliente / crema hidratante para la piel;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;almidón de maíz modificado;Espesante para alimentos y leches (dificultad para tragar o regurgitación);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;aminoácidos+carbohidratos+asoc.;Suplemento nutricional;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;calcio,caseinato;Suplemento de proteínas (módulo proteico);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;ceramidas+asoc.;Dermocosmético: crema reparadora de la barrera de la piel;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fortificador leche humana;Fortificador de leche materna para prematuros;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.aminoácidos libres lactante;Fórmula infantil a base de aminoácidos libres (alergia a la proteína de leche de vaca);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.aminoácidos libres niño;Fórmula a base de aminoácidos libres para niños (alergia a la proteína de leche de vaca);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.antirregurgitación;Leche infantil antirregurgitación (AR);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.enteral hipercalórica niño;Nutrición enteral hipercalórica para niños;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.enteral isocalórica;Nutrición enteral completa (isocalórica);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.enteral isocalórica diabete;Nutrición enteral completa para personas con diabetes;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.enteral isocalórica niño;Nutrición enteral completa para niños;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.etapa 1;Leche infantil de inicio (etapa 1);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.etapa 2;Leche infantil de continuación (etapa 2);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.etapa 3;Leche infantil de crecimiento (etapa 3);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.etapa 4;Leche infantil de crecimiento (etapa 4);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.hidrólisis extensa lactante;Fórmula infantil extensamente hidrolizada (alergia a la proteína de leche de vaca);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.hidrólisis parcial lactante;Fórmula infantil parcialmente hidrolizada (HA);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.hidrólisis parcial+tcm lact;Fórmula infantil parcialmente hidrolizada con triglicéridos de cadena media;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.hipercalórica fibra niño;Fórmula hipercalórica con fibra para niños;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.hipercalórica lactante;Fórmula hipercalórica para lactantes;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.hipercalórica para niño;Fórmula hipercalórica para niños;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.para cólicos y constipación;Leche infantil para cólicos y constipación;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.para intolerancia lactosa;Leche infantil sin lactosa;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;fórm.para prematuros;Fórmula infantil para prematuros;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;maltodextrina;Suplemento energético (módulo de hidratos de carbono);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;palmitamide mea+asoc.;Dermocosmético: crema calmante para piel con picazón o atópica;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;polímeros de dextrosa;Suplemento energético (módulo de hidratos de carbono);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;proteínas+grasas+carbohid.+asoc.;Suplemento nutricional completo;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;proteínas+minerales;Suplemento de proteínas y minerales;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;sodio,cloruro+asoc.;Solución fisiológica / sales;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;suplemento de fibras bifidogénic;Suplemento de fibra prebiótica;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;tióctico,ác.+pancreatina+asoc.;Antioxidante con enzimas digestivas (asociación);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;triglicéridos cad. media;Suplemento energético de grasas (triglicéridos de cadena media);;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;vit.a+alantoína+asoc.;Crema cicatrizante / protectora de la piel;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
+;vit.a+bencetonio,cl.+asoc.;Crema cicatrizante y antiséptica de la piel;;referencia general del tipo de producto, a confirmar con la farmacéutica;Referencia
