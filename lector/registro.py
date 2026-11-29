@@ -424,6 +424,71 @@ def borrar_nota(id_nota: str, archivo=None) -> None:
         lugar.update([COLUMNAS_NOTAS] + df.values.tolist(), "A1", value_input_option="RAW")
 
 
+# ------------------------------------------------------------ búsquedas del asistente ("más buscados de la semana")
+# Se anota qué se buscó (en minúsculas), cuándo, quién y si encontró algo. Los números (DNI, matrícula,
+# códigos) no se anotan. En la PC: registros/busquedas.csv · En la nube: pestaña "Búsquedas" de la planilla.
+
+COLUMNAS_BUSQUEDAS = ["fecha", "usuario", "busqueda", "encontro"]
+PESTANA_BUSQUEDAS = "Búsquedas"
+ARCHIVO_BUSQUEDAS = CARPETA / "busquedas.csv"
+
+
+def _lugar_busquedas(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_BUSQUEDAS
+    libro = _planilla.spreadsheet
+    for hoja in libro.worksheets():
+        if hoja.title == PESTANA_BUSQUEDAS:
+            return hoja
+    return libro.add_worksheet(title=PESTANA_BUSQUEDAS, rows=1000, cols=len(COLUMNAS_BUSQUEDAS)) if crear else None
+
+
+def anotar_busqueda(busqueda: str, usuario: str, encontro: bool) -> bool:
+    """Anota una búsqueda. Devuelve False si no se anota (vacía o con números, que pueden ser un DNI)."""
+    texto = " ".join(busqueda.lower().split())
+    if len(texto) < 2 or any(ch.isdigit() for ch in texto):
+        return False
+    fila = [ahora().strftime(FORMATO_FECHA), usuario or "", texto, "Sí" if encontro else "No"]
+    lugar = _lugar_busquedas(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_BUSQUEDAS)
+            w.writerow(fila)
+    else:
+        if lugar.row_values(1) != COLUMNAS_BUSQUEDAS:
+            lugar.update([COLUMNAS_BUSQUEDAS], "A1", value_input_option="RAW")
+        lugar.append_rows([fila], value_input_option="RAW")
+    return True
+
+
+def leer_busquedas() -> pd.DataFrame:
+    lugar = _lugar_busquedas()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_BUSQUEDAS)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if not valores:
+            return pd.DataFrame(columns=COLUMNAS_BUSQUEDAS)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_BUSQUEDAS, fill_value="")
+
+
+def mas_buscados(df: pd.DataFrame, dias: int = 7, hoy: datetime | None = None, tope: int = 10) -> dict:
+    """Lo más buscado en los últimos `dias` días: {"todas": [(texto, veces)], "sin_resultado": [(texto, veces)], "total": n}."""
+    hoy = hoy or ahora()
+    fechas = pd.to_datetime(df["fecha"], format=FORMATO_FECHA, errors="coerce")
+    reciente = df[fechas >= hoy - pd.Timedelta(days=dias)]
+    cuenta = lambda d: [(t, int(n)) for t, n in d["busqueda"].value_counts().head(tope).items()]
+    return {"todas": cuenta(reciente), "sin_resultado": cuenta(reciente[reciente["encontro"] == "No"]),
+            "total": len(reciente)}
+
+
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 

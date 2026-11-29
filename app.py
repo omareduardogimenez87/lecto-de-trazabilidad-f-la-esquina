@@ -1088,6 +1088,8 @@ ESTILO_BUSCADOR = """
 /* 🎤 entre la 🔎 y la 📷: orden lupa, micrófono, cámara (pedido de Edu). */
 .boton-voz { flex: 0 0 2.2rem; width: 2.2rem; min-width: 2.2rem; height: 3rem; border: 1px solid rgba(49,51,63,.2);
   border-radius: .5rem; background: #fff; font-size: 1.05rem; cursor: pointer; padding: 0; line-height: 1; align-self: center; }
+.st-key-buscador input::-webkit-calendar-picker-indicator { display: none !important; }
+.boton-borrar { border: none; background: transparent; color: #8a8a8a; font-size: 1rem; padding: 0 .6rem; cursor: pointer; line-height: 1; }
 .boton-voz.escuchando { animation: latido 1s infinite; background: #fde8e8; }
 @keyframes latido { 50% { transform: scale(1.15); } }
 </style>
@@ -1124,6 +1126,47 @@ function poner() {
 }
 poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
+</script>
+"""
+# Autocompletar (lista de nombres que propone el navegador mientras se escribe) y la ✖ para borrar la caja.
+SCRIPT_CAJA = """
+<script>
+const doc = window.parent.document;
+const win = window.parent;
+const NOMBRES = __NOMBRES__;
+function lista() {
+  let dl = doc.getElementById('nombres-buscador');
+  if (!dl) {
+    dl = doc.createElement('datalist'); dl.id = 'nombres-buscador';
+    const frag = doc.createDocumentFragment();
+    NOMBRES.forEach(n => { const o = doc.createElement('option'); o.value = n; frag.appendChild(o); });
+    dl.appendChild(frag); doc.body.appendChild(dl);
+  }
+}
+function escribir(caja, texto) {
+  const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
+  setter.call(caja, texto);
+  caja.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function poner() {
+  const caja = doc.querySelector('.st-key-buscador input');
+  if (!caja) return;
+  lista();
+  if (caja.getAttribute('list') !== 'nombres-buscador') { caja.setAttribute('list', 'nombres-buscador'); caja.setAttribute('autocomplete', 'off'); }
+  const raiz = caja.closest('[data-testid="stTextInputRootElement"]');
+  let x = doc.querySelector('.boton-borrar');
+  if (raiz && !raiz.contains(x)) {
+    if (x) x.remove();
+    x = doc.createElement('button');
+    x.type = 'button'; x.className = 'boton-borrar'; x.textContent = '✖'; x.title = 'Borrar lo escrito';
+    x.onclick = () => { const c = doc.querySelector('.st-key-buscador input'); escribir(c, ''); c.focus(); x.style.display = 'none'; };
+    raiz.appendChild(x);
+  }
+  if (x) x.style.display = caja.value ? 'block' : 'none';
+}
+poner();
+new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
+doc.addEventListener('input', poner, true);
 </script>
 """
 TITULO_AYUDANTE = "Asistente La Esquina"  # no usa IA: busca en los archivos de la carpeta consultas
@@ -1172,9 +1215,63 @@ def todos_los_vademecum() -> list:
     return lista
 
 
+@st.cache_data(show_spinner=False)
+def nombres_para_autocompletar(_lista_ofertas, _items_cajones, _productos, _vademecum, clave: str) -> list[str]:
+    """Nombres que propone el buscador mientras se escribe: marcas y drogas del vademécum, ofertas, catálogo y cajones."""
+    nombres = set(vademecum.vocabulario([c for _, c in _vademecum]))
+    nombres.update(o.producto.split()[0] for o in _lista_ofertas if o.producto)
+    nombres.update(p.marca for p in _productos if p.marca)
+    nombres.update(it.nombre for it in _items_cajones if it.nombre)
+    vistos, salida = set(), []
+    for n in sorted(nombres, key=str.lower):
+        n = " ".join(str(n).split())
+        if len(n) >= 3 and n.lower() not in vistos:
+            vistos.add(n.lower())
+            salida.append(n)
+    return salida
+
+
+def anotar_busqueda(texto: str, quien: str, encontro: bool) -> None:
+    """Anota la búsqueda para "Más buscados". En la nube va aparte (en segundo plano) para no demorar la respuesta."""
+    def anotar():
+        try:
+            registro.anotar_busqueda(texto, quien, encontro)
+        except Exception:
+            pass  # si falla, la búsqueda igual funciona
+    if registro.en_la_nube():  # la lista se actualiza sola cada 5 minutos
+        import threading
+        threading.Thread(target=anotar, daemon=True).start()
+    else:
+        anotar()
+        busquedas_guardadas.clear()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def busquedas_guardadas():
+    return registro.leer_busquedas()
+
+
+def mostrar_mas_buscados() -> None:
+    """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró."""
+    try:
+        datos = registro.mas_buscados(busquedas_guardadas())
+    except Exception:
+        return
+    if not datos["total"]:
+        return
+    with st.expander(f"📊 Más buscados de la semana ({datos['total']} búsquedas)"):
+        st.markdown("  \n".join(f"{i}. **{t}** · {n} {'vez' if n == 1 else 'veces'}"
+                                for i, (t, n) in enumerate(datos["todas"], 1)))
+        if datos["sin_resultado"]:
+            st.markdown("**🔍 Buscados que no se encontraron** (conviene cargarlos o revisar cómo se escriben)")
+            st.markdown("  \n".join(f"- {t} · {n} {'vez' if n == 1 else 'veces'}" for t, n in datos["sin_resultado"]))
+        st.caption("Últimos 7 días. No se anotan números (DNI, matrículas ni códigos).")
+
+
 def nueva_busqueda() -> None:
     """Al tocar 🔎 o Enter: guarda lo escrito como la búsqueda a mostrar (aunque después se vacíe la caja)."""
     st.session_state["consulta_activa"] = st.session_state.get("consulta_txt", "")
+    st.session_state["anotar_busqueda"] = True  # para "Más buscados de la semana"
 
 
 def olvidar_busqueda() -> None:
@@ -1195,6 +1292,7 @@ def sugerir(texto: str, sufijo: str = "", lugar: str = "general") -> None:
     for i, o in enumerate(opciones[:6]):
         if columnas[i % len(columnas)].button(o, key=f"sugerencia_{lugar}_{i}_{o}"):
             st.session_state["consulta_sugerida"] = o + sufijo
+            st.session_state["anotar_busqueda"] = True
             st.rerun()
 
 
@@ -1348,6 +1446,9 @@ if consultas.ARCHIVO.exists():
                 )
         lugar_buscado = st.empty()  # "Resultados de: …" debajo de la fila del buscador
         components.html(SCRIPT_VOZ, height=0)
+        components.html(SCRIPT_CAJA.replace("__NOMBRES__", json.dumps(nombres_para_autocompletar(
+            lista_ofertas, items_cajones, productos, todos_los_vademecum(),
+            f"{len(lista_ofertas)}-{len(items_cajones)}-{len(productos)}"), ensure_ascii=False)), height=0)
         if foto_consulta_archivo is not None:
             with st.spinner("Leyendo la foto..."):
                 try:
@@ -1634,6 +1735,10 @@ if consultas.ARCHIVO.exists():
                 # Fuera del período cargado solo se muestran las reglas fijas (2.2).
                 contenido = contenido[contenido.find("### 2.2"):] if "### 2.2" in contenido else ""
             st.markdown(contenido)
+
+        if st.session_state.pop("anotar_busqueda", False) and desde_caja:
+            anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
+        mostrar_mas_buscados()
 
         # La caja de búsqueda (arriba, en su lugar): vacía si encontró algo; con el texto si no encontró, para corregirlo.
         if desde_caja and borrar_caja:

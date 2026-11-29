@@ -411,3 +411,15 @@ def test_caja_se_vacia_si_encuentra_y_queda_si_no():
     assert any("Artículo no encontrado" in i.value for i in at.info)
     at.pills(key="consulta_cat").set_value("🗄️ Cajones").run()  # tocar una categoría no rompe
     assert not at.exception
+
+
+def test_mas_buscados_de_la_semana():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("tafirol")
+    at.button(key="btn_buscar").click().run()
+    at.text_input(key="consulta_txt").input("zzzqqq")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    caja = next(e for e in at.expander if "Más buscados" in e.label)
+    textos = " ".join(m.value for m in caja.markdown)
+    assert "tafirol" in textos and "zzzqqq" in textos
