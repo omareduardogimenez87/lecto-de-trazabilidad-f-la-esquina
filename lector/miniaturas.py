@@ -328,6 +328,28 @@ def precargar(pedidos: list[tuple]) -> None:
             list(ex.map(lambda p: foto_de_la_tienda(*p), faltan))
 
 
+def foto_sin_esperar(ean: str = "", nombre: str = "", marca: str = "") -> tuple[str | None, bool]:
+    """(foto, ya_se_busco) sin trabar la pantalla: si todavía no se buscó, la pide aparte.
+
+    Sirve para la tanda de carteles: la foto aparece en la próxima recarga (el próximo escaneo).
+    """
+    local = foto_local(ean)
+    if local:
+        return str(local), True
+    clave = _clave(ean, nombre, marca)
+    if clave in _memoria:
+        return _memoria[clave], True
+    if clave not in _pedidas:
+        import threading
+
+        _pedidas.add(clave)
+        threading.Thread(target=foto_de_la_tienda, args=clave, daemon=True).start()
+    return None, False
+
+
+_pedidas: set[tuple[str, str, str]] = set()
+
+
 def link_de_busqueda(texto: str) -> str:
     """El buscador de la página de La Esquina con lo escrito (ej. .../shop?search=Bengue)."""
     return f"{TIENDA}/shop?search=" + urllib.parse.quote(texto.strip())
