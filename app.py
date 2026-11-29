@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, ayuda, cajones, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, ayuda, referencias, cajones, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
@@ -987,7 +987,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         texto = (f"**{p.nombre}**{etiqueta_id(p.sku)}  \n{p.marca} · _{p.categoria}_"
                  + (f"  \n💲 Precio de mostrador: **{pesos(precio)}**" if precio else "")
                  + (f"  \n{ETIQUETA_OFERTA}" if sku in con_oferta else ""))
-        texto += "  \n" + referencia(p.nombre, ean_por_sku.get(sku, ""), p.sku, p.marca)
+        texto += "  \n" + referencia(p.nombre, ean_por_sku.get(sku, ""), p.sku, p.marca, categoria=p.categoria)
         # Referencia: la página de La Esquina (a veces tiene promos y precios exclusivos de la web).
         texto += "  \n" + linea_web(ean_por_sku.get(sku, ""), p.nombre, p.marca)
         ean = ean_por_sku.get(sku, "")
@@ -1496,7 +1496,13 @@ def tabla_de_acciones(_mtime: float) -> dict:
     return accion.leer()
 
 
-def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "", web: dict | None = None) -> str:
+@st.cache_data(show_spinner=False)
+def tabla_de_referencias(_mtime: float):
+    return referencias.leer()
+
+
+def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "", web: dict | None = None,
+               categoria: str = "") -> str:
     """Renglón "💡" para cualquier artículo (pedido de Edu, 29/11), siempre de una fuente, en este orden:
 
     1. El archivo de acciones por SKU.  2. El vademécum por código de barras → acción de la droga.
@@ -1514,10 +1520,18 @@ def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "", web: 
         web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
     if web.get("accion"):
         return accion.texto({"accion": web["accion"], "fuente": "página web de La Esquina"})
+    refs = tabla_de_referencias(referencias.ARCHIVO.stat().st_mtime if referencias.ARCHIVO.exists() else 0)
+    dato = referencias.buscar(refs, nombre)  # por marca o tipo de producto (Bengue, Tafirol, shampoo...)
+    if dato:
+        return accion.texto(dato)
     if web.get("descripcion"):
         corta = web["descripcion"] if len(web["descripcion"]) <= 140 else web["descripcion"][:140].rsplit(" ", 1)[0] + "…"
         corta = corta.replace("$", "\\$")  # que Streamlit no lo tome como fórmula
         return accion.texto({"etiqueta": "Referencia", "accion": corta, "fuente": "página web de La Esquina"})
+    dato = referencias.buscar([], "", categoria)  # al menos el tipo de producto según la categoría
+    if dato:
+        return accion.texto(dato) + (" · [🤖 preguntar a Google (modo IA)](https://www.google.com/search?udm=50&q="
+                                     + quote(f"qué es {nombre}") + ")")
     return ("💡 Referencia: sin dato · [🤖 preguntar a Google (modo IA)](https://www.google.com/search?udm=50&q="
             + quote(f"qué es {nombre}") + ")")
 
