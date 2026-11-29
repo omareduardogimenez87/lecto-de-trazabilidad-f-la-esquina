@@ -30,3 +30,42 @@ def test_miniatura_lee_la_respuesta_de_la_tienda():
     datos = [{"items": [{"images": [{"imageUrl": "https://x.vteximg.com.br/a.jpg"}]}]}]
     assert miniaturas.url_de_la_respuesta(datos) == "https://x.vteximg.com.br/a.jpg"
     assert miniaturas.url_de_la_respuesta({"error": 1}) is None
+
+
+def test_por_nombre_solo_acepta_la_misma_marca():
+    from lector import miniaturas
+    datos = [{"productName": "Hipoglós Crema", "items": [{"images": [{"imageUrl": "https://x/otro.jpg"}]}]},
+             {"productName": "Adermicina Crema Facial 100 g", "items": [{"images": [{"imageUrl": "https://x/a.jpg"}]}]}]
+    assert miniaturas.url_de_la_respuesta(datos, "ADERMICINA crema") == "https://x/a.jpg"
+    assert miniaturas.url_de_la_respuesta(datos[:1], "ADERMICINA crema") is None
+
+
+def test_prueba_la_esquina_y_despues_farmacity(monkeypatch):
+    from lector import miniaturas
+    pedidos = []
+
+    def falso(url, cuerpo=None):
+        pedidos.append(url)
+        if url.startswith(miniaturas.TIENDA):
+            raise OSError("no contesta")
+        return [{"productName": "Oxagesic", "items": [{"images": [{"imageUrl": "https://fc/ox.jpg"}]}]}]
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    assert miniaturas.foto_de_la_tienda("7795328053595", "OXAGESIC") == "https://fc/ox.jpg"
+    assert "farmacity" in pedidos[-1] and "Ean" in pedidos[-1]
+    n = len(pedidos)
+    miniaturas.precargar([("7795328053595", "OXAGESIC")])  # ya está en memoria: no vuelve a pedir
+    assert len(pedidos) == n
+
+
+def test_foto_de_la_esquina_por_codigo_y_por_nombre():
+    from lector import miniaturas
+    datos = {"data": {"shop": {"products": [
+        {"name": "Hipoglós crema", "variants": [{"ean": "111"}], "images": [{"square": {"fullUrl": "https://le/h.jpg"}}]},
+        {"name": "Adermicina crema facial", "variants": [{"ean": "7790000000222"}],
+         "images": [{"thumb": {"fullUrl": "https://le/a.jpg"}}]}]}}}
+    assert miniaturas.foto_de_la_esquina(datos, ean="7790000000222") == "https://le/a.jpg"
+    assert miniaturas.foto_de_la_esquina(datos, ean="999") is None
+    assert miniaturas.foto_de_la_esquina(datos, nombre="ADERMICINA x 100 g") == "https://le/a.jpg"
+    assert miniaturas.foto_de_la_esquina({"error": 1}, nombre="x") is None
