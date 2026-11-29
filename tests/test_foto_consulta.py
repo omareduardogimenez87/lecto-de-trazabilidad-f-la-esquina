@@ -181,3 +181,13 @@ def test_productos_de_la_esquina_y_link_de_busqueda(monkeypatch):
     assert [w["nombre"] for w in lista] == ["Ultra Bengue Gel x65"]
     assert lista[0]["precio"] == 28990 and lista[0]["sku"] == "0000123" and lista[0]["marca"] == "Bengue"
     assert miniaturas.link_de_busqueda("Bengue") == "https://farmacialaesquina.com.ar/shop?search=Bengue"
+
+
+def test_referencia_por_marca_o_tipo_de_producto():
+    from lector import referencias
+    t = referencias.leer()
+    assert "uso tópico" in referencias.buscar(t, "BENGUE SIN OLOR 12 HS pomo x 50 g")["accion"]
+    assert referencias.buscar(t, "TAFIROL PLUS RAPIDA ACCION")["accion"].startswith("Analgésico y antiinflamatorio")
+    assert referencias.buscar(t, "Shampoo x 102 ml")["accion"] == "Shampoo"  # "102" solo vale al principio
+    assert referencias.buscar(t, "Set Nro 5", "Regalería")["fuente"] == "categoría del catálogo"
+    assert referencias.buscar(t, "Set Nro 5") is None
