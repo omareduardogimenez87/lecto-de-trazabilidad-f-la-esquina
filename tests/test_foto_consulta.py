@@ -67,5 +67,39 @@ def test_foto_de_la_esquina_por_codigo_y_por_nombre():
          "images": [{"thumb": {"fullUrl": "https://le/a.jpg"}}]}]}}}
     assert miniaturas.foto_de_la_esquina(datos, ean="7790000000222") == "https://le/a.jpg"
     assert miniaturas.foto_de_la_esquina(datos, ean="999") is None
-    assert miniaturas.foto_de_la_esquina(datos, nombre="ADERMICINA x 100 g") == "https://le/a.jpg"
+    assert miniaturas.foto_de_la_esquina(datos, nombre="ADERMICINA crema facial") == "https://le/a.jpg"
+    assert miniaturas.foto_de_la_esquina(datos, nombre="ADERMICINA crema x 100 g") is None  # otro tamaño
     assert miniaturas.foto_de_la_esquina({"error": 1}, nombre="x") is None
+
+
+def test_por_nombre_elige_el_mas_parecido_y_no_otro_producto():
+    from lector import miniaturas
+    # Caso real (Dermaglos): el catálogo pone la marca en el medio y la tienda escribe distinto.
+    datos = {"products": [
+        {"productName": "Dermaglós Facial Serum Retinol 25 Ml", "items": [{"images": [{"imageUrl": "https://fc/retinol.jpg"}]}]},
+        {"productName": "Sérum Facial Dermaglós Niacinamida x 30 ml", "items": [{"images": [{"imageUrl": "https://fc/nia.jpg"}]}]}]}
+    assert miniaturas.url_de_la_respuesta(datos, "Dermaglos Facial Serum Facial Niacinamida 30 ml", "Dermaglos") == "https://fc/nia.jpg"
+    assert miniaturas.url_de_la_respuesta({"products": datos["products"][:1]},
+                                          "Dermaglos Facial Serum Facial Niacinamida 30 ml", "Dermaglos") is None
+    assert miniaturas.parecido("Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g",
+                               "Dermaglós Crema Gel Facial Ultra Hidratación Repuesto x 50 g", "Dermaglos") == 1
+    assert miniaturas.busqueda_corta("Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g", "Dermaglos") == "dermaglos crema gel"
+
+
+def test_si_el_nombre_largo_no_encuentra_prueba_la_busqueda_corta(monkeypatch):
+    from lector import miniaturas
+    busquedas = []
+
+    def falso(url, cuerpo=None):
+        if cuerpo:  # La Esquina
+            busquedas.append(cuerpo["search"])
+            if cuerpo["search"] == "dermaglos crema gel":
+                return {"data": {"shop": {"products": [{"name": "Dermaglós Crema Gel Ultra Hidratación Repuesto 50 g",
+                                                        "images": [{"square": {"fullUrl": "https://le/cg.jpg"}}]}]}}}
+            return {"data": {"shop": {"products": []}}}
+        return {"products": []}  # Farmacity sin resultados
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    assert miniaturas.foto_de_la_tienda("", "Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g", "Dermaglos") == "https://le/cg.jpg"
+    assert busquedas[-1] == "dermaglos crema gel"

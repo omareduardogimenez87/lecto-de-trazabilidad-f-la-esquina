@@ -978,7 +978,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         st.caption("Por categoría: " + " · ".join(f"{c} ({n})" for c, n in cats.most_common(4))
                    + "  \nPor marca: " + " · ".join(f"{m} ({n})" for m, n in marcas.most_common(5)))
     ean_por_sku = {o.id.lstrip("0"): o.codigo for o in lista_ofertas if o.id}
-    precargar_fotos([(ean_por_sku.get(p.sku.lstrip("0"), ""), p.nombre) for p in encontrados[:MINIATURAS_MAX]])
+    precargar_fotos([(ean_por_sku.get(p.sku.lstrip("0"), ""), p.nombre, p.marca) for p in encontrados[:MINIATURAS_MAX]])
     for i, p in enumerate(encontrados[:maximo]):
         sku = p.sku.lstrip("0")
         texto = (f"**{p.nombre}**  \n{p.marca} · _{p.categoria}_"
@@ -989,7 +989,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         # Referencia: la página de La Esquina (a veces tiene promos y precios exclusivos de la web).
         texto += ("  \n🌐 [Ver en la página web (precio web)](https://www.google.com/search?q="
                   + quote(f"site:farmacialaesquina.com.ar {p.nombre}") + ")")
-        con_miniatura(miniatura(ean_por_sku.get(sku, ""), p.sku, p.nombre) if i < MINIATURAS_MAX else None, texto)
+        con_miniatura(miniatura(ean_por_sku.get(sku, ""), p.sku, p.nombre, p.marca) if i < MINIATURAS_MAX else None, texto)
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
     st.divider()
@@ -1000,24 +1000,24 @@ OFERTAS_ETIQUETA = "🏷️ Ofertas"
 ETIQUETA_OFERTA = ('<span style="display:inline-block; margin-top:.25rem; background:#e9473f; color:#fff; '
                    'font-weight:800; font-size:1.05rem; letter-spacing:.03em; padding:.2rem .7rem; '
                    'border-radius:999px; box-shadow:0 1px 3px rgba(0,0,0,.25);">🏷️ EN OFERTA</span>')
-MINIATURAS_MAX = 5  # fotos por búsqueda (las primeras), para que cargue rápido
+MINIATURAS_MAX = 10  # fotos por búsqueda (las primeras); se piden todas a la vez
 # Fotos desde la tienda web: prendidas salvo que en Secrets diga  fotos_tienda = false
 FOTOS_TIENDA = str(secretos().get("fotos_tienda", True)).strip().lower() not in ("false", "0", "no")
 
 
-@st.cache_data(ttl=7 * 24 * 3600, show_spinner=False)
-def miniatura(ean: str, sku: str, nombre: str):
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def miniatura(ean: str, sku: str, nombre: str, marca: str = ""):
     """Foto chiquita del producto: la de consultas/fotos/ o, si no hay, la de la tienda web. None si no hay."""
     local = miniaturas.foto_local(ean, sku)
     if local:
         return str(local)
-    return miniaturas.foto_de_la_tienda(ean, nombre) if FOTOS_TIENDA else None
+    return miniaturas.foto_de_la_tienda(ean, nombre, marca) if FOTOS_TIENDA else None
 
 
 def precargar_fotos(pedidos: list) -> None:
     """Pide a la vez las fotos que no están en consultas/fotos/ (así no se esperan de a una)."""
     if FOTOS_TIENDA:
-        miniaturas.precargar([(e, n) for e, n in pedidos if not miniaturas.foto_local(e)])
+        miniaturas.precargar([p for p in pedidos if not miniaturas.foto_local(p[0])])
 
 
 # Cuadrito que va en lugar de la foto cuando no se encuentra ninguna (así la lista queda prolija).

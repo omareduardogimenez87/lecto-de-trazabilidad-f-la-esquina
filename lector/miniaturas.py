@@ -6,8 +6,10 @@ De dónde sale, en este orden:
 2. La tienda web de la farmacia (farmacialaesquina.com.ar, plataforma Drubbit) y, si no
    la tiene, Farmacity (plataforma VTEX). Es la misma forma de pedir los productos que usa
    la app Farmacomparador (Ahorra+Sgo).
-   Primero se busca por código de barras (es exacto). Por nombre solo se acepta la foto si
-   el producto que devuelve la tienda empieza con la misma marca, para no mostrar otra cosa.
+   Primero se busca por código de barras (es exacto). Si no, por nombre: primero el nombre
+   completo y después una búsqueda corta (marca + 2 palabras, ej. "dermaglos crema gel").
+   De lo que devuelve la tienda se elige el más parecido, y solo si tiene la marca, coincide
+   algún número (30 ml, fps 50) y al menos la mitad de las palabras. Así no sale otra cosa.
    Se pide una sola vez por producto (queda en memoria) y, si no contesta rápido, se sigue.
 Si no hay foto, la app muestra un cuadrito con 💊 (la búsqueda sigue igual).
 """
@@ -57,98 +59,167 @@ def _pedir(url: str, cuerpo: dict | None = None):
 
 def _normal(texto: str) -> str:
     t = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().lower()
-    return " ".join(re.findall(r"[a-z0-9]+", t))
+    return " ".join(re.findall(r"[a-z]+|[0-9]+", t))
 
 
-def _misma_marca(buscado: str, encontrado: str) -> bool:
-    """Por nombre: la primera palabra (la marca, ej. ADERMICINA) tiene que coincidir."""
-    a, b = _normal(buscado).split(), _normal(encontrado).split()
-    return bool(a and b) and (a[0] in b[:3])
+# Palabras que no sirven para distinguir un producto de otro.
+COMUNES = {"de", "del", "la", "el", "los", "las", "x", "y", "con", "sin", "para", "en", "por",
+           "ml", "g", "gr", "grs", "mg", "cc", "l", "kg", "un", "u", "unid", "unidades"}
 
 
-def url_de_la_respuesta(datos, nombre: str = "") -> str | None:
-    """Toma la primera imagen de la respuesta de búsqueda de la tienda (formato VTEX).
+def _palabras(texto: str) -> list[str]:
+    return [w for w in _normal(texto).split() if w not in COMUNES]
 
-    Si se pasa nombre (búsqueda por texto), solo vale un producto de la misma marca.
+
+def parecido(buscado: str, encontrado: str, marca: str = "") -> float:
+    """Qué tanto se parece el nombre que devuelve la tienda al buscado (0 a 1).
+
+    Reglas para no mostrar la foto de otro producto:
+    - tiene que estar la marca (o la primera palabra si no hay marca);
+    - si el buscado tiene números (30 ml, 250, fps 50), al menos uno tiene que coincidir;
+    - después cuenta cuántas palabras del buscado aparecen en el encontrado.
     """
-    if not isinstance(datos, list):
-        return None
-    for prod in datos:
-        prod = prod or {}
-        if nombre and not _misma_marca(nombre, prod.get("productName") or ""):
-            continue
-        for item in prod.get("items") or []:
-            for img in item.get("images") or []:
-                url = img.get("imageUrl")
-                if isinstance(url, str) and url.startswith("http"):
-                    return url
+    a, b = _palabras(buscado), set(_palabras(encontrado))
+    if not a or not b:
+        return 0.0
+    marca_ok = _palabras(marca)
+    if not marca_ok:
+        marca_ok = a[:1]
+    if not all(w in b for w in marca_ok):
+        return 0.0
+    numeros = [w for w in a if w.isdigit()]
+    if numeros and not any(w in b for w in numeros):
+        return 0.0
+    return sum(w in b for w in a) / len(a)
+
+
+MINIMO = 0.5  # al menos la mitad de las palabras tienen que coincidir
+
+
+def _mejor(candidatos, nombre: str, marca: str = "") -> str | None:
+    """De [(nombre en la tienda, url de la foto)], la foto del que más se parece."""
+    puntaje, url = max(((parecido(nombre, n, marca), u) for n, u in candidatos if u), default=(0, None))
+    return url if puntaje >= MINIMO else None
+
+
+def _primera_imagen_vtex(prod) -> str | None:
+    for item in (prod or {}).get("items") or []:
+        for img in item.get("images") or []:
+            url = img.get("imageUrl")
+            if isinstance(url, str) and url.startswith("http"):
+                return url
     return None
 
 
-def foto_de_la_esquina(datos, ean: str = "", nombre: str = "") -> str | None:
-    """Toma la foto de la respuesta de la tienda de La Esquina (plataforma Drubbit).
+def _productos_vtex(datos) -> list:
+    if isinstance(datos, dict):  # búsqueda inteligente: {"products": [...]}
+        datos = datos.get("products")
+    return [p for p in datos or [] if isinstance(p, dict)] if isinstance(datos, list) else []
+
+
+def url_de_la_respuesta(datos, nombre: str = "", marca: str = "") -> str | None:
+    """La foto de la respuesta de una tienda VTEX (Farmacity).
+
+    Sin nombre (búsqueda por código de barras): la primera. Con nombre: la del más parecido.
+    """
+    productos = _productos_vtex(datos)
+    if not nombre:
+        return next((u for u in map(_primera_imagen_vtex, productos) if u), None)
+    return _mejor([(p.get("productName") or "", _primera_imagen_vtex(p)) for p in productos], nombre, marca)
+
+
+def _foto_drubbit(prod) -> str | None:
+    for img in prod.get("images") or []:
+        img = img or {}
+        for tam in ("square", "thumb"):
+            url = (img.get(tam) or {}).get("fullUrl")
+            if isinstance(url, str) and url.startswith("http"):
+                return url
+    return None
+
+
+def foto_de_la_esquina(datos, ean: str = "", nombre: str = "", marca: str = "") -> str | None:
+    """La foto de la respuesta de la tienda de La Esquina (plataforma Drubbit).
 
     Con ean: solo vale el producto con ese mismo código de barras.
-    Con nombre: solo vale un producto de la misma marca.
+    Con nombre: la del producto que más se parece.
     """
     productos = (((datos or {}).get("data") or {}).get("shop") or {}).get("products") if isinstance(datos, dict) else None
-    for prod in productos or []:
-        prod = prod or {}
-        eans = {str(v.get("ean") or "").lstrip("0") for v in prod.get("variants") or [] if isinstance(v, dict)}
-        if ean and ean.lstrip("0") not in eans:
+    productos = [p for p in productos or [] if isinstance(p, dict)]
+    if ean:
+        for prod in productos:
+            eans = {str(v.get("ean") or "").lstrip("0") for v in prod.get("variants") or [] if isinstance(v, dict)}
+            if ean.lstrip("0") in eans and (url := _foto_drubbit(prod)):
+                return url
+        return None
+    return _mejor([(p.get("name") or "", _foto_drubbit(p)) for p in productos], nombre, marca)
+
+
+def _en_la_esquina(ean: str = "", nombre: str = "", marca: str = "", busqueda: str = "") -> str | None:
+    try:
+        datos = _pedir(f"{TIENDA}/api/catalog/shop",
+                       {"filters": ["shop"], "page": 1, "limit": 24, "search": ean or busqueda or nombre})
+    except Exception:
+        return None  # la tienda no contesta: se prueba Farmacity
+    return foto_de_la_esquina(datos, ean, nombre, marca)
+
+
+def _en_farmacity(ean: str = "", nombre: str = "", marca: str = "", busqueda: str = "") -> str | None:
+    if ean:
+        urls = [f"{FARMACITY}/api/catalog_system/pub/products/search?fq="
+                + urllib.parse.quote(f"alternateIds_Ean:{ean}") + "&_from=0&_to=2"]
+    else:
+        q = urllib.parse.quote(busqueda or nombre)
+        # La búsqueda inteligente (la del buscador de la página) encuentra más; si falla, la del catálogo.
+        urls = [f"{FARMACITY}/api/io/_v/api/intelligent-search/product_search/?query={q}&count=24&page=1&locale=es-AR",
+                f"{FARMACITY}/api/catalog_system/pub/products/search?ft={q}&_from=0&_to=23"]
+    for url in urls:
+        try:
+            datos = _pedir(url)
+        except Exception:
             continue
-        if not ean and nombre and not _misma_marca(nombre, prod.get("name") or ""):
-            continue
-        for img in prod.get("images") or []:
-            img = img or {}
-            for tam in ("square", "thumb"):
-                url = (img.get(tam) or {}).get("fullUrl")
-                if isinstance(url, str) and url.startswith("http"):
-                    return url
+        if _productos_vtex(datos):
+            return url_de_la_respuesta(datos, "" if ean else nombre, marca)
     return None
 
 
-def _en_la_esquina(ean: str = "", nombre: str = "") -> str | None:
-    try:
-        datos = _pedir(f"{TIENDA}/api/catalog/shop",
-                       {"filters": ["shop"], "page": 1, "limit": 5, "search": ean or nombre})
-    except Exception:
-        return None  # la tienda no contesta: se prueba Farmacity
-    return foto_de_la_esquina(datos, ean, nombre)
+def busqueda_corta(nombre: str, marca: str = "") -> str:
+    """Nombre largo → búsqueda corta, como la escribiría una persona.
+
+    "Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g" (marca Dermaglos)
+    → "dermaglos crema gel". Las tiendas encuentran más con pocas palabras.
+    """
+    marca_n = _palabras(marca) or _palabras(nombre)[:1]
+    resto = [w for w in _palabras(nombre) if w not in marca_n and not w.isdigit() and len(w) > 2]
+    return " ".join(marca_n + resto[:2])
 
 
-def _en_farmacity(consulta: str, nombre: str = "") -> str | None:
-    try:
-        datos = _pedir(f"{FARMACITY}/api/catalog_system/pub/products/search?{consulta}&_from=0&_to=2")
-    except Exception:
-        return None
-    return url_de_la_respuesta(datos, nombre)
+_memoria: dict[tuple[str, str, str], str | None] = {}
 
 
-_memoria: dict[tuple[str, str], str | None] = {}
-
-
-def foto_de_la_tienda(ean: str = "", nombre: str = "") -> str | None:
+def foto_de_la_tienda(ean: str = "", nombre: str = "", marca: str = "") -> str | None:
     """Pide la foto a las tiendas web: primero por código de barras y, si no, por nombre. None si no hay."""
-    clave = ((ean or "").strip(), (nombre or "").strip())
+    clave = ((ean or "").strip(), (nombre or "").strip(), (marca or "").strip())
     if clave in _memoria:
         return _memoria[clave]
+    ean, nombre, marca = clave
     url = None
-    ean, nombre = clave
     if ean:  # por código de barras: es exacto
-        url = (_en_la_esquina(ean=ean)
-               or _en_farmacity("fq=" + urllib.parse.quote(f"alternateIds_Ean:{ean}")))
-    if not url and nombre:  # por nombre: solo si coincide la marca
-        url = (_en_la_esquina(nombre=nombre)
-               or _en_farmacity("ft=" + urllib.parse.quote(nombre), nombre))
+        url = _en_la_esquina(ean=ean) or _en_farmacity(ean=ean)
+    if not url and nombre:  # por nombre: con el nombre completo y, si no, con una búsqueda corta
+        for busqueda in dict.fromkeys((nombre, busqueda_corta(nombre, marca))):
+            url = (_en_la_esquina(nombre=nombre, marca=marca, busqueda=busqueda)
+                   or _en_farmacity(nombre=nombre, marca=marca, busqueda=busqueda))
+            if url:
+                break
     _memoria[clave] = url
     return url
 
 
-def precargar(pedidos: list[tuple[str, str]]) -> None:
-    """Busca varias fotos a la vez (en paralelo), así la búsqueda no tarda 5 veces más."""
-    pedidos = [((e or "").strip(), (n or "").strip()) for e, n in pedidos]
+def precargar(pedidos: list[tuple]) -> None:
+    """Busca varias fotos a la vez (en paralelo), así la búsqueda no tarda mucho más."""
+    pedidos = [tuple((x or "").strip() for x in (tuple(p) + ("", "", ""))[:3]) for p in pedidos]
     faltan = [p for p in dict.fromkeys(pedidos) if p not in _memoria and (p[0] or p[1])]
     if faltan:
-        with ThreadPoolExecutor(max_workers=5) as ex:
+        with ThreadPoolExecutor(max_workers=6) as ex:
             list(ex.map(lambda p: foto_de_la_tienda(*p), faltan))
