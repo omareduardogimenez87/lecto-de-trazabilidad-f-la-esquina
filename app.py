@@ -978,6 +978,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         st.caption("Por categoría: " + " · ".join(f"{c} ({n})" for c, n in cats.most_common(4))
                    + "  \nPor marca: " + " · ".join(f"{m} ({n})" for m, n in marcas.most_common(5)))
     ean_por_sku = {o.id.lstrip("0"): o.codigo for o in lista_ofertas if o.id}
+    precargar_fotos([(ean_por_sku.get(p.sku.lstrip("0"), ""), p.nombre) for p in encontrados[:MINIATURAS_MAX]])
     for i, p in enumerate(encontrados[:maximo]):
         sku = p.sku.lstrip("0")
         texto = (f"**{p.nombre}**  \n{p.marca} · _{p.categoria}_"
@@ -988,13 +989,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         # Referencia: la página de La Esquina (a veces tiene promos y precios exclusivos de la web).
         texto += ("  \n🌐 [Ver en la página web (precio web)](https://www.google.com/search?q="
                   + quote(f"site:farmacialaesquina.com.ar {p.nombre}") + ")")
-        foto = miniatura(ean_por_sku.get(sku, ""), p.sku, p.nombre) if i < MINIATURAS_MAX else None
-        if foto:
-            c_foto, c_txt = st.columns([1, 4], vertical_alignment="center")
-            c_foto.image(foto, width=72)
-            c_txt.markdown(texto, unsafe_allow_html=True)
-        else:
-            st.markdown(texto, unsafe_allow_html=True)
+        con_miniatura(miniatura(ean_por_sku.get(sku, ""), p.sku, p.nombre) if i < MINIATURAS_MAX else None, texto)
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
     st.divider()
@@ -1017,6 +1012,29 @@ def miniatura(ean: str, sku: str, nombre: str):
     if local:
         return str(local)
     return miniaturas.foto_de_la_tienda(ean, nombre) if FOTOS_TIENDA else None
+
+
+def precargar_fotos(pedidos: list) -> None:
+    """Pide a la vez las fotos que no están en consultas/fotos/ (así no se esperan de a una)."""
+    if FOTOS_TIENDA:
+        miniaturas.precargar([(e, n) for e, n in pedidos if not miniaturas.foto_local(e)])
+
+
+# Cuadrito que va en lugar de la foto cuando no se encuentra ninguna (así la lista queda prolija).
+SIN_FOTO = ('<div style="width:64px; height:64px; border-radius:10px; background:#f1ecf4; '
+            'display:flex; align-items:center; justify-content:center; font-size:1.8rem;">💊</div>')
+
+
+def con_miniatura(foto, texto: str) -> None:
+    """Resultado de búsqueda como tarjeta: foto chiquita a la izquierda y los datos a la derecha."""
+    # El key "miniatura_..." hace que el CSS la deje en una fila también en el celular.
+    with st.container(key=f"miniatura_{uuid.uuid4().hex[:10]}"):
+        c_foto, c_txt = st.columns([1, 4], vertical_alignment="center")
+    if foto:
+        c_foto.image(foto, width=72)
+    else:
+        c_foto.markdown(SIN_FOTO, unsafe_allow_html=True)
+    c_txt.markdown(texto, unsafe_allow_html=True)
 
 
 @st.cache_data(show_spinner=False)
@@ -1043,6 +1061,11 @@ ESTILO_BUSCADOR = """
 .st-key-encabezado_asistente [data-testid="stPopover"] button { min-height: 2rem; height: 2rem; width: 2.2rem; padding: 0; border-radius: 50%; }
 .st-key-encabezado_asistente [data-testid="stPopover"] button [data-testid="stIconMaterial"] { display: none; }
 .st-key-buscador [data-testid="stFormSubmitButton"] button { min-height: 3rem; padding: 0; font-size: 1.05rem; }
+/* Resultados con foto: miniatura a la izquierda y datos a la derecha, también en el celular. */
+[class*="st-key-miniatura_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .75rem; }
+[class*="st-key-miniatura_"] [data-testid="stColumn"]:first-child { flex: 0 0 72px !important; min-width: 72px !important; width: 72px !important; }
+[class*="st-key-miniatura_"] [data-testid="stColumn"]:last-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+[class*="st-key-miniatura_"] img { border-radius: 10px; background: #fff; object-fit: contain; max-height: 72px; }
 /* Fila del buscador: [caja + 🔎] y al lado el 📷 para consultar con foto. */
 .st-key-fila_buscar [data-testid="stHorizontalBlock"]:has(.st-key-foto_consulta) { flex-wrap: nowrap !important; gap: .3rem; align-items: center; }
 .st-key-fila_buscar [data-testid="stColumn"]:has(.st-key-buscador) { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
@@ -1107,14 +1130,10 @@ def mostrar_cajones(encontrados) -> None:
 
 
 def mostrar_ofertas(lista, hoy) -> None:
+    precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
-        if foto:
-            c_foto, c_txt = st.columns([1, 4])
-            c_foto.image(foto, width=72)
-            c_txt.markdown(ofertas.ficha(o, hoy))
-        else:
-            st.markdown(ofertas.ficha(o, hoy))
+        con_miniatura(foto, ofertas.ficha(o, hoy))
         st.divider()
 
 
@@ -1198,10 +1217,13 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
     por_producto: dict[str, list] = {}
     for nombre, c in pares:
         por_producto.setdefault(c.producto, []).append((nombre, c))
-    for producto, filas in list(por_producto.items())[:maximo]:
+    mostrar = list(por_producto.items())[:maximo]
+    precargar_fotos([(filas[0][1].codigo, producto) for producto, filas in mostrar[:MINIATURAS_MAX]])
+    for i, (producto, filas) in enumerate(mostrar):
         c = filas[0][1]
         coberturas = " · ".join(f"{n} {x.porcentaje}" for n, x in filas)
-        st.markdown(f"💊 **{producto}**  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
+        foto = miniatura(c.codigo, "", producto) if i < MINIATURAS_MAX else None
+        con_miniatura(foto, f"💊 **{producto}**  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
                     + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
                     + f"  \n{linea_accion(c)}")
