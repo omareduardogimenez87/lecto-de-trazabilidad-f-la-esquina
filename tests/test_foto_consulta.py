@@ -121,7 +121,7 @@ def test_link_y_precio_web_de_la_esquina(monkeypatch):
     miniaturas.precargar([("", "Dermaglos Facial Serum Retinol 25 ml", "Dermaglos")])
     web = miniaturas.web_de_la_esquina("", "Dermaglos Facial Serum Retinol 25 ml", "Dermaglos")
     assert web == {"link": "https://farmacialaesquina.com.ar/p/serum-retinol-dermaglos/123",
-                   "precio": 25683, "antes": 51365, "sku": ""}
+                   "precio": 25683, "antes": 51365, "sku": "", "ean": "7790", "descripcion": ""}
 
 
 def test_si_no_esta_en_la_esquina_ni_farmacity_prueba_otras_farmacias(monkeypatch):

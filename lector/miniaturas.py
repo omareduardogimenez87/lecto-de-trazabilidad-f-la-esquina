@@ -165,6 +165,15 @@ def _numero(x) -> float | None:
     return n if n > 0 else None
 
 
+def _descripcion(prod) -> str:
+    """Descripción de la página, sin etiquetas HTML y cortada a un largo razonable."""
+    texto = next((prod.get(k) for k in ("shortDescription", "description", "descripcion")
+                  if isinstance(prod.get(k), str) and prod.get(k).strip()), "")
+    texto = re.sub(r"<[^>]+>", " ", texto)
+    texto = re.sub(r"\s+", " ", texto.replace("&nbsp;", " ")).strip()
+    return texto if len(texto) <= 600 else texto[:600].rsplit(" ", 1)[0] + "…"
+
+
 def link_drubbit(prod) -> dict | None:
     """Ficha del producto en la página de La Esquina: {"link", "precio", "antes", "sku"}.
 
@@ -178,7 +187,8 @@ def link_drubbit(prod) -> dict | None:
     antes = _numero(pv.get("prevPrice"))
     sku = str(variante.get("sku") or prod.get("sku") or "").strip()
     return {"link": f"{TIENDA}/p/{prod['urlName']}/{prod['id']}", "precio": precio,
-            "antes": antes if precio and antes and antes > precio else None, "sku": sku}
+            "antes": antes if precio and antes and antes > precio else None, "sku": sku,
+            "ean": str(variante.get("ean") or "").strip(), "descripcion": _descripcion(prod)}
 
 
 def foto_de_la_esquina(datos, ean: str = "", nombre: str = "", marca: str = "") -> str | None:

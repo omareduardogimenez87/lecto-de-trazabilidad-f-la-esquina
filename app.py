@@ -981,14 +981,17 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
     precargar_fotos([(ean_por_sku.get(p.sku.lstrip("0"), ""), p.nombre, p.marca) for p in encontrados[:MINIATURAS_MAX]])
     for i, p in enumerate(encontrados[:maximo]):
         sku = p.sku.lstrip("0")
-        texto = (f"**{p.nombre}**  \n{p.marca} · _{p.categoria}_" + (f"  \n🆔 ID: **{p.sku}**" if p.sku else "")
+        texto = (f"**{p.nombre}**{etiqueta_id(p.sku)}  \n{p.marca} · _{p.categoria}_"
                  + (f"  \n{ETIQUETA_OFERTA}" if sku in con_oferta else ""))
         dato_accion = accion.del_sku(tabla_de_acciones(accion.ARCHIVO.stat().st_mtime if accion.ARCHIVO.exists() else 0), p.sku)
         if dato_accion:  # solo si está en el archivo, copiado de la fuente (nada generado)
             texto += "  \n" + accion.texto(dato_accion)
         # Referencia: la página de La Esquina (a veces tiene promos y precios exclusivos de la web).
         texto += "  \n" + linea_web(ean_por_sku.get(sku, ""), p.nombre, p.marca)
-        con_miniatura(miniatura(ean_por_sku.get(sku, ""), p.sku, p.nombre, p.marca) if i < MINIATURAS_MAX else None, texto)
+        ean = ean_por_sku.get(sku, "")
+        con_miniatura(miniatura(ean, p.sku, p.nombre, p.marca) if i < MINIATURAS_MAX else None, texto,
+                      {"ID (SKU)": p.sku, "Marca": p.marca, "Categoría": p.categoria, "Código de barras": ean,
+                       **datos_web(ean, p.nombre, p.marca)})
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
     st.divider()
@@ -1024,22 +1027,33 @@ def pesos(n: float) -> str:
     return "\\$ " + f"{n:,.0f}".replace(",", ".")
 
 
-def linea_web(ean: str, nombre: str, marca: str = "", con_id: bool = False) -> str:
+def etiqueta_id(sku: str) -> str:
+    """ID (el SKU de la página web) a la derecha del nombre, chiquito y en gris (pedido de Edu, 29/11)."""
+    sku = (sku or "").strip()
+    return (f' <span style="white-space:nowrap; font-size:.85em; color:#7a6a85; font-weight:600;">'
+            f'· ID {sku}</span>') if sku else ""
+
+
+def con_id_al_lado(ficha: str, sku: str) -> str:
+    """Pone el ID al final del primer renglón (el del nombre) de una ficha ya armada."""
+    primero, sep, resto = ficha.partition("  \n")
+    return primero + etiqueta_id(sku) + sep + resto
+
+
+def linea_web(ean: str, nombre: str, marca: str = "") -> str:
     """Renglón de la página web de La Esquina: precio web y link directo a la ficha del producto.
 
     Si el producto no se encontró en la página, queda la búsqueda en Google como antes.
     """
     web = miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None
     if web:
-        # El ID (SKU de la página) solo se agrega donde el archivo no lo trae (vademécum).
-        id_web = f"🆔 ID: **{web['sku']}**  \n" if con_id and web.get("sku") else ""
         precio = ""
         if web.get("precio"):
             precio = f"**Precio web: {pesos(web['precio'])}**"
             if web.get("antes"):
                 precio += f" ~~{pesos(web['antes'])}~~"
             precio += " · "
-        return f"{id_web}🌐 {precio}[Ver en la página web]({web['link']})"
+        return f"🌐 {precio}[Ver en la página web]({web['link']})"
     return ("🌐 [Buscarlo en la página web](https://www.google.com/search?q="
             + quote(f"site:farmacialaesquina.com.ar {nombre}") + ")")
 
@@ -1049,7 +1063,25 @@ SIN_FOTO = ('<div style="width:64px; height:64px; border-radius:10px; background
             'display:flex; align-items:center; justify-content:center; font-size:1.8rem;">💊</div>')
 
 
-def con_miniatura(foto, texto: str) -> None:
+def detalles_tecnicos(datos: dict) -> None:
+    """Desplegable "Detalles técnicos" con los datos que haya (pedido de Edu, 29/11). Los vacíos no se muestran."""
+    filas = [(k, str(v).strip()) for k, v in datos.items() if v and str(v).strip()]
+    if not filas:
+        return
+    with st.expander("📋 Detalles técnicos"):
+        st.markdown("  \n".join(f"**{k}:** {v.replace('$', chr(92) + '$')}" for k, v in filas))
+
+
+def datos_web(ean: str, nombre: str, marca: str = "", con_descripcion: bool = True) -> dict:
+    """Lo que trae la página de La Esquina para los detalles (si el producto está ahí)."""
+    web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
+    d = {"Código de barras (web)": web.get("ean") if web.get("ean") != ean else ""}
+    if con_descripcion:  # en medicamentos no: la indicación la da la farmacéutica (regla de la app)
+        d["Descripción (página web)"] = web.get("descripcion", "")
+    return d
+
+
+def con_miniatura(foto, texto: str, detalles: dict | None = None) -> None:
     """Resultado de búsqueda como tarjeta: foto chiquita a la izquierda y los datos a la derecha."""
     # El key "miniatura_..." hace que el CSS la deje en una fila también en el celular.
     with st.container(key=f"miniatura_{uuid.uuid4().hex[:10]}"):
@@ -1059,6 +1091,9 @@ def con_miniatura(foto, texto: str) -> None:
     else:
         c_foto.markdown(SIN_FOTO, unsafe_allow_html=True)
     c_txt.markdown(texto, unsafe_allow_html=True)
+    if detalles:
+        with c_txt:
+            detalles_tecnicos(detalles)
 
 
 @st.cache_data(show_spinner=False)
@@ -1208,7 +1243,11 @@ def mostrar_ofertas(lista, hoy) -> None:
     precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
-        con_miniatura(foto, ofertas.ficha(o, hoy) + (f"  \n🆔 ID: **{o.id}**" if o.id else "") + "  \n" + linea_web(o.codigo, f"{o.producto} {o.presentacion}".strip()))
+        nombre_o = f"{o.producto} {o.presentacion}".strip()
+        con_miniatura(foto, con_id_al_lado(ofertas.ficha(o, hoy), o.id) + "  \n" + linea_web(o.codigo, nombre_o),
+                      {"ID (SKU)": o.id, "Producto": o.producto, "Presentación": o.presentacion,
+                       "Laboratorio": o.laboratorio, "Código de barras": o.codigo, "Nota": o.nota,
+                       **datos_web(o.codigo, nombre_o)})
         st.divider()
 
 
@@ -1363,10 +1402,15 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
         c = filas[0][1]
         coberturas = " · ".join(f"{n} {x.porcentaje}" for n, x in filas)
         foto = miniatura(c.codigo, "", producto) if i < MINIATURAS_MAX else None
-        con_miniatura(foto, f"💊 **{producto}**  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
+        web = miniaturas.web_de_la_esquina(c.codigo, producto) if FOTOS_TIENDA else None
+        con_miniatura(foto, f"💊 **{producto}**{etiqueta_id((web or {}).get('sku', ''))}  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
                     + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
-                    + f"  \n{linea_accion(c)}  \n{linea_web(c.codigo, producto, con_id=True)}")
+                    + f"  \n{linea_accion(c)}  \n{linea_web(c.codigo, producto)}",
+                    {"ID (SKU web)": (web or {}).get("sku", ""), "Nombre comercial": c.marca, "Presentación": producto,
+                     "Laboratorio": c.laboratorio, "Droga (monodroga)": c.droga, "Código de barras": c.codigo,
+                     **{f"Cobertura {n}": x.porcentaje for n, x in filas},
+                     **datos_web(c.codigo, producto, con_descripcion=False)})
     if len(por_producto) > maximo:
         st.caption(f"…y {len(por_producto) - maximo} presentaciones más en el vademécum.")
     if por_producto:
