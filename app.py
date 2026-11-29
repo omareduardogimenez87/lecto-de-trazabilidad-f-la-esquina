@@ -1061,6 +1061,14 @@ ESTILO_BUSCADOR = """
 .st-key-encabezado_asistente [data-testid="stPopover"] button { min-height: 2rem; height: 2rem; width: 2.2rem; padding: 0; border-radius: 50%; }
 .st-key-encabezado_asistente [data-testid="stPopover"] button [data-testid="stIconMaterial"] { display: none; }
 .st-key-buscador [data-testid="stFormSubmitButton"] button { min-height: 3rem; padding: 0; font-size: 1.05rem; }
+/* La 🔎 adentro del recuadro de búsqueda (pedido de Edu): un solo recuadro con el texto y la lupa a la derecha. */
+.st-key-buscador [data-testid="stForm"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0 !important;
+  align-items: center; background: #f8f8f7; border: 1px solid rgba(49,51,63,.2); border-radius: .5rem; }
+.st-key-buscador [data-testid="stForm"] [data-testid="stHorizontalBlock"]:focus-within { border-color: #8B5A9E; }
+.st-key-buscador [data-testid="stForm"] [data-testid="stColumn"]:first-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+.st-key-buscador [data-testid="stForm"] [data-testid="stColumn"]:last-child { flex: 0 0 2.6rem !important; min-width: 2.6rem !important; width: 2.6rem !important; }
+.st-key-buscador [data-testid="stTextInputRootElement"], .st-key-buscador [data-baseweb="base-input"] { border: none !important; background: transparent !important; }
+.st-key-buscador [data-testid="stFormSubmitButton"] button { border: none !important; background: transparent !important; box-shadow: none !important; }
 /* Resultados con foto: miniatura a la izquierda y datos a la derecha, también en el celular. */
 [class*="st-key-miniatura_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .75rem; }
 [class*="st-key-miniatura_"] [data-testid="stColumn"]:first-child { flex: 0 0 72px !important; min-width: 72px !important; width: 72px !important; }
@@ -1162,6 +1170,16 @@ def todos_los_vademecum() -> list:
     for nombre, ruta in vademecum.fuentes().values():
         lista += [(nombre, c) for c in vademecum_cargado(str(ruta), ruta.stat().st_mtime)]
     return lista
+
+
+def nueva_busqueda() -> None:
+    """Al tocar 🔎 o Enter: guarda lo escrito como la búsqueda a mostrar (aunque después se vacíe la caja)."""
+    st.session_state["consulta_activa"] = st.session_state.get("consulta_txt", "")
+
+
+def olvidar_busqueda() -> None:
+    """Al tocar una categoría (Ofertas, Cajones...): se deja de mostrar la búsqueda anterior."""
+    st.session_state["consulta_activa"] = ""
 
 
 def sugerir(texto: str, sufijo: str = "", lugar: str = "general") -> None:
@@ -1311,23 +1329,24 @@ if consultas.ARCHIVO.exists():
         # Buscador: se escribe y se busca con Enter o con el botón 🔎. El 🎤 (si el navegador lo permite)
         # dicta la búsqueda por voz. Va en un formulario para que busque solo al confirmar.
         st.markdown(ESTILO_BUSCADOR, unsafe_allow_html=True)
+        # Lo que se busca se guarda aparte ("consulta_activa"), así la caja se puede vaciar cuando encontró algo
+        # y los resultados siguen a la vista. Si no encontró nada, el texto queda en la caja para corregirlo (pedido de Edu).
         if "consulta_sugerida" in st.session_state:  # tocó una sugerencia ("¿Quisiste decir…?")
-            st.session_state["consulta_txt"] = st.session_state.pop("consulta_sugerida")
+            st.session_state["consulta_txt"] = st.session_state["consulta_activa"] = st.session_state.pop("consulta_sugerida")
+        pregunta = st.session_state.get("consulta_activa", "")
+        desde_caja, borrar_caja = bool(pregunta.strip()), False
         st.session_state.setdefault("ronda_foto_consulta", 0)
         with st.container(key="fila_buscar"):
             col_form, col_foto = st.columns([7, 1])
-            with col_form, st.container(key="buscador"):
-                with st.form("form_buscar", border=False):
-                    col_txt, col_btn = st.columns([6, 1])
-                    pregunta = col_txt.text_input("Buscar", key="consulta_txt", label_visibility="collapsed",
-                                                  placeholder="Buscar...")
-                    col_btn.form_submit_button("🔎", key="btn_buscar", use_container_width=True, help="Buscar")
+            with col_form:
+                lugar_caja = st.empty()  # la caja se dibuja acá, al final, cuando ya se sabe si encontró algo
             # 📷 Consultar con foto: código de barras (exacto) o, si no se ve, el nombre impreso en el envase (OCR).
             with col_foto, st.container(key="foto_consulta"):
                 foto_consulta_archivo = st.file_uploader(
                     "Consultar con foto", type=TIPOS_FOTO, label_visibility="collapsed",
                     key=f"foto_consulta_{st.session_state['ronda_foto_consulta']}",
                 )
+        lugar_buscado = st.empty()  # "Resultados de: …" debajo de la fila del buscador
         components.html(SCRIPT_VOZ, height=0)
         if foto_consulta_archivo is not None:
             with st.spinner("Leyendo la foto..."):
@@ -1355,15 +1374,15 @@ if consultas.ARCHIVO.exists():
             if palabras_foto:
                 st.caption(f"📷 En la foto leí: **{palabras_foto[0].upper()}**"
                            + (f" (también: {', '.join(p.upper() for p in palabras_foto[1:])})" if len(palabras_foto) > 1 else ""))
-                pregunta = palabras_foto[0]
+                pregunta, desde_caja = palabras_foto[0], False
             elif codigos_foto:
                 for codigo in codigos_foto:
                     responder_codigo(codigo, base, lista_ofertas, hoy)
-                pregunta = ""
+                pregunta, desde_caja = "", False
             else:
                 st.warning("📷 No pude leer el producto en la foto. Probá de más cerca, con buena luz, "
                            "enfocando el nombre o el código de barras, o escribilo en el buscador.")
-                pregunta = ""
+                pregunta, desde_caja = "", False
 
         # Escaneo apagado hasta tener los códigos cargados. Para activarlo: en Secrets, escaneo_activo = true
         if ESCANEO_ACTIVO:
@@ -1404,7 +1423,8 @@ if consultas.ARCHIVO.exists():
             etiquetas.append(CAJONES_ETIQUETA)
         etiquetas.append(CONTROLADOS_ETIQUETA)
         with st.container(key="categorias"):
-            categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed")
+            categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
+                                 on_change=olvidar_busqueda)
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
@@ -1417,6 +1437,7 @@ if consultas.ARCHIVO.exists():
                     st.warning(AVISO_ISSPSE)
                 st.caption("Si no dice convenio, igual puede estar con el nombre escrito distinto: "
                            "confirmalo escribiendo \"isspse\" y su DNI.")
+                borrar_caja = True
             else:
                 st.info("👨‍⚕️ No encontré ese médico o matrícula en el listado de la provincia.")
             pregunta = ""
@@ -1440,7 +1461,7 @@ if consultas.ARCHIVO.exists():
                     st.caption("Ojo: la lista ISSPSE de la app es la de **médicos con convenio** (descuento extra), "
                                "no la de afiliados. Para saber si un **paciente** está afiliado al ISSPSE, "
                                "validalo en el sistema de validación de ISSPSE.")
-            pregunta = ""  # no buscar el número en el resto de la base
+            pregunta, borrar_caja = "", True  # no buscar el número en el resto de la base
         cargadas = vademecum.fuentes()  # {"vale": ("Vale Salud", ruta)}
         cobertura = (consultas.medicamento_de_cobertura(pregunta, {k: (k,) for k in cargadas})
                      if pregunta.strip() else None)
@@ -1501,6 +1522,7 @@ if consultas.ARCHIVO.exists():
                 st.link_button("Vale Salud (vademécum)", "https://valesalud.ar/vademecum.html", use_container_width=True)
             pregunta = medicamento  # además, lo que haya del producto (ofertas, cajón, catálogo)
         if pregunta.strip():
+            borrar_caja = True  # se vuelve False más abajo si no encontró nada
             labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
             labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
             for regla in reglas_del_producto(pregunta, labs):
@@ -1547,6 +1569,7 @@ if consultas.ARCHIVO.exists():
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 if not (r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda or en_vademecum):
+                    borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
                         st.info(f"🔎 {ofertas.NO_CARGADO}")
                     elif len(pregunta.strip()) >= 2:
@@ -1611,6 +1634,18 @@ if consultas.ARCHIVO.exists():
                 # Fuera del período cargado solo se muestran las reglas fijas (2.2).
                 contenido = contenido[contenido.find("### 2.2"):] if "### 2.2" in contenido else ""
             st.markdown(contenido)
+
+        # La caja de búsqueda (arriba, en su lugar): vacía si encontró algo; con el texto si no encontró, para corregirlo.
+        if desde_caja and borrar_caja:
+            st.session_state["consulta_txt"] = ""
+        with lugar_caja.container(key="buscador"):
+            with st.form("form_buscar", border=False):
+                col_txt, col_btn = st.columns([6, 1])
+                col_txt.text_input("Buscar", key="consulta_txt", label_visibility="collapsed", placeholder="Buscar...")
+                col_btn.form_submit_button("🔎", key="btn_buscar", use_container_width=True, help="Buscar",
+                                           on_click=nueva_busqueda)
+        if desde_caja and borrar_caja:
+            lugar_buscado.caption(f"🔎 Resultados de: **{st.session_state.get('consulta_activa', '').strip()}**")
 
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"
