@@ -102,7 +102,7 @@ def test_si_el_nombre_largo_no_encuentra_prueba_la_busqueda_corta(monkeypatch):
     monkeypatch.setattr(miniaturas, "_pedir", falso)
     miniaturas._memoria.clear()
     assert miniaturas.foto_de_la_tienda("", "Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g", "Dermaglos") == "https://le/cg.jpg"
-    assert busquedas[-1] == "dermaglos crema gel"
+    assert "dermaglos crema gel" in busquedas
 
 
 def test_link_y_precio_web_de_la_esquina(monkeypatch):
@@ -143,3 +143,41 @@ def test_accion_terapeutica_copiada_de_la_ficha_web():
     prod = {"name": "Minicam 2 mg", "description": "<p><b>Acción terapéutica:</b> Antidiarreico.</p><p>Presentación x 10</p>"}
     assert miniaturas.accion_de_la_ficha(prod) == "Antidiarreico"
     assert miniaturas.accion_de_la_ficha({"name": "Crema", "description": "Hidrata la piel"}) == ""
+
+
+def test_bengue_lo_encuentra_buscando_solo_la_marca_y_por_codigo(monkeypatch):
+    from lector import miniaturas
+    buscadas = []
+
+    def falso(url, cuerpo=None):
+        if cuerpo:
+            buscadas.append(cuerpo["search"])
+            if cuerpo["search"] == "bengue":
+                return {"data": {"shop": {"products": [
+                    {"id": 1, "urlName": "bengue-clasico", "name": "Bengue Crema Clásica X 30 Gr",
+                     "variants": [{"ean": "111", "pvPrice": {"price": 9000}}]},
+                    {"id": 2, "urlName": "bengue-sin-olor", "name": "Bengue Gel Sin Olor 12hs X 50 G",
+                     "variants": [{"ean": "7798420160062", "pvPrice": {"price": 12500}}],
+                     "images": [{"square": {"fullUrl": "https://le/b.jpg"}}]}]}}}
+            return {"data": {"shop": {"products": []}}}
+        return []
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    assert miniaturas.foto_de_la_tienda("7798420160062", "BENGUE SIN OLOR 12 HS pomo x 50 g") == "https://le/b.jpg"
+    web = miniaturas.web_de_la_esquina("7798420160062", "BENGUE SIN OLOR 12 HS pomo x 50 g")
+    assert web["link"].endswith("/p/bengue-sin-olor/2") and web["precio"] == 12500
+    assert buscadas[-1] == "bengue"
+
+
+def test_productos_de_la_esquina_y_link_de_busqueda(monkeypatch):
+    from lector import miniaturas
+    monkeypatch.setattr(miniaturas, "_pedir", lambda url, cuerpo=None: {"data": {"shop": {"products": [
+        {"id": 7, "urlName": "ultra-bengue-gel-x65", "name": "Ultra Bengue Gel x65", "brand": {"name": "Bengue"},
+         "variants": [{"ean": "779", "sku": "0000123", "pvPrice": {"price": 28990}}]},
+        {"name": "sin link"}]}}})
+    miniaturas._busquedas_web.clear()
+    lista = miniaturas.productos_de_la_esquina("Bengue")
+    assert [w["nombre"] for w in lista] == ["Ultra Bengue Gel x65"]
+    assert lista[0]["precio"] == 28990 and lista[0]["sku"] == "0000123" and lista[0]["marca"] == "Bengue"
+    assert miniaturas.link_de_busqueda("Bengue") == "https://farmacialaesquina.com.ar/shop?search=Bengue"

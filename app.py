@@ -1057,8 +1057,7 @@ def linea_web(ean: str, nombre: str, marca: str = "") -> str:
                 precio += f" ~~{pesos(web['antes'])}~~"
             precio += " · "
         return f"🌐 {precio}[Ver en la página web]({web['link']})"
-    return ("🌐 [Buscarlo en la página web](https://www.google.com/search?q="
-            + quote(f"site:farmacialaesquina.com.ar {nombre}") + ")")
+    return f"🌐 [Buscarlo en la página web]({miniaturas.link_de_busqueda(nombre)})"
 
 
 # Cuadrito que va en lugar de la foto cuando no se encuentra ninguna (así la lista queda prolija).
@@ -1497,7 +1496,7 @@ def tabla_de_acciones(_mtime: float) -> dict:
     return accion.leer()
 
 
-def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "") -> str:
+def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "", web: dict | None = None) -> str:
     """Renglón "💡" para cualquier artículo (pedido de Edu, 29/11), siempre de una fuente, en este orden:
 
     1. El archivo de acciones por SKU.  2. El vademécum por código de barras → acción de la droga.
@@ -1511,7 +1510,8 @@ def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "") -> st
         dato = accion.de_la_droga(tabla, c.droga) if c else None
     if dato:
         return accion.texto(dato)
-    web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
+    if web is None:
+        web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
     if web.get("accion"):
         return accion.texto({"accion": web["accion"], "fuente": "página web de La Esquina"})
     if web.get("descripcion"):
@@ -1520,6 +1520,31 @@ def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "") -> st
         return accion.texto({"etiqueta": "Referencia", "accion": corta, "fuente": "página web de La Esquina"})
     return ("💡 Referencia: sin dato · [🤖 preguntar a Google (modo IA)](https://www.google.com/search?udm=50&q="
             + quote(f"qué es {nombre}") + ")")
+
+
+def mostrar_de_la_web(pregunta: str, ya_mostrados: set, maximo: int = 10) -> bool:
+    """Productos de la página de La Esquina para lo buscado, con foto, precio web, ID y ficha."""
+    if not FOTOS_TIENDA or len(pregunta.strip()) < 3:
+        return False
+    lista = [w for w in miniaturas.productos_de_la_esquina(pregunta, maximo)
+             if not (w.get("sku") and w["sku"].lstrip("0") in ya_mostrados)]
+    if not lista:
+        return False
+    st.markdown(f"<small>🌐 En la página web de La Esquina · {len(lista)}</small>", unsafe_allow_html=True)
+    for w in lista:
+        precio = f"💲 **Precio web: {pesos(w['precio'])}**" + (f" ~~{pesos(w['antes'])}~~" if w.get("antes") else "") \
+            if w.get("precio") else "💲 Precio web: _sin dato_"
+        texto = (f"**{w['nombre']}**{etiqueta_id(w.get('sku', ''))}" + (f"  \n{w['marca']}" if w.get("marca") else "")
+                 + f"  \n{precio}  \n" + referencia(w["nombre"], w.get("ean", ""), w.get("sku", ""), w.get("marca", ""), web=w)
+                 + f"  \n🌐 [Ver en la página web]({w['link']})")
+        con_miniatura(w.get("foto"), texto,
+                      {"ID (SKU)": w.get("sku"), "Precio web": pesos(w["precio"]) if w.get("precio") else "",
+                       "Marca": w.get("marca"), "Código de barras": w.get("ean"),
+                       "Descripción (página web)": w.get("descripcion"),
+                       **lo_que_hay_cargado(w["nombre"], w.get("ean", ""), w.get("sku", ""), w.get("marca", ""))})
+    st.caption(f"🔎 [Ver todo en la página web]({miniaturas.link_de_busqueda(pregunta)})")
+    st.divider()
+    return True
 
 
 def google_modo_ia(c) -> str:
@@ -1818,7 +1843,11 @@ if consultas.ARCHIVO.exists():
                 del_catalogo = catalogo.buscar(productos, pregunta)
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
-                if not (r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda or en_vademecum):
+                # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
+                ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
+                de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
+                if not (r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
+                        or en_vademecum or de_la_web):
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
                         st.info(f"🔎 {ofertas.NO_CARGADO}")
@@ -1827,8 +1856,7 @@ if consultas.ARCHIVO.exists():
                         st.info(f"🔍 **Artículo no encontrado:** «{pregunta.strip()}». Probá con otra palabra o revisá cómo está escrito.")
                         if not cobertura:  # en cobertura ya se sugirió arriba
                             sugerir(pregunta)
-                        st.markdown("🌐 [Buscarlo en la página web de La Esquina](https://www.google.com/search?q="
-                                    + quote(f"site:farmacialaesquina.com.ar {pregunta.strip()}") + ")")
+                        st.markdown(f"🌐 [Buscarlo en la página web de La Esquina]({miniaturas.link_de_busqueda(pregunta)})")
         elif categoria == AYUDA_ETIQUETA:
             st.markdown(ayuda.AYUDA)
         elif categoria == CONTROLADOS_ETIQUETA:
