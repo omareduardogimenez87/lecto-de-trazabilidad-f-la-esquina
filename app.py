@@ -987,8 +987,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         if dato_accion:  # solo si está en el archivo, copiado de la fuente (nada generado)
             texto += "  \n" + accion.texto(dato_accion)
         # Referencia: la página de La Esquina (a veces tiene promos y precios exclusivos de la web).
-        texto += ("  \n🌐 [Ver en la página web (precio web)](https://www.google.com/search?q="
-                  + quote(f"site:farmacialaesquina.com.ar {p.nombre}") + ")")
+        texto += "  \n" + linea_web(ean_por_sku.get(sku, ""), p.nombre, p.marca)
         con_miniatura(miniatura(ean_por_sku.get(sku, ""), p.sku, p.nombre, p.marca) if i < MINIATURAS_MAX else None, texto)
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
@@ -1017,7 +1016,30 @@ def miniatura(ean: str, sku: str, nombre: str, marca: str = ""):
 def precargar_fotos(pedidos: list) -> None:
     """Pide a la vez las fotos que no están en consultas/fotos/ (así no se esperan de a una)."""
     if FOTOS_TIENDA:
-        miniaturas.precargar([p for p in pedidos if not miniaturas.foto_local(p[0])])
+        miniaturas.precargar(pedidos)  # también con foto propia: así se trae el link y el precio web
+
+
+def pesos(n: float) -> str:
+    """12345.5 → "\\$ 12.346" (el \\ es para que Streamlit no lo tome como fórmula)."""
+    return "\\$ " + f"{n:,.0f}".replace(",", ".")
+
+
+def linea_web(ean: str, nombre: str, marca: str = "") -> str:
+    """Renglón de la página web de La Esquina: precio web y link directo a la ficha del producto.
+
+    Si el producto no se encontró en la página, queda la búsqueda en Google como antes.
+    """
+    web = miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None
+    if web:
+        precio = ""
+        if web.get("precio"):
+            precio = f"**Precio web: {pesos(web['precio'])}**"
+            if web.get("antes"):
+                precio += f" ~~{pesos(web['antes'])}~~"
+            precio += " · "
+        return f"🌐 {precio}[Ver en la página web]({web['link']})"
+    return ("🌐 [Buscarlo en la página web](https://www.google.com/search?q="
+            + quote(f"site:farmacialaesquina.com.ar {nombre}") + ")")
 
 
 # Cuadrito que va en lugar de la foto cuando no se encuentra ninguna (así la lista queda prolija).
@@ -1184,7 +1206,7 @@ def mostrar_ofertas(lista, hoy) -> None:
     precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
-        con_miniatura(foto, ofertas.ficha(o, hoy))
+        con_miniatura(foto, ofertas.ficha(o, hoy) + "  \n" + linea_web(o.codigo, f"{o.producto} {o.presentacion}".strip()))
         st.divider()
 
 
@@ -1342,7 +1364,7 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
         con_miniatura(foto, f"💊 **{producto}**  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
                     + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
-                    + f"  \n{linea_accion(c)}")
+                    + f"  \n{linea_accion(c)}  \n{linea_web(c.codigo, producto)}")
     if len(por_producto) > maximo:
         st.caption(f"…y {len(por_producto) - maximo} presentaciones más en el vademécum.")
     if por_producto:

@@ -53,7 +53,7 @@ def test_prueba_la_esquina_y_despues_farmacity(monkeypatch):
     monkeypatch.setattr(miniaturas, "_pedir", falso)
     miniaturas._memoria.clear()
     assert miniaturas.foto_de_la_tienda("7795328053595", "OXAGESIC") == "https://fc/ox.jpg"
-    assert "farmacity" in pedidos[-1] and "Ean" in pedidos[-1]
+    assert any("farmacity" in u and "Ean" in u for u in pedidos)
     n = len(pedidos)
     miniaturas.precargar([("7795328053595", "OXAGESIC")])  # ya está en memoria: no vuelve a pedir
     assert len(pedidos) == n
@@ -103,3 +103,36 @@ def test_si_el_nombre_largo_no_encuentra_prueba_la_busqueda_corta(monkeypatch):
     miniaturas._memoria.clear()
     assert miniaturas.foto_de_la_tienda("", "Crema Gel Dermaglós Repuesto Facial Ultra Hidratacion 50g", "Dermaglos") == "https://le/cg.jpg"
     assert busquedas[-1] == "dermaglos crema gel"
+
+
+def test_link_y_precio_web_de_la_esquina(monkeypatch):
+    from lector import miniaturas
+
+    def falso(url, cuerpo=None):
+        if cuerpo:
+            return {"data": {"shop": {"products": [{
+                "id": 123, "urlName": "serum-retinol-dermaglos", "name": "Serum Retinol Dermaglós Facial Antiage 25 ml",
+                "variants": [{"ean": "7790", "pvPrice": {"price": 25683, "prevPrice": 51365}}],
+                "images": [{"square": {"fullUrl": "https://le/r.jpg"}}]}]}}}
+        return {"products": []}
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    miniaturas.precargar([("", "Dermaglos Facial Serum Retinol 25 ml", "Dermaglos")])
+    web = miniaturas.web_de_la_esquina("", "Dermaglos Facial Serum Retinol 25 ml", "Dermaglos")
+    assert web == {"link": "https://farmacialaesquina.com.ar/p/serum-retinol-dermaglos/123",
+                   "precio": 25683, "antes": 51365}
+
+
+def test_si_no_esta_en_la_esquina_ni_farmacity_prueba_otras_farmacias(monkeypatch):
+    from lector import miniaturas
+
+    def falso(url, cuerpo=None):
+        if cuerpo or "farmacity" in url or "farmalife" in url:
+            return {"data": {"shop": {"products": []}}} if cuerpo else []
+        return [{"productName": "Minicam 2 mg x 10 comprimidos", "items": [{"images": [{"imageUrl": "https://fo/m.jpg"}]}]}]
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    assert miniaturas.foto_de_la_tienda("7796285286507", "MINICAM 2 mg comp.x 10") == "https://fo/m.jpg"
+    assert miniaturas.web_de_la_esquina("7796285286507", "MINICAM 2 mg comp.x 10") is None
