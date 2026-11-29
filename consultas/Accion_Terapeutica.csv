@@ -1,2 +1,56 @@
 sku;droga;accion;indicacion;fuente
 0000044525;;Antinflamatorio y Analgésico;"dolores; musculares, de espalda, menstruales y articulares";farmacialaesquina.com.ar
+;acetilsalicílico,ác.;Analgésico, antipirético y antiagregante plaquetario;;referencia general por droga, a confirmar con la farmacéutica
+;bisacodilo;Laxante estimulante;;referencia general por droga, a confirmar con la farmacéutica
+;carisoprolol+paracetamol;Relajante muscular y analgésico;;referencia general por droga, a confirmar con la farmacéutica
+;dehidrocólico,ác.+asoc.;Colerético (digestivo);;referencia general por droga, a confirmar con la farmacéutica
+;dexketoprofeno;Antiinflamatorio no esteroide (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac dietilamina;Antiinflamatorio no esteroide (AINE) de uso tópico;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac potásico;Antiinflamatorio no esteroide (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac potásico+asoc.;Antiinflamatorio no esteroide (AINE) y analgésico (asociación);;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac potásico+betametasona;Antiinflamatorio (AINE) con corticoide;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac potásico+paracetamol;Antiinflamatorio (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac sódico;Antiinflamatorio no esteroide (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac sódico+paracetamol;Antiinflamatorio (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac+pridinol;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac+vit.b,complejo;Antiinflamatorio (AINE) con vitaminas del complejo B (neuritis, dolor);;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac+vit.b12+asoc.;Antiinflamatorio (AINE) con vitamina B12;;referencia general por droga, a confirmar con la farmacéutica
+;diclofenac+vit.b12+betametasona;Antiinflamatorio (AINE) con vitamina B12 y corticoide;;referencia general por droga, a confirmar con la farmacéutica
+;dimeticona+asoc.;Antiflatulento;;referencia general por droga, a confirmar con la farmacéutica
+;dipirona;Analgésico y antipirético;;referencia general por droga, a confirmar con la farmacéutica
+;econazol,nitrato;Antimicótico de uso tópico;;referencia general por droga, a confirmar con la farmacéutica
+;esomeprazol;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica
+;etoricoxib;Antiinflamatorio no esteroide (AINE, inhibidor COX-2);;referencia general por droga, a confirmar con la farmacéutica
+;flurbiprofeno;Antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica
+;fosfato disódico+fosfato monosód;Laxante osmótico / evacuante;;referencia general por droga, a confirmar con la farmacéutica
+;ibuprofeno;Antiinflamatorio no esteroide (AINE), analgésico y antipirético;;referencia general por droga, a confirmar con la farmacéutica
+;ibuprofeno+clorzoxazona;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica
+;indometacina;Antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica
+;ketorolac;Analgésico antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica
+;lansoprazol;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica
+;loperamida;Antidiarreico;;referencia general por droga, a confirmar con la farmacéutica
+;meloxicam;Antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica
+;meloxicam+pridinol;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica
+;naproxeno;Antiinflamatorio no esteroide (AINE) y analgésico;;referencia general por droga, a confirmar con la farmacéutica
+;naproxeno+carisoprodol;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica
+;omeprazol;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica
+;orlistat;Inhibidor de la absorción de grasas (tratamiento de la obesidad);;referencia general por droga, a confirmar con la farmacéutica
+;pantoprazol;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica
+;pantoprazol magnésico;Inhibidor de la bomba de protones (antiácido, protector gástrico);;referencia general por droga, a confirmar con la farmacéutica
+;paracetamol;Analgésico y antipirético;;referencia general por droga, a confirmar con la farmacéutica
+;paracetamol+clorfeniramina+asoc.;Antigripal (analgésico, antipirético y antihistamínico);;referencia general por droga, a confirmar con la farmacéutica
+;paracetamol+dipirona;Analgésico y antipirético;;referencia general por droga, a confirmar con la farmacéutica
+;paracetamol+ibuprofeno;Analgésico, antipirético y antiinflamatorio;;referencia general por droga, a confirmar con la farmacéutica
+;paracetamol+pseudoefedrina+asoc.;Antigripal (analgésico y descongestivo);;referencia general por droga, a confirmar con la farmacéutica
+;piroxicam;Antiinflamatorio no esteroide (AINE);;referencia general por droga, a confirmar con la farmacéutica
+;piroxicam+carisoprodol;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica
+;piroxicam+carisoprodol+asoc.;Antiinflamatorio (AINE) y relajante muscular;;referencia general por droga, a confirmar con la farmacéutica
+;piroxicam+dexametasona+asoc.;Antiinflamatorio (AINE) con corticoide;;referencia general por droga, a confirmar con la farmacéutica
+;plántago ovata;Laxante formador de volumen (fibra);;referencia general por droga, a confirmar con la farmacéutica
+;plántago ovata+cassia angustif.;Laxante (fibra con estimulante vegetal);;referencia general por droga, a confirmar con la farmacéutica
+;propinox;Antiespasmódico;;referencia general por droga, a confirmar con la farmacéutica
+;sodio,fosfato;Laxante osmótico / evacuante;;referencia general por droga, a confirmar con la farmacéutica
+;tióctico,ác.;Antioxidante (neuropatía);;referencia general por droga, a confirmar con la farmacéutica
+;ulipristal,acetato;Anticonceptivo de emergencia;;referencia general por droga, a confirmar con la farmacéutica
+;ác.docosahexaenoico (dha);Suplemento de omega 3 (DHA);;referencia general por droga, a confirmar con la farmacéutica
+;vit.+minerales+asoc.;Suplemento vitamínico y mineral;;referencia general por droga, a confirmar con la farmacéutica
