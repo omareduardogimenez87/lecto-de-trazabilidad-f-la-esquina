@@ -1,6 +1,6 @@
 """Acción terapéutica por droga, solo desde un archivo con fuente verificable (nada generado).
 
-Archivo: consultas/Accion_Terapeutica.csv con columnas sku;droga;accion;indicacion;fuente
+Archivo: consultas/Accion_Terapeutica.csv con columnas sku;droga;accion;indicacion;fuente;etiqueta
 (sku o droga, al menos uno; indicacion es opcional). El texto se copia tal cual de la fuente.
 Ej.: "0000044525;;Antinflamatorio y Analgésico;...;farmacialaesquina.com.ar". Si no está, "sin dato".
 """
@@ -44,7 +44,8 @@ def del_sku(tabla: dict[str, dict[str, str]], sku: str) -> dict[str, str] | None
 
 
 def texto(dato: dict[str, str]) -> str:
-    salida = f"💡 Acción terapéutica: **{dato['accion']}**"
+    # "etiqueta" (opcional): para lo que no es medicamento (leches, nutrición, dermocosmética) dice "Referencia".
+    salida = f"💡 {dato.get('etiqueta') or 'Acción terapéutica'}: **{dato['accion']}**"
     if dato.get("indicacion"):
         salida += f" · Indicado para: {dato['indicacion']}"
     return salida + (f" _(fuente: {dato['fuente']})_" if dato.get("fuente") else "")

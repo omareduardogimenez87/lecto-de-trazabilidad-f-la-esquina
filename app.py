@@ -987,9 +987,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         texto = (f"**{p.nombre}**{etiqueta_id(p.sku)}  \n{p.marca} · _{p.categoria}_"
                  + (f"  \n💲 Precio de mostrador: **{pesos(precio)}**" if precio else "")
                  + (f"  \n{ETIQUETA_OFERTA}" if sku in con_oferta else ""))
-        dato_accion = accion.del_sku(tabla_de_acciones(accion.ARCHIVO.stat().st_mtime if accion.ARCHIVO.exists() else 0), p.sku)
-        if dato_accion:  # solo si está en el archivo, copiado de la fuente (nada generado)
-            texto += "  \n" + accion.texto(dato_accion)
+        texto += "  \n" + referencia(p.nombre, ean_por_sku.get(sku, ""), p.sku, p.marca)
         # Referencia: la página de La Esquina (a veces tiene promos y precios exclusivos de la web).
         texto += "  \n" + linea_web(ean_por_sku.get(sku, ""), p.nombre, p.marca)
         ean = ean_por_sku.get(sku, "")
@@ -1284,7 +1282,8 @@ def mostrar_ofertas(lista, hoy) -> None:
     for i, o in enumerate(lista):
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
         nombre_o = f"{o.producto} {o.presentacion}".strip()
-        con_miniatura(foto, con_id_al_lado(ofertas.ficha(o, hoy), o.id) + "  \n" + linea_web(o.codigo, nombre_o),
+        con_miniatura(foto, con_id_al_lado(ofertas.ficha(o, hoy), o.id) + "  \n" + referencia(nombre_o, o.codigo, o.id)
+                      + "  \n" + linea_web(o.codigo, nombre_o),
                       {"ID (SKU)": o.id, "Precio de mostrador": pesos(o.precio) if o.precio else "",
                        "Producto": o.producto, "Presentación": o.presentacion,
                        "Laboratorio": o.laboratorio, "Código de barras": o.codigo, "Nota": o.nota,
@@ -1496,6 +1495,31 @@ def resumen_del_producto(pregunta: str, encontradas: list, en_cajon: list) -> No
 @st.cache_data(show_spinner=False)
 def tabla_de_acciones(_mtime: float) -> dict:
     return accion.leer()
+
+
+def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "") -> str:
+    """Renglón "💡" para cualquier artículo (pedido de Edu, 29/11), siempre de una fuente, en este orden:
+
+    1. El archivo de acciones por SKU.  2. El vademécum por código de barras → acción de la droga.
+    3. La ficha de la página de La Esquina (acción terapéutica o, si no, el comienzo de la descripción).
+    4. Si no hay nada: "sin dato" y el link a Google modo IA.
+    """
+    tabla = tabla_de_acciones(accion.ARCHIVO.stat().st_mtime if accion.ARCHIVO.exists() else 0)
+    dato = accion.del_sku(tabla, sku)
+    if not dato and ean:
+        c = next((c for _, c in todos_los_vademecum() if c.codigo and c.codigo.lstrip("0") == ean.lstrip("0")), None)
+        dato = accion.de_la_droga(tabla, c.droga) if c else None
+    if dato:
+        return accion.texto(dato)
+    web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
+    if web.get("accion"):
+        return accion.texto({"accion": web["accion"], "fuente": "página web de La Esquina"})
+    if web.get("descripcion"):
+        corta = web["descripcion"] if len(web["descripcion"]) <= 140 else web["descripcion"][:140].rsplit(" ", 1)[0] + "…"
+        corta = corta.replace("$", "\\$")  # que Streamlit no lo tome como fórmula
+        return accion.texto({"etiqueta": "Referencia", "accion": corta, "fuente": "página web de La Esquina"})
+    return ("💡 Referencia: sin dato · [🤖 preguntar a Google (modo IA)](https://www.google.com/search?udm=50&q="
+            + quote(f"qué es {nombre}") + ")")
 
 
 def google_modo_ia(c) -> str:
