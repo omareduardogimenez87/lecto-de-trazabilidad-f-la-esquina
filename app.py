@@ -25,13 +25,14 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, ayuda, referencias, cajones, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, ayuda, referencias, cajones, carteles, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+import seccion_precios
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas):
+for _modulo in (consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
@@ -232,6 +233,9 @@ CONTROLADOS = [
 #   clave_app = "la-clave"
 # Sin esa línea la app abre como siempre. Se pide una vez por sesión del navegador.
 CLAVE_APP = str(secretos().get("clave_app", "")).strip()
+# Contraseña de la pestaña 🏷️ Precios (pedido de Edu, 29/11/2026): en Secrets  clave_precios = "la-clave".
+# Una sola clave por persona: si la app pide clave_app, ahí también sirve clave_precios y entra solo a Precios.
+CLAVE_PRECIOS = str(secretos().get("clave_precios", "")).strip()
 if CLAVE_APP and not st.session_state.get("entro"):
     with st.form("form_clave", border=True):
         st.markdown("🔒 **Ingresá la contraseña de la app**")
@@ -241,6 +245,10 @@ if CLAVE_APP and not st.session_state.get("entro"):
 
             if _hmac.compare_digest(escrita.strip(), CLAVE_APP):
                 st.session_state["entro"] = True
+                st.session_state["precios_ok"] = True  # ya puso una clave: Precios no la vuelve a pedir
+                st.rerun()
+            if CLAVE_PRECIOS and _hmac.compare_digest(escrita.strip(), CLAVE_PRECIOS):
+                st.session_state.update(entro=True, precios_ok=True, solo_precios=True, modo_precios=True)
                 st.rerun()
             st.error("Contraseña incorrecta.")
     st.stop()
@@ -285,6 +293,23 @@ st.session_state.setdefault("items", [])
 st.session_state.setdefault("ronda", 0)  # cambia después de guardar, para vaciar la carga de fotos
 st.session_state.setdefault("avisos", [])  # mensajes para mostrar después de guardar
 st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas en esta ronda
+
+# ------------------------------------------------------------ 🏷️ Precios (carteles de ofertas)
+# Para las perfumeras: no hace falta elegir usuario. Se entra con el botón o con el link ?seccion=precios.
+if st.query_params.get("seccion") == "precios":
+    st.session_state["modo_precios"] = True
+if st.session_state.get("modo_precios"):
+    if not st.session_state.get("solo_precios"):
+        def volver_a_la_app():
+            st.session_state["modo_precios"] = False
+            st.query_params.pop("seccion", None)
+
+        st.button("⬅️ Volver a la app", key="volver_app", on_click=volver_a_la_app)
+    if seccion_precios.pedir_clave(CLAVE_PRECIOS):
+        seccion_precios.mostrar(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
+                                not in ("false", "0", "no"))
+    st.stop()
+st.button("🏷️ Precios (carteles)", key="ir_a_precios", on_click=lambda: st.session_state.update(modo_precios=True))
 
 # ------------------------------------------------------------ ¿quién usa la app?
 # Los nombres salen en el orden de usuarios.json.
@@ -980,6 +1005,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
     ean_por_sku = {o.id.lstrip("0"): o.codigo for o in lista_ofertas if o.id}
     # Precio de mostrador: solo el de la lista de ofertas/precios cargada (si el producto está ahí).
     precio_por_sku = {o.id.lstrip("0"): o.precio for o in lista_ofertas if o.id and o.precio}
+    oferta_por_sku = {o.id.lstrip("0"): o for o in lista_ofertas if o.id}
     precargar_fotos([(ean_por_sku.get(p.sku.lstrip("0"), ""), p.nombre, p.marca) for p in encontrados[:MINIATURAS_MAX]])
     for i, p in enumerate(encontrados[:maximo]):
         sku = p.sku.lstrip("0")
@@ -995,6 +1021,9 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
                       {"ID (SKU)": p.sku, "Precio de mostrador": pesos(precio) if precio else "",
                        "Marca": p.marca, "Categoría": p.categoria, "Código de barras": ean,
                        **datos_web(ean, p.nombre, p.marca), **lo_que_hay_cargado(p.nombre, ean, p.sku, p.marca)})
+        oferta_sku = oferta_por_sku.get(sku)
+        if oferta_sku:
+            seccion_precios.boton_agregar(oferta_sku, "catalogo")
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
     st.divider()
@@ -1288,6 +1317,7 @@ def mostrar_ofertas(lista, hoy) -> None:
                        "Laboratorio": o.laboratorio, "Código de barras": o.codigo, "Nota": o.nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
+        seccion_precios.boton_agregar(o, "ofertas")
         st.divider()
 
 

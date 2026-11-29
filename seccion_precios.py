@@ -1,0 +1,336 @@
+"""Sección "🏷️ Precios": las perfumeras arman los carteles de ofertas para la 3nStar.
+
+1. Escanean con la pistola lectora (escribe el código y manda Enter).
+2. Cada artículo aparece con su referencia y su foto en miniatura.
+3. Se arma la tanda y un botón baja el .docx (un cartel por hoja) para imprimir desde Word.
+
+Los datos salen del Word de Germán (consultas/Precios_Quincena.docx, manda) y del Excel de
+ofertas OTC (consultas/Ofertas_OTC_completo.xlsx). La lógica de los carteles está en
+lector/carteles.py. Lo que se carga a mano (un precio que falta, un artículo que no está)
+vale solo para la tanda de esa pestaña: no se guarda.
+"""
+
+from __future__ import annotations
+
+import hmac
+import uuid
+from datetime import date, datetime
+
+import streamlit as st
+import streamlit.components.v1 as components
+
+from lector import carteles, miniaturas, ofertas, precios, registro
+from lector.ofertas import Oferta
+
+AVISO_DIAS = 2  # avisar cuando falten estos días (o menos) para que venza el período
+RETIRAR_DIAS = 3  # "carteles a retirar": los que vencen en estos días
+
+SIN_FOTO = ('<div style="width:64px; height:64px; border-radius:10px; background:#f1ecf4; '
+            'display:flex; align-items:center; justify-content:center; font-size:1.8rem;">💊</div>')
+
+# La pistola funciona como un teclado: después de cada lectura Streamlit vuelve a dibujar la
+# pantalla y el cursor se pierde. Esto lo vuelve a poner en el campo de la pistola, salvo que
+# la perfumera esté escribiendo en otro campo (un precio, la leyenda).
+SCRIPT_FOCO = """
+<script>
+const doc = window.parent.document;
+function enfocar() {
+  const caja = doc.querySelector('.st-key-pistola input');
+  if (!caja) return;
+  caja.setAttribute('autocomplete', 'off');
+  const activo = doc.activeElement;
+  const escribiendo = activo && activo !== caja && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA');
+  if (!escribiendo && activo !== caja) caja.focus();
+}
+enfocar();
+setTimeout(enfocar, 300);
+new MutationObserver(enfocar).observe(doc.body, {childList: true, subtree: true});
+</script>
+"""
+
+
+def hoy() -> date:
+    return registro.ahora().date()
+
+
+def _mtime(ruta) -> float:
+    return ruta.stat().st_mtime if ruta.exists() else 0
+
+
+@st.cache_data(show_spinner=False)
+def _del_word(_mt: float) -> list[Oferta]:
+    try:
+        return precios.leer() if precios.ARCHIVO.exists() else []
+    except Exception:
+        return []  # si el Word viene con otro formato, que no se caiga la app
+
+
+@st.cache_data(show_spinner=False)
+def _del_excel(_mt: float) -> list[Oferta]:
+    return ofertas.leer() if ofertas.ARCHIVO.exists() else []
+
+
+def listas() -> tuple[list[Oferta], list[Oferta]]:
+    return _del_word(_mtime(precios.ARCHIVO)), _del_excel(_mtime(ofertas.ARCHIVO))
+
+
+def plata_md(valor: float) -> str:
+    """$6.850,00 escapado para Markdown (si no, Streamlit lo toma como fórmula)."""
+    return carteles.plata(valor).replace("$", "\\$")
+
+
+# ------------------------------------------------------------ la tanda (en la sesión de cada pestaña)
+def _tanda() -> list[dict]:
+    return st.session_state.setdefault("tanda", [])
+
+
+def agregar(o: Oferta | None, codigo: str = "") -> None:
+    _tanda().append({"id": uuid.uuid4().hex[:8], "codigo": codigo or (o.codigo if o else ""), "oferta": o,
+                     "precio": None, "leyenda": ""})
+
+
+def ya_esta(codigo: str) -> bool:
+    return any(it["codigo"] and ofertas.mismo_codigo(it["codigo"], codigo) for it in _tanda())
+
+
+def _cuantos() -> int:
+    return len(_tanda())
+
+
+_n_botones = [0]  # para que cada botón ➕ tenga una clave distinta en cada recarga
+
+
+def boton_agregar(o: Oferta, lugar: str) -> None:
+    """Botón "➕ Agregar a la tanda de carteles" (para el Asistente, Ofertas y Catálogo)."""
+    if o.vigencia(hoy()) != "vigente":
+        return
+    _n_botones[0] += 1
+
+    def sumar():
+        agregar(o)
+        st.toast(f"🏷️ Agregado a la tanda: {o.producto} ({_cuantos()} en la tanda)")
+
+    st.button("➕ Agregar a la tanda de carteles", key=f"tanda_{lugar}_{o.codigo}_{o.id}_{_n_botones[0]}",
+              on_click=sumar)
+
+
+def al_escanear() -> None:
+    """Se llama cuando la pistola manda el Enter."""
+    codigo = ofertas.solo_digitos(st.session_state.get("pistola", ""))
+    st.session_state["pistola"] = ""  # el campo se limpia solo
+    if not codigo:
+        return
+    if ya_esta(codigo):
+        st.session_state["repetido"] = codigo
+        return
+    st.session_state.pop("repetido", None)
+    del_word, del_excel = listas()
+    agregar(carteles.buscar_oferta(codigo, del_word, del_excel), codigo)
+
+
+# ------------------------------------------------------------ lo que se ve
+def _foto(o: Oferta | None, codigo: str, con_fotos: bool):
+    if not con_fotos:
+        return None
+    nombre = f"{o.producto} {o.presentacion}".strip() if o else ""
+    foto, _ = miniaturas.foto_sin_esperar(codigo or (o.codigo if o else ""), nombre, o.laboratorio if o else "")
+    return foto
+
+
+def _descripcion(o: Oferta, precio: float | None) -> str:
+    lineas = [f"**{o.producto}** · {o.presentacion}".rstrip(" ·")]
+    lineas.append(" · ".join(x for x in (o.laboratorio, o.rubro, f"Código {o.codigo}" if o.codigo else "") if x))
+    vence = f"del {carteles.dia_mes(o.desde)} al {carteles.dia_mes(o.hasta)}"
+    lineas.append(f"🏷️ **{o.texto_oferta()}** · {vence}" + (" · se cartelea 2x1" if o.es_2x1() and o.tipo() != "2x1" else ""))
+    regular = precio if precio is not None else o.precio
+    if regular is not None:
+        lineas.append(f"💲 Precio regular {plata_md(regular)}" + (" _(cargado a mano)_" if precio is not None else ""))
+    elif o.precio_oferta is not None:
+        lineas.append(f"💲 Precio de oferta {plata_md(o.precio_oferta)}")
+    return "  \n".join(l for l in lineas if l)
+
+
+def _quitar(id_: str) -> None:
+    st.session_state["tanda"] = [it for it in _tanda() if it["id"] != id_]
+
+
+def _formulario_nuevo(it: dict) -> None:
+    """❓ El código no está en las listas: se carga a mano (solo para esta tanda)."""
+    with st.form(f"nuevo_{it['id']}", border=False):
+        c1, c2 = st.columns(2)
+        nombre = c1.text_input("Nombre", key=f"n_{it['id']}")
+        presentacion = c2.text_input("Presentación", key=f"p_{it['id']}")
+        c3, c4, c5 = st.columns(3)
+        tipo = c3.selectbox("Oferta", ["Descuento", "2x1"], key=f"t_{it['id']}")
+        pct = c4.number_input("% (si es descuento)", 0, 90, 0, 5, key=f"pc_{it['id']}")
+        precio = c5.number_input("Precio regular $", 0.0, step=100.0, format="%.2f", key=f"pr_{it['id']}")
+        c6, c7 = st.columns(2)
+        desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{it['id']}")
+        hasta = c7.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"h_{it['id']}")
+        if st.form_submit_button("Cargar en la tanda", type="primary"):
+            if not nombre.strip() or not precio or (tipo == "Descuento" and not pct):
+                st.error("Completá el nombre, el precio y el % (si es descuento).")
+            else:
+                it["oferta"] = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
+                                      codigo=it["codigo"], laboratorio="", oferta=tipo,
+                                      descuento=pct / 100 if tipo == "Descuento" else None, precio=float(precio),
+                                      desde=desde, hasta=hasta, nota="Cargado a mano en la tanda")
+                st.rerun()
+
+
+def _tarjeta(it: dict, con_fotos: bool) -> None:
+    o, dia = it["oferta"], hoy()
+    est = carteles.estado(o, dia, it["precio"])
+    with st.container(border=True, key=f"cartel_{it['id']}"):
+        c_foto, c_txt, c_x = st.columns([1, 5, 1], vertical_alignment="center")
+        foto = _foto(o, it["codigo"], con_fotos)
+        if foto:
+            c_foto.image(foto, width=64)
+        else:
+            c_foto.markdown(SIN_FOTO, unsafe_allow_html=True)
+        c_x.button("🗑️", key=f"quitar_{it['id']}", help="Sacar de la tanda", on_click=_quitar, args=(it["id"],))
+        icono = carteles.ICONOS[est]
+        if o is None:
+            c_txt.markdown(f"{icono} **Código {it['codigo']}: no está en las listas.** Cargalo acá abajo.")
+            _formulario_nuevo(it)
+            return
+        c_txt.markdown(_descripcion(o, it["precio"]))
+        if est == carteles.LISTO:
+            c_txt.markdown(f"{icono} **Listo para imprimir**")
+            it["leyenda"] = c_txt.text_input("Leyenda extra (opcional)", it["leyenda"], key=f"ley_{it['id']}",
+                                             placeholder="+ DE REGALO ... (HASTA AGOTAR STOCK)")
+        elif est == carteles.FALTA_PRECIO:
+            c_txt.markdown(f"{icono} **{carteles.por_que_no(o, it['precio'])}** Cargalo acá:")
+            precio = c_txt.number_input("Precio regular $", 0.0, step=100.0, format="%.2f", key=f"precio_{it['id']}",
+                                        value=None, placeholder="Ej. 6850")
+            if precio:
+                it["precio"] = float(precio)
+                st.rerun()
+        elif est == carteles.VENCIDA:
+            c_txt.markdown(f"{icono} **Oferta {o.vigencia(dia)}**: no se imprime.")
+        else:
+            c_txt.markdown(f"{icono} **{carteles.por_que_no(o)}** No se imprime por ahora.")
+
+
+def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    dia = hoy()
+    for nombre, lista in (("Lista de precios (Word de Germán)", del_word), ("Ofertas OTC (Excel)", del_excel)):
+        p = carteles.periodo(lista)
+        if not p:
+            continue
+        texto = f"**{nombre}:** ofertas del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}"
+        faltan = (p[1] - dia).days
+        if faltan < 0:
+            st.error(f"⛔ {texto}: **ya venció**. Hay que subir la lista nueva.")
+        elif faltan <= AVISO_DIAS:
+            st.warning(f"⏳ {texto}: vence {'hoy' if faltan == 0 else f'en {faltan} día(s)'}.")
+        else:
+            st.caption("🗓️ " + texto)
+
+
+def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    dia = hoy()
+    lista = carteles.a_retirar(del_word + del_excel, dia, RETIRAR_DIAS)
+    if not lista:
+        return
+    with st.expander(f"🧹 Carteles a retirar ({len(lista)}): vencidos o que vencen en {RETIRAR_DIAS} días"):
+        renglones = []
+        for o in lista:
+            cuando = "**vencida**" if o.hasta < dia else f"vence el {o.hasta.strftime('%d/%m')}"
+            renglones.append(f"- {o.producto} {o.presentacion}".rstrip() + f" · {cuando}")
+        st.markdown("\n".join(renglones))
+
+
+def _por_linea(del_word: list[Oferta]) -> None:
+    dia = hoy()
+    lista = [o for o in carteles.por_linea(del_word) if o.vigencia(dia) == "vigente" and not carteles.por_que_no(o)]
+    if not lista:
+        return
+    with st.expander(f"📋 Ofertas por línea o marca, sin código ({len(lista)})"):
+        st.caption("No se escanean: tildá las que quieras y tocá Agregar.")
+        nombres = {f"{o.producto} – {o.presentacion or 'sin detalle'} – {o.texto_oferta()} ({o.rubro})": o for o in lista}
+        ronda = st.session_state.setdefault("ronda_por_linea", 0)
+        elegidas = st.multiselect("Elegí las ofertas", list(nombres), key=f"por_linea_{ronda}",
+                                  placeholder="Tocá para elegir")
+        if st.button("➕ Agregar a la tanda", key="agregar_por_linea", disabled=not elegidas):
+            for n in elegidas:
+                agregar(nombres[n])
+            st.session_state["ronda_por_linea"] = ronda + 1  # la lista queda vacía para la próxima
+            st.rerun()
+
+
+def _repetido() -> None:
+    codigo = st.session_state.get("repetido")
+    if not codigo:
+        return
+    st.warning(f"El código {codigo} ya está en la tanda. ¿Querés otro cartel igual?")
+    c1, c2 = st.columns(2)
+    if c1.button("Sí, otro cartel", key="repetido_si", use_container_width=True):
+        del_word, del_excel = listas()
+        agregar(carteles.buscar_oferta(codigo, del_word, del_excel), codigo)
+        st.session_state.pop("repetido", None)
+        st.rerun()
+    if c2.button("No", key="repetido_no", use_container_width=True):
+        st.session_state.pop("repetido", None)
+        st.rerun()
+
+
+def _descarga() -> None:
+    dia = hoy()
+    estados = [carteles.estado(it["oferta"], dia, it["precio"]) for it in _tanda()]
+    listos = [it for it, e in zip(_tanda(), estados) if e == carteles.LISTO]
+    partes = [f"**{len(listos)} cartel(es) listo(s)**"]
+    for est, texto in ((carteles.FALTA_PRECIO, "sin precio"), (carteles.NO_ESTA, "sin cargar"),
+                       (carteles.VENCIDA, "vencido(s)"), (carteles.SIN_MODELO, "sin modelo")):
+        n = estados.count(est)
+        if n:
+            partes.append(f"{n} {texto}")
+    st.markdown(" · ".join(partes))
+    c1, c2 = st.columns([3, 1])
+    if listos:
+        archivo = carteles.generar([carteles.cartel_de(it["oferta"], it["precio"],
+                                                       st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
+                                    for it in listos])
+        c1.download_button(f"🖨️ Descargar {len(listos)} cartel(es) para imprimir (.docx)", archivo,
+                           file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.docx", type="primary",
+                           mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                           use_container_width=True, key="descargar_carteles")
+    if _tanda() and c2.button("🧹 Vaciar", key="vaciar_tanda", use_container_width=True, help="Empezar una tanda nueva"):
+        st.session_state["tanda"] = []
+        st.rerun()
+
+
+def pedir_clave(clave: str) -> bool:
+    """La contraseña de la pestaña Precios (clave_precios en Secrets), una vez por sesión."""
+    if not clave or st.session_state.get("precios_ok"):
+        return True
+    with st.form("form_clave_precios", border=True):
+        st.markdown("🔒 **Ingresá la contraseña de Precios**")
+        escrita = st.text_input("Contraseña", type="password", key="clave_precios_txt")
+        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
+            if hmac.compare_digest(escrita.strip(), clave):
+                st.session_state["precios_ok"] = True
+                st.rerun()
+            st.error("Contraseña incorrecta.")
+    return False
+
+
+def mostrar(con_fotos: bool = True) -> None:
+    st.subheader("🏷️ Precios: carteles de ofertas")
+    del_word, del_excel = listas()
+    _periodo(del_word, del_excel)
+    st.text_input("Escaneá el código con la pistola (o escribilo y Enter)", key="pistola", on_change=al_escanear,
+                  placeholder="▮▮▮ esperando código…")
+    components.html(SCRIPT_FOCO, height=0)
+    _repetido()
+    _descarga()
+    for it in reversed(_tanda()):  # el último escaneado, arriba
+        _tarjeta(it, con_fotos)
+    _por_linea(del_word)
+    _retirar(del_word, del_excel)
+    with st.expander("❓ Cómo imprimir"):
+        st.markdown(
+            "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
+            "2. Tocá **🖨️ Descargar** y abrí el archivo con **Word**.\n"
+            "3. Archivo → Imprimir → elegí la **3nStar**. Sale un cartel por corte.\n\n"
+            "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda.")

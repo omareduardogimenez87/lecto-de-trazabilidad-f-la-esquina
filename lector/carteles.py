@@ -1,0 +1,326 @@
+"""Carteles de ofertas para la impresora térmica 3nStar (rollo de 80 mm).
+
+Arma un .docx con un cartel por hoja a partir del modelo consultas/ofertas.docx (el marco
+doble grueso de 7,2 cm). Cada hoja mide 7,8 cm de ancho y tan alto como su cartel, así la
+impresora corta un cartel por vez. Se imprime desde Word.
+
+Formatos (pedido de Edu, 29/11/2026):
+  A) 2x1 y 50 %:  NOMBRE / EAN / Oferta Pagás C/U: $3.425,00 / 2X1 Pagás: $6.850,00 / (DESDE EL .. AL ..)
+  B) descuento:   NOMBRE / EAN / PRECIO REGULAR: $X / OFERTA: $Y / (DESDE EL .. AL ..)
+  Por línea o marca sin código ni precio: OFERTA: -50% OFF.
+Los 3x2 y "2da unidad" todavía no tienen modelo: no se imprimen.
+"""
+
+from __future__ import annotations
+
+import copy
+import io
+import zipfile
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from lxml import etree
+
+from .ofertas import Oferta
+
+MODELO = Path(__file__).resolve().parent.parent / "consultas" / "ofertas.docx"
+W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+NS = {"w": W}
+XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
+
+LARGO_MAXIMO = 34  # caracteres del nombre antes de abreviar
+LARGO_LETRA_CHICA = 36  # desde acá el nombre va en 10,5 pt
+ABREVIATURAS = [
+    ("RAPIDA ACCION", "RAP ACC"), ("CAPS.GELATIN.BLANDA", "CAPS.GEL.BL."), ("CAPS.GELAT.BLANDA", "CAPS.GEL.BL."),
+    ("CAPS.BLANDAS", "CAPS.BL."), ("JARABE PEDIATRICO", "JBE.PED."), ("C/DOSIFICADOR", "C/DOSIF."),
+    ("DESINFLAMANTE", "DESINF."), ("BLISTER", "BL."), ("VITAMINA", "VIT."), ("SHAMP.", "SH."),
+]
+
+# Medidas en dxa (1 cm = 567 dxa). Las probó Edu con la 3nStar.
+ANCHO_HOJA = 4422  # 7,8 cm
+MARGEN_LATERAL = 170  # 3 mm
+ANCHO_CARTEL = ANCHO_HOJA - 2 * MARGEN_LATERAL  # 4082 = 7,2 cm
+ALTO_A = 2653
+ALTO_A_LETRA_CHICA = 2625
+ALTO_B = 2835
+ALTO_RENGLON_EXTRA = 300  # leyenda extra o nombre en dos renglones
+
+# Tamaños de letra (en medios puntos, como los guarda Word).
+LETRA_NOMBRE, LETRA_NOMBRE_CHICA, LETRA_EAN, LETRA_TEXTO, LETRA_PRECIO, LETRA_LEYENDA = 23, 21, 22, 24, 56, 20
+
+
+def plata(valor: float) -> str:
+    """$6.850,00: siempre con 2 decimales (pesos() de ofertas.py saca los ",00")."""
+    texto = f"{round(valor, 2):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return "$" + texto
+
+
+def nombre_del_cartel(producto: str, presentacion: str = "") -> str:
+    """NOMBRE + presentación en mayúsculas, abreviado si pasa de 34 caracteres."""
+    nombre = " ".join(f"{producto} {presentacion}".upper().split())
+    for largo, corto in ABREVIATURAS:
+        if len(nombre) <= LARGO_MAXIMO:
+            break
+        nombre = nombre.replace(largo, corto)
+    return nombre
+
+
+def dia_mes(d: date | None) -> str:
+    return d.strftime("%d-%m") if d else "??-??"
+
+
+@dataclass
+class Cartel:
+    nombre: str
+    linea2: str  # el EAN (o "TODA LA LINEA" en las ofertas por marca)
+    formato: str  # "A" (2x1/50 %), "B" (descuento) o "linea" (-50% OFF sin precio)
+    desde: date | None
+    hasta: date | None
+    regular: float | None = None
+    oferta: float | None = None  # B: precio de oferta
+    texto_oferta: str = ""  # "linea": "-50% OFF"
+    leyenda: str = ""
+
+    def alto(self) -> int:
+        if self.formato == "A":
+            alto = ALTO_A_LETRA_CHICA if len(self.nombre) >= LARGO_LETRA_CHICA else ALTO_A
+        else:
+            alto = ALTO_B
+        if self.leyenda:
+            alto += ALTO_RENGLON_EXTRA
+        if LARGO_MAXIMO < len(self.nombre) < LARGO_LETRA_CHICA:  # no entra en un renglón y no se achica
+            alto += ALTO_RENGLON_EXTRA
+        return alto
+
+
+def _pct(d: float) -> str:
+    return f"{round(d * 100):g}%"
+
+
+def por_que_no(o: Oferta, precio: float | None = None) -> str:
+    """Por qué no se puede imprimir el cartel de esta oferta ("" si se puede)."""
+    if o.tipo() in ("3x2", "2da unidad"):
+        return f"Los {o.oferta} todavía no tienen modelo de cartel."
+    regular = precio if precio is not None else o.precio
+    if regular is None and o.precio_oferta is None:
+        if not o.codigo and o.descuento:
+            return ""  # oferta por línea: "OFERTA: -50% OFF"
+        return "Falta el precio regular."
+    if not o.es_2x1() and regular is not None and o.precio_oferta is None and not o.descuento:
+        return "Falta el % de descuento."
+    return ""
+
+
+def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cartel:
+    """El cartel de una oferta. `precio` es el regular cargado a mano (tiene prioridad)."""
+    motivo = por_que_no(o, precio)
+    if motivo:
+        raise ValueError(motivo)
+    nombre = nombre_del_cartel(o.producto, o.presentacion)
+    linea2 = o.codigo or (o.presentacion or "").upper()
+    if not o.codigo and o.presentacion:  # por línea: la presentación va abajo, no en el nombre
+        nombre = nombre_del_cartel(o.producto)
+    regular = precio if precio is not None else o.precio
+    base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip())
+    if regular is None and o.precio_oferta is None:
+        return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
+    if o.es_2x1() and regular is not None:
+        return Cartel(formato="A", regular=regular, **base)
+    if regular is None:  # precio fijo sin regular (ej. pañales)
+        return Cartel(formato="B", oferta=o.precio_oferta, **base)
+    if precio is None and o.precio_oferta is not None:
+        final = o.precio_oferta
+    else:
+        final = regular * (1 - (o.descuento or 0))
+    return Cartel(formato="B", regular=regular, oferta=final, **base)
+
+
+# ------------------------------------------------------------ armado del .docx
+def _q(tag: str) -> str:
+    return f"{{{W}}}{tag}"
+
+
+def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subrayado: bool = False):
+    r = etree.Element(_q("r"))
+    rpr = etree.SubElement(r, _q("rPr"))
+    f = etree.SubElement(rpr, _q("rFonts"))
+    for k in ("ascii", "eastAsia", "hAnsi", "cs"):
+        f.set(_q(k), fuente)
+    if negrita:
+        etree.SubElement(rpr, _q("b"))
+        etree.SubElement(rpr, _q("bCs"))
+    etree.SubElement(rpr, _q("color")).set(_q("val"), "000000")
+    if tamano:
+        etree.SubElement(rpr, _q("sz")).set(_q("val"), str(tamano))
+        etree.SubElement(rpr, _q("szCs")).set(_q("val"), str(tamano))
+    if subrayado:
+        etree.SubElement(rpr, _q("u")).set(_q("val"), "single")
+    t = etree.SubElement(r, _q("t"))
+    t.text = texto
+    t.set(XML_SPACE, "preserve")
+    return r
+
+
+def _parrafo(*runs):
+    p = etree.Element(_q("p"))
+    ppr = etree.SubElement(p, _q("pPr"))
+    etree.SubElement(ppr, _q("jc")).set(_q("val"), "center")
+    for r in runs:
+        p.append(r)
+    return p
+
+
+def _parrafos(c: Cartel) -> list:
+    letra = LETRA_NOMBRE_CHICA if len(c.nombre) >= LARGO_LETRA_CHICA else LETRA_NOMBRE
+    ps = [_parrafo(_run(c.nombre, "Calibri", letra)), _parrafo(_run(c.linea2, "Calibri", LETRA_EAN))]
+    narrow = "Arial Narrow"
+    if c.formato == "A":
+        ps.append(_parrafo(_run(f"Oferta Pagás C/U: {plata(c.regular / 2)}", narrow, LETRA_TEXTO)))
+        ps.append(_parrafo(_run("2X1 Pagás: ", narrow, LETRA_TEXTO, subrayado=True),
+                           _run(plata(c.regular), "Impact", LETRA_PRECIO)))
+    elif c.formato == "B":
+        if c.regular is not None:
+            ps.append(_parrafo(_run(f"PRECIO REGULAR: {plata(c.regular)}", narrow, LETRA_TEXTO)))
+        ps.append(_parrafo(_run("OFERTA: ", narrow, LETRA_TEXTO), _run(plata(c.oferta), "Impact", LETRA_PRECIO)))
+    else:
+        ps.append(_parrafo(_run("OFERTA: ", narrow, LETRA_TEXTO), _run(c.texto_oferta, "Impact", LETRA_PRECIO)))
+    if c.leyenda:
+        ps.append(_parrafo(_run(c.leyenda.upper(), narrow, LETRA_LEYENDA)))
+    ps.append(_parrafo(_run(f"(DESDE EL {dia_mes(c.desde)} AL {dia_mes(c.hasta)})", "Impact", None, negrita=False)))
+    return ps
+
+
+def _tabla(modelo_tbl, c: Cartel):
+    """Copia la tabla del modelo, deja solo la celda del medio (la del marco) y le pone el cartel."""
+    t = copy.deepcopy(modelo_tbl)
+    tp = t.find("w:tblPr", NS)
+    tp.find("w:tblW", NS).set(_q("w"), str(ANCHO_CARTEL))
+    ind = tp.find("w:tblInd", NS)
+    if ind is not None:
+        ind.set(_q("w"), "0")
+    jc = etree.Element(_q("jc"))
+    jc.set(_q("val"), "center")
+    tp.find("w:tblW", NS).addnext(jc)
+    grid = t.find("w:tblGrid", NS)
+    for g in list(grid):
+        grid.remove(g)
+    etree.SubElement(grid, _q("gridCol")).set(_q("w"), str(ANCHO_CARTEL))
+    tr = t.find("w:tr", NS)
+    celdas = tr.findall("w:tc", NS)
+    celda = celdas[1]
+    for otra in (celdas[0], celdas[2]):
+        tr.remove(otra)
+    celda.find("w:tcPr/w:tcW", NS).set(_q("w"), str(ANCHO_CARTEL))
+    for p in celda.findall("w:p", NS):
+        celda.remove(p)
+    for p in _parrafos(c):
+        celda.append(p)
+    return t
+
+
+def _seccion(alto: int, ultima: bool):
+    s = etree.Element(_q("sectPr"))
+    if not ultima:
+        etree.SubElement(s, _q("type")).set(_q("val"), "nextPage")
+    pg = etree.SubElement(s, _q("pgSz"))
+    pg.set(_q("w"), str(ANCHO_HOJA))
+    pg.set(_q("h"), str(alto))
+    m = etree.SubElement(s, _q("pgMar"))
+    for k, v in (("top", 0), ("right", MARGEN_LATERAL), ("bottom", 0), ("left", MARGEN_LATERAL),
+                 ("header", 0), ("footer", 0), ("gutter", 0)):
+        m.set(_q(k), str(v))
+    return s
+
+
+def _separador():
+    """Párrafo mínimo después de cada tabla (Word lo exige); lleva el corte de sección."""
+    p = etree.Element(_q("p"))
+    ppr = etree.SubElement(p, _q("pPr"))
+    sp = etree.SubElement(ppr, _q("spacing"))
+    for k, v in (("before", "0"), ("after", "0"), ("line", "20"), ("lineRule", "exact")):
+        sp.set(_q(k), v)
+    rpr = etree.SubElement(ppr, _q("rPr"))
+    etree.SubElement(rpr, _q("sz")).set(_q("val"), "2")
+    return p
+
+
+def generar(carteles: list[Cartel], modelo: Path = MODELO) -> bytes:
+    """El .docx listo para imprimir: un cartel por hoja."""
+    if not carteles:
+        raise ValueError("No hay carteles para imprimir.")
+    with zipfile.ZipFile(modelo) as z:
+        raiz = etree.fromstring(z.read("word/document.xml"))
+        archivos = [(i, z.read(i.filename)) for i in z.infolist() if not i.filename.endswith("/")]
+    cuerpo = raiz.find("w:body", NS)
+    modelo_tbl = cuerpo.findall("w:tbl", NS)[1]  # la del Tafirol Duo
+    for el in list(cuerpo):
+        cuerpo.remove(el)
+    for i, c in enumerate(carteles):
+        cuerpo.append(_tabla(modelo_tbl, c))
+        sep = _separador()
+        ultima = i == len(carteles) - 1
+        if ultima:
+            cuerpo.append(sep)
+            cuerpo.append(_seccion(c.alto(), ultima=True))
+        else:
+            sep.find("w:pPr", NS).append(_seccion(c.alto(), ultima=False))
+            cuerpo.append(sep)
+    salida = io.BytesIO()
+    with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as zo:
+        for info, datos in archivos:
+            if info.filename == "word/document.xml":
+                datos = etree.tostring(raiz, xml_declaration=True, encoding="UTF-8", standalone=True)
+            zo.writestr(info, datos)
+    return salida.getvalue()
+
+
+# ------------------------------------------------------------ la tanda (lo que se escanea)
+LISTO, FALTA_PRECIO, NO_ESTA, VENCIDA, SIN_MODELO = "listo", "falta_precio", "no_esta", "vencida", "sin_modelo"
+ICONOS = {LISTO: "✅", FALTA_PRECIO: "⚠️", NO_ESTA: "❓", VENCIDA: "⛔", SIN_MODELO: "🚧"}
+
+
+def buscar_oferta(codigo: str, del_word: list[Oferta], del_excel: list[Oferta]) -> Oferta | None:
+    """La oferta de ese código. Manda el Word de Germán; si no está ahí, el Excel OTC."""
+    from .ofertas import mismo_codigo
+
+    for lista in (del_word, del_excel):
+        encontradas = [o for o in lista if o.codigo and mismo_codigo(o.codigo, codigo)]
+        if encontradas:
+            con_precio = [o for o in encontradas if o.precio is not None or o.precio_oferta is not None]
+            return (con_precio or encontradas)[0]
+    return None
+
+
+def estado(o: Oferta | None, hoy: date, precio: float | None = None) -> str:
+    if o is None:
+        return NO_ESTA
+    if o.vigencia(hoy) != "vigente":
+        return VENCIDA
+    if o.tipo() in ("3x2", "2da unidad"):
+        return SIN_MODELO
+    return FALTA_PRECIO if por_que_no(o, precio) else LISTO
+
+
+def periodo(lista: list[Oferta]) -> tuple[date, date] | None:
+    """El período que más se repite (ej. 16-11 al 30-11)."""
+    from collections import Counter
+
+    fechas = Counter((o.desde, o.hasta) for o in lista if o.desde and o.hasta)
+    return fechas.most_common(1)[0][0] if fechas else None
+
+
+def a_retirar(lista: list[Oferta], hoy: date, dias: int = 3) -> list[Oferta]:
+    """Ofertas ya vencidas o que vencen en los próximos días (para sacar los carteles a tiempo)."""
+    vistos, salida = set(), []
+    for o in sorted((o for o in lista if o.hasta and (o.hasta - hoy).days <= dias), key=lambda o: (o.hasta, o.producto)):
+        clave = (o.producto, o.presentacion)
+        if clave not in vistos:
+            vistos.add(clave)
+            salida.append(o)
+    return salida
+
+
+def por_linea(lista: list[Oferta]) -> list[Oferta]:
+    """Ofertas por línea o marca, sin código de barras (no se escanean: se eligen de una lista)."""
+    return [o for o in lista if not o.codigo]

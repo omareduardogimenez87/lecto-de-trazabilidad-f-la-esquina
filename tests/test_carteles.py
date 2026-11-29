@@ -1,0 +1,142 @@
+"""Carteles de ofertas para la 3nStar y la sección 🏷️ Precios."""
+
+import io
+import zipfile
+from datetime import date
+from pathlib import Path
+
+from streamlit.testing.v1 import AppTest
+
+from lector import carteles, ofertas, precios
+from lector.ofertas import Oferta
+
+APP = str(Path(__file__).resolve().parent.parent / "app.py")
+HOY = date(2026, 11, 24)
+EXCEL = ofertas.leer()
+WORD = precios.leer(anio=2026)
+
+
+def oferta(**kw):
+    base = dict(id="", producto="PRODUCTO", presentacion="", codigo="7790000000001", laboratorio="", oferta="Descuento",
+                descuento=0.3, precio=10000.0, desde=date(2026, 11, 10), hasta=date(2026, 12, 7), nota="")
+    base.update(kw)
+    return Oferta(**base)
+
+
+def texto_del_docx(datos: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(datos)) as z:
+        return z.read("word/document.xml").decode("utf-8")
+
+
+def test_moneda_del_cartel_con_dos_decimales():
+    assert carteles.plata(6850) == "$6.850,00"
+    assert carteles.plata(3660.05) == "$3.660,05"
+    assert carteles.plata(42546.4) == "$42.546,40"
+
+
+def test_nombre_en_mayusculas_y_abreviado():
+    assert carteles.nombre_del_cartel("Tafirol Duo", "comp.blister x 10") == "TAFIROL DUO COMP.BLISTER X 10"
+    # pasa de 34: se abrevia en orden hasta que entre
+    assert carteles.nombre_del_cartel("TAFIROL PLUS RAPIDA ACCION", "caps.bl. x 16") == "TAFIROL PLUS RAP ACC CAPS.BL. X 16"
+    corto = "IBUPIRAC RAPIDA ACCION X 10"  # entra: no se toca
+    assert carteles.nombre_del_cartel(corto) == corto
+
+
+def test_el_50_se_cartelea_como_2x1():
+    tafirol = carteles.buscar_oferta("7798140257998", [], EXCEL)  # 2x1, regular 6.850
+    c = carteles.cartel_de(tafirol)
+    assert c.formato == "A" and c.regular == 6850
+    forte = carteles.buscar_oferta("7798140250395", [], EXCEL)  # "2x1 / 50%"
+    assert carteles.cartel_de(forte).formato == "A"
+    assert carteles.cartel_de(oferta(descuento=0.5)).formato == "A"  # 50 % común (Word) también
+
+
+def test_descuento_comun():
+    c = carteles.cartel_de(oferta(descuento=0.3, precio=10000))
+    assert c.formato == "B" and c.regular == 10000 and c.oferta == 7000
+    # precio fijo sin regular (pañales): solo OFERTA
+    c = carteles.cartel_de(oferta(precio=None, descuento=None, precio_oferta=18499.9, oferta="Precio de oferta"))
+    assert c.formato == "B" and c.regular is None and c.oferta == 18499.9
+
+
+def test_oferta_por_linea_sin_precio():
+    o = oferta(producto="ALGABO", presentacion="Toda la linea", codigo="", precio=None, descuento=0.5)
+    c = carteles.cartel_de(o)
+    assert c.formato == "linea" and c.texto_oferta == "-50% OFF" and c.linea2 == "TODA LA LINEA"
+    assert any(x.producto.startswith("ALGABO") for x in carteles.por_linea(WORD))
+
+
+def test_estados_de_la_tanda():
+    assert carteles.estado(None, HOY) == carteles.NO_ESTA
+    sin_precio = oferta(precio=None)
+    assert carteles.estado(sin_precio, HOY) == carteles.FALTA_PRECIO
+    assert carteles.estado(sin_precio, HOY, precio=5000) == carteles.LISTO  # cargado a mano
+    assert carteles.estado(oferta(), date(2026, 12, 8)) == carteles.VENCIDA
+    assert carteles.estado(oferta(oferta="3x2", descuento=None), HOY) == carteles.SIN_MODELO
+
+
+def test_manda_el_word_y_tolera_ceros():
+    word = [oferta(codigo="7790000000001", precio=2000.0)]
+    excel = [oferta(codigo="7790000000001", precio=1000.0)]
+    assert carteles.buscar_oferta("07790000000001", word, excel).precio == 2000
+    assert carteles.buscar_oferta("7790000000001", [], excel).precio == 1000
+    assert carteles.buscar_oferta("123", word, excel) is None
+
+
+def test_periodo_y_carteles_a_retirar():
+    lista = [oferta(hasta=date(2026, 11, 30), desde=date(2026, 11, 16)), oferta(producto="OTRO", hasta=date(2026, 12, 20))]
+    assert carteles.periodo(lista) in ((date(2026, 11, 16), date(2026, 11, 30)), (date(2026, 11, 10), date(2026, 12, 20)))
+    assert [o.producto for o in carteles.a_retirar(lista, date(2026, 11, 28))] == ["PRODUCTO"]
+
+
+def test_genera_el_docx_un_cartel_por_hoja():
+    lista = [carteles.cartel_de(carteles.buscar_oferta("7798140257998", [], EXCEL)),
+             carteles.cartel_de(oferta(), leyenda="+ de regalo factor ae x100 ml (hasta agotar stock)")]
+    xml = texto_del_docx(carteles.generar(lista))
+    assert xml.count("<w:tbl>") == 2 and xml.count("<w:sectPr") == 2
+    assert 'w:w="4422"' in xml and 'w:val="thinThickSmallGap"' in xml
+    assert "Oferta Pagás C/U: $3.425,00" in xml and "$6.850,00" in xml and "2X1 Pagás: " in xml
+    assert "PRECIO REGULAR: $10.000,00" in xml and "$7.000,00" in xml
+    assert "(DESDE EL 10-11 AL 07-12)" in xml and "+ DE REGALO FACTOR AE X100 ML" in xml
+
+
+def test_seccion_precios_con_la_pistola():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.button(key="ir_a_precios").click().run()
+    assert not at.exception and not at.pills  # no hace falta elegir usuario
+    at.text_input(key="pistola").input("7798140257998").run()
+    assert not at.exception and at.text_input(key="pistola").value == ""  # se limpia sola
+    assert any("TAFIROL DUO" in m.value for m in at.markdown)
+    assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
+    at.text_input(key="pistola").input("7798140257998").run()  # repetido: pregunta
+    assert any("ya está en la tanda" in w.value for w in at.warning)
+    at.button(key="repetido_si").click().run()
+    assert any("2 cartel(es) listo(s)" in m.value for m in at.markdown)
+    at.text_input(key="pistola").input("1234567890123").run()  # no está: formulario
+    assert any("no está en las listas" in m.value for m in at.markdown)
+
+
+def test_clave_de_precios_entra_solo_a_precios():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["clave_app"] = "general"
+    at.secrets["clave_precios"] = "perfumeria"
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="clave_ingresada").input("perfumeria")
+    at.button[0].click().run()
+    assert not at.exception and not at.pills
+    assert at.text_input(key="pistola") is not None
+    assert not any(b.label == "⬅️ Volver a la app" for b in at.button)
+
+
+def test_clave_de_precios_sin_clave_general():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["clave_precios"] = "perfumeria"
+    at.run()
+    at.button(key="ir_a_precios").click().run()
+    assert not any(t.key == "pistola" for t in at.text_input)
+    at.text_input(key="clave_precios_txt").input("perfumeria")
+    at.button[1].click().run()
+    assert any(t.key == "pistola" for t in at.text_input)
