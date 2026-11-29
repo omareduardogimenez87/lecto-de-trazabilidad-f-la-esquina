@@ -166,7 +166,7 @@ def _numero(x) -> float | None:
 
 
 def link_drubbit(prod) -> dict | None:
-    """Ficha del producto en la página de La Esquina: {"link", "precio", "antes"}.
+    """Ficha del producto en la página de La Esquina: {"link", "precio", "antes", "sku"}.
 
     precio = precio web de hoy; antes = precio tachado (solo si es mayor). None si no hay link.
     """
@@ -176,8 +176,9 @@ def link_drubbit(prod) -> dict | None:
     pv = variante.get("pvPrice") or {}
     precio = _numero(pv.get("price"))
     antes = _numero(pv.get("prevPrice"))
+    sku = str(variante.get("sku") or prod.get("sku") or "").strip()
     return {"link": f"{TIENDA}/p/{prod['urlName']}/{prod['id']}", "precio": precio,
-            "antes": antes if precio and antes and antes > precio else None}
+            "antes": antes if precio and antes and antes > precio else None, "sku": sku}
 
 
 def foto_de_la_esquina(datos, ean: str = "", nombre: str = "", marca: str = "") -> str | None:
