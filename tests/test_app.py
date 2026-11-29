@@ -280,7 +280,9 @@ def test_sugerencias_y_ficha_del_vademecum():
     assert not at.exception
     sug = [b for b in at.button if b.key and b.key.startswith("sugerencia") and b.label == "CLINAL"]
     sug[0].click().run()
-    assert at.text_input(key="consulta_txt").value == "CLINAL cobertura"
+    # Encontró: la caja queda vacía y se ve la cobertura de CLINAL.
+    assert at.text_input(key="consulta_txt").value == ""
+    assert list(at.dataframe[0].value["Obra social"]) == ["Vale Salud"]
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.text_input(key="consulta_txt").input("clinal")
     at.button(key="btn_buscar").click().run()
@@ -393,3 +395,31 @@ def test_buscador_tiene_icono_de_foto_y_catalogo_destaca_oferta():
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     assert any("EN OFERTA" in m.value for m in at.markdown)
+
+
+def test_caja_se_vacia_si_encuentra_y_queda_si_no():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("tafirol")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert at.text_input(key="consulta_txt").value == ""  # encontró: caja vacía
+    assert any("Lo que hay cargado" in i.value for i in at.info)  # y los resultados siguen
+    assert any("tafirol" in c.value for c in at.caption)  # "Resultados de: tafirol"
+    at.text_input(key="consulta_txt").input("zzzqqq")
+    at.button(key="btn_buscar").click().run()
+    assert at.text_input(key="consulta_txt").value == "zzzqqq"  # no encontró: queda para corregirlo
+    assert any("Artículo no encontrado" in i.value for i in at.info)
+    at.pills(key="consulta_cat").set_value("🗄️ Cajones").run()  # tocar una categoría no rompe
+    assert not at.exception
+
+
+def test_mas_buscados_de_la_semana():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("tafirol")
+    at.button(key="btn_buscar").click().run()
+    at.text_input(key="consulta_txt").input("zzzqqq")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    caja = next(e for e in at.expander if "Más buscados" in e.label)
+    textos = " ".join(m.value for m in caja.markdown)
+    assert "tafirol" in textos and "zzzqqq" in textos

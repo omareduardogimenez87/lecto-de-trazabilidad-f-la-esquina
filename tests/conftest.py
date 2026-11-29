@@ -1,0 +1,10 @@
+"""Las búsquedas que hacen las pruebas se anotan en una carpeta temporal, no en registros/."""
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def busquedas_en_carpeta_temporal(tmp_path, monkeypatch):
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO_BUSQUEDAS", tmp_path / "busquedas.csv")
