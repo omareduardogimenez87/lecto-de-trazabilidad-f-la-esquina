@@ -978,10 +978,14 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         st.caption("Por categoría: " + " · ".join(f"{c} ({n})" for c, n in cats.most_common(4))
                    + "  \nPor marca: " + " · ".join(f"{m} ({n})" for m, n in marcas.most_common(5)))
     ean_por_sku = {o.id.lstrip("0"): o.codigo for o in lista_ofertas if o.id}
+    # Precio de mostrador: solo el de la lista de ofertas/precios cargada (si el producto está ahí).
+    precio_por_sku = {o.id.lstrip("0"): o.precio for o in lista_ofertas if o.id and o.precio}
     precargar_fotos([(ean_por_sku.get(p.sku.lstrip("0"), ""), p.nombre, p.marca) for p in encontrados[:MINIATURAS_MAX]])
     for i, p in enumerate(encontrados[:maximo]):
         sku = p.sku.lstrip("0")
+        precio = precio_por_sku.get(sku)
         texto = (f"**{p.nombre}**{etiqueta_id(p.sku)}  \n{p.marca} · _{p.categoria}_"
+                 + (f"  \n💲 Precio de mostrador: **{pesos(precio)}**" if precio else "")
                  + (f"  \n{ETIQUETA_OFERTA}" if sku in con_oferta else ""))
         dato_accion = accion.del_sku(tabla_de_acciones(accion.ARCHIVO.stat().st_mtime if accion.ARCHIVO.exists() else 0), p.sku)
         if dato_accion:  # solo si está en el archivo, copiado de la fuente (nada generado)
@@ -990,8 +994,9 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         texto += "  \n" + linea_web(ean_por_sku.get(sku, ""), p.nombre, p.marca)
         ean = ean_por_sku.get(sku, "")
         con_miniatura(miniatura(ean, p.sku, p.nombre, p.marca) if i < MINIATURAS_MAX else None, texto,
-                      {"ID (SKU)": p.sku, "Marca": p.marca, "Categoría": p.categoria, "Código de barras": ean,
-                       **datos_web(ean, p.nombre, p.marca)})
+                      {"ID (SKU)": p.sku, "Precio de mostrador": pesos(precio) if precio else "",
+                       "Marca": p.marca, "Categoría": p.categoria, "Código de barras": ean,
+                       **datos_web(ean, p.nombre, p.marca), **lo_que_hay_cargado(p.nombre, ean, p.sku, p.marca)})
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
     st.divider()
@@ -1064,18 +1069,53 @@ SIN_FOTO = ('<div style="width:64px; height:64px; border-radius:10px; background
 
 
 def detalles_tecnicos(datos: dict) -> None:
-    """Desplegable "Detalles técnicos" con los datos que haya (pedido de Edu, 29/11). Los vacíos no se muestran."""
+    """Desplegable "Ficha del producto" con los datos que haya (pedido de Edu, 29/11). Los vacíos no se muestran."""
     filas = [(k, str(v).strip()) for k, v in datos.items() if v and str(v).strip()]
     if not filas:
         return
-    with st.expander("📋 Detalles técnicos"):
-        st.markdown("  \n".join(f"**{k}:** {v.replace('$', chr(92) + '$')}" for k, v in filas))
+    with st.expander("📋 Ficha del producto"):
+        st.markdown("  \n".join(f"**{k}:** {v if chr(92) + '$' in v else v.replace('$', chr(92) + '$')}" for k, v in filas))
+
+
+def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: str = "",
+                       con_vademecum: bool = True, con_oferta: bool = True) -> dict:
+    """Para la Ficha del producto: lo demás que tiene cargado la app de ese producto (pedido de Edu, 29/11).
+
+    Vademécum (por código de barras, exacto), oferta (por SKU o código), cajón, si es
+    psicotrópico/estupefaciente y las reglas de venta. Lo que no está, no se muestra.
+    """
+    d: dict[str, str] = {}
+    if con_vademecum and ean:
+        for nom, c in todos_los_vademecum():
+            if c.codigo and c.codigo.lstrip("0") == ean.lstrip("0"):
+                d[f"Cobertura {nom}"] = c.porcentaje
+    if con_oferta and (sku or ean):
+        lista = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
+                            precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0)
+        o = next((o for o in lista if (sku and o.id and o.id.lstrip("0") == sku.lstrip("0"))
+                  or (ean and o.codigo and o.codigo.lstrip("0") == ean.lstrip("0"))), None)
+        if o:
+            d["Oferta"] = o.texto_oferta() + (f" · hasta {o.hasta.strftime('%d/%m/%Y')}" if o.hasta else "")
+    items = mapa_de_cajones(cajones.ARCHIVO.stat().st_mtime if cajones.ARCHIVO.exists() else 0)
+    en_cajon = cajones.buscar(items, nombre)[:1] if items else []
+    if en_cajon:
+        d["Cajón"] = f"{en_cajon[0].cajon} ({en_cajon[0].nombre})" + (" · nombre a confirmar" if en_cajon[0].a_confirmar else "")
+    n = consultas.normalizar(nombre)
+    control = next((x for x in CONTROLADOS if consultas.normalizar(x[0]) in n.split()), None)
+    if control:
+        d["Psicotrópico / estupefaciente (ANMAT)"] = f"Sí · {control[1]}"
+    reglas = reglas_del_producto(nombre, [laboratorio] if laboratorio else [])
+    if reglas:
+        d["Reglas de venta"] = "  \n".join(reglas)
+    return d
 
 
 def datos_web(ean: str, nombre: str, marca: str = "", con_descripcion: bool = True) -> dict:
     """Lo que trae la página de La Esquina para los detalles (si el producto está ahí)."""
     web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
-    d = {"Código de barras (web)": web.get("ean") if web.get("ean") != ean else ""}
+    d = {"Precio web": (pesos(web["precio"]) + (f" (antes {pesos(web['antes'])})" if web.get("antes") else ""))
+         if web.get("precio") else "",
+         "Código de barras (web)": web.get("ean") if web.get("ean") != ean else ""}
     if con_descripcion:  # en medicamentos no: la indicación la da la farmacéutica (regla de la app)
         d["Descripción (página web)"] = web.get("descripcion", "")
     return d
@@ -1245,9 +1285,11 @@ def mostrar_ofertas(lista, hoy) -> None:
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
         nombre_o = f"{o.producto} {o.presentacion}".strip()
         con_miniatura(foto, con_id_al_lado(ofertas.ficha(o, hoy), o.id) + "  \n" + linea_web(o.codigo, nombre_o),
-                      {"ID (SKU)": o.id, "Producto": o.producto, "Presentación": o.presentacion,
+                      {"ID (SKU)": o.id, "Precio de mostrador": pesos(o.precio) if o.precio else "",
+                       "Producto": o.producto, "Presentación": o.presentacion,
                        "Laboratorio": o.laboratorio, "Código de barras": o.codigo, "Nota": o.nota,
-                       **datos_web(o.codigo, nombre_o)})
+                       **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
+                                                                              con_oferta=False)})
         st.divider()
 
 
@@ -1406,11 +1448,12 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
         con_miniatura(foto, f"💊 **{producto}**{etiqueta_id((web or {}).get('sku', ''))}  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
                     + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
-                    + f"  \n{linea_accion(c)}  \n{linea_web(c.codigo, producto)}",
+                    + f"  \n{linea_accion(c, web)}  \n{linea_web(c.codigo, producto)}",
                     {"ID (SKU web)": (web or {}).get("sku", ""), "Nombre comercial": c.marca, "Presentación": producto,
                      "Laboratorio": c.laboratorio, "Droga (monodroga)": c.droga, "Código de barras": c.codigo,
                      **{f"Cobertura {n}": x.porcentaje for n, x in filas},
-                     **datos_web(c.codigo, producto, con_descripcion=False)})
+                     **datos_web(c.codigo, producto, con_descripcion=False),
+                     **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
     if len(por_producto) > maximo:
         st.caption(f"…y {len(por_producto) - maximo} presentaciones más en el vademécum.")
     if por_producto:
@@ -1455,13 +1498,27 @@ def tabla_de_acciones(_mtime: float) -> dict:
     return accion.leer()
 
 
-def linea_accion(c) -> str:
-    """Acción terapéutica solo si está en el archivo con fuente; si no, "sin dato" y el link a Alfabeta."""
+def google_modo_ia(c) -> str:
+    """Link a Google en modo IA preguntando la acción terapéutica (se abre en el celular, la app no lo lee)."""
+    pregunta = f"acción terapéutica de {vademecum.marca_corta(c)} ({c.droga})" if c.droga else f"acción terapéutica de {c.producto}"
+    return "https://www.google.com/search?udm=50&q=" + quote(pregunta)
+
+
+def linea_accion(c, web: dict | None = None) -> str:
+    """Acción terapéutica, siempre copiada de una fuente (nada inventado), en este orden:
+
+    1. El archivo consultas/Accion_Terapeutica.csv (con su fuente).
+    2. La ficha del producto en la página de La Esquina, si dice "Acción terapéutica: ...".
+    3. Si no hay: "sin dato" con links a Alfabeta y a Google modo IA (pedido de Edu, 29/11).
+    """
     dato = accion.de_la_droga(tabla_de_acciones(accion.ARCHIVO.stat().st_mtime if accion.ARCHIVO.exists() else 0), c.droga)
     if dato:
         return accion.texto(dato)
+    if web and web.get("accion"):
+        return accion.texto({"accion": web["accion"], "fuente": "página web de La Esquina"})
     s_m = "-".join(re.findall(r"[a-z0-9]+", consultas.normalizar(vademecum.marca_corta(c))))
-    return f"💡 Acción terapéutica: sin dato · [ver en Alfabeta](https://www.alfabeta.net/precio/{s_m}.html)"
+    return (f"💡 Acción terapéutica: sin dato · [ver en Alfabeta](https://www.alfabeta.net/precio/{s_m}.html)"
+            f" · [🤖 preguntar a Google (modo IA)]({google_modo_ia(c)})")
 
 
 if consultas.ARCHIVO.exists():

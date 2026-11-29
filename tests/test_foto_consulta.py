@@ -121,7 +121,7 @@ def test_link_y_precio_web_de_la_esquina(monkeypatch):
     miniaturas.precargar([("", "Dermaglos Facial Serum Retinol 25 ml", "Dermaglos")])
     web = miniaturas.web_de_la_esquina("", "Dermaglos Facial Serum Retinol 25 ml", "Dermaglos")
     assert web == {"link": "https://farmacialaesquina.com.ar/p/serum-retinol-dermaglos/123",
-                   "precio": 25683, "antes": 51365, "sku": "", "ean": "7790", "descripcion": ""}
+                   "precio": 25683, "antes": 51365, "sku": "", "ean": "7790", "descripcion": "", "accion": ""}
 
 
 def test_si_no_esta_en_la_esquina_ni_farmacity_prueba_otras_farmacias(monkeypatch):
@@ -136,3 +136,10 @@ def test_si_no_esta_en_la_esquina_ni_farmacity_prueba_otras_farmacias(monkeypatc
     miniaturas._memoria.clear()
     assert miniaturas.foto_de_la_tienda("7796285286507", "MINICAM 2 mg comp.x 10") == "https://fo/m.jpg"
     assert miniaturas.web_de_la_esquina("7796285286507", "MINICAM 2 mg comp.x 10") is None
+
+
+def test_accion_terapeutica_copiada_de_la_ficha_web():
+    from lector import miniaturas
+    prod = {"name": "Minicam 2 mg", "description": "<p><b>Acción terapéutica:</b> Antidiarreico.</p><p>Presentación x 10</p>"}
+    assert miniaturas.accion_de_la_ficha(prod) == "Antidiarreico"
+    assert miniaturas.accion_de_la_ficha({"name": "Crema", "description": "Hidrata la piel"}) == ""

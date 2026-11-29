@@ -174,6 +174,32 @@ def _descripcion(prod) -> str:
     return texto if len(texto) <= 600 else texto[:600].rsplit(" ", 1)[0] + "…"
 
 
+_ACCION = re.compile(r"acci[oó]n\s+terap[eé]utica\s*[:\-]?\s*([^.\n<|;]{3,90})", re.IGNORECASE)
+
+
+def _textos(x):
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, dict):
+        for v in x.values():
+            yield from _textos(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _textos(v)
+
+
+def accion_de_la_ficha(prod) -> str:
+    """La "Acción terapéutica" tal cual la escribe la página de La Esquina en la ficha, si la tiene.
+
+    Se copia el texto (no se inventa nada); si la ficha no lo dice, queda vacío.
+    """
+    for t in _textos(prod or {}):
+        m = _ACCION.search(re.sub(r"<[^>]+>", " ", t).replace("&nbsp;", " "))
+        if m:
+            return re.sub(r"\s+", " ", m.group(1)).strip(" ,:-")
+    return ""
+
+
 def link_drubbit(prod) -> dict | None:
     """Ficha del producto en la página de La Esquina: {"link", "precio", "antes", "sku"}.
 
@@ -188,7 +214,8 @@ def link_drubbit(prod) -> dict | None:
     sku = str(variante.get("sku") or prod.get("sku") or "").strip()
     return {"link": f"{TIENDA}/p/{prod['urlName']}/{prod['id']}", "precio": precio,
             "antes": antes if precio and antes and antes > precio else None, "sku": sku,
-            "ean": str(variante.get("ean") or "").strip(), "descripcion": _descripcion(prod)}
+            "ean": str(variante.get("ean") or "").strip(), "descripcion": _descripcion(prod),
+            "accion": accion_de_la_ficha(prod)}
 
 
 def foto_de_la_esquina(datos, ean: str = "", nombre: str = "", marca: str = "") -> str | None:
