@@ -189,5 +189,5 @@ def test_referencia_por_marca_o_tipo_de_producto():
     assert "uso tópico" in referencias.buscar(t, "BENGUE SIN OLOR 12 HS pomo x 50 g")["accion"]
     assert referencias.buscar(t, "TAFIROL PLUS RAPIDA ACCION")["accion"].startswith("Analgésico y antiinflamatorio")
     assert referencias.buscar(t, "Shampoo x 102 ml")["accion"] == "Shampoo"  # "102" solo vale al principio
-    assert referencias.buscar(t, "Lápiz delineador", "Maquillaje")["fuente"] == "categoría del catálogo"
-    assert referencias.buscar(t, "Lápiz delineador") is None
+    assert referencias.buscar(t, "Set Nro 5", "Regalería")["fuente"] == "categoría del catálogo"
+    assert referencias.buscar(t, "Set Nro 5") is None
