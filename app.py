@@ -94,21 +94,62 @@ st.markdown(
 # mientras la app trabaja, y se va solo cuando termina.
 # - Al sacar o elegir una foto para leer: "Cargando, espere unos segundos".
 # - Al buscar en el Asistente (🔎, Enter, 🎤 o 📷): textos que van cambiando ("Buscando…", "Procesando…").
+# - Y en todos los buscadores y cargas de la app, cada uno con sus íconos y textos (ver REGLAS).
 # El código se agrega a la página de la app (no a este cuadro invisible) para que siga
 # funcionando aunque Streamlit vuelva a dibujar la pantalla.
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v2')) {
+if (!doc.getElementById('script-cargando-v3')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v2';
+  s.id = 'script-cargando-v3';
   s.textContent = `(() => {
-    const FOTOS = '.st-key-camara input[type=file], .st-key-galeria input[type=file], [class*="st-key-recamara_"] input[type=file]';
-    const FOTO_BUSCAR = '.st-key-foto_consulta input[type=file]';
-    const BOTON_BUSCAR = '.st-key-buscador [data-testid="stFormSubmitButton"] button';
-    const CAJA_BUSCAR = '.st-key-buscador input';
-    const LEER = ['Cargando, espere unos segundos'];
-    const BUSCAR = ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…'];
+    // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
+    // tipo: 'foto' (se elige una foto), 'enter' (se escribe y se aprieta Enter o la pistola) o 'clic' (botón).
+    // espera: cuánto esperar a que la app empiece a trabajar (una foto primero se sube).
+    const LUGAR = s => s.split(',').map(x => '[class*="st-key-' + x.trim() + '"]').join(', ');
+    // Las claves (los formularios no llevan nombre en la página: se reconocen por la caja de la clave).
+    const CLAVES = LUGAR('clave_ingresada, clave_farmaceutica_ingresada, clave_german_txt, clave_precios_txt, clave_validar_txt');
+    // form: el botón de un formulario que tiene adentro esa caja.
+    const REGLAS = [
+      // 📬 Pedidos y novedades para Germán (van primero: sus claves también dicen "camara" y "galeria")
+      {tipo: 'clic', en: LUGAR('btn_ir_a_german'), textos: ['👋 Abriendo Pedidos para Germán…', '📥 Trayendo la bandeja…']},
+      {tipo: 'foto', en: LUGAR('g_camara_, g_galeria_'), espera: 20000, textos: ['🖼️ Adjuntando la foto…', '🗜️ Achicando la imagen…']},
+      {tipo: 'foto', en: LUGAR('g_escanear_'), espera: 20000, textos: ['📟 Leyendo el código del producto…', '🔖 Buscando el nombre…']},
+      {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📬 Enviando a Germán…', '🚀 Ya casi llega…']},
+      {tipo: 'clic', en: LUGAR('volver_app'), textos: ['🏠 Volviendo a la app…']},
+      {tipo: 'clic', en: LUGAR('guardar_proceso_, archivar_, volver_'),
+       textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
+      // 📷 Leer fotos
+      {tipo: 'foto', en: LUGAR('camara, galeria, recamara_'), espera: 20000,
+       textos: ['Cargando, espere unos segundos', '🧬 Leyendo el DataMatrix…', '📅 Anotando lote y vencimiento…']},
+      {tipo: 'clic', en: LUGAR('guardar_todas'), textos: ['💾 Guardando las fotos…', '📤 Subiendo a la planilla…']},
+      // 📄 Registros (farmacéuticas)
+      {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
+      {tipo: 'clic', en: LUGAR('pasar_revisados, btn_volver, btn_archivar'),
+       textos: ['📋 Actualizando los registros…', '✅ Guardando los cambios…']},
+      // 🤖 Asistente La Esquina
+      {tipo: 'foto', en: LUGAR('foto_consulta'), espera: 20000,
+       textos: ['📸 Mirando la foto…', '🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
+      {tipo: 'foto', en: LUGAR('escanear'), espera: 20000, textos: ['🧮 Leyendo el código de barras…', '🧴 Buscando el producto…']},
+      {tipo: 'enter', en: LUGAR('buscador'),
+       textos: ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
+      {tipo: 'clic', en: LUGAR('buscador') + ' [data-testid="stFormSubmitButton"]', caja: LUGAR('buscador') + ' input',
+       textos: ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
+      {tipo: 'clic', en: LUGAR('btn_nota'), textos: ['✍️ Enviando la nota…']},
+      // 🏷️ Gestión de Precios
+      {tipo: 'clic', en: LUGAR('ir_a_precios'), textos: ['🏪 Abriendo Gestión de Precios…', '📃 Trayendo las listas…']},
+      {tipo: 'enter', en: LUGAR('pistola_'), textos: ['🏷️ Buscando el precio…', '💲 Armando la tarjeta…']},
+      {tipo: 'clic', en: LUGAR('agregar_por_linea'), textos: ['📥 Cargando en la tanda…', '🗒️ Sumando a la lista…']},
+      {tipo: 'clic', form: LUGAR('n_'), textos: ['📥 Cargando en la tanda…', '🗒️ Sumando a la lista…']},
+      {tipo: 'clic', en: LUGAR('descargar_carteles'), textos: ['🧾 Armando carteles…', '🖨️ Preparando para imprimir…']},
+      {tipo: 'enter', en: LUGAR('agrupar_buscar'), textos: ['🗂️ Agrupando las ofertas…', '🔤 Ordenando de la A a la Z…']},
+      {tipo: 'enter', en: LUGAR('borr_codigo_'), textos: ['📝 Buscando el código…', '📑 Revisando la lista…']},
+      {tipo: 'clic', form: LUGAR('b_prod_'), textos: ['📨 Enviando a Edu para validar…', '🕊️ Ya sale…']},
+      // 🔐 Claves y volver
+      {tipo: 'clic', form: CLAVES, textos: ['🔐 Verificando la clave…', '🔓 Abriendo…']},
+      {tipo: 'enter', en: CLAVES, textos: ['🔐 Verificando la clave…', '🔓 Abriendo…']},
+    ];
     let reloj = null, rota = null, mira = null;
     function app() { return document.querySelector('[data-testid="stApp"]'); }
     function trabajando() { const a = app(); return !!a && a.getAttribute('data-test-script-state') === 'running'; }
@@ -147,25 +188,44 @@ if (!doc.getElementById('script-cargando-v2')) {
       clearInterval(reloj);
       reloj = setInterval(() => {
         if (trabajando()) { empezo = true; quieta = 0; }
-        else if (empezo || Date.now() - inicio > espera) { quieta += 200; }
-        if ((empezo && quieta >= 1000) || quieta >= 3000 || Date.now() - inicio > 120000) sacar();
+        else if (empezo) { quieta += 200; }
+        // Si la app nunca empezó (por ej. Enter sin cambiar nada), se saca al pasar la espera.
+        if ((empezo && quieta >= 1000) || (!empezo && Date.now() - inicio > espera) || Date.now() - inicio > 120000) sacar();
       }, 200);
     }
-    function buscar() {
-      const caja = document.querySelector(CAJA_BUSCAR);
-      if (caja && caja.value.trim()) mostrar(BUSCAR, 3000);
+    function regla(tipo, t) {
+      if (!t || !t.closest) return null;
+      for (const r of REGLAS) {
+        if (r.tipo !== tipo) continue;
+        if (tipo === 'clic') {
+          const b = t.closest('button');
+          if (!b || b.disabled) continue;
+          if (r.form) {
+            const f = b.closest('[data-testid="stFormSubmitButton"]') && b.closest('[data-testid="stForm"]');
+            if (f && f.querySelector(r.form)) return r;
+          } else if (b.closest(r.en)) return r;
+        }
+        else if (t.closest(r.en)) return r;
+      }
+      return null;
     }
     document.addEventListener('change', e => {
       const t = e.target;
-      if (!t || !t.matches || !t.files || !t.files.length) return;
-      if (t.matches(FOTOS)) mostrar(LEER, 20000);
-      else if (t.matches(FOTO_BUSCAR)) mostrar(BUSCAR, 20000);
+      if (!t || t.type !== 'file' || !t.files || !t.files.length) return;
+      const r = regla('foto', t);
+      if (r) mostrar(r.textos, r.espera || 2500);
     }, true);
     document.addEventListener('click', e => {
-      if (e.target && e.target.closest && e.target.closest(BOTON_BUSCAR)) buscar();
+      const r = regla('clic', e.target);
+      if (!r) return;
+      if (r.caja) { const c = document.querySelector(r.caja); if (!c || !c.value.trim()) return; }
+      mostrar(r.textos, r.espera || 2500);
     }, true);
     document.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && e.target && e.target.matches && e.target.matches(CAJA_BUSCAR)) buscar();
+      const t = e.target;
+      if (e.key !== 'Enter' || !t || t.tagName !== 'INPUT' || !t.value.trim()) return;
+      const r = regla('enter', t);
+      if (r) mostrar(r.textos, r.espera || 2500);
     }, true);
   })();`;
   doc.head.appendChild(s);
