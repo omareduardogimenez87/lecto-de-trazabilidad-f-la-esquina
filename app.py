@@ -366,6 +366,24 @@ nombre = st.pills(
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 
+# Clave de las farmacéuticas (pedido de Edu, 30/11/2026). Se activa poniendo en Secrets
+#   clave_farmaceuticas = "la-clave"
+# Al tocar Claudia o Fernanda se pide una sola vez por sesión del navegador; sin esa línea entran como siempre.
+CLAVE_FARMACEUTICAS = str(SECRETOS.get("clave_farmaceuticas", "") or "").strip()
+if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"):
+    with st.form("form_clave_farmaceutica", border=True):
+        st.markdown(f"🔒 **{nombre}, ingresá tu clave de farmacéutica**")
+        escrita_farma = st.text_input("Clave", type="password", key="clave_farmaceutica_ingresada")
+        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
+            import hmac as _hmac
+
+            if _hmac.compare_digest(escrita_farma.strip().encode(), CLAVE_FARMACEUTICAS.encode()):
+                st.session_state["farmaceutica_ok"] = True
+                st.rerun()
+            st.error("Clave incorrecta.")
+    st.caption("¿No sos farmacéutica? Tocá tu nombre arriba.")
+    st.stop()
+
 # Registros y Revisados solo aparecen si se elige una farmacéutica (Claudia o Fernanda).
 puede_ver_registros = es_farmaceutica
 if not ocr_disponible():

@@ -100,6 +100,8 @@ En el **Asistente** (al buscar una oferta) y en el **Catálogo**, los productos 
 
 **Contraseña (una sola por persona)**: en Streamlit Cloud → **Manage app** → **⋮** → **Settings** → **Secrets**, agregar una línea `clave_precios = "la-clave"` y **Save**. Si también está `clave_app` (la contraseña general de la app), en esa pantalla sirve cualquiera de las dos: con `clave_precios` se entra **solo** a Precios, y con `clave_app` se entra a todo sin que Precios la vuelva a pedir. **Nunca escribir la clave en el código ni en este README.**
 
+**Clave de las farmacéuticas**: en **Settings** → **Secrets**, agregar una línea `clave_farmaceuticas = "la-clave"` y **Save**. Al tocar Claudia o Fernanda la app la pide una vez por sesión; sin esa línea entran sin clave.
+
 **✏️ Crear o editar artículo (borradores)**: cualquiera del equipo escribe su nombre, escanea o escribe el código y propone un artículo nuevo o una corrección (nombre, presentación, oferta, %, precio regular, fechas y por qué). **No cambia nada todavía**: queda en la pestaña **"Precios borradores"** de la planilla con estado `borrador`, quién lo propuso y la fecha. Recién cuando Edu lo aprueba pasa a la **lista final**, que manda sobre el Word y el Excel (siempre con el **código exacto**).
 
 **📝 Notas y observaciones para Edu**: para pedir correcciones, cambios u opciones nuevas. Se guardan en la pestaña **"Notas"** (la misma de 📝 Nota u observación) con el nombre (ej. "Yessi (Precios)") y la fecha.
