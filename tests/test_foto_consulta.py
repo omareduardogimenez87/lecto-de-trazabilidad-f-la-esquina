@@ -191,3 +191,27 @@ def test_referencia_por_marca_o_tipo_de_producto():
     assert referencias.buscar(t, "Shampoo x 102 ml")["accion"] == "Shampoo"  # "102" solo vale al principio
     assert referencias.buscar(t, "Set Nro 5", "Regalería")["fuente"] == "categoría del catálogo"
     assert referencias.buscar(t, "Set Nro 5") is None
+
+
+def test_no_pone_el_precio_de_otra_presentacion(monkeypatch):
+    from lector import miniaturas
+
+    def falso(url, cuerpo=None):
+        if cuerpo:
+            return {"data": {"shop": {"products": [
+                {"id": 5, "urlName": "actron-600-x10", "name": "Actron 600 Rápida Acción X 10 Cápsulas",
+                 "variants": [{"ean": "7793640215615", "sku": "0000161279", "pvPrice": {"price": 11050}}],
+                 "images": [{"square": {"fullUrl": "https://le/actron10.jpg"}}]}]}}}
+        return []
+
+    monkeypatch.setattr(miniaturas, "_pedir", falso)
+    miniaturas._memoria.clear()
+    nombre = "ACTRON 600 RAPIDA ACCION caps.blandas x 20"
+    miniaturas.foto_de_la_tienda("7793640215622", nombre)
+    assert miniaturas.web_de_la_esquina("7793640215622", nombre) is None  # x 20 no está en la página
+    miniaturas._memoria.clear()
+    miniaturas.foto_de_la_tienda("", nombre)  # sin código: el 20 no coincide
+    assert miniaturas.web_de_la_esquina("", nombre) is None
+    miniaturas._memoria.clear()
+    miniaturas.foto_de_la_tienda("7793640215615", "ACTRON 600 RAPIDA ACCION x 10")
+    assert miniaturas.web_de_la_esquina("7793640215615", "ACTRON 600 RAPIDA ACCION x 10")["precio"] == 11050

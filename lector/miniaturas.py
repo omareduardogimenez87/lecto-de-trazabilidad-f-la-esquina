@@ -224,15 +224,43 @@ def foto_de_la_esquina(datos, ean: str = "", nombre: str = "", marca: str = "") 
     return _foto_drubbit(prod) if prod else None
 
 
+def _eans(prod) -> set[str]:
+    return {str(v.get("ean") or "").lstrip("0") for v in prod.get("variants") or [] if isinstance(v, dict)} - {""}
+
+
+def mismos_numeros(buscado: str, encontrado: str) -> bool:
+    """Todos los números del buscado están en el encontrado (600 y 20 en "Actron 600 x 20")."""
+    b = set(_palabras(encontrado))
+    return all(w in b for w in _palabras(buscado) if w.isdigit())
+
+
+def es_el_mismo(prod, ean: str = "", nombre: str = "") -> bool:
+    """Para el precio web, el ID y el link hay que estar seguros de que es ESA presentación.
+
+    Si la página tiene código de barras: tiene que ser el mismo. Si no lo tiene: tienen que
+    coincidir todos los números del nombre (concentración y cantidad). Una foto parecida
+    sirve, pero un precio de otra presentación no (Actron 600 x 20 no es el x 10).
+    """
+    eans = _eans(prod)
+    if ean and eans:
+        return ean.lstrip("0") in eans
+    return bool(nombre) and mismos_numeros(nombre, prod.get("name") or "")
+
+
 def _en_la_esquina(ean: str = "", nombre: str = "", marca: str = "", busqueda: str = ""):
-    """(foto, ficha con link y precio web) en la página de La Esquina; (None, None) si no está."""
+    """(foto, ficha con link y precio web) en la página de La Esquina; (None, None) si no está.
+
+    La foto puede ser de un producto parecido; la ficha (precio, ID, link) solo si es el mismo.
+    """
     try:
         datos = _pedir(f"{TIENDA}/api/catalog/shop",
                        {"filters": ["shop"], "page": 1, "limit": 24, "search": busqueda or ean or nombre})
     except Exception:
         return None, None  # la tienda no contesta: se prueban las otras
     prod = _elegido_de_la_esquina(datos, ean, nombre, marca)
-    return (_foto_drubbit(prod), link_drubbit(prod)) if prod else (None, None)
+    if not prod:
+        return None, None
+    return _foto_drubbit(prod), (link_drubbit(prod) if es_el_mismo(prod, ean, nombre) else None)
 
 
 def _en_vtex(base: str, ean: str = "", nombre: str = "", marca: str = "", busqueda: str = "") -> str | None:
