@@ -19,7 +19,7 @@ from datetime import date, datetime
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import carteles, miniaturas, ofertas, precios, registro
+from lector import carteles, miniaturas, ofertas, precios, referencias, registro
 from lector.ofertas import Oferta
 
 AVISO_DIAS = 2  # avisar cuando falten estos días (o menos) para que venza el período
@@ -347,7 +347,9 @@ def _descarga() -> None:
         c1.download_button(f"🖨️ Descargar {total} cartel(es) para imprimir (.docx)", archivo,
                            file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.docx", type="primary",
                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                           use_container_width=True, key="descargar_carteles")
+                           use_container_width=True, key="descargar_carteles",
+                           on_click=_anotar_impresos, args=([(it["codigo"], carteles.nombre_del_cartel(
+                               it["oferta"].producto, it["oferta"].presentacion), copias(it)) for it in listos],))
     if _tanda() and c2.button("🧹 Limpiar lista", key="vaciar_tanda", use_container_width=True,
                               help="Borra todos los artículos escaneados y empieza una lista nueva"):
         limpiar()
@@ -374,6 +376,88 @@ def _juntar_repetidos() -> None:
         st.session_state[f"copias_{igual['id']}"] = igual["copias"]
         st.session_state.pop(f"copias_{it['id']}", None)
     st.session_state["tanda"] = nueva
+
+
+def _anotar_impresos(lista: list[tuple[str, str, int]]) -> None:
+    """Al descargar: anota en la planilla qué carteles se imprimieron (solo fecha y hora, sin usuario)."""
+    try:
+        registro.anotar_impresos(lista)
+        _impresos.clear()
+    except Exception:
+        pass  # si la planilla no responde, la descarga sigue igual
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _impresos() -> set[str]:
+    try:
+        df = registro.leer_impresos()
+    except Exception:
+        return set()
+    return {ofertas.solo_digitos(c).lstrip("0") for c in df["codigo"] if ofertas.solo_digitos(c)}
+
+
+@st.cache_data(show_spinner=False)
+def _tabla_referencias(_mt: float):
+    try:
+        return referencias.leer()
+    except Exception:
+        return []
+
+
+def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """📊 Opción extra, abajo de todo (pedido de Edu, 30/11): ver las ofertas agrupadas."""
+    dia = hoy()
+    with st.expander("📊 Ver ofertas agrupadas"):
+        c1, c2 = st.columns(2)
+        criterio = c1.selectbox("Agrupar por", carteles.AGRUPAR, key="agrupar_por")
+        buscar = c2.text_input("Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
+        con_vencidas = st.toggle("Mostrar también las vencidas", key="agrupar_vencidas",
+                                 value=criterio in ("Vigencia", "Estado del cartel"))
+        lista = del_word + del_excel
+        origen = {id(o): "📄 Word de Germán (lista de la quincena)" for o in del_word}
+        origen.update({id(o): "📊 Ofertas OTC (Excel)" for o in del_excel})
+        if buscar.strip():
+            palabras = ofertas.normalizar(buscar).split()
+            lista = [o for o in lista if all(w in ofertas.normalizar(f"{o.producto} {o.presentacion} {o.laboratorio}")
+                                             for w in palabras)]
+        if not con_vencidas:
+            lista = [o for o in lista if o.vigencia(dia) != "vencida"]
+        tabla = _tabla_referencias(_mtime(referencias.ARCHIVO))
+        refs = {}
+        if criterio == "Tipo de producto" and tabla:
+            for o in lista:
+                if not o.rubro:
+                    r = referencias.buscar(tabla, f"{o.producto} {o.presentacion}")
+                    refs[id(o)] = (r or {}).get("accion", "")
+        grupos = carteles.agrupar(lista, criterio, dia, origen=origen, referencias=refs,
+                                  impresos=_impresos() if criterio == "Impresos / falta imprimir" else None)
+        if not grupos:
+            st.info("No hay ofertas con ese filtro.")
+            return
+        st.caption(" · ".join(f"{g} ({len(v)})" for g, v in grupos.items()))
+        if criterio == "Tipo de producto":
+            st.caption("Los productos del Word salen con el rubro de Germán. Los del Excel OTC no traen rubro: "
+                       "se ordenan por su referencia (a revisar).")
+        if criterio == "Impresos / falta imprimir":
+            st.caption("Se anota cada vez que se toca 🖨️ Descargar (fecha y hora, en la planilla).")
+        elegido = st.selectbox("Elegí el grupo", list(grupos), key=f"agrupar_grupo_{criterio}",
+                               format_func=lambda g: f"{g} ({len(grupos[g])})")
+        filas = grupos[elegido]
+        st.dataframe([{
+            "Producto": f"{o.producto} {o.presentacion}".strip(),
+            "Oferta": o.texto_oferta(),
+            "Precio regular": carteles.plata(o.precio) if o.precio is not None else
+            (f"oferta {carteles.plata(o.precio_oferta)}" if o.precio_oferta is not None else "—"),
+            "Hasta": o.hasta.strftime("%d/%m") if o.hasta else "—",
+            "Código": o.codigo or "—",
+        } for o in filas], hide_index=True, use_container_width=True, height=min(38 * len(filas) + 40, 400))
+        vigentes = [o for o in filas if o.vigencia(dia) == "vigente"]
+        if st.button(f"➕ Agregar todos a la tanda ({len(vigentes)})", key="agregar_grupo", disabled=not vigentes,
+                     help="Solo las vigentes. Los que no tienen precio quedan con ⚠️ para cargarlo."):
+            for o in vigentes:
+                agregar(o)
+            st.toast(f"🏷️ Se agregaron {len(vigentes)} artículos a la tanda.")
+            st.rerun()
 
 
 def pedir_clave(clave: str) -> bool:
@@ -406,6 +490,7 @@ def mostrar(con_fotos: bool = True) -> None:
         _tarjeta(it, con_fotos)
     _por_linea(del_word)
     _retirar(del_word, del_excel)
+    _agrupadas(del_word, del_excel)
     with st.expander("❓ Cómo imprimir"):
         st.markdown(
             "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"

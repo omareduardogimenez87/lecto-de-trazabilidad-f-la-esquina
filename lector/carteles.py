@@ -324,3 +324,110 @@ def a_retirar(lista: list[Oferta], hoy: date, dias: int = 3) -> list[Oferta]:
 def por_linea(lista: list[Oferta]) -> list[Oferta]:
     """Ofertas por línea o marca, sin código de barras (no se escanean: se eligen de una lista)."""
     return [o for o in lista if not o.codigo]
+
+
+# ------------------------------------------------------------ ver las ofertas agrupadas (opción extra)
+AGRUPAR = ["Tipo de oferta", "Vigencia", "Laboratorio o marca", "Tipo de producto", "Nombre (A-Z)",
+           "Lista de origen", "Estado del cartel", "Impresos / falta imprimir"]
+
+# Tipo de producto para el Excel OTC (que no trae rubro): sale de la referencia del producto
+# (consultas/Referencia_Productos.csv) con estas palabras. El Word de Germán trae su rubro.
+TIPOS_PRODUCTO = [
+    ("Analgésicos y antiinflamatorios", ("analges", "antiinflam", "antipiret", "aine", "arnica", "dolor")),
+    ("Gripe y tos", ("gripal", "tos", "descongest", "garganta")),
+    ("Antialérgicos", ("antialerg", "antihistam")),
+    ("Vitaminas y suplementos", ("vitamin", "suplement", "multivit", "mineral")),
+    ("Digestivos e hidratación", ("protones", "digest", "antiacid", "antiespasm", "laxant", "rehidrat", "electrolit")),
+    ("Piel, hongos y antisépticos", ("antimicot", "antisept", "piel", "dermat", "cicatriz")),
+    ("Ojos", ("colirio", "ojos", "lagrima")),
+    ("Antiparasitarios", ("antiparasit",)),
+    ("Capilares", ("capilar", "shampoo")),
+]
+OTROS_OTC = "Otros de venta libre"
+
+
+def _sin_tildes(t: str) -> str:
+    import unicodedata
+
+    return unicodedata.normalize("NFKD", t or "").encode("ascii", "ignore").decode().lower()
+
+
+def tipo_de_producto(o: Oferta, referencia: str = "") -> str:
+    if o.rubro:
+        return o.rubro
+    ref = _sin_tildes(referencia)
+    for tipo, palabras in TIPOS_PRODUCTO:
+        if any(p in ref for p in palabras):
+            return tipo
+    return OTROS_OTC
+
+
+def tipo_de_oferta(o: Oferta) -> str:
+    if o.es_2x1():
+        return "2x1 / 50%"
+    if o.tipo() in ("3x2", "2da unidad"):
+        return o.oferta
+    if o.descuento:
+        return f"{round(o.descuento * 100)}% de descuento"
+    return "Precio de oferta"
+
+
+def _vigencia(o: Oferta, hoy: date) -> str:
+    if o.hasta and o.hasta < hoy:
+        return "⛔ Vencidas"
+    if o.desde and o.desde > hoy:
+        return "🔜 Todavía no empiezan"
+    if o.desde == hoy:
+        return "🆕 Empiezan hoy"
+    if o.hasta and (o.hasta - hoy).days <= 7:
+        return "⏳ Vencen esta semana (7 días)"
+    if o.hasta and (o.hasta - hoy).days <= 31:
+        return "📅 Ofertas del mes (vencen en 8 a 31 días)"
+    return "🗓️ Siguen más de un mes"
+
+
+def _marca(o: Oferta) -> str:
+    if o.laboratorio:
+        return o.laboratorio.upper()
+    return (o.producto.split() or ["—"])[0].upper()  # Word de Germán: la primera palabra suele ser la marca
+
+
+def _estado_cartel(o: Oferta, hoy: date) -> str:
+    if o.hasta and (o.hasta - hoy).days <= 3:
+        return "🧹 A retirar (vencidas o vencen en 3 días)"
+    e = estado(o, hoy)
+    return {LISTO: "✅ Listo para imprimir", FALTA_PRECIO: "⚠️ Sin precio", SIN_MODELO: "🚧 Sin modelo de cartel"}.get(e, "⛔ No vigente")
+
+
+def agrupar(lista: list[Oferta], criterio: str, hoy: date, origen: dict[int, str] | None = None,
+            referencias: dict[int, str] | None = None, impresos: set[str] | None = None) -> dict[str, list[Oferta]]:
+    """Las ofertas agrupadas según el criterio (uno de AGRUPAR). Los grupos van ordenados por nombre."""
+    from .ofertas import solo_digitos
+
+    origen, referencias, impresos = origen or {}, referencias or {}, impresos or set()
+
+    def clave(o: Oferta) -> str:
+        if criterio == "Tipo de oferta":
+            return tipo_de_oferta(o)
+        if criterio == "Vigencia":
+            return _vigencia(o, hoy)
+        if criterio == "Laboratorio o marca":
+            return _marca(o)
+        if criterio == "Tipo de producto":
+            return tipo_de_producto(o, referencias.get(id(o), ""))
+        if criterio == "Nombre (A-Z)":
+            letra = _sin_tildes(o.producto[:1]).upper()
+            return letra if letra.isalpha() else "#"
+        if criterio == "Lista de origen":
+            return origen.get(id(o), "—")
+        if criterio == "Estado del cartel":
+            return _estado_cartel(o, hoy)
+        if criterio == "Impresos / falta imprimir":
+            impreso = o.codigo and solo_digitos(o.codigo).lstrip("0") in impresos
+            return "🖨️ Ya impresos" if impreso else "📝 Falta imprimir"
+        raise ValueError(criterio)
+
+    grupos: dict[str, list[Oferta]] = {}
+    for o in sorted(lista, key=lambda o: (o.producto, o.presentacion)):
+        grupos.setdefault(clave(o), []).append(o)
+    return dict(sorted(grupos.items()))
