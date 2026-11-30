@@ -261,3 +261,13 @@ def test_pedidos_para_german_hecho_archivar_y_eliminar():
 
     assert registro.eliminar_pedidos([p["id"]]) == 1
     assert list(registro.leer_pedidos()["usuario"]) == ["Maxi"]
+
+
+def test_pedidos_viejos_sin_puesto_se_pasan_al_formato_nuevo():
+    registro.ARCHIVO_PEDIDOS.parent.mkdir(parents=True, exist_ok=True)
+    registro.ARCHIVO_PEDIDOS.write_text("id;fecha;usuario;tipo;mensaje;estado;hecho_el;archivado_el\n"
+                                        "a1;30/11/2026 10:00:00;Yessi;🚫 Faltante;Viejo;nuevo;;\n", encoding="utf-8-sig")
+    registro.guardar_pedido("Gastón Colucci", "💡 Sugerencia", "Nuevo", "Repo/Carga")
+    df = registro.leer_pedidos()
+    assert list(df["mensaje"]) == ["Viejo", "Nuevo"] and list(df["puesto"]) == ["", "Repo/Carga"]
+    assert list(df["tipo"]) == ["🚫 Faltante", "💡 Sugerencia"]

@@ -14,7 +14,7 @@ import hmac
 
 import streamlit as st
 
-from lector import registro
+from lector import personal, registro
 
 TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia", "📝 Otro"]
 
@@ -26,22 +26,38 @@ def _fecha_corta(fecha: str) -> str:
 
 # ------------------------------------------------------------ mandar un pedido (todo el equipo)
 
-def mandar(usuarios: dict) -> None:
+def elegir_persona(key: str, titulo: str = "¿Quién lo manda?", desde_app: str = "") -> dict | None:
+    """Lista del personal (personal.json): se busca escribiendo el nombre de pila, el nombre completo
+    o el sobrenombre. Devuelve la persona elegida ({nombre, sobrenombres, puesto}) o None."""
+    lista = personal.cargar()
+    por_etiqueta = {personal.etiqueta(p): p for p in lista}
+    if desde_app:  # el nombre tocado arriba en la app ("Yessi") ya deja elegida a la persona
+        p = personal.buscar(desde_app, lista)
+        if p:
+            st.session_state[key] = personal.etiqueta(p)
+    if st.session_state.get(key) not in por_etiqueta:
+        st.session_state.pop(key, None)
+    elegida = st.selectbox(titulo, list(por_etiqueta), index=None, key=key,
+                           placeholder="Escribí tu nombre o sobrenombre (ej. Yesi, Gasti, Flor)")
+    return por_etiqueta.get(elegida)
+
+
+def mandar(usuarios: dict | None = None) -> None:
     st.caption("Un faltante, un pedido de reposición, una sugerencia o una incidencia: le llega a Germán "
-               "con tu nombre y la fecha.")
-    quien = st.pills("¿Quién lo manda?", list(usuarios), selection_mode="single", key="pedido_de",
-                     format_func=lambda n: f"{usuarios[n].get('avatar', '')} {n}".strip())
+               "con tu nombre, tu puesto y la fecha.")
+    persona = elegir_persona("pedido_de", desde_app=st.session_state.pop("pedido_de_app", "") or "")
+    quien = persona["nombre"] if persona else None
     tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo")
     st.text_area("Mensaje", key="pedido_texto", placeholder="Ej.: no hay más Ibupirac 600 x 10, quedan 2 cajas")
 
     def enviar():
         texto = st.session_state.get("pedido_texto", "").strip()
-        registro.guardar_pedido(st.session_state["pedido_de"], st.session_state["pedido_tipo"], texto)
+        registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"])
         st.session_state["pedido_texto"] = ""
         st.session_state["pedido_tipo"] = None
         st.session_state["pedido_enviado"] = True
 
-    falta = ("tocá tu nombre" if not quien else "elegí qué es" if not tipo
+    falta = ("elegí tu nombre" if not quien else "elegí qué es" if not tipo
              else "escribí el mensaje" if not st.session_state.get("pedido_texto", "").strip() else "")
     st.button("📨 Mandar a Germán", type="primary", use_container_width=True, key="btn_pedido",
               on_click=enviar, disabled=bool(falta))
@@ -54,7 +70,7 @@ def mandar(usuarios: dict) -> None:
         mios = registro.leer_pedidos()
         mios = mios[mios["usuario"] == quien].iloc[::-1].head(10)
         if not mios.empty:
-            st.write(f"**Lo último que mandaste, {quien}:**")
+            st.write(f"**Lo último que mandaste, {quien.split()[0]}:**")
             for p in mios.itertuples():
                 estado = {"nuevo": "🆕 sin ver", "hecho": "✅ hecho", "archivado": "✅ hecho y archivado"}.get(p.estado, p.estado)
                 st.markdown(f"- {p.tipo} · {_fecha_corta(p.fecha)} · **{estado}**  \n  {p.mensaje}")
@@ -105,7 +121,8 @@ def _tarjeta(p, archivado: bool) -> None:
     hecho = p.estado == registro.HECHO
     with st.container(border=True):
         marca = "📦" if archivado else "✅" if hecho else "🆕"
-        st.markdown(f"{marca} **{p.tipo}** · de **{p.usuario}** · {_fecha_corta(p.fecha)}")
+        puesto = f" ({p.puesto})" if p.puesto else ""
+        st.markdown(f"{marca} **{p.tipo}** · de **{p.usuario}**{puesto} · {_fecha_corta(p.fecha)}")
         st.markdown(f"~~{p.mensaje}~~" if hecho and not archivado else p.mensaje)
         if p.hecho_el:
             st.caption(f"Hecho el {_fecha_corta(p.hecho_el)}"
@@ -139,8 +156,8 @@ def _filtrar(df, clave: str):
 
 
 def _excel(df, nombre: str, clave: str) -> None:
-    tabla = df[["fecha", "usuario", "tipo", "mensaje", "estado", "hecho_el", "archivado_el"]].rename(columns={
-        "fecha": "Mandado el", "usuario": "De", "tipo": "Qué es", "mensaje": "Mensaje", "estado": "Estado",
+    tabla = df[["fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "hecho_el", "archivado_el"]].rename(columns={
+        "fecha": "Mandado el", "usuario": "De", "puesto": "Puesto", "tipo": "Qué es", "mensaje": "Mensaje", "estado": "Estado",
         "hecho_el": "Hecho el", "archivado_el": "Archivado el"})
     rango = registro.rango_de_fechas(tabla["Mandado el"])
     titulo = f"{nombre} {rango}".strip()

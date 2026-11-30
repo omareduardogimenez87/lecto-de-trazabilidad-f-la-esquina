@@ -2126,7 +2126,7 @@ st.markdown("<style>.st-key-ir_a_german { align-items:center; } "
             ".st-key-ir_a_german button { border-radius:999px; border-color:#8B5A9E; }</style>", unsafe_allow_html=True)
 with st.container(key="ir_a_german"):
     st.button("📬 Pedidos y novedades para Germán", key="btn_ir_a_german",
-              on_click=lambda: st.session_state.update(modo_german=True, pedido_de=st.session_state.get("usuario")))
+              on_click=lambda: st.session_state.update(modo_german=True, pedido_de_app=st.session_state.get("usuario")))
 
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"

@@ -675,7 +675,7 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None)
 # Pedido de Edu (30/11/2026): cualquiera del equipo le manda a Germán (Repo/Carga) un faltante, un pedido
 # de reposición, una sugerencia o una incidencia. Germán entra con su contraseña y los tilda (hecho),
 # los archiva o los elimina. En la PC: registros/pedidos_german.csv · En la nube: pestaña "Pedidos Germán".
-COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "tipo", "mensaje", "estado", "hecho_el", "archivado_el"]
+COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "hecho_el", "archivado_el"]
 PESTANA_PEDIDOS = "Pedidos Germán"
 ARCHIVO_PEDIDOS = CARPETA / "pedidos_german.csv"
 NUEVO, HECHO, ARCHIVADO = "nuevo", "hecho", "archivado"
@@ -717,13 +717,21 @@ def _escribir_pedidos(df: pd.DataFrame) -> None:
         lugar.update([COLUMNAS_PEDIDOS] + df.values.tolist(), "A1", value_input_option="RAW")
 
 
-def guardar_pedido(usuario: str, tipo: str, mensaje: str) -> dict:
-    """Guarda un pedido nuevo para Germán (con la fecha y quién lo mandó) y lo devuelve."""
+def guardar_pedido(usuario: str, tipo: str, mensaje: str, puesto: str = "") -> dict:
+    """Guarda un pedido nuevo para Germán (con la fecha, quién lo mandó y su puesto) y lo devuelve."""
     import uuid
 
     fila = {"id": uuid.uuid4().hex[:10], "fecha": ahora().strftime(FORMATO_FECHA), "usuario": usuario,
-            "tipo": tipo, "mensaje": mensaje.strip(), "estado": NUEVO, "hecho_el": "", "archivado_el": ""}
+            "puesto": puesto, "tipo": tipo, "mensaje": mensaje.strip(), "estado": NUEVO, "hecho_el": "", "archivado_el": ""}
     lugar = _lugar_pedidos(crear=True)
+    # Pestaña o archivo de antes (sin la columna "puesto"): se pasa al formato nuevo sin perder nada.
+    if isinstance(lugar, Path):
+        viejo = lugar.exists() and lugar.read_text(encoding="utf-8-sig").split("\n", 1)[0].strip() != ";".join(COLUMNAS_PEDIDOS)
+    else:
+        primera = lugar.row_values(1)
+        viejo = bool(primera) and primera != COLUMNAS_PEDIDOS
+    if viejo:
+        _escribir_pedidos(leer_pedidos())
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
         nuevo = not lugar.exists()
