@@ -1,0 +1,21 @@
+{
+  "_ayuda": "Personal de la Sucursal Mitre. Se usa para elegir quién manda un pedido a Germán o una nota/borrador en Gestión de Precios. Para sumar a alguien: copiá una línea, cambiá los datos y dejá la coma entre líneas. 'sobrenombres' sirve para buscarlo escribiendo el sobrenombre.",
+  "personal": [
+    {"nombre": "Blanca Rueda", "sobrenombres": [], "puesto": "Caja"},
+    {"nombre": "Sabrina Sayago", "sobrenombres": ["Sabri"], "puesto": "Caja"},
+    {"nombre": "M. José Sardaña", "sobrenombres": ["Majo"], "puesto": "Caja"},
+    {"nombre": "Fernanda Caro", "sobrenombres": ["Fer"], "puesto": "Farmacéutica"},
+    {"nombre": "Claudia Spinatto", "sobrenombres": [], "puesto": "Farmacéutica"},
+    {"nombre": "Yesica Guzmán", "sobrenombres": ["Yesi", "Yessi"], "puesto": "Ventas"},
+    {"nombre": "Silvia Beltrán", "sobrenombres": ["Silvi", "Silvita"], "puesto": "Ventas"},
+    {"nombre": "Maximiliano Figueroa", "sobrenombres": ["Maxi"], "puesto": "Ventas"},
+    {"nombre": "Omar Giménez", "sobrenombres": ["Omarcito"], "puesto": "Ventas"},
+    {"nombre": "Johana Gallo", "sobrenombres": ["Joha"], "puesto": "Perfumería"},
+    {"nombre": "Florencia Stancampiano", "sobrenombres": ["Flor"], "puesto": "Perfumería"},
+    {"nombre": "Daiana Garnica", "sobrenombres": ["Daia", "Da"], "puesto": "Perfumería"},
+    {"nombre": "Solana Orellana", "sobrenombres": ["Sol"], "puesto": "Perfumería"},
+    {"nombre": "Gastón Colucci", "sobrenombres": ["Gasti", "Gasto", "Gas"], "puesto": "Repo/Carga"},
+    {"nombre": "Germán Francavilla", "sobrenombres": ["Ger", "Franca"], "puesto": "Repo/Carga"},
+    {"nombre": "Analía Vásquez", "sobrenombres": ["Ana"], "puesto": "Mantenimiento"}
+  ]
+}

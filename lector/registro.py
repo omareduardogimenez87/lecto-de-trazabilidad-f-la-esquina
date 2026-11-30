@@ -673,12 +673,16 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None)
 
 # ------------------------------------------------------------ pedidos y novedades para Germán
 # Pedido de Edu (30/11/2026): cualquiera del equipo le manda a Germán (Repo/Carga) un faltante, un pedido
-# de reposición, una sugerencia o una incidencia. Germán entra con su contraseña y los tilda (hecho),
-# los archiva o los elimina. En la PC: registros/pedidos_german.csv · En la nube: pestaña "Pedidos Germán".
-COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "tipo", "mensaje", "estado", "hecho_el", "archivado_el"]
+# de reposición, una sugerencia o una incidencia. Germán entra con su contraseña, le va marcando el estado
+# (visto, en proceso, procesado, finalizado), lo archiva o lo elimina.
+# En la PC: registros/pedidos_german.csv · En la nube: pestaña "Pedidos Germán" de la planilla.
+COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "cambio_el", "finalizado_el",
+                    "archivado_el"]
 PESTANA_PEDIDOS = "Pedidos Germán"
 ARCHIVO_PEDIDOS = CARPETA / "pedidos_german.csv"
-NUEVO, HECHO, ARCHIVADO = "nuevo", "hecho", "archivado"
+NUEVO, VISTO, EN_PROCESO, PROCESADO, FINALIZADO = "nuevo", "visto", "en proceso", "procesado", "finalizado"
+ESTADOS_PEDIDO = [NUEVO, VISTO, EN_PROCESO, PROCESADO, FINALIZADO]
+# Archivar no es un estado: el pedido guarda el suyo (casi siempre "finalizado") y se anota archivado_el.
 
 
 def _lugar_pedidos(crear: bool = False):
@@ -703,7 +707,13 @@ def leer_pedidos() -> pd.DataFrame:
         if not valores:
             return pd.DataFrame(columns=COLUMNAS_PEDIDOS)
         df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
-    return df.reindex(columns=COLUMNAS_PEDIDOS, fill_value="").fillna("").reset_index(drop=True)
+    # Formato de la primera versión (estados nuevo / hecho / archivado y columna hecho_el): se traduce.
+    if "hecho_el" in df.columns and "finalizado_el" not in df.columns:
+        df["finalizado_el"] = df["hecho_el"]
+    df = df.reindex(columns=COLUMNAS_PEDIDOS, fill_value="").fillna("")
+    df.loc[df["estado"].isin(["hecho", "archivado"]), "estado"] = FINALIZADO
+    df.loc[~df["estado"].isin(ESTADOS_PEDIDO), "estado"] = NUEVO
+    return df.reset_index(drop=True)
 
 
 def _escribir_pedidos(df: pd.DataFrame) -> None:
@@ -717,13 +727,22 @@ def _escribir_pedidos(df: pd.DataFrame) -> None:
         lugar.update([COLUMNAS_PEDIDOS] + df.values.tolist(), "A1", value_input_option="RAW")
 
 
-def guardar_pedido(usuario: str, tipo: str, mensaje: str) -> dict:
-    """Guarda un pedido nuevo para Germán (con la fecha y quién lo mandó) y lo devuelve."""
+def guardar_pedido(usuario: str, tipo: str, mensaje: str, puesto: str = "") -> dict:
+    """Guarda un pedido nuevo para Germán (con la fecha, quién lo mandó y su puesto) y lo devuelve."""
     import uuid
 
-    fila = {"id": uuid.uuid4().hex[:10], "fecha": ahora().strftime(FORMATO_FECHA), "usuario": usuario,
-            "tipo": tipo, "mensaje": mensaje.strip(), "estado": NUEVO, "hecho_el": "", "archivado_el": ""}
+    fila = {c: "" for c in COLUMNAS_PEDIDOS}
+    fila.update(id=uuid.uuid4().hex[:10], fecha=ahora().strftime(FORMATO_FECHA), usuario=usuario, puesto=puesto,
+                tipo=tipo, mensaje=mensaje.strip(), estado=NUEVO)
     lugar = _lugar_pedidos(crear=True)
+    # Pestaña o archivo de una versión anterior (otras columnas): se pasa al formato nuevo sin perder nada.
+    if isinstance(lugar, Path):
+        viejo = lugar.exists() and lugar.read_text(encoding="utf-8-sig").split("\n", 1)[0].strip() != ";".join(COLUMNAS_PEDIDOS)
+    else:
+        primera = lugar.row_values(1)
+        viejo = bool(primera) and primera != COLUMNAS_PEDIDOS
+    if viejo:
+        _escribir_pedidos(leer_pedidos())
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
         nuevo = not lugar.exists()
@@ -739,22 +758,29 @@ def guardar_pedido(usuario: str, tipo: str, mensaje: str) -> dict:
     return fila
 
 
-def cambiar_pedidos(ids: list[str], estado: str) -> int:
-    """Germán tilda como hecho, desmarca, archiva o devuelve a la bandeja. Devuelve cuántos cambió."""
+def cambiar_estado_pedidos(ids: list[str], estado: str) -> int:
+    """Germán marca visto, en proceso, procesado o finalizado (o lo vuelve a nuevo). Devuelve cuántos cambió."""
+    if estado not in ESTADOS_PEDIDO:
+        raise ValueError(f"Estado desconocido: {estado}")
     df = leer_pedidos()
     filas = df["id"].isin(list(ids))
     if not filas.any():
         return 0
     cuando = ahora().strftime(FORMATO_FECHA)
-    if estado == NUEVO:  # vuelve a la bandeja sin tildar
-        df.loc[filas, ["hecho_el", "archivado_el"]] = ""
-    elif estado == HECHO:
-        df.loc[filas & (df["hecho_el"] == ""), "hecho_el"] = cuando
-        df.loc[filas, "archivado_el"] = ""
-    elif estado == ARCHIVADO:
-        df.loc[filas, "archivado_el"] = cuando
     df.loc[filas, "estado"] = estado
+    df.loc[filas, "cambio_el"] = cuando if estado != NUEVO else ""
+    df.loc[filas, "finalizado_el"] = cuando if estado == FINALIZADO else ""
     _escribir_pedidos(df)
+    return int(filas.sum())
+
+
+def archivar_pedidos(ids: list[str], archivar: bool = True) -> int:
+    """Pasa pedidos a Archivados (o los devuelve a la bandeja, con el estado que tenían)."""
+    df = leer_pedidos()
+    filas = df["id"].isin(list(ids))
+    if filas.any():
+        df.loc[filas, "archivado_el"] = ahora().strftime(FORMATO_FECHA) if archivar else ""
+        _escribir_pedidos(df)
     return int(filas.sum())
 
 
