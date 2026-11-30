@@ -483,6 +483,17 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert at.segmented_control(key="sector_bandeja").options[1].startswith("Ventas")
     at.segmented_control(key=f"estado_{id_}").set_value(registro.EN_PROCESO).run()
     assert registro.leer_pedidos().loc[0, "estado"] == registro.EN_PROCESO
+    # En proceso: se elige el área y quién lo procesa, y lo ve también quien lo mandó
+    at.selectbox(key=f"area_{id_}").set_value("Compras Medicamentos")
+    at.text_input(key=f"procesa_{id_}").input("María")
+    at.button(key=f"guardar_proceso_{id_}").click().run()
+    fila = registro.leer_pedidos().loc[0]
+    assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
+    assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
+    at.selectbox(key=f"area_{id_}").set_value("Otra").run()
+    at.text_input(key=f"otra_{id_}").input("Droguería")
+    at.button(key=f"guardar_proceso_{id_}").click().run()
+    assert registro.leer_pedidos().loc[0, "area"] == "Otra: Droguería"
     at.segmented_control(key=f"estado_{id_}").set_value(registro.FINALIZADO).run()
     assert registro.leer_pedidos().loc[0, "estado"] == registro.FINALIZADO
     assert not any("🟢" in m.value for m in at.markdown)  # finalizado: sin alerta
@@ -498,3 +509,31 @@ def test_bandeja_de_german_sin_clave_cargada_no_abre():
     at.query_params["seccion"] = "german"
     at.run()
     assert not at.exception and any("clave_german" in w.value for w in at.warning)
+
+
+def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
+    import seccion_german
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.session_state["pedido_producto"] = "IBUPIRAC 600 x 10 (código 7790000000003)"  # como si se hubiera escaneado
+    at.session_state["pedido_foto"] = registro.foto_chica(_png())
+    at.run()
+    at.selectbox(key="pedido_de").set_value("Gastón Colucci (Gasti, Gasto, Gas) · Repo/Carga")
+    at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
+    assert any("IBUPIRAC" in i.value for i in at.info)
+    _boton(at, "Mandar a Germán").click().run()  # sin mensaje: alcanza con el producto
+    assert not at.exception
+    pedido = registro.leer_pedidos().iloc[0]
+    assert pedido["mensaje"] == "📦 Producto: IBUPIRAC 600 x 10 (código 7790000000003)" and pedido["foto"]
+
+
+def _png():
+    import io
+
+    from PIL import Image
+
+    f = io.BytesIO()
+    Image.new("RGB", (800, 600), "white").save(f, "PNG")
+    return f.getvalue()

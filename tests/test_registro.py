@@ -285,3 +285,18 @@ def test_pedidos_de_la_primera_version_hecho_pasa_a_finalizado():
     df = registro.leer_pedidos()
     assert list(df["estado"]) == [registro.FINALIZADO] * 2
     assert df.loc[0, "finalizado_el"] == "30/11/2026 11:00:00" and df.loc[1, "archivado_el"]
+
+
+def test_foto_del_pedido_entra_en_una_celda_y_se_borra_con_el_pedido():
+    import io
+
+    from PIL import Image
+
+    grande = io.BytesIO()
+    Image.effect_noise((3000, 4000), 90).convert("RGB").save(grande, "JPEG", quality=95)  # foto pesada, con ruido
+    texto = registro.foto_chica(grande.getvalue())
+    assert 0 < len(texto) <= registro.MAXIMO_FOTO
+    p = registro.guardar_pedido("Gastón Colucci", "🚫 Faltante", "Ver estante", "Repo/Carga", texto)
+    assert registro.leer_pedidos().loc[0, "foto"] == texto
+    registro.eliminar_pedidos([p["id"]])
+    assert registro.leer_pedidos().empty
