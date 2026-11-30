@@ -129,6 +129,8 @@ def test_seccion_precios_con_la_pistola():
     assert pistola(at).value == "" and len(tanda) == 3
     assert tanda[-1]["codigo"] == "7798140257998" and tanda[-1]["copias"] == 3
     assert at.number_input(key=f"copias_{tanda[-1]['id']}").value == 3
+    at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
+    assert at.session_state["tanda"] == [] and any("0 cartel(es)" in m.value for m in at.markdown)
 
 
 def test_clave_de_precios_entra_solo_a_precios():
@@ -153,3 +155,14 @@ def test_clave_de_precios_sin_clave_general():
     at.text_input(key="clave_precios_txt").input("perfumeria")
     at.button[1].click().run()
     assert any(t.key.startswith("pistola_") for t in at.text_input)
+
+
+def test_junta_tarjetas_repetidas_de_antes():
+    o = carteles.buscar_oferta("7798140250395", [], EXCEL)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["tanda"] = [dict(id=i, codigo="7798140250395", oferta=o, precio=None, leyenda="", copias=1)
+                                 for i in ("a", "b")]
+    at.run()
+    assert len(at.session_state["tanda"]) == 1 and at.session_state["tanda"][0]["copias"] == 2

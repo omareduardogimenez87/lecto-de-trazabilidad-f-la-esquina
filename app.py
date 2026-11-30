@@ -309,7 +309,12 @@ if st.session_state.get("modo_precios"):
         seccion_precios.mostrar(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
                                 not in ("false", "0", "no"))
     st.stop()
-st.button("🏷️ Precios (carteles)", key="ir_a_precios", on_click=lambda: st.session_state.update(modo_precios=True))
+# Botón grande, del tamaño de los botones principales (pedido de Edu, 30/11/2026).
+st.markdown("<style>.st-key-ir_a_precios button { min-height: 3.4rem; border-radius: 14px; } "
+            ".st-key-ir_a_precios button p { font-size: 1.25rem !important; font-weight: 700; }</style>",
+            unsafe_allow_html=True)
+st.button("🏷️ Gestión de Precios", key="ir_a_precios", type="primary", use_container_width=True,
+          on_click=lambda: st.session_state.update(modo_precios=True))
 
 # ------------------------------------------------------------ ¿quién usa la app?
 # Los nombres salen en el orden de usuarios.json.
