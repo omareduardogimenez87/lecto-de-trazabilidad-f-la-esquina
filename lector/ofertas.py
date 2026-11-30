@@ -197,10 +197,10 @@ def buscar(ofertas: list[Oferta], pregunta: str, limite: int = 10) -> list[Ofert
     ][:limite]
 
 
-def ficha(o: Oferta, hoy: date) -> str:
-    """Texto en Markdown para mostrar una oferta."""
+def ficha(o: Oferta, hoy: date, con_laboratorio: bool = True) -> str:
+    """Texto en Markdown para mostrar una oferta (el Asistente pasa el laboratorio a la Ficha del producto)."""
     lineas = [f"**{o.producto}** · {o.presentacion}".rstrip(" ·"),
-              " · ".join(x for x in (o.laboratorio, f"Código {o.codigo}" if o.codigo else "") if x)]
+              " · ".join(x for x in (o.laboratorio if con_laboratorio else "", f"Código {o.codigo}" if o.codigo else "") if x)]
     estado = o.vigencia(hoy)
     hasta = o.hasta.strftime("%d/%m/%Y") if o.hasta else "sin fecha"
     marca = {"vigente": "🏷️", "vencida": "❌", "todavía no empieza": "⏳"}[estado]

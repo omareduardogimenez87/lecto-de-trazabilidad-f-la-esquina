@@ -48,4 +48,4 @@ def texto(dato: dict[str, str]) -> str:
     salida = f"💡 {dato.get('etiqueta') or 'Acción terapéutica'}: **{dato['accion']}**"
     if dato.get("indicacion"):
         salida += f" · Indicado para: {dato['indicacion']}"
-    return salida + (f" _(fuente: {dato['fuente']})_" if dato.get("fuente") else "")
+    return salida  # sin la leyenda de la fuente (pedido de Edu, 30/11); la fuente queda en el archivo
