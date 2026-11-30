@@ -509,7 +509,7 @@ def oferta_de_borrador(fila: dict) -> Oferta:
                   laboratorio=str(fila.get("laboratorio", "")).strip(), oferta=str(fila.get("oferta", "")).strip(),
                   descuento=_numero(fila.get("descuento")), precio=_numero(fila.get("precio")),
                   desde=_fecha(fila.get("desde")), hasta=_fecha(fila.get("hasta")),
-                  nota=f"Aprobado por Edu el {fila.get('validado_el', '')} (propuso {fila.get('propuso', '')})".strip())
+                  nota=f"Aprobado por Omar el {fila.get('validado_el', '')} (propuso {fila.get('propuso', '')})".strip())
 
 
 def aprobados(filas: list[dict]) -> list[Oferta]:
