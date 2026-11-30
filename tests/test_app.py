@@ -478,10 +478,16 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.button(key="FormSubmitter:form_clave_german-Entrar").click().run()
     assert not at.exception and any("de **Yesica Guzmán** (Ventas)" in m.value for m in at.markdown)
 
-    _boton(at, "✅ Hecho").click().run()
-    assert registro.leer_pedidos().loc[0, "estado"] == registro.HECHO
-    _boton(at, "Archivar los 1 hechos").click().run()
-    assert registro.leer_pedidos().loc[0, "estado"] == registro.ARCHIVADO
+    id_ = registro.leer_pedidos().loc[0, "id"]
+    assert any("🟢" in m.value for m in at.markdown)  # recién mandado: verde
+    assert at.segmented_control(key="sector_bandeja").options[1].startswith("Ventas")
+    at.segmented_control(key=f"estado_{id_}").set_value(registro.EN_PROCESO).run()
+    assert registro.leer_pedidos().loc[0, "estado"] == registro.EN_PROCESO
+    at.segmented_control(key=f"estado_{id_}").set_value(registro.FINALIZADO).run()
+    assert registro.leer_pedidos().loc[0, "estado"] == registro.FINALIZADO
+    assert not any("🟢" in m.value for m in at.markdown)  # finalizado: sin alerta
+    _boton(at, "Archivar los 1 finalizados").click().run()
+    assert registro.leer_pedidos().loc[0, "archivado_el"]
     _boton(at, "🗑️ Eliminar").click().run()
     _boton(at, "Sí, eliminar").click().run()
     assert not at.exception and registro.leer_pedidos().empty
