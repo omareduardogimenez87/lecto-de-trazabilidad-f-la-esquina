@@ -12,7 +12,7 @@ def elegir(at, nombre):
     """Toca un nombre en "¿Quién sos?" (los botones van agrupados por sector)."""
     def es_de(p):
         try:
-            return p.format_func(nombre) in p.options
+            return any(p.format_func(nombre).endswith(o) for o in p.options)  # el emoji va aparte
         except KeyError:
             return False
 
