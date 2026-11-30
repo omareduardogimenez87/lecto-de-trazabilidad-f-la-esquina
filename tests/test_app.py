@@ -386,6 +386,14 @@ def test_pastilla_del_dia_despues_es_segurite():
         assert not any("Artículo no encontrado" in i.value for i in at.info), busqueda
 
 
+def test_descuento_u24():
+    for busqueda in ("U24", "descuento u 24"):
+        at = AppTest.from_file(APP, default_timeout=60).run()
+        at.text_input(key="consulta_txt").input(busqueda)
+        at.button(key="btn_buscar").click().run()
+        assert any("recibimos descuento con **U24**" in i.value for i in at.info), busqueda
+
+
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
