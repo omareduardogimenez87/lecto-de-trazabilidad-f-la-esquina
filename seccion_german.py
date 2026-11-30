@@ -20,75 +20,99 @@ from lector import personal, registro
 
 TIPOS_FOTO = ["jpg", "jpeg", "png", "webp"]
 
-# 🎤 Dictar el mensaje por voz (como en el Asistente): usa el reconocimiento de voz del navegador
-# (Chrome en Android lo trae). Lo dictado se agrega al final de lo que ya está escrito.
-# Si el navegador no lo tiene, no aparece el 🎤 y se puede usar el micrófono del teclado del celular.
+# Mensaje con el mismo menú del Asistente (pedido de Edu, 30/11/2026): la caja y al lado 🎤 y 📷, en ese orden.
+# 🎤 dicta (mismo estilo que el Asistente: se pone rojo y late, abajo "Escuchando… hablá ahora" y ✅ Listo;
+#    lo dicho se escribe en vivo y se agrega al final de lo que ya estaba). Usa el reconocimiento de voz del navegador
+#    (Chrome en Android lo trae); si no está, no aparece y se puede usar el micrófono del teclado del celular.
+# 📷 como en el Asistente: saca una foto o la elige de la galería. Si en la foto hay un código de barras o QR,
+#    lo lee y anota el producto; la foto queda adjunta al pedido (chica), y se puede sacar con 🧹.
+ESTILO_FILA_MENSAJE = """
+<style>
+.st-key-fila_mensaje_german [data-testid="stHorizontalBlock"]:has(.st-key-mensaje_german) { flex-wrap: nowrap !important;
+  gap: .3rem; align-items: flex-end; }
+.st-key-fila_mensaje_german [data-testid="stColumn"]:has(.st-key-mensaje_german) { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+.st-key-fila_mensaje_german [data-testid="stColumn"]:has([class*="st-key-g_foto_"]) { flex: 0 0 2.2rem !important; min-width: 2.2rem !important; width: 2.2rem !important; }
+[class*="st-key-g_foto_"] [data-testid="stFileUploaderDropzoneInstructions"],
+[class*="st-key-g_foto_"] [data-testid="stFileChip"], [class*="st-key-g_foto_"] [data-testid="stFileUploaderFile"] { display: none !important; }
+[class*="st-key-g_foto_"] section { padding: 0; background: transparent; border: none; display: block; min-height: 0; }
+[class*="st-key-g_foto_"] section > span, [class*="st-key-g_foto_"] section button { display: block !important; width: 100% !important; max-width: none; }
+[class*="st-key-g_foto_"] section button { min-height: 3rem; padding: 0; font-size: 0 !important; border-radius: .5rem; background: #fff; }
+[class*="st-key-g_foto_"] section button * { display: none !important; }
+[class*="st-key-g_foto_"] section button::before { content: "📷"; font-size: 1.05rem; }
+.boton-voz-pedido { flex: 0 0 2.2rem; width: 2.2rem; min-width: 2.2rem; height: 3rem; border: 1px solid rgba(49,51,63,.2);
+  border-radius: .5rem; background: #fff; font-size: 1.05rem; cursor: pointer; padding: 0; line-height: 1; align-self: flex-end; margin-bottom: 1rem; }
+.boton-voz-pedido.grabando { background: #c62f3f; border-color: #c62f3f; animation: voz-latido 1.1s ease-in-out infinite; }
+.voz-pedido { display: none; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin: .1rem 0 .4rem; }
+.voz-pedido.activo { display: flex; }
+.voz-pedido .escuchando { display: inline-flex; align-items: center; gap: .45rem; color: #c62f3f; font-weight: 600; }
+.voz-pedido .ondas { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+.voz-pedido .ondas i { width: 4px; background: #c62f3f; border-radius: 2px; animation: voz-onda .9s ease-in-out infinite; }
+.voz-pedido .ondas i:nth-child(2) { animation-delay: .15s; } .voz-pedido .ondas i:nth-child(3) { animation-delay: .3s; }
+.voz-pedido .ondas i:nth-child(4) { animation-delay: .45s; }
+.voz-pedido button { padding: .45rem 1.1rem; border-radius: 999px; border: 1px solid #8B5A9E; background: #8B5A9E;
+  color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+.st-key-mensaje_german textarea.dictando { border-color: #c62f3f !important; box-shadow: 0 0 0 2px rgba(198,47,63,.25) !important; }
+@keyframes voz-onda { 0%,100% { height: 4px; } 50% { height: 18px; } }
+@keyframes voz-latido { 0%,100% { box-shadow: 0 0 0 0 rgba(198,47,63,.55); } 50% { box-shadow: 0 0 0 8px rgba(198,47,63,0); } }
+</style>
+"""
 SCRIPT_VOZ_PEDIDO = """
 <script>
 const doc = window.parent.document;
 const win = window.parent;
 const Reconocer = win.SpeechRecognition || win.webkitSpeechRecognition;
-// Estilo del 🎤 y de la animación "Escuchando…" (pedido de Edu, 30/11/2026).
-if (!doc.getElementById('estilo-voz-pedido')) {
-  const e = doc.createElement('style'); e.id = 'estilo-voz-pedido';
-  e.textContent = `
-    .voz-pedido { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin:.35rem 0 .2rem; }
-    .voz-pedido button { padding:.45rem 1rem; border-radius:999px; border:1px solid #8B5A9E; background:#fff;
-      color:#31333f; font-size:1rem; cursor:pointer; }
-    .voz-pedido button.grabando { background:#c62f3f; border-color:#c62f3f; color:#fff; font-weight:700;
-      animation: voz-latido 1.1s ease-in-out infinite; }
-    .voz-pedido .escuchando { display:none; align-items:center; gap:.45rem; color:#c62f3f; font-weight:600; }
-    .voz-pedido.activo .escuchando { display:inline-flex; }
-    .voz-pedido .ondas { display:inline-flex; align-items:flex-end; gap:3px; height:18px; }
-    .voz-pedido .ondas i { width:4px; background:#c62f3f; border-radius:2px; animation: voz-onda .9s ease-in-out infinite; }
-    .voz-pedido .ondas i:nth-child(2) { animation-delay:.15s; } .voz-pedido .ondas i:nth-child(3) { animation-delay:.3s; }
-    .voz-pedido .ondas i:nth-child(4) { animation-delay:.45s; }
-    @keyframes voz-onda { 0%,100% { height:4px; } 50% { height:18px; } }
-    @keyframes voz-latido { 0%,100% { box-shadow:0 0 0 0 rgba(198,47,63,.55); } 50% { box-shadow:0 0 0 8px rgba(198,47,63,0); } }
-    .st-key-mensaje_german textarea.dictando { border-color:#c62f3f !important; box-shadow:0 0 0 2px rgba(198,47,63,.25) !important; }`;
-  doc.head.appendChild(e);
-}
+doc.querySelectorAll('[class*="st-key-g_foto_"] input[type=file]').forEach(i => i.setAttribute('accept', 'image/*'));
 function escribir(caja, texto) {
   const setter = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value').set;
   setter.call(caja, texto);
   caja.dispatchEvent(new Event('input', { bubbles: true }));
 }
+let r = null, base = '';
 function poner() {
+  doc.querySelectorAll('[class*="st-key-g_foto_"] input[type=file]').forEach(i => {
+    if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
+  });
   const caja = doc.querySelector('.st-key-mensaje_german textarea');
-  if (!Reconocer || !caja || doc.querySelector('.voz-pedido')) return;
-  const fila = doc.createElement('div'); fila.className = 'voz-pedido';
-  const b = doc.createElement('button'); b.type = 'button'; b.textContent = '🎤 Dictar el mensaje';
-  const aviso = doc.createElement('span'); aviso.className = 'escuchando';
-  aviso.innerHTML = '<span class="ondas"><i></i><i></i><i></i><i></i></span> Escuchando… hablá ahora';
-  fila.append(b, aviso);
-  let r = null, base = '';
+  const colTexto = doc.querySelector('.st-key-fila_mensaje_german [data-testid="stColumn"]:has(.st-key-mensaje_german)');
+  if (!Reconocer || !caja || !colTexto || doc.querySelector('.boton-voz-pedido')) return;
+  const b = doc.createElement('button');
+  b.type = 'button'; b.className = 'boton-voz-pedido'; b.textContent = '🎤'; b.title = 'Dictar el mensaje';
+  function panel() {
+    let p = doc.querySelector('.voz-pedido');
+    if (!p) {
+      p = doc.createElement('div'); p.className = 'voz-pedido';
+      p.innerHTML = '<span class="escuchando"><span class="ondas"><i></i><i></i><i></i><i></i></span> Escuchando… hablá ahora</span>'
+        + '<button type="button">✅ Listo</button>';
+    }
+    const fila = doc.querySelector('.st-key-fila_mensaje_german');
+    if (fila && !fila.contains(p)) fila.appendChild(p);
+    p.querySelector('button').onclick = () => { if (r) r.stop(); };
+    return p;
+  }
   function terminar() {
-    fila.classList.remove('activo'); b.classList.remove('grabando'); b.textContent = '🎤 Dictar el mensaje';
+    b.classList.remove('grabando'); panel().classList.remove('activo');
     const c = doc.querySelector('.st-key-mensaje_german textarea');
     if (c) { c.classList.remove('dictando'); c.focus(); setTimeout(() => c.blur(), 60); }  // así la app toma el texto
     r = null;
   }
   b.onclick = () => {
-    if (r) { r.stop(); return; }  // ✅ Listo: termina el dictado
+    if (r) { r.stop(); return; }  // tocar de nuevo el 🎤 también termina
     const c = doc.querySelector('.st-key-mensaje_german textarea');
     base = c.value ? c.value.trimEnd() + ' ' : '';
     r = new Reconocer(); r.lang = 'es-AR'; r.continuous = true; r.interimResults = true;
-    fila.classList.add('activo'); b.classList.add('grabando'); b.textContent = '✅ Listo';
-    c.classList.add('dictando');
     r.onresult = (e) => {
       // Lo que va diciendo se escribe en vivo en el mensaje.
-      let final = '', parcial = '';
-      for (let i = 0; i < e.results.length; i++) {
-        if (e.results[i].isFinal) final += e.results[i][0].transcript; else parcial += e.results[i][0].transcript;
-      }
+      let t = '';
+      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
       const caja2 = doc.querySelector('.st-key-mensaje_german textarea');
-      if (caja2) escribir(caja2, (base + final + parcial).replace(/\\s+/g, ' '));
+      if (caja2) escribir(caja2, (base + t).replace(/\\s+/g, ' '));
     };
     r.onend = terminar;
     r.onerror = terminar;
-    r.start();
+    try { r.start(); } catch (err) { r = null; return; }
+    b.classList.add('grabando'); panel().classList.add('activo'); c.classList.add('dictando');
   };
-  caja.closest('.st-key-mensaje_german').appendChild(fila);
+  colTexto.after(b);  // queda entre la caja y la 📷, como en el Asistente
 }
 poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
@@ -96,68 +120,25 @@ new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 """
 
 
-# Foto y escaneo en una sola línea de botones chicos, como los de Leer fotos (pedido de Edu, 30/11/2026).
-ESTILO_ADJUNTOS = """
-<style>
-.st-key-adjuntos_german [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .4rem; }
-.st-key-adjuntos_german [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
-.st-key-adjuntos_german [data-testid="stFileUploaderDropzoneInstructions"],
-.st-key-adjuntos_german [data-testid="stFileChip"],
-.st-key-adjuntos_german [data-testid="stFileChips"] > div:not(:has(button[aria-label="Add files"])) { display: none !important; }
-.st-key-adjuntos_german section { padding: 0; background: transparent; border: none; display: block; }
-.st-key-adjuntos_german section > span, .st-key-adjuntos_german [data-testid="stFileChips"],
-.st-key-adjuntos_german [data-testid="stFileChips"] > *, .st-key-adjuntos_german section button {
-  display: block; width: 100%; max-width: none; }
-.st-key-adjuntos_german section button { min-height: 2.7rem; font-size: 0 !important; border-radius: .6rem;
-  border: 1px solid rgba(49, 51, 63, .2); background: #fff; color: #31333f !important; opacity: 1 !important; padding: 0 .2rem; }
-.st-key-adjuntos_german section button * { display: none !important; }
-.st-key-adjuntos_german section button::before { font-size: .95rem; white-space: nowrap; }
-[class*="st-key-g_camara_"] section button { background: #c62f3f !important; border-color: #c62f3f !important; color: #fff !important; }
-[class*="st-key-g_camara_"] section button::before { content: "📷 Foto"; }
-[class*="st-key-g_galeria_"] section button::before { content: "🖼️ Galería"; }
-[class*="st-key-g_escanear_"] section button::before { content: "▌▌▌ Código"; }
-</style>
-"""
-# La cámara y el escáner abren directo la cámara trasera del celular; la galería, las fotos guardadas.
-SCRIPT_ADJUNTOS = """
-<script>
-const doc = window.parent.document;
-function ajustar() {
-  doc.querySelectorAll('[class*="st-key-g_camara_"] input[type=file], [class*="st-key-g_escanear_"] input[type=file]').forEach(i => {
-    if (i.getAttribute('capture') !== 'environment') i.setAttribute('capture', 'environment');
-    if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
-  });
-  doc.querySelectorAll('[class*="st-key-g_galeria_"] input[type=file]').forEach(i => {
-    if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
-  });
-}
-ajustar();
-new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true});
-</script>
-"""
-
-
-def _adjuntos() -> None:
-    """Una línea opcional: 📷 Foto · 🖼️ Galería (se adjunta al pedido) · ▌▌▌ Código (escanea el código del producto)."""
+def _fila_mensaje(es_repo: bool) -> None:
+    """La caja del mensaje con 🎤 y 📷 al lado, como el buscador del Asistente."""
     ronda = st.session_state.setdefault("ronda_adjuntos_german", 0)
-    st.markdown(ESTILO_ADJUNTOS, unsafe_allow_html=True)
-    st.caption("Opcional: adjuntá una foto o escaneá el código de barras o QR del producto.")
-    with st.container(key="adjuntos_german"):
-        c1, c2, c3 = st.columns(3)
-        with c1, st.container(key=f"g_camara_{ronda}"):
-            camara = st.file_uploader("Foto", type=TIPOS_FOTO, key=f"camara_german_{ronda}", label_visibility="collapsed")
-        with c2, st.container(key=f"g_galeria_{ronda}"):
-            galeria = st.file_uploader("Galería", type=TIPOS_FOTO, key=f"galeria_german_{ronda}", label_visibility="collapsed")
-        with c3, st.container(key=f"g_escanear_{ronda}"):
-            codigo = st.file_uploader("Código", type=TIPOS_FOTO, key=f"escaneo_german_{ronda}", label_visibility="collapsed")
-    components.html(SCRIPT_ADJUNTOS, height=0)
-    foto = camara or galeria
-    if foto is not None or codigo is not None:
+    st.markdown(ESTILO_FILA_MENSAJE, unsafe_allow_html=True)
+    with st.container(key="fila_mensaje_german"):
+        c_txt, c_foto = st.columns([7, 1])
+        with c_txt, st.container(key="mensaje_german"):
+            st.text_area("Comentario (opcional)" if es_repo else "Mensaje", key="pedido_texto",
+                         placeholder="Ej.: lo necesitamos para el lunes" if es_repo
+                         else "Ej.: no hay más Ibupirac 600 x 10, quedan 2 cajas")
+        with c_foto, st.container(key=f"g_foto_{ronda}"):
+            foto = st.file_uploader("Foto o código", type=TIPOS_FOTO, key=f"foto_german_{ronda}",
+                                    label_visibility="collapsed", help="Foto o código de barras")
+    components.html(SCRIPT_VOZ_PEDIDO, height=0)
+    st.caption("🎤 dictás el mensaje · 📷 sacás o elegís una foto (si tiene el código de barras o QR, lo lee solo).")
+    if foto is not None:
         st.session_state["ronda_adjuntos_german"] = ronda + 1
-        if foto is not None:
-            _guardar_foto(foto)
-        if codigo is not None:
-            _leer_codigo(codigo)
+        _guardar_foto(foto)
+        _leer_codigo(foto, avisar=False)
         st.rerun()
     if st.session_state.get("pedido_foto"):
         import base64
@@ -177,9 +158,9 @@ def _guardar_foto(foto) -> None:
         st.session_state["foto_mal"] = True
 
 
-def nombre_del_codigo(codigo: str) -> str:
-    """El producto de ese código de barras en las listas de precios (Word de Germán, Excel OTC, aprobados).
-    Siempre con el código exacto; si no está, devuelve vacío."""
+def datos_del_codigo(codigo: str) -> tuple[str, str]:
+    """(producto, ID) de ese código de barras en las listas de precios (Word de Germán, Excel OTC, aprobados).
+    Siempre con el código exacto; si no está, ("", "")."""
     try:
         import seccion_precios
         from lector import carteles
@@ -187,28 +168,37 @@ def nombre_del_codigo(codigo: str) -> str:
         del_word, del_excel = seccion_precios.listas()
         o = carteles.buscar_oferta(codigo, del_word, del_excel, seccion_precios.aprobados())
     except Exception:
-        return ""
-    return f"{o.producto} {o.presentacion}".strip() if o else ""
+        return "", ""
+    return (f"{o.producto} {o.presentacion}".strip(), str(o.id or "").strip()) if o else ("", "")
 
 
-def _leer_codigo(foto) -> None:
-    """▌▌▌ Lee el código de barras o QR del producto: queda anotado en el pedido (la foto no se guarda)."""
+def nombre_del_codigo(codigo: str) -> str:
+    return datos_del_codigo(codigo)[0]
+
+
+def _leer_codigo(foto, avisar: bool = True) -> None:
+    """Lee el código de barras o QR del producto de la foto: queda anotado en el pedido."""
+    import io
+
     from lector.imagen import abrir, leer_codigos_de_producto
 
     with st.spinner("Leyendo el código…"):
         try:
-            codigos = leer_codigos_de_producto(abrir(foto))
+            codigos = leer_codigos_de_producto(abrir(io.BytesIO(foto.getvalue())))
         except Exception:
             codigos = []
     if not codigos:
-        st.session_state["escaneo_mal"] = True
+        if avisar:
+            st.session_state["escaneo_mal"] = True
         return
     codigo = codigos[0]
-    nombre = nombre_del_codigo(codigo)
-    st.session_state["pedido_producto"] = f"{nombre} (código {codigo})" if nombre else f"Código {codigo}"
+    nombre, id_ = datos_del_codigo(codigo)
+    st.session_state["escaneado"] = {"codigo": codigo, "nombre": nombre, "id": id_}
 
 
-TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia", "📝 Otro"]
+# "Reclamo diferencias en haberes/hs extras" (pedido de Edu, 30/11/2026).
+TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia",
+         "💰 Reclamo diferencias en haberes/hs extras", "📝 Otro"]
 
 # Lo que se ve de cada estado (el que lo mandó también lo ve).
 ESTADOS = {
@@ -281,17 +271,89 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
     return personal.buscar(nombre, personal.cargar()) if nombre else None
 
 
+# ------------------------------------------------------------ 📦 pedido de reposición: producto por producto
+# Pedido de Edu (30/11/2026): nombre del producto, ID, código de barras, cantidad y otros, en vez de escribir
+# todo en el mensaje. Se pueden cargar varios productos en el mismo pedido.
+# Mismos campos para Faltante (pedido de Edu, 30/11/2026).
+TIPOS_CON_PRODUCTOS = ("🚫 Faltante", "📦 Pedido de reposición")
+CAMPOS_REPO = [("nombre", "Nombre del producto"), ("id", "ID"), ("codigo", "Código de barras"), ("cantidad", "Cantidad (stock actual)"),
+               ("otros", "Otros")]
+
+
+def linea_de_producto(item: dict) -> str:
+    """'TAFIROL DUO CPR X 10 · ID 0000044505 · Cód. 7790... · Stock actual 0 · urgente'."""
+    partes = [item.get("nombre", "").strip() or "(sin nombre)"]
+    if item.get("id"):
+        partes.append(f"ID {item['id']}")
+    if item.get("codigo"):
+        partes.append(f"Cód. {item['codigo']}")
+    if item.get("cantidad"):
+        partes.append(f"Stock actual {item['cantidad']}")
+    if item.get("otros"):
+        partes.append(item["otros"].strip())
+    return " · ".join(partes)
+
+
+def _producto_en_carga() -> dict:
+    r = st.session_state.get("ronda_repo", 0)
+    valores = {c: st.session_state.get(f"repo_{c}_{r}") for c, _ in CAMPOS_REPO}
+    item = {c: "" if v is None else str(v).strip() for c, v in valores.items()}  # stock 0 también cuenta
+    if item["cantidad"].endswith(".0"):
+        item["cantidad"] = item["cantidad"][:-2]
+    return item if any(item.values()) else {}
+
+
+def _productos_reposicion(tipo: str) -> None:
+    lista = st.session_state.setdefault("repo_lista", [])
+    r = st.session_state.setdefault("ronda_repo", 0)
+    with st.container(border=True, key="repo_german"):
+        st.markdown("**🚫 Productos que faltan**" if tipo == "🚫 Faltante" else "**📦 Productos a reponer**")
+        st.caption("Completá lo que sepas (con una 📷 del código de barras se llena solo). Para pedir varios, tocá ➕ Agregar otro.")
+        c1, c2 = st.columns([3, 2])
+        c1.text_input("Nombre del producto", key=f"repo_nombre_{r}", placeholder="Ej.: Tafirol Duo x 10")
+        c2.text_input("ID", key=f"repo_id_{r}", placeholder="Ej.: 0000044505")
+        c3, c4 = st.columns([3, 2])
+        c3.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003")
+        c4.number_input("Cantidad (stock actual)", min_value=0, step=1, value=None, key=f"repo_cantidad_{r}", placeholder="Ej.: 0")
+        st.text_input("Otros", key=f"repo_otros_{r}", placeholder="Ej.: urgente, la de 20 ml, pedir 6")
+        if st.button("➕ Agregar otro producto", key="repo_agregar", use_container_width=True):
+            item = _producto_en_carga()
+            if item:
+                lista.append(item)
+                st.session_state["ronda_repo"] = r + 1
+            st.rerun()
+        for i, item in enumerate(lista):
+            c1, c2 = st.columns([6, 1], vertical_alignment="center")
+            c1.markdown(f"{i + 1}. {linea_de_producto(item)}")
+            if c2.button("🗑️", key=f"repo_borrar_{i}", help="Sacar de la lista"):
+                lista.pop(i)
+                st.rerun()
+
+
 def mandar(usuarios: dict | None = None) -> None:
     st.caption("Un faltante, un pedido de reposición, una sugerencia o una incidencia: le llega a Germán "
                "con tu nombre, tu puesto y la fecha.")
     persona = elegir_persona("pedido_de", desde_app=st.session_state.pop("pedido_de_app", "") or "")
     quien = persona["nombre"] if persona else None
     tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo")
-    _adjuntos()
+    es_repo = tipo in TIPOS_CON_PRODUCTOS
+    if esc := st.session_state.pop("escaneado", None):
+        if es_repo:  # el código escaneado llena los campos del producto
+            r = st.session_state.setdefault("ronda_repo", 0)
+            st.session_state[f"repo_codigo_{r}"] = esc["codigo"]
+            if esc["nombre"]:
+                st.session_state[f"repo_nombre_{r}"] = esc["nombre"]
+            if esc["id"]:
+                st.session_state[f"repo_id_{r}"] = esc["id"]
+        else:
+            st.session_state["pedido_producto"] = (f"{esc['nombre']} (código {esc['codigo']})" if esc["nombre"]
+                                                   else f"Código {esc['codigo']}")
+    if es_repo:
+        _productos_reposicion(tipo)
     if st.session_state.pop("foto_mal", False):
         st.warning("No pude abrir esa foto. Probá con otra.")
     if st.session_state.pop("escaneo_mal", False):
-        st.warning("📷 No pude leer el código. Sacá la foto de cerca, derecha y con buena luz, o escribilo en el mensaje.")
+        st.warning("📷 No pude leer el código. Sacá la foto de cerca, derecha y con buena luz, o escribilo.")
     producto = st.session_state.get("pedido_producto", "")
     if producto:
         c1, c2 = st.columns([5, 1], vertical_alignment="center")
@@ -299,15 +361,19 @@ def mandar(usuarios: dict | None = None) -> None:
         if c2.button("🧹", key="sacar_producto", help="Sacar el producto"):
             st.session_state.pop("pedido_producto", None)
             st.rerun()
-    with st.container(key="mensaje_german"):
-        st.text_area("Mensaje", key="pedido_texto", placeholder="Ej.: no hay más Ibupirac 600 x 10, quedan 2 cajas")
-    components.html(SCRIPT_VOZ_PEDIDO, height=0)
+    _fila_mensaje(es_repo)
 
     def enviar():
         texto = st.session_state.get("pedido_texto", "").strip()
         producto = st.session_state.pop("pedido_producto", "")
         if producto:
             texto = f"{texto}\n📦 Producto: {producto}".strip()
+        if st.session_state.get("pedido_tipo") in TIPOS_CON_PRODUCTOS:
+            productos = list(st.session_state.get("repo_lista", [])) + ([_producto_en_carga()] if _producto_en_carga() else [])
+            if productos:
+                texto = "\n".join(f"📦 {linea_de_producto(i)}" for i in productos) + (f"\n{texto}" if texto else "")
+            st.session_state["repo_lista"] = []
+            st.session_state["ronda_repo"] = st.session_state.get("ronda_repo", 0) + 1
         registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
                                 st.session_state.pop("pedido_foto", ""))
         st.session_state["pedido_texto"] = ""
@@ -315,8 +381,10 @@ def mandar(usuarios: dict | None = None) -> None:
         st.session_state["pedido_enviado"] = True
 
     falta = ("elegí tu nombre" if not quien else "elegí qué es" if not tipo
-             else "escribí el mensaje, escaneá el producto o sacá una foto"
-             if not (st.session_state.get("pedido_texto", "").strip() or producto or st.session_state.get("pedido_foto"))
+             else ("cargá un producto, escaneá el código o sacá una foto" if es_repo
+                   else "escribí el mensaje, escaneá el producto o sacá una foto")
+             if not (st.session_state.get("pedido_texto", "").strip() or producto or st.session_state.get("pedido_foto")
+                     or (es_repo and (st.session_state.get("repo_lista") or _producto_en_carga())))
              else "")
     st.button("📨 Mandar a Germán", type="primary", use_container_width=True, key="btn_pedido",
               on_click=enviar, disabled=bool(falta))

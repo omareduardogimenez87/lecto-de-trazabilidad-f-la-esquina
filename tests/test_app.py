@@ -394,6 +394,14 @@ def test_pastilla_del_dia_despues_es_segurite():
         assert not any("Artículo no encontrado" in i.value for i in at.info), busqueda
 
 
+def test_descuento_u24():
+    for busqueda in ("U24", "descuento u 24"):
+        at = AppTest.from_file(APP, default_timeout=60).run()
+        at.text_input(key="consulta_txt").input(busqueda)
+        at.button(key="btn_buscar").click().run()
+        assert any("recibimos descuento con **U24**" in i.value for i in at.info), busqueda
+
+
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
@@ -593,3 +601,55 @@ def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
     assert not at.exception
     assert at.session_state["quien_precios"] == "Johana"
     assert any("Lo manda **Johana Gallo · Perfumería**" in c.value for c in at.caption)
+
+
+def test_pedido_de_reposicion_con_productos():
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    tocar(at, "pedido_de", "Omar")
+    at.pills(key="pedido_tipo").set_value("📦 Pedido de reposición").run()
+    at.text_input(key="repo_nombre_0").input("Ácido bórico")
+    at.text_input(key="repo_id_0").input("152691")
+    at.text_input(key="repo_codigo_0").input("1000000047233")
+    at.number_input(key="repo_cantidad_0").set_value(0)
+    at.text_input(key="repo_otros_0").input("urgente")
+    at.button(key="repo_agregar").click().run()
+    assert any("Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente" in m.value for m in at.markdown)
+    at.text_input(key="repo_nombre_1").input("Tafirol Duo x 10")  # el segundo, sin tocar Agregar
+    _boton(at, "Mandar a Germán").click().run()
+    assert not at.exception
+    assert registro.leer_pedidos().iloc[0]["mensaje"] == (
+        "📦 Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente\n📦 Tafirol Duo x 10")
+
+
+def test_codigo_escaneado_llena_los_campos_de_reposicion():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    at.pills(key="pedido_tipo").set_value("📦 Pedido de reposición").run()
+    at.session_state["escaneado"] = {"codigo": "4008976681861", "nombre": "FORTISIP MAX 350G", "id": "123"}
+    at.run()
+    assert not at.exception
+    assert (at.text_input(key="repo_codigo_0").value, at.text_input(key="repo_nombre_0").value,
+            at.text_input(key="repo_id_0").value) == ("4008976681861", "FORTISIP MAX 350G", "123")
+
+
+def test_mandar_a_german_reclamo_de_haberes_y_menu_como_el_asistente():
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    claves = [u.key for u in at.get("file_uploader")]
+    assert claves == ["foto_german_0"]  # una sola 📷 al lado del mensaje, como en el Asistente
+    tocar(at, "pedido_de", "Omar")
+    at.pills(key="pedido_tipo").set_value("💰 Reclamo diferencias en haberes/hs extras").run()
+    at.text_area(key="pedido_texto").input("Faltan 4 hs extras de noviembre").run()
+    _boton(at, "Mandar a Germán").click().run()
+    assert not at.exception
+    pedido = registro.leer_pedidos().iloc[0]
+    assert pedido["tipo"] == "💰 Reclamo diferencias en haberes/hs extras"
+    assert pedido["mensaje"] == "Faltan 4 hs extras de noviembre"
