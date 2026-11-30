@@ -27,13 +27,14 @@ import streamlit.components.v1 as components
 
 from lector import accion, alfabeta, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
 import seccion_german
+import quien_sos
 import seccion_precios
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german):
+for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
@@ -545,63 +546,9 @@ st.markdown(
 )
 
 # ------------------------------------------------------------ ¿quién usa la app?
-# Los nombres salen en el orden de usuarios.json, agrupados por sector (pedido de Edu, 30/11/2026:
-# con todo el personal eran muchos botones). En los registros se guarda el nombre solo.
-# Cada uno tiene su dibujo (imagenes/avatares, se rehacen con imagenes/avatares/generar.py), que se pone
-# con CSS delante del nombre; si el dibujo no está, queda el emoji.
-def _dibujos_de_usuarios() -> dict[str, str]:
-    dibujos = {}
-    for n, u in USUARIOS.items():
-        ruta = IMAGENES / u.get("dibujo", "") if u.get("dibujo") else None
-        if ruta and ruta.is_file():
-            dibujos[n] = base64.b64encode(ruta.read_bytes()).decode()
-    return dibujos
-
-
-DIBUJOS = _dibujos_de_usuarios()
-ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "🛍️", "Caja": "💵", "Perfumería": "🌸",
-                 "Repo/Carga": "📦", "Mantenimiento": "🧹"}
-SECTORES: dict[str, list[str]] = {}
-for _n, _u in USUARIOS.items():
-    SECTORES.setdefault(_u.get("sector") or _u.get("rol", ""), []).append(_n)
-
-reglas = ".st-key-quien_sos [data-testid='stWidgetLabel'] p { font-size: .8rem; color: #8B5A9E; font-weight: 600; }"
-for _i, (_sector, _nombres) in enumerate(SECTORES.items()):
-    for _j, _n in enumerate(_nombres):
-        if _n not in DIBUJOS:  # con emoji (Silvia, Omar): del mismo tamaño que los dibujos
-            reglas += (f'.st-key-usuario_{_i} button:nth-of-type({_j + 1}) [data-testid="stIconEmoji"] '
-                       f'{{ font-size: 1.5em; line-height: 1; margin-right: .3em; }}')
-        if _n in DIBUJOS:
-            reglas += (f'.st-key-usuario_{_i} button:nth-of-type({_j + 1}) p::before {{ content: ""; display: inline-block; '
-                       f'width: 2em; height: 2em; margin-right: .35em; vertical-align: middle; '
-                       f'background: url("data:image/svg+xml;base64,{DIBUJOS[_n]}") center / contain no-repeat; }}')
-st.markdown(f"<style>{reglas}</style>", unsafe_allow_html=True)
-
-
-def _elegir_usuario(i: int) -> None:
-    """Un solo nombre elegido entre todos los sectores: al tocar uno, se apagan los otros."""
-    st.session_state["usuario"] = st.session_state.get(f"usuario_{i}")
-    for k in range(len(SECTORES)):
-        if k != i:
-            st.session_state[f"usuario_{k}"] = None
-
-
-def _en_el_boton(n: str) -> str:
-    """Nombre e inicial del apellido ("Omar G.", pedido de Edu, 30/11/2026). En los registros se sigue
-    guardando el nombre corto de siempre ("Omar"), así no cambian los registros viejos."""
-    texto = USUARIOS[n].get("boton") or n
-    return texto if n in DIBUJOS else f"{USUARIOS[n].get('avatar', '')} {texto}".strip()
-
-
-with st.container(key="quien_sos"):
-    st.markdown("**¿Quién sos? Tocá tu nombre**")
-    for _i, (_sector, _nombres) in enumerate(SECTORES.items()):
-        if st.session_state.get("usuario") in _nombres:
-            st.session_state.setdefault(f"usuario_{_i}", st.session_state["usuario"])
-        st.pills(f"{ICONOS_SECTOR.get(_sector, '')} {_sector}".strip(), _nombres, selection_mode="single",
-                 key=f"usuario_{_i}", on_change=_elegir_usuario, args=(_i,),
-                 format_func=_en_el_boton)
-nombre = st.session_state.get("usuario")
+# Botones agrupados por sector, con el dibujo de cada uno (quien_sos.py). Acá van solo los 6 de
+# trazabilidad; el resto del personal aparece en Gestión de Precios (pedido de Edu, 30/11/2026).
+nombre = quien_sos.botones(quien_sos.de_trazabilidad(USUARIOS), "usuario")
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 
@@ -1261,7 +1208,9 @@ def mostrar_horario_de_hoy(base, hoy) -> None:
         return
     columna, gente = hoy_trabajan
     st.markdown(f"**🕒 ¿Quién trabaja hoy? ({columna})**")
-    st.markdown("\n".join(f"- **{p}** ({puesto}): {h}" for p, puesto, h in gente))
+    usuarios = quien_sos.cargar_usuarios()  # cada uno con su dibujo (pedido de Edu, 30/11/2026)
+    st.markdown("\n".join(f"- {quien_sos.dibujo_en_linea(p, usuarios)}**{p}** ({puesto}): {h}" for p, puesto, h in gente),
+                unsafe_allow_html=True)
 
 
 @st.cache_data(show_spinner=False)

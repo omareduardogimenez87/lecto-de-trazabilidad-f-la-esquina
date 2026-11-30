@@ -497,18 +497,13 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
 
 # ------------------------------------------------------------ ✏️ borradores y 📝 notas (pedido de Edu, 30/11/2026)
 def _nombre(key: str) -> str:
-    """Quién propone, elegido de la lista del personal (personal.json): se busca por nombre de pila,
-    nombre completo o sobrenombre (pedido de Edu, 30/11/2026). Se elige una vez y queda para los dos
-    formularios. Devuelve "Nombre Apellido (Puesto)"."""
-    from seccion_german import elegir_persona
-
-    if not st.session_state.get(key) and st.session_state.get("nombre_precios"):
-        st.session_state[key] = st.session_state["nombre_precios"]
-    p = elegir_persona(key, "Tu nombre", placeholder="Escribí tu nombre o sobrenombre (ej. Joha, Flor, Sol)")
+    """Quién propone: el nombre tocado arriba en 👤 ¿Quién sos? (todo el personal, con su dibujo).
+    Devuelve "Nombre Apellido (Puesto)"."""
+    p = personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar())
     if not p:
+        st.caption("☝️ Tocá tu nombre arriba, en **👤 ¿Quién sos?**")
         return ""
-    elegida = personal.etiqueta(p)
-    st.session_state["nombre_precios"] = elegida
+    st.caption(f"👤 Lo manda **{personal.etiqueta(p)}** (cambialo arriba, en 👤)")
     return f"{p['nombre']} ({p['puesto']})" if p["puesto"] else p["nombre"]
 
 
@@ -705,8 +700,21 @@ def pedir_clave(clave: str) -> bool:
     return False
 
 
+def _quien_sos() -> None:
+    """👤 Todo el personal, con su dibujo y por sector (pedido de Edu, 30/11/2026)."""
+    import quien_sos
+
+    usuarios = quien_sos.cargar_usuarios()
+    elegido = st.session_state.get("quien_precios")
+    texto = usuarios[elegido].get("boton", elegido) if elegido in usuarios else ""
+    with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
+                     expanded=not texto):
+        quien_sos.botones(usuarios, "quien_precios", titulo="")
+
+
 def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
     st.subheader("🏷️ Gestión de Precios")
+    _quien_sos()
     _juntar_repetidos()
     del_word, del_excel = listas()
     _periodo(del_word, del_excel)

@@ -116,7 +116,7 @@ def test_seccion_precios_con_la_pistola():
     at.secrets["fotos_tienda"] = False
     at.run()
     at.button(key="ir_a_precios").click().run()
-    assert not at.exception and not at.pills  # no hace falta elegir usuario
+    assert not at.exception and not any(p.key.startswith("usuario_") for p in at.pills)  # sin elegir usuario
     escanear(at, "7798140257998")
     assert not at.exception and pistola(at).value == ""  # se limpia sola
     assert any("TAFIROL DUO" in m.value for m in at.markdown)
@@ -144,7 +144,7 @@ def test_clave_de_precios_entra_solo_a_precios():
     at.run()
     at.text_input(key="clave_ingresada").input("perfumeria")
     at.button[0].click().run()
-    assert not at.exception and not at.pills
+    assert not at.exception and not any(p.key.startswith("usuario_") for p in at.pills)
     assert pistola(at) is not None
     assert not any(b.label == "⬅️ Volver a la app" for b in at.button)
 
@@ -261,7 +261,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.session_state["modo_precios"] = True
     at.run()
     # Una perfumera propone un artículo nuevo
-    at.selectbox(key="borr_nombre").set_value("Johana Gallo · Perfumería").run()
+    next(p for p in at.pills if p.key.startswith("quien_precios_") and "Johana G." in p.options).set_value("Johana").run()
     at.text_input(key="borr_codigo_0").input("7790000000003").run()
     assert any("Artículo nuevo" in m.value for m in at.markdown)
     at.text_input(key="b_prod_7790000000003_0").input("Crema prueba")
@@ -275,7 +275,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     escanear(at, "7790000000003")
     assert at.session_state["tanda"][-1]["oferta"] is None
     # Deja una nota
-    assert at.selectbox(key="nota_nombre").value == "Johana Gallo · Perfumería"  # ya queda elegida
+    assert any("Lo manda **Johana Gallo · Perfumería**" in c.value for c in at.caption)  # ya queda elegida
     at.text_area(key="nota_precios_0").input("Agregar precio por unidad").run()
     at.button(key="enviar_nota_precios").click().run()
     assert registro.leer_notas()["usuario"].tolist() == ["Johana Gallo (Perfumería) (Precios)"]
