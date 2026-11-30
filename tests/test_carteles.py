@@ -166,3 +166,47 @@ def test_junta_tarjetas_repetidas_de_antes():
                                  for i in ("a", "b")]
     at.run()
     assert len(at.session_state["tanda"]) == 1 and at.session_state["tanda"][0]["copias"] == 2
+
+
+def test_agrupar_ofertas():
+    hoy = date(2026, 11, 30)
+    a = oferta(producto="TAFIROL", laboratorio="Genomma", descuento=0.5, hasta=date(2026, 12, 3))
+    b = oferta(producto="BAYASPIRINA", laboratorio="Bayer", descuento=0.4, hasta=date(2026, 12, 20), codigo="7790000000002")
+    c = oferta(producto="DOVE", codigo="", descuento=0.3, desde=hoy, hasta=date(2027, 1, 10), rubro="Capilares")
+    lista = [a, b, c]
+    assert carteles.agrupar(lista, "Tipo de oferta", hoy) == {"2x1 / 50%": [a], "30% de descuento": [c],
+                                                              "40% de descuento": [b]}
+    vig = carteles.agrupar(lista, "Vigencia", hoy)
+    assert vig["⏳ Vencen esta semana (7 días)"] == [a] and vig["📅 Ofertas del mes (vencen en 8 a 31 días)"] == [b] and vig["🆕 Empiezan hoy"] == [c]
+    assert set(carteles.agrupar(lista, "Laboratorio o marca", hoy)) == {"GENOMMA", "BAYER", "DOVE"}
+    tipos = carteles.agrupar(lista, "Tipo de producto", hoy, referencias={id(a): "Analgésico y antipirético"})
+    assert tipos["Analgésicos y antiinflamatorios"] == [a] and tipos["Capilares"] == [c]
+    assert tipos[carteles.OTROS_OTC] == [b]
+    assert list(carteles.agrupar(lista, "Nombre (A-Z)", hoy)) == ["B", "D", "T"]
+    assert carteles.agrupar(lista, "Lista de origen", hoy, origen={id(a): "Word"})["Word"] == [a]
+    est = carteles.agrupar(lista, "Estado del cartel", hoy)
+    assert est["🧹 A retirar (vencidas o vencen en 3 días)"] == [a] and est["✅ Listo para imprimir"] == [b, c]
+    imp = carteles.agrupar(lista, "Impresos / falta imprimir", hoy, impresos={"7790000000002"})
+    assert imp["🖨️ Ya impresos"] == [b] and len(imp["📝 Falta imprimir"]) == 2
+
+
+def test_anota_los_carteles_impresos():
+    from lector import registro
+
+    registro.anotar_impresos([("7798140257998", "TAFIROL DUO COMP.BLISTER X 10", 3)])
+    df = registro.leer_impresos()
+    assert list(df["codigo"]) == ["7798140257998"] and list(df["cantidad"]) == ["3"]
+
+
+def test_ver_ofertas_agrupadas_en_la_app():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.run()
+    for criterio in carteles.AGRUPAR:
+        at.selectbox(key="agrupar_por").set_value(criterio).run()
+        assert not at.exception, criterio
+    at.selectbox(key="agrupar_por").set_value("Tipo de oferta").run()
+    at.selectbox(key="agrupar_grupo_Tipo de oferta").set_value("2x1 / 50%").run()
+    at.button(key="agregar_grupo").click().run()
+    assert not at.exception and len(at.session_state["tanda"]) > 5

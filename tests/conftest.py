@@ -8,3 +8,4 @@ def busquedas_en_carpeta_temporal(tmp_path, monkeypatch):
     from lector import registro
 
     monkeypatch.setattr(registro, "ARCHIVO_BUSQUEDAS", tmp_path / "busquedas.csv")
+    monkeypatch.setattr(registro, "ARCHIVO_IMPRESOS", tmp_path / "carteles_impresos.csv")

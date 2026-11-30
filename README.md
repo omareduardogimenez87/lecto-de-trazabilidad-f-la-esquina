@@ -78,6 +78,14 @@ Para las **perfumeras del salón**: arman los carteles de ofertas para la impres
 5. **📋 Ofertas por línea o marca** (ej. "ALGABO – TODA LA LINEA – -50% OFF"): no tienen código, así que se eligen de una lista y se agregan a la tanda.
 6. **🧹 Carteles a retirar**: las ofertas vencidas o que vencen en los próximos 3 días. Arriba también se ve qué período está cargado y avisa cuando está por vencer o ya venció.
 
+7. **📊 Ver ofertas agrupadas** (abajo de todo, cerrado para que no moleste): se elige cómo agrupar y se ve la lista de cada grupo, con el botón **➕ Agregar todos a la tanda** (solo las vigentes). Se puede buscar por nombre y mostrar también las vencidas. Agrupaciones:
+   - **Tipo de oferta**: 2x1 / 50%, 20%, 25%, 30%... de descuento, precio de oferta.
+   - **Vigencia**: empiezan hoy, vencen esta semana, ofertas del mes, siguen más de un mes, vencidas, todavía no empiezan.
+   - **Laboratorio o marca** (en el Word de Germán, la primera palabra del nombre).
+   - **Tipo de producto**: el rubro del Word (Capilares, Pañales...). El Excel OTC no trae rubro, así que se ordena por la referencia del producto (analgésicos, gripe y tos, vitaminas...): **a revisar**.
+   - **Nombre (A-Z)**, **Lista de origen** (Word o Excel), **Estado del cartel** (listo, sin precio, a retirar) e **Impresos / falta imprimir**.
+   - Cada vez que se toca 🖨️ Descargar, se anota en la pestaña **Carteles impresos** de la planilla la fecha y hora, el código, el nombre y la cantidad (sin usuario). En la PC queda en `registros/carteles_impresos.csv`.
+
 En el **Asistente** (al buscar una oferta) y en el **Catálogo**, los productos con oferta vigente tienen el botón **➕ Agregar a la tanda de carteles**.
 
 **De dónde salen los datos**: primero del Word de Germán ([`consultas/Precios_Quincena.docx`](consultas/Precios_Quincena.docx)) y, si el código no está ahí, del Excel de ofertas OTC ([`consultas/Ofertas_OTC_completo.xlsx`](consultas/Ofertas_OTC_completo.xlsx)). Los dos se reemplazan como siempre (mismo nombre, carpeta `consultas`). Lo que se carga a mano en la tanda (un precio, un artículo nuevo) **vale solo para esa tanda: no se guarda**. Los precios definitivos se cargan en el Excel.

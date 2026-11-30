@@ -537,3 +537,55 @@ def a_excel(df: pd.DataFrame, titulo: str = "") -> bytes:
                 hoja.cell(row=inicio + 1, column=c).fill = PatternFill("solid", fgColor="E9DDEE")
         hoja.freeze_panes = hoja.cell(row=inicio + 2, column=1)
     return buffer.getvalue()
+
+
+# ------------------------------------------------------------ carteles impresos (sección 🏷️ Gestión de Precios)
+# Sin usuario: solo la fecha y hora, el código y el nombre del cartel (pedido de Edu, 29/11/2026).
+COLUMNAS_IMPRESOS = ["fecha", "codigo", "nombre", "cantidad"]
+PESTANA_IMPRESOS = "Carteles impresos"
+ARCHIVO_IMPRESOS = CARPETA / "carteles_impresos.csv"
+
+
+def _lugar_impresos(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_IMPRESOS
+    libro = _planilla.spreadsheet
+    for hoja in libro.worksheets():
+        if hoja.title == PESTANA_IMPRESOS:
+            return hoja
+    return libro.add_worksheet(title=PESTANA_IMPRESOS, rows=1000, cols=len(COLUMNAS_IMPRESOS)) if crear else None
+
+
+def anotar_impresos(carteles: list[tuple[str, str, int]]) -> None:
+    """Anota los carteles descargados para imprimir: [(código, nombre, cantidad), ...]."""
+    if not carteles:
+        return
+    fecha = ahora().strftime(FORMATO_FECHA)
+    filas = [[fecha, codigo, nombre, str(cantidad)] for codigo, nombre, cantidad in carteles]
+    lugar = _lugar_impresos(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_IMPRESOS)
+            w.writerows(filas)
+    else:
+        if lugar.row_values(1) != COLUMNAS_IMPRESOS:
+            lugar.update([COLUMNAS_IMPRESOS], "A1", value_input_option="RAW")
+        lugar.append_rows(filas, value_input_option="RAW")
+
+
+def leer_impresos() -> pd.DataFrame:
+    lugar = _lugar_impresos()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_IMPRESOS)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if not valores:
+            return pd.DataFrame(columns=COLUMNAS_IMPRESOS)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_IMPRESOS, fill_value="")
