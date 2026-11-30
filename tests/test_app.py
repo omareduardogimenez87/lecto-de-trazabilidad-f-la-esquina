@@ -361,6 +361,16 @@ def test_boton_psicotropicos_y_estupefacientes():
     assert all(f"**{m}**" in texto for m in ("Lotoquis", "Consiv", "Dolofrix", "Codelasa"))
 
 
+def test_pastilla_del_dia_despues_es_segurite():
+    for busqueda in ("pastilla del día después", "Pildora del dia despues", "anticonceptivo de emergencia",
+                     "segurite", "7798084688063"):
+        at = AppTest.from_file(APP, default_timeout=60).run()
+        at.text_input(key="consulta_txt").input(busqueda)
+        at.button(key="btn_buscar").click().run()
+        assert any("Segurite" in i.value and "7798084688063" in i.value for i in at.info), busqueda
+        assert not any("Artículo no encontrado" in i.value for i in at.info), busqueda
+
+
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"

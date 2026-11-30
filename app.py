@@ -208,13 +208,27 @@ REGLAS_PRODUCTO = [
     # Pedido de Edu, 28/11/2026.
     (("dominguez",),
      "🏷️ **Laboratorio Domínguez:** a **todos** sus productos se les aplica **descuento**."),
+    # Pedido de Edu, 28/11/2026: cuando pregunten por la pastilla del día después.
+    (("dia despues", "dia siguiente", "anticonceptivo de emergencia", "anticonceptiva de emergencia",
+      "segurite", "7798084688063"),
+     "💊 **Pastilla del día después (anticonceptivo de emergencia):** **Segurite** · código **7798084688063**.",
+     "info"),
 ]
 
 
 def reglas_del_producto(pregunta: str, laboratorios: list[str] = ()) -> list[str]:
     """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado."""
     p = consultas.normalizar(" ".join([pregunta, *laboratorios]))
-    return [texto for palabras, texto in REGLAS_PRODUCTO if any(w in p for w in palabras)]
+    return [regla[1] for regla in REGLAS_PRODUCTO if any(w in p for w in regla[0])]
+
+
+def mostrar_reglas(pregunta: str, laboratorios: list[str] = ()) -> bool:
+    """Muestra los avisos (en rojo las reglas de venta, en azul los datos informativos). True si mostró alguno."""
+    tipos = {regla[1]: (regla[2] if len(regla) > 2 else "error") for regla in REGLAS_PRODUCTO}
+    avisos = reglas_del_producto(pregunta, laboratorios)
+    for texto in avisos:
+        (st.info if tipos[texto] == "info" else st.error)(texto)
+    return bool(avisos)
 
 
 # Botón "Psicotrópicos y estupefacientes" (pedido de Edu, 28/11/2026). Drogas y laboratorios: del sistema
@@ -1822,6 +1836,7 @@ if consultas.ARCHIVO.exists():
                 pregunta, desde_caja = palabras_foto[0], False
             elif codigos_foto:
                 for codigo in codigos_foto:
+                    mostrar_reglas(codigo)
                     responder_codigo(codigo, base, lista_ofertas, hoy)
                 pregunta, desde_caja = "", False
             else:
@@ -1983,8 +1998,7 @@ if consultas.ARCHIVO.exists():
             borrar_caja = True  # se vuelve False más abajo si no encontró nada
             labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
             labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
-            for regla in reglas_del_producto(pregunta, labs):
-                st.error(regla)
+            hubo_regla = mostrar_reglas(pregunta, labs)
             r = consultas.buscar(base, pregunta, hoy)
             if r["salud"]:
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
@@ -2042,7 +2056,7 @@ if consultas.ARCHIVO.exists():
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
                         st.info(f"🔎 {ofertas.NO_CARGADO}")
-                    elif len(pregunta.strip()) >= 2:
+                    elif len(pregunta.strip()) >= 2 and not hubo_regla:
                         # Leyenda corta "Artículo no encontrado" (pedido de Edu, 26/11), sugerencias y la página web.
                         st.info(f"🔍 **Artículo no encontrado:** «{pregunta.strip()}». Probá con otra palabra o revisá cómo está escrito.")
                         if not cobertura:  # en cobertura ya se sugirió arriba
