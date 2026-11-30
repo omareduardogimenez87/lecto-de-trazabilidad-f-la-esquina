@@ -203,6 +203,7 @@ Al buscar, la app muestra arriba un aviso en rojo para casos puntuales (lista `R
 - **No se traen de otra sucursal** para completar receta o venta: Lotoquis, Rubifen, Concerta, Ritalina, Luminal, Consiv, Dolofrix y Codelasa. Sin stock, se envía al cliente a la sucursal más cercana con stock.
 - **Lotoquis** (anticonvulsivo): además, no se pide por droguería.
 - Botón **💊 Psicotrópicos y estupefacientes (ANMAT)** debajo del buscador: la lista de esos medicamentos (droga y laboratorio, lista `CONTROLADOS` en `app.py`) con las reglas de arriba.
+- **U24**: recibimos descuento con U24.
 - **Laboratorio Domínguez**: todos sus productos llevan descuento (se activa al escribir "dominguez" o si lo encontrado en ofertas/vademécum es de ese laboratorio).
 
 ### Cobertura de medicamentos (Vale Salud y PAMI)
