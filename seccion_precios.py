@@ -348,9 +348,32 @@ def _descarga() -> None:
                            file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.docx", type="primary",
                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                            use_container_width=True, key="descargar_carteles")
-    if _tanda() and c2.button("🧹 Vaciar", key="vaciar_tanda", use_container_width=True, help="Empezar una tanda nueva"):
-        st.session_state["tanda"] = []
+    if _tanda() and c2.button("🧹 Limpiar lista", key="vaciar_tanda", use_container_width=True,
+                              help="Borra todos los artículos escaneados y empieza una lista nueva"):
+        limpiar()
         st.rerun()
+
+
+def limpiar() -> None:
+    """Borra la tanda entera (y las cantidades de cada tarjeta)."""
+    for it in _tanda():
+        for prefijo in ("copias_", "ley_", "precio_"):
+            st.session_state.pop(f"{prefijo}{it['id']}", None)
+    st.session_state["tanda"] = []
+
+
+def _juntar_repetidos() -> None:
+    """Si quedaron dos tarjetas del mismo artículo (ej. de una versión anterior), las junta en una."""
+    nueva: list[dict] = []
+    for it in _tanda():
+        igual = next((x for x in nueva if _mismo_articulo(x, it["oferta"], it["codigo"])), None)
+        if igual is None:
+            nueva.append(it)
+            continue
+        igual["copias"] = copias(igual) + copias(it)
+        st.session_state[f"copias_{igual['id']}"] = igual["copias"]
+        st.session_state.pop(f"copias_{it['id']}", None)
+    st.session_state["tanda"] = nueva
 
 
 def pedir_clave(clave: str) -> bool:
@@ -370,6 +393,7 @@ def pedir_clave(clave: str) -> bool:
 
 def mostrar(con_fotos: bool = True) -> None:
     st.subheader("🏷️ Gestión de Precios")
+    _juntar_repetidos()
     del_word, del_excel = listas()
     _periodo(del_word, del_excel)
     with st.container(key="pistola"):
