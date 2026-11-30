@@ -490,3 +490,11 @@ def test_bandeja_de_german_sin_clave_cargada_no_abre():
     at.query_params["seccion"] = "german"
     at.run()
     assert not at.exception and any("clave_german" in w.value for w in at.warning)
+
+
+def test_swiss_muestra_instructivo_receta_electronica():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("swiss medical")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert any("Instructivo: Swiss Medical" in m.value for m in at.markdown)
