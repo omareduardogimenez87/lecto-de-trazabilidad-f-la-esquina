@@ -1,4 +1,4 @@
-# Lector de medicamentos con trazabilidad
+# App Compa IA F La Esquina (antes "App Trazabilidad")
 
 App para Farmacia La Esquina (Sucursal Mitre) que lee los códigos de trazabilidad de los medicamentos desde una foto y los guarda en un registro, con la fecha de la foto y quién la envió. Así las farmacéuticas no tienen que copiar a mano GTIN, serie, lote y vencimiento.
 

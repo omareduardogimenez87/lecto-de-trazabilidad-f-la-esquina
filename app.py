@@ -1,4 +1,4 @@
-"""App Trazabilidad - Farmacia La Esquina.
+"""App Compa IA F La Esquina - Farmacia La Esquina.
 
 Para abrirla:  streamlit run app.py
 
@@ -74,7 +74,7 @@ def en_base64(archivo: Path) -> str:
 
 
 st.set_page_config(
-    page_title="App Trazabilidad",
+    page_title="App Compa IA F La Esquina",
     page_icon=str(ICONO_APP) if ICONO_APP.exists() else (str(ICONO) if ICONO.exists() else "💊"),
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -281,13 +281,13 @@ if ICONO_CELULAR.exists():
             for (const name of ["apple-mobile-web-app-title", "application-name"]) {{
                 let meta = doc.querySelector(`meta[name="${{name}}"]`);
                 if (!meta) {{ meta = doc.createElement("meta"); meta.name = name; doc.head.appendChild(meta); }}
-                meta.content = "App Trazabilidad";
+                meta.content = "App Compa IA F La Esquina";
             }}
             // Manifest propio (Android usa este para el ícono del acceso directo).
             if (!doc.querySelector('link[rel="manifest"][data-celular]')) {{
                 const inicio = w.location.origin + w.location.pathname;
                 const manifest = {{
-                    name: "App Trazabilidad", short_name: "App Trazabilidad",
+                    name: "App Compa IA F La Esquina", short_name: "App Compa IA",
                     start_url: inicio, scope: w.location.origin + "/", display: "standalone",
                     background_color: "#F8FBEA", theme_color: "#8B5A9E",
                     icons: [192, 512].map(n => ({{ src: icono(n), sizes: n + "x" + n, type: "image/png", purpose: "any" }})),
@@ -340,11 +340,11 @@ if ICONO.exists():
     st.markdown(
         f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
         <img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.4em;width:1.4em">
-        App Trazabilidad</h1>""",
+        <span style="line-height:1.1">App Compa IA<br>F La Esquina</span></h1>""",
         unsafe_allow_html=True,
     )
 else:
-    st.title("💊 App Trazabilidad")
+    st.title("💊 App Compa IA  \nF La Esquina")
 st.caption(f"Farmacia La Esquina · Sucursal {SUCURSAL}")
 
 
@@ -541,34 +541,63 @@ st.markdown(
 )
 
 # ------------------------------------------------------------ ¿quién usa la app?
-# Los nombres salen en el orden de usuarios.json.
-# El avatar (emoji) solo se ve en el botón; en los registros se guarda el nombre solo.
-# Las farmacéuticas tienen un dibujo propio (con ambo y guardapolvo; Claudia con anteojos), pedido
-# de Edu (30/11/2026). Se pone con CSS delante del nombre; si el dibujo no está, queda el emoji.
+# Los nombres salen en el orden de usuarios.json, agrupados por sector (pedido de Edu, 30/11/2026:
+# con todo el personal eran muchos botones). En los registros se guarda el nombre solo.
+# Cada uno tiene su dibujo (imagenes/avatares, se rehacen con imagenes/avatares/generar.py), que se pone
+# con CSS delante del nombre; si el dibujo no está, queda el emoji.
 def _dibujos_de_usuarios() -> dict[str, str]:
     dibujos = {}
     for n, u in USUARIOS.items():
         ruta = IMAGENES / u.get("dibujo", "") if u.get("dibujo") else None
-        if ruta and ruta.exists():
+        if ruta and ruta.is_file():
             dibujos[n] = base64.b64encode(ruta.read_bytes()).decode()
     return dibujos
 
 
 DIBUJOS = _dibujos_de_usuarios()
-if DIBUJOS:
-    reglas = "".join(
-        f'.st-key-usuario button:nth-of-type({i + 1}) p::before {{ content: ""; display: inline-block; width: 2em; '
-        f'height: 2em; margin-right: .35em; vertical-align: middle; '
-        f'background: url("data:image/svg+xml;base64,{DIBUJOS[n]}") center / contain no-repeat; }}'
-        for i, n in enumerate(USUARIOS) if n in DIBUJOS)
-    st.markdown(f"<style>{reglas}</style>", unsafe_allow_html=True)
-nombre = st.pills(
-    "¿Quién sos? Tocá tu nombre",
-    list(USUARIOS),
-    selection_mode="single",
-    key="usuario",
-    format_func=lambda n: n if n in DIBUJOS else f"{USUARIOS[n].get('avatar', '')} {n}".strip(),
-)
+ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "🛍️", "Caja": "💵", "Perfumería": "🌸",
+                 "Repo/Carga": "📦", "Mantenimiento": "🧹"}
+SECTORES: dict[str, list[str]] = {}
+for _n, _u in USUARIOS.items():
+    SECTORES.setdefault(_u.get("sector") or _u.get("rol", ""), []).append(_n)
+
+reglas = ".st-key-quien_sos [data-testid='stWidgetLabel'] p { font-size: .8rem; color: #8B5A9E; font-weight: 600; }"
+for _i, (_sector, _nombres) in enumerate(SECTORES.items()):
+    for _j, _n in enumerate(_nombres):
+        if _n not in DIBUJOS:  # con emoji (Silvia, Omar): del mismo tamaño que los dibujos
+            reglas += (f'.st-key-usuario_{_i} button:nth-of-type({_j + 1}) [data-testid="stIconEmoji"] '
+                       f'{{ font-size: 1.5em; line-height: 1; margin-right: .3em; }}')
+        if _n in DIBUJOS:
+            reglas += (f'.st-key-usuario_{_i} button:nth-of-type({_j + 1}) p::before {{ content: ""; display: inline-block; '
+                       f'width: 2em; height: 2em; margin-right: .35em; vertical-align: middle; '
+                       f'background: url("data:image/svg+xml;base64,{DIBUJOS[_n]}") center / contain no-repeat; }}')
+st.markdown(f"<style>{reglas}</style>", unsafe_allow_html=True)
+
+
+def _elegir_usuario(i: int) -> None:
+    """Un solo nombre elegido entre todos los sectores: al tocar uno, se apagan los otros."""
+    st.session_state["usuario"] = st.session_state.get(f"usuario_{i}")
+    for k in range(len(SECTORES)):
+        if k != i:
+            st.session_state[f"usuario_{k}"] = None
+
+
+def _en_el_boton(n: str) -> str:
+    """Nombre e inicial del apellido ("Omar G.", pedido de Edu, 30/11/2026). En los registros se sigue
+    guardando el nombre corto de siempre ("Omar"), así no cambian los registros viejos."""
+    texto = USUARIOS[n].get("boton") or n
+    return texto if n in DIBUJOS else f"{USUARIOS[n].get('avatar', '')} {texto}".strip()
+
+
+with st.container(key="quien_sos"):
+    st.markdown("**¿Quién sos? Tocá tu nombre**")
+    for _i, (_sector, _nombres) in enumerate(SECTORES.items()):
+        if st.session_state.get("usuario") in _nombres:
+            st.session_state.setdefault(f"usuario_{_i}", st.session_state["usuario"])
+        st.pills(f"{ICONOS_SECTOR.get(_sector, '')} {_sector}".strip(), _nombres, selection_mode="single",
+                 key=f"usuario_{_i}", on_change=_elegir_usuario, args=(_i,),
+                 format_func=_en_el_boton)
+nombre = st.session_state.get("usuario")
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 
