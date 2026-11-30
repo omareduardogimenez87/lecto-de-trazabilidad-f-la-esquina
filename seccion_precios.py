@@ -19,7 +19,7 @@ from datetime import date, datetime
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import carteles, miniaturas, ofertas, precios, referencias, registro
+from lector import carteles, miniaturas, ofertas, personal, precios, referencias, registro
 from lector.ofertas import Oferta
 
 AVISO_DIAS = 2  # avisar cuando falten estos días (o menos) para que venza el período
@@ -497,12 +497,20 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
 
 # ------------------------------------------------------------ ✏️ borradores y 📝 notas (pedido de Edu, 30/11/2026)
 def _nombre(key: str) -> str:
-    """El nombre de quien propone: se escribe una vez y queda para los dos formularios."""
-    valor = st.text_input("Tu nombre", st.session_state.get("nombre_precios", ""), key=key,
-                          placeholder="Ej. Yessi")
-    if valor.strip():
-        st.session_state["nombre_precios"] = valor.strip()
-    return valor.strip()
+    """Quién propone, elegido de la lista del personal (personal.json): se busca por nombre de pila,
+    nombre completo o sobrenombre (pedido de Edu, 30/11/2026). Se elige una vez y queda para los dos
+    formularios. Devuelve "Nombre Apellido (Puesto)"."""
+    lista = personal.cargar()
+    por_etiqueta = {personal.etiqueta(p): p for p in lista}
+    if st.session_state.get(key) not in por_etiqueta and st.session_state.get("nombre_precios") in por_etiqueta:
+        st.session_state[key] = st.session_state["nombre_precios"]
+    elegida = st.selectbox("Tu nombre", list(por_etiqueta), index=None, key=key,
+                           placeholder="Escribí tu nombre o sobrenombre (ej. Joha, Flor, Sol)")
+    if not elegida:
+        return ""
+    st.session_state["nombre_precios"] = elegida
+    p = por_etiqueta[elegida]
+    return f"{p['nombre']} ({p['puesto']})" if p["puesto"] else p["nombre"]
 
 
 def _texto_oferta_md(o: Oferta) -> str:

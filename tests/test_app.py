@@ -361,6 +361,16 @@ def test_boton_psicotropicos_y_estupefacientes():
     assert all(f"**{m}**" in texto for m in ("Lotoquis", "Consiv", "Dolofrix", "Codelasa"))
 
 
+def test_pastilla_del_dia_despues_es_segurite():
+    for busqueda in ("pastilla del día después", "Pildora del dia despues", "anticonceptivo de emergencia",
+                     "segurite", "7798084688063"):
+        at = AppTest.from_file(APP, default_timeout=60).run()
+        at.text_input(key="consulta_txt").input(busqueda)
+        at.button(key="btn_buscar").click().run()
+        assert any("Segurite" in i.value and "7798084688063" in i.value for i in at.info), busqueda
+        assert not any("Artículo no encontrado" in i.value for i in at.info), busqueda
+
+
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
@@ -460,26 +470,45 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.pills[0].set_value("Yessi").run()
     _boton(at, "Pedidos y novedades para Germán").click().run()
     assert not at.exception
-    assert at.pills(key="pedido_de").value == "Yessi"  # ya viene elegida
+    # "Yessi" de la app ya deja elegida a Yesica Guzmán, con su puesto
+    assert at.selectbox(key="pedido_de").value == "Yesica Guzmán (Yesi, Yessi) · Ventas"
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
     _boton(at, "Mandar a Germán").click().run()
     assert not at.exception and any("Germán ya lo tiene" in s.value for s in at.success)
-    assert list(registro.leer_pedidos()["mensaje"]) == ["No hay Ibupirac 600"]
+    pedido = registro.leer_pedidos().iloc[0]
+    assert (pedido["mensaje"], pedido["usuario"], pedido["puesto"]) == ("No hay Ibupirac 600", "Yesica Guzmán", "Ventas")
 
     # Bandeja: sin la clave no se ve nada; con mayúsculas (como a veces escribe el celular) entra.
-    assert not any("de **Yessi**" in m.value for m in at.markdown)
+    assert not any("de **Yesica Guzmán**" in m.value for m in at.markdown)
     at.text_input(key="clave_german_txt").input("nada")
     at.button(key="FormSubmitter:form_clave_german-Entrar").click().run()
     assert at.error
     at.text_input(key="clave_german_txt").input("Clave-De-Prueba")
     at.button(key="FormSubmitter:form_clave_german-Entrar").click().run()
-    assert not at.exception and any("de **Yessi**" in m.value for m in at.markdown)
+    assert not at.exception and any("de **Yesica Guzmán** (Ventas)" in m.value for m in at.markdown)
 
-    _boton(at, "✅ Hecho").click().run()
-    assert registro.leer_pedidos().loc[0, "estado"] == registro.HECHO
-    _boton(at, "Archivar los 1 hechos").click().run()
-    assert registro.leer_pedidos().loc[0, "estado"] == registro.ARCHIVADO
+    id_ = registro.leer_pedidos().loc[0, "id"]
+    assert any("🟢" in m.value for m in at.markdown)  # recién mandado: verde
+    assert at.segmented_control(key="sector_bandeja").options[1].startswith("Ventas")
+    at.segmented_control(key=f"estado_{id_}").set_value(registro.EN_PROCESO).run()
+    assert registro.leer_pedidos().loc[0, "estado"] == registro.EN_PROCESO
+    # En proceso: se elige el área y quién lo procesa, y lo ve también quien lo mandó
+    at.selectbox(key=f"area_{id_}").set_value("Compras Medicamentos")
+    at.text_input(key=f"procesa_{id_}").input("María")
+    at.button(key=f"guardar_proceso_{id_}").click().run()
+    fila = registro.leer_pedidos().loc[0]
+    assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
+    assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
+    at.selectbox(key=f"area_{id_}").set_value("Otra").run()
+    at.text_input(key=f"otra_{id_}").input("Droguería")
+    at.button(key=f"guardar_proceso_{id_}").click().run()
+    assert registro.leer_pedidos().loc[0, "area"] == "Otra: Droguería"
+    at.segmented_control(key=f"estado_{id_}").set_value(registro.FINALIZADO).run()
+    assert registro.leer_pedidos().loc[0, "estado"] == registro.FINALIZADO
+    assert not any("🟢" in m.value for m in at.markdown)  # finalizado: sin alerta
+    _boton(at, "Archivar los 1 finalizados").click().run()
+    assert registro.leer_pedidos().loc[0, "archivado_el"]
     _boton(at, "🗑️ Eliminar").click().run()
     _boton(at, "Sí, eliminar").click().run()
     assert not at.exception and registro.leer_pedidos().empty
@@ -498,3 +527,31 @@ def test_swiss_muestra_instructivo_receta_electronica():
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     assert any("Instructivo: Swiss Medical" in m.value for m in at.markdown)
+
+
+def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
+    import seccion_german
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.session_state["pedido_producto"] = "IBUPIRAC 600 x 10 (código 7790000000003)"  # como si se hubiera escaneado
+    at.session_state["pedido_foto"] = registro.foto_chica(_png())
+    at.run()
+    at.selectbox(key="pedido_de").set_value("Gastón Colucci (Gasti, Gasto, Gas) · Repo/Carga")
+    at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
+    assert any("IBUPIRAC" in i.value for i in at.info)
+    _boton(at, "Mandar a Germán").click().run()  # sin mensaje: alcanza con el producto
+    assert not at.exception
+    pedido = registro.leer_pedidos().iloc[0]
+    assert pedido["mensaje"] == "📦 Producto: IBUPIRAC 600 x 10 (código 7790000000003)" and pedido["foto"]
+
+
+def _png():
+    import io
+
+    from PIL import Image
+
+    f = io.BytesIO()
+    Image.new("RGB", (800, 600), "white").save(f, "PNG")
+    return f.getvalue()

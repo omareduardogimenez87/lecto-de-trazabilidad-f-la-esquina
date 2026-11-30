@@ -244,20 +244,59 @@ def test_busquedas_mas_buscadas_sin_numeros():
     assert registro.mas_buscados(registro.leer_busquedas(), hoy=datetime(2030, 1, 1))["total"] == 0
 
 
-def test_pedidos_para_german_hecho_archivar_y_eliminar():
+def test_pedidos_para_german_estados_archivar_y_eliminar():
     p = registro.guardar_pedido("Yessi", "🚫 Faltante", "  No hay Ibupirac 600  ")
     registro.guardar_pedido("Maxi", "💡 Sugerencia", "Cambiar el exhibidor")
     df = registro.leer_pedidos()
     assert list(df["usuario"]) == ["Yessi", "Maxi"] and df.loc[0, "mensaje"] == "No hay Ibupirac 600"
     assert set(df["estado"]) == {registro.NUEVO} and df.loc[0, "fecha"]
 
-    assert registro.cambiar_pedidos([p["id"]], registro.HECHO) == 1
-    assert registro.leer_pedidos().loc[0, "hecho_el"]
-    registro.cambiar_pedidos([p["id"]], registro.ARCHIVADO)
+    assert registro.cambiar_estado_pedidos([p["id"]], registro.EN_PROCESO) == 1
     fila = registro.leer_pedidos().loc[0]
-    assert fila["estado"] == registro.ARCHIVADO and fila["archivado_el"] and fila["hecho_el"]
-    registro.cambiar_pedidos([p["id"]], registro.NUEVO)
-    assert registro.leer_pedidos().loc[0, "hecho_el"] == ""
+    assert fila["estado"] == registro.EN_PROCESO and fila["cambio_el"] and not fila["finalizado_el"]
+    registro.cambiar_estado_pedidos([p["id"]], registro.FINALIZADO)
+    assert registro.leer_pedidos().loc[0, "finalizado_el"]
+    registro.archivar_pedidos([p["id"]])
+    fila = registro.leer_pedidos().loc[0]
+    assert fila["estado"] == registro.FINALIZADO and fila["archivado_el"]  # archivado guarda su estado
+    registro.archivar_pedidos([p["id"]], archivar=False)
+    assert registro.leer_pedidos().loc[0, "archivado_el"] == ""
 
     assert registro.eliminar_pedidos([p["id"]]) == 1
     assert list(registro.leer_pedidos()["usuario"]) == ["Maxi"]
+
+
+def test_pedidos_viejos_sin_puesto_se_pasan_al_formato_nuevo():
+    registro.ARCHIVO_PEDIDOS.parent.mkdir(parents=True, exist_ok=True)
+    registro.ARCHIVO_PEDIDOS.write_text("id;fecha;usuario;tipo;mensaje;estado;hecho_el;archivado_el\n"
+                                        "a1;30/11/2026 10:00:00;Yessi;🚫 Faltante;Viejo;nuevo;;\n", encoding="utf-8-sig")
+    registro.guardar_pedido("Gastón Colucci", "💡 Sugerencia", "Nuevo", "Repo/Carga")
+    df = registro.leer_pedidos()
+    assert list(df["mensaje"]) == ["Viejo", "Nuevo"] and list(df["puesto"]) == ["", "Repo/Carga"]
+    assert list(df["tipo"]) == ["🚫 Faltante", "💡 Sugerencia"]
+
+
+def test_pedidos_de_la_primera_version_hecho_pasa_a_finalizado():
+    registro.ARCHIVO_PEDIDOS.parent.mkdir(parents=True, exist_ok=True)
+    registro.ARCHIVO_PEDIDOS.write_text("id;fecha;usuario;tipo;mensaje;estado;hecho_el;archivado_el\n"
+                                        "a1;30/11/2026 10:00:00;Yessi;🚫 Faltante;Uno;hecho;30/11/2026 11:00:00;\n"
+                                        "a2;30/11/2026 10:00:00;Maxi;🚫 Faltante;Dos;archivado;30/11/2026 11:00:00;30/11/2026 12:00:00\n",
+                                        encoding="utf-8-sig")
+    df = registro.leer_pedidos()
+    assert list(df["estado"]) == [registro.FINALIZADO] * 2
+    assert df.loc[0, "finalizado_el"] == "30/11/2026 11:00:00" and df.loc[1, "archivado_el"]
+
+
+def test_foto_del_pedido_entra_en_una_celda_y_se_borra_con_el_pedido():
+    import io
+
+    from PIL import Image
+
+    grande = io.BytesIO()
+    Image.effect_noise((3000, 4000), 90).convert("RGB").save(grande, "JPEG", quality=95)  # foto pesada, con ruido
+    texto = registro.foto_chica(grande.getvalue())
+    assert 0 < len(texto) <= registro.MAXIMO_FOTO
+    p = registro.guardar_pedido("Gastón Colucci", "🚫 Faltante", "Ver estante", "Repo/Carga", texto)
+    assert registro.leer_pedidos().loc[0, "foto"] == texto
+    registro.eliminar_pedidos([p["id"]])
+    assert registro.leer_pedidos().empty
