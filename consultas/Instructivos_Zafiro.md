@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-11-30
+actualizado: 2026-11-30 (Swiss Medical: circular del 20/11/2026)
 ---
 
 # Instructivos del mostrador
@@ -12,11 +12,24 @@ Cómo se escribe cada instructivo (para sumar más):
 - Un renglón `claves:` con las palabras que lo encuentran, separadas por coma.
 - Un renglón `estado:` con ✅ (verificado) o ⚠️ (a confirmar o incompleto).
 - Los pasos numerados (1., 2., 3.). Las notas sueltas van con guion.
+- Si un documento nuevo reemplaza a uno viejo, se cambia el instructivo y en `estado:` va la fuente y la fecha desde la que rige.
+- Claves bien específicas (nombre de la obra social, del bono o del sistema), para que no salga el instructivo de una obra social cuando se busca otra.
 
 ## Bono Megalabs (cupón de descuento)
 claves: megalabs, mega labs, bono megalabs, cupon megalabs, cupón megalabs
 estado: ✅ verificado
 1. El bono se valida directo desde Zafiro, como los otros laboratorios.
+
+## Swiss Medical: receta electrónica obligatoria (desde el 1/12/2026)
+claves: swiss, swiss medical, swiss receta, ddm, declaracion de dispensa manual, farmalink, trx aprobada, trx aprobada re
+estado: ✅ verificado (circular de Swiss Medical del 20/11/2026, rige desde el 1/12/2026)
+1. Siempre hacer la **consulta de receta electrónica** y **validar la receta ingresando el número** de receta electrónica.
+2. Si la consulta dice **"Receta electrónica NO encontrada"** (no está en Farmalink): validar igual con el número. El validador responde **Trx Aprobada** → adjuntar **copia del PDF con los troqueles** para la presentación y liquidación.
+3. Si la consulta **trae todos los datos** (está en Farmalink): validar. El validador responde **Trx Aprobada RE** → **no** hace falta imprimir el PDF; los troqueles se pegan al **comprobante de venta o CAD**.
+- **Manuscritas nuevas:** solo para **fórmulas magistrales** o **productos que no están en el Manual Farmacéutico**, autorizadas antes por Swiss Medical (control visual de la farmacia). **No se validan:** se cargan en la **DDM** (Declaración de Dispensa Manual).
+- **Manuscritas con fecha anterior al 1/12/2026:** valen 60 días desde la emisión (hasta el **01/02/2027**). Se validan (Trx Aprobada) y se presenta la **receta original con los troqueles** pegados.
+- ⚠️ Cualquier otra receta manuscrita con fecha **posterior al 1/12/2026** se debita en la auditoría.
+- ⚠️ La circular no dice qué hacer si la validación falla. Antes, para Swiss (forma B), era "IMED y luego modo local": a confirmar con Germán si sigue valiendo.
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores

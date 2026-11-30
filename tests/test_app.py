@@ -394,6 +394,15 @@ def test_pastilla_del_dia_despues_es_segurite():
         assert not any("Artículo no encontrado" in i.value for i in at.info), busqueda
 
 
+def test_dni_con_clave_equivocada_avisa():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["padron_clave"] = "no-es-la-clave"
+    at.run()
+    at.text_input(key="consulta_txt").input("issp 36878990")
+    at.button(key="btn_buscar").click().run()
+    assert any("no coincide" in e.value for e in at.error)
+
+
 def test_descuento_u24():
     for busqueda in ("U24", "descuento u 24"):
         at = AppTest.from_file(APP, default_timeout=60).run()
@@ -552,6 +561,14 @@ def test_bandeja_de_german_sin_clave_cargada_no_abre():
     assert not at.exception and any("clave_german" in w.value for w in at.warning)
 
 
+def test_swiss_muestra_instructivo_receta_electronica():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("swiss medical")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert any("Instructivo: Swiss Medical" in m.value for m in at.markdown)
+
+
 def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
     import seccion_german
     from lector import registro
@@ -601,6 +618,15 @@ def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
     assert not at.exception
     assert at.session_state["quien_precios"] == "Johana"
     assert any("Lo manda **Johana Gallo · Perfumería**" in c.value for c in at.caption)
+
+
+def test_andromaco_muestra_primero_el_codigo_del_bono():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("andromaco")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert any("Código de descuento Andrómaco" in m.value for m in at.markdown)
+    assert "5050100100420246" in [c.value for c in at.code]
 
 
 def test_pedido_de_reposicion_con_productos():

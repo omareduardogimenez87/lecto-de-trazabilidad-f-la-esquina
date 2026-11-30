@@ -1,7 +1,9 @@
 """Arma consultas/padron_osdop.json con los Excel de OSDOP del mes (sin datos personales).
 
 Uso:  python herramientas/armar_padron.py CLAVE osdop.xlsx osdop_monotrib.xlsx cob_especiales.xlsx MES
-Guarda solo un código de cada DNI (ver lector/padron.py). Los Excel NO se suben al repo.
+      python herramientas/armar_padron.py isspse CLAVE isspse.xlsx MES   (hoja "isspse", columna Documento)
+Guarda solo un código de cada DNI (ver lector/padron.py) y un código de control de la clave,
+para que la app avise si la clave de Secrets es otra. Los Excel NO se suben al repo.
 """
 
 import json
@@ -11,7 +13,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from lector.padron import ARCHIVO, codigo  # noqa: E402
+from lector.padron import ARCHIVO, codigo, control  # noqa: E402
 
 
 def filas(ruta):
@@ -37,9 +39,26 @@ def main(clave, osdop, monotrib, especiales, mes):
         if dni:
             especial.add(codigo(dni, clave))
     listas["Cobertura especial"] = sorted(especial)
-    ARCHIVO.write_text(json.dumps({"mes": mes, "listas": listas}, ensure_ascii=False), encoding="utf-8")
+    ARCHIVO.write_text(json.dumps({"mes": mes, "control": control(clave), "listas": listas}, ensure_ascii=False),
+                       encoding="utf-8")
     print({k: len(v) for k, v in listas.items()})
 
 
+def isspse(clave, ruta, mes):
+    """Médicos del convenio ISSPSE: solo el código de cada DNI (columna "Documento")."""
+    libro = load_workbook(ruta, read_only=True, data_only=True)
+    hoja = libro["isspse"] if "isspse" in libro.sheetnames else libro.worksheets[0]
+    todas = list(hoja.iter_rows(values_only=True))
+    col = next(i for i, c in enumerate(todas[0]) if str(c or "").strip().lower().startswith("documento"))
+    cods = sorted({codigo(str(int(f[col])), clave) for f in todas[1:] if f[col] not in (None, "")})
+    destino = ARCHIVO.parent / "padron_isspse.json"
+    destino.write_text(json.dumps({"mes": mes, "control": control(clave), "listas": {"ISSPSE": cods}}, ensure_ascii=False),
+                       encoding="utf-8")
+    print({"ISSPSE": len(cods)})
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:6])
+    if sys.argv[1] == "isspse":
+        isspse(*sys.argv[2:5])
+    else:
+        main(*sys.argv[1:6])

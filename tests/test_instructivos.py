@@ -13,3 +13,17 @@ def test_claves_enteras_y_sin_tildes():
     assert instructivos.buscar(lista, "cupón megalabs")
     assert not instructivos.buscar(lista, "osde")  # OSDE va por la base, no es clave de instructivo
     assert instructivos.buscar(lista, "como valido sancor")[0].titulo.startswith("Sancor")
+
+
+def test_swiss_medical_receta_electronica():
+    lista = instructivos.leer()
+    for q in ("swiss", "Swiss Medical", "receta electrónica swiss", "trx aprobada re", "DDM"):
+        r = instructivos.buscar(lista, q)
+        assert any(i.titulo.startswith("Swiss Medical") for i in r), q
+    swiss = next(i for i in lista if i.titulo.startswith("Swiss Medical"))
+    assert "Trx Aprobada RE" in swiss.texto and "01/02/2027" in swiss.texto
+
+
+def test_receta_electronica_de_otra_obra_social_no_trae_swiss():
+    lista = instructivos.leer()
+    assert not any(i.titulo.startswith("Swiss") for i in instructivos.buscar(lista, "receta electronica iosep"))

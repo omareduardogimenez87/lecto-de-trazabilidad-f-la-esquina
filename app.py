@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, alfabeta, ayuda, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, alfabeta, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
 import seccion_german
 import quien_sos
 import seccion_precios
@@ -1662,6 +1662,32 @@ def mostrar_alfabeta(medicamento: str) -> bool:
 
 
 @st.cache_data(show_spinner=False)
+def bonos_cargados(_mtime: float) -> list:
+    return bonos.leer()
+
+
+def mostrar_bonos(pregunta: str, hoy) -> list:
+    """Primero de todo, el código de descuento del laboratorio buscado ("andromaco", "hipoglos")."""
+    de_bonos = bonos.buscar(bonos_cargados(consultas.ARCHIVO.stat().st_mtime if consultas.ARCHIVO.exists() else 0),
+                            pregunta)
+    for b in de_bonos:
+        with st.container(border=True):
+            marcas = f"  \n<small>{b.marcas}</small>" if b.marcas else ""
+            if b.tiene_codigo:
+                st.markdown(f"**🎟️ Código de descuento {b.laboratorio}**{marcas}", unsafe_allow_html=True)
+                st.code(b.codigo, language=None)
+            else:
+                st.markdown(f"**🎟️ Descuento {b.laboratorio}:** {b.codigo}{marcas}", unsafe_allow_html=True)
+            for pr in bonos.promos_vigentes(b, hoy):
+                vence = ("vence **hoy**" if pr.hasta == hoy else f"hasta el {pr.hasta:%d/%m/%Y}") if pr.hasta else "sin fecha de fin"
+                st.markdown(f"➕ Además, promo vigente **{pr.nombre}** ({pr.descuento}), {vence}. Código:")
+                st.code(pr.codigo, language=None)
+    if not de_bonos and re.search(r"\b(bono|bonos|cupon)\b", consultas.normalizar(pregunta)):
+        st.info("🎟️ No tengo cargado el código de descuento de ese laboratorio. Avisale a Edu para que lo cargue.")
+    return de_bonos
+
+
+@st.cache_data(show_spinner=False)
 def instructivos_cargados(_mtime: float) -> list:
     return instructivos.leer()
 
@@ -2100,6 +2126,12 @@ if consultas.ARCHIVO.exists():
             if not datos_padron or not clave:
                 st.info("🪪 Los padrones (OSDOP, ISSPSE) todavía no están cargados.")
             else:
+                otra_clave = padron.listas_con_otra_clave(datos_padron, clave)
+                if otra_clave:
+                    # Si la clave de Secrets no es la misma con la que se armó el archivo, nada coincide:
+                    # mejor avisarlo que responder "no figura" (pasó con ISSPSE, 30/11/2026).
+                    st.error(f"🔑 La clave del padrón (padron_clave en Secrets) no coincide con la de: {', '.join(otra_clave)}. "
+                             "Hasta corregirla, el resultado de esas listas no es confiable.")
                 listas = padron.consultar(datos_padron, dni, clave)
                 mes = datos_padron.get("mes", "")
                 if listas:
@@ -2188,6 +2220,7 @@ if consultas.ARCHIVO.exists():
             pregunta = medicamento  # además, lo que haya del producto (ofertas, cajón, catálogo)
         if pregunta.strip():
             borrar_caja = True  # se vuelve False más abajo si no encontró nada
+            de_bonos = mostrar_bonos(pregunta, hoy)  # el código del bono va primero (pedido de Edu)
             labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
             labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
             hubo_regla = mostrar_reglas(pregunta, labs)
@@ -2244,7 +2277,7 @@ if consultas.ARCHIVO.exists():
                 ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
                 de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
                 if not (r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
-                        or en_vademecum or de_la_web or de_instructivos):
+                        or en_vademecum or de_la_web or de_instructivos or de_bonos):
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
                         st.info(f"🔎 {ofertas.NO_CARGADO}")

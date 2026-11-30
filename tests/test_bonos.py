@@ -1,0 +1,40 @@
+from datetime import date
+
+from lector import bonos
+
+
+def _por_nombre(q):
+    return [b.laboratorio for b in bonos.buscar(bonos.leer(), q)]
+
+
+def test_andromaco_panalab_casasco_traen_su_codigo():
+    lista = bonos.leer()
+    for q, lab in (("andromaco", "Andrómaco"), ("Andrómaco", "Andrómaco"), ("panalab", "Panalab"), ("bono casasco", "Casasco")):
+        r = bonos.buscar(lista, q)
+        assert [b.laboratorio for b in r] == [lab], q
+        assert r[0].tiene_codigo and r[0].codigo.isdigit()
+
+
+def test_marca_trae_el_codigo_del_laboratorio():
+    assert _por_nombre("hipoglos") == ["Andrómaco"]
+    assert _por_nombre("cetaphil") == ["Galderma"]
+    assert _por_nombre("la roche posay") == ["L'Oréal"]
+
+
+def test_no_confunde_palabras_sueltas():
+    assert _por_nombre("protector solar") == []
+    assert _por_nombre("ibuprofeno") == []
+
+
+def test_dominguez_sin_codigo():
+    d = bonos.buscar(bonos.leer(), "dominguez")[0]
+    assert not d.tiene_codigo and "sin código" in d.codigo
+
+
+def test_promo_con_codigo_solo_mientras_esta_vigente():
+    a = bonos.buscar(bonos.leer(), "andromaco")[0]
+    for p in a.promos:
+        assert p.codigo.isdigit()
+        if p.hasta:
+            assert p not in bonos.promos_vigentes(a, date(p.hasta.year + 1, 1, 1))
+            assert p in bonos.promos_vigentes(a, p.hasta)

@@ -32,6 +32,8 @@ def leer(archivo: Path = ARCHIVO) -> dict:
         for nombre, codigos in datos.get("listas", {}).items():
             junto["listas"][nombre] = codigos
             junto["meses"][nombre] = datos.get("mes", "")
+            if datos.get("control"):
+                junto.setdefault("controles", {})[nombre] = datos["control"]
         junto.setdefault("mes", datos.get("mes", ""))
     return junto if junto["listas"] else {}
 
@@ -48,6 +50,20 @@ def dni_de_la_pregunta(pregunta: str) -> str | None:
         return None
     m = re.search(r"\b(\d{1,2}\.?\d{3}\.?\d{3})\b", texto)
     return m.group(1).replace(".", "") if m else None
+
+
+CONTROL = "control-de-clave"
+
+
+def control(clave: str) -> str:
+    """Código de una palabra fija: si no coincide con el del archivo, la clave de Secrets es otra."""
+    return hmac.new(clave.encode(), CONTROL.encode(), hashlib.sha256).hexdigest()[:20] if clave else ""
+
+
+def listas_con_otra_clave(padron: dict, clave: str) -> list[str]:
+    """Listas armadas con una clave distinta de la de Secrets (o sin control, que no se puede saber)."""
+    esperado = control(clave)
+    return [n for n, c in padron.get("controles", {}).items() if c != esperado]
 
 
 def consultar(padron: dict, dni: str, clave: str) -> list[str]:
