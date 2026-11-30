@@ -607,15 +607,14 @@ def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> Non
 
 
 def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
-    """✅ Solo Edu: aprueba o rechaza los borradores y ve las notas (clave_validar en Secrets)."""
+    """✅ Edu aprueba o rechaza los borradores y ve las notas. Se pide la clave de la app (o clave_validar)."""
     with st.expander("✅ Validar borradores y ver notas (solo Edu)"):
         if not clave:
-            st.info("Para activar esta parte, Edu agrega en Streamlit Secrets una línea "
-                    "`clave_validar = \"...\"` con una clave que sepa solo él.")
+            st.info("Para activar esta parte hace falta la clave de la app (`clave_app` en Streamlit Secrets).")
             return
         if not st.session_state.get("validar_ok"):
             with st.form("form_validar", border=False):
-                escrita = st.text_input("Clave de Edu", type="password", key="clave_validar_txt")
+                escrita = st.text_input("Clave de la app", type="password", key="clave_validar_txt")
                 if st.form_submit_button("Entrar"):
                     if hmac.compare_digest(escrita.strip(), clave):
                         st.session_state["validar_ok"] = True

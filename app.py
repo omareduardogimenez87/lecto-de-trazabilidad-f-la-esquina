@@ -308,8 +308,9 @@ if st.session_state.get("modo_precios"):
     if seccion_precios.pedir_clave(CLAVE_PRECIOS):
         seccion_precios.mostrar(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
                                 not in ("false", "0", "no"),
-                                # Solo Edu valida los borradores de precios (clave_validar en Secrets).
-                                clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip())
+                                # Para validar borradores se pide la misma clave de la app (elección de Edu,
+                                # 30/11/2026). Si algún día se pone clave_validar en Secrets, manda esa.
+                                clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
     st.stop()
 # Botón grande, del tamaño de los botones principales (pedido de Edu, 30/11/2026).
 st.markdown("<style>.st-key-ir_a_precios button { min-height: 3.4rem; border-radius: 14px; } "

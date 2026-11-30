@@ -299,4 +299,16 @@ def test_validar_sin_clave_configurada():
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
     at.run()
-    assert not at.exception and any("clave_validar" in i.value for i in at.info)
+    assert not at.exception and any("clave_app" in i.value for i in at.info)
+
+
+def test_validar_con_la_clave_de_la_app():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.secrets["clave_app"] = "clave-general"
+    at.session_state["entro"] = True
+    at.session_state["modo_precios"] = True
+    at.run()
+    at.text_input(key="clave_validar_txt").input("clave-general")
+    at.button[[b.label for b in at.button].index("Entrar")].click().run()
+    assert not at.exception and at.session_state["validar_ok"]
