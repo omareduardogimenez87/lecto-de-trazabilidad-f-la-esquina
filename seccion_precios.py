@@ -30,7 +30,7 @@ SIN_FOTO = ('<div style="width:64px; height:64px; border-radius:10px; background
 
 # La pistola funciona como un teclado: después de cada lectura Streamlit vuelve a dibujar la
 # pantalla y el cursor se pierde. Esto lo vuelve a poner en el campo de la pistola, salvo que
-# la perfumera esté escribiendo en otro campo (un precio, la leyenda).
+# la perfumera esté usando otra cosa (un precio, la leyenda, un desplegable).
 SCRIPT_FOCO = """
 <script>
 const doc = window.parent.document;
@@ -40,8 +40,11 @@ function enfocar() {
   caja.setAttribute('autocomplete', 'off');
   caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números
   const activo = doc.activeElement;
-  const escribiendo = activo && activo !== caja && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA');
-  if (!escribiendo && activo !== caja) caja.focus();
+  // Solo si no hay nada elegido (el cursor "en el aire"). Si tocaron otra cosa (un desplegable,
+  // un botón, otro campo), se respeta. Y sin mover la pantalla: en la PC, al abrir
+  // "Ver ofertas agrupadas" la pantalla saltaba arriba al campo y parecía que no se abría.
+  const libre = !activo || activo === doc.body || activo === doc.documentElement;
+  if (libre) caja.focus({preventScroll: true});
 }
 // Sin Enter (pedido de Edu, 30/11): apenas el código está completo, se carga solo.
 // 13 o 14 números con el dígito verificador bien: enseguida. 8 o 12 (EAN-8, UPC): si se deja
