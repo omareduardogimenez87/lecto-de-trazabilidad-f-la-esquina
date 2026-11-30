@@ -2147,6 +2147,12 @@ if consultas.ARCHIVO.exists():
             if not datos_padron or not clave:
                 st.info("🪪 Los padrones (OSDOP, ISSPSE) todavía no están cargados.")
             else:
+                otra_clave = padron.listas_con_otra_clave(datos_padron, clave)
+                if otra_clave:
+                    # Si la clave de Secrets no es la misma con la que se armó el archivo, nada coincide:
+                    # mejor avisarlo que responder "no figura" (pasó con ISSPSE, 30/11/2026).
+                    st.error(f"🔑 La clave del padrón (padron_clave en Secrets) no coincide con la de: {', '.join(otra_clave)}. "
+                             "Hasta corregirla, el resultado de esas listas no es confiable.")
                 listas = padron.consultar(datos_padron, dni, clave)
                 mes = datos_padron.get("mes", "")
                 if listas:
