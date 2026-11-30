@@ -580,3 +580,12 @@ def test_contactos_en_un_desplegable_con_ventas_online():
     assert any("Página oficial" in t for t in textos) and any("Sucursal Mitre" in t for t in textos)
     assert any('href="https://wa.me/5493856167711"' in t and "Ventas Online" in t for t in textos)
     assert any("mailto:canalesdigitales@fesquina.com.ar" in t for t in textos)
+
+
+def test_andromaco_muestra_primero_el_codigo_del_bono():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("andromaco")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert any("Código de descuento Andrómaco" in m.value for m in at.markdown)
+    assert "5050100100420246" in [c.value for c in at.code]

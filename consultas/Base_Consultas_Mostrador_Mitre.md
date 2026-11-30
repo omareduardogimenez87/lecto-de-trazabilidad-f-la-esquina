@@ -371,7 +371,7 @@ PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Sancor · Swiss Med
 - ✅ **Pagos web:** tarjetas, cuotas, billeteras y MODO QR.
 - ⚠️ **Envío gratis web:** desde $60.000 en Santiago y desde $100.000 al resto del país (dato de la web al 23/11/2026; los montos cambian, verificar antes de informar).
 
-### 7.1 Códigos de escaneo por laboratorio (cartel oficial) ✅ · ⚠️ falta saber para qué se escanean
+### 7.1 Códigos de escaneo por laboratorio (cartel oficial) ✅ · código para hacer el descuento del bono (confirmado por Edu 30/11/2026)
 
 | Laboratorio (marcas) | Código |
 |---|---|
