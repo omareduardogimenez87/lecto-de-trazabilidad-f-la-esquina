@@ -267,7 +267,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.text_input(key="b_prod_7790000000003_0").input("Crema prueba")
     at.number_input(key="b_pct_7790000000003_0").set_value(20)
     at.number_input(key="b_precio_7790000000003_0").set_value(5000.0)
-    at.button[[b.label for b in at.button].index("📨 Enviar a Edu para validar")].click().run()
+    at.button[[b.label for b in at.button].index("📨 Enviar a Omar para validar")].click().run()
     assert not at.exception, at.exception
     assert any("quedó como borrador" in s.value for s in at.success)
     assert registro.leer_borradores()["estado"].tolist() == ["borrador"]

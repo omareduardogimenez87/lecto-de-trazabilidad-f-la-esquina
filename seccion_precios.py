@@ -239,7 +239,7 @@ def _descripcion(o: Oferta, precio: float | None) -> str:
     elif o.precio_oferta is not None:
         lineas.append(f"💲 Precio de oferta {plata_md(o.precio_oferta)}")
     if o.id.startswith("borrador-"):
-        lineas.append(f"✅ _Precio validado por Edu_")
+        lineas.append(f"✅ _Precio validado por Omar_")
     return "  \n".join(l for l in lineas if l)
 
 
@@ -446,7 +446,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         lista = validados + del_word + del_excel
         origen = {id(o): "📄 Word de Germán (lista de la quincena)" for o in del_word}
         origen.update({id(o): "📊 Ofertas OTC (Excel)" for o in del_excel})
-        origen.update({id(o): "✅ Validados por Edu (borradores aprobados)" for o in validados})
+        origen.update({id(o): "✅ Validados por Omar (borradores aprobados)" for o in validados})
         if buscar.strip():
             palabras = ofertas.normalizar(buscar).split()
             lista = [o for o in lista if all(w in ofertas.normalizar(f"{o.producto} {o.presentacion} {o.laboratorio}")
@@ -526,7 +526,7 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     titulo = "✏️ Crear o editar artículo (queda como borrador)"
     with st.expander(titulo + (f" · {len(pendientes)} esperando validación" if pendientes else "")):
         st.caption("Proponé un artículo nuevo o una corrección de precio. **No cambia nada todavía**: queda "
-                   "como borrador y recién cuando Edu lo valida pasa a la lista final de los carteles.")
+                   "como borrador y recién cuando Omar lo valida pasa a la lista final de los carteles.")
         if aviso := st.session_state.pop("borrador_enviado", None):
             st.success(aviso)
         nombre = _nombre("borr_nombre")
@@ -559,7 +559,7 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             hasta = c7.date_input("Hasta", o.hasta if o and o.hasta else hoy(), format="DD/MM/YYYY", key=f"b_hasta_{k}")
             nota = st.text_area("¿Qué cambia o por qué? (opcional)", key=f"b_nota_{k}",
                                 placeholder="Ej. el precio en góndola es otro; cambió la presentación")
-            if st.form_submit_button("📨 Enviar a Edu para validar", type="primary"):
+            if st.form_submit_button("📨 Enviar a Omar para validar", type="primary"):
                 faltan = [t for t, ok in (("tu nombre", nombre), ("el nombre del producto", producto.strip()),
                                           ("el precio regular", precio), ("el %", tipo == "2x1" or pct)) if not ok]
                 if len(codigo) < 8:
@@ -576,18 +576,18 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                         "desde": desde.strftime("%d/%m/%Y"), "hasta": hasta.strftime("%d/%m/%Y"),
                         "nota": ("Corrección. " if o else "Artículo nuevo. ") + nota.strip()})
                     st.session_state["borrador_enviado"] = (f"Listo: {producto.strip().upper()} quedó como borrador. "
-                                                            "Edu lo valida y recién ahí pasa a la lista final.")
+                                                            "Omar lo valida y recién ahí pasa a la lista final.")
                     st.session_state["ronda_borrador"] = ronda + 1
                     st.rerun()
 
 
 def _notas() -> None:
     """📝 Para pedirle a Edu correcciones, cambios u opciones nuevas para la app."""
-    with st.expander("📝 Notas y observaciones para Edu"):
+    with st.expander("📝 Notas y observaciones para Omar"):
         st.caption("¿Algo para corregir, cambiar o agregar a la app o a los carteles? Escribilo acá: "
                    "queda guardado con tu nombre y la fecha.")
         if st.session_state.pop("nota_precios_enviada", False):
-            st.success("¡Gracias! La nota le llega a Edu.")
+            st.success("¡Gracias! La nota le llega a Omar.")
         nombre = _nombre("nota_nombre")
         ronda = st.session_state.setdefault("ronda_nota_precios", 0)
         texto = st.text_area("Tu nota", key=f"nota_precios_{ronda}",
@@ -616,7 +616,7 @@ def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> Non
 
 def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     """✅ Edu aprueba o rechaza los borradores y ve las notas. Se pide la clave de la app (o clave_validar)."""
-    with st.expander("✅ Validar borradores y ver notas (solo Edu)"):
+    with st.expander("✅ Validar borradores y ver notas (solo Omar)"):
         if not clave:
             st.info("Para activar esta parte hace falta la clave de la app (`clave_app` en Streamlit Secrets).")
             return
@@ -731,4 +731,4 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
             "2. Tocá **🖨️ Descargar** y abrí el archivo con **Word**.\n"
             "3. Archivo → Imprimir → elegí la **3nStar**. Salen uno abajo del otro, de a 6 por corte.\n\n"
             "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
-            "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Edu lo valida y pasa a la lista final.")
+            "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
