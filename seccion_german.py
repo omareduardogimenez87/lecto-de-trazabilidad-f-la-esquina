@@ -28,28 +28,67 @@ SCRIPT_VOZ_PEDIDO = """
 const doc = window.parent.document;
 const win = window.parent;
 const Reconocer = win.SpeechRecognition || win.webkitSpeechRecognition;
+// Estilo del 🎤 y de la animación "Escuchando…" (pedido de Edu, 30/11/2026).
+if (!doc.getElementById('estilo-voz-pedido')) {
+  const e = doc.createElement('style'); e.id = 'estilo-voz-pedido';
+  e.textContent = `
+    .voz-pedido { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin:.35rem 0 .2rem; }
+    .voz-pedido button { padding:.45rem 1rem; border-radius:999px; border:1px solid #8B5A9E; background:#fff;
+      color:#31333f; font-size:1rem; cursor:pointer; }
+    .voz-pedido button.grabando { background:#c62f3f; border-color:#c62f3f; color:#fff; font-weight:700;
+      animation: voz-latido 1.1s ease-in-out infinite; }
+    .voz-pedido .escuchando { display:none; align-items:center; gap:.45rem; color:#c62f3f; font-weight:600; }
+    .voz-pedido.activo .escuchando { display:inline-flex; }
+    .voz-pedido .ondas { display:inline-flex; align-items:flex-end; gap:3px; height:18px; }
+    .voz-pedido .ondas i { width:4px; background:#c62f3f; border-radius:2px; animation: voz-onda .9s ease-in-out infinite; }
+    .voz-pedido .ondas i:nth-child(2) { animation-delay:.15s; } .voz-pedido .ondas i:nth-child(3) { animation-delay:.3s; }
+    .voz-pedido .ondas i:nth-child(4) { animation-delay:.45s; }
+    @keyframes voz-onda { 0%,100% { height:4px; } 50% { height:18px; } }
+    @keyframes voz-latido { 0%,100% { box-shadow:0 0 0 0 rgba(198,47,63,.55); } 50% { box-shadow:0 0 0 8px rgba(198,47,63,0); } }
+    .st-key-mensaje_german textarea.dictando { border-color:#c62f3f !important; box-shadow:0 0 0 2px rgba(198,47,63,.25) !important; }`;
+  doc.head.appendChild(e);
+}
+function escribir(caja, texto) {
+  const setter = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value').set;
+  setter.call(caja, texto);
+  caja.dispatchEvent(new Event('input', { bubbles: true }));
+}
 function poner() {
   const caja = doc.querySelector('.st-key-mensaje_german textarea');
-  if (!Reconocer || !caja || doc.querySelector('.boton-voz-pedido')) return;
-  const b = doc.createElement('button');
-  b.type = 'button'; b.className = 'boton-voz-pedido'; b.textContent = '🎤 Dictar el mensaje';
-  b.style.cssText = 'margin:.3rem 0 .2rem; padding:.35rem .9rem; border-radius:999px; border:1px solid #8B5A9E;' +
-                    'background:#fff; color:#31333f; font-size:1rem; cursor:pointer;';
+  if (!Reconocer || !caja || doc.querySelector('.voz-pedido')) return;
+  const fila = doc.createElement('div'); fila.className = 'voz-pedido';
+  const b = doc.createElement('button'); b.type = 'button'; b.textContent = '🎤 Dictar el mensaje';
+  const aviso = doc.createElement('span'); aviso.className = 'escuchando';
+  aviso.innerHTML = '<span class="ondas"><i></i><i></i><i></i><i></i></span> Escuchando… hablá ahora';
+  fila.append(b, aviso);
+  let r = null, base = '';
+  function terminar() {
+    fila.classList.remove('activo'); b.classList.remove('grabando'); b.textContent = '🎤 Dictar el mensaje';
+    const c = doc.querySelector('.st-key-mensaje_german textarea');
+    if (c) { c.classList.remove('dictando'); c.focus(); setTimeout(() => c.blur(), 60); }  // así la app toma el texto
+    r = null;
+  }
   b.onclick = () => {
-    const r = new Reconocer(); r.lang = 'es-AR'; r.interimResults = false; r.maxAlternatives = 1;
-    b.textContent = '🔴 Escuchando… hablá ahora';
+    if (r) { r.stop(); return; }  // ✅ Listo: termina el dictado
+    const c = doc.querySelector('.st-key-mensaje_german textarea');
+    base = c.value ? c.value.trimEnd() + ' ' : '';
+    r = new Reconocer(); r.lang = 'es-AR'; r.continuous = true; r.interimResults = true;
+    fila.classList.add('activo'); b.classList.add('grabando'); b.textContent = '✅ Listo';
+    c.classList.add('dictando');
     r.onresult = (e) => {
-      const dicho = e.results[0][0].transcript;
-      const setter = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value').set;
-      setter.call(caja, (caja.value ? caja.value.trimEnd() + ' ' : '') + dicho);
-      caja.dispatchEvent(new Event('input', { bubbles: true }));
-      caja.focus(); setTimeout(() => caja.blur(), 60);  // así la app toma el texto
+      // Lo que va diciendo se escribe en vivo en el mensaje.
+      let final = '', parcial = '';
+      for (let i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal) final += e.results[i][0].transcript; else parcial += e.results[i][0].transcript;
+      }
+      const caja2 = doc.querySelector('.st-key-mensaje_german textarea');
+      if (caja2) escribir(caja2, (base + final + parcial).replace(/\\s+/g, ' '));
     };
-    r.onend = () => { b.textContent = '🎤 Dictar el mensaje'; };
-    r.onerror = () => { b.textContent = '🎤 Dictar el mensaje'; };
+    r.onend = terminar;
+    r.onerror = terminar;
     r.start();
   };
-  caja.closest('.st-key-mensaje_german').appendChild(b);
+  caja.closest('.st-key-mensaje_german').appendChild(fila);
 }
 poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
