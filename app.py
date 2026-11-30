@@ -541,6 +541,60 @@ function ajustar() {
 }
 ajustar();
 new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true});
+
+// Aviso "Cargando, espere unos segundos" (pedido de Edu, 30/11/2026): al elegir o sacar una foto
+// para leer, la pantalla se difumina con la leyenda encima hasta que la app termina de leerla.
+// El código se agrega a la página de la app (no a este cuadro invisible) para que siga
+// funcionando aunque Streamlit vuelva a dibujar la pantalla.
+if (!doc.getElementById('script-cargando')) {
+  const s = doc.createElement('script');
+  s.id = 'script-cargando';
+  s.textContent = `(() => {
+    const FOTOS = '.st-key-camara input[type=file], .st-key-galeria input[type=file], [class*="st-key-recamara_"] input[type=file]';
+    let reloj = null;
+    function app() { return document.querySelector('[data-testid="stApp"]'); }
+    function trabajando() { const a = app(); return a && a.getAttribute('data-test-script-state') === 'running'; }
+    function sacar() {
+      clearInterval(reloj); reloj = null;
+      const c = document.getElementById('aviso-cargando');
+      if (c) c.remove();
+    }
+    function mostrar() {
+      if (!document.getElementById('aviso-cargando')) {
+        const c = document.createElement('div');
+        c.id = 'aviso-cargando';
+        c.innerHTML = '<div class="aviso-caja"><div class="aviso-rueda"></div><div>Cargando, espere unos segundos</div></div>';
+        document.body.appendChild(c);
+      }
+      // Se saca cuando la app terminó de leer: dejó de trabajar y siguió quieta un momento
+      // (entre leer y guardar la app se vuelve a dibujar una o dos veces). Tope: 2 minutos.
+      const inicio = Date.now();
+      let empezo = false, quieta = 0;
+      clearInterval(reloj);
+      reloj = setInterval(() => {
+        if (trabajando()) { empezo = true; quieta = 0; }
+        else if (empezo || Date.now() - inicio > 20000) { quieta += 200; }
+        if ((empezo && quieta >= 1200) || quieta >= 5000 || Date.now() - inicio > 120000) sacar();
+      }, 200);
+    }
+    document.addEventListener('change', e => {
+      const t = e.target;
+      if (t && t.matches && t.matches(FOTOS) && t.files && t.files.length) mostrar();
+    }, true);
+  })();`;
+  doc.head.appendChild(s);
+  const estilo = doc.createElement('style');
+  estilo.textContent = `
+    #aviso-cargando { position: fixed; inset: 0; z-index: 1000000; display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+    #aviso-cargando .aviso-caja { background: white; color: #4a2a57; border: 2px solid #8B5A9E; border-radius: 1rem;
+      padding: 1.2rem 1.5rem; font-size: 1.2rem; font-weight: 600; text-align: center; max-width: 80vw;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+    #aviso-cargando .aviso-rueda { width: 2.4rem; height: 2.4rem; margin: 0 auto .7rem; border-radius: 50%;
+      border: 4px solid #e6d9ec; border-top-color: #8B5A9E; animation: aviso-girar .9s linear infinite; }
+    @keyframes aviso-girar { to { transform: rotate(360deg); } }`;
+  doc.head.appendChild(estilo);
+}
 </script>
 """
 
