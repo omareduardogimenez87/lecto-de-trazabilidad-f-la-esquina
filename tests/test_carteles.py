@@ -210,3 +210,21 @@ def test_ver_ofertas_agrupadas_en_la_app():
     at.selectbox(key="agrupar_grupo_Tipo de oferta").set_value("2x1 / 50%").run()
     at.button(key="agregar_grupo").click().run()
     assert not at.exception and len(at.session_state["tanda"]) > 5
+
+
+def test_precios_a_revisar():
+    hoy = date(2026, 11, 30)
+    bien = oferta(precio=10000.0, precio_oferta=7000.0)
+    raro = oferta(producto="RARO", codigo="7790000000009", precio=10000.0, precio_oferta=6270.0)
+    caro = oferta(producto="CARO", codigo="7790000000008", precio=5000.0, precio_oferta=6000.0)
+    bajo = oferta(producto="BAJO", codigo="7790000000007", precio=85.0)
+    sin = oferta(producto="SIN", codigo="7790000000006", precio=None, desde=None)
+    doble = oferta(producto="DOBLE", codigo="7790000000001", precio=12000.0)  # mismo código que "bien"
+    lista = [bien, raro, caro, bajo, sin, doble]
+    assert carteles.motivos_de_revision(raro, lista) == ["El descuento no da un % redondo (37,3%)"]
+    assert "El precio de oferta no es menor que el regular" in carteles.motivos_de_revision(caro, lista)
+    assert any("falta un cero" in m for m in carteles.motivos_de_revision(bajo, lista))
+    assert carteles.motivos_de_revision(sin, lista) == ["Sin precio cargado", "Sin fechas de vigencia"]
+    assert any("$10.000,00" in m for m in carteles.motivos_de_revision(doble, lista))
+    g = carteles.agrupar(lista, carteles.A_REVISAR, hoy)
+    assert g["Sin precio cargado"] == [sin] and set(map(id, g["El mismo código tiene otro precio regular en las listas"])) == {id(bien), id(doble)}
