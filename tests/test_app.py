@@ -83,7 +83,10 @@ def test_avatares_en_los_botones_y_nombre_solo_en_el_registro(tmp_path, monkeypa
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["items"] = [_item(1, ESTADO_OK)]
     at.run()
-    assert at.pills(key="usuario").format_func("Claudia") == "👱🏻‍♀️ Claudia"
+    # Las farmacéuticas tienen dibujo propio (por CSS); los demás, su emoji.
+    assert at.pills(key="usuario").format_func("Claudia") == "Claudia"
+    assert at.pills(key="usuario").format_func("Omar") == "👦🏽 Omar"
+    assert any("avatar" not in m.value and "data:image/svg+xml;base64," in m.value for m in at.markdown)
     at.pills(key="usuario").set_value("Omar").run()
     next(b for b in at.button if b.key == "guardar_id1").click().run()
     assert list(registro.leer()["usuario"]) == ["Omar"]

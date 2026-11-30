@@ -527,17 +527,47 @@ st.button("🏷️ Gestión de Precios", key="ir_a_precios", type="primary", use
 # Orden de la pantalla de inicio (pedido de Edu, 30/11/2026): 1º Gestión de Precios, 2º Asistente,
 # 3º Control de trazabilidad. El Asistente se arma más abajo en el código, pero se dibuja en este lugar.
 zona_asistente = st.container()
-st.markdown("#### 📷 Control de trazabilidad")
+# Encabezado de la parte de trazabilidad (pedido de Edu, 30/11/2026): una tarjeta con el ícono de
+# medicamentos y el de la planilla con lapicera, en el violeta de la app.
+st.markdown(
+    '<div style="display:flex; align-items:center; gap:.8rem; margin:1.2rem 0 .6rem; padding:.8rem 1rem; '
+    'border-radius:14px; background:linear-gradient(90deg, #f3ecf6, #faf7fb); border:1px solid #e2d4e8; '
+    'border-left:6px solid #8B5A9E;">'
+    '<div style="font-size:2rem; line-height:1; white-space:nowrap;">💊📝</div>'
+    '<div><div style="font-size:1.3rem; font-weight:700; color:#5d3a6b; line-height:1.2;">Control de trazabilidad</div>'
+    '<div style="font-size:.9rem; color:#6b6b6b;">Leé el DataMatrix de los medicamentos y registralos</div></div>'
+    '</div>',
+    unsafe_allow_html=True,
+)
 
 # ------------------------------------------------------------ ¿quién usa la app?
 # Los nombres salen en el orden de usuarios.json.
 # El avatar (emoji) solo se ve en el botón; en los registros se guarda el nombre solo.
+# Las farmacéuticas tienen un dibujo propio (con ambo y guardapolvo; Claudia con anteojos), pedido
+# de Edu (30/11/2026). Se pone con CSS delante del nombre; si el dibujo no está, queda el emoji.
+def _dibujos_de_usuarios() -> dict[str, str]:
+    dibujos = {}
+    for n, u in USUARIOS.items():
+        ruta = IMAGENES / u.get("dibujo", "") if u.get("dibujo") else None
+        if ruta and ruta.exists():
+            dibujos[n] = base64.b64encode(ruta.read_bytes()).decode()
+    return dibujos
+
+
+DIBUJOS = _dibujos_de_usuarios()
+if DIBUJOS:
+    reglas = "".join(
+        f'.st-key-usuario button:nth-of-type({i + 1}) p::before {{ content: ""; display: inline-block; width: 2em; '
+        f'height: 2em; margin-right: .35em; vertical-align: middle; '
+        f'background: url("data:image/svg+xml;base64,{DIBUJOS[n]}") center / contain no-repeat; }}'
+        for i, n in enumerate(USUARIOS) if n in DIBUJOS)
+    st.markdown(f"<style>{reglas}</style>", unsafe_allow_html=True)
 nombre = st.pills(
     "¿Quién sos? Tocá tu nombre",
     list(USUARIOS),
     selection_mode="single",
     key="usuario",
-    format_func=lambda n: f"{USUARIOS[n].get('avatar', '')} {n}".strip(),
+    format_func=lambda n: n if n in DIBUJOS else f"{USUARIOS[n].get('avatar', '')} {n}".strip(),
 )
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))

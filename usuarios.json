@@ -1,8 +1,8 @@
 {
   "sucursal": "Mitre",
   "usuarios": [
-    {"nombre": "Claudia", "rol": "Farmacéutica", "avatar": "👱🏻‍♀️"},
-    {"nombre": "Fernanda", "rol": "Farmacéutica", "avatar": "👩🏻‍🦰"},
+    {"nombre": "Claudia", "rol": "Farmacéutica", "avatar": "👱🏻‍♀️", "dibujo": "avatar_claudia.svg"},
+    {"nombre": "Fernanda", "rol": "Farmacéutica", "avatar": "👩🏻‍🦰", "dibujo": "avatar_fernanda.svg"},
     {"nombre": "Silvia", "rol": "Mostrador", "avatar": "👩🏼"},
     {"nombre": "Yessi", "rol": "Mostrador", "avatar": "👩🏻"},
     {"nombre": "Maxi", "rol": "Mostrador", "avatar": "🧔🏻‍♂️"},
