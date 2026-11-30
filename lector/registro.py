@@ -589,3 +589,83 @@ def leer_impresos() -> pd.DataFrame:
             return pd.DataFrame(columns=COLUMNAS_IMPRESOS)
         df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
     return df.reindex(columns=COLUMNAS_IMPRESOS, fill_value="")
+
+
+# ------------------------------------------------------------ borradores de precios (🏷️ Gestión de Precios)
+# Pedido de Edu (30/11/2026): cualquiera del equipo propone crear o corregir un artículo y su precio.
+# Queda como "borrador" hasta que Edu lo valida: recién ahí pasa a la lista final (los carteles lo usan).
+# En la PC: registros/precios_borradores.csv · En la nube: pestaña "Precios borradores" de la planilla.
+COLUMNAS_BORRADORES = ["id", "fecha", "propuso", "codigo", "producto", "presentacion", "laboratorio", "oferta",
+                       "descuento", "precio", "desde", "hasta", "nota", "estado", "validado_el"]
+PESTANA_BORRADORES = "Precios borradores"
+ARCHIVO_BORRADORES = CARPETA / "precios_borradores.csv"
+BORRADOR, APROBADO, RECHAZADO = "borrador", "aprobado", "rechazado"
+
+
+def _lugar_borradores(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_BORRADORES
+    libro = _planilla.spreadsheet
+    for hoja in libro.worksheets():
+        if hoja.title == PESTANA_BORRADORES:
+            return hoja
+    return libro.add_worksheet(title=PESTANA_BORRADORES, rows=500, cols=len(COLUMNAS_BORRADORES)) if crear else None
+
+
+def leer_borradores() -> pd.DataFrame:
+    """Todos los borradores (en el orden en que se cargaron)."""
+    lugar = _lugar_borradores()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_BORRADORES)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if not valores:
+            return pd.DataFrame(columns=COLUMNAS_BORRADORES)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_BORRADORES, fill_value="").reset_index(drop=True)
+
+
+def guardar_borrador(datos: dict) -> dict:
+    """Guarda una propuesta nueva (estado "borrador") y la devuelve con su id y fecha."""
+    import uuid
+
+    fila = {c: str(datos.get(c, "") if datos.get(c) is not None else "") for c in COLUMNAS_BORRADORES}
+    fila.update(id=uuid.uuid4().hex[:10], fecha=ahora().strftime(FORMATO_FECHA), estado=BORRADOR, validado_el="")
+    lugar = _lugar_borradores(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=COLUMNAS_BORRADORES, delimiter=";")
+            if nuevo:
+                w.writeheader()
+            w.writerow(fila)
+    else:
+        if lugar.row_values(1) != COLUMNAS_BORRADORES:
+            lugar.update([COLUMNAS_BORRADORES], "A1", value_input_option="RAW")
+        lugar.append_rows([[fila[c] for c in COLUMNAS_BORRADORES]], value_input_option="RAW")
+    return fila
+
+
+def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None) -> None:
+    """Edu aprueba, rechaza o vuelve a borrador una propuesta (y puede corregirle el precio antes)."""
+    lugar = _lugar_borradores()
+    if lugar is None:
+        return
+    df = leer_borradores()
+    fila = df["id"] == id_borrador
+    if not fila.any():
+        return
+    for col, valor in (cambios or {}).items():
+        if col in COLUMNAS_BORRADORES:
+            df.loc[fila, col] = "" if valor is None else str(valor)
+    df.loc[fila, "estado"] = estado
+    df.loc[fila, "validado_el"] = ahora().strftime(FORMATO_FECHA) if estado != BORRADOR else ""
+    df = df.fillna("").astype(str)
+    if isinstance(lugar, Path):
+        df.to_csv(lugar, sep=";", index=False, encoding="utf-8-sig")
+    else:
+        lugar.clear()
+        lugar.update([COLUMNAS_BORRADORES] + df.values.tolist(), "A1", value_input_option="RAW")

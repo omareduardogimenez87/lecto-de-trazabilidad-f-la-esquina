@@ -228,3 +228,75 @@ def test_precios_a_revisar():
     assert any("$10.000,00" in m for m in carteles.motivos_de_revision(doble, lista))
     g = carteles.agrupar(lista, carteles.A_REVISAR, hoy)
     assert g["Sin precio cargado"] == [sin] and set(map(id, g["El mismo código tiene otro precio regular en las listas"])) == {id(bien), id(doble)}
+
+
+def test_borrador_aprobado_pasa_a_la_lista_final():
+    from lector import registro
+
+    b = registro.guardar_borrador({"propuso": "Yessi", "codigo": "7798140257998", "producto": "TAFIROL DUO",
+                                   "presentacion": "x 10", "oferta": "2x1", "precio": "7000.00",
+                                   "desde": "01/12/2026", "hasta": "15/12/2026"})
+    filas = registro.leer_borradores().to_dict("records")
+    assert filas[0]["estado"] == "borrador" and carteles.aprobados(filas) == []  # sin validar no cuenta
+    registro.cambiar_borrador(b["id"], registro.APROBADO, {"precio": "7100.00"})
+    filas = registro.leer_borradores().to_dict("records")
+    assert filas[0]["estado"] == "aprobado" and filas[0]["validado_el"]
+    lista = carteles.aprobados(filas)
+    assert len(lista) == 1 and lista[0].precio == 7100 and lista[0].hasta == date(2026, 12, 15)
+    word = [oferta(codigo="7798140257998", precio=6850)]
+    assert carteles.buscar_oferta("07798140257998", word, [], lista).precio == 7100  # manda lo validado
+    assert carteles.buscar_oferta("7798140257999", word, [], lista) is None  # solo con el código exacto
+
+
+def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")  # las notas van a una carpeta temporal
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.secrets["clave_validar"] = "clave-de-prueba"
+    at.session_state["modo_precios"] = True
+    at.run()
+    # Una perfumera propone un artículo nuevo
+    at.text_input(key="borr_nombre").input("Yessi").run()
+    at.text_input(key="borr_codigo_0").input("7790000000003").run()
+    assert any("Artículo nuevo" in m.value for m in at.markdown)
+    at.text_input(key="b_prod_7790000000003_0").input("Crema prueba")
+    at.number_input(key="b_pct_7790000000003_0").set_value(20)
+    at.number_input(key="b_precio_7790000000003_0").set_value(5000.0)
+    at.button[[b.label for b in at.button].index("📨 Enviar a Edu para validar")].click().run()
+    assert not at.exception, at.exception
+    assert any("quedó como borrador" in s.value for s in at.success)
+    assert registro.leer_borradores()["estado"].tolist() == ["borrador"]
+    # Todavía no cuenta para los carteles
+    escanear(at, "7790000000003")
+    assert at.session_state["tanda"][-1]["oferta"] is None
+    # Deja una nota
+    at.text_input(key="nota_nombre").input("Yessi").run()
+    at.text_area(key="nota_precios_0").input("Agregar precio por unidad").run()
+    at.button(key="enviar_nota_precios").click().run()
+    assert registro.leer_notas()["usuario"].tolist() == ["Yessi (Precios)"]
+    # Edu entra con su clave y aprueba
+    at.text_input(key="clave_validar_txt").input("clave-de-prueba")
+    at.button[[b.label for b in at.button].index("Entrar")].click().run()
+    assert at.session_state["validar_ok"]
+    id_ = registro.leer_borradores()["id"][0]
+    at.button(key=f"aprobar_{id_}").click().run()
+    assert not at.exception and registro.leer_borradores()["estado"].tolist() == ["aprobado"]
+    # Ahora el código sale con el precio validado
+    at.button(key="vaciar_tanda").click().run()
+    escanear(at, "7790000000003")
+    o = at.session_state["tanda"][-1]["oferta"]
+    assert o.producto == "CREMA PRUEBA" and o.precio == 5000 and o.descuento == 0.2
+    # Marca la nota como resuelta
+    id_nota = registro.leer_notas()["id"][0]
+    at.button(key=f"resuelta_{id_nota}").click().run()
+    assert registro.leer_notas().empty
+
+
+def test_validar_sin_clave_configurada():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.run()
+    assert not at.exception and any("clave_validar" in i.value for i in at.info)
