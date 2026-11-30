@@ -84,6 +84,7 @@ Para las **perfumeras del salón**: arman los carteles de ofertas para la impres
    - **Laboratorio o marca** (en el Word de Germán, la primera palabra del nombre).
    - **Tipo de producto**: el rubro del Word (Capilares, Pañales...). El Excel OTC no trae rubro, así que se ordena por la referencia del producto (analgésicos, gripe y tos, vitaminas...): **a revisar**.
    - **Nombre (A-Z)**, **Lista de origen** (Word o Excel), **Estado del cartel** (listo, sin precio, a retirar) e **Impresos / falta imprimir**.
+   - **🔎 Precios a revisar**: los precios que no son del todo claros, con el motivo: sin precio, precio en 0 o muy bajo (¿falta un cero?), oferta que no es menor que el regular, descuento que no da un % redondo, sin fechas o con fechas al revés, y el mismo código con precios distintos en las listas. La app no cambia nada: solo avisa.
    - Cada vez que se toca 🖨️ Descargar, se anota en la pestaña **Carteles impresos** de la planilla la fecha y hora, el código, el nombre y la cantidad (sin usuario). En la PC queda en `registros/carteles_impresos.csv`.
 
 En el **Asistente** (al buscar una oferta) y en el **Catálogo**, los productos con oferta vigente tienen el botón **➕ Agregar a la tanda de carteles**.

@@ -412,7 +412,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         criterio = c1.selectbox("Agrupar por", carteles.AGRUPAR, key="agrupar_por")
         buscar = c2.text_input("Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
         con_vencidas = st.toggle("Mostrar también las vencidas", key="agrupar_vencidas",
-                                 value=criterio in ("Vigencia", "Estado del cartel"))
+                                 value=criterio in ("Vigencia", "Estado del cartel", carteles.A_REVISAR))
         lista = del_word + del_excel
         origen = {id(o): "📄 Word de Germán (lista de la quincena)" for o in del_word}
         origen.update({id(o): "📊 Ofertas OTC (Excel)" for o in del_excel})
@@ -440,6 +440,9 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                        "se ordenan por su referencia (a revisar).")
         if criterio == "Impresos / falta imprimir":
             st.caption("Se anota cada vez que se toca 🖨️ Descargar (fecha y hora, en la planilla).")
+        if criterio == carteles.A_REVISAR:
+            st.caption("La app no cambia ningún precio: solo marca los que conviene mirar. Se revisan en el Excel "
+                       "o el Word y se suben de nuevo.")
         elegido = st.selectbox("Elegí el grupo", list(grupos), key=f"agrupar_grupo_{criterio}",
                                format_func=lambda g: f"{g} ({len(grupos[g])})")
         filas = grupos[elegido]
@@ -450,6 +453,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             (f"oferta {carteles.plata(o.precio_oferta)}" if o.precio_oferta is not None else "—"),
             "Hasta": o.hasta.strftime("%d/%m") if o.hasta else "—",
             "Código": o.codigo or "—",
+            **({"Por qué": " · ".join(carteles.motivos_de_revision(o, lista))} if criterio == carteles.A_REVISAR else {}),
         } for o in filas], hide_index=True, use_container_width=True, height=min(38 * len(filas) + 40, 400))
         vigentes = [o for o in filas if o.vigencia(dia) == "vigente"]
         if st.button(f"➕ Agregar todos a la tanda ({len(vigentes)})", key="agregar_grupo", disabled=not vigentes,

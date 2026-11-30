@@ -327,8 +327,9 @@ def por_linea(lista: list[Oferta]) -> list[Oferta]:
 
 
 # ------------------------------------------------------------ ver las ofertas agrupadas (opción extra)
+A_REVISAR = "🔎 Precios a revisar"
 AGRUPAR = ["Tipo de oferta", "Vigencia", "Laboratorio o marca", "Tipo de producto", "Nombre (A-Z)",
-           "Lista de origen", "Estado del cartel", "Impresos / falta imprimir"]
+           "Lista de origen", "Estado del cartel", "Impresos / falta imprimir", A_REVISAR]
 
 # Tipo de producto para el Excel OTC (que no trae rubro): sale de la referencia del producto
 # (consultas/Referencia_Productos.csv) con estas palabras. El Word de Germán trae su rubro.
@@ -399,6 +400,39 @@ def _estado_cartel(o: Oferta, hoy: date) -> str:
     return {LISTO: "✅ Listo para imprimir", FALTA_PRECIO: "⚠️ Sin precio", SIN_MODELO: "🚧 Sin modelo de cartel"}.get(e, "⛔ No vigente")
 
 
+def motivos_de_revision(o: Oferta, todas: list[Oferta]) -> list[str]:
+    """Por qué un precio no es del todo claro (lista vacía si está todo bien). No cambia nada: solo avisa."""
+    from .ofertas import mismo_codigo
+
+    motivos = []
+    if o.codigo and o.precio is None and o.precio_oferta is None:
+        motivos.append("Sin precio cargado")
+    for nombre, valor in (("regular", o.precio), ("de oferta", o.precio_oferta)):
+        if valor is not None and valor <= 0:
+            motivos.append(f"Precio {nombre} en 0 o negativo")
+        elif valor is not None and valor < 300:
+            motivos.append(f"Precio {nombre} muy bajo ({plata(valor)}): ¿falta un cero?")
+    if o.precio and o.precio_oferta is not None and o.precio_oferta >= o.precio:
+        motivos.append("El precio de oferta no es menor que el regular")
+    elif o.precio and o.precio_oferta:
+        pct = (1 - o.precio_oferta / o.precio) * 100
+        if abs(pct - round(pct / 5) * 5) > 1.5:
+            motivos.append(f"El descuento no da un % redondo ({pct:.1f}%)".replace(".", ","))
+    if o.descuento is not None and not 0 < o.descuento < 1:
+        motivos.append("El % de descuento no tiene sentido")
+    if not o.desde or not o.hasta:
+        motivos.append("Sin fechas de vigencia")
+    elif o.hasta < o.desde:
+        motivos.append("La fecha 'hasta' es anterior a 'desde'")
+    if o.codigo and o.precio:
+        otros = {x.precio for x in todas if x is not o and x.precio and x.codigo and mismo_codigo(x.codigo, o.codigo)}
+        distintos = sorted(p for p in otros if abs(p - o.precio) / o.precio > 0.05)
+        if distintos:
+            motivos.append("El mismo código tiene otro precio regular en las listas: "
+                           + ", ".join(plata(p) for p in distintos) + f" (acá {plata(o.precio)})")
+    return motivos
+
+
 def agrupar(lista: list[Oferta], criterio: str, hoy: date, origen: dict[int, str] | None = None,
             referencias: dict[int, str] | None = None, impresos: set[str] | None = None) -> dict[str, list[Oferta]]:
     """Las ofertas agrupadas según el criterio (uno de AGRUPAR). Los grupos van ordenados por nombre."""
@@ -428,6 +462,11 @@ def agrupar(lista: list[Oferta], criterio: str, hoy: date, origen: dict[int, str
         raise ValueError(criterio)
 
     grupos: dict[str, list[Oferta]] = {}
+    if criterio == A_REVISAR:  # un producto puede estar en varios motivos
+        for o in sorted(lista, key=lambda o: (o.producto, o.presentacion)):
+            for m in motivos_de_revision(o, lista):
+                grupos.setdefault(m.split(":")[0].split(" (")[0], []).append(o)
+        return dict(sorted(grupos.items(), key=lambda g: -len(g[1])))
     for o in sorted(lista, key=lambda o: (o.producto, o.presentacion)):
         grupos.setdefault(clave(o), []).append(o)
     return dict(sorted(grupos.items()))
