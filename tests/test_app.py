@@ -386,6 +386,15 @@ def test_pastilla_del_dia_despues_es_segurite():
         assert not any("Artículo no encontrado" in i.value for i in at.info), busqueda
 
 
+def test_dni_con_clave_equivocada_avisa():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["padron_clave"] = "no-es-la-clave"
+    at.run()
+    at.text_input(key="consulta_txt").input("issp 36878990")
+    at.button(key="btn_buscar").click().run()
+    assert any("no coincide" in e.value for e in at.error)
+
+
 def test_descuento_u24():
     for busqueda in ("U24", "descuento u 24"):
         at = AppTest.from_file(APP, default_timeout=60).run()

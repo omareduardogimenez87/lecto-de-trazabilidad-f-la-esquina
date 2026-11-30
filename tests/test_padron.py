@@ -28,3 +28,15 @@ def test_isspse_por_dni():
     assert padron.dni_de_la_pregunta("issp 20868328") == "20868328"
     assert padron.dni_de_la_pregunta("ISSP 20.868.328") == "20868328"
     assert "ISSPSE" in padron.leer().get("listas", {})
+
+
+def test_avisa_si_la_clave_de_secrets_es_otra():
+    clave = "clave-de-prueba"
+    datos = {"listas": {"ISSPSE": [padron.codigo("36878990", clave)]}, "controles": {"ISSPSE": padron.control(clave)}}
+    assert padron.listas_con_otra_clave(datos, clave) == []
+    assert padron.listas_con_otra_clave(datos, "otra") == ["ISSPSE"]
+    assert padron.consultar(datos, "36878990", clave) == ["ISSPSE"]
+
+
+def test_padrones_cargados_traen_control():
+    assert set(padron.leer().get("controles", {})) == {"OSDOP", "OSDOP Monotributo", "Cobertura especial", "ISSPSE"}
