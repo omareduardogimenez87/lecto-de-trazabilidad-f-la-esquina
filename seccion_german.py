@@ -177,9 +177,9 @@ def _guardar_foto(foto) -> None:
         st.session_state["foto_mal"] = True
 
 
-def nombre_del_codigo(codigo: str) -> str:
-    """El producto de ese código de barras en las listas de precios (Word de Germán, Excel OTC, aprobados).
-    Siempre con el código exacto; si no está, devuelve vacío."""
+def datos_del_codigo(codigo: str) -> tuple[str, str]:
+    """(producto, ID) de ese código de barras en las listas de precios (Word de Germán, Excel OTC, aprobados).
+    Siempre con el código exacto; si no está, ("", "")."""
     try:
         import seccion_precios
         from lector import carteles
@@ -187,8 +187,12 @@ def nombre_del_codigo(codigo: str) -> str:
         del_word, del_excel = seccion_precios.listas()
         o = carteles.buscar_oferta(codigo, del_word, del_excel, seccion_precios.aprobados())
     except Exception:
-        return ""
-    return f"{o.producto} {o.presentacion}".strip() if o else ""
+        return "", ""
+    return (f"{o.producto} {o.presentacion}".strip(), str(o.id or "").strip()) if o else ("", "")
+
+
+def nombre_del_codigo(codigo: str) -> str:
+    return datos_del_codigo(codigo)[0]
 
 
 def _leer_codigo(foto) -> None:
@@ -204,8 +208,8 @@ def _leer_codigo(foto) -> None:
         st.session_state["escaneo_mal"] = True
         return
     codigo = codigos[0]
-    nombre = nombre_del_codigo(codigo)
-    st.session_state["pedido_producto"] = f"{nombre} (código {codigo})" if nombre else f"Código {codigo}"
+    nombre, id_ = datos_del_codigo(codigo)
+    st.session_state["escaneado"] = {"codigo": codigo, "nombre": nombre, "id": id_}
 
 
 TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia", "📝 Otro"]
@@ -294,13 +298,86 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda?", desde_app: str 
     return por_etiqueta.get(elegida)
 
 
+# ------------------------------------------------------------ 📦 pedido de reposición: producto por producto
+# Pedido de Edu (30/11/2026): nombre del producto, ID, código de barras, cantidad y otros, en vez de escribir
+# todo en el mensaje. Se pueden cargar varios productos en el mismo pedido.
+# Mismos campos para Faltante (pedido de Edu, 30/11/2026).
+TIPOS_CON_PRODUCTOS = ("🚫 Faltante", "📦 Pedido de reposición")
+CAMPOS_REPO = [("nombre", "Nombre del producto"), ("id", "ID"), ("codigo", "Código de barras"), ("cantidad", "Cantidad (stock actual)"),
+               ("otros", "Otros")]
+
+
+def linea_de_producto(item: dict) -> str:
+    """'TAFIROL DUO CPR X 10 · ID 0000044505 · Cód. 7790... · Stock actual 0 · urgente'."""
+    partes = [item.get("nombre", "").strip() or "(sin nombre)"]
+    if item.get("id"):
+        partes.append(f"ID {item['id']}")
+    if item.get("codigo"):
+        partes.append(f"Cód. {item['codigo']}")
+    if item.get("cantidad"):
+        partes.append(f"Stock actual {item['cantidad']}")
+    if item.get("otros"):
+        partes.append(item["otros"].strip())
+    return " · ".join(partes)
+
+
+def _producto_en_carga() -> dict:
+    r = st.session_state.get("ronda_repo", 0)
+    valores = {c: st.session_state.get(f"repo_{c}_{r}") for c, _ in CAMPOS_REPO}
+    item = {c: "" if v is None else str(v).strip() for c, v in valores.items()}  # stock 0 también cuenta
+    if item["cantidad"].endswith(".0"):
+        item["cantidad"] = item["cantidad"][:-2]
+    return item if any(item.values()) else {}
+
+
+def _productos_reposicion(tipo: str) -> None:
+    lista = st.session_state.setdefault("repo_lista", [])
+    r = st.session_state.setdefault("ronda_repo", 0)
+    with st.container(border=True, key="repo_german"):
+        st.markdown("**🚫 Productos que faltan**" if tipo == "🚫 Faltante" else "**📦 Productos a reponer**")
+        st.caption("Completá lo que sepas (con ▌▌▌ Código se llena solo). Para pedir varios, tocá ➕ Agregar otro.")
+        c1, c2 = st.columns([3, 2])
+        c1.text_input("Nombre del producto", key=f"repo_nombre_{r}", placeholder="Ej.: Tafirol Duo x 10")
+        c2.text_input("ID", key=f"repo_id_{r}", placeholder="Ej.: 0000044505")
+        c3, c4 = st.columns([3, 2])
+        c3.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003")
+        c4.number_input("Cantidad (stock actual)", min_value=0, step=1, value=None, key=f"repo_cantidad_{r}", placeholder="Ej.: 0")
+        st.text_input("Otros", key=f"repo_otros_{r}", placeholder="Ej.: urgente, la de 20 ml, pedir 6")
+        if st.button("➕ Agregar otro producto", key="repo_agregar", use_container_width=True):
+            item = _producto_en_carga()
+            if item:
+                lista.append(item)
+                st.session_state["ronda_repo"] = r + 1
+            st.rerun()
+        for i, item in enumerate(lista):
+            c1, c2 = st.columns([6, 1], vertical_alignment="center")
+            c1.markdown(f"{i + 1}. {linea_de_producto(item)}")
+            if c2.button("🗑️", key=f"repo_borrar_{i}", help="Sacar de la lista"):
+                lista.pop(i)
+                st.rerun()
+
+
 def mandar(usuarios: dict | None = None) -> None:
     st.caption("Un faltante, un pedido de reposición, una sugerencia o una incidencia: le llega a Germán "
                "con tu nombre, tu puesto y la fecha.")
     persona = elegir_persona("pedido_de", desde_app=st.session_state.pop("pedido_de_app", "") or "")
     quien = persona["nombre"] if persona else None
     tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo")
+    es_repo = tipo in TIPOS_CON_PRODUCTOS
     _adjuntos()
+    if esc := st.session_state.pop("escaneado", None):
+        if es_repo:  # el código escaneado llena los campos del producto
+            r = st.session_state.setdefault("ronda_repo", 0)
+            st.session_state[f"repo_codigo_{r}"] = esc["codigo"]
+            if esc["nombre"]:
+                st.session_state[f"repo_nombre_{r}"] = esc["nombre"]
+            if esc["id"]:
+                st.session_state[f"repo_id_{r}"] = esc["id"]
+        else:
+            st.session_state["pedido_producto"] = (f"{esc['nombre']} (código {esc['codigo']})" if esc["nombre"]
+                                                   else f"Código {esc['codigo']}")
+    if es_repo:
+        _productos_reposicion(tipo)
     if st.session_state.pop("foto_mal", False):
         st.warning("No pude abrir esa foto. Probá con otra.")
     if st.session_state.pop("escaneo_mal", False):
@@ -313,7 +390,9 @@ def mandar(usuarios: dict | None = None) -> None:
             st.session_state.pop("pedido_producto", None)
             st.rerun()
     with st.container(key="mensaje_german"):
-        st.text_area("Mensaje", key="pedido_texto", placeholder="Ej.: no hay más Ibupirac 600 x 10, quedan 2 cajas")
+        st.text_area("Comentario (opcional)" if es_repo else "Mensaje", key="pedido_texto",
+                     placeholder="Ej.: lo necesitamos para el lunes" if es_repo
+                     else "Ej.: no hay más Ibupirac 600 x 10, quedan 2 cajas")
     components.html(SCRIPT_VOZ_PEDIDO, height=0)
 
     def enviar():
@@ -321,6 +400,12 @@ def mandar(usuarios: dict | None = None) -> None:
         producto = st.session_state.pop("pedido_producto", "")
         if producto:
             texto = f"{texto}\n📦 Producto: {producto}".strip()
+        if st.session_state.get("pedido_tipo") in TIPOS_CON_PRODUCTOS:
+            productos = list(st.session_state.get("repo_lista", [])) + ([_producto_en_carga()] if _producto_en_carga() else [])
+            if productos:
+                texto = "\n".join(f"📦 {linea_de_producto(i)}" for i in productos) + (f"\n{texto}" if texto else "")
+            st.session_state["repo_lista"] = []
+            st.session_state["ronda_repo"] = st.session_state.get("ronda_repo", 0) + 1
         registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
                                 st.session_state.pop("pedido_foto", ""))
         st.session_state["pedido_texto"] = ""
@@ -328,8 +413,10 @@ def mandar(usuarios: dict | None = None) -> None:
         st.session_state["pedido_enviado"] = True
 
     falta = ("elegí tu nombre" if not quien else "elegí qué es" if not tipo
-             else "escribí el mensaje, escaneá el producto o sacá una foto"
-             if not (st.session_state.get("pedido_texto", "").strip() or producto or st.session_state.get("pedido_foto"))
+             else ("cargá un producto, escaneá el código o sacá una foto" if es_repo
+                   else "escribí el mensaje, escaneá el producto o sacá una foto")
+             if not (st.session_state.get("pedido_texto", "").strip() or producto or st.session_state.get("pedido_foto")
+                     or (es_repo and (st.session_state.get("repo_lista") or _producto_en_carga())))
              else "")
     st.button("📨 Mandar a Germán", type="primary", use_container_width=True, key="btn_pedido",
               on_click=enviar, disabled=bool(falta))
