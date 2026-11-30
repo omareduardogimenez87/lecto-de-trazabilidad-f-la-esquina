@@ -606,3 +606,21 @@ def test_codigo_escaneado_llena_los_campos_de_reposicion():
     assert not at.exception
     assert (at.text_input(key="repo_codigo_0").value, at.text_input(key="repo_nombre_0").value,
             at.text_input(key="repo_id_0").value) == ("4008976681861", "FORTISIP MAX 350G", "123")
+
+
+def test_mandar_a_german_reclamo_de_haberes_y_menu_como_el_asistente():
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    claves = [u.key for u in at.get("file_uploader")]
+    assert claves == ["foto_german_0"]  # una sola 📷 al lado del mensaje, como en el Asistente
+    at.selectbox(key="pedido_de").set_value("Omar Giménez · Ventas")
+    at.pills(key="pedido_tipo").set_value("💰 Reclamo diferencias en haberes/hs extras").run()
+    at.text_area(key="pedido_texto").input("Faltan 4 hs extras de noviembre").run()
+    _boton(at, "Mandar a Germán").click().run()
+    assert not at.exception
+    pedido = registro.leer_pedidos().iloc[0]
+    assert pedido["tipo"] == "💰 Reclamo diferencias en haberes/hs extras"
+    assert pedido["mensaje"] == "Faltan 4 hs extras de noviembre"
