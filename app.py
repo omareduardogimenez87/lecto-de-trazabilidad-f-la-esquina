@@ -464,6 +464,11 @@ st.markdown("<style>.st-key-ir_a_precios button { min-height: 3.4rem; border-rad
 st.button("🏷️ Gestión de Precios", key="ir_a_precios", type="primary", use_container_width=True,
           on_click=lambda: st.session_state.update(modo_precios=True))
 
+# Orden de la pantalla de inicio (pedido de Edu, 30/11/2026): 1º Gestión de Precios, 2º Asistente,
+# 3º Control de trazabilidad. El Asistente se arma más abajo en el código, pero se dibuja en este lugar.
+zona_asistente = st.container()
+st.markdown("#### 📷 Control de trazabilidad")
+
 # ------------------------------------------------------------ ¿quién usa la app?
 # Los nombres salen en el orden de usuarios.json.
 # El avatar (emoji) solo se ve en el botón; en los registros se guarda el nombre solo.
@@ -1831,7 +1836,8 @@ def linea_accion(c, web: dict | None = None) -> str:
 
 if consultas.ARCHIVO.exists():
     # Siempre a la vista (sin desplegable), así no se cierra ni se abre solo al buscar o escanear.
-    with st.container(border=True, key="consultas"):
+    # Va arriba, debajo de Gestión de Precios (zona_asistente).
+    with zona_asistente, st.container(border=True, key="consultas"):
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         lista_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
                                     precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0)
