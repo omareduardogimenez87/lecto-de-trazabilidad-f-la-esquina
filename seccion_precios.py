@@ -30,7 +30,7 @@ SIN_FOTO = ('<div style="width:64px; height:64px; border-radius:10px; background
 
 # La pistola funciona como un teclado: después de cada lectura Streamlit vuelve a dibujar la
 # pantalla y el cursor se pierde. Esto lo vuelve a poner en el campo de la pistola, salvo que
-# la perfumera esté escribiendo en otro campo (un precio, la leyenda).
+# la perfumera esté usando otra cosa (un precio, la leyenda, un desplegable).
 SCRIPT_FOCO = """
 <script>
 const doc = window.parent.document;
@@ -40,8 +40,11 @@ function enfocar() {
   caja.setAttribute('autocomplete', 'off');
   caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números
   const activo = doc.activeElement;
-  const escribiendo = activo && activo !== caja && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA');
-  if (!escribiendo && activo !== caja) caja.focus();
+  // Solo si no hay nada elegido (el cursor "en el aire"). Si tocaron otra cosa (un desplegable,
+  // un botón, otro campo), se respeta. Y sin mover la pantalla: en la PC, al abrir
+  // "Ver ofertas agrupadas" la pantalla saltaba arriba al campo y parecía que no se abría.
+  const libre = !activo || activo === doc.body || activo === doc.documentElement;
+  if (libre) caja.focus({preventScroll: true});
 }
 // Sin Enter (pedido de Edu, 30/11): apenas el código está completo, se carga solo.
 // 13 o 14 números con el dígito verificador bien: enseguida. 8 o 12 (EAN-8, UPC): si se deja
@@ -99,6 +102,30 @@ def _del_excel(_mt: float) -> list[Oferta]:
 
 def listas() -> tuple[list[Oferta], list[Oferta]]:
     return _del_word(_mtime(precios.ARCHIVO)), _del_excel(_mtime(ofertas.ARCHIVO))
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _aprobados_cache() -> list[Oferta]:
+    try:
+        return carteles.aprobados(registro.leer_borradores().to_dict("records"))
+    except Exception:
+        return []  # si la planilla no responde, se sigue con el Word y el Excel
+
+
+def aprobados() -> list[Oferta]:
+    """Los precios que Edu validó (lista final). Mandan sobre el Word y el Excel."""
+    return _aprobados_cache()
+
+
+def _borradores() -> list[dict]:
+    try:
+        return registro.leer_borradores().to_dict("records")
+    except Exception:
+        return []
+
+
+def _olvidar_borradores() -> None:
+    _aprobados_cache.clear()
 
 
 def plata_md(valor: float) -> str:
@@ -173,7 +200,7 @@ def al_escanear() -> None:
         return
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
-    n = agregar(carteles.buscar_oferta(codigo, del_word, del_excel), codigo)
+    n = agregar(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()), codigo)
     if n > 1:
         st.toast(f"🏷️ Otro cartel del código {codigo}: van {n}.")
 
@@ -211,6 +238,8 @@ def _descripcion(o: Oferta, precio: float | None) -> str:
         lineas.append(f"💲 Precio regular {plata_md(regular)}" + (" _(cargado a mano)_" if precio is not None else ""))
     elif o.precio_oferta is not None:
         lineas.append(f"💲 Precio de oferta {plata_md(o.precio_oferta)}")
+    if o.id.startswith("borrador-"):
+        lineas.append(f"✅ _Precio validado por Edu_")
     return "  \n".join(l for l in lineas if l)
 
 
@@ -413,9 +442,11 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         buscar = c2.text_input("Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
         con_vencidas = st.toggle("Mostrar también las vencidas", key="agrupar_vencidas",
                                  value=criterio in ("Vigencia", "Estado del cartel", carteles.A_REVISAR))
-        lista = del_word + del_excel
+        validados = aprobados()
+        lista = validados + del_word + del_excel
         origen = {id(o): "📄 Word de Germán (lista de la quincena)" for o in del_word}
         origen.update({id(o): "📊 Ofertas OTC (Excel)" for o in del_excel})
+        origen.update({id(o): "✅ Validados por Edu (borradores aprobados)" for o in validados})
         if buscar.strip():
             palabras = ofertas.normalizar(buscar).split()
             lista = [o for o in lista if all(w in ofertas.normalizar(f"{o.producto} {o.presentacion} {o.laboratorio}")
@@ -464,6 +495,195 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             st.rerun()
 
 
+# ------------------------------------------------------------ ✏️ borradores y 📝 notas (pedido de Edu, 30/11/2026)
+def _nombre(key: str) -> str:
+    """El nombre de quien propone: se escribe una vez y queda para los dos formularios."""
+    valor = st.text_input("Tu nombre", st.session_state.get("nombre_precios", ""), key=key,
+                          placeholder="Ej. Yessi")
+    if valor.strip():
+        st.session_state["nombre_precios"] = valor.strip()
+    return valor.strip()
+
+
+def _texto_oferta_md(o: Oferta) -> str:
+    regular = f" · regular {plata_md(o.precio)}" if o.precio is not None else (
+        f" · oferta {plata_md(o.precio_oferta)}" if o.precio_oferta is not None else " · sin precio")
+    fechas = f" · del {carteles.dia_mes(o.desde)} al {carteles.dia_mes(o.hasta)}" if o.desde and o.hasta else ""
+    return f"{o.texto_oferta()}{regular}{fechas}"
+
+
+def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """✏️ Crear un artículo nuevo o corregir uno que ya está. Queda como borrador hasta que Edu lo valida."""
+    pendientes = [b for b in _borradores() if b.get("estado") == registro.BORRADOR]
+    titulo = "✏️ Crear o editar artículo (queda como borrador)"
+    with st.expander(titulo + (f" · {len(pendientes)} esperando validación" if pendientes else "")):
+        st.caption("Proponé un artículo nuevo o una corrección de precio. **No cambia nada todavía**: queda "
+                   "como borrador y recién cuando Edu lo valida pasa a la lista final de los carteles.")
+        if aviso := st.session_state.pop("borrador_enviado", None):
+            st.success(aviso)
+        nombre = _nombre("borr_nombre")
+        ronda = st.session_state.setdefault("ronda_borrador", 0)
+        codigo = ofertas.solo_digitos(st.text_input("Código de barras (escanealo o escribilo)", key=f"borr_codigo_{ronda}",
+                                                    placeholder="Ej. 7790000000000"))
+        if not codigo:
+            return
+        o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
+        if o:
+            st.markdown(f"✏️ **Ya está en la lista:** {o.producto} {o.presentacion}".rstrip() +
+                        f"  \n{_texto_oferta_md(o)}  \nCambiá lo que haga falta.")
+        else:
+            st.markdown("🆕 **Artículo nuevo:** ese código no está en las listas. Completá los datos.")
+        k = f"{codigo}_{ronda}"
+        es_2x1 = bool(o and o.es_2x1())
+        with st.form(f"borrador_{k}", border=False):
+            c1, c2 = st.columns(2)
+            producto = c1.text_input("Nombre del producto", o.producto if o else "", key=f"b_prod_{k}")
+            presentacion = c2.text_input("Presentación", o.presentacion if o else "", key=f"b_pres_{k}")
+            laboratorio = st.text_input("Laboratorio o marca (opcional)", o.laboratorio if o else "", key=f"b_lab_{k}")
+            c3, c4, c5 = st.columns(3)
+            tipo = c3.selectbox("Oferta", ["Descuento", "2x1"], index=1 if es_2x1 else 0, key=f"b_tipo_{k}")
+            pct_actual = int(round(o.descuento * 100)) if o and o.descuento and not es_2x1 else 0
+            pct = c4.number_input("% (si es descuento)", 0, 90, pct_actual, 5, key=f"b_pct_{k}")
+            precio = c5.number_input("Precio regular $", 0.0, value=float(o.precio) if o and o.precio else None,
+                                     step=100.0, format="%.2f", key=f"b_precio_{k}", placeholder="Ej. 6850")
+            c6, c7 = st.columns(2)
+            desde = c6.date_input("Desde", o.desde if o and o.desde else hoy(), format="DD/MM/YYYY", key=f"b_desde_{k}")
+            hasta = c7.date_input("Hasta", o.hasta if o and o.hasta else hoy(), format="DD/MM/YYYY", key=f"b_hasta_{k}")
+            nota = st.text_area("¿Qué cambia o por qué? (opcional)", key=f"b_nota_{k}",
+                                placeholder="Ej. el precio en góndola es otro; cambió la presentación")
+            if st.form_submit_button("📨 Enviar a Edu para validar", type="primary"):
+                faltan = [t for t, ok in (("tu nombre", nombre), ("el nombre del producto", producto.strip()),
+                                          ("el precio regular", precio), ("el %", tipo == "2x1" or pct)) if not ok]
+                if len(codigo) < 8:
+                    st.error("El código tiene que tener al menos 8 números (el de la caja, exacto).")
+                elif faltan:
+                    st.error("Falta completar: " + ", ".join(faltan) + ".")
+                elif hasta < desde:
+                    st.error("La fecha «Hasta» es anterior a «Desde».")
+                else:
+                    registro.guardar_borrador({
+                        "propuso": nombre, "codigo": codigo, "producto": producto.strip().upper(),
+                        "presentacion": presentacion.strip(), "laboratorio": laboratorio.strip(), "oferta": tipo,
+                        "descuento": "" if tipo == "2x1" else f"{pct / 100:.2f}", "precio": f"{float(precio):.2f}",
+                        "desde": desde.strftime("%d/%m/%Y"), "hasta": hasta.strftime("%d/%m/%Y"),
+                        "nota": ("Corrección. " if o else "Artículo nuevo. ") + nota.strip()})
+                    st.session_state["borrador_enviado"] = (f"Listo: {producto.strip().upper()} quedó como borrador. "
+                                                            "Edu lo valida y recién ahí pasa a la lista final.")
+                    st.session_state["ronda_borrador"] = ronda + 1
+                    st.rerun()
+
+
+def _notas() -> None:
+    """📝 Para pedirle a Edu correcciones, cambios u opciones nuevas para la app."""
+    with st.expander("📝 Notas y observaciones para Edu"):
+        st.caption("¿Algo para corregir, cambiar o agregar a la app o a los carteles? Escribilo acá: "
+                   "queda guardado con tu nombre y la fecha.")
+        if st.session_state.pop("nota_precios_enviada", False):
+            st.success("¡Gracias! La nota le llega a Edu.")
+        nombre = _nombre("nota_nombre")
+        ronda = st.session_state.setdefault("ronda_nota_precios", 0)
+        texto = st.text_area("Tu nota", key=f"nota_precios_{ronda}",
+                             placeholder="Ej. que el cartel muestre también el precio por unidad")
+        if st.button("📨 Enviar nota", key="enviar_nota_precios", disabled=not (texto.strip() and nombre)):
+            registro.guardar_nota(f"{nombre} (Precios)", texto)
+            st.session_state["nota_precios_enviada"] = True
+            st.session_state["ronda_nota_precios"] = ronda + 1
+            st.rerun()
+        if texto.strip() and not nombre:
+            st.caption("☝️ Escribí tu nombre para poder enviarla.")
+
+
+def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> None:
+    if estado == registro.APROBADO:  # lo último que escribió Edu en los campos
+        precio = st.session_state.get(f"v_precio_{b['id']}", precio)
+        pct = st.session_state.get(f"v_pct_{b['id']}", pct)
+    cambios = {}
+    if precio:
+        cambios["precio"] = f"{float(precio):.2f}"
+    if pct is not None and b.get("oferta") != "2x1":
+        cambios["descuento"] = f"{pct / 100:.2f}"
+    registro.cambiar_borrador(b["id"], estado, cambios)
+    _olvidar_borradores()
+
+
+def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """✅ Solo Edu: aprueba o rechaza los borradores y ve las notas (clave_validar en Secrets)."""
+    with st.expander("✅ Validar borradores y ver notas (solo Edu)"):
+        if not clave:
+            st.info("Para activar esta parte, Edu agrega en Streamlit Secrets una línea "
+                    "`clave_validar = \"...\"` con una clave que sepa solo él.")
+            return
+        if not st.session_state.get("validar_ok"):
+            with st.form("form_validar", border=False):
+                escrita = st.text_input("Clave de Edu", type="password", key="clave_validar_txt")
+                if st.form_submit_button("Entrar"):
+                    if hmac.compare_digest(escrita.strip(), clave):
+                        st.session_state["validar_ok"] = True
+                        st.rerun()
+                    st.error("Clave incorrecta.")
+            return
+        todos = _borradores()
+        pendientes = [b for b in todos if b.get("estado") == registro.BORRADOR]
+        st.markdown(f"**Borradores para validar ({len(pendientes)})**" if pendientes else "**No hay borradores para validar.**")
+        validados = aprobados()
+        for b in reversed(pendientes):
+            propuesta = carteles.oferta_de_borrador(b)
+            actual = carteles.buscar_oferta(b["codigo"], del_word, del_excel, validados)
+            with st.container(border=True, key=f"validar_{b['id']}"):
+                st.markdown(f"**{propuesta.producto} {propuesta.presentacion}**".rstrip() +
+                            f" · Código {b['codigo']}  \n_Propuso {b['propuso']} el {b['fecha']}_")
+                st.markdown(("🔁 **Ahora:** " + _texto_oferta_md(actual)) if actual else "🆕 **Artículo nuevo** (no está en las listas)")
+                st.markdown("✏️ **Propone:** " + _texto_oferta_md(propuesta))
+                if b.get("nota"):
+                    st.caption("📝 " + b["nota"])
+                motivos = carteles.motivos_de_revision(propuesta, [propuesta])
+                if motivos:
+                    st.warning("🔎 Ojo: " + " · ".join(motivos))
+                c1, c2 = st.columns(2)
+                precio = c1.number_input("Precio regular $ (podés corregirlo)", 0.0,
+                                         value=propuesta.precio, step=100.0, format="%.2f", key=f"v_precio_{b['id']}")
+                pct = None
+                if propuesta.tipo() != "2x1":
+                    pct = c2.number_input("%", 0, 90, int(round((propuesta.descuento or 0) * 100)), 5,
+                                          key=f"v_pct_{b['id']}")
+                c3, c4 = st.columns(2)
+                c3.button("✅ Aprobar: pasa a la lista final", key=f"aprobar_{b['id']}", type="primary",
+                          use_container_width=True, on_click=_decidir, args=(b, registro.APROBADO, precio, pct),
+                          disabled=not precio)
+                c4.button("❌ Rechazar", key=f"rechazar_{b['id']}", use_container_width=True,
+                          on_click=_decidir, args=(b, registro.RECHAZADO, None, None))
+        aprob = [b for b in todos if b.get("estado") == registro.APROBADO]
+        if aprob:
+            st.divider()
+            st.markdown(f"**En la lista final ({len(validados)} artículos validados)**")
+            st.dataframe([{"Producto": f"{b['producto']} {b['presentacion']}".strip(), "Código": b["codigo"],
+                           "Oferta": carteles.oferta_de_borrador(b).texto_oferta(),
+                           "Precio regular": carteles.plata(float(b["precio"])) if b["precio"] else "—",
+                           "Hasta": b["hasta"], "Propuso": b["propuso"], "Validado": b["validado_el"]}
+                          for b in reversed(aprob)], hide_index=True, use_container_width=True)
+            nombres = {f"{b['producto']} {b['presentacion']} · {b['codigo']} ({b['validado_el']})": b for b in reversed(aprob)}
+            elegido = st.selectbox("Sacar uno de la lista final (vuelve a borrador)", list(nombres), index=None,
+                                   key="sacar_aprobado", placeholder="Elegí si hace falta")
+            if elegido and st.button("↩️ Volver a borrador", key="volver_borrador"):
+                _decidir(nombres[elegido], registro.BORRADOR, None, None)
+                st.rerun()
+        st.divider()
+        try:
+            notas = registro.leer_notas()
+        except Exception:
+            notas = None
+        if notas is None:
+            st.warning("No se pudieron leer las notas (la planilla no respondió).")
+            return
+        st.markdown(f"**Notas del equipo ({len(notas)})**" if len(notas) else "**No hay notas del equipo.**")
+        for n in notas.itertuples():
+            c1, c2 = st.columns([5, 2])
+            c1.markdown(f"**{n.usuario}** · {n.fecha}  \n{n.nota}")
+            if c2.button("✅ Resuelta (se borra)", key=f"resuelta_{n.id}", use_container_width=True):
+                registro.borrar_nota(n.id)
+                st.rerun()
+
+
 def pedir_clave(clave: str) -> bool:
     """La contraseña de la pestaña Precios (clave_precios en Secrets), una vez por sesión."""
     if not clave or st.session_state.get("precios_ok"):
@@ -479,7 +699,7 @@ def pedir_clave(clave: str) -> bool:
     return False
 
 
-def mostrar(con_fotos: bool = True) -> None:
+def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
     st.subheader("🏷️ Gestión de Precios")
     _juntar_repetidos()
     del_word, del_excel = listas()
@@ -495,9 +715,13 @@ def mostrar(con_fotos: bool = True) -> None:
     _por_linea(del_word)
     _retirar(del_word, del_excel)
     _agrupadas(del_word, del_excel)
+    _proponer(del_word, del_excel)
+    _notas()
+    _validar(clave_validar, del_word, del_excel)
     with st.expander("❓ Cómo imprimir"):
         st.markdown(
             "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
             "2. Tocá **🖨️ Descargar** y abrí el archivo con **Word**.\n"
             "3. Archivo → Imprimir → elegí la **3nStar**. Sale un cartel por corte.\n\n"
-            "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda.")
+            "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
+            "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Edu lo valida y pasa a la lista final.")

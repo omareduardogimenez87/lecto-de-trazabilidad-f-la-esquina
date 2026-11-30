@@ -280,11 +280,13 @@ LISTO, FALTA_PRECIO, NO_ESTA, VENCIDA, SIN_MODELO = "listo", "falta_precio", "no
 ICONOS = {LISTO: "✅", FALTA_PRECIO: "⚠️", NO_ESTA: "❓", VENCIDA: "⛔", SIN_MODELO: "🚧"}
 
 
-def buscar_oferta(codigo: str, del_word: list[Oferta], del_excel: list[Oferta]) -> Oferta | None:
-    """La oferta de ese código. Manda el Word de Germán; si no está ahí, el Excel OTC."""
+def buscar_oferta(codigo: str, del_word: list[Oferta], del_excel: list[Oferta],
+                  aprobados: list[Oferta] | None = None) -> Oferta | None:
+    """La oferta de ese código. Mandan los precios que Edu aprobó (borradores validados); después
+    el Word de Germán y, si no está ahí, el Excel OTC. Siempre con el código exacto."""
     from .ofertas import mismo_codigo
 
-    for lista in (del_word, del_excel):
+    for lista in (aprobados or [], del_word, del_excel):
         encontradas = [o for o in lista if o.codigo and mismo_codigo(o.codigo, codigo)]
         if encontradas:
             con_precio = [o for o in encontradas if o.precio is not None or o.precio_oferta is not None]
@@ -470,3 +472,49 @@ def agrupar(lista: list[Oferta], criterio: str, hoy: date, origen: dict[int, str
     for o in sorted(lista, key=lambda o: (o.producto, o.presentacion)):
         grupos.setdefault(clave(o), []).append(o)
     return dict(sorted(grupos.items()))
+
+
+# ------------------------------------------------------------ borradores aprobados por Edu (lista final)
+def _numero(texto) -> float | None:
+    try:
+        return float(str(texto).replace(",", ".")) if str(texto).strip() else None
+    except ValueError:
+        return None
+
+
+def _fecha(texto) -> date | None:
+    from datetime import datetime
+
+    try:
+        return datetime.strptime(str(texto).strip(), "%d/%m/%Y").date()
+    except ValueError:
+        return None
+
+
+def oferta_de_borrador(fila: dict) -> Oferta:
+    """Una fila de la pestaña "Precios borradores" convertida en oferta (para el cartel)."""
+    return Oferta(id=f"borrador-{fila.get('id', '')}", producto=str(fila.get("producto", "")).strip().upper(),
+                  presentacion=str(fila.get("presentacion", "")).strip(), codigo=str(fila.get("codigo", "")).strip(),
+                  laboratorio=str(fila.get("laboratorio", "")).strip(), oferta=str(fila.get("oferta", "")).strip(),
+                  descuento=_numero(fila.get("descuento")), precio=_numero(fila.get("precio")),
+                  desde=_fecha(fila.get("desde")), hasta=_fecha(fila.get("hasta")),
+                  nota=f"Aprobado por Edu el {fila.get('validado_el', '')} (propuso {fila.get('propuso', '')})".strip())
+
+
+def aprobados(filas: list[dict]) -> list[Oferta]:
+    """Los borradores que Edu aprobó. Si hay dos del mismo código, vale el último aprobado."""
+    from .ofertas import solo_digitos
+
+    from datetime import datetime
+
+    def cuando(f):
+        try:
+            return datetime.strptime(str(f.get("validado_el", "")), "%d/%m/%Y %H:%M:%S")
+        except ValueError:
+            return datetime.min
+
+    ultimos: dict[str, dict] = {}
+    for f in sorted(filas, key=cuando):
+        if f.get("estado") == "aprobado" and solo_digitos(str(f.get("codigo", ""))):
+            ultimos[solo_digitos(str(f["codigo"])).lstrip("0")] = f
+    return [oferta_de_borrador(f) for f in ultimos.values()]
