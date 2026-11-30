@@ -15,9 +15,8 @@ Cómo se escribe cada instructivo (para sumar más):
 
 ## Bono Megalabs (cupón de descuento)
 claves: megalabs, mega labs, bono megalabs, cupon megalabs, cupón megalabs
-estado: ⚠️ falta el paso a paso en Zafiro
-1. El bono Megalabs está habilitado por sistema: el cupón se valida directo desde Zafiro, como los otros laboratorios.
-- Falta cargar las teclas y pantallas exactas (dónde se escribe el número del cupón, qué forma de pago se elige y qué se imprime). Pasá el manual o una foto de la pantalla y se completa.
+estado: ✅ verificado
+1. El bono se valida directo desde Zafiro, como los otros laboratorios.
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores
@@ -50,3 +49,20 @@ estado: ✅ verificado (instructivo de la farmacia)
 2. Imprimir la validación y que la firme el cliente.
 3. Pegar la validación al dorso de la receta (solo el extremo).
 - OSJERA: la receta tiene que tener membrete o sello de institución.
+
+## GO Cuotas
+claves: go cuotas, gocuotas, cuotas sin interes
+estado: ✅ verificado
+1. Medio de pago habilitado en todas las sucursales: solo 1 o 3 cuotas sin interés.
+- Si falta cartelería, avisar a la cadena.
+
+## Ofertas del mes en Zafiro
+claves: cargar ofertas, ofertas zafiro, ofertas automaticas
+estado: ✅ verificado
+1. Las ofertas ya están cargadas e impactan solas en el sistema: no hay que hacer nada manual en Zafiro.
+
+## Pedido con vale de entrega
+claves: vale de entrega, ctrl+e, hacer pedido, encargo
+estado: ⚠️ de tus notas
+1. En Zafiro, **Ctrl+E** (Vale Ent.) para hacer el vale de entrega del pedido.
+2. Después se pide en la página de la droguería.

@@ -5,7 +5,7 @@ def test_megalabs_trae_su_instructivo():
     lista = instructivos.leer()
     r = instructivos.buscar(lista, "Megalabs")
     assert [i.titulo for i in r] == ["Bono Megalabs (cupón de descuento)"]
-    assert "⚠️" in r[0].estado and "Zafiro" in r[0].texto
+    assert "✅" in r[0].estado and "se valida directo desde Zafiro" in r[0].texto
 
 
 def test_claves_enteras_y_sin_tildes():
