@@ -8,6 +8,12 @@ APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 
+
+def tocar(at, prefijo, nombre):
+    """Toca un nombre en una lista de botones de personas (prefijo: "pedido_de", "quien_precios"...)."""
+    grupos = [p for p in at.pills if p.key and p.key.startswith(prefijo + "_")]
+    return next(p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))).set_value(nombre)
+
 def elegir(at, nombre):
     """Toca un nombre en "¿Quién sos?" (los botones van agrupados por sector)."""
     def es_de(p):
@@ -96,8 +102,10 @@ def test_avatares_en_los_botones_y_nombre_solo_en_el_registro(tmp_path, monkeypa
     at.run()
     # Cada uno tiene su dibujo (por CSS): en el botón se ve el nombre solo, agrupado por sector.
     assert at.pills(key="usuario_0").format_func("Claudia") == "Claudia S."
-    assert [p.label for p in at.pills if p.key and p.key.startswith("usuario_")][:3] == [
-        "⚕️ Farmacéuticas", "🛍️ Ventas", "💵 Caja"]
+    # En trazabilidad, solo los 6 de siempre; el resto del personal va en Gestión de Precios.
+    grupos = [p for p in at.pills if p.key and p.key.startswith("usuario_")]
+    assert [p.label for p in grupos] == ["⚕️ Farmacéuticas", "🛍️ Ventas"]
+    assert sum(len(p.options) for p in grupos) == 6
     assert any("avatar" not in m.value and "data:image/svg+xml;base64," in m.value for m in at.markdown)
     elegir(at, "Omar").run()
     next(b for b in at.button if b.key == "guardar_id1").click().run()
@@ -486,7 +494,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     _boton(at, "Pedidos y novedades para Germán").click().run()
     assert not at.exception
     # "Yessi" de la app ya deja elegida a Yesica Guzmán, con su puesto
-    assert at.selectbox(key="pedido_de").value == "Yesica Guzmán · Ventas"
+    assert at.session_state["pedido_de"] == "Yessi"  # botones con todo el personal
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
     _boton(at, "Mandar a Germán").click().run()
@@ -545,7 +553,7 @@ def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
     at.session_state["pedido_producto"] = "IBUPIRAC 600 x 10 (código 7790000000003)"  # como si se hubiera escaneado
     at.session_state["pedido_foto"] = registro.foto_chica(_png())
     at.run()
-    at.selectbox(key="pedido_de").set_value("Gastón Colucci · Repo/Carga")
+    tocar(at, "pedido_de", "Gastón")
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     assert any("IBUPIRAC" in i.value for i in at.info)
     _boton(at, "Mandar a Germán").click().run()  # sin mensaje: alcanza con el producto
@@ -572,3 +580,16 @@ def test_contactos_en_un_desplegable_con_ventas_online():
     assert any("Página oficial" in t for t in textos) and any("Sucursal Mitre" in t for t in textos)
     assert any('href="https://wa.me/5493856167711"' in t and "Ventas Online" in t for t in textos)
     assert any("mailto:canalesdigitales@fesquina.com.ar" in t for t in textos)
+
+
+def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.run()
+    grupos = [p for p in at.pills if p.key and p.key.startswith("quien_precios_")]
+    assert sum(len(p.options) for p in grupos) == 16 and len(grupos) == 6
+    next(p for p in grupos if "Johana G." in p.options).set_value("Johana").run()
+    assert not at.exception
+    assert at.session_state["quien_precios"] == "Johana"
+    assert any("Lo manda **Johana Gallo · Perfumería**" in c.value for c in at.caption)

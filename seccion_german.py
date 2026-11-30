@@ -266,32 +266,19 @@ def _fecha_corta(fecha: str) -> str:
 
 # ------------------------------------------------------------ mandar un pedido (todo el equipo)
 
-def elegir_persona(key: str, titulo: str = "¿Quién lo manda?", desde_app: str = "",
-                   placeholder: str = "Escribí tu nombre o sobrenombre (ej. Yesi, Gasti, Flor)") -> dict | None:
-    """Lista del personal (personal.json). Se ve "Nombre Apellido · Puesto", sin los sobrenombres, pero se
-    puede escribir el nombre de pila, el nombre completo o el sobrenombre ("Gasti", "Majo") y tocar Enter:
-    la app encuentra a la persona. Devuelve la persona elegida ({nombre, sobrenombres, puesto}) o None."""
-    lista = personal.cargar()
-    por_etiqueta = {personal.etiqueta(p): p for p in lista}
-    if desde_app:  # el nombre tocado arriba en la app ("Yessi") ya deja elegida a la persona
-        p = personal.buscar(desde_app, lista)
-        if p:
-            st.session_state[key] = personal.etiqueta(p)
+def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre", desde_app: str = "",
+                   placeholder: str = "") -> dict | None:
+    """Todo el personal en botones, con su dibujo y por sector (pedido de Edu, 30/11/2026). Devuelve la
+    persona elegida de personal.json ({nombre, sobrenombres, puesto}) o None."""
+    import quien_sos
 
-    escrito = st.session_state.get(key)
-    if escrito and escrito not in por_etiqueta:  # escribió un sobrenombre o parte del nombre y tocó Enter
-        p = personal.buscar(escrito, lista)
-        if p:
-            st.session_state[key] = personal.etiqueta(p)
-        else:
-            st.session_state.pop(key, None)
-            st.warning(f"No encontré a «{escrito}». Probá con tu nombre o elegilo de la lista.")
-
-    elegida = st.selectbox(titulo, list(por_etiqueta), index=None, key=key, placeholder=placeholder,
-                           accept_new_options=True)
-    if elegida and elegida not in por_etiqueta:  # recién escrito: se reconoce en la próxima vuelta
-        st.rerun()
-    return por_etiqueta.get(elegida)
+    usuarios = quien_sos.cargar_usuarios()
+    if desde_app and not st.session_state.get(key):  # el nombre tocado arriba en la app ya queda elegido
+        n = quien_sos.usuario_de(desde_app, usuarios)
+        if n:
+            st.session_state[key] = n
+    nombre = quien_sos.botones(usuarios, key, titulo=titulo)
+    return personal.buscar(nombre, personal.cargar()) if nombre else None
 
 
 def mandar(usuarios: dict | None = None) -> None:
