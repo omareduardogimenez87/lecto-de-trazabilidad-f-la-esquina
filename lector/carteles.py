@@ -1,8 +1,8 @@
 """Carteles de ofertas para la impresora térmica 3nStar (rollo de 80 mm).
 
-Arma un .docx con un cartel por hoja a partir del modelo consultas/ofertas.docx (el marco
-doble grueso de 7,2 cm). Cada hoja mide 7,8 cm de ancho y tan alto como su cartel, así la
-impresora corta un cartel por vez. Se imprime desde Word.
+Arma un .docx a partir del modelo consultas/ofertas.docx (el marco doble grueso de 7,2 cm).
+Los carteles van apilados en una columna, de a 6 por hoja (pedido de Edu, 30/11/2026). Cada hoja
+mide 7,8 cm de ancho y tan alto como sus carteles, así la impresora corta cada 6. Se imprime desde Word.
 
 Formatos (pedido de Edu, 29/11/2026):
   A) 2x1 y 50 %:  NOMBRE / EAN / Oferta Pagás C/U: $3.425,00 / 2X1 Pagás: $6.850,00 / (DESDE EL .. AL ..)
@@ -245,8 +245,17 @@ def _separador():
     return p
 
 
-def generar(carteles: list[Cartel], modelo: Path = MODELO) -> bytes:
-    """El .docx listo para imprimir: un cartel por hoja."""
+POR_GRUPO = 6  # pedido de Edu (30/11/2026): hasta 6 carteles seguidos, uno abajo del otro, por corte
+HOLGURA_GRUPO = 120  # un poquito de alto de más, para que Word no pase el último cartel a otra hoja
+
+
+def grupos(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> list[list[Cartel]]:
+    return [carteles[i:i + por_grupo] for i in range(0, len(carteles), por_grupo)]
+
+
+def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_GRUPO) -> bytes:
+    """El .docx listo para imprimir: los carteles apilados en una columna, de a 6 por hoja
+    (cada hoja sale de la 3nStar como una tira con un solo corte)."""
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
     with zipfile.ZipFile(modelo) as z:
@@ -256,15 +265,17 @@ def generar(carteles: list[Cartel], modelo: Path = MODELO) -> bytes:
     modelo_tbl = cuerpo.findall("w:tbl", NS)[1]  # la del Tafirol Duo
     for el in list(cuerpo):
         cuerpo.remove(el)
-    for i, c in enumerate(carteles):
-        cuerpo.append(_tabla(modelo_tbl, c))
+    tandas = grupos(carteles, por_grupo)
+    for i, grupo in enumerate(tandas):
+        for c in grupo:  # tablas pegadas: Word las muestra como una sola columna de carteles
+            cuerpo.append(_tabla(modelo_tbl, c))
+        alto = sum(c.alto() for c in grupo) + HOLGURA_GRUPO
         sep = _separador()
-        ultima = i == len(carteles) - 1
-        if ultima:
+        if i == len(tandas) - 1:
             cuerpo.append(sep)
-            cuerpo.append(_seccion(c.alto(), ultima=True))
+            cuerpo.append(_seccion(alto, ultima=True))
         else:
-            sep.find("w:pPr", NS).append(_seccion(c.alto(), ultima=False))
+            sep.find("w:pPr", NS).append(_seccion(alto, ultima=False))
             cuerpo.append(sep)
     salida = io.BytesIO()
     with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as zo:

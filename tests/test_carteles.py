@@ -89,15 +89,18 @@ def test_periodo_y_carteles_a_retirar():
     assert [o.producto for o in carteles.a_retirar(lista, date(2026, 11, 28))] == ["PRODUCTO"]
 
 
-def test_genera_el_docx_un_cartel_por_hoja():
+def test_genera_el_docx_de_a_6_carteles_por_hoja():
     lista = [carteles.cartel_de(carteles.buscar_oferta("7798140257998", [], EXCEL)),
              carteles.cartel_de(oferta(), leyenda="+ de regalo factor ae x100 ml (hasta agotar stock)")]
     xml = texto_del_docx(carteles.generar(lista))
-    assert xml.count("<w:tbl>") == 2 and xml.count("<w:sectPr") == 2
+    assert xml.count("<w:tbl>") == 2 and xml.count("<w:sectPr") == 1  # los dos en la misma tira
     assert 'w:w="4422"' in xml and 'w:val="thinThickSmallGap"' in xml
     assert "Oferta Pagás C/U: $3.425,00" in xml and "$6.850,00" in xml and "2X1 Pagás: " in xml
     assert "PRECIO REGULAR: $10.000,00" in xml and "$7.000,00" in xml
     assert "(DESDE EL 10-11 AL 07-12)" in xml and "+ DE REGALO FACTOR AE X100 ML" in xml
+    xml = texto_del_docx(carteles.generar(lista * 7))  # 14 carteles: 6 + 6 + 2
+    assert xml.count("<w:tbl>") == 14 and xml.count("<w:sectPr") == 3
+    assert [len(g) for g in carteles.grupos(lista * 7)] == [6, 6, 2]
 
 
 def pistola(at):

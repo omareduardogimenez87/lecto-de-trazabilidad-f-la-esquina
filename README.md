@@ -74,7 +74,7 @@ Para las **perfumeras del salón**: arman los carteles de ofertas para la impres
 | ⛔ Vencida | La oferta venció o todavía no empieza | No se imprime |
 | 🚧 Sin modelo | 3x2 o "2da unidad" | No se imprime hasta tener el modelo del cartel |
 
-4. Arriba se ve el contador ("5 cartel(es) listo(s) · 2 sin precio") y el botón **🖨️ Descargar carteles (.docx)**. Se abre con **Word** → Imprimir → **3nStar**: sale un cartel por corte.
+4. Arriba se ve el contador ("5 cartel(es) listo(s) · 2 sin precio") y el botón **🖨️ Descargar carteles (.docx)**. Se abre con **Word** → Imprimir → **3nStar**: salen los carteles uno abajo del otro, de a 6 por tira (un corte cada 6).
 5. **📋 Ofertas por línea o marca** (ej. "ALGABO – TODA LA LINEA – -50% OFF"): no tienen código, así que se eligen de una lista y se agregan a la tanda.
 6. **🧹 Carteles a retirar**: las ofertas vencidas o que vencen en los próximos 3 días. Arriba también se ve qué período está cargado y avisa cuando está por vencer o ya venció.
 
