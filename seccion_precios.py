@@ -369,7 +369,7 @@ def pedir_clave(clave: str) -> bool:
 
 
 def mostrar(con_fotos: bool = True) -> None:
-    st.subheader("🏷️ Precios: carteles de ofertas")
+    st.subheader("🏷️ Gestión de Precios")
     del_word, del_excel = listas()
     _periodo(del_word, del_excel)
     with st.container(key="pistola"):
