@@ -22,7 +22,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 **Reglas de respuesta:**
 1. **La Mitre manda:** si un cartel viejo dice otra cosa que lo vigente de la Mitre, vale lo vigente.
 2. **No inventar:** si el dato no está acá, responder "No tengo ese dato cargado. Consultá con Germán (ROC) o la farmacéutica".
-3. **Pacientes:** la app **no da dosis, indicaciones ni consejos de salud**. Esas consultas se derivan a la farmacéutica (Claudia Spinnato o Fernanda Caro).
+3. **Pacientes:** la app **no da dosis, indicaciones ni consejos de salud**. Esas consultas se derivan a la farmacéutica (Claudia Spinatto o Fernanda Caro).
 4. **Sin datos de pacientes:** la app no guarda ni pide nombres, DNI ni recetas de pacientes.
 5. **Promos:** antes de responder, comparar la fecha de hoy con la columna "Hasta". Si venció, decir "vencida".
 6. **Horarios:** solo vale la semana cargada en la sección 2. Si la fecha consultada está fuera de ese período, responder "Todavía no está cargado el horario de esa fecha".
@@ -48,13 +48,13 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 | Área | Personas |
 |---|---|
 | ROC (encargado) | Germán Ibarra ✅ · arma los horarios |
-| Farmacéuticas | Claudia Spinnato · Fernanda Caro ✅ |
+| Farmacéuticas | Claudia Spinatto · Fernanda Caro ✅ |
 | Mostrador | Silvia Beltrán · Maxi Figueroa · Yessi Guzmán · Edu ✅ |
 | Caja | Sabrina Sayago · Majo (M. José Sardaña) · Blanca Rueda ✅ |
 | Perfumería | Flor Stancampiano · Daiana Garnica · Johana/Yohana Gallo · Solana Orellana ✅ |
 | Carga (ingreso de medicamentos) | Germán Francavilla ✅ (no confundir con Germán Ibarra) |
 | Repositor de salón | Gastón Colucci ✅ |
-| Maestranza | Analía Vázquez ✅ |
+| Maestranza | Analía Vásquez ✅ |
 | Web · atención online | Anita María · Cecilia · Nico Bulacio · Agustín ✅ |
 | Web · pedidos (buscan y facturan) | Juan Cabanillas · Ignacio Guzmán · Juan Cruz · Yazmín Elías ✅ |
 | Cadetes | Carlitos (lo oficial: medicamentos, papeles, dinero) · Ayala · Bauti · Ángel · Marce · Sergio ✅ · ⚠️ faltan 2 nombres |
@@ -81,7 +81,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 
 | Persona | Puesto | Sáb 28 | Dom 29 | Lun 30 | Mar 01 | Mié 02 | Jue 03 | Vie 04 |
 |---|---|---|---|---|---|---|---|---|
-| Claudia Spinnato | Farmacéutica (Ventas) | 7:30–15:30 | 7:30–15:30 | 12–20 | 12–20 | 12–20 | 12–20 | 12–20 |
+| Claudia Spinatto | Farmacéutica (Ventas) | 7:30–15:30 | 7:30–15:30 | 12–20 | 12–20 | 12–20 | 12–20 | 12–20 |
 | Fernanda Caro | Farmacéutica (Ventas) | — | — | 7–15 | 7–15 | 7–15 | 7–15 | 7–15 |
 | Germán Ibarra | ROC | — | — | — | — | — | — | — |
 | Silvia Beltrán | Mostrador | — | 15:30–23:30 | 9:30–13:30 / 18:30–22:30 | 9:30–13:30 / 18:30–22:30 | 9:30–13:30 / 18:30–22:30 | 9:30–13:30 / 18:30–22:30 | 9:30–13:30 / 18:30–22:30 |
@@ -97,7 +97,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 | Solana Orellana | Perfumería (asesora de salón) | — | — | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 |
 | Germán Francavilla | Carga/Repo | 8:30–13:30 | — | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 |
 | Gastón Colucci | Carga/Repo | 8–13 | — | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 |
-| Analía Vázquez | Mantenimiento | 8–11 | — | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 |
+| Analía Vásquez | Mantenimiento | 8–11 | — | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 |
 
 **Notas de esta semana:**
 - ✅ La planilla del sábado dice "28/10", pero es el **sábado 28/11** (confirmado por Edu).
@@ -327,7 +327,7 @@ PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Sancor · Swiss Med
 
 ## 6. PICC Elea · Programa Integral de Cuidado Colaborativo
 
-- ✅ **Fuente:** instructivo oficial del programa + resumen de la farmacéutica Claudia Spinnato (28/10/2026).
+- ✅ **Fuente:** instructivo oficial del programa + resumen de la farmacéutica Claudia Spinatto (28/10/2026).
 - ✅ **Vigencia: hasta el 31/01/2027.**
 - ✅ En FTCheq elegir **"Programa integral de cuidado colaborativo"**. Todos piden la tarjeta del programa.
 
