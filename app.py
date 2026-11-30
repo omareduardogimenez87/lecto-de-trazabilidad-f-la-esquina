@@ -1,4 +1,4 @@
-"""App Trazabilidad - Farmacia La Esquina.
+"""App Compa IA F La Esquina - Farmacia La Esquina.
 
 Para abrirla:  streamlit run app.py
 
@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, alfabeta, ayuda, instructivos, referencias, cajones, carteles, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, alfabeta, ayuda, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
 import seccion_german
 import seccion_precios
 
@@ -33,7 +33,7 @@ import seccion_precios
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german):
+for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
@@ -74,7 +74,7 @@ def en_base64(archivo: Path) -> str:
 
 
 st.set_page_config(
-    page_title="App Trazabilidad",
+    page_title="App Compa IA F La Esquina",
     page_icon=str(ICONO_APP) if ICONO_APP.exists() else (str(ICONO) if ICONO.exists() else "💊"),
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -89,6 +89,177 @@ st.markdown(
     </style>""",
     unsafe_allow_html=True,
 )
+
+# Aviso de carga (pedidos de Edu, 30/11/2026): la pantalla se difumina con un cartel violeta encima
+# mientras la app trabaja, y se va solo cuando termina.
+# - Al sacar o elegir una foto para leer: "Cargando, espere unos segundos".
+# - Al buscar en el Asistente (🔎, Enter, 🎤 o 📷): textos que van cambiando ("Buscando…", "Procesando…").
+# - Y en todos los buscadores y cargas de la app, cada uno con sus íconos y textos (ver REGLAS).
+# El código se agrega a la página de la app (no a este cuadro invisible) para que siga
+# funcionando aunque Streamlit vuelva a dibujar la pantalla.
+SCRIPT_CARGANDO = """
+<script>
+const doc = window.parent.document;
+if (!doc.getElementById('script-cargando-v3')) {
+  const s = doc.createElement('script');
+  s.id = 'script-cargando-v3';
+  s.textContent = `(() => {
+    // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
+    // tipo: 'foto' (se elige una foto), 'enter' (se escribe y se aprieta Enter o la pistola) o 'clic' (botón).
+    // espera: cuánto esperar a que la app empiece a trabajar (una foto primero se sube).
+    const LUGAR = s => s.split(',').map(x => '[class*="st-key-' + x.trim() + '"]').join(', ');
+    // Las claves (los formularios no llevan nombre en la página: se reconocen por la caja de la clave).
+    const CLAVES = LUGAR('clave_ingresada, clave_farmaceutica_ingresada, clave_german_txt, clave_precios_txt, clave_validar_txt');
+    // form: el botón de un formulario que tiene adentro esa caja.
+    const REGLAS = [
+      // 📬 Pedidos y novedades para Germán (van primero: sus claves también dicen "camara" y "galeria")
+      {tipo: 'clic', en: LUGAR('btn_ir_a_german'), textos: ['👋 Abriendo Pedidos para Germán…', '📥 Trayendo la bandeja…']},
+      {tipo: 'foto', en: LUGAR('g_camara_, g_galeria_'), espera: 20000, textos: ['🖼️ Adjuntando la foto…', '🗜️ Achicando la imagen…']},
+      {tipo: 'foto', en: LUGAR('g_escanear_'), espera: 20000, textos: ['📟 Leyendo el código del producto…', '🔖 Buscando el nombre…']},
+      {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📬 Enviando a Germán…', '🚀 Ya casi llega…']},
+      {tipo: 'clic', en: LUGAR('volver_app'), textos: ['🏠 Volviendo a la app…']},
+      {tipo: 'clic', en: LUGAR('guardar_proceso_, archivar_, volver_'),
+       textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
+      // 📷 Leer fotos
+      {tipo: 'foto', en: LUGAR('camara, galeria, recamara_'), espera: 20000,
+       textos: ['Cargando, espere unos segundos', '🧬 Leyendo el DataMatrix…', '📅 Anotando lote y vencimiento…']},
+      {tipo: 'clic', en: LUGAR('guardar_todas'), textos: ['💾 Guardando las fotos…', '📤 Subiendo a la planilla…']},
+      // 📄 Registros (farmacéuticas)
+      {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
+      {tipo: 'clic', en: LUGAR('pasar_revisados, btn_volver, btn_archivar'),
+       textos: ['📋 Actualizando los registros…', '✅ Guardando los cambios…']},
+      // 🤖 Asistente La Esquina
+      {tipo: 'foto', en: LUGAR('foto_consulta'), espera: 20000,
+       textos: ['📸 Mirando la foto…', '🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
+      {tipo: 'foto', en: LUGAR('escanear'), espera: 20000, textos: ['🧮 Leyendo el código de barras…', '🧴 Buscando el producto…']},
+      {tipo: 'enter', en: LUGAR('buscador'),
+       textos: ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
+      {tipo: 'clic', en: LUGAR('buscador') + ' [data-testid="stFormSubmitButton"]', caja: LUGAR('buscador') + ' input',
+       textos: ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
+      {tipo: 'clic', en: LUGAR('btn_nota'), textos: ['✍️ Enviando la nota…']},
+      // 🏷️ Gestión de Precios
+      {tipo: 'clic', en: LUGAR('ir_a_precios'), textos: ['🏪 Abriendo Gestión de Precios…', '📃 Trayendo las listas…']},
+      {tipo: 'enter', en: LUGAR('pistola_'), textos: ['🏷️ Buscando el precio…', '💲 Armando la tarjeta…']},
+      {tipo: 'clic', en: LUGAR('agregar_por_linea'), textos: ['📥 Cargando en la tanda…', '🗒️ Sumando a la lista…']},
+      {tipo: 'clic', form: LUGAR('n_'), textos: ['📥 Cargando en la tanda…', '🗒️ Sumando a la lista…']},
+      {tipo: 'clic', en: LUGAR('descargar_carteles'), textos: ['🧾 Armando carteles…', '🖨️ Preparando para imprimir…']},
+      {tipo: 'enter', en: LUGAR('agrupar_buscar'), textos: ['🗂️ Agrupando las ofertas…', '🔤 Ordenando de la A a la Z…']},
+      {tipo: 'enter', en: LUGAR('borr_codigo_'), textos: ['📝 Buscando el código…', '📑 Revisando la lista…']},
+      {tipo: 'clic', form: LUGAR('b_prod_'), textos: ['📨 Enviando a Edu para validar…', '🕊️ Ya sale…']},
+      // 🔐 Claves y volver
+      {tipo: 'clic', form: CLAVES, textos: ['🔐 Verificando la clave…', '🔓 Abriendo…']},
+      {tipo: 'enter', en: CLAVES, textos: ['🔐 Verificando la clave…', '🔓 Abriendo…']},
+    ];
+    let reloj = null, rota = null, mira = null;
+    function app() { return document.querySelector('[data-testid="stApp"]'); }
+    function trabajando() { const a = app(); return !!a && a.getAttribute('data-test-script-state') === 'running'; }
+    function sacar() {
+      clearInterval(reloj); clearInterval(rota); if (mira) mira.disconnect();
+      reloj = rota = mira = null;
+      const c = document.getElementById('aviso-cargando');
+      if (c) { c.classList.add('saliendo'); setTimeout(() => c.remove(), 250); }
+    }
+    // textos: lo que dice el cartel (si son varios, van cambiando). espera: cuánto esperar a que la app
+    // empiece a trabajar (la foto primero se sube; la búsqueda arranca enseguida).
+    function mostrar(textos, espera) {
+      let c = document.getElementById('aviso-cargando');
+      if (c) c.remove();
+      c = document.createElement('div');
+      c.id = 'aviso-cargando';
+      c.innerHTML = '<div class="aviso-caja"><div class="aviso-rueda"><span></span></div><div class="aviso-texto"></div>'
+        + '<div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
+      document.body.appendChild(c);
+      const texto = c.querySelector('.aviso-texto');
+      let n = 0;
+      texto.textContent = textos[0];
+      clearInterval(rota);
+      if (textos.length > 1) rota = setInterval(() => {
+        n = Math.min(n + 1, textos.length - 1);
+        texto.classList.remove('entra'); void texto.offsetWidth; texto.classList.add('entra');
+        texto.textContent = textos[n];
+      }, 1400);
+      // Se saca cuando la app terminó: dejó de trabajar y siguió quieta un momento
+      // (a veces se vuelve a dibujar una o dos veces seguidas). Tope: 2 minutos.
+      const inicio = Date.now();
+      let empezo = trabajando(), quieta = 0;
+      if (mira) mira.disconnect();
+      const a = app();
+      if (a) { mira = new MutationObserver(() => { if (trabajando()) empezo = true; }); mira.observe(a, {attributes: true}); }
+      clearInterval(reloj);
+      reloj = setInterval(() => {
+        if (trabajando()) { empezo = true; quieta = 0; }
+        else if (empezo) { quieta += 200; }
+        // Si la app nunca empezó (por ej. Enter sin cambiar nada), se saca al pasar la espera.
+        if ((empezo && quieta >= 1000) || (!empezo && Date.now() - inicio > espera) || Date.now() - inicio > 120000) sacar();
+      }, 200);
+    }
+    function regla(tipo, t) {
+      if (!t || !t.closest) return null;
+      for (const r of REGLAS) {
+        if (r.tipo !== tipo) continue;
+        if (tipo === 'clic') {
+          const b = t.closest('button');
+          if (!b || b.disabled) continue;
+          if (r.form) {
+            const f = b.closest('[data-testid="stFormSubmitButton"]') && b.closest('[data-testid="stForm"]');
+            if (f && f.querySelector(r.form)) return r;
+          } else if (b.closest(r.en)) return r;
+        }
+        else if (t.closest(r.en)) return r;
+      }
+      return null;
+    }
+    document.addEventListener('change', e => {
+      const t = e.target;
+      if (!t || t.type !== 'file' || !t.files || !t.files.length) return;
+      const r = regla('foto', t);
+      if (r) mostrar(r.textos, r.espera || 2500);
+    }, true);
+    document.addEventListener('click', e => {
+      const r = regla('clic', e.target);
+      if (!r) return;
+      if (r.caja) { const c = document.querySelector(r.caja); if (!c || !c.value.trim()) return; }
+      mostrar(r.textos, r.espera || 2500);
+    }, true);
+    document.addEventListener('keydown', e => {
+      const t = e.target;
+      if (e.key !== 'Enter' || !t || t.tagName !== 'INPUT' || !t.value.trim()) return;
+      const r = regla('enter', t);
+      if (r) mostrar(r.textos, r.espera || 2500);
+    }, true);
+  })();`;
+  doc.head.appendChild(s);
+  const estilo = doc.createElement('style');
+  estilo.textContent = `
+    #aviso-cargando { position: fixed; inset: 0; z-index: 1000000; display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, .55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+      animation: aviso-aparece .2s ease-out; }
+    #aviso-cargando.saliendo { opacity: 0; transition: opacity .25s; }
+    #aviso-cargando .aviso-caja { background: linear-gradient(160deg, #ffffff 0%, #f6eefa 100%); color: #4a2a57;
+      border: 2px solid #8B5A9E; border-radius: 1.2rem; padding: 1.4rem 1.6rem 1.1rem; font-size: 1.2rem; font-weight: 700;
+      text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);
+      animation: aviso-late 1.8s ease-in-out infinite; }
+    #aviso-cargando .aviso-rueda { position: relative; width: 3rem; height: 3rem; margin: 0 auto .8rem; border-radius: 50%;
+      border: 4px solid #e6d9ec; border-top-color: #8B5A9E; border-right-color: #c9a7d6; animation: aviso-girar .9s linear infinite; }
+    #aviso-cargando .aviso-rueda span { position: absolute; inset: .55rem; border-radius: 50%; background: #d8e64a;
+      animation: aviso-latido 1s ease-in-out infinite; }
+    #aviso-cargando .aviso-texto.entra { animation: aviso-texto .35s ease-out; }
+    #aviso-cargando .aviso-puntos { margin-top: .6rem; }
+    #aviso-cargando .aviso-puntos i { display: inline-block; width: .5rem; height: .5rem; margin: 0 .18rem; border-radius: 50%;
+      background: #8B5A9E; animation: aviso-punto 1.2s ease-in-out infinite; }
+    #aviso-cargando .aviso-puntos i:nth-child(2) { animation-delay: .2s; }
+    #aviso-cargando .aviso-puntos i:nth-child(3) { animation-delay: .4s; }
+    @keyframes aviso-girar { to { transform: rotate(360deg); } }
+    @keyframes aviso-latido { 0%, 100% { transform: scale(.6); opacity: .7; } 50% { transform: scale(1); opacity: 1; } }
+    @keyframes aviso-punto { 0%, 100% { transform: translateY(0); opacity: .35; } 50% { transform: translateY(-.35rem); opacity: 1; } }
+    @keyframes aviso-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+    @keyframes aviso-texto { from { opacity: 0; transform: translateY(.4rem); } to { opacity: 1; transform: none; } }
+    @keyframes aviso-aparece { from { opacity: 0; } to { opacity: 1; } }`;
+  doc.head.appendChild(estilo);
+}
+</script>
+"""
+components.html(SCRIPT_CARGANDO, height=0)
 
 # Ícono para "Agregar a la pantalla de inicio" del celular (Streamlit no trae opción para esto).
 # En Streamlit Cloud la app corre dentro de otra página (la de afuera trae el ícono rojo de
@@ -110,13 +281,13 @@ if ICONO_CELULAR.exists():
             for (const name of ["apple-mobile-web-app-title", "application-name"]) {{
                 let meta = doc.querySelector(`meta[name="${{name}}"]`);
                 if (!meta) {{ meta = doc.createElement("meta"); meta.name = name; doc.head.appendChild(meta); }}
-                meta.content = "App Trazabilidad";
+                meta.content = "App Compa IA F La Esquina";
             }}
             // Manifest propio (Android usa este para el ícono del acceso directo).
             if (!doc.querySelector('link[rel="manifest"][data-celular]')) {{
                 const inicio = w.location.origin + w.location.pathname;
                 const manifest = {{
-                    name: "App Trazabilidad", short_name: "App Trazabilidad",
+                    name: "App Compa IA F La Esquina", short_name: "App Compa IA",
                     start_url: inicio, scope: w.location.origin + "/", display: "standalone",
                     background_color: "#F8FBEA", theme_color: "#8B5A9E",
                     icons: [192, 512].map(n => ({{ src: icono(n), sizes: n + "x" + n, type: "image/png", purpose: "any" }})),
@@ -169,11 +340,11 @@ if ICONO.exists():
     st.markdown(
         f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
         <img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.4em;width:1.4em">
-        App Trazabilidad</h1>""",
+        <span style="line-height:1.1">App Compa IA<br>F La Esquina</span></h1>""",
         unsafe_allow_html=True,
     )
 else:
-    st.title("💊 App Trazabilidad")
+    st.title("💊 App Compa IA  \nF La Esquina")
 st.caption(f"Farmacia La Esquina · Sucursal {SUCURSAL}")
 
 
@@ -353,18 +524,100 @@ st.markdown("<style>.st-key-ir_a_precios button { min-height: 3.4rem; border-rad
 st.button("🏷️ Gestión de Precios", key="ir_a_precios", type="primary", use_container_width=True,
           on_click=lambda: st.session_state.update(modo_precios=True))
 
-# ------------------------------------------------------------ ¿quién usa la app?
-# Los nombres salen en el orden de usuarios.json.
-# El avatar (emoji) solo se ve en el botón; en los registros se guarda el nombre solo.
-nombre = st.pills(
-    "¿Quién sos? Tocá tu nombre",
-    list(USUARIOS),
-    selection_mode="single",
-    key="usuario",
-    format_func=lambda n: f"{USUARIOS[n].get('avatar', '')} {n}".strip(),
+# Orden de la pantalla de inicio (pedido de Edu, 30/11/2026): 1º Gestión de Precios, 2º Asistente,
+# 3º Control de trazabilidad. El Asistente se arma más abajo en el código, pero se dibuja en este lugar.
+zona_asistente = st.container()
+# Encabezado de la parte de trazabilidad (pedido de Edu, 30/11/2026): una tarjeta con el ícono de
+# medicamentos y el de la planilla con lapicera, en el violeta de la app.
+st.markdown(
+    '<div style="display:flex; align-items:center; gap:.8rem; margin:1.2rem 0 .6rem; padding:.8rem 1rem; '
+    'border-radius:14px; background:linear-gradient(90deg, #f3ecf6, #faf7fb); border:1px solid #e2d4e8; '
+    'border-left:6px solid #8B5A9E;">'
+    '<div style="font-size:2rem; line-height:1; white-space:nowrap;">💊📝</div>'
+    '<div><div style="font-size:1.3rem; font-weight:700; color:#5d3a6b; line-height:1.2;">Control de trazabilidad</div>'
+    '<div style="font-size:.9rem; color:#6b6b6b;">Leé el DataMatrix de los medicamentos y registralos</div></div>'
+    '</div>',
+    unsafe_allow_html=True,
 )
+
+# ------------------------------------------------------------ ¿quién usa la app?
+# Los nombres salen en el orden de usuarios.json, agrupados por sector (pedido de Edu, 30/11/2026:
+# con todo el personal eran muchos botones). En los registros se guarda el nombre solo.
+# Cada uno tiene su dibujo (imagenes/avatares, se rehacen con imagenes/avatares/generar.py), que se pone
+# con CSS delante del nombre; si el dibujo no está, queda el emoji.
+def _dibujos_de_usuarios() -> dict[str, str]:
+    dibujos = {}
+    for n, u in USUARIOS.items():
+        ruta = IMAGENES / u.get("dibujo", "") if u.get("dibujo") else None
+        if ruta and ruta.is_file():
+            dibujos[n] = base64.b64encode(ruta.read_bytes()).decode()
+    return dibujos
+
+
+DIBUJOS = _dibujos_de_usuarios()
+ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "🛍️", "Caja": "💵", "Perfumería": "🌸",
+                 "Repo/Carga": "📦", "Mantenimiento": "🧹"}
+SECTORES: dict[str, list[str]] = {}
+for _n, _u in USUARIOS.items():
+    SECTORES.setdefault(_u.get("sector") or _u.get("rol", ""), []).append(_n)
+
+reglas = ".st-key-quien_sos [data-testid='stWidgetLabel'] p { font-size: .8rem; color: #8B5A9E; font-weight: 600; }"
+for _i, (_sector, _nombres) in enumerate(SECTORES.items()):
+    for _j, _n in enumerate(_nombres):
+        if _n not in DIBUJOS:  # con emoji (Silvia, Omar): del mismo tamaño que los dibujos
+            reglas += (f'.st-key-usuario_{_i} button:nth-of-type({_j + 1}) [data-testid="stIconEmoji"] '
+                       f'{{ font-size: 1.5em; line-height: 1; margin-right: .3em; }}')
+        if _n in DIBUJOS:
+            reglas += (f'.st-key-usuario_{_i} button:nth-of-type({_j + 1}) p::before {{ content: ""; display: inline-block; '
+                       f'width: 2em; height: 2em; margin-right: .35em; vertical-align: middle; '
+                       f'background: url("data:image/svg+xml;base64,{DIBUJOS[_n]}") center / contain no-repeat; }}')
+st.markdown(f"<style>{reglas}</style>", unsafe_allow_html=True)
+
+
+def _elegir_usuario(i: int) -> None:
+    """Un solo nombre elegido entre todos los sectores: al tocar uno, se apagan los otros."""
+    st.session_state["usuario"] = st.session_state.get(f"usuario_{i}")
+    for k in range(len(SECTORES)):
+        if k != i:
+            st.session_state[f"usuario_{k}"] = None
+
+
+def _en_el_boton(n: str) -> str:
+    """Nombre e inicial del apellido ("Omar G.", pedido de Edu, 30/11/2026). En los registros se sigue
+    guardando el nombre corto de siempre ("Omar"), así no cambian los registros viejos."""
+    texto = USUARIOS[n].get("boton") or n
+    return texto if n in DIBUJOS else f"{USUARIOS[n].get('avatar', '')} {texto}".strip()
+
+
+with st.container(key="quien_sos"):
+    st.markdown("**¿Quién sos? Tocá tu nombre**")
+    for _i, (_sector, _nombres) in enumerate(SECTORES.items()):
+        if st.session_state.get("usuario") in _nombres:
+            st.session_state.setdefault(f"usuario_{_i}", st.session_state["usuario"])
+        st.pills(f"{ICONOS_SECTOR.get(_sector, '')} {_sector}".strip(), _nombres, selection_mode="single",
+                 key=f"usuario_{_i}", on_change=_elegir_usuario, args=(_i,),
+                 format_func=_en_el_boton)
+nombre = st.session_state.get("usuario")
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
+
+# Clave de las farmacéuticas (pedido de Edu, 30/11/2026). Se activa poniendo en Secrets
+#   clave_farmaceuticas = "la-clave"
+# Al tocar Claudia o Fernanda se pide una sola vez por sesión del navegador; sin esa línea entran como siempre.
+CLAVE_FARMACEUTICAS = str(SECRETOS.get("clave_farmaceuticas", "") or "").strip()
+if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"):
+    with st.form("form_clave_farmaceutica", border=True):
+        st.markdown(f"🔒 **{nombre}, ingresá tu clave de farmacéutica**")
+        escrita_farma = st.text_input("Clave", type="password", key="clave_farmaceutica_ingresada")
+        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
+            import hmac as _hmac
+
+            if _hmac.compare_digest(escrita_farma.strip().encode(), CLAVE_FARMACEUTICAS.encode()):
+                st.session_state["farmaceutica_ok"] = True
+                st.rerun()
+            st.error("Clave incorrecta.")
+    st.caption("¿No sos farmacéutica? Tocá tu nombre arriba.")
+    st.stop()
 
 # Registros y Revisados solo aparecen si se elige una farmacéutica (Claudia o Fernanda).
 puede_ver_registros = es_farmaceutica
@@ -583,60 +836,6 @@ function ajustar() {
 }
 ajustar();
 new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true});
-
-// Aviso "Cargando, espere unos segundos" (pedido de Edu, 30/11/2026): al elegir o sacar una foto
-// para leer, la pantalla se difumina con la leyenda encima hasta que la app termina de leerla.
-// El código se agrega a la página de la app (no a este cuadro invisible) para que siga
-// funcionando aunque Streamlit vuelva a dibujar la pantalla.
-if (!doc.getElementById('script-cargando')) {
-  const s = doc.createElement('script');
-  s.id = 'script-cargando';
-  s.textContent = `(() => {
-    const FOTOS = '.st-key-camara input[type=file], .st-key-galeria input[type=file], [class*="st-key-recamara_"] input[type=file]';
-    let reloj = null;
-    function app() { return document.querySelector('[data-testid="stApp"]'); }
-    function trabajando() { const a = app(); return a && a.getAttribute('data-test-script-state') === 'running'; }
-    function sacar() {
-      clearInterval(reloj); reloj = null;
-      const c = document.getElementById('aviso-cargando');
-      if (c) c.remove();
-    }
-    function mostrar() {
-      if (!document.getElementById('aviso-cargando')) {
-        const c = document.createElement('div');
-        c.id = 'aviso-cargando';
-        c.innerHTML = '<div class="aviso-caja"><div class="aviso-rueda"></div><div>Cargando, espere unos segundos</div></div>';
-        document.body.appendChild(c);
-      }
-      // Se saca cuando la app terminó de leer: dejó de trabajar y siguió quieta un momento
-      // (entre leer y guardar la app se vuelve a dibujar una o dos veces). Tope: 2 minutos.
-      const inicio = Date.now();
-      let empezo = false, quieta = 0;
-      clearInterval(reloj);
-      reloj = setInterval(() => {
-        if (trabajando()) { empezo = true; quieta = 0; }
-        else if (empezo || Date.now() - inicio > 20000) { quieta += 200; }
-        if ((empezo && quieta >= 1200) || quieta >= 5000 || Date.now() - inicio > 120000) sacar();
-      }, 200);
-    }
-    document.addEventListener('change', e => {
-      const t = e.target;
-      if (t && t.matches && t.matches(FOTOS) && t.files && t.files.length) mostrar();
-    }, true);
-  })();`;
-  doc.head.appendChild(s);
-  const estilo = doc.createElement('style');
-  estilo.textContent = `
-    #aviso-cargando { position: fixed; inset: 0; z-index: 1000000; display: flex; align-items: center; justify-content: center;
-      background: rgba(255, 255, 255, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-    #aviso-cargando .aviso-caja { background: white; color: #4a2a57; border: 2px solid #8B5A9E; border-radius: 1rem;
-      padding: 1.2rem 1.5rem; font-size: 1.2rem; font-weight: 600; text-align: center; max-width: 80vw;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
-    #aviso-cargando .aviso-rueda { width: 2.4rem; height: 2.4rem; margin: 0 auto .7rem; border-radius: 50%;
-      border: 4px solid #e6d9ec; border-top-color: #8B5A9E; animation: aviso-girar .9s linear infinite; }
-    @keyframes aviso-girar { to { transform: rotate(360deg); } }`;
-  doc.head.appendChild(estilo);
-}
 </script>
 """
 
@@ -1313,8 +1512,22 @@ ESTILO_BUSCADOR = """
   border-radius: .5rem; background: #fff; font-size: 1.05rem; cursor: pointer; padding: 0; line-height: 1; align-self: center; }
 .st-key-buscador input::-webkit-calendar-picker-indicator { display: none !important; }
 .boton-borrar { border: none; background: transparent; color: #8a8a8a; font-size: 1rem; padding: 0 .6rem; cursor: pointer; line-height: 1; }
-.boton-voz.escuchando { animation: latido 1s infinite; background: #fde8e8; }
-@keyframes latido { 50% { transform: scale(1.15); } }
+/* 🎤 escuchando (mismo estilo que el dictado de Pedidos para Germán, pedido de Edu 30/11/2026):
+   el 🎤 se pone rojo y late, abajo aparecen las ondas con "Escuchando… hablá ahora" y el botón 🔎 Buscar. */
+.boton-voz.grabando { background: #c62f3f; border-color: #c62f3f; animation: voz-latido 1.1s ease-in-out infinite; }
+.voz-asistente { display: none; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin: .1rem 0 .2rem; }
+.voz-asistente.activo { display: flex; }
+.voz-asistente .escuchando { display: inline-flex; align-items: center; gap: .45rem; color: #c62f3f; font-weight: 600; }
+.voz-asistente .ondas { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+.voz-asistente .ondas i { width: 4px; background: #c62f3f; border-radius: 2px; animation: voz-onda .9s ease-in-out infinite; }
+.voz-asistente .ondas i:nth-child(2) { animation-delay: .15s; } .voz-asistente .ondas i:nth-child(3) { animation-delay: .3s; }
+.voz-asistente .ondas i:nth-child(4) { animation-delay: .45s; }
+.voz-asistente button { padding: .45rem 1.1rem; border-radius: 999px; border: 1px solid #8B5A9E; background: #8B5A9E;
+  color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+.st-key-buscador [data-testid="stForm"] [data-testid="stHorizontalBlock"]:has(input.dictando) { border-color: #c62f3f;
+  box-shadow: 0 0 0 2px rgba(198,47,63,.25); }
+@keyframes voz-onda { 0%,100% { height: 4px; } 50% { height: 18px; } }
+@keyframes voz-latido { 0%,100% { box-shadow: 0 0 0 0 rgba(198,47,63,.55); } 50% { box-shadow: 0 0 0 8px rgba(198,47,63,0); } }
 </style>
 """
 
@@ -1325,6 +1538,17 @@ SCRIPT_VOZ = """
 const doc = window.parent.document;
 const win = window.parent;
 const Reconocer = win.SpeechRecognition || win.webkitSpeechRecognition;
+function escribir(caja, texto) {
+  const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
+  setter.call(caja, texto);
+  caja.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function buscar() {
+  setTimeout(() => { const enviar = doc.querySelector('.st-key-buscador [data-testid="stFormSubmitButton"] button'); if (enviar) enviar.click(); }, 150);
+}
+// Mientras escucha (pedido de Edu, 30/11/2026): el 🎤 rojo late, abajo las ondas con "Escuchando… hablá ahora"
+// y el botón 🔎 Buscar; lo que se va diciendo se escribe en vivo en la caja. Al dejar de hablar busca solo, como antes.
+let escucha = null, dicho = '';
 function poner() {
   const caja = doc.querySelector('.st-key-buscador input');
   const colBuscar = doc.querySelector('.st-key-fila_buscar [data-testid="stColumn"]:has(.st-key-buscador)');
@@ -1332,18 +1556,32 @@ function poner() {
   const b = doc.createElement('button');
   b.type = 'button'; b.className = 'boton-voz'; b.textContent = '🎤'; b.title = 'Dictar por voz';
   b.onclick = () => {
-    const r = new Reconocer(); r.lang = 'es-AR'; r.interimResults = false; r.maxAlternatives = 1;
-    b.classList.add('escuchando');
+    if (escucha) { escucha.stop(); return; }  // tocar de nuevo el 🎤 deja de escuchar y busca lo dicho
+    const fila = doc.querySelector('.st-key-fila_buscar');
+    let panel = doc.querySelector('.voz-asistente');
+    if (!panel) {
+      panel = doc.createElement('div'); panel.className = 'voz-asistente';
+      panel.innerHTML = '<span class="escuchando"><span class="ondas"><i></i><i></i><i></i><i></i></span> Escuchando… hablá ahora</span>'
+        + '<button type="button">🔎 Buscar</button>';
+    }
+    if (fila && !fila.contains(panel)) fila.appendChild(panel);
+    panel.querySelector('button').onclick = () => { if (escucha) escucha.stop(); else buscar(); };
+    const r = new Reconocer(); r.lang = 'es-AR'; r.interimResults = true; r.maxAlternatives = 1;
+    dicho = '';
     r.onresult = (e) => {
-      const texto = e.results[0][0].transcript;
-      const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
-      setter.call(caja, texto);
-      caja.dispatchEvent(new Event('input', { bubbles: true }));
-      setTimeout(() => { const enviar = doc.querySelector('.st-key-buscador [data-testid="stFormSubmitButton"] button'); if (enviar) enviar.click(); }, 150);
+      let t = '';
+      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+      dicho = t.replace(/\\s+/g, ' ').trim();
+      const c = doc.querySelector('.st-key-buscador input');
+      if (c) escribir(c, dicho);
     };
-    r.onend = () => b.classList.remove('escuchando');
-    r.onerror = () => b.classList.remove('escuchando');
-    r.start();
+    r.onend = () => {
+      escucha = null; b.classList.remove('grabando'); panel.classList.remove('activo');
+      const c = doc.querySelector('.st-key-buscador input'); if (c) c.classList.remove('dictando');
+      if (dicho) buscar();
+    };
+    try { r.start(); } catch (err) { return; }
+    escucha = r; b.classList.add('grabando'); panel.classList.add('activo'); caja.classList.add('dictando');
   };
   colBuscar.after(b);  // queda entre la 🔎 y la 📷
 }
@@ -1756,7 +1994,8 @@ def linea_accion(c, web: dict | None = None) -> str:
 
 if consultas.ARCHIVO.exists():
     # Siempre a la vista (sin desplegable), así no se cierra ni se abre solo al buscar o escanear.
-    with st.container(border=True, key="consultas"):
+    # Va arriba, debajo de Gestión de Precios (zona_asistente).
+    with zona_asistente, st.container(border=True, key="consultas"):
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         lista_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
                                     precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0)
@@ -2136,10 +2375,14 @@ if consultas.ARCHIVO.exists():
 
 # Pedidos y novedades para Germán: arriba del botón de Soporte TI (pedido de Edu, 30/11/2026).
 # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
-st.markdown("<style>.st-key-ir_a_german { align-items:center; } "
-            ".st-key-ir_a_german button { border-radius:999px; border-color:#8B5A9E; }</style>", unsafe_allow_html=True)
+# Destacado (pedido de Edu, 30/11/2026): grande, violeta de la app y con "Germán ROC".
+st.markdown("<style>.st-key-ir_a_german button { min-height: 3.4rem; border-radius: 14px; border: none; "
+            "background: linear-gradient(90deg, #8B5A9E, #6D3F84); color: #fff; box-shadow: 0 3px 10px rgba(109,63,132,.35); } "
+            ".st-key-ir_a_german button:hover { filter: brightness(1.08); color: #fff; } "
+            ".st-key-ir_a_german button p { font-size: 1.08rem !important; font-weight: 700; color: #fff; }</style>",
+            unsafe_allow_html=True)
 with st.container(key="ir_a_german"):
-    st.button("📬 Pedidos y novedades para Germán", key="btn_ir_a_german",
+    st.button("📬 Pedidos y novedades para Germán ROC", key="btn_ir_a_german", use_container_width=True,
               on_click=lambda: st.session_state.update(modo_german=True, pedido_de_app=st.session_state.get("usuario")))
 
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
@@ -2161,56 +2404,78 @@ if LOGO_TI.exists():
 else:
     st.link_button("Reportar incidencia a Equipo TI", URL_TICKETS, use_container_width=True)
 
-# Acceso a la página oficial, con los colores de la web (verde lima, amarillo y violeta) y la cruz de La Esquina.
-URL_WEB = "https://farmacialaesquina.com.ar/"
-cruz = (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
-        if ICONO.exists() else "🌐")
-st.markdown(
-    f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_WEB}" target="_blank" rel="noopener" style="display:inline-flex;
-    align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid transparent; border-radius:999px;
-    text-decoration:none; color:#31333f; font-size:1.05rem; font-weight:500;
-    background: linear-gradient(#ffffff, #ffffff) padding-box, linear-gradient(90deg, #BFCD3A, #FFF212, #8B5A9E) border-box;">
-    {cruz}<span>Página oficial <span style="color:#8B5A9E; font-weight:700;">Farmacia La Esquina</span></span></a></div>""",
-    unsafe_allow_html=True,
-)
+# Contactos: página oficial, WhatsApp y correo de la sucursal y de Ventas Online, juntos en un desplegable
+# cerrado (pedido de Edu, 30/11/2026). Germán ROC y Equipo TI quedan afuera.
+with st.expander("📇 Contactos"):
+    # Acceso a la página oficial, con los colores de la web (verde lima, amarillo y violeta) y la cruz de La Esquina.
+    URL_WEB = "https://farmacialaesquina.com.ar/"
+    cruz = (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
+            if ICONO.exists() else "🌐")
+    st.markdown(
+        f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_WEB}" target="_blank" rel="noopener" style="display:inline-flex;
+        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid transparent; border-radius:999px;
+        text-decoration:none; color:#31333f; font-size:1.05rem; font-weight:500;
+        background: linear-gradient(#ffffff, #ffffff) padding-box, linear-gradient(90deg, #BFCD3A, #FFF212, #8B5A9E) border-box;">
+        {cruz}<span>Página oficial <span style="color:#8B5A9E; font-weight:700;">Farmacia La Esquina</span></span></a></div>""",
+        unsafe_allow_html=True,
+    )
 
-# WhatsApp de la sucursal Mitre, con el mensaje ya escrito.
-# Por defecto, los de la Mitre. Para probar con otros datos, en Secrets:
-#   whatsapp_destino = "3856210820"   (con o sin +54 9: la app agrega el 549 si falta)
-#   correo_destino = "alguien@ejemplo.com"
-def numero_whatsapp(texto: str) -> str:
-    """Deja el número como lo pide wa.me: 549 + característica + número. Agrega el 549 si falta."""
-    n = "".join(c for c in str(texto) if c.isdigit())
-    if n.startswith("54"):
-        n = n[2:]
-    n = n.removeprefix("9").removeprefix("0")
-    return "549" + n
+    # WhatsApp de la sucursal Mitre, con el mensaje ya escrito.
+    # Por defecto, los de la Mitre. Para probar con otros datos, en Secrets:
+    #   whatsapp_destino = "3856210820"   (con o sin +54 9: la app agrega el 549 si falta)
+    #   correo_destino = "alguien@ejemplo.com"
+    def numero_whatsapp(texto: str) -> str:
+        """Deja el número como lo pide wa.me: 549 + característica + número. Agrega el 549 si falta."""
+        n = "".join(c for c in str(texto) if c.isdigit())
+        if n.startswith("54"):
+            n = n[2:]
+        n = n.removeprefix("9").removeprefix("0")
+        return "549" + n
 
 
-WHATSAPP_DESTINO = numero_whatsapp(secretos().get("whatsapp_destino", "") or "3854750195")
-CORREO_DESTINO = str(secretos().get("correo_destino", "") or "esquinamitre@fesquina.com.ar").strip()
-URL_WHATSAPP = f"https://wa.me/{WHATSAPP_DESTINO}?text=" + quote("Te comparto un archivo para imprimir")
-LOGO_WHATSAPP = (
-    '<svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path fill="#25D366" d="M16 3C9 3 3.3 8.7 3.3 15.7c0 2.2.6 4.4 1.7 6.3L3.2 28.8l7-1.8c1.8 1 3.8 1.5 5.8 1.5 7 0 12.7-5.7 12.7-12.7S23 3 16 3z"/>'
-    '<path fill="#fff" d="M22.6 19.1c-.4-.2-2.1-1-2.4-1.1-.3-.1-.6-.2-.8.2-.2.4-.9 1.1-1.1 1.3-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.9-1.1-1-1.9-2.2-2.1-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.3-.4.4-.6.1-.3.1-.5 0-.7l-1.1-2.6c-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-1 .5-.3.4-1.3 1.3-1.3 3.1s1.3 3.6 1.5 3.9c.2.2 2.6 4 6.3 5.6 2.2.9 3 1 4.1.8.7-.1 2.1-.9 2.4-1.7.3-.8.3-1.6.2-1.7-.1-.2-.3-.3-.7-.5z"/></svg>'
-)
-st.markdown(
-    f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_WHATSAPP}" target="_blank" rel="noopener" style="display:inline-flex;
-    align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #25D366; border-radius:999px;
-    text-decoration:none; color:#075E54; font-size:1.05rem; font-weight:500; background:#ffffff;">
-    {LOGO_WHATSAPP}<span>WhatsApp <span style="color:#128C7E; font-weight:700;">Sucursal Mitre</span></span></a></div>""",
-    unsafe_allow_html=True,
-)
+    WHATSAPP_DESTINO = numero_whatsapp(secretos().get("whatsapp_destino", "") or "3854750195")
+    CORREO_DESTINO = str(secretos().get("correo_destino", "") or "esquinamitre@fesquina.com.ar").strip()
+    URL_WHATSAPP = f"https://wa.me/{WHATSAPP_DESTINO}?text=" + quote("Te comparto un archivo para imprimir")
+    LOGO_WHATSAPP = (
+        '<svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path fill="#25D366" d="M16 3C9 3 3.3 8.7 3.3 15.7c0 2.2.6 4.4 1.7 6.3L3.2 28.8l7-1.8c1.8 1 3.8 1.5 5.8 1.5 7 0 12.7-5.7 12.7-12.7S23 3 16 3z"/>'
+        '<path fill="#fff" d="M22.6 19.1c-.4-.2-2.1-1-2.4-1.1-.3-.1-.6-.2-.8.2-.2.4-.9 1.1-1.1 1.3-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.9-1.1-1-1.9-2.2-2.1-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.3-.4.4-.6.1-.3.1-.5 0-.7l-1.1-2.6c-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-1 .5-.3.4-1.3 1.3-1.3 3.1s1.3 3.6 1.5 3.9c.2.2 2.6 4 6.3 5.6 2.2.9 3 1 4.1.8.7-.1 2.1-.9 2.4-1.7.3-.8.3-1.6.2-1.7-.1-.2-.3-.3-.7-.5z"/></svg>'
+    )
+    st.markdown(
+        f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_WHATSAPP}" target="_blank" rel="noopener" style="display:inline-flex;
+        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #25D366; border-radius:999px;
+        text-decoration:none; color:#075E54; font-size:1.05rem; font-weight:500; background:#ffffff;">
+        {LOGO_WHATSAPP}<span>WhatsApp <span style="color:#128C7E; font-weight:700;">Sucursal Mitre</span></span></a></div>""",
+        unsafe_allow_html=True,
+    )
 
-# Correo de la sucursal, con asunto y mensaje ya escritos.
-URL_CORREO = f"mailto:{CORREO_DESTINO}?subject=" + quote("Archivos para imprimir") + "&body=" + quote("Te adjunto archivos para imprimir")
-st.markdown(
-    f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_CORREO}" style="display:inline-flex;
-    align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
-    text-decoration:none; color:#31333f; font-size:1.05rem; font-weight:500; background:#ffffff;">
-    <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">{CORREO_DESTINO}</span></span></a></div>""",
-    unsafe_allow_html=True,
-)
+    # Correo de la sucursal, con asunto y mensaje ya escritos.
+    URL_CORREO = f"mailto:{CORREO_DESTINO}?subject=" + quote("Archivos para imprimir") + "&body=" + quote("Te adjunto archivos para imprimir")
+    st.markdown(
+        f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_CORREO}" style="display:inline-flex;
+        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
+        text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
+        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">{CORREO_DESTINO}</span></span></a></div>""",
+        unsafe_allow_html=True,
+    )
+
+    # WhatsApp y correo de La Esquina Ventas Online (pedido de Edu, 30/11/2026).
+    URL_WHATSAPP_ONLINE = "https://wa.me/5493856167711"
+    CORREO_ONLINE = "canalesdigitales@fesquina.com.ar"
+    st.markdown(
+        f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_WHATSAPP_ONLINE}" target="_blank" rel="noopener" style="display:inline-flex;
+        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #25D366; border-radius:999px;
+        text-decoration:none; color:#075E54; font-size:1.05rem; font-weight:500; background:#ffffff;">
+        {LOGO_WHATSAPP}<span>WhatsApp <span style="color:#128C7E; font-weight:700;">Ventas Online</span></span></a></div>""",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        f"""<div style="text-align:center; margin-top:.6rem;"><a href="mailto:{CORREO_ONLINE}" style="display:inline-flex;
+        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
+        text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
+        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">{CORREO_ONLINE}</span></span></a></div>""",
+        unsafe_allow_html=True,
+    )
+
 
 # ------------------------------------------------------------ pie de página (marca de agua)
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.

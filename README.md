@@ -1,4 +1,4 @@
-# Lector de medicamentos con trazabilidad
+# App Compa IA F La Esquina (antes "App Trazabilidad")
 
 App para Farmacia La Esquina (Sucursal Mitre) que lee los códigos de trazabilidad de los medicamentos desde una foto y los guarda en un registro, con la fecha de la foto y quién la envió. Así las farmacéuticas no tienen que copiar a mano GTIN, serie, lote y vencimiento.
 
@@ -100,11 +100,13 @@ En el **Asistente** (al buscar una oferta) y en el **Catálogo**, los productos 
 
 **Contraseña (una sola por persona)**: en Streamlit Cloud → **Manage app** → **⋮** → **Settings** → **Secrets**, agregar una línea `clave_precios = "la-clave"` y **Save**. Si también está `clave_app` (la contraseña general de la app), en esa pantalla sirve cualquiera de las dos: con `clave_precios` se entra **solo** a Precios, y con `clave_app` se entra a todo sin que Precios la vuelva a pedir. **Nunca escribir la clave en el código ni en este README.**
 
-**✏️ Crear o editar artículo (borradores)**: cualquiera del equipo escribe su nombre, escanea o escribe el código y propone un artículo nuevo o una corrección (nombre, presentación, oferta, %, precio regular, fechas y por qué). **No cambia nada todavía**: queda en la pestaña **"Precios borradores"** de la planilla con estado `borrador`, quién lo propuso y la fecha. Recién cuando Edu lo aprueba pasa a la **lista final**, que manda sobre el Word y el Excel (siempre con el **código exacto**).
+**Clave de las farmacéuticas**: en **Settings** → **Secrets**, agregar una línea `clave_farmaceuticas = "la-clave"` y **Save**. Al tocar Claudia o Fernanda la app la pide una vez por sesión; sin esa línea entran sin clave.
 
-**📝 Notas y observaciones para Edu**: para pedir correcciones, cambios u opciones nuevas. Se guardan en la pestaña **"Notas"** (la misma de 📝 Nota u observación) con el nombre (ej. "Yessi (Precios)") y la fecha.
+**✏️ Crear o editar artículo (borradores)**: cualquiera del equipo escribe su nombre, escanea o escribe el código y propone un artículo nuevo o una corrección (nombre, presentación, oferta, %, precio regular, fechas y por qué). **No cambia nada todavía**: queda en la pestaña **"Precios borradores"** de la planilla con estado `borrador`, quién lo propuso y la fecha. Recién cuando Omar (Edu) lo aprueba pasa a la **lista final**, que manda sobre el Word y el Excel (siempre con el **código exacto**).
 
-**✅ Validar borradores y ver notas (solo Edu)**: se entra con **la misma clave de la app** (`clave_app`, elección de Edu del 30/11). Si algún día se quiere una clave aparte, se agrega `clave_validar = "otra-clave"` en Secrets y manda esa. Ahí se ve cada borrador con lo que hay **ahora** y lo que se **propone**, avisos 🔎 si algo no cierra, se puede corregir el precio y tocar **✅ Aprobar** o **❌ Rechazar**. También muestra la lista final (y deja volver uno a borrador) y las notas del equipo, con **✅ Resuelta** para borrarlas.
+**📝 Notas y observaciones para Omar**: para pedir correcciones, cambios u opciones nuevas. Se guardan en la pestaña **"Notas"** (la misma de 📝 Nota u observación) con el nombre (ej. "Yessi (Precios)") y la fecha.
+
+**✅ Validar borradores y ver notas (solo Omar)**: se entra con **la misma clave de la app** (`clave_app`, elección de Edu del 30/11). Si algún día se quiere una clave aparte, se agrega `clave_validar = "otra-clave"` en Secrets y manda esa. Ahí se ve cada borrador con lo que hay **ahora** y lo que se **propone**, avisos 🔎 si algo no cierra, se puede corregir el precio y tocar **✅ Aprobar** o **❌ Rechazar**. También muestra la lista final (y deja volver uno a borrador) y las notas del equipo, con **✅ Resuelta** para borrarlas.
 
 ### 📝 Nota u observación
 Al elegir tu nombre aparece, chiquito debajo de los botones de foto, **📝 Nota u observación** para dejar algo que haya que cambiar o agregar a la app. Cada uno ve las notas que escribió hasta que cierra la app. **Omar** (`"ve_notas": true` en `usuarios.json`) ve todas, con quién y cuándo, y las borra con **✅ Listo, borrar** a medida que aplica los cambios. Se guardan en la pestaña **Notas** de la planilla (en la PC, `registros/notas.csv`). Opcional: si se agrega `clave_notas = "..."` en Secrets, la app pide esa clave para ver las notas.

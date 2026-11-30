@@ -7,10 +7,21 @@ from streamlit.testing.v1 import AppTest
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
+
+def elegir(at, nombre):
+    """Toca un nombre en "¿Quién sos?" (los botones van agrupados por sector)."""
+    def es_de(p):
+        try:
+            return any(p.format_func(nombre).endswith(o) for o in p.options)  # el emoji va aparte
+        except KeyError:
+            return False
+
+    return next(p for p in at.pills if p.key and p.key.startswith("usuario_") and es_de(p)).set_value(nombre)
+
 def test_la_app_arranca():
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
-    assert any("App Trazabilidad" in m.value for m in at.markdown)
+    assert any("App Compa IA" in m.value for m in at.markdown)
 
 
 def test_pide_la_clave_si_esta_configurada():
@@ -36,7 +47,7 @@ def test_registros_sin_columna_estado(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
     registro.guardar([dict(gtin="07795312020770", serie="A1", lote="L", usuario="Omar", estado="Leído del DataMatrix")])
     at = AppTest.from_file(APP, default_timeout=60).run()
-    at.pills[0].set_value("Claudia").run()
+    elegir(at, "Claudia").run()
     assert not at.exception
     columnas = list(at.tabs[1].dataframe[0].value.columns)
     assert "GTIN" in columnas and "Estado" not in columnas
@@ -64,7 +75,7 @@ def test_guardar_varias_fotos_menos_las_malas(tmp_path, monkeypatch):
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["items"] = [_item(1, ESTADO_OK), _item(2, ESTADO_OK), _item(3, ESTADO_OTRA_FOTO, gtin="123")]
     at.run()
-    at.pills[0].set_value("Omar").run()
+    elegir(at, "Omar").run()
     boton = next(b for b in at.button if b.key == "guardar_todas")
     assert boton.label == "💾 Guardar 2 foto(s)"
     aviso = next(w.value for w in at.warning if "excepto" in w.value)
@@ -83,8 +94,12 @@ def test_avatares_en_los_botones_y_nombre_solo_en_el_registro(tmp_path, monkeypa
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["items"] = [_item(1, ESTADO_OK)]
     at.run()
-    assert at.pills[0].format_func("Claudia") == "👱🏻‍♀️ Claudia"
-    at.pills[0].set_value("Omar").run()
+    # Cada uno tiene su dibujo (por CSS): en el botón se ve el nombre solo, agrupado por sector.
+    assert at.pills(key="usuario_0").format_func("Claudia") == "Claudia S."
+    assert [p.label for p in at.pills if p.key and p.key.startswith("usuario_")][:3] == [
+        "⚕️ Farmacéuticas", "🛍️ Ventas", "💵 Caja"]
+    assert any("avatar" not in m.value and "data:image/svg+xml;base64," in m.value for m in at.markdown)
+    elegir(at, "Omar").run()
     next(b for b in at.button if b.key == "guardar_id1").click().run()
     assert list(registro.leer()["usuario"]) == ["Omar"]
 
@@ -96,7 +111,7 @@ def test_revisados_sin_columna_estado(tmp_path, monkeypatch):
     registro.guardar([dict(gtin="07795312020770", serie="A1", usuario="Omar", estado="Leído del DataMatrix")])
     registro.marcar_revisados([("07795312020770", "A1")], "Claudia")
     at = AppTest.from_file(APP, default_timeout=60).run()
-    at.pills[0].set_value("Claudia").run()
+    elegir(at, "Claudia").run()
     columnas = list(at.tabs[2].dataframe[0].value.columns)
     assert "Revisado por" in columnas and "Estado" not in columnas
 
@@ -107,7 +122,7 @@ def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
     registro.guardar([dict(gtin="07795312020770", serie=s, usuario="Omar") for s in ("A1", "A2", "A3")])
     at = AppTest.from_file(APP, default_timeout=60).run()
-    at.pills[0].set_value("Fernanda").run()
+    elegir(at, "Fernanda").run()
     at.checkbox(key="todos_pend").check().run()
     boton = at.button(key="pasar_revisados")
     assert boton.label == "✅ Pasar 3 a Revisados"
@@ -123,7 +138,7 @@ def test_archivar_y_eliminar_desde_revisados(tmp_path, monkeypatch):
     registro.guardar([dict(gtin="07795312020770", serie=s, usuario="Omar") for s in ("A1", "A2")])
     registro.marcar_revisados([("07795312020770", "A1")], "Claudia")
     at = AppTest.from_file(APP, default_timeout=60).run()
-    at.pills[0].set_value("Claudia").run()
+    elegir(at, "Claudia").run()
     at.button(key="btn_archivar").click().run()
     assert not at.exception
     assert any("Archivados: 1 en" in s.value for s in at.success)
@@ -151,7 +166,7 @@ def test_eliminar_mes_terminado_desde_la_pantalla(tmp_path, monkeypatch):
     registro.marcar_revisados([("07795312020770", "V")], "Claudia")
     registro.archivar_revisados()
     at = AppTest.from_file(APP, default_timeout=60).run()
-    at.pills[0].set_value("Claudia").run()
+    elegir(at, "Claudia").run()
     assert any("octubre 2020" in i.value for i in at.info)
     at.button(key="eliminar_mes_2020-10_0").click().run()
     at.button(key="eliminar_mes_2020-10_1_si").click().run()
@@ -163,7 +178,7 @@ def test_botones_de_foto_visibles_sin_nombre_y_pie_de_pagina():
     # Sin nombre elegido: los botones de foto ya se ven, y el pie de página también.
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
-    assert not at.pills[0].value  # nadie elegido todavía
+    assert not any(p.value for p in at.pills if p.key and p.key.startswith("usuario_"))  # nadie elegido todavía
     claves = [u.key for u in at.get("file_uploader")]
     assert any(k and k.startswith("camara") for k in claves)
     assert any(k and k.startswith("galeria") for k in claves)
@@ -183,7 +198,7 @@ def test_notas_solo_omar_las_ve_y_borra(tmp_path, monkeypatch):
 
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
     at = AppTest.from_file(APP, default_timeout=60).run()
-    at.pills[0].set_value("Yessi").run()
+    elegir(at, "Yessi").run()
     at.text_area(key="texto_nota").input("Que el botón sea violeta").run()
     at.button(key="btn_nota").click().run()
     assert not at.exception
@@ -191,7 +206,7 @@ def test_notas_solo_omar_las_ve_y_borra(tmp_path, monkeypatch):
     assert not any(b.key and b.key.startswith("borrar_nota_") for b in at.button)  # pero no puede borrar
 
     at2 = AppTest.from_file(APP, default_timeout=60).run()
-    at2.pills[0].set_value("Omar").run()
+    elegir(at2, "Omar").run()
     botones = [b for b in at2.button if b.key and b.key.startswith("borrar_nota_")]
     assert len(botones) == 1
     botones[0].click().run()
@@ -467,11 +482,11 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_german"] = "clave-de-prueba"
     at.run()
-    at.pills[0].set_value("Yessi").run()
+    elegir(at, "Yessi").run()
     _boton(at, "Pedidos y novedades para Germán").click().run()
     assert not at.exception
     # "Yessi" de la app ya deja elegida a Yesica Guzmán, con su puesto
-    assert at.selectbox(key="pedido_de").value == "Yesica Guzmán (Yesi, Yessi) · Ventas"
+    assert at.selectbox(key="pedido_de").value == "Yesica Guzmán · Ventas"
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
     _boton(at, "Mandar a Germán").click().run()
@@ -538,7 +553,7 @@ def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
     at.session_state["pedido_producto"] = "IBUPIRAC 600 x 10 (código 7790000000003)"  # como si se hubiera escaneado
     at.session_state["pedido_foto"] = registro.foto_chica(_png())
     at.run()
-    at.selectbox(key="pedido_de").set_value("Gastón Colucci (Gasti, Gasto, Gas) · Repo/Carga")
+    at.selectbox(key="pedido_de").set_value("Gastón Colucci · Repo/Carga")
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     assert any("IBUPIRAC" in i.value for i in at.info)
     _boton(at, "Mandar a Germán").click().run()  # sin mensaje: alcanza con el producto
@@ -555,3 +570,13 @@ def _png():
     f = io.BytesIO()
     Image.new("RGB", (800, 600), "white").save(f, "PNG")
     return f.getvalue()
+
+
+def test_contactos_en_un_desplegable_con_ventas_online():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    contactos = [e for e in at.expander if e.label == "📇 Contactos"]
+    assert contactos and not at.exception
+    textos = [m.value for m in contactos[0].markdown]
+    assert any("Página oficial" in t for t in textos) and any("Sucursal Mitre" in t for t in textos)
+    assert any('href="https://wa.me/5493856167711"' in t and "Ventas Online" in t for t in textos)
+    assert any("mailto:canalesdigitales@fesquina.com.ar" in t for t in textos)

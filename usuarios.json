@@ -1,11 +1,21 @@
 {
   "sucursal": "Mitre",
   "usuarios": [
-    {"nombre": "Claudia", "rol": "Farmacéutica", "avatar": "👱🏻‍♀️"},
-    {"nombre": "Fernanda", "rol": "Farmacéutica", "avatar": "👩🏻‍🦰"},
-    {"nombre": "Silvia", "rol": "Mostrador", "avatar": "👩🏼"},
-    {"nombre": "Yessi", "rol": "Mostrador", "avatar": "👩🏻"},
-    {"nombre": "Maxi", "rol": "Mostrador", "avatar": "🧔🏻‍♂️"},
-    {"nombre": "Omar", "rol": "Mostrador", "avatar": "👦🏽", "ve_notas": true}
+    {"nombre": "Claudia", "boton": "Claudia S.", "rol": "Farmacéutica", "avatar": "👱🏻‍♀️", "sector": "Farmacéuticas", "dibujo": "avatares/claudia.svg"},
+    {"nombre": "Fernanda", "boton": "Fernanda C.", "rol": "Farmacéutica", "avatar": "👩🏻‍🦰", "sector": "Farmacéuticas", "dibujo": "avatares/fernanda.svg"},
+    {"nombre": "Silvia", "boton": "Silvia B.", "rol": "Mostrador", "avatar": "👩🏼", "sector": "Ventas"},
+    {"nombre": "Yessi", "boton": "Yesica G.", "rol": "Mostrador", "avatar": "👩🏻", "sector": "Ventas", "dibujo": "avatares/yessi.svg"},
+    {"nombre": "Maxi", "boton": "Maximiliano F.", "rol": "Mostrador", "avatar": "🧔🏻‍♂️", "sector": "Ventas", "dibujo": "avatares/maxi.svg"},
+    {"nombre": "Omar", "boton": "Omar G.", "rol": "Mostrador", "avatar": "👦🏽", "ve_notas": true, "sector": "Ventas"},
+    {"nombre": "Blanca", "boton": "Blanca R.", "rol": "Caja", "sector": "Caja", "dibujo": "avatares/blanca.svg"},
+    {"nombre": "Sabri", "boton": "Sabrina S.", "rol": "Caja", "sector": "Caja", "dibujo": "avatares/sabri.svg"},
+    {"nombre": "Majo", "boton": "Majo S.", "rol": "Caja", "sector": "Caja", "dibujo": "avatares/majo.svg"},
+    {"nombre": "Johana", "boton": "Johana G.", "rol": "Perfumería", "sector": "Perfumería", "dibujo": "avatares/johana.svg"},
+    {"nombre": "Flor", "boton": "Florencia S.", "rol": "Perfumería", "sector": "Perfumería", "dibujo": "avatares/flor.svg"},
+    {"nombre": "Daiana", "boton": "Daiana G.", "rol": "Perfumería", "sector": "Perfumería", "dibujo": "avatares/daiana.svg"},
+    {"nombre": "Sol", "boton": "Solana O.", "rol": "Perfumería", "sector": "Perfumería", "dibujo": "avatares/sol.svg"},
+    {"nombre": "Gastón", "boton": "Gastón C.", "rol": "Repo/Carga", "sector": "Repo/Carga", "dibujo": "avatares/gaston.svg"},
+    {"nombre": "Germán", "boton": "Germán F.", "rol": "Repo/Carga", "sector": "Repo/Carga", "dibujo": "avatares/german.svg"},
+    {"nombre": "Analía", "boton": "Analía V.", "rol": "Mantenimiento", "sector": "Mantenimiento", "dibujo": "avatares/analia.svg"}
   ]
 }

@@ -261,13 +261,13 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.session_state["modo_precios"] = True
     at.run()
     # Una perfumera propone un artículo nuevo
-    at.selectbox(key="borr_nombre").set_value("Johana Gallo (Joha) · Perfumería").run()
+    at.selectbox(key="borr_nombre").set_value("Johana Gallo · Perfumería").run()
     at.text_input(key="borr_codigo_0").input("7790000000003").run()
     assert any("Artículo nuevo" in m.value for m in at.markdown)
     at.text_input(key="b_prod_7790000000003_0").input("Crema prueba")
     at.number_input(key="b_pct_7790000000003_0").set_value(20)
     at.number_input(key="b_precio_7790000000003_0").set_value(5000.0)
-    at.button[[b.label for b in at.button].index("📨 Enviar a Edu para validar")].click().run()
+    at.button[[b.label for b in at.button].index("📨 Enviar a Omar para validar")].click().run()
     assert not at.exception, at.exception
     assert any("quedó como borrador" in s.value for s in at.success)
     assert registro.leer_borradores()["estado"].tolist() == ["borrador"]
@@ -275,7 +275,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     escanear(at, "7790000000003")
     assert at.session_state["tanda"][-1]["oferta"] is None
     # Deja una nota
-    assert at.selectbox(key="nota_nombre").value == "Johana Gallo (Joha) · Perfumería"  # ya queda elegida
+    assert at.selectbox(key="nota_nombre").value == "Johana Gallo · Perfumería"  # ya queda elegida
     at.text_area(key="nota_precios_0").input("Agregar precio por unidad").run()
     at.button(key="enviar_nota_precios").click().run()
     assert registro.leer_notas()["usuario"].tolist() == ["Johana Gallo (Perfumería) (Precios)"]
