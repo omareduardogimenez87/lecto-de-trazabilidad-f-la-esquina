@@ -90,6 +90,117 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# Aviso de carga (pedidos de Edu, 30/11/2026): la pantalla se difumina con un cartel violeta encima
+# mientras la app trabaja, y se va solo cuando termina.
+# - Al sacar o elegir una foto para leer: "Cargando, espere unos segundos".
+# - Al buscar en el Asistente (🔎, Enter, 🎤 o 📷): textos que van cambiando ("Buscando…", "Procesando…").
+# El código se agrega a la página de la app (no a este cuadro invisible) para que siga
+# funcionando aunque Streamlit vuelva a dibujar la pantalla.
+SCRIPT_CARGANDO = """
+<script>
+const doc = window.parent.document;
+if (!doc.getElementById('script-cargando-v2')) {
+  const s = doc.createElement('script');
+  s.id = 'script-cargando-v2';
+  s.textContent = `(() => {
+    const FOTOS = '.st-key-camara input[type=file], .st-key-galeria input[type=file], [class*="st-key-recamara_"] input[type=file]';
+    const FOTO_BUSCAR = '.st-key-foto_consulta input[type=file]';
+    const BOTON_BUSCAR = '.st-key-buscador [data-testid="stFormSubmitButton"] button';
+    const CAJA_BUSCAR = '.st-key-buscador input';
+    const LEER = ['Cargando, espere unos segundos'];
+    const BUSCAR = ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…'];
+    let reloj = null, rota = null, mira = null;
+    function app() { return document.querySelector('[data-testid="stApp"]'); }
+    function trabajando() { const a = app(); return !!a && a.getAttribute('data-test-script-state') === 'running'; }
+    function sacar() {
+      clearInterval(reloj); clearInterval(rota); if (mira) mira.disconnect();
+      reloj = rota = mira = null;
+      const c = document.getElementById('aviso-cargando');
+      if (c) { c.classList.add('saliendo'); setTimeout(() => c.remove(), 250); }
+    }
+    // textos: lo que dice el cartel (si son varios, van cambiando). espera: cuánto esperar a que la app
+    // empiece a trabajar (la foto primero se sube; la búsqueda arranca enseguida).
+    function mostrar(textos, espera) {
+      let c = document.getElementById('aviso-cargando');
+      if (c) c.remove();
+      c = document.createElement('div');
+      c.id = 'aviso-cargando';
+      c.innerHTML = '<div class="aviso-caja"><div class="aviso-rueda"><span></span></div><div class="aviso-texto"></div>'
+        + '<div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
+      document.body.appendChild(c);
+      const texto = c.querySelector('.aviso-texto');
+      let n = 0;
+      texto.textContent = textos[0];
+      clearInterval(rota);
+      if (textos.length > 1) rota = setInterval(() => {
+        n = Math.min(n + 1, textos.length - 1);
+        texto.classList.remove('entra'); void texto.offsetWidth; texto.classList.add('entra');
+        texto.textContent = textos[n];
+      }, 1400);
+      // Se saca cuando la app terminó: dejó de trabajar y siguió quieta un momento
+      // (a veces se vuelve a dibujar una o dos veces seguidas). Tope: 2 minutos.
+      const inicio = Date.now();
+      let empezo = trabajando(), quieta = 0;
+      if (mira) mira.disconnect();
+      const a = app();
+      if (a) { mira = new MutationObserver(() => { if (trabajando()) empezo = true; }); mira.observe(a, {attributes: true}); }
+      clearInterval(reloj);
+      reloj = setInterval(() => {
+        if (trabajando()) { empezo = true; quieta = 0; }
+        else if (empezo || Date.now() - inicio > espera) { quieta += 200; }
+        if ((empezo && quieta >= 1000) || quieta >= 3000 || Date.now() - inicio > 120000) sacar();
+      }, 200);
+    }
+    function buscar() {
+      const caja = document.querySelector(CAJA_BUSCAR);
+      if (caja && caja.value.trim()) mostrar(BUSCAR, 3000);
+    }
+    document.addEventListener('change', e => {
+      const t = e.target;
+      if (!t || !t.matches || !t.files || !t.files.length) return;
+      if (t.matches(FOTOS)) mostrar(LEER, 20000);
+      else if (t.matches(FOTO_BUSCAR)) mostrar(BUSCAR, 20000);
+    }, true);
+    document.addEventListener('click', e => {
+      if (e.target && e.target.closest && e.target.closest(BOTON_BUSCAR)) buscar();
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target && e.target.matches && e.target.matches(CAJA_BUSCAR)) buscar();
+    }, true);
+  })();`;
+  doc.head.appendChild(s);
+  const estilo = doc.createElement('style');
+  estilo.textContent = `
+    #aviso-cargando { position: fixed; inset: 0; z-index: 1000000; display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, .55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+      animation: aviso-aparece .2s ease-out; }
+    #aviso-cargando.saliendo { opacity: 0; transition: opacity .25s; }
+    #aviso-cargando .aviso-caja { background: linear-gradient(160deg, #ffffff 0%, #f6eefa 100%); color: #4a2a57;
+      border: 2px solid #8B5A9E; border-radius: 1.2rem; padding: 1.4rem 1.6rem 1.1rem; font-size: 1.2rem; font-weight: 700;
+      text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);
+      animation: aviso-late 1.8s ease-in-out infinite; }
+    #aviso-cargando .aviso-rueda { position: relative; width: 3rem; height: 3rem; margin: 0 auto .8rem; border-radius: 50%;
+      border: 4px solid #e6d9ec; border-top-color: #8B5A9E; border-right-color: #c9a7d6; animation: aviso-girar .9s linear infinite; }
+    #aviso-cargando .aviso-rueda span { position: absolute; inset: .55rem; border-radius: 50%; background: #d8e64a;
+      animation: aviso-latido 1s ease-in-out infinite; }
+    #aviso-cargando .aviso-texto.entra { animation: aviso-texto .35s ease-out; }
+    #aviso-cargando .aviso-puntos { margin-top: .6rem; }
+    #aviso-cargando .aviso-puntos i { display: inline-block; width: .5rem; height: .5rem; margin: 0 .18rem; border-radius: 50%;
+      background: #8B5A9E; animation: aviso-punto 1.2s ease-in-out infinite; }
+    #aviso-cargando .aviso-puntos i:nth-child(2) { animation-delay: .2s; }
+    #aviso-cargando .aviso-puntos i:nth-child(3) { animation-delay: .4s; }
+    @keyframes aviso-girar { to { transform: rotate(360deg); } }
+    @keyframes aviso-latido { 0%, 100% { transform: scale(.6); opacity: .7; } 50% { transform: scale(1); opacity: 1; } }
+    @keyframes aviso-punto { 0%, 100% { transform: translateY(0); opacity: .35; } 50% { transform: translateY(-.35rem); opacity: 1; } }
+    @keyframes aviso-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+    @keyframes aviso-texto { from { opacity: 0; transform: translateY(.4rem); } to { opacity: 1; transform: none; } }
+    @keyframes aviso-aparece { from { opacity: 0; } to { opacity: 1; } }`;
+  doc.head.appendChild(estilo);
+}
+</script>
+"""
+components.html(SCRIPT_CARGANDO, height=0)
+
 # Ícono para "Agregar a la pantalla de inicio" del celular (Streamlit no trae opción para esto).
 # En Streamlit Cloud la app corre dentro de otra página (la de afuera trae el ícono rojo de
 # Streamlit), así que se cambia el ícono y el manifest en las dos: la de la app y la de afuera.
@@ -601,60 +712,6 @@ function ajustar() {
 }
 ajustar();
 new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true});
-
-// Aviso "Cargando, espere unos segundos" (pedido de Edu, 30/11/2026): al elegir o sacar una foto
-// para leer, la pantalla se difumina con la leyenda encima hasta que la app termina de leerla.
-// El código se agrega a la página de la app (no a este cuadro invisible) para que siga
-// funcionando aunque Streamlit vuelva a dibujar la pantalla.
-if (!doc.getElementById('script-cargando')) {
-  const s = doc.createElement('script');
-  s.id = 'script-cargando';
-  s.textContent = `(() => {
-    const FOTOS = '.st-key-camara input[type=file], .st-key-galeria input[type=file], [class*="st-key-recamara_"] input[type=file]';
-    let reloj = null;
-    function app() { return document.querySelector('[data-testid="stApp"]'); }
-    function trabajando() { const a = app(); return a && a.getAttribute('data-test-script-state') === 'running'; }
-    function sacar() {
-      clearInterval(reloj); reloj = null;
-      const c = document.getElementById('aviso-cargando');
-      if (c) c.remove();
-    }
-    function mostrar() {
-      if (!document.getElementById('aviso-cargando')) {
-        const c = document.createElement('div');
-        c.id = 'aviso-cargando';
-        c.innerHTML = '<div class="aviso-caja"><div class="aviso-rueda"></div><div>Cargando, espere unos segundos</div></div>';
-        document.body.appendChild(c);
-      }
-      // Se saca cuando la app terminó de leer: dejó de trabajar y siguió quieta un momento
-      // (entre leer y guardar la app se vuelve a dibujar una o dos veces). Tope: 2 minutos.
-      const inicio = Date.now();
-      let empezo = false, quieta = 0;
-      clearInterval(reloj);
-      reloj = setInterval(() => {
-        if (trabajando()) { empezo = true; quieta = 0; }
-        else if (empezo || Date.now() - inicio > 20000) { quieta += 200; }
-        if ((empezo && quieta >= 1200) || quieta >= 5000 || Date.now() - inicio > 120000) sacar();
-      }, 200);
-    }
-    document.addEventListener('change', e => {
-      const t = e.target;
-      if (t && t.matches && t.matches(FOTOS) && t.files && t.files.length) mostrar();
-    }, true);
-  })();`;
-  doc.head.appendChild(s);
-  const estilo = doc.createElement('style');
-  estilo.textContent = `
-    #aviso-cargando { position: fixed; inset: 0; z-index: 1000000; display: flex; align-items: center; justify-content: center;
-      background: rgba(255, 255, 255, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-    #aviso-cargando .aviso-caja { background: white; color: #4a2a57; border: 2px solid #8B5A9E; border-radius: 1rem;
-      padding: 1.2rem 1.5rem; font-size: 1.2rem; font-weight: 600; text-align: center; max-width: 80vw;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
-    #aviso-cargando .aviso-rueda { width: 2.4rem; height: 2.4rem; margin: 0 auto .7rem; border-radius: 50%;
-      border: 4px solid #e6d9ec; border-top-color: #8B5A9E; animation: aviso-girar .9s linear infinite; }
-    @keyframes aviso-girar { to { transform: rotate(360deg); } }`;
-  doc.head.appendChild(estilo);
-}
 </script>
 """
 
