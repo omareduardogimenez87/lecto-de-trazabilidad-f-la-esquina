@@ -21,7 +21,7 @@ def elegir(at, nombre):
 def test_la_app_arranca():
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
-    assert any("App Trazabilidad" in m.value for m in at.markdown)
+    assert any("IA Compa F La Esquina" in m.value for m in at.markdown)
 
 
 def test_pide_la_clave_si_esta_configurada():

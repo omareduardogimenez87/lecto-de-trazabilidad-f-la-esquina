@@ -1,4 +1,4 @@
-"""App Trazabilidad - Farmacia La Esquina.
+"""IA Compa F La Esquina - Farmacia La Esquina.
 
 Para abrirla:  streamlit run app.py
 
@@ -74,7 +74,7 @@ def en_base64(archivo: Path) -> str:
 
 
 st.set_page_config(
-    page_title="App Trazabilidad",
+    page_title="IA Compa F La Esquina",
     page_icon=str(ICONO_APP) if ICONO_APP.exists() else (str(ICONO) if ICONO.exists() else "💊"),
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -281,13 +281,13 @@ if ICONO_CELULAR.exists():
             for (const name of ["apple-mobile-web-app-title", "application-name"]) {{
                 let meta = doc.querySelector(`meta[name="${{name}}"]`);
                 if (!meta) {{ meta = doc.createElement("meta"); meta.name = name; doc.head.appendChild(meta); }}
-                meta.content = "App Trazabilidad";
+                meta.content = "IA Compa F La Esquina";
             }}
             // Manifest propio (Android usa este para el ícono del acceso directo).
             if (!doc.querySelector('link[rel="manifest"][data-celular]')) {{
                 const inicio = w.location.origin + w.location.pathname;
                 const manifest = {{
-                    name: "App Trazabilidad", short_name: "App Trazabilidad",
+                    name: "IA Compa F La Esquina", short_name: "IA Compa",
                     start_url: inicio, scope: w.location.origin + "/", display: "standalone",
                     background_color: "#F8FBEA", theme_color: "#8B5A9E",
                     icons: [192, 512].map(n => ({{ src: icono(n), sizes: n + "x" + n, type: "image/png", purpose: "any" }})),
@@ -340,11 +340,11 @@ if ICONO.exists():
     st.markdown(
         f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
         <img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.4em;width:1.4em">
-        App Trazabilidad</h1>""",
+        IA Compa F La Esquina</h1>""",
         unsafe_allow_html=True,
     )
 else:
-    st.title("💊 App Trazabilidad")
+    st.title("💊 IA Compa F La Esquina")
 st.caption(f"Farmacia La Esquina · Sucursal {SUCURSAL}")
 
 
