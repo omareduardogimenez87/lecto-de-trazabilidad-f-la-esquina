@@ -60,7 +60,7 @@ function al_tipear(e) {
   const caja = e.target;
   if (!caja.closest || !caja.closest('.st-key-pistola')) return;
   clearTimeout(espera);
-  const c = (caja.value || '').replace(/\D/g, '');
+  const c = (caja.value || '').replace(/\\D/g, '');
   if (c.length !== (caja.value || '').trim().length || !verificador_ok(c || '0')) return;
   if (c.length === 13 || c.length === 14) espera = setTimeout(() => cargar(caja), 150);
   else if (c.length === 8 || c.length === 12) espera = setTimeout(() => cargar(caja), 1000);
@@ -111,9 +111,30 @@ def _tanda() -> list[dict]:
     return st.session_state.setdefault("tanda", [])
 
 
-def agregar(o: Oferta | None, codigo: str = "") -> None:
-    _tanda().append({"id": uuid.uuid4().hex[:8], "codigo": codigo or (o.codigo if o else ""), "oferta": o,
-                     "precio": None, "leyenda": ""})
+def _mismo_articulo(it: dict, o: Oferta | None, codigo: str) -> bool:
+    if codigo:
+        return bool(it["codigo"]) and ofertas.mismo_codigo(it["codigo"], codigo)
+    otra = it["oferta"]  # ofertas por línea (sin código): mismo nombre y presentación
+    return bool(o and otra and not it["codigo"] and (otra.producto, otra.presentacion) == (o.producto, o.presentacion))
+
+
+def copias(it: dict) -> int:
+    return int(st.session_state.get(f"copias_{it['id']}", it.get("copias", 1)) or 1)
+
+
+def agregar(o: Oferta | None, codigo: str = "") -> int:
+    """Suma a la tanda. Si el artículo ya está, le suma un cartel en la misma tarjeta (pedido de Edu,
+    30/11: así los del mismo artículo salen juntos al imprimir). Devuelve cuántos carteles tiene."""
+    codigo = codigo or (o.codigo if o else "")
+    tanda = _tanda()
+    for i, it in enumerate(tanda):
+        if _mismo_articulo(it, o, codigo):
+            it["copias"] = copias(it) + 1
+            st.session_state[f"copias_{it['id']}"] = it["copias"]
+            tanda.append(tanda.pop(i))  # queda arriba, como el último escaneado
+            return it["copias"]
+    tanda.append({"id": uuid.uuid4().hex[:8], "codigo": codigo, "oferta": o, "precio": None, "leyenda": "", "copias": 1})
+    return 1
 
 
 def ya_esta(codigo: str) -> bool:
@@ -121,7 +142,7 @@ def ya_esta(codigo: str) -> bool:
 
 
 def _cuantos() -> int:
-    return len(_tanda())
+    return sum(copias(it) for it in _tanda())
 
 
 _n_botones = [0]  # para que cada botón ➕ tenga una clave distinta en cada recarga
@@ -150,12 +171,11 @@ def al_escanear() -> None:
     st.session_state["pistola_n"] = n + 1
     if not codigo:
         return
-    if ya_esta(codigo):
-        st.session_state["repetido"] = codigo
-        return
-    st.session_state.pop("repetido", None)
+    # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
-    agregar(carteles.buscar_oferta(codigo, del_word, del_excel), codigo)
+    n = agregar(carteles.buscar_oferta(codigo, del_word, del_excel), codigo)
+    if n > 1:
+        st.toast(f"🏷️ Otro cartel del código {codigo}: van {n}.")
 
 
 # ------------------------------------------------------------ lo que se ve
@@ -242,6 +262,8 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
         c_txt.markdown(_descripcion(o, it["precio"]))
         if est == carteles.LISTO:
             c_txt.markdown(f"{icono} **Listo para imprimir**")
+            st.session_state.setdefault(f"copias_{it['id']}", it.get("copias", 1))
+            it["copias"] = c_txt.number_input("Cantidad de carteles", 1, 50, step=1, key=f"copias_{it['id']}")
             it["leyenda"] = c_txt.text_input("Leyenda extra (opcional)", it["leyenda"], key=f"ley_{it['id']}",
                                              placeholder="+ DE REGALO ... (HASTA AGOTAR STOCK)")
         elif est == carteles.FALTA_PRECIO:
@@ -304,27 +326,12 @@ def _por_linea(del_word: list[Oferta]) -> None:
             st.rerun()
 
 
-def _repetido() -> None:
-    codigo = st.session_state.get("repetido")
-    if not codigo:
-        return
-    st.warning(f"El código {codigo} ya está en la tanda. ¿Querés otro cartel igual?")
-    c1, c2 = st.columns(2)
-    if c1.button("Sí, otro cartel", key="repetido_si", use_container_width=True):
-        del_word, del_excel = listas()
-        agregar(carteles.buscar_oferta(codigo, del_word, del_excel), codigo)
-        st.session_state.pop("repetido", None)
-        st.rerun()
-    if c2.button("No", key="repetido_no", use_container_width=True):
-        st.session_state.pop("repetido", None)
-        st.rerun()
-
-
 def _descarga() -> None:
     dia = hoy()
     estados = [carteles.estado(it["oferta"], dia, it["precio"]) for it in _tanda()]
     listos = [it for it, e in zip(_tanda(), estados) if e == carteles.LISTO]
-    partes = [f"**{len(listos)} cartel(es) listo(s)**"]
+    total = sum(copias(it) for it in listos)
+    partes = [f"**{total} cartel(es) listo(s)**"]
     for est, texto in ((carteles.FALTA_PRECIO, "sin precio"), (carteles.NO_ESTA, "sin cargar"),
                        (carteles.VENCIDA, "vencido(s)"), (carteles.SIN_MODELO, "sin modelo")):
         n = estados.count(est)
@@ -333,10 +340,11 @@ def _descarga() -> None:
     st.markdown(" · ".join(partes))
     c1, c2 = st.columns([3, 1])
     if listos:
+        # Los del mismo artículo, seguidos (uno por cada copia).
         archivo = carteles.generar([carteles.cartel_de(it["oferta"], it["precio"],
                                                        st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
-                                    for it in listos])
-        c1.download_button(f"🖨️ Descargar {len(listos)} cartel(es) para imprimir (.docx)", archivo,
+                                    for it in listos for _ in range(copias(it))])
+        c1.download_button(f"🖨️ Descargar {total} cartel(es) para imprimir (.docx)", archivo,
                            file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.docx", type="primary",
                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                            use_container_width=True, key="descargar_carteles")
@@ -369,7 +377,6 @@ def mostrar(con_fotos: bool = True) -> None:
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
                       placeholder="▮▮▮ esperando código…")
     components.html(SCRIPT_FOCO, height=0)
-    _repetido()
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba
         _tarjeta(it, con_fotos)
