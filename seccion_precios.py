@@ -38,10 +38,37 @@ function enfocar() {
   const caja = doc.querySelector('.st-key-pistola input');
   if (!caja) return;
   caja.setAttribute('autocomplete', 'off');
+  caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números
   const activo = doc.activeElement;
   const escribiendo = activo && activo !== caja && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA');
   if (!escribiendo && activo !== caja) caja.focus();
 }
+// Sin Enter (pedido de Edu, 30/11): apenas el código está completo, se carga solo.
+// 13 o 14 números con el dígito verificador bien: enseguida. 8 o 12 (EAN-8, UPC): si se deja
+// de escribir 1 segundo, por si todavía faltan números de un código más largo.
+function verificador_ok(c) {
+  const d = c.split('').map(Number), ult = d.pop();
+  let suma = 0;
+  d.reverse().forEach((x, i) => { suma += x * (i % 2 === 0 ? 3 : 1); });
+  return (10 - suma % 10) % 10 === ult;
+}
+let espera = null;
+function cargar(caja) {
+  caja.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true}));
+}
+function al_tipear(e) {
+  const caja = e.target;
+  if (!caja.closest || !caja.closest('.st-key-pistola')) return;
+  clearTimeout(espera);
+  const c = (caja.value || '').replace(/\D/g, '');
+  if (c.length !== (caja.value || '').trim().length || !verificador_ok(c || '0')) return;
+  if (c.length === 13 || c.length === 14) espera = setTimeout(() => cargar(caja), 150);
+  else if (c.length === 8 || c.length === 12) espera = setTimeout(() => cargar(caja), 1000);
+}
+// Un solo "escuchador" aunque la pantalla se dibuje muchas veces: se saca el anterior.
+if (window.parent.__pistola_auto) doc.removeEventListener('input', window.parent.__pistola_auto, true);
+window.parent.__pistola_auto = al_tipear;
+doc.addEventListener('input', al_tipear, true);
 enfocar();
 setTimeout(enfocar, 300);
 new MutationObserver(enfocar).observe(doc.body, {childList: true, subtree: true});
@@ -116,8 +143,11 @@ def boton_agregar(o: Oferta, lugar: str) -> None:
 
 def al_escanear() -> None:
     """Se llama cuando la pistola manda el Enter."""
-    codigo = ofertas.solo_digitos(st.session_state.get("pistola", ""))
-    st.session_state["pistola"] = ""  # el campo se limpia solo
+    n = st.session_state.get("pistola_n", 0)
+    codigo = ofertas.solo_digitos(st.session_state.get(f"pistola_{n}", ""))
+    # El campo se limpia solo: en vez de borrarlo, se pone uno nuevo y vacío (en el celular,
+    # borrar el texto desde la app no siempre se veía y quedaba el código anterior).
+    st.session_state["pistola_n"] = n + 1
     if not codigo:
         return
     if ya_esta(codigo):
@@ -129,12 +159,26 @@ def al_escanear() -> None:
 
 
 # ------------------------------------------------------------ lo que se ve
-def _foto(o: Oferta | None, codigo: str, con_fotos: bool):
+def _foto(o: Oferta | None, codigo: str, con_fotos: bool) -> tuple[str | None, bool]:
+    """(foto, ya_se_busco). Si todavía se está buscando, ya_se_busco es False."""
     if not con_fotos:
-        return None
+        return None, True
     nombre = f"{o.producto} {o.presentacion}".strip() if o else ""
-    foto, _ = miniaturas.foto_sin_esperar(codigo or (o.codigo if o else ""), nombre, o.laboratorio if o else "")
-    return foto
+    return miniaturas.foto_sin_esperar(codigo or (o.codigo if o else ""), nombre, o.laboratorio if o else "")
+
+
+def _dibujar_foto(foto) -> None:
+    if foto:
+        st.image(foto, width=64)
+    else:
+        st.markdown(SIN_FOTO, unsafe_allow_html=True)
+
+
+@st.fragment(run_every=2)
+def _foto_que_llega(o: Oferta | None, codigo: str) -> None:
+    """Mientras la foto se busca en la web, este cuadrito se vuelve a mirar cada 2 segundos
+    (sin recargar el resto de la pantalla, así la pistola no pierde el foco)."""
+    _dibujar_foto(_foto(o, codigo, True)[0])
 
 
 def _descripcion(o: Oferta, precio: float | None) -> str:
@@ -183,11 +227,12 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
     est = carteles.estado(o, dia, it["precio"])
     with st.container(border=True, key=f"cartel_{it['id']}"):
         c_foto, c_txt, c_x = st.columns([1, 5, 1], vertical_alignment="center")
-        foto = _foto(o, it["codigo"], con_fotos)
-        if foto:
-            c_foto.image(foto, width=64)
-        else:
-            c_foto.markdown(SIN_FOTO, unsafe_allow_html=True)
+        foto, ya_se_busco = _foto(o, it["codigo"], con_fotos)
+        with c_foto:
+            if ya_se_busco:
+                _dibujar_foto(foto)
+            else:
+                _foto_que_llega(o, it["codigo"])
         c_x.button("🗑️", key=f"quitar_{it['id']}", help="Sacar de la tanda", on_click=_quitar, args=(it["id"],))
         icono = carteles.ICONOS[est]
         if o is None:
@@ -319,8 +364,10 @@ def mostrar(con_fotos: bool = True) -> None:
     st.subheader("🏷️ Precios: carteles de ofertas")
     del_word, del_excel = listas()
     _periodo(del_word, del_excel)
-    st.text_input("Escaneá el código con la pistola (o escribilo y Enter)", key="pistola", on_change=al_escanear,
-                  placeholder="▮▮▮ esperando código…")
+    with st.container(key="pistola"):
+        st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
+                      key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
+                      placeholder="▮▮▮ esperando código…")
     components.html(SCRIPT_FOCO, height=0)
     _repetido()
     _descarga()
