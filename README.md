@@ -63,7 +63,7 @@ Abajo de las fotos hay una sección **💬 Consultas rápidas** (sin IA, no usa 
 Para las **perfumeras del salón**: arman los carteles de ofertas para la impresora térmica **3nStar** (rollo de 80 mm), sin recortar hojas A4. No hace falta elegir usuario ni instalar nada: funciona desde Chrome con la app en la nube.
 
 1. Arriba de todo, tocar **🏷️ Precios (carteles)** (o entrar directo con el link `https://trazabilidad-mitre.streamlit.app/?seccion=precios`, que conviene guardar como favorito). Pide la contraseña **una vez por sesión**.
-2. Escanear los artículos con la **pistola lectora**, uno atrás del otro: se van sumando a la tanda. El código se carga solo apenas está completo (no hace falta Enter), el campo se limpia solo y queda listo para el próximo (no hace falta tocar la pantalla). Si se escanea el mismo código varias veces, sale un cartel por cada vez.
+2. Escanear los artículos con la **pistola lectora**, uno atrás del otro: se van sumando a la tanda. El código se carga solo apenas está completo (no hace falta Enter), el campo se limpia solo y queda listo para el próximo (no hace falta tocar la pantalla). Si se escanea el mismo código varias veces (aunque haya otros en el medio), se suma en la misma tarjeta: "Cantidad de carteles" sube de a uno y se puede cambiar a mano. Al imprimir, los del mismo artículo salen seguidos.
 3. Cada artículo aparece con su foto en miniatura (o 💊), nombre, presentación, marca o rubro, oferta, vigencia y precio:
 
 | Estado | Qué significa | Qué hacer |

@@ -118,13 +118,17 @@ def test_seccion_precios_con_la_pistola():
     assert not at.exception and pistola(at).value == ""  # se limpia sola
     assert any("TAFIROL DUO" in m.value for m in at.markdown)
     assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
-    escanear(at, "7798140257998")  # repetido: se suma igual, sin preguntar
+    escanear(at, "7798140257998")  # repetido: se suma en la misma tarjeta, sin preguntar
     assert not any("ya está en la tanda" in w.value for w in at.warning)
     assert any("2 cartel(es) listo(s)" in m.value for m in at.markdown)
     escanear(at, "1234567890123")  # no está: formulario
     assert any("no está en las listas" in m.value for m in at.markdown)
     escanear(at, "7798032935096")  # varios seguidos: se van sumando
-    assert pistola(at).value == "" and len(at.session_state["tanda"]) == 4
+    escanear(at, "7798140257998")  # otra vez el primero (con otros en el medio): se junta con los suyos
+    tanda = at.session_state["tanda"]
+    assert pistola(at).value == "" and len(tanda) == 3
+    assert tanda[-1]["codigo"] == "7798140257998" and tanda[-1]["copias"] == 3
+    assert at.number_input(key=f"copias_{tanda[-1]['id']}").value == 3
 
 
 def test_clave_de_precios_entra_solo_a_precios():
