@@ -185,7 +185,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Boreal | ✅ Sí | Colegio | C | Zafiro · respaldo Mis Validaciones (n° 999) | Tope por renglón |
 | OSDOP | ✅ Sí | Otros convenios | B | Zafiro (n° receta = n° recetario oficial) | **El cliente firma la FACTURA** (confirmado por Edu 23/11). Se imprimen factura y preventa. No modificar este procedimiento |
 | Sancor | ✅ Sí | Colegio | E | Farma Observer + token → Zafiro | Pegar debajo del observer |
-| Swiss Medical | ✅ Sí | Directo | B | Zafiro con token | Con autorización especial se fuerza |
+| Swiss Medical | ✅ Sí | Directo | B | Zafiro con token | Con autorización especial se fuerza. **Desde el 1/12/2026 solo receta electrónica** (manuscritas solo magistrales o fuera de Manual Farmacéutico, por DDM). Buscá "swiss" para el paso a paso |
 | Ospatca | ✅ Sí | Colegio | C | Zafiro / Mis Validaciones | |
 | Poder Judicial | ✅ Sí | Colegio | B | IMED (70 %) | Otro % con autorización → modo local |
 | SADAIC | ✅ Sí | Colegio | B | Zafiro | Carnet obligatorio. Con autorización, forzar 70/100 % |
@@ -371,7 +371,7 @@ PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Sancor · Swiss Med
 - ✅ **Pagos web:** tarjetas, cuotas, billeteras y MODO QR.
 - ⚠️ **Envío gratis web:** desde $60.000 en Santiago y desde $100.000 al resto del país (dato de la web al 23/11/2026; los montos cambian, verificar antes de informar).
 
-### 7.1 Códigos de escaneo por laboratorio (cartel oficial) ✅ · ⚠️ falta saber para qué se escanean
+### 7.1 Códigos de escaneo por laboratorio (cartel oficial) ✅ · código para hacer el descuento del bono (confirmado por Edu 30/11/2026)
 
 | Laboratorio (marcas) | Código |
 |---|---|
