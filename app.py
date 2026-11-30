@@ -2132,65 +2132,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Enviar para imprimir: primero la foto (cámara o galería) y después el menú "Compartir" del celular,
-# donde se elige WhatsApp o Gmail y el contacto de la Mitre. wa.me y mailto no pueden adjuntar archivos.
-ENVIAR_PARA_IMPRIMIR = """
-<style>
-  body { margin:0; font-family: "Source Sans Pro", sans-serif; text-align:center; color:#31333f; }
-  .caja { border:1px solid #d9cbe3; border-radius:14px; padding:.5rem .6rem .55rem; background:#ffffffcc; }
-  .tit { font-weight:700; color:#8B5A9E; margin-bottom:.35rem; }
-  .fila { display:flex; gap:.4rem; justify-content:center; }
-  .fila label { flex:1 1 0; max-width:12rem; white-space:nowrap; }
-  button#enviar { display:block; width:100%; max-width:24.4rem; margin:.35rem auto 0; }
-  label, button { font:inherit; font-size:.95rem; border-radius:999px; padding:.35rem .9rem; cursor:pointer;
-                  border:1px solid #BFCD3A; background:#F8FBEA; color:#31333f; }
-  button#enviar { background:#25D366; border-color:#25D366; color:#fff; font-weight:700; }
-  button#enviar:disabled { background:#e6e6e6; border-color:#e6e6e6; color:#999; cursor:default; }
-  input { display:none; }
-  .nota { font-size:.8rem; color:#777; margin-top:.3rem; line-height:1.2; }
-  .ok { color:#16A34A; } .mal { color:#c0392b; }
-</style>
-<div class="caja">
-  <div class="tit">📤 Enviar para imprimir</div>
-  <div class="fila">
-    <label>📷 Sacar foto<input id="cam" type="file" accept="image/*" capture="environment"></label>
-    <label>🖼️ Galería o archivo<input id="gal" type="file" accept="image/*,application/pdf" multiple></label>
-  </div>
-  <button id="enviar" disabled>📤 Enviar (WhatsApp o correo)</button>
-  <div class="nota" id="nota">1) Sacá o elegí el archivo · 2) Tocá Enviar y elegí WhatsApp o Gmail y el contacto de la Mitre.</div>
-</div>
-<script>
-  const TEXTO = "Te comparto un archivo para imprimir";
-  let archivos = [];
-  const nota = document.getElementById("nota"), enviar = document.getElementById("enviar");
-  function elegidos(ev) {
-    archivos = Array.from(ev.target.files || []);
-    if (!archivos.length) return;
-    enviar.disabled = false;
-    nota.className = "nota ok";
-    nota.textContent = "✅ " + (archivos.length === 1 ? archivos[0].name : archivos.length + " archivos") + " listo. Tocá Enviar.";
-  }
-  document.getElementById("cam").addEventListener("change", elegidos);
-  document.getElementById("gal").addEventListener("change", elegidos);
-  enviar.addEventListener("click", async () => {
-    const datos = { files: archivos, text: TEXTO, title: "Archivo para imprimir" };
-    if (!navigator.canShare || !navigator.canShare({ files: archivos })) {
-      nota.className = "nota mal";
-      nota.textContent = "⚠️ Este navegador no permite compartir archivos. Usá Chrome en el celular, o los botones de WhatsApp y correo de abajo y adjuntá el archivo a mano.";
-      return;
-    }
-    try {
-      await navigator.share(datos);
-      nota.className = "nota ok"; nota.textContent = "✅ Enviado. Podés sacar otra foto.";
-      archivos = []; enviar.disabled = true;
-    } catch (e) {
-      if (e.name !== "AbortError") { nota.className = "nota mal"; nota.textContent = "⚠️ No se pudo compartir: " + e.message; }
-    }
-  });
-</script>
-"""
-components.html(ENVIAR_PARA_IMPRIMIR, height=158)
-
 # WhatsApp de la sucursal Mitre, con el mensaje ya escrito.
 # Por defecto, los de la Mitre. Para probar con otros datos, en Secrets:
 #   whatsapp_destino = "3856210820"   (con o sin +54 9: la app agrega el 549 si falta)
