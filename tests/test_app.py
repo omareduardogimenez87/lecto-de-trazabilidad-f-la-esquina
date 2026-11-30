@@ -423,3 +423,11 @@ def test_mas_buscados_de_la_semana():
     caja = next(e for e in at.expander if "Más buscados" in e.label)
     textos = " ".join(m.value for m in caja.markdown)
     assert "tafirol" in textos and "zzzqqq" in textos
+
+
+def test_megalabs_muestra_instructivo():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("megalabs")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert any("Instructivo: Bono Megalabs" in m.value for m in at.markdown)

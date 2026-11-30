@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, ayuda, referencias, cajones, carteles, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, ayuda, instructivos, referencias, cajones, carteles, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
 import seccion_precios
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
@@ -1341,6 +1341,11 @@ def responder_codigo(codigo: str, base, lista, hoy) -> None:
     st.info(f"🔎 Código {codigo}: {ofertas.NO_CARGADO}")
 
 
+@st.cache_data(show_spinner=False)
+def instructivos_cargados(_mtime: float) -> list:
+    return instructivos.leer()
+
+
 def todos_los_vademecum() -> list:
     lista = []
     for nombre, ruta in vademecum.fuentes().values():
@@ -1850,6 +1855,14 @@ if consultas.ARCHIVO.exists():
             if r["salud"]:
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
             else:
+                # Instructivos paso a paso (consultas/Instructivos_Zafiro.md): "megalabs" -> cómo se carga el bono.
+                de_instructivos = instructivos.buscar(instructivos_cargados(
+                    instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0), pregunta)
+                for ins in de_instructivos:
+                    with st.container(border=True):
+                        st.markdown(f"**📋 Instructivo: {ins.titulo}**" + (f"  \n<small>{ins.estado}</small>" if ins.estado else ""),
+                                    unsafe_allow_html=True)
+                        st.markdown(ins.texto)
                 encontradas = ofertas.buscar(lista_ofertas, pregunta)
                 en_cajon = cajones.buscar(items_cajones, pregunta)
                 if en_cajon:
@@ -1891,7 +1904,7 @@ if consultas.ARCHIVO.exists():
                 ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
                 de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
                 if not (r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
-                        or en_vademecum or de_la_web):
+                        or en_vademecum or de_la_web or de_instructivos):
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
                         st.info(f"🔎 {ofertas.NO_CARGADO}")
