@@ -2,7 +2,7 @@
 
 1. Escanean con la pistola lectora (escribe el código y manda Enter).
 2. Cada artículo aparece con su referencia y su foto en miniatura.
-3. Se arma la tanda y un botón baja el .docx (un cartel por hoja) para imprimir desde Word.
+3. Se arma la tanda y un botón baja el .docx (los carteles apilados, de a 6 por tira) para imprimir desde Word.
 
 Los datos salen del Word de Germán (consultas/Precios_Quincena.docx, manda) y del Excel de
 ofertas OTC (consultas/Ofertas_OTC_completo.xlsx). La lógica de los carteles está en
@@ -607,15 +607,14 @@ def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> Non
 
 
 def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
-    """✅ Solo Edu: aprueba o rechaza los borradores y ve las notas (clave_validar en Secrets)."""
+    """✅ Edu aprueba o rechaza los borradores y ve las notas. Se pide la clave de la app (o clave_validar)."""
     with st.expander("✅ Validar borradores y ver notas (solo Edu)"):
         if not clave:
-            st.info("Para activar esta parte, Edu agrega en Streamlit Secrets una línea "
-                    "`clave_validar = \"...\"` con una clave que sepa solo él.")
+            st.info("Para activar esta parte hace falta la clave de la app (`clave_app` en Streamlit Secrets).")
             return
         if not st.session_state.get("validar_ok"):
             with st.form("form_validar", border=False):
-                escrita = st.text_input("Clave de Edu", type="password", key="clave_validar_txt")
+                escrita = st.text_input("Clave de la app", type="password", key="clave_validar_txt")
                 if st.form_submit_button("Entrar"):
                     if hmac.compare_digest(escrita.strip(), clave):
                         st.session_state["validar_ok"] = True
@@ -722,6 +721,6 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
         st.markdown(
             "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
             "2. Tocá **🖨️ Descargar** y abrí el archivo con **Word**.\n"
-            "3. Archivo → Imprimir → elegí la **3nStar**. Sale un cartel por corte.\n\n"
+            "3. Archivo → Imprimir → elegí la **3nStar**. Salen uno abajo del otro, de a 6 por corte.\n\n"
             "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
             "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Edu lo valida y pasa a la lista final.")

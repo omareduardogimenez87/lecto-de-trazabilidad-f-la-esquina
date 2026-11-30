@@ -74,7 +74,7 @@ Para las **perfumeras del salón**: arman los carteles de ofertas para la impres
 | ⛔ Vencida | La oferta venció o todavía no empieza | No se imprime |
 | 🚧 Sin modelo | 3x2 o "2da unidad" | No se imprime hasta tener el modelo del cartel |
 
-4. Arriba se ve el contador ("5 cartel(es) listo(s) · 2 sin precio") y el botón **🖨️ Descargar carteles (.docx)**. Se abre con **Word** → Imprimir → **3nStar**: sale un cartel por corte.
+4. Arriba se ve el contador ("5 cartel(es) listo(s) · 2 sin precio") y el botón **🖨️ Descargar carteles (.docx)**. Se abre con **Word** → Imprimir → **3nStar**: salen los carteles uno abajo del otro, de a 6 por tira (un corte cada 6).
 5. **📋 Ofertas por línea o marca** (ej. "ALGABO – TODA LA LINEA – -50% OFF"): no tienen código, así que se eligen de una lista y se agregan a la tanda.
 6. **🧹 Carteles a retirar**: las ofertas vencidas o que vencen en los próximos 3 días. Arriba también se ve qué período está cargado y avisa cuando está por vencer o ya venció.
 
@@ -104,7 +104,7 @@ En el **Asistente** (al buscar una oferta) y en el **Catálogo**, los productos 
 
 **📝 Notas y observaciones para Edu**: para pedir correcciones, cambios u opciones nuevas. Se guardan en la pestaña **"Notas"** (la misma de 📝 Nota u observación) con el nombre (ej. "Yessi (Precios)") y la fecha.
 
-**✅ Validar borradores y ver notas (solo Edu)**: se entra con una clave aparte que sabe solo Edu. En Secrets agregar `clave_validar = "otra-clave"`. Ahí se ve cada borrador con lo que hay **ahora** y lo que se **propone**, avisos 🔎 si algo no cierra, se puede corregir el precio y tocar **✅ Aprobar** o **❌ Rechazar**. También muestra la lista final (y deja volver uno a borrador) y las notas del equipo, con **✅ Resuelta** para borrarlas.
+**✅ Validar borradores y ver notas (solo Edu)**: se entra con **la misma clave de la app** (`clave_app`, elección de Edu del 30/11). Si algún día se quiere una clave aparte, se agrega `clave_validar = "otra-clave"` en Secrets y manda esa. Ahí se ve cada borrador con lo que hay **ahora** y lo que se **propone**, avisos 🔎 si algo no cierra, se puede corregir el precio y tocar **✅ Aprobar** o **❌ Rechazar**. También muestra la lista final (y deja volver uno a borrador) y las notas del equipo, con **✅ Resuelta** para borrarlas.
 
 ### 📝 Nota u observación
 Al elegir tu nombre aparece, chiquito debajo de los botones de foto, **📝 Nota u observación** para dejar algo que haya que cambiar o agregar a la app. Cada uno ve las notas que escribió hasta que cierra la app. **Omar** (`"ve_notas": true` en `usuarios.json`) ve todas, con quién y cuándo, y las borra con **✅ Listo, borrar** a medida que aplica los cambios. Se guardan en la pestaña **Notas** de la planilla (en la PC, `registros/notas.csv`). Opcional: si se agrega `clave_notas = "..."` en Secrets, la app pide esa clave para ver las notas.
