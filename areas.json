@@ -1,0 +1,20 @@
+{
+  "_ayuda": "Áreas de la empresa a las que Germán deriva un pedido cuando lo pone 'En proceso' (lista de Edu, 30/11/2026). Para sumar o sacar una, editá esta lista: entre comillas y separadas por comas. 'Otra' deja escribir cuál.",
+  "areas": [
+    "Ventas",
+    "Caja",
+    "Cargas",
+    "E-commerce",
+    "Comercial",
+    "Compras Medicamentos",
+    "Compras Perfumería",
+    "Administración",
+    "Auditoría",
+    "Control de Gestión",
+    "Desarrollo Humano",
+    "Infraestructura",
+    "Gerencia Farmacéutica",
+    "Área T.I",
+    "Otra"
+  ]
+}

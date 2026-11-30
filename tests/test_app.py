@@ -483,6 +483,17 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert at.segmented_control(key="sector_bandeja").options[1].startswith("Ventas")
     at.segmented_control(key=f"estado_{id_}").set_value(registro.EN_PROCESO).run()
     assert registro.leer_pedidos().loc[0, "estado"] == registro.EN_PROCESO
+    # En proceso: se elige el área y quién lo procesa, y lo ve también quien lo mandó
+    at.selectbox(key=f"area_{id_}").set_value("Compras Medicamentos")
+    at.text_input(key=f"procesa_{id_}").input("María")
+    at.button(key=f"guardar_proceso_{id_}").click().run()
+    fila = registro.leer_pedidos().loc[0]
+    assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
+    assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
+    at.selectbox(key=f"area_{id_}").set_value("Otra").run()
+    at.text_input(key=f"otra_{id_}").input("Droguería")
+    at.button(key=f"guardar_proceso_{id_}").click().run()
+    assert registro.leer_pedidos().loc[0, "area"] == "Otra: Droguería"
     at.segmented_control(key=f"estado_{id_}").set_value(registro.FINALIZADO).run()
     assert registro.leer_pedidos().loc[0, "estado"] == registro.FINALIZADO
     assert not any("🟢" in m.value for m in at.markdown)  # finalizado: sin alerta

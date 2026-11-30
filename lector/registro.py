@@ -677,7 +677,9 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None)
 # (visto, en proceso, procesado, finalizado), lo archiva o lo elimina.
 # En la PC: registros/pedidos_german.csv · En la nube: pestaña "Pedidos Germán" de la planilla.
 COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "cambio_el", "finalizado_el",
-                    "archivado_el", "foto"]
+                    "archivado_el", "area", "procesa", "foto"]
+# "area" y "procesa": a qué área de la empresa lo derivó Germán y quién lo está procesando o una observación
+# (pedido de Edu, 30/11/2026: se cargan al ponerlo 🔧 En proceso).
 # "foto": la foto adjunta, achicada (como una miniatura) y guardada como texto en la misma fila (elección de Edu,
 # 30/11/2026). Se borra junto con el pedido. Una celda de Google Sheets admite hasta 50.000 letras.
 MAXIMO_FOTO = 45000
@@ -793,6 +795,18 @@ def cambiar_estado_pedidos(ids: list[str], estado: str) -> int:
     df.loc[filas, "finalizado_el"] = cuando if estado == FINALIZADO else ""
     _escribir_pedidos(df)
     return int(filas.sum())
+
+
+def anotar_proceso(id_pedido: str, area: str, procesa: str) -> bool:
+    """Guarda el área a la que se derivó el pedido y quién lo procesa (o una observación)."""
+    df = leer_pedidos()
+    fila = df["id"] == id_pedido
+    if not fila.any():
+        return False
+    df.loc[fila, "area"] = (area or "").strip()
+    df.loc[fila, "procesa"] = (procesa or "").strip()
+    _escribir_pedidos(df)
+    return True
 
 
 def archivar_pedidos(ids: list[str], archivar: bool = True) -> int:

@@ -241,7 +241,9 @@ def mandar(usuarios: dict | None = None) -> None:
             for p in mios.itertuples():
                 estado = ESTADOS.get(p.estado, p.estado)
                 foto = " · 📸 con foto" if p.foto else ""
-                st.markdown(f"- {p.tipo} · {_fecha_corta(p.fecha)} · **{estado}**{foto}  \n  {p.mensaje}".replace("\n📦", "  \n  📦"))
+                proceso = f"  \n  {linea_de_proceso(p)}" if linea_de_proceso(p) else ""
+                st.markdown(f"- {p.tipo} · {_fecha_corta(p.fecha)} · **{estado}**{foto}  \n  {p.mensaje}".replace("\n📦", "  \n  📦")
+                            + proceso)
 
 
 # ------------------------------------------------------------ bandeja de Germán (con contraseña)
@@ -285,6 +287,48 @@ def _confirmar_y_borrar(clave: str, etiqueta: str, ids: list[str], aviso: str) -
         st.rerun()
 
 
+def areas() -> list[str]:
+    """Las áreas de la empresa a las que Germán deriva los pedidos (areas.json, fácil de editar)."""
+    import json
+    from pathlib import Path
+
+    try:
+        datos = json.loads((Path(__file__).resolve().parent / "areas.json").read_text(encoding="utf-8"))
+        return [str(a).strip() for a in datos.get("areas", []) if str(a).strip()]
+    except (OSError, ValueError):
+        return []
+
+
+def linea_de_proceso(p) -> str:
+    """'🏢 Compras · 👤 María' (lo que cargó Germán al ponerlo en proceso), o vacío."""
+    partes = ([f"🏢 **{p.area}**"] if p.area else []) + ([f"👤 {p.procesa}"] if p.procesa else [])
+    return " · ".join(partes)
+
+
+def _editar_proceso(p, abierto: bool) -> None:
+    """Área a la que se deriva y quién lo procesa (observaciones). Se puede corregir después.
+    Con "Otra" se escribe cuál (queda guardado como "Otra: …")."""
+    with st.expander("🏢 Área y quién lo procesa" + ("" if (p.area or p.procesa) else " (completalo)"), expanded=abierto):
+        lista = areas()
+        actual, otra_actual = p.area, ""
+        if actual.startswith("Otra:"):
+            actual, otra_actual = "Otra", actual[5:].strip()
+        elif actual and actual not in lista:
+            lista.append(actual)
+        area = st.selectbox("Área que lo procesa", lista, index=lista.index(actual) if actual in lista else None,
+                            placeholder="Elegí el área", key=f"area_{p.id}")
+        cual = ""
+        if area == "Otra":
+            cual = st.text_input("¿Cuál área?", otra_actual, key=f"otra_{p.id}", placeholder="Ej.: Droguería del Sud")
+        procesa = st.text_input("¿Quién lo procesa? / Observaciones", p.procesa, key=f"procesa_{p.id}",
+                                placeholder="Ej.: María, de Compras, lo pide el lunes")
+        if st.button("💾 Guardar", key=f"guardar_proceso_{p.id}", use_container_width=True):
+            guardar = f"Otra: {cual.strip()}" if area == "Otra" and cual.strip() else (area or "")
+            registro.anotar_proceso(p.id, guardar, procesa)
+            st.session_state["aviso_german"] = "💾 Quedó anotado el área y quién lo procesa."
+            st.rerun()
+
+
 def _ver_foto(texto: str, ancho: int = 220) -> None:
     import base64
 
@@ -316,6 +360,8 @@ def _tarjeta(p, archivado: bool) -> None:
         st.markdown(p.mensaje.replace("\n", "  \n"))
         if p.foto:
             _ver_foto(p.foto)
+        if linea_de_proceso(p):
+            st.markdown(linea_de_proceso(p))
         detalle = [ESTADOS.get(p.estado, p.estado) + (f" el {_fecha_corta(p.cambio_el)}" if p.cambio_el else "")]
         if p.archivado_el:
             detalle.append(f"archivado el {_fecha_corta(p.archivado_el)}")
@@ -334,6 +380,9 @@ def _tarjeta(p, archivado: bool) -> None:
                              on_change=_al_cambiar_estado, args=(p.id,))
         if p.cambio_el:
             st.caption(" · ".join(detalle))
+        # Al ponerlo 🔧 En proceso se abre para elegir el área y escribir quién lo procesa (pedido de Edu).
+        if p.estado == registro.EN_PROCESO or p.area or p.procesa:
+            _editar_proceso(p, abierto=p.estado == registro.EN_PROCESO and not (p.area or p.procesa))
         c1, c2 = st.columns(2)
         if c1.button("📦 Archivar", key=f"archivar_{p.id}", use_container_width=True):
             registro.archivar_pedidos([p.id])
@@ -381,11 +430,12 @@ def _filtrar(df, clave: str):
 
 
 def _excel(df, nombre: str, clave: str) -> None:
-    tabla = df[["fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "cambio_el", "finalizado_el", "archivado_el"]].copy()
+    tabla = df[["fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "area", "procesa", "cambio_el", "finalizado_el",
+                "archivado_el"]].copy()
     tabla["estado"] = tabla["estado"].map(lambda e: ESTADOS.get(e, e))
     tabla = tabla.rename(columns={
         "fecha": "Mandado el", "usuario": "De", "puesto": "Puesto", "tipo": "Qué es", "mensaje": "Mensaje",
-        "estado": "Estado", "cambio_el": "Último cambio", "finalizado_el": "Finalizado el", "archivado_el": "Archivado el"})
+        "estado": "Estado", "area": "Área", "procesa": "Quién lo procesa / Observaciones", "cambio_el": "Último cambio", "finalizado_el": "Finalizado el", "archivado_el": "Archivado el"})
     rango = registro.rango_de_fechas(tabla["Mandado el"])
     titulo = f"{nombre} {rango}".strip()
     st.download_button("⬇️ Descargar Excel", registro.a_excel(tabla, titulo), f"{titulo.replace('/', '-')}.xlsx",
