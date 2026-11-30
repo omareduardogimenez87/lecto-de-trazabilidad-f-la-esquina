@@ -27,7 +27,7 @@ A_CONFIRMAR = "a confirmar con Germán o la farmacéutica"
 SIN_DATO = "No tengo ese dato cargado. Consultá con Germán (ROC) o la farmacéutica."
 SIN_HORARIO = "Todavía no está cargado el horario de esa fecha."
 SALUD = (
-    "Eso lo responde la farmacéutica (Claudia Spinnato o Fernanda Caro). "
+    "Eso lo responde la farmacéutica (Claudia Spinatto o Fernanda Caro). "
     "La app no da dosis, indicaciones ni consejos de salud."
 )
 
@@ -313,6 +313,42 @@ def palabras(pregunta: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9+]+", normalizar(pregunta)) if w not in VACIAS and len(w) > 1]
 
 
+def _personal() -> list[dict]:
+    """La lista del personal (personal.json), para entender sobrenombres. Vacía si no está."""
+    try:
+        from lector import personal
+
+        return personal.cargar()
+    except Exception:  # pragma: no cover
+        return []
+
+
+def _alternativas(palabra: str, gente: list[dict]) -> set[str]:
+    """Qué se busca en el texto por una palabra de la pregunta.
+
+    Si la palabra es el sobrenombre o el nombre de pila de alguien del personal
+    ("gasti", "flor", "yesica"), también se busca por su apellido, que es lo que
+    figura en la tabla de horarios (pedido de Edu, 30/11/2026).
+    """
+    opciones = set()
+    for p in gente:
+        nombre = normalizar(p["nombre"]).replace(".", " ").split()
+        apodos = {normalizar(a) for a in p["sobrenombres"]}
+        if palabra in apodos or (nombre and palabra == nombre[0]):
+            opciones.add(nombre[-1])  # apellido
+            opciones.update(a for a in apodos if len(a) >= 4)  # "majo", "yessi"
+    if not opciones or len(palabra) >= 4:
+        # Un sobrenombre corto ("ana", "sol", "da") no se busca suelto: aparece
+        # dentro de otras palabras ("mañana", "consola"). Se busca por el apellido.
+        opciones.add(palabra)
+    return opciones
+
+
+def es_persona(palabra: str, gente: list[dict]) -> bool:
+    """True si la palabra es el sobrenombre o el nombre de pila de alguien del personal."""
+    return len(_alternativas(palabra, gente)) > 1 or palabra not in _alternativas(palabra, gente)
+
+
 def buscar(base: Base, pregunta: str, hoy: date, limite: int = 12) -> dict:
     """Busca la pregunta en la base. Devuelve un diccionario para mostrar en la app:
 
@@ -337,21 +373,31 @@ def buscar(base: Base, pregunta: str, hoy: date, limite: int = 12) -> dict:
     claves = [w for w in claves if w not in ("hoy", "horario", "horarios", "turno", "turnos")]
     if not claves:
         return resultado
+    gente = _personal()
+    grupos = [_alternativas(w, gente) for w in claves]
+    busca_persona = any(es_persona(w, gente) for w in claves)
+
+    def tiene(grupo: set[str], texto: str) -> bool:
+        return any(w in texto for w in grupo)
+
     puntajes = []
     for d in base.datos:
         if d.es_horario and not vigente:
             continue
         donde = normalizar(d.titulo + " " + d.texto)
-        encontradas = sum(1 for w in claves if w in donde)
-        if encontradas == len(claves):
+        if all(tiene(g, donde) for g in grupos):
             # Primero lo que tiene la palabra en el texto, y lo más corto (más directo).
-            en_texto = sum(1 for w in claves if w in normalizar(d.texto))
-            puntajes.append((-en_texto, len(d.texto), d))
-    puntajes.sort(key=lambda x: (x[0], x[1]))
-    resultado["datos"] = [(d.titulo, con_aviso(d, hoy)) for _, _, d in puntajes[:limite]]
+            en_texto = sum(1 for g in grupos if tiene(g, normalizar(d.texto)))
+            # Si preguntó por alguien ("gasti"), primero su fila del horario.
+            primero = 2
+            if busca_persona and d.es_horario:
+                primero = 0 if d.texto.startswith("**Persona:**") else 1
+            puntajes.append((primero, -en_texto, len(d.texto), d))
+    puntajes.sort(key=lambda x: (x[0], x[1], x[2]))
+    resultado["datos"] = [(d.titulo, con_aviso(d, hoy)) for *_, d in puntajes[:limite]]
     if not vigente:
         # ¿Preguntó por alguien del horario? Si el horario no está vigente, avisarlo.
-        if any(all(w in normalizar(d.texto) for w in claves) for d in base.datos if d.es_horario):
+        if any(all(tiene(g, normalizar(d.texto)) for g in grupos) for d in base.datos if d.es_horario):
             resultado["sin_horario"] = True
     return resultado
 

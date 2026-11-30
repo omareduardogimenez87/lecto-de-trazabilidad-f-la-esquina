@@ -122,3 +122,19 @@ def test_filtros_de_variantes_del_vademecum():
     f = vademecum.filtrar(lista, {"Dosis": ["100 mcg"], "Laboratorio": ["Montpellier"]})
     assert [c.producto for c in f] == ["T4 MONTPELLIER 100 mcg comp.x 50"]
     assert vademecum.marca_corta(vademecum.Cobertura("IBUPIRAC 600 MG comp.", "", "", "", marca="IBUPIRAC 600 MG")) == "IBUPIRAC"
+
+
+def test_horario_por_sobrenombre():
+    """Los sobrenombres de personal.json encuentran la fila del horario (pedido de Edu)."""
+    for apodo, apellido in (("gasti", "Colucci"), ("Majo", "Sardaña"), ("flor", "Stancampiano"),
+                            ("ana", "Vásquez"), ("Ger", "Francavilla"), ("da", "Garnica"),
+                            ("sol", "Orellana"), ("omarcito", "Giménez"), ("yesica", "Guzmán")):
+        r = consultas.buscar(BASE, f"horario de {apodo}", EN_PERIODO)
+        assert r["datos"], apodo
+        titulo, texto = r["datos"][0]
+        assert titulo.startswith("2.1") and apellido in texto and texto.startswith("**Persona:**"), apodo
+
+
+def test_sobrenombre_corto_no_busca_dentro_de_otras_palabras():
+    r = consultas.buscar(BASE, "ana", EN_PERIODO)
+    assert all("Vásquez" in t for _, t in r["datos"])  # no trae "mañana" ni "Fontana"
