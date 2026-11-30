@@ -625,7 +625,12 @@ def botones_de_foto(ronda: int) -> list:
 
 if puede_ver_registros:
     # Las farmacéuticas tienen tres secciones, así que van en pestañas.
-    tab_leer, tab_pendientes, tab_revisados = st.tabs(["📷 Leer fotos", "📄 Registros", "✅ Revisados"])
+    # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
+    nombres_tabs = ["📷 Leer fotos", "📄 Registros", "✅ Revisados"]
+    try:
+        tab_leer, tab_pendientes, tab_revisados = st.tabs(nombres_tabs, default="📄 Registros")
+    except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
+        tab_leer, tab_pendientes, tab_revisados = st.tabs(nombres_tabs)
 else:
     # Mostrador (o sin nombre elegido): una sola sección, sin barra de pestañas.
     tab_leer = contextlib.nullcontext()
