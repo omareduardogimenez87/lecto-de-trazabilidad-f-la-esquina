@@ -384,6 +384,10 @@ REGLAS_PRODUCTO = [
       "segurite", "7798084688063"),
      "💊 **Pastilla del día después (anticonceptivo de emergencia):** **Segurite** · código **7798084688063**.",
      "info"),
+    # Dato de Edu, 30/11/2026 (sin % ni condiciones todavía).
+    (("u24", "u 24"),
+     "💳 **U24:** recibimos descuento con **U24**.",
+     "info"),
 ]
 
 
