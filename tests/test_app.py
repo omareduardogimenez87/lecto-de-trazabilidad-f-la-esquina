@@ -287,7 +287,9 @@ def test_sugerencias_y_ficha_del_vademecum():
     at.text_input(key="consulta_txt").input("clinal")
     at.button(key="btn_buscar").click().run()
     ficha = [m.value for m in at.markdown if "💊 **CLINAL" in m.value][0]
-    assert "Andrómaco" in ficha and "Droga" in ficha and "Vale Salud 20 %" in ficha and "Ver foto" in ficha
+    assert "Droga" in ficha and "Vale Salud 20 %" in ficha and "Ver foto" in ficha
+    # El laboratorio pasó a la Ficha del producto (pedido de Edu, 30/11).
+    assert any("**Laboratorio:** Andrómaco" in m.value for m in at.markdown)
 
 
 def test_vocabulario_y_sugerencias():

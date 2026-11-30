@@ -1013,13 +1013,12 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         texto = (f"**{p.nombre}**{etiqueta_id(p.sku)}  \n{p.marca} · _{p.categoria}_"
                  + (f"  \n💲 Precio de mostrador: **{pesos(precio)}**" if precio else "")
                  + (f"  \n{ETIQUETA_OFERTA}" if sku in con_oferta else ""))
-        texto += "  \n" + referencia(p.nombre, ean_por_sku.get(sku, ""), p.sku, p.marca, categoria=p.categoria)
         # Referencia: la página de La Esquina (a veces tiene promos y precios exclusivos de la web).
         texto += "  \n" + linea_web(ean_por_sku.get(sku, ""), p.nombre, p.marca)
         ean = ean_por_sku.get(sku, "")
         con_miniatura(miniatura(ean, p.sku, p.nombre, p.marca) if i < MINIATURAS_MAX else None, texto,
-                      {"ID (SKU)": p.sku, "Precio de mostrador": pesos(precio) if precio else "",
-                       "Marca": p.marca, "Categoría": p.categoria, "Código de barras": ean,
+                      {**en_la_ficha(referencia(p.nombre, ean, p.sku, p.marca, categoria=p.categoria)),
+                       "Código de barras": ean,
                        **datos_web(ean, p.nombre, p.marca), **lo_que_hay_cargado(p.nombre, ean, p.sku, p.marca)})
         oferta_sku = oferta_por_sku.get(sku)
         if oferta_sku:
@@ -1139,9 +1138,7 @@ def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: s
 def datos_web(ean: str, nombre: str, marca: str = "", con_descripcion: bool = True) -> dict:
     """Lo que trae la página de La Esquina para los detalles (si el producto está ahí)."""
     web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
-    d = {"Precio web": (pesos(web["precio"]) + (f" (antes {pesos(web['antes'])})" if web.get("antes") else ""))
-         if web.get("precio") else "",
-         "Código de barras (web)": web.get("ean") if web.get("ean") != ean else ""}
+    d = {"Código de barras (web)": web.get("ean") if web.get("ean") != ean else ""}
     if con_descripcion:  # en medicamentos no: la indicación la da la farmacéutica (regla de la app)
         d["Descripción (página web)"] = web.get("descripcion", "")
     return d
@@ -1310,11 +1307,9 @@ def mostrar_ofertas(lista, hoy) -> None:
     for i, o in enumerate(lista):
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
         nombre_o = f"{o.producto} {o.presentacion}".strip()
-        con_miniatura(foto, con_id_al_lado(ofertas.ficha(o, hoy), o.id) + "  \n" + referencia(nombre_o, o.codigo, o.id)
-                      + "  \n" + linea_web(o.codigo, nombre_o),
-                      {"ID (SKU)": o.id, "Precio de mostrador": pesos(o.precio) if o.precio else "",
-                       "Producto": o.producto, "Presentación": o.presentacion,
-                       "Laboratorio": o.laboratorio, "Código de barras": o.codigo, "Nota": o.nota,
+        con_miniatura(foto, con_id_al_lado(ofertas.ficha(o, hoy, con_laboratorio=False), o.id) + "  \n" + linea_web(o.codigo, nombre_o),
+                      {**en_la_ficha(referencia(nombre_o, o.codigo, o.id)),
+                       "Laboratorio": o.laboratorio, "Nota": o.nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
         seccion_precios.boton_agregar(o, "ofertas")
@@ -1511,13 +1506,11 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
         coberturas = " · ".join(f"{n} {x.porcentaje}" for n, x in filas)
         foto = miniatura(c.codigo, "", producto) if i < MINIATURAS_MAX else None
         web = miniaturas.web_de_la_esquina(c.codigo, producto) if FOTOS_TIENDA else None
-        con_miniatura(foto, f"💊 **{producto}**{etiqueta_id((web or {}).get('sku', ''))}  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
+        con_miniatura(foto, f"💊 **{producto}**{etiqueta_id((web or {}).get('sku', ''))}  \n🧪 Droga: {c.droga or '—'}"
                     + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
-                    + f"  \n{linea_accion(c, web)}  \n{linea_web(c.codigo, producto)}",
-                    {"ID (SKU web)": (web or {}).get("sku", ""), "Nombre comercial": c.marca, "Presentación": producto,
-                     "Laboratorio": c.laboratorio, "Droga (monodroga)": c.droga, "Código de barras": c.codigo,
-                     **{f"Cobertura {n}": x.porcentaje for n, x in filas},
+                    + f"  \n{linea_web(c.codigo, producto)}",
+                    {**en_la_ficha(linea_accion(c, web)), "Laboratorio": c.laboratorio,
                      **datos_web(c.codigo, producto, con_descripcion=False),
                      **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
     if len(por_producto) > maximo:
@@ -1617,16 +1610,24 @@ def mostrar_de_la_web(pregunta: str, ya_mostrados: set, maximo: int = 10) -> boo
         precio = f"💲 **Precio web: {pesos(w['precio'])}**" + (f" ~~{pesos(w['antes'])}~~" if w.get("antes") else "") \
             if w.get("precio") else "💲 Precio web: _sin dato_"
         texto = (f"**{w['nombre']}**{etiqueta_id(w.get('sku', ''))}" + (f"  \n{w['marca']}" if w.get("marca") else "")
-                 + f"  \n{precio}  \n" + referencia(w["nombre"], w.get("ean", ""), w.get("sku", ""), w.get("marca", ""), web=w)
-                 + f"  \n🌐 [Ver en la página web]({w['link']})")
+                 + f"  \n{precio}  \n🌐 [Ver en la página web]({w['link']})")
         con_miniatura(w.get("foto"), texto,
-                      {"ID (SKU)": w.get("sku"), "Precio web": pesos(w["precio"]) if w.get("precio") else "",
-                       "Marca": w.get("marca"), "Código de barras": w.get("ean"),
+                      {**en_la_ficha(referencia(w["nombre"], w.get("ean", ""), w.get("sku", ""), w.get("marca", ""), web=w)),
+                       "Código de barras": w.get("ean"),
                        "Descripción (página web)": w.get("descripcion"),
                        **lo_que_hay_cargado(w["nombre"], w.get("ean", ""), w.get("sku", ""), w.get("marca", ""))})
     st.caption(f"🔎 [Ver todo en la página web]({miniaturas.link_de_busqueda(pregunta)})")
     st.divider()
     return True
+
+
+def en_la_ficha(linea: str) -> dict:
+    """La referencia va primera dentro de la Ficha del producto (pedido de Edu, 30/11), no en la tarjeta.
+
+    "💡 Acción terapéutica: **X** _(fuente…)_" → {"💡 Acción terapéutica": "**X** _(fuente…)_"}
+    """
+    etiqueta, _, resto = linea.removeprefix("💡 ").partition(": ")
+    return {f"💡 {etiqueta}": resto} if resto else {}
 
 
 def google_modo_ia(c) -> str:
