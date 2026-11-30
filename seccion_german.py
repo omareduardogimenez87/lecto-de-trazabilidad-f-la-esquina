@@ -506,7 +506,7 @@ def bandeja(clave: str) -> None:
 
 
 def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
-    st.subheader("📬 Pedidos y novedades para Germán")
+    st.subheader("📬 Pedidos y novedades para Germán ROC")
     nombres = ["✉️ Mandar a Germán", "🔒 Bandeja de Germán"]
     try:
         tab_mandar, tab_bandeja = st.tabs(nombres, default=nombres[1] if abrir_bandeja else nombres[0])

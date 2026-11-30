@@ -2136,10 +2136,14 @@ if consultas.ARCHIVO.exists():
 
 # Pedidos y novedades para Germán: arriba del botón de Soporte TI (pedido de Edu, 30/11/2026).
 # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
-st.markdown("<style>.st-key-ir_a_german { align-items:center; } "
-            ".st-key-ir_a_german button { border-radius:999px; border-color:#8B5A9E; }</style>", unsafe_allow_html=True)
+# Destacado (pedido de Edu, 30/11/2026): grande, violeta de la app y con "Germán ROC".
+st.markdown("<style>.st-key-ir_a_german button { min-height: 3.4rem; border-radius: 14px; border: none; "
+            "background: linear-gradient(90deg, #8B5A9E, #6D3F84); color: #fff; box-shadow: 0 3px 10px rgba(109,63,132,.35); } "
+            ".st-key-ir_a_german button:hover { filter: brightness(1.08); color: #fff; } "
+            ".st-key-ir_a_german button p { font-size: 1.08rem !important; font-weight: 700; color: #fff; }</style>",
+            unsafe_allow_html=True)
 with st.container(key="ir_a_german"):
-    st.button("📬 Pedidos y novedades para Germán", key="btn_ir_a_german",
+    st.button("📬 Pedidos y novedades para Germán ROC", key="btn_ir_a_german", use_container_width=True,
               on_click=lambda: st.session_state.update(modo_german=True, pedido_de_app=st.session_state.get("usuario")))
 
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
