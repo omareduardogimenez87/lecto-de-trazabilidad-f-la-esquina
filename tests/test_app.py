@@ -580,3 +580,55 @@ def test_contactos_en_un_desplegable_con_ventas_online():
     assert any("Página oficial" in t for t in textos) and any("Sucursal Mitre" in t for t in textos)
     assert any('href="https://wa.me/5493856167711"' in t and "Ventas Online" in t for t in textos)
     assert any("mailto:canalesdigitales@fesquina.com.ar" in t for t in textos)
+
+
+def test_pedido_de_reposicion_con_productos():
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    at.selectbox(key="pedido_de").set_value("Omar Giménez · Ventas")
+    at.pills(key="pedido_tipo").set_value("📦 Pedido de reposición").run()
+    at.text_input(key="repo_nombre_0").input("Ácido bórico")
+    at.text_input(key="repo_id_0").input("152691")
+    at.text_input(key="repo_codigo_0").input("1000000047233")
+    at.number_input(key="repo_cantidad_0").set_value(0)
+    at.text_input(key="repo_otros_0").input("urgente")
+    at.button(key="repo_agregar").click().run()
+    assert any("Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente" in m.value for m in at.markdown)
+    at.text_input(key="repo_nombre_1").input("Tafirol Duo x 10")  # el segundo, sin tocar Agregar
+    _boton(at, "Mandar a Germán").click().run()
+    assert not at.exception
+    assert registro.leer_pedidos().iloc[0]["mensaje"] == (
+        "📦 Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente\n📦 Tafirol Duo x 10")
+
+
+def test_codigo_escaneado_llena_los_campos_de_reposicion():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    at.pills(key="pedido_tipo").set_value("📦 Pedido de reposición").run()
+    at.session_state["escaneado"] = {"codigo": "4008976681861", "nombre": "FORTISIP MAX 350G", "id": "123"}
+    at.run()
+    assert not at.exception
+    assert (at.text_input(key="repo_codigo_0").value, at.text_input(key="repo_nombre_0").value,
+            at.text_input(key="repo_id_0").value) == ("4008976681861", "FORTISIP MAX 350G", "123")
+
+
+def test_mandar_a_german_reclamo_de_haberes_y_menu_como_el_asistente():
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    claves = [u.key for u in at.get("file_uploader")]
+    assert claves == ["foto_german_0"]  # una sola 📷 al lado del mensaje, como en el Asistente
+    at.selectbox(key="pedido_de").set_value("Omar Giménez · Ventas")
+    at.pills(key="pedido_tipo").set_value("💰 Reclamo diferencias en haberes/hs extras").run()
+    at.text_area(key="pedido_texto").input("Faltan 4 hs extras de noviembre").run()
+    _boton(at, "Mandar a Germán").click().run()
+    assert not at.exception
+    pedido = registro.leer_pedidos().iloc[0]
+    assert pedido["tipo"] == "💰 Reclamo diferencias en haberes/hs extras"
+    assert pedido["mensaje"] == "Faltan 4 hs extras de noviembre"
