@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, alfabeta, ayuda, instructivos, referencias, cajones, carteles, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, alfabeta, ayuda, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
 import seccion_german
 import seccion_precios
 
@@ -33,7 +33,7 @@ import seccion_precios
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german):
+for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)

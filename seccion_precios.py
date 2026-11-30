@@ -500,16 +500,15 @@ def _nombre(key: str) -> str:
     """Quién propone, elegido de la lista del personal (personal.json): se busca por nombre de pila,
     nombre completo o sobrenombre (pedido de Edu, 30/11/2026). Se elige una vez y queda para los dos
     formularios. Devuelve "Nombre Apellido (Puesto)"."""
-    lista = personal.cargar()
-    por_etiqueta = {personal.etiqueta(p): p for p in lista}
-    if st.session_state.get(key) not in por_etiqueta and st.session_state.get("nombre_precios") in por_etiqueta:
+    from seccion_german import elegir_persona
+
+    if not st.session_state.get(key) and st.session_state.get("nombre_precios"):
         st.session_state[key] = st.session_state["nombre_precios"]
-    elegida = st.selectbox("Tu nombre", list(por_etiqueta), index=None, key=key,
-                           placeholder="Escribí tu nombre o sobrenombre (ej. Joha, Flor, Sol)")
-    if not elegida:
+    p = elegir_persona(key, "Tu nombre", placeholder="Escribí tu nombre o sobrenombre (ej. Joha, Flor, Sol)")
+    if not p:
         return ""
+    elegida = personal.etiqueta(p)
     st.session_state["nombre_precios"] = elegida
-    p = por_etiqueta[elegida]
     return f"{p['nombre']} ({p['puesto']})" if p["puesto"] else p["nombre"]
 
 

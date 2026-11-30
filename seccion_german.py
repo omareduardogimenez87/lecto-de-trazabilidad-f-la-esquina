@@ -227,19 +227,31 @@ def _fecha_corta(fecha: str) -> str:
 
 # ------------------------------------------------------------ mandar un pedido (todo el equipo)
 
-def elegir_persona(key: str, titulo: str = "¿Quién lo manda?", desde_app: str = "") -> dict | None:
-    """Lista del personal (personal.json): se busca escribiendo el nombre de pila, el nombre completo
-    o el sobrenombre. Devuelve la persona elegida ({nombre, sobrenombres, puesto}) o None."""
+def elegir_persona(key: str, titulo: str = "¿Quién lo manda?", desde_app: str = "",
+                   placeholder: str = "Escribí tu nombre o sobrenombre (ej. Yesi, Gasti, Flor)") -> dict | None:
+    """Lista del personal (personal.json). Se ve "Nombre Apellido · Puesto", sin los sobrenombres, pero se
+    puede escribir el nombre de pila, el nombre completo o el sobrenombre ("Gasti", "Majo") y tocar Enter:
+    la app encuentra a la persona. Devuelve la persona elegida ({nombre, sobrenombres, puesto}) o None."""
     lista = personal.cargar()
     por_etiqueta = {personal.etiqueta(p): p for p in lista}
     if desde_app:  # el nombre tocado arriba en la app ("Yessi") ya deja elegida a la persona
         p = personal.buscar(desde_app, lista)
         if p:
             st.session_state[key] = personal.etiqueta(p)
-    if st.session_state.get(key) not in por_etiqueta:
-        st.session_state.pop(key, None)
-    elegida = st.selectbox(titulo, list(por_etiqueta), index=None, key=key,
-                           placeholder="Escribí tu nombre o sobrenombre (ej. Yesi, Gasti, Flor)")
+
+    escrito = st.session_state.get(key)
+    if escrito and escrito not in por_etiqueta:  # escribió un sobrenombre o parte del nombre y tocó Enter
+        p = personal.buscar(escrito, lista)
+        if p:
+            st.session_state[key] = personal.etiqueta(p)
+        else:
+            st.session_state.pop(key, None)
+            st.warning(f"No encontré a «{escrito}». Probá con tu nombre o elegilo de la lista.")
+
+    elegida = st.selectbox(titulo, list(por_etiqueta), index=None, key=key, placeholder=placeholder,
+                           accept_new_options=True)
+    if elegida and elegida not in por_etiqueta:  # recién escrito: se reconoce en la próxima vuelta
+        st.rerun()
     return por_etiqueta.get(elegida)
 
 

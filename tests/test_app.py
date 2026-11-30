@@ -471,7 +471,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     _boton(at, "Pedidos y novedades para Germán").click().run()
     assert not at.exception
     # "Yessi" de la app ya deja elegida a Yesica Guzmán, con su puesto
-    assert at.selectbox(key="pedido_de").value == "Yesica Guzmán (Yesi, Yessi) · Ventas"
+    assert at.selectbox(key="pedido_de").value == "Yesica Guzmán · Ventas"
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
     _boton(at, "Mandar a Germán").click().run()
@@ -530,7 +530,7 @@ def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
     at.session_state["pedido_producto"] = "IBUPIRAC 600 x 10 (código 7790000000003)"  # como si se hubiera escaneado
     at.session_state["pedido_foto"] = registro.foto_chica(_png())
     at.run()
-    at.selectbox(key="pedido_de").set_value("Gastón Colucci (Gasti, Gasto, Gas) · Repo/Carga")
+    at.selectbox(key="pedido_de").set_value("Gastón Colucci · Repo/Carga")
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     assert any("IBUPIRAC" in i.value for i in at.info)
     _boton(at, "Mandar a Germán").click().run()  # sin mensaje: alcanza con el producto
