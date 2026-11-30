@@ -3,10 +3,10 @@
   "usuarios": [
     {"nombre": "Claudia", "boton": "Claudia S.", "rol": "Farmacéutica", "avatar": "👱🏻‍♀️", "sector": "Farmacéuticas", "dibujo": "avatares/claudia.svg"},
     {"nombre": "Fernanda", "boton": "Fernanda C.", "rol": "Farmacéutica", "avatar": "👩🏻‍🦰", "sector": "Farmacéuticas", "dibujo": "avatares/fernanda.svg"},
-    {"nombre": "Silvia", "boton": "Silvia B.", "rol": "Mostrador", "avatar": "👩🏼", "sector": "Ventas", "dibujo": "avatares/silvia.svg"},
+    {"nombre": "Silvia", "boton": "Silvia B.", "rol": "Mostrador", "avatar": "👩🏼", "sector": "Ventas"},
     {"nombre": "Yessi", "boton": "Yesica G.", "rol": "Mostrador", "avatar": "👩🏻", "sector": "Ventas", "dibujo": "avatares/yessi.svg"},
     {"nombre": "Maxi", "boton": "Maximiliano F.", "rol": "Mostrador", "avatar": "🧔🏻‍♂️", "sector": "Ventas", "dibujo": "avatares/maxi.svg"},
-    {"nombre": "Omar", "boton": "Omar G.", "rol": "Mostrador", "avatar": "👦🏽", "ve_notas": true, "sector": "Ventas", "dibujo": "avatares/omar.svg"},
+    {"nombre": "Omar", "boton": "Omar G.", "rol": "Mostrador", "avatar": "👦🏽", "ve_notas": true, "sector": "Ventas"},
     {"nombre": "Blanca", "boton": "Blanca R.", "rol": "Caja", "sector": "Caja", "dibujo": "avatares/blanca.svg"},
     {"nombre": "Sabri", "boton": "Sabrina S.", "rol": "Caja", "sector": "Caja", "dibujo": "avatares/sabri.svg"},
     {"nombre": "Majo", "boton": "Majo S.", "rol": "Caja", "sector": "Caja", "dibujo": "avatares/majo.svg"},

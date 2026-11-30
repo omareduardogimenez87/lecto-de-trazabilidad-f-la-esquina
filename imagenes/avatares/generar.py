@@ -2,6 +2,7 @@
 
 Para cambiar a alguien (pelo, anteojos, barba...), se edita su línea en PERSONAS y se corre:
     python imagenes/avatares/generar.py
+Silvia y Omar siguen con su emoji (pedido de Edu), del mismo tamaño que los dibujos.
 Primera versión (30/11/2026): los rasgos de las personas nuevas son a confirmar con Edu.
 """
 
@@ -28,10 +29,8 @@ SECTOR = {
 PERSONAS = {
     "claudia": ("Farmacéuticas", "clara", "rubio", "largo", True, False),
     "fernanda": ("Farmacéuticas", "clara", "colorado", "largo", False, False),
-    "silvia": ("Ventas", "clara", "castano_claro", "largo", False, False),
     "yessi": ("Ventas", "clara", "negro", "largo", True, False),
     "maxi": ("Ventas", "clara", "negro", "varon", True, True),
-    "omar": ("Ventas", "media", "negro", "varon", False, False),
     "blanca": ("Caja", "clara", "castano", "corto", False, False),
     "sabri": ("Caja", "clara", "castano", "colita", False, False),
     "majo": ("Caja", "clara", "negro", "largo", False, False),

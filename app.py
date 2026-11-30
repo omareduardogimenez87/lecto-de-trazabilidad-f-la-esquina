@@ -564,6 +564,9 @@ for _n, _u in USUARIOS.items():
 reglas = ".st-key-quien_sos [data-testid='stWidgetLabel'] p { font-size: .8rem; color: #8B5A9E; font-weight: 600; }"
 for _i, (_sector, _nombres) in enumerate(SECTORES.items()):
     for _j, _n in enumerate(_nombres):
+        if _n not in DIBUJOS:  # con emoji (Silvia, Omar): del mismo tamaño que los dibujos
+            reglas += (f'.st-key-usuario_{_i} button:nth-of-type({_j + 1}) [data-testid="stIconEmoji"] '
+                       f'{{ font-size: 1.5em; line-height: 1; margin-right: .3em; }}')
         if _n in DIBUJOS:
             reglas += (f'.st-key-usuario_{_i} button:nth-of-type({_j + 1}) p::before {{ content: ""; display: inline-block; '
                        f'width: 2em; height: 2em; margin-right: .35em; vertical-align: middle; '
