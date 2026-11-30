@@ -100,22 +100,32 @@ def test_genera_el_docx_un_cartel_por_hoja():
     assert "(DESDE EL 10-11 AL 07-12)" in xml and "+ DE REGALO FACTOR AE X100 ML" in xml
 
 
+def pistola(at):
+    return next(t for t in at.text_input if t.key.startswith("pistola_"))
+
+
+def escanear(at, codigo):
+    pistola(at).input(codigo).run()
+
+
 def test_seccion_precios_con_la_pistola():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.run()
     at.button(key="ir_a_precios").click().run()
     assert not at.exception and not at.pills  # no hace falta elegir usuario
-    at.text_input(key="pistola").input("7798140257998").run()
-    assert not at.exception and at.text_input(key="pistola").value == ""  # se limpia sola
+    escanear(at, "7798140257998")
+    assert not at.exception and pistola(at).value == ""  # se limpia sola
     assert any("TAFIROL DUO" in m.value for m in at.markdown)
     assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
-    at.text_input(key="pistola").input("7798140257998").run()  # repetido: pregunta
+    escanear(at, "7798140257998")  # repetido: pregunta
     assert any("ya está en la tanda" in w.value for w in at.warning)
     at.button(key="repetido_si").click().run()
     assert any("2 cartel(es) listo(s)" in m.value for m in at.markdown)
-    at.text_input(key="pistola").input("1234567890123").run()  # no está: formulario
+    escanear(at, "1234567890123")  # no está: formulario
     assert any("no está en las listas" in m.value for m in at.markdown)
+    escanear(at, "7798032935096")  # varios seguidos: se van sumando
+    assert pistola(at).value == "" and len(at.session_state["tanda"]) == 4
 
 
 def test_clave_de_precios_entra_solo_a_precios():
@@ -127,7 +137,7 @@ def test_clave_de_precios_entra_solo_a_precios():
     at.text_input(key="clave_ingresada").input("perfumeria")
     at.button[0].click().run()
     assert not at.exception and not at.pills
-    assert at.text_input(key="pistola") is not None
+    assert pistola(at) is not None
     assert not any(b.label == "⬅️ Volver a la app" for b in at.button)
 
 
@@ -136,7 +146,7 @@ def test_clave_de_precios_sin_clave_general():
     at.secrets["clave_precios"] = "perfumeria"
     at.run()
     at.button(key="ir_a_precios").click().run()
-    assert not any(t.key == "pistola" for t in at.text_input)
+    assert not any(t.key.startswith("pistola_") for t in at.text_input)
     at.text_input(key="clave_precios_txt").input("perfumeria")
     at.button[1].click().run()
-    assert any(t.key == "pistola" for t in at.text_input)
+    assert any(t.key.startswith("pistola_") for t in at.text_input)
