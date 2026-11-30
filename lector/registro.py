@@ -677,7 +677,10 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None)
 # (visto, en proceso, procesado, finalizado), lo archiva o lo elimina.
 # En la PC: registros/pedidos_german.csv · En la nube: pestaña "Pedidos Germán" de la planilla.
 COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "cambio_el", "finalizado_el",
-                    "archivado_el"]
+                    "archivado_el", "foto"]
+# "foto": la foto adjunta, achicada (como una miniatura) y guardada como texto en la misma fila (elección de Edu,
+# 30/11/2026). Se borra junto con el pedido. Una celda de Google Sheets admite hasta 50.000 letras.
+MAXIMO_FOTO = 45000
 PESTANA_PEDIDOS = "Pedidos Germán"
 ARCHIVO_PEDIDOS = CARPETA / "pedidos_german.csv"
 NUEVO, VISTO, EN_PROCESO, PROCESADO, FINALIZADO = "nuevo", "visto", "en proceso", "procesado", "finalizado"
@@ -727,13 +730,31 @@ def _escribir_pedidos(df: pd.DataFrame) -> None:
         lugar.update([COLUMNAS_PEDIDOS] + df.values.tolist(), "A1", value_input_option="RAW")
 
 
-def guardar_pedido(usuario: str, tipo: str, mensaje: str, puesto: str = "") -> dict:
-    """Guarda un pedido nuevo para Germán (con la fecha, quién lo mandó y su puesto) y lo devuelve."""
+def foto_chica(contenido: bytes) -> str:
+    """Achica la foto hasta que entra en una celda de la planilla y la devuelve como texto (JPEG en base64)."""
+    import base64
+
+    from PIL import Image, ImageOps
+
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(contenido))).convert("RGB")
+    for lado, calidad in ((640, 60), (520, 55), (420, 50), (320, 45), (240, 40)):
+        copia = img.copy()
+        copia.thumbnail((lado, lado))
+        salida = io.BytesIO()
+        copia.save(salida, "JPEG", quality=calidad, optimize=True)
+        texto = base64.b64encode(salida.getvalue()).decode("ascii")
+        if len(texto) <= MAXIMO_FOTO:
+            return texto
+    return ""
+
+
+def guardar_pedido(usuario: str, tipo: str, mensaje: str, puesto: str = "", foto: str = "") -> dict:
+    """Guarda un pedido nuevo para Germán (con la fecha, quién lo mandó, su puesto y la foto chica) y lo devuelve."""
     import uuid
 
     fila = {c: "" for c in COLUMNAS_PEDIDOS}
     fila.update(id=uuid.uuid4().hex[:10], fecha=ahora().strftime(FORMATO_FECHA), usuario=usuario, puesto=puesto,
-                tipo=tipo, mensaje=mensaje.strip(), estado=NUEVO)
+                tipo=tipo, mensaje=mensaje.strip(), estado=NUEVO, foto=foto)
     lugar = _lugar_pedidos(crear=True)
     # Pestaña o archivo de una versión anterior (otras columnas): se pasa al formato nuevo sin perder nada.
     if isinstance(lugar, Path):

@@ -498,3 +498,31 @@ def test_bandeja_de_german_sin_clave_cargada_no_abre():
     at.query_params["seccion"] = "german"
     at.run()
     assert not at.exception and any("clave_german" in w.value for w in at.warning)
+
+
+def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
+    import seccion_german
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.session_state["pedido_producto"] = "IBUPIRAC 600 x 10 (código 7790000000003)"  # como si se hubiera escaneado
+    at.session_state["pedido_foto"] = registro.foto_chica(_png())
+    at.run()
+    at.selectbox(key="pedido_de").set_value("Gastón Colucci (Gasti, Gasto, Gas) · Repo/Carga")
+    at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
+    assert any("IBUPIRAC" in i.value for i in at.info)
+    _boton(at, "Mandar a Germán").click().run()  # sin mensaje: alcanza con el producto
+    assert not at.exception
+    pedido = registro.leer_pedidos().iloc[0]
+    assert pedido["mensaje"] == "📦 Producto: IBUPIRAC 600 x 10 (código 7790000000003)" and pedido["foto"]
+
+
+def _png():
+    import io
+
+    from PIL import Image
+
+    f = io.BytesIO()
+    Image.new("RGB", (800, 600), "white").save(f, "PNG")
+    return f.getvalue()
