@@ -34,9 +34,9 @@ def cargar(archivo: Path = ARCHIVO) -> list[dict]:
 
 
 def etiqueta(p: dict) -> str:
-    """Lo que se ve en la lista: 'Yesica Guzmán (Yesi) · Ventas'. Escribiendo cualquier parte, se filtra."""
-    apodos = f" ({', '.join(p['sobrenombres'])})" if p["sobrenombres"] else ""
-    return f"{p['nombre']}{apodos} · {p['puesto']}" if p["puesto"] else f"{p['nombre']}{apodos}"
+    """Lo que se ve en la lista: 'Yesica Guzmán · Ventas'. Los sobrenombres no se muestran (pedido de Edu,
+    30/11/2026): sirven para buscar (ver buscar())."""
+    return f"{p['nombre']} · {p['puesto']}" if p["puesto"] else p["nombre"]
 
 
 def buscar(texto: str, lista: list[dict]) -> dict | None:
@@ -51,4 +51,7 @@ def buscar(texto: str, lista: list[dict]) -> dict | None:
     for p in lista:
         if t == _sin_tildes(p["nombre"].split()[0]):
             return p
-    return None
+    # Lo que se empezó a escribir ("gast", "silvit"): si es el comienzo de una sola persona, es esa.
+    empiezan = [p for p in lista
+                if any(w.startswith(t) for w in _sin_tildes(p["nombre"]).replace(".", " ").split() + [_sin_tildes(s) for s in p["sobrenombres"]])]
+    return empiezan[0] if len(empiezan) == 1 else None
