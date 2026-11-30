@@ -242,3 +242,22 @@ def test_busquedas_mas_buscadas_sin_numeros():
     assert datos["todas"][0] == ("tafirol", 2)
     assert datos["sin_resultado"] == [("dermaglox zz", 1)]
     assert registro.mas_buscados(registro.leer_busquedas(), hoy=datetime(2030, 1, 1))["total"] == 0
+
+
+def test_pedidos_para_german_hecho_archivar_y_eliminar():
+    p = registro.guardar_pedido("Yessi", "🚫 Faltante", "  No hay Ibupirac 600  ")
+    registro.guardar_pedido("Maxi", "💡 Sugerencia", "Cambiar el exhibidor")
+    df = registro.leer_pedidos()
+    assert list(df["usuario"]) == ["Yessi", "Maxi"] and df.loc[0, "mensaje"] == "No hay Ibupirac 600"
+    assert set(df["estado"]) == {registro.NUEVO} and df.loc[0, "fecha"]
+
+    assert registro.cambiar_pedidos([p["id"]], registro.HECHO) == 1
+    assert registro.leer_pedidos().loc[0, "hecho_el"]
+    registro.cambiar_pedidos([p["id"]], registro.ARCHIVADO)
+    fila = registro.leer_pedidos().loc[0]
+    assert fila["estado"] == registro.ARCHIVADO and fila["archivado_el"] and fila["hecho_el"]
+    registro.cambiar_pedidos([p["id"]], registro.NUEVO)
+    assert registro.leer_pedidos().loc[0, "hecho_el"] == ""
+
+    assert registro.eliminar_pedidos([p["id"]]) == 1
+    assert list(registro.leer_pedidos()["usuario"]) == ["Maxi"]
