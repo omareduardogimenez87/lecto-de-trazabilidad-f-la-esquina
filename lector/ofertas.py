@@ -33,9 +33,21 @@ class Oferta:
     hasta: date | None
     nota: str
     precio_oferta: float | None = None  # precio final ya calculado (lista de precios de la quincena)
+    rubro: str = ""  # título de la tabla del Word (Capilares, Pañales...)
+
+    def tipo(self) -> str:
+        """La oferta normalizada: "2x1 / 50%" (del Excel nuevo) cuenta como "2x1"."""
+        o = " ".join(self.oferta.lower().split())
+        return "2x1" if o.replace(" ", "") in ("2x1", "2x1/50%") else o
+
+    def es_2x1(self) -> bool:
+        """Se cartelea como 2x1: los 2x1 y los 50 % (si lleva una sola, paga el 50 %)."""
+        if self.tipo() == "2x1":
+            return True
+        return self.tipo() not in ("3x2", "2da unidad") and self.descuento is not None and abs(self.descuento - 0.5) < 0.005
 
     def unidades(self) -> int:
-        return {"2x1": 2, "3x2": 3}.get(self.oferta.lower(), 1)
+        return {"2x1": 2, "3x2": 3}.get(self.tipo(), 1)
 
     def paga_el_cliente(self) -> float | None:
         """Mismo cálculo que la columna "Paga el cliente" del Excel."""
@@ -43,7 +55,7 @@ class Oferta:
             return self.precio_oferta
         if self.precio is None:
             return None
-        o, d = self.oferta.lower(), self.descuento or 0
+        o, d = self.tipo(), self.descuento or 0
         if o == "2x1":
             return self.precio
         if o == "3x2":
@@ -53,9 +65,9 @@ class Oferta:
         return self.precio * (1 - d)
 
     def texto_oferta(self) -> str:
-        if self.oferta.lower() in ("2x1", "3x2"):
+        if self.tipo() in ("2x1", "3x2"):
             return self.oferta
-        if self.oferta.lower() == "2da unidad" and self.descuento:
+        if self.tipo() == "2da unidad" and self.descuento:
             return f"{_pct(self.descuento)} en la 2da unidad"
         return f"{_pct(self.descuento)} de descuento" if self.descuento else (self.oferta or "—")
 

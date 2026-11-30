@@ -25,13 +25,14 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import alfabeta, ayuda, cajones, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, alfabeta, ayuda, instructivos, referencias, cajones, carteles, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+import seccion_precios
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas):
+for _modulo in (consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
@@ -186,10 +187,55 @@ def secretos() -> dict:
 # se prende en Secrets con  escaneo_activo = true  (el código del lector queda intacto).
 ESCANEO_ACTIVO = str(secretos().get("escaneo_activo", False)).strip().lower() in ("true", "1", "si", "sí")
 
+AVISO_ISSPSE = ("🧾 **ISSPSE (indicación de Germán, ROC):** en **mostrador** imprimí la **validación**; en **caja/perfumería**, "
+                "una **copia de la factura**. Adjuntala con las **recetas diarias** para auditoría.")
+
+# Reglas de venta de productos puntuales (se muestran arriba de la búsqueda, haya o no stock cargado).
+# Se activan si lo buscado, o el laboratorio de lo encontrado en ofertas/vademécum, tiene alguna de las palabras.
+# Para sumar otra: agregar una línea con las palabras (sin tildes, en minúscula) y el texto.
+REGLAS_PRODUCTO = [
+    # Pedido de Edu, 28/11/2026: no se pueden traer de otras sucursales para completar la receta o la venta.
+    (("lotoquis", "lotoquiz", "rubifen", "concerta", "ritalin", "luminal", "consiv", "dolofrix", "codelasa"),
+     "🚫 **No se trae de otra sucursal** (Lotoquis, Rubifen, Concerta, Ritalina, Luminal, Consiv, Dolofrix, Codelasa): "
+     "si **no hay stock** para completar la receta o la venta, enviá al paciente/cliente a la "
+     "**sucursal más cercana con stock**."),
+    (("lotoquis", "lotoquiz"),
+     "💊 **Lotoquis (anticonvulsivo):** además, **no se puede pedir por droguería**."),
+    # Pedido de Edu, 28/11/2026.
+    (("dominguez",),
+     "🏷️ **Laboratorio Domínguez:** a **todos** sus productos se les aplica **descuento**."),
+]
+
+
+def reglas_del_producto(pregunta: str, laboratorios: list[str] = ()) -> list[str]:
+    """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado."""
+    p = consultas.normalizar(" ".join([pregunta, *laboratorios]))
+    return [texto for palabras, texto in REGLAS_PRODUCTO if any(w in p for w in palabras)]
+
+
+# Botón "Psicotrópicos y estupefacientes" (pedido de Edu, 28/11/2026). Drogas y laboratorios: del sistema
+# de la farmacia (capturas de Edu) o, donde dice "a confirmar", sin dato cargado todavía.
+CONTROLADOS_ETIQUETA = "💊 Psicotrópicos y estupefacientes (ANMAT)"
+CONTROLADOS = [
+    ("Lotoquis", "Difenilhidantoinato de calcio (Simple) · con fenobarbital (Lotoquis y Lotoquis 5)", "Beta"),
+    ("Rubifen", "Metilfenidato", "a confirmar"),
+    ("Concerta", "Metilfenidato", "a confirmar"),
+    ("Ritalina", "Metilfenidato", "a confirmar"),
+    ("Consiv", "Metilfenidato", "Raffo"),
+    ("Luminal", "Fenobarbital", "a confirmar"),
+    ("Dolofrix", "Codeína + paracetamol (Forte, 30 mg) · tramadol (Tram) · tramadol + paracetamol (Plus) · "
+                 "diclofenac + codeína (Plus 50)", "Richmond"),
+    ("Codelasa", "a confirmar", "a confirmar"),
+]
+
+
 # Contraseña para entrar a la app (pedido de Edu, 24/11/2026). Se activa poniendo en Secrets
 #   clave_app = "la-clave"
 # Sin esa línea la app abre como siempre. Se pide una vez por sesión del navegador.
 CLAVE_APP = str(secretos().get("clave_app", "")).strip()
+# Contraseña de la pestaña 🏷️ Precios (pedido de Edu, 29/11/2026): en Secrets  clave_precios = "la-clave".
+# Una sola clave por persona: si la app pide clave_app, ahí también sirve clave_precios y entra solo a Precios.
+CLAVE_PRECIOS = str(secretos().get("clave_precios", "")).strip()
 if CLAVE_APP and not st.session_state.get("entro"):
     with st.form("form_clave", border=True):
         st.markdown("🔒 **Ingresá la contraseña de la app**")
@@ -199,6 +245,10 @@ if CLAVE_APP and not st.session_state.get("entro"):
 
             if _hmac.compare_digest(escrita.strip(), CLAVE_APP):
                 st.session_state["entro"] = True
+                st.session_state["precios_ok"] = True  # ya puso una clave: Precios no la vuelve a pedir
+                st.rerun()
+            if CLAVE_PRECIOS and _hmac.compare_digest(escrita.strip(), CLAVE_PRECIOS):
+                st.session_state.update(entro=True, precios_ok=True, solo_precios=True, modo_precios=True)
                 st.rerun()
             st.error("Contraseña incorrecta.")
     st.stop()
@@ -243,6 +293,23 @@ st.session_state.setdefault("items", [])
 st.session_state.setdefault("ronda", 0)  # cambia después de guardar, para vaciar la carga de fotos
 st.session_state.setdefault("avisos", [])  # mensajes para mostrar después de guardar
 st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas en esta ronda
+
+# ------------------------------------------------------------ 🏷️ Precios (carteles de ofertas)
+# Para las perfumeras: no hace falta elegir usuario. Se entra con el botón o con el link ?seccion=precios.
+if st.query_params.get("seccion") == "precios":
+    st.session_state["modo_precios"] = True
+if st.session_state.get("modo_precios"):
+    if not st.session_state.get("solo_precios"):
+        def volver_a_la_app():
+            st.session_state["modo_precios"] = False
+            st.query_params.pop("seccion", None)
+
+        st.button("⬅️ Volver a la app", key="volver_app", on_click=volver_a_la_app)
+    if seccion_precios.pedir_clave(CLAVE_PRECIOS):
+        seccion_precios.mostrar(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
+                                not in ("false", "0", "no"))
+    st.stop()
+st.button("🏷️ Precios (carteles)", key="ir_a_precios", on_click=lambda: st.session_state.update(modo_precios=True))
 
 # ------------------------------------------------------------ ¿quién usa la app?
 # Los nombres salen en el orden de usuarios.json.
@@ -936,17 +1003,27 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         st.caption("Por categoría: " + " · ".join(f"{c} ({n})" for c, n in cats.most_common(4))
                    + "  \nPor marca: " + " · ".join(f"{m} ({n})" for m, n in marcas.most_common(5)))
     ean_por_sku = {o.id.lstrip("0"): o.codigo for o in lista_ofertas if o.id}
+    # Precio de mostrador: solo el de la lista de ofertas/precios cargada (si el producto está ahí).
+    precio_por_sku = {o.id.lstrip("0"): o.precio for o in lista_ofertas if o.id and o.precio}
+    oferta_por_sku = {o.id.lstrip("0"): o for o in lista_ofertas if o.id}
+    precargar_fotos([(ean_por_sku.get(p.sku.lstrip("0"), ""), p.nombre, p.marca) for p in encontrados[:MINIATURAS_MAX]])
     for i, p in enumerate(encontrados[:maximo]):
         sku = p.sku.lstrip("0")
-        texto = (f"**{p.nombre}**  \n{p.marca} · _{p.categoria}_"
+        precio = precio_por_sku.get(sku)
+        texto = (f"**{p.nombre}**{etiqueta_id(p.sku)}  \n{p.marca} · _{p.categoria}_"
+                 + (f"  \n💲 Precio de mostrador: **{pesos(precio)}**" if precio else "")
                  + (f"  \n{ETIQUETA_OFERTA}" if sku in con_oferta else ""))
-        foto = miniatura(ean_por_sku.get(sku, ""), p.sku, p.nombre) if i < MINIATURAS_MAX else None
-        if foto:
-            c_foto, c_txt = st.columns([1, 4], vertical_alignment="center")
-            c_foto.image(foto, width=72)
-            c_txt.markdown(texto, unsafe_allow_html=True)
-        else:
-            st.markdown(texto, unsafe_allow_html=True)
+        texto += "  \n" + referencia(p.nombre, ean_por_sku.get(sku, ""), p.sku, p.marca, categoria=p.categoria)
+        # Referencia: la página de La Esquina (a veces tiene promos y precios exclusivos de la web).
+        texto += "  \n" + linea_web(ean_por_sku.get(sku, ""), p.nombre, p.marca)
+        ean = ean_por_sku.get(sku, "")
+        con_miniatura(miniatura(ean, p.sku, p.nombre, p.marca) if i < MINIATURAS_MAX else None, texto,
+                      {"ID (SKU)": p.sku, "Precio de mostrador": pesos(precio) if precio else "",
+                       "Marca": p.marca, "Categoría": p.categoria, "Código de barras": ean,
+                       **datos_web(ean, p.nombre, p.marca), **lo_que_hay_cargado(p.nombre, ean, p.sku, p.marca)})
+        oferta_sku = oferta_por_sku.get(sku)
+        if oferta_sku:
+            seccion_precios.boton_agregar(oferta_sku, "catalogo")
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
     st.divider()
@@ -957,18 +1034,132 @@ OFERTAS_ETIQUETA = "🏷️ Ofertas"
 ETIQUETA_OFERTA = ('<span style="display:inline-block; margin-top:.25rem; background:#e9473f; color:#fff; '
                    'font-weight:800; font-size:1.05rem; letter-spacing:.03em; padding:.2rem .7rem; '
                    'border-radius:999px; box-shadow:0 1px 3px rgba(0,0,0,.25);">🏷️ EN OFERTA</span>')
-MINIATURAS_MAX = 5  # fotos por búsqueda (las primeras), para que cargue rápido
+MINIATURAS_MAX = 10  # fotos por búsqueda (las primeras); se piden todas a la vez
 # Fotos desde la tienda web: prendidas salvo que en Secrets diga  fotos_tienda = false
 FOTOS_TIENDA = str(secretos().get("fotos_tienda", True)).strip().lower() not in ("false", "0", "no")
 
 
-@st.cache_data(ttl=7 * 24 * 3600, show_spinner=False)
-def miniatura(ean: str, sku: str, nombre: str):
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def miniatura(ean: str, sku: str, nombre: str, marca: str = ""):
     """Foto chiquita del producto: la de consultas/fotos/ o, si no hay, la de la tienda web. None si no hay."""
     local = miniaturas.foto_local(ean, sku)
     if local:
         return str(local)
-    return miniaturas.foto_de_la_tienda(ean, nombre) if FOTOS_TIENDA else None
+    return miniaturas.foto_de_la_tienda(ean, nombre, marca) if FOTOS_TIENDA else None
+
+
+def precargar_fotos(pedidos: list) -> None:
+    """Pide a la vez las fotos que no están en consultas/fotos/ (así no se esperan de a una)."""
+    if FOTOS_TIENDA:
+        miniaturas.precargar(pedidos)  # también con foto propia: así se trae el link y el precio web
+
+
+def pesos(n: float) -> str:
+    """12345.5 → "\\$ 12.346" (el \\ es para que Streamlit no lo tome como fórmula)."""
+    return "\\$ " + f"{n:,.0f}".replace(",", ".")
+
+
+def etiqueta_id(sku: str) -> str:
+    """ID (el SKU de la página web) a la derecha del nombre, chiquito y en gris (pedido de Edu, 29/11)."""
+    sku = (sku or "").strip()
+    return (f' <span style="white-space:nowrap; font-size:.85em; color:#7a6a85; font-weight:600;">'
+            f'· ID {sku}</span>') if sku else ""
+
+
+def con_id_al_lado(ficha: str, sku: str) -> str:
+    """Pone el ID al final del primer renglón (el del nombre) de una ficha ya armada."""
+    primero, sep, resto = ficha.partition("  \n")
+    return primero + etiqueta_id(sku) + sep + resto
+
+
+def linea_web(ean: str, nombre: str, marca: str = "") -> str:
+    """Renglón de la página web de La Esquina: precio web y link directo a la ficha del producto.
+
+    Si el producto no se encontró en la página, queda la búsqueda en Google como antes.
+    """
+    web = miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None
+    if web:
+        precio = ""
+        if web.get("precio"):
+            precio = f"**Precio web: {pesos(web['precio'])}**"
+            if web.get("antes"):
+                precio += f" ~~{pesos(web['antes'])}~~"
+            precio += " · "
+        return f"🌐 {precio}[Ver en la página web]({web['link']})"
+    return f"🌐 [Buscarlo en la página web]({miniaturas.link_de_busqueda(nombre)})"
+
+
+# Cuadrito que va en lugar de la foto cuando no se encuentra ninguna (así la lista queda prolija).
+SIN_FOTO = ('<div style="width:64px; height:64px; border-radius:10px; background:#f1ecf4; '
+            'display:flex; align-items:center; justify-content:center; font-size:1.8rem;">💊</div>')
+
+
+def detalles_tecnicos(datos: dict) -> None:
+    """Desplegable "Ficha del producto" con los datos que haya (pedido de Edu, 29/11). Los vacíos no se muestran."""
+    filas = [(k, str(v).strip()) for k, v in datos.items() if v and str(v).strip()]
+    if not filas:
+        return
+    with st.expander("📋 Ficha del producto"):
+        st.markdown("  \n".join(f"**{k}:** {v if chr(92) + '$' in v else v.replace('$', chr(92) + '$')}" for k, v in filas))
+
+
+def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: str = "",
+                       con_vademecum: bool = True, con_oferta: bool = True) -> dict:
+    """Para la Ficha del producto: lo demás que tiene cargado la app de ese producto (pedido de Edu, 29/11).
+
+    Vademécum (por código de barras, exacto), oferta (por SKU o código), cajón, si es
+    psicotrópico/estupefaciente y las reglas de venta. Lo que no está, no se muestra.
+    """
+    d: dict[str, str] = {}
+    if con_vademecum and ean:
+        for nom, c in todos_los_vademecum():
+            if c.codigo and c.codigo.lstrip("0") == ean.lstrip("0"):
+                d[f"Cobertura {nom}"] = c.porcentaje
+    if con_oferta and (sku or ean):
+        lista = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
+                            precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0)
+        o = next((o for o in lista if (sku and o.id and o.id.lstrip("0") == sku.lstrip("0"))
+                  or (ean and o.codigo and o.codigo.lstrip("0") == ean.lstrip("0"))), None)
+        if o:
+            d["Oferta"] = o.texto_oferta() + (f" · hasta {o.hasta.strftime('%d/%m/%Y')}" if o.hasta else "")
+    items = mapa_de_cajones(cajones.ARCHIVO.stat().st_mtime if cajones.ARCHIVO.exists() else 0)
+    en_cajon = cajones.buscar(items, nombre)[:1] if items else []
+    if en_cajon:
+        d["Cajón"] = f"{en_cajon[0].cajon} ({en_cajon[0].nombre})" + (" · nombre a confirmar" if en_cajon[0].a_confirmar else "")
+    n = consultas.normalizar(nombre)
+    control = next((x for x in CONTROLADOS if consultas.normalizar(x[0]) in n.split()), None)
+    if control:
+        d["Psicotrópico / estupefaciente (ANMAT)"] = f"Sí · {control[1]}"
+    reglas = reglas_del_producto(nombre, [laboratorio] if laboratorio else [])
+    if reglas:
+        d["Reglas de venta"] = "  \n".join(reglas)
+    return d
+
+
+def datos_web(ean: str, nombre: str, marca: str = "", con_descripcion: bool = True) -> dict:
+    """Lo que trae la página de La Esquina para los detalles (si el producto está ahí)."""
+    web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
+    d = {"Precio web": (pesos(web["precio"]) + (f" (antes {pesos(web['antes'])})" if web.get("antes") else ""))
+         if web.get("precio") else "",
+         "Código de barras (web)": web.get("ean") if web.get("ean") != ean else ""}
+    if con_descripcion:  # en medicamentos no: la indicación la da la farmacéutica (regla de la app)
+        d["Descripción (página web)"] = web.get("descripcion", "")
+    return d
+
+
+def con_miniatura(foto, texto: str, detalles: dict | None = None) -> None:
+    """Resultado de búsqueda como tarjeta: foto chiquita a la izquierda y los datos a la derecha."""
+    # El key "miniatura_..." hace que el CSS la deje en una fila también en el celular.
+    with st.container(key=f"miniatura_{uuid.uuid4().hex[:10]}"):
+        c_foto, c_txt = st.columns([1, 4], vertical_alignment="center")
+    if foto:
+        c_foto.image(foto, width=72)
+    else:
+        c_foto.markdown(SIN_FOTO, unsafe_allow_html=True)
+    c_txt.markdown(texto, unsafe_allow_html=True)
+    if detalles:
+        with c_txt:
+            detalles_tecnicos(detalles)
 
 
 @st.cache_data(show_spinner=False)
@@ -983,27 +1174,49 @@ SECCIONES_CON_BOTON = ()  # ninguna sección del .md tiene botón (pedido de Edu
 ESTILO_BUSCADOR = """
 <style>
 /* Caja de texto y botón 🔎 en la misma línea, también en el celular; sin el cartel "Press Enter". */
-.st-key-buscador [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .4rem; align-items: center; }
+.st-key-buscador [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .3rem; align-items: center; }
 .st-key-buscador [data-testid="stColumn"]:first-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
-.st-key-buscador [data-testid="stColumn"]:last-child { flex: 0 0 3rem !important; min-width: 3rem !important; width: 3rem !important; }
+.st-key-buscador [data-testid="stColumn"]:last-child { flex: 0 0 2.2rem !important; min-width: 2.2rem !important; width: 2.2rem !important; }
 .st-key-buscador [data-testid="InputInstructions"] { display: none !important; }
-.st-key-buscador [data-testid="stFormSubmitButton"] button { min-height: 2.6rem; padding: 0; font-size: 1.2rem; }
-.st-key-buscador input { padding-right: 2.6rem !important; }
+/* Cuadro de búsqueda más grande y los íconos 🔎 🎤 📷 más compactos (pedido de Edu). */
+.st-key-buscador input { min-height: 3rem; font-size: 1.05rem !important; }
+.st-key-encabezado_asistente [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; align-items: flex-start; }
+.st-key-encabezado_asistente [data-testid="stColumn"]:first-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+.st-key-encabezado_asistente [data-testid="stColumn"]:last-child { flex: 0 0 2.2rem !important; min-width: 2.2rem !important; width: 2.2rem !important; }
+.st-key-encabezado_asistente [data-testid="stPopover"] button { min-height: 2rem; height: 2rem; width: 2.2rem; padding: 0; border-radius: 50%; }
+.st-key-encabezado_asistente [data-testid="stPopover"] button [data-testid="stIconMaterial"] { display: none; }
+.st-key-buscador [data-testid="stFormSubmitButton"] button { min-height: 3rem; padding: 0; font-size: 1.05rem; }
+/* La 🔎 adentro del recuadro de búsqueda (pedido de Edu): un solo recuadro con el texto y la lupa a la derecha. */
+.st-key-buscador [data-testid="stForm"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0 !important;
+  align-items: center; background: #f8f8f7; border: 1px solid rgba(49,51,63,.2); border-radius: .5rem; }
+.st-key-buscador [data-testid="stForm"] [data-testid="stHorizontalBlock"]:focus-within { border-color: #8B5A9E; }
+.st-key-buscador [data-testid="stForm"] [data-testid="stColumn"]:first-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+.st-key-buscador [data-testid="stForm"] [data-testid="stColumn"]:last-child { flex: 0 0 2.6rem !important; min-width: 2.6rem !important; width: 2.6rem !important; }
+.st-key-buscador [data-testid="stTextInputRootElement"], .st-key-buscador [data-baseweb="base-input"] { border: none !important; background: transparent !important; }
+.st-key-buscador [data-testid="stFormSubmitButton"] button { border: none !important; background: transparent !important; box-shadow: none !important; }
+/* Resultados con foto: miniatura a la izquierda y datos a la derecha, también en el celular. */
+[class*="st-key-miniatura_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .75rem; }
+[class*="st-key-miniatura_"] [data-testid="stColumn"]:first-child { flex: 0 0 72px !important; min-width: 72px !important; width: 72px !important; }
+[class*="st-key-miniatura_"] [data-testid="stColumn"]:last-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+[class*="st-key-miniatura_"] img { border-radius: 10px; background: #fff; object-fit: contain; max-height: 72px; }
 /* Fila del buscador: [caja + 🔎] y al lado el 📷 para consultar con foto. */
-.st-key-fila_buscar [data-testid="stHorizontalBlock"]:has(.st-key-foto_consulta) { flex-wrap: nowrap !important; gap: .4rem; align-items: center; }
+.st-key-fila_buscar [data-testid="stHorizontalBlock"]:has(.st-key-foto_consulta) { flex-wrap: nowrap !important; gap: .3rem; align-items: center; }
 .st-key-fila_buscar [data-testid="stColumn"]:has(.st-key-buscador) { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
-.st-key-fila_buscar [data-testid="stColumn"]:has(.st-key-foto_consulta) { flex: 0 0 3rem !important; min-width: 3rem !important; width: 3rem !important; }
+.st-key-fila_buscar [data-testid="stColumn"]:has(.st-key-foto_consulta) { flex: 0 0 2.2rem !important; min-width: 2.2rem !important; width: 2.2rem !important; }
 .st-key-foto_consulta [data-testid="stFileUploaderDropzoneInstructions"],
 .st-key-foto_consulta [data-testid="stFileChip"], .st-key-foto_consulta [data-testid="stFileUploaderFile"] { display: none !important; }
 .st-key-foto_consulta section { padding: 0; background: transparent; border: none; display: block; min-height: 0; }
 .st-key-foto_consulta section > span, .st-key-foto_consulta section button { display: block !important; width: 100% !important; max-width: none; }
-.st-key-foto_consulta section button { min-height: 2.6rem; padding: 0; font-size: 0 !important; border-radius: .5rem; }
+.st-key-foto_consulta section button { min-height: 3rem; padding: 0; font-size: 0 !important; border-radius: .5rem; }
 .st-key-foto_consulta section button * { display: none !important; }
-.st-key-foto_consulta section button::before { content: "📷"; font-size: 1.2rem; }
-.boton-voz { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); border: none; background: transparent;
-  font-size: 1.25rem; cursor: pointer; z-index: 5; padding: .2rem; line-height: 1; }
-.boton-voz.escuchando { animation: latido 1s infinite; }
-@keyframes latido { 50% { transform: translateY(-50%) scale(1.25); } }
+.st-key-foto_consulta section button::before { content: "📷"; font-size: 1.05rem; }
+/* 🎤 entre la 🔎 y la 📷: orden lupa, micrófono, cámara (pedido de Edu). */
+.boton-voz { flex: 0 0 2.2rem; width: 2.2rem; min-width: 2.2rem; height: 3rem; border: 1px solid rgba(49,51,63,.2);
+  border-radius: .5rem; background: #fff; font-size: 1.05rem; cursor: pointer; padding: 0; line-height: 1; align-self: center; }
+.st-key-buscador input::-webkit-calendar-picker-indicator { display: none !important; }
+.boton-borrar { border: none; background: transparent; color: #8a8a8a; font-size: 1rem; padding: 0 .6rem; cursor: pointer; line-height: 1; }
+.boton-voz.escuchando { animation: latido 1s infinite; background: #fde8e8; }
+@keyframes latido { 50% { transform: scale(1.15); } }
 </style>
 """
 
@@ -1016,8 +1229,8 @@ const win = window.parent;
 const Reconocer = win.SpeechRecognition || win.webkitSpeechRecognition;
 function poner() {
   const caja = doc.querySelector('.st-key-buscador input');
-  if (!Reconocer || !caja || caja.parentElement.querySelector('.boton-voz')) return;
-  caja.parentElement.style.position = 'relative';
+  const colBuscar = doc.querySelector('.st-key-fila_buscar [data-testid="stColumn"]:has(.st-key-buscador)');
+  if (!Reconocer || !caja || !colBuscar || doc.querySelector('.boton-voz')) return;
   const b = doc.createElement('button');
   b.type = 'button'; b.className = 'boton-voz'; b.textContent = '🎤'; b.title = 'Dictar por voz';
   b.onclick = () => {
@@ -1034,10 +1247,51 @@ function poner() {
     r.onerror = () => b.classList.remove('escuchando');
     r.start();
   };
-  caja.parentElement.appendChild(b);
+  colBuscar.after(b);  // queda entre la 🔎 y la 📷
 }
 poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
+</script>
+"""
+# Autocompletar (lista de nombres que propone el navegador mientras se escribe) y la ✖ para borrar la caja.
+SCRIPT_CAJA = """
+<script>
+const doc = window.parent.document;
+const win = window.parent;
+const NOMBRES = __NOMBRES__;
+function lista() {
+  let dl = doc.getElementById('nombres-buscador');
+  if (!dl) {
+    dl = doc.createElement('datalist'); dl.id = 'nombres-buscador';
+    const frag = doc.createDocumentFragment();
+    NOMBRES.forEach(n => { const o = doc.createElement('option'); o.value = n; frag.appendChild(o); });
+    dl.appendChild(frag); doc.body.appendChild(dl);
+  }
+}
+function escribir(caja, texto) {
+  const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
+  setter.call(caja, texto);
+  caja.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function poner() {
+  const caja = doc.querySelector('.st-key-buscador input');
+  if (!caja) return;
+  lista();
+  if (caja.getAttribute('list') !== 'nombres-buscador') { caja.setAttribute('list', 'nombres-buscador'); caja.setAttribute('autocomplete', 'off'); }
+  const raiz = caja.closest('[data-testid="stTextInputRootElement"]');
+  let x = doc.querySelector('.boton-borrar');
+  if (raiz && !raiz.contains(x)) {
+    if (x) x.remove();
+    x = doc.createElement('button');
+    x.type = 'button'; x.className = 'boton-borrar'; x.textContent = '✖'; x.title = 'Borrar lo escrito';
+    x.onclick = () => { const c = doc.querySelector('.st-key-buscador input'); escribir(c, ''); c.focus(); x.style.display = 'none'; };
+    raiz.appendChild(x);
+  }
+  if (x) x.style.display = caja.value ? 'block' : 'none';
+}
+poner();
+new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
+doc.addEventListener('input', poner, true);
 </script>
 """
 TITULO_AYUDANTE = "Asistente La Esquina"  # no usa IA: busca en los archivos de la carpeta consultas
@@ -1052,14 +1306,18 @@ def mostrar_cajones(encontrados) -> None:
 
 
 def mostrar_ofertas(lista, hoy) -> None:
+    precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
-        if foto:
-            c_foto, c_txt = st.columns([1, 4])
-            c_foto.image(foto, width=72)
-            c_txt.markdown(ofertas.ficha(o, hoy))
-        else:
-            st.markdown(ofertas.ficha(o, hoy))
+        nombre_o = f"{o.producto} {o.presentacion}".strip()
+        con_miniatura(foto, con_id_al_lado(ofertas.ficha(o, hoy), o.id) + "  \n" + referencia(nombre_o, o.codigo, o.id)
+                      + "  \n" + linea_web(o.codigo, nombre_o),
+                      {"ID (SKU)": o.id, "Precio de mostrador": pesos(o.precio) if o.precio else "",
+                       "Producto": o.producto, "Presentación": o.presentacion,
+                       "Laboratorio": o.laboratorio, "Código de barras": o.codigo, "Nota": o.nota,
+                       **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
+                                                                              con_oferta=False)})
+        seccion_precios.boton_agregar(o, "ofertas")
         st.divider()
 
 
@@ -1116,11 +1374,80 @@ def mostrar_alfabeta(medicamento: str) -> bool:
     return mostro
 
 
+@st.cache_data(show_spinner=False)
+def instructivos_cargados(_mtime: float) -> list:
+    return instructivos.leer()
+
+
 def todos_los_vademecum() -> list:
     lista = []
     for nombre, ruta in vademecum.fuentes().values():
         lista += [(nombre, c) for c in vademecum_cargado(str(ruta), ruta.stat().st_mtime)]
     return lista
+
+
+@st.cache_data(show_spinner=False)
+def nombres_para_autocompletar(_lista_ofertas, _items_cajones, _productos, _vademecum, clave: str) -> list[str]:
+    """Nombres que propone el buscador mientras se escribe: marcas y drogas del vademécum, ofertas, catálogo y cajones."""
+    nombres = set(vademecum.vocabulario([c for _, c in _vademecum]))
+    nombres.update(o.producto.split()[0] for o in _lista_ofertas if o.producto)
+    nombres.update(p.marca for p in _productos if p.marca)
+    nombres.update(it.nombre for it in _items_cajones if it.nombre)
+    vistos, salida = set(), []
+    for n in sorted(nombres, key=str.lower):
+        n = " ".join(str(n).split())
+        if len(n) >= 3 and n.lower() not in vistos:
+            vistos.add(n.lower())
+            salida.append(n)
+    return salida
+
+
+def anotar_busqueda(texto: str, quien: str, encontro: bool) -> None:
+    """Anota la búsqueda para "Más buscados". En la nube va aparte (en segundo plano) para no demorar la respuesta."""
+    def anotar():
+        try:
+            registro.anotar_busqueda(texto, quien, encontro)
+        except Exception:
+            pass  # si falla, la búsqueda igual funciona
+    if registro.en_la_nube():  # la lista se actualiza sola cada 5 minutos
+        import threading
+        threading.Thread(target=anotar, daemon=True).start()
+    else:
+        anotar()
+        busquedas_guardadas.clear()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def busquedas_guardadas():
+    return registro.leer_busquedas()
+
+
+def mostrar_mas_buscados() -> None:
+    """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró."""
+    try:
+        datos = registro.mas_buscados(busquedas_guardadas())
+    except Exception:
+        return
+    if not datos["total"]:
+        return
+    with st.expander(f"📊 Más buscados de la semana ({datos['total']} búsquedas)"):
+        st.markdown("  \n".join(f"{i}. **{t}** · {n} {'vez' if n == 1 else 'veces'}"
+                                for i, (t, n) in enumerate(datos["todas"], 1)))
+        if datos["sin_resultado"]:
+            st.markdown("**🔍 Buscados que no se encontraron** (conviene cargarlos o revisar cómo se escriben)")
+            st.markdown("  \n".join(f"- {t} · {n} {'vez' if n == 1 else 'veces'}" for t, n in datos["sin_resultado"]))
+        st.caption("Últimos 7 días. No se anotan números (DNI, matrículas ni códigos).")
+
+
+def nueva_busqueda() -> None:
+    """Al tocar 🔎 o Enter: guarda lo escrito como la búsqueda a mostrar (aunque después se vacíe la caja)."""
+    st.session_state["consulta_activa"] = st.session_state.get("consulta_txt", "")
+    st.session_state["anotar_busqueda"] = True  # para "Más buscados de la semana"
+
+
+def olvidar_busqueda() -> None:
+    """Al tocar una categoría (Ofertas, Cajones...): se deja de mostrar la búsqueda anterior."""
+    st.session_state["consulta_activa"] = ""
 
 
 def sugerir(texto: str, sufijo: str = "", lugar: str = "general") -> None:
@@ -1136,7 +1463,35 @@ def sugerir(texto: str, sufijo: str = "", lugar: str = "general") -> None:
     for i, o in enumerate(opciones[:6]):
         if columnas[i % len(columnas)].button(o, key=f"sugerencia_{lugar}_{i}_{o}"):
             st.session_state["consulta_sugerida"] = o + sufijo
+            st.session_state["anotar_busqueda"] = True
             st.rerun()
+
+
+TOPE_VARIANTES = 300  # cuántos renglones del vademécum se juntan antes de filtrar
+MOSTRAR_COBERTURA = 15  # renglones de la tabla de cobertura
+
+
+def filtros_de_variantes(pares: list, clave: str, desde: int = 5) -> list:
+    """Si la búsqueda trae muchas variantes ("t4 levo"), filtros para tildar: marca, dosis, presentación y laboratorio.
+
+    Las opciones salen solo de lo que encontró esa búsqueda. Sin nada tildado, muestra todo.
+    """
+    lista = [c for _, c in pares]
+    opciones = vademecum.variantes(lista)
+    if len(pares) < desde or not opciones:
+        return pares
+    elegidos = {}
+    with st.expander(f"🔎 Filtrar las {len(pares)} variantes ({', '.join(opciones).lower()})"):
+        for nombre, valores in opciones.items():
+            elegidos[nombre] = st.pills(nombre, valores, selection_mode="multi",
+                                        key=f"filtro_{clave}_{nombre}") or []
+    if not any(elegidos.values()):
+        return pares
+    quedan = {id(c) for c in vademecum.filtrar(lista, elegidos)}
+    pares = [(n, c) for n, c in pares if id(c) in quedan]
+    if not pares:
+        st.caption("Ninguna variante tiene todo lo tildado: destildá algún filtro.")
+    return pares
 
 
 def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
@@ -1144,19 +1499,157 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
 
     No se muestra para qué sirve ni dosis: eso lo responde la farmacéutica (regla de la app).
     """
+    pares = [(nombre, c) for nombre, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
+    pares = filtros_de_variantes(pares, f"ficha_{consultas.normalizar(pregunta)}")
     por_producto: dict[str, list] = {}
-    for nombre, c in todos_los_vademecum():
-        if vademecum.buscar([c], pregunta):
-            por_producto.setdefault(c.producto, []).append((nombre, c))
-    for producto, filas in list(por_producto.items())[:maximo]:
+    for nombre, c in pares:
+        por_producto.setdefault(c.producto, []).append((nombre, c))
+    mostrar = list(por_producto.items())[:maximo]
+    precargar_fotos([(filas[0][1].codigo, producto) for producto, filas in mostrar[:MINIATURAS_MAX]])
+    for i, (producto, filas) in enumerate(mostrar):
         c = filas[0][1]
         coberturas = " · ".join(f"{n} {x.porcentaje}" for n, x in filas)
-        st.markdown(f"💊 **{producto}**  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
-                    + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n🩺 Cobertura: {coberturas}"
-                    + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})")
+        foto = miniatura(c.codigo, "", producto) if i < MINIATURAS_MAX else None
+        web = miniaturas.web_de_la_esquina(c.codigo, producto) if FOTOS_TIENDA else None
+        con_miniatura(foto, f"💊 **{producto}**{etiqueta_id((web or {}).get('sku', ''))}  \n🏭 {c.laboratorio or '—'} · 🧪 Droga: {c.droga or '—'}"
+                    + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
+                    + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
+                    + f"  \n{linea_accion(c, web)}  \n{linea_web(c.codigo, producto)}",
+                    {"ID (SKU web)": (web or {}).get("sku", ""), "Nombre comercial": c.marca, "Presentación": producto,
+                     "Laboratorio": c.laboratorio, "Droga (monodroga)": c.droga, "Código de barras": c.codigo,
+                     **{f"Cobertura {n}": x.porcentaje for n, x in filas},
+                     **datos_web(c.codigo, producto, con_descripcion=False),
+                     **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
     if len(por_producto) > maximo:
         st.caption(f"…y {len(por_producto) - maximo} presentaciones más en el vademécum.")
+    if por_producto:
+        st.caption(f"💡 {accion.AVISO}")
     return bool(por_producto)
+
+
+def resumen_del_producto(pregunta: str, encontradas: list, en_cajon: list) -> None:
+    """Arriba de la búsqueda de un producto: en qué listas cargadas figura y en cuáles no, y el link a PAMI.
+
+    Solo si el producto aparece en algún vademécum, oferta o cajón (si no, es otra consulta).
+    """
+    obras = {}
+    for nombre, c in todos_los_vademecum():
+        if vademecum.buscar([c], pregunta):
+            obras.setdefault(nombre, c)
+    if not (obras or encontradas or en_cajon):
+        return
+    figura = []
+    if encontradas:
+        figura.append(f"🏷️ Ofertas ({len(encontradas)})")
+    if en_cajon:
+        figura.append("🗄️ Cajón")
+    figura += [f"🩺 {n}" for n in obras]
+    no_figura = [n for n, _ in vademecum.fuentes().values() if n not in obras]
+    if not encontradas:
+        no_figura.insert(0, "Ofertas")
+    texto = "📋 **Lo que hay cargado de este producto:** " + " · ".join(figura)
+    if no_figura:
+        texto += f"  \nNo figura en: {', '.join(no_figura)}."
+    texto += "  \nPAMI y OSDOP no tienen vademécum cargado: PAMI se consulta en Alfabeta."
+    st.info(texto)
+    marca = vademecum.marca_corta(next(iter(obras.values()), vademecum.Cobertura(pregunta, "", "", "")))
+    s_m = "-".join(re.findall(r"[a-z0-9]+", consultas.normalizar(marca)))
+    if s_m:
+        st.link_button(f"PAMI (Alfabeta): {marca.upper()}", f"https://www.alfabeta.net/precio/{s_m}.html",
+                       use_container_width=True)
+
+
+@st.cache_data(show_spinner=False)
+def tabla_de_acciones(_mtime: float) -> dict:
+    return accion.leer()
+
+
+@st.cache_data(show_spinner=False)
+def tabla_de_referencias(_mtime: float):
+    return referencias.leer()
+
+
+def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "", web: dict | None = None,
+               categoria: str = "") -> str:
+    """Renglón "💡" para cualquier artículo (pedido de Edu, 29/11), siempre de una fuente, en este orden:
+
+    1. El archivo de acciones por SKU.  2. El vademécum por código de barras → acción de la droga.
+    3. La ficha de la página de La Esquina (acción terapéutica o, si no, el comienzo de la descripción).
+    4. Si no hay nada: "sin dato" y el link a Google modo IA.
+    """
+    tabla = tabla_de_acciones(accion.ARCHIVO.stat().st_mtime if accion.ARCHIVO.exists() else 0)
+    dato = accion.del_sku(tabla, sku)
+    if not dato and ean:
+        c = next((c for _, c in todos_los_vademecum() if c.codigo and c.codigo.lstrip("0") == ean.lstrip("0")), None)
+        dato = accion.de_la_droga(tabla, c.droga) if c else None
+    if dato:
+        return accion.texto(dato)
+    if web is None:
+        web = (miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None) or {}
+    if web.get("accion"):
+        return accion.texto({"accion": web["accion"], "fuente": "página web de La Esquina"})
+    refs = tabla_de_referencias(referencias.ARCHIVO.stat().st_mtime if referencias.ARCHIVO.exists() else 0)
+    dato = referencias.buscar(refs, nombre)  # por marca o tipo de producto (Bengue, Tafirol, shampoo...)
+    if dato:
+        return accion.texto(dato)
+    if web.get("descripcion"):
+        corta = web["descripcion"] if len(web["descripcion"]) <= 140 else web["descripcion"][:140].rsplit(" ", 1)[0] + "…"
+        corta = corta.replace("$", "\\$")  # que Streamlit no lo tome como fórmula
+        return accion.texto({"etiqueta": "Referencia", "accion": corta, "fuente": "página web de La Esquina"})
+    dato = referencias.buscar([], "", categoria)  # al menos el tipo de producto según la categoría
+    if dato:
+        return accion.texto(dato) + (" · [🤖 preguntar a Google (modo IA)](https://www.google.com/search?udm=50&q="
+                                     + quote(f"qué es {nombre}") + ")")
+    return ("💡 Referencia: sin dato · [🤖 preguntar a Google (modo IA)](https://www.google.com/search?udm=50&q="
+            + quote(f"qué es {nombre}") + ")")
+
+
+def mostrar_de_la_web(pregunta: str, ya_mostrados: set, maximo: int = 10) -> bool:
+    """Productos de la página de La Esquina para lo buscado, con foto, precio web, ID y ficha."""
+    if not FOTOS_TIENDA or len(pregunta.strip()) < 3:
+        return False
+    lista = [w for w in miniaturas.productos_de_la_esquina(pregunta, maximo)
+             if not (w.get("sku") and w["sku"].lstrip("0") in ya_mostrados)]
+    if not lista:
+        return False
+    st.markdown(f"<small>🌐 En la página web de La Esquina · {len(lista)}</small>", unsafe_allow_html=True)
+    for w in lista:
+        precio = f"💲 **Precio web: {pesos(w['precio'])}**" + (f" ~~{pesos(w['antes'])}~~" if w.get("antes") else "") \
+            if w.get("precio") else "💲 Precio web: _sin dato_"
+        texto = (f"**{w['nombre']}**{etiqueta_id(w.get('sku', ''))}" + (f"  \n{w['marca']}" if w.get("marca") else "")
+                 + f"  \n{precio}  \n" + referencia(w["nombre"], w.get("ean", ""), w.get("sku", ""), w.get("marca", ""), web=w)
+                 + f"  \n🌐 [Ver en la página web]({w['link']})")
+        con_miniatura(w.get("foto"), texto,
+                      {"ID (SKU)": w.get("sku"), "Precio web": pesos(w["precio"]) if w.get("precio") else "",
+                       "Marca": w.get("marca"), "Código de barras": w.get("ean"),
+                       "Descripción (página web)": w.get("descripcion"),
+                       **lo_que_hay_cargado(w["nombre"], w.get("ean", ""), w.get("sku", ""), w.get("marca", ""))})
+    st.caption(f"🔎 [Ver todo en la página web]({miniaturas.link_de_busqueda(pregunta)})")
+    st.divider()
+    return True
+
+
+def google_modo_ia(c) -> str:
+    """Link a Google en modo IA preguntando la acción terapéutica (se abre en el celular, la app no lo lee)."""
+    pregunta = f"acción terapéutica de {vademecum.marca_corta(c)} ({c.droga})" if c.droga else f"acción terapéutica de {c.producto}"
+    return "https://www.google.com/search?udm=50&q=" + quote(pregunta)
+
+
+def linea_accion(c, web: dict | None = None) -> str:
+    """Acción terapéutica, siempre copiada de una fuente (nada inventado), en este orden:
+
+    1. El archivo consultas/Accion_Terapeutica.csv (con su fuente).
+    2. La ficha del producto en la página de La Esquina, si dice "Acción terapéutica: ...".
+    3. Si no hay: "sin dato" con links a Alfabeta y a Google modo IA (pedido de Edu, 29/11).
+    """
+    dato = accion.de_la_droga(tabla_de_acciones(accion.ARCHIVO.stat().st_mtime if accion.ARCHIVO.exists() else 0), c.droga)
+    if dato:
+        return accion.texto(dato)
+    if web and web.get("accion"):
+        return accion.texto({"accion": web["accion"], "fuente": "página web de La Esquina"})
+    s_m = "-".join(re.findall(r"[a-z0-9]+", consultas.normalizar(vademecum.marca_corta(c))))
+    return (f"💡 Acción terapéutica: sin dato · [ver en Alfabeta](https://www.alfabeta.net/precio/{s_m}.html)"
+            f" · [🤖 preguntar a Google (modo IA)]({google_modo_ia(c)})")
 
 
 if consultas.ARCHIVO.exists():
@@ -1173,36 +1666,45 @@ if consultas.ARCHIVO.exists():
         # Encabezado con el ayudante: la cruz pixelada con ojitos (el ícono de la app), más grande y amigable.
         avatar = (f'<img src="data:image/png;base64,{en_base64(ICONO_APP)}" alt="" style="height:3rem; width:3rem; '
                   f'image-rendering:pixelated; background:#f4f7e1; border-radius:50%; padding:.3rem;">') if ICONO_APP.exists() else "🤖"
-        st.markdown(
-            f'<div style="display:flex; align-items:center; gap:.7rem; margin-bottom:.2rem;">{avatar}'
-            f'<div><div style="font-size:1.2rem; font-weight:700; line-height:1.2;">{TITULO_AYUDANTE}</div>'
-            f'<div style="font-size:.85rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
-            unsafe_allow_html=True,
-        )
-        st.caption("Escribí (o dictá con 🎤) una palabra o el número del código y tocá 🔎 o Enter (ej.: OSDE, Galeno, Tafirol, ibuprofeno, Ctrl+V, "
-                   "quién trabaja hoy). Con 📷 sacás una foto del producto o de su código de barras y lo busca solo. "
-                   "Para los cajones sirve aunque esté mal escrito.")
+        # Encabezado: título a la izquierda y la ayuda chiquita (❓) arriba a la derecha (pedido de Edu).
+        with st.container(key="encabezado_asistente"):
+            col_tit, col_ayuda = st.columns([8, 1])
+            col_tit.markdown(
+                f'<div style="display:flex; align-items:center; gap:.7rem; margin-bottom:.2rem;">{avatar}'
+                f'<div><div style="font-size:1.2rem; font-weight:700; line-height:1.2;">{TITULO_AYUDANTE}</div>'
+                f'<div style="font-size:.85rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
+                unsafe_allow_html=True,
+            )
+            with col_ayuda.popover("❓", help="¿Cómo se usa?"):
+                st.markdown("**¿Cómo se usa?**")
+                st.caption("Escribí una palabra o el número del código y tocá 🔎 o Enter (ej.: OSDE, Galeno, Tafirol, ibuprofeno, Ctrl+V, "
+                           "quién trabaja hoy). Con 🎤 lo dictás. Con 📷 sacás una foto del producto o de su código de barras y lo busca solo. "
+                           "Para los cajones sirve aunque esté mal escrito.")
         # Buscador: se escribe y se busca con Enter o con el botón 🔎. El 🎤 (si el navegador lo permite)
         # dicta la búsqueda por voz. Va en un formulario para que busque solo al confirmar.
         st.markdown(ESTILO_BUSCADOR, unsafe_allow_html=True)
+        # Lo que se busca se guarda aparte ("consulta_activa"), así la caja se puede vaciar cuando encontró algo
+        # y los resultados siguen a la vista. Si no encontró nada, el texto queda en la caja para corregirlo (pedido de Edu).
         if "consulta_sugerida" in st.session_state:  # tocó una sugerencia ("¿Quisiste decir…?")
-            st.session_state["consulta_txt"] = st.session_state.pop("consulta_sugerida")
+            st.session_state["consulta_txt"] = st.session_state["consulta_activa"] = st.session_state.pop("consulta_sugerida")
+        pregunta = st.session_state.get("consulta_activa", "")
+        desde_caja, borrar_caja = bool(pregunta.strip()), False
         st.session_state.setdefault("ronda_foto_consulta", 0)
         with st.container(key="fila_buscar"):
             col_form, col_foto = st.columns([7, 1])
-            with col_form, st.container(key="buscador"):
-                with st.form("form_buscar", border=False):
-                    col_txt, col_btn = st.columns([6, 1])
-                    pregunta = col_txt.text_input("Buscar", key="consulta_txt", label_visibility="collapsed",
-                                                  placeholder="Escribí, dictá o sacá una foto...")
-                    col_btn.form_submit_button("🔎", key="btn_buscar", use_container_width=True, help="Buscar")
+            with col_form:
+                lugar_caja = st.empty()  # la caja se dibuja acá, al final, cuando ya se sabe si encontró algo
             # 📷 Consultar con foto: código de barras (exacto) o, si no se ve, el nombre impreso en el envase (OCR).
             with col_foto, st.container(key="foto_consulta"):
                 foto_consulta_archivo = st.file_uploader(
                     "Consultar con foto", type=TIPOS_FOTO, label_visibility="collapsed",
                     key=f"foto_consulta_{st.session_state['ronda_foto_consulta']}",
                 )
+        lugar_buscado = st.empty()  # "Resultados de: …" debajo de la fila del buscador
         components.html(SCRIPT_VOZ, height=0)
+        components.html(SCRIPT_CAJA.replace("__NOMBRES__", json.dumps(nombres_para_autocompletar(
+            lista_ofertas, items_cajones, productos, todos_los_vademecum(),
+            f"{len(lista_ofertas)}-{len(items_cajones)}-{len(productos)}"), ensure_ascii=False)), height=0)
         if foto_consulta_archivo is not None:
             with st.spinner("Leyendo la foto..."):
                 try:
@@ -1229,15 +1731,15 @@ if consultas.ARCHIVO.exists():
             if palabras_foto:
                 st.caption(f"📷 En la foto leí: **{palabras_foto[0].upper()}**"
                            + (f" (también: {', '.join(p.upper() for p in palabras_foto[1:])})" if len(palabras_foto) > 1 else ""))
-                pregunta = palabras_foto[0]
+                pregunta, desde_caja = palabras_foto[0], False
             elif codigos_foto:
                 for codigo in codigos_foto:
                     responder_codigo(codigo, base, lista_ofertas, hoy)
-                pregunta = ""
+                pregunta, desde_caja = "", False
             else:
                 st.warning("📷 No pude leer el producto en la foto. Probá de más cerca, con buena luz, "
                            "enfocando el nombre o el código de barras, o escribilo en el buscador.")
-                pregunta = ""
+                pregunta, desde_caja = "", False
 
         # Escaneo apagado hasta tener los códigos cargados. Para activarlo: en Secrets, escaneo_activo = true
         if ESCANEO_ACTIVO:
@@ -1265,7 +1767,9 @@ if consultas.ARCHIVO.exists():
 
         st.markdown(
             "<style>.st-key-categorias [data-testid='stButtonGroup'] button p { font-size: .95rem !important; }"
-            ".st-key-categorias [data-testid='stButtonGroup'] button { min-height: 2.4rem; padding: .3rem .5rem !important; }</style>",
+            ".st-key-categorias [data-testid='stButtonGroup'] button { min-height: 2.2rem; padding: .3rem .5rem !important; }"
+            # El de psicotrópicos (último) ocupa todo el ancho, así se lee el nombre entero.
+            ".st-key-categorias [data-testid='stButtonGroup'] [role='radiogroup'] > :last-child { grid-column: 1 / -1; }</style>",
             unsafe_allow_html=True,
         )
         # Botones de categoría (pedido de Edu: solo estos). El resto se encuentra escribiendo en el buscador.
@@ -1274,8 +1778,10 @@ if consultas.ARCHIVO.exists():
             etiquetas.append(OFERTAS_ETIQUETA)
         if items_cajones:
             etiquetas.append(CAJONES_ETIQUETA)
+        etiquetas.append(CONTROLADOS_ETIQUETA)
         with st.container(key="categorias"):
-            categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed")
+            categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
+                                 on_change=olvidar_busqueda)
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
@@ -1284,14 +1790,17 @@ if consultas.ARCHIVO.exists():
                          "Probable": " · 🟡 Convenio ISSPSE probable: confirmá con \"dni\" y su número"}
                 st.markdown("\n".join(f"- 👨‍⚕️ **{m.nombre}** · Matrícula **{m.matricula}**{marca.get(m.isspse, '')}"
                                        for m in medicos))
+                if any(m.isspse for m in medicos):
+                    st.warning(AVISO_ISSPSE)
                 st.caption("Si no dice convenio, igual puede estar con el nombre escrito distinto: "
                            "confirmalo escribiendo \"isspse\" y su DNI.")
+                borrar_caja = True
             else:
                 st.info("👨‍⚕️ No encontré ese médico o matrícula en el listado de la provincia.")
             pregunta = ""
         dni = padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None
         if dni:
-            # "dni 25333620": solo dice en qué lista de OSDOP figura (sin nombre ni enfermedad).
+            # "25333620", "dni ..." o "issp ...": en qué listas figura (OSDOP, ISSPSE...) (sin nombre ni enfermedad).
             datos_padron, clave = padron.leer(), str(secretos().get("padron_clave", ""))
             if not datos_padron or not clave:
                 st.info("🪪 Los padrones (OSDOP, ISSPSE) todavía no están cargados.")
@@ -1300,11 +1809,16 @@ if consultas.ARCHIVO.exists():
                 mes = datos_padron.get("mes", "")
                 if listas:
                     nombres = [{"Cobertura especial": "Cobertura especial (crónico)",
-                                "ISSPSE": "convenio ISSPSE (descuento extra)"}.get(l, l) for l in listas]
+                                "ISSPSE": "médicos con convenio ISSPSE (descuento extra)"}.get(l, l) for l in listas]
                     st.success(f"🪪 DNI {dni}: figura en **{' · '.join(nombres)}**" + (f" (padrón {mes})" if mes else ""))
+                    if "ISSPSE" in listas:
+                        st.warning(AVISO_ISSPSE)
                 else:
                     st.warning(f"🪪 DNI {dni}: **no figura** en los padrones cargados (OSDOP, ISSPSE)" + (f", {mes}" if mes else "") + ".")
-            pregunta = ""  # no buscar el número en el resto de la base
+                    st.caption("Ojo: la lista ISSPSE de la app es la de **médicos con convenio** (descuento extra), "
+                               "no la de afiliados. Para saber si un **paciente** está afiliado al ISSPSE, "
+                               "validalo en el sistema de validación de ISSPSE.")
+            pregunta, borrar_caja = "", True  # no buscar el número en el resto de la base
         cargadas = vademecum.fuentes()  # {"vale": ("Vale Salud", ruta)}
         cobertura = (consultas.medicamento_de_cobertura(pregunta, {k: (k,) for k in cargadas})
                      if pregunta.strip() else None)
@@ -1328,17 +1842,26 @@ if consultas.ARCHIVO.exists():
             # "clinal cobertura": tabla obra social -> % con todos los vademécums cargados.
             # "clinal cobertura vale": solo Vale Salud.
             medicamento, elegidas = cobertura
-            slug = "-".join(re.findall(r"[a-z0-9]+", consultas.normalizar(medicamento)))
             st.markdown(f"**🩺 Cobertura de {medicamento}**")
-            filas = []
+            pares = []
             for clave in elegidas:
                 if clave in cargadas:
                     nombre, ruta = cargadas[clave]
-                    for c in vademecum.buscar(vademecum_cargado(str(ruta), ruta.stat().st_mtime), medicamento):
-                        filas.append({"Obra social": nombre, "Cobertura": c.porcentaje, "Producto": c.producto,
-                                      "Laboratorio": c.laboratorio, "Droga": c.droga})
+                    pares += [(nombre, c) for c in vademecum.buscar(vademecum_cargado(str(ruta), ruta.stat().st_mtime),
+                                                                    medicamento, limite=TOPE_VARIANTES)]
+            pares = filtros_de_variantes(pares, f"cob_{consultas.normalizar(medicamento)}")
+            filas = [{"Obra social": nombre, "Cobertura": c.porcentaje, "Producto": c.producto,
+                      "Laboratorio": c.laboratorio, "Droga": c.droga, "Marca": c.marca} for nombre, c in pares]
             if filas:
-                st.dataframe(filas, hide_index=True, use_container_width=True)
+                import pandas as pd
+
+                tabla_cob = pd.DataFrame([{k: v for k, v in f.items() if k != "Marca"} for f in filas[:MOSTRAR_COBERTURA]])
+                # La cobertura en verde, para que se distinga del resto (pedido de Edu).
+                st.dataframe(tabla_cob.style.map(lambda _: "color: #1e7b34; font-weight: 700; background-color: #e6f4ea",
+                                                 subset=["Cobertura"]),
+                             hide_index=True, use_container_width=True)
+                if len(filas) > MOSTRAR_COBERTURA:
+                    st.caption(f"Y {len(filas) - MOSTRAR_COBERTURA} más: tocá 🔎 Filtrar, arriba, para achicar la lista.")
             hay_alfabeta = mostrar_alfabeta(medicamento) if "pami" in elegidas and "pami" not in cargadas else False
             if not filas and not hay_alfabeta:
                 sugerir(medicamento, " cobertura" + "".join(f" {k}" for k in elegidas if len(elegidas) == 1), "cobertura")
@@ -1346,22 +1869,49 @@ if consultas.ARCHIVO.exists():
             if sin_dato:
                 st.caption(f"No figura en el vademécum de: {', '.join(sin_dato)}.")
             if "pami" in elegidas and "pami" not in cargadas:
-                st.link_button("PAMI (Alfabeta)", f"https://www.alfabeta.net/precio/{slug}.html", use_container_width=True)
+                # Alfabeta tiene una página por marca comercial (alfabeta.net/precio/bronax-cb.html).
+                # Si se buscó por droga ("ibuprofeno"), se arman los links con las marcas del vademécum.
+                marcas = []
+                for _, c in todos_los_vademecum():
+                    if vademecum.buscar([c], medicamento):
+                        m = vademecum.marca_corta(c)  # la página de Alfabeta es por marca, sin la dosis
+                        if m and m not in marcas:
+                            marcas.append(m)
+                if not marcas:  # "tafirol 1g" -> "tafirol": Alfabeta no tiene página con la dosis
+                    marcas = [vademecum.marca_corta(vademecum.Cobertura(medicamento, "", "", ""))]
+                for m in marcas[:4]:
+                    s_m = "-".join(re.findall(r"[a-z0-9]+", consultas.normalizar(m)))
+                    st.link_button(f"PAMI (Alfabeta): {m.upper()}", f"https://www.alfabeta.net/precio/{s_m}.html",
+                                   use_container_width=True)
                 if not hay_alfabeta:
                     st.caption("PAMI no tiene archivo cargado: se consulta en Alfabeta. Si no encuentra el producto, "
                                "buscalo en [alfabeta.net](https://www.alfabeta.net/).")
+            if "osdop" in elegidas and "osdop" not in cargadas:
+                st.caption("OSDOP: no hay vademécum cargado, solo el padrón (escribí \"dni\" y el número para ver si figura).")
             if "vale" in elegidas and "vale" not in cargadas:
                 st.link_button("Vale Salud (vademécum)", "https://valesalud.ar/vademecum.html", use_container_width=True)
             pregunta = medicamento  # además, lo que haya del producto (ofertas, cajón, catálogo)
         if pregunta.strip():
+            borrar_caja = True  # se vuelve False más abajo si no encontró nada
+            labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
+            labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
+            for regla in reglas_del_producto(pregunta, labs):
+                st.error(regla)
             r = consultas.buscar(base, pregunta, hoy)
             if r["salud"]:
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
             else:
+                # Instructivos paso a paso (consultas/Instructivos_Zafiro.md): "megalabs" -> cómo se carga el bono.
+                de_instructivos = instructivos.buscar(instructivos_cargados(
+                    instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0), pregunta)
+                for ins in de_instructivos:
+                    with st.container(border=True):
+                        st.markdown(f"**📋 Instructivo: {ins.titulo}**" + (f"  \n<small>{ins.estado}</small>" if ins.estado else ""),
+                                    unsafe_allow_html=True)
+                        st.markdown(ins.texto)
                 encontradas = ofertas.buscar(lista_ofertas, pregunta)
                 en_cajon = cajones.buscar(items_cajones, pregunta)
                 if en_cajon:
-                    mostrar_cajones(en_cajon)
                     # Ofertas del mismo producto que está en el cajón (sin repetir las ya encontradas).
                     ids = {o.codigo for o in encontradas}
                     for it in en_cajon:
@@ -1369,6 +1919,11 @@ if consultas.ARCHIVO.exists():
                             if o.codigo not in ids:
                                 encontradas.append(o)
                                 ids.add(o.codigo)
+                if not cobertura:
+                    # Medicamento: todo lo cargado en una sola respuesta, con un resumen arriba (pedido de Edu, 27/11/2026).
+                    resumen_del_producto(pregunta, encontradas, en_cajon)
+                if en_cajon:
+                    mostrar_cajones(en_cajon)
                 if r["hoy"]:
                     mostrar_horario_de_hoy(base, hoy)
                 if r["sin_horario"]:
@@ -1391,14 +1946,30 @@ if consultas.ARCHIVO.exists():
                 del_catalogo = catalogo.buscar(productos, pregunta)
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
-                if not (r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda or en_vademecum):
+                # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
+                ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
+                de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
+                if not (r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
+                        or en_vademecum or de_la_web or de_instructivos):
+                    borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
                         st.info(f"🔎 {ofertas.NO_CARGADO}")
                     elif len(pregunta.strip()) >= 2:
-                        # Sin cartel de "No tengo ese dato cargado" (pedido de Edu): solo las sugerencias.
-                        sugerir(pregunta)
+                        # Leyenda corta "Artículo no encontrado" (pedido de Edu, 26/11), sugerencias y la página web.
+                        st.info(f"🔍 **Artículo no encontrado:** «{pregunta.strip()}». Probá con otra palabra o revisá cómo está escrito.")
+                        if not cobertura:  # en cobertura ya se sugirió arriba
+                            sugerir(pregunta)
+                        st.markdown(f"🌐 [Buscarlo en la página web de La Esquina]({miniaturas.link_de_busqueda(pregunta)})")
         elif categoria == AYUDA_ETIQUETA:
             st.markdown(ayuda.AYUDA)
+        elif categoria == CONTROLADOS_ETIQUETA:
+            st.markdown("**Medicamentos con control especial del Estado (ANMAT)**")
+            st.error("🚫 **No se traen de otra sucursal** para completar la receta o la venta. Si no hay stock, "
+                     "enviá al paciente/cliente a la **sucursal más cercana con stock**.")
+            st.warning("💊 **Lotoquis:** además, **no se puede pedir por droguería**.")
+            for m, d, lab in CONTROLADOS:  # una línea por medicamento (se lee mejor en el celular que una tabla)
+                st.markdown(f"**{m}** · Lab. {lab}  \n<small>{d}</small>", unsafe_allow_html=True)
+            st.caption("Ante cualquier duda con la receta, consultá con la farmacéutica.")
         elif categoria == CATALOGO_ETIQUETA:
             st.markdown(f"**{len(productos)} productos** en el catálogo. Buscá por nombre, marca o categoría arriba.")
             st.markdown("\n".join(f"- {c}: {n}" for c, n in catalogo.categorias(productos).most_common()))
@@ -1444,6 +2015,22 @@ if consultas.ARCHIVO.exists():
                 # Fuera del período cargado solo se muestran las reglas fijas (2.2).
                 contenido = contenido[contenido.find("### 2.2"):] if "### 2.2" in contenido else ""
             st.markdown(contenido)
+
+        if st.session_state.pop("anotar_busqueda", False) and desde_caja:
+            anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
+        mostrar_mas_buscados()
+
+        # La caja de búsqueda (arriba, en su lugar): vacía si encontró algo; con el texto si no encontró, para corregirlo.
+        if desde_caja and borrar_caja:
+            st.session_state["consulta_txt"] = ""
+        with lugar_caja.container(key="buscador"):
+            with st.form("form_buscar", border=False):
+                col_txt, col_btn = st.columns([6, 1])
+                col_txt.text_input("Buscar", key="consulta_txt", label_visibility="collapsed", placeholder="Buscar...")
+                col_btn.form_submit_button("🔎", key="btn_buscar", use_container_width=True, help="Buscar",
+                                           on_click=nueva_busqueda)
+        if desde_caja and borrar_caja:
+            lugar_buscado.caption(f"🔎 Resultados de: **{st.session_state.get('consulta_activa', '').strip()}**")
 
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"

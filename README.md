@@ -59,6 +59,38 @@ Abajo de las fotos hay una sección **💬 Consultas rápidas** (sin IA, no usa 
 
 > Ojo: la app es pública, así que cualquiera con el link ve estos datos (horarios, token, códigos).
 
+### 🏷️ Precios: carteles de ofertas para la impresora 3nStar
+Para las **perfumeras del salón**: arman los carteles de ofertas para la impresora térmica **3nStar** (rollo de 80 mm), sin recortar hojas A4. No hace falta elegir usuario ni instalar nada: funciona desde Chrome con la app en la nube.
+
+1. Arriba de todo, tocar **🏷️ Precios (carteles)** (o entrar directo con el link `https://trazabilidad-mitre.streamlit.app/?seccion=precios`, que conviene guardar como favorito). Pide la contraseña **una vez por sesión**.
+2. Escanear los artículos con la **pistola lectora**. El código se lee con el Enter, el campo se limpia solo y queda listo para el próximo (no hace falta tocar la pantalla). Si el código ya estaba en la tanda, pregunta si querés otro cartel igual.
+3. Cada artículo aparece con su foto en miniatura (o 💊), nombre, presentación, marca o rubro, oferta, vigencia y precio:
+
+| Estado | Qué significa | Qué hacer |
+|---|---|---|
+| ✅ Listo | Tiene todo | Nada (opcional: una **leyenda extra**, ej. "+ DE REGALO FACTOR AE x100 ML (HASTA AGOTAR STOCK)") |
+| ⚠️ Falta precio | No hay precio regular cargado | Escribirlo ahí mismo |
+| ❓ No está | El código no figura en las listas | Completar el formulario rápido (nombre, presentación, oferta, %, desde, hasta y precio) |
+| ⛔ Vencida | La oferta venció o todavía no empieza | No se imprime |
+| 🚧 Sin modelo | 3x2 o "2da unidad" | No se imprime hasta tener el modelo del cartel |
+
+4. Arriba se ve el contador ("5 cartel(es) listo(s) · 2 sin precio") y el botón **🖨️ Descargar carteles (.docx)**. Se abre con **Word** → Imprimir → **3nStar**: sale un cartel por corte.
+5. **📋 Ofertas por línea o marca** (ej. "ALGABO – TODA LA LINEA – -50% OFF"): no tienen código, así que se eligen de una lista y se agregan a la tanda.
+6. **🧹 Carteles a retirar**: las ofertas vencidas o que vencen en los próximos 3 días. Arriba también se ve qué período está cargado y avisa cuando está por vencer o ya venció.
+
+En el **Asistente** (al buscar una oferta) y en el **Catálogo**, los productos con oferta vigente tienen el botón **➕ Agregar a la tanda de carteles**.
+
+**De dónde salen los datos**: primero del Word de Germán ([`consultas/Precios_Quincena.docx`](consultas/Precios_Quincena.docx)) y, si el código no está ahí, del Excel de ofertas OTC ([`consultas/Ofertas_OTC_completo.xlsx`](consultas/Ofertas_OTC_completo.xlsx)). Los dos se reemplazan como siempre (mismo nombre, carpeta `consultas`). Lo que se carga a mano en la tanda (un precio, un artículo nuevo) **vale solo para esa tanda: no se guarda**. Los precios definitivos se cargan en el Excel.
+
+**Reglas de los carteles**:
+- **2x1 y 50 %** (también el "2x1 / 50%" del Excel y el -50% del Word): `Oferta Pagás C/U` = regular / 2 y `2X1 Pagás` = regular. Si el cliente lleva una sola, paga el 50 %.
+- **Otros descuentos**: `PRECIO REGULAR` y `OFERTA` = regular × (1 − %). Si el Word trae solo el precio de oferta (ej. pañales), el cartel muestra solo `OFERTA`.
+- **Nombre**: NOMBRE + presentación en mayúsculas. Si pasa de 34 letras se abrevia (RAPIDA ACCION → RAP ACC, CAPS.BLANDAS → CAPS.BL., BLISTER → BL., etc.); con 36 o más, la letra baja a 10,5.
+- **Precios** siempre con 2 decimales: `$6.850,00`.
+- El diseño sale del modelo [`consultas/ofertas.docx`](consultas/ofertas.docx) (marco doble de 7,2 cm). Cada hoja mide 7,8 cm de ancho y lo que mida su cartel de alto.
+
+**Contraseña (una sola por persona)**: en Streamlit Cloud → **Manage app** → **⋮** → **Settings** → **Secrets**, agregar una línea `clave_precios = "la-clave"` y **Save**. Si también está `clave_app` (la contraseña general de la app), en esa pantalla sirve cualquiera de las dos: con `clave_precios` se entra **solo** a Precios, y con `clave_app` se entra a todo sin que Precios la vuelva a pedir. **Nunca escribir la clave en el código ni en este README.**
+
 ### 📝 Nota u observación
 Al elegir tu nombre aparece, chiquito debajo de los botones de foto, **📝 Nota u observación** para dejar algo que haya que cambiar o agregar a la app. Cada uno ve las notas que escribió hasta que cierra la app. **Omar** (`"ve_notas": true` en `usuarios.json`) ve todas, con quién y cuándo, y las borra con **✅ Listo, borrar** a medida que aplica los cambios. Se guardan en la pestaña **Notas** de la planilla (en la PC, `registros/notas.csv`). Opcional: si se agrega `clave_notas = "..."` en Secrets, la app pide esa clave para ver las notas.
 
@@ -119,6 +151,8 @@ lector/consultas.py consultas rápidas del mostrador (busca en consultas/*.md)
 lector/ofertas.py   ofertas OTC del Excel (consultas/Ofertas_OTC_completo.xlsx)
 lector/cajones.py   ¿en qué cajón está? (consultas/CAJONES_corregido.xlsx)
 lector/catalogo.py  catálogo de productos (consultas/Ventas_Producto_Categoria_Marcas.xlsx)
+lector/carteles.py  carteles de ofertas para la 3nStar (.docx a partir de consultas/ofertas.docx)
+seccion_precios.py  la sección 🏷️ Precios (pistola, tanda y descarga)
 app.py              la app (Streamlit)
 procesar_carpeta.py procesar una carpeta de fotos desde la terminal
 tests/              pruebas automáticas:  python -m pytest
@@ -148,6 +182,13 @@ Este repositorio es **privado**. No se suben fotos ni registros (lo impide el `.
 ### Lista de precios de la quincena (Word de comercial)
 El asistente también busca en [`consultas/Precios_Quincena.docx`](consultas/Precios_Quincena.docx): el Word con las tablas por rubro (producto, código, precio regular, oferta y fechas). Aparece junto con las Ofertas OTC. Cuando llegue la lista nueva, se sube el Word con **el mismo nombre** `Precios_Quincena.docx` a la carpeta `consultas` (Add file → Upload files), igual que el Excel de ofertas.
 
+### Avisos de venta por producto o laboratorio
+Al buscar, la app muestra arriba un aviso en rojo para casos puntuales (lista `REGLAS_PRODUCTO` en `app.py`):
+- **No se traen de otra sucursal** para completar receta o venta: Lotoquis, Rubifen, Concerta, Ritalina, Luminal, Consiv, Dolofrix y Codelasa. Sin stock, se envía al cliente a la sucursal más cercana con stock.
+- **Lotoquis** (anticonvulsivo): además, no se pide por droguería.
+- Botón **💊 Psicotrópicos y estupefacientes (ANMAT)** debajo del buscador: la lista de esos medicamentos (droga y laboratorio, lista `CONTROLADOS` en `app.py`) con las reglas de arriba.
+- **Laboratorio Domínguez**: todos sus productos llevan descuento (se activa al escribir "dominguez" o si lo encontrado en ofertas/vademécum es de ese laboratorio).
+
 ### Cobertura de medicamentos (Vale Salud y PAMI)
 En el buscador: **medicamento + "cobertura"** (ej.: "clinal cobertura"). Con "vale" o "vale salud" muestra solo Vale Salud; con "pami" solo PAMI (Alfabeta); sin nombrarla, las dos.
 La app arma una tabla **obra social → %** con cada vademécum cargado en `consultas/` con el nombre `Vademecum_<Obra_social>.csv` (o `.xlsx`), por ejemplo `Vademecum_Vale_Salud.csv` (el que se baja con el ícono ⬇ de valesalud.ar). Para sumar otra obra social, se sube su archivo con ese formato de nombre; para actualizar, el archivo nuevo con el mismo nombre. PAMI se consulta por link a Alfabeta hasta tener un archivo.
@@ -160,4 +201,5 @@ Si en Secrets está `clave_app = "..."`, la app pide esa contraseña antes de mo
 
 ### Médicos y convenio ISSPSE
 - **"matricula 2911"**, **"dr abalos"** o **"medico abalos"**: nombre y matrícula del médico (`consultas/Matriculas_Medicos.xlsx`), con ✅ si está en el convenio ISSPSE (descuento extra) o 🟡 si es probable.
-- **"isspse 12345678"** (o "dni ..."): confirma por DNI si está en el convenio. Del listado ISSPSE solo se guarda un código de cada DNI en `consultas/padron_isspse.json` (misma clave `padron_clave`), sin nombres.
+- Al buscar un medicamento (ej. "tafirol"), arriba aparece un resumen de todo lo cargado: ofertas, cajón, vademécums (Vale Salud) y el link a PAMI en Alfabeta.
+- **"12345678"** (el DNI solo), **"issp 12345678"**, **"isspse 12345678"** o "dni ...": confirma por DNI si está en el convenio. Del listado ISSPSE solo se guarda un código de cada DNI en `consultas/padron_isspse.json` (misma clave `padron_clave`), sin nombres.

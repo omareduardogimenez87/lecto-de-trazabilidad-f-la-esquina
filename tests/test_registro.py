@@ -229,3 +229,16 @@ def test_notas_en_google_sheets():
         assert registro.leer_notas().empty
     finally:
         registro.usar_planilla(None)
+
+
+def test_busquedas_mas_buscadas_sin_numeros():
+    from datetime import datetime
+    assert registro.anotar_busqueda("Tafirol", "Omar", True)
+    assert registro.anotar_busqueda("tafirol ", "Yessi", True)
+    assert registro.anotar_busqueda("dermaglox zz", "Maxi", False)
+    assert not registro.anotar_busqueda("dni 25333620", "Omar", True)  # los números no se anotan
+    datos = registro.mas_buscados(registro.leer_busquedas())
+    assert datos["total"] == 3
+    assert datos["todas"][0] == ("tafirol", 2)
+    assert datos["sin_resultado"] == [("dermaglox zz", 1)]
+    assert registro.mas_buscados(registro.leer_busquedas(), hoy=datetime(2030, 1, 1))["total"] == 0

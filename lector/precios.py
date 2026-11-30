@@ -75,6 +75,7 @@ def _celda(lineas: list[str], rubro: str, anio: int) -> Oferta | None:
         id="", producto=nombre, presentacion=presentacion, codigo=codigo, laboratorio="",
         oferta="Descuento" if descuento is not None else "Precio de oferta", descuento=descuento, precio=precio, desde=desde, hasta=hasta,
         nota=f"Lista de precios de la quincena · {rubro.capitalize()}", precio_oferta=precio_oferta,
+        rubro=rubro.capitalize(),
     )
 
 
