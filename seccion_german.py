@@ -57,9 +57,69 @@ new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 """
 
 
-def _foto() -> None:
-    """📸 Foto del faltante, del estante o de lo que haya que mostrar: se guarda chica, junto al pedido."""
-    ronda = st.session_state.setdefault("ronda_foto_german", 0)
+# Foto y escaneo en una sola línea de botones chicos, como los de Leer fotos (pedido de Edu, 30/11/2026).
+ESTILO_ADJUNTOS = """
+<style>
+.st-key-adjuntos_german [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .4rem; }
+.st-key-adjuntos_german [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
+.st-key-adjuntos_german [data-testid="stFileUploaderDropzoneInstructions"],
+.st-key-adjuntos_german [data-testid="stFileChip"],
+.st-key-adjuntos_german [data-testid="stFileChips"] > div:not(:has(button[aria-label="Add files"])) { display: none !important; }
+.st-key-adjuntos_german section { padding: 0; background: transparent; border: none; display: block; }
+.st-key-adjuntos_german section > span, .st-key-adjuntos_german [data-testid="stFileChips"],
+.st-key-adjuntos_german [data-testid="stFileChips"] > *, .st-key-adjuntos_german section button {
+  display: block; width: 100%; max-width: none; }
+.st-key-adjuntos_german section button { min-height: 2.7rem; font-size: 0 !important; border-radius: .6rem;
+  border: 1px solid rgba(49, 51, 63, .2); background: #fff; color: #31333f !important; opacity: 1 !important; padding: 0 .2rem; }
+.st-key-adjuntos_german section button * { display: none !important; }
+.st-key-adjuntos_german section button::before { font-size: .95rem; white-space: nowrap; }
+[class*="st-key-g_camara_"] section button { background: #c62f3f !important; border-color: #c62f3f !important; color: #fff !important; }
+[class*="st-key-g_camara_"] section button::before { content: "📷 Foto"; }
+[class*="st-key-g_galeria_"] section button::before { content: "🖼️ Galería"; }
+[class*="st-key-g_escanear_"] section button::before { content: "▌▌▌ Código"; }
+</style>
+"""
+# La cámara y el escáner abren directo la cámara trasera del celular; la galería, las fotos guardadas.
+SCRIPT_ADJUNTOS = """
+<script>
+const doc = window.parent.document;
+function ajustar() {
+  doc.querySelectorAll('[class*="st-key-g_camara_"] input[type=file], [class*="st-key-g_escanear_"] input[type=file]').forEach(i => {
+    if (i.getAttribute('capture') !== 'environment') i.setAttribute('capture', 'environment');
+    if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
+  });
+  doc.querySelectorAll('[class*="st-key-g_galeria_"] input[type=file]').forEach(i => {
+    if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
+  });
+}
+ajustar();
+new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true});
+</script>
+"""
+
+
+def _adjuntos() -> None:
+    """Una línea opcional: 📷 Foto · 🖼️ Galería (se adjunta al pedido) · ▌▌▌ Código (escanea el código del producto)."""
+    ronda = st.session_state.setdefault("ronda_adjuntos_german", 0)
+    st.markdown(ESTILO_ADJUNTOS, unsafe_allow_html=True)
+    st.caption("Opcional: adjuntá una foto o escaneá el código de barras o QR del producto.")
+    with st.container(key="adjuntos_german"):
+        c1, c2, c3 = st.columns(3)
+        with c1, st.container(key=f"g_camara_{ronda}"):
+            camara = st.file_uploader("Foto", type=TIPOS_FOTO, key=f"camara_german_{ronda}", label_visibility="collapsed")
+        with c2, st.container(key=f"g_galeria_{ronda}"):
+            galeria = st.file_uploader("Galería", type=TIPOS_FOTO, key=f"galeria_german_{ronda}", label_visibility="collapsed")
+        with c3, st.container(key=f"g_escanear_{ronda}"):
+            codigo = st.file_uploader("Código", type=TIPOS_FOTO, key=f"escaneo_german_{ronda}", label_visibility="collapsed")
+    components.html(SCRIPT_ADJUNTOS, height=0)
+    foto = camara or galeria
+    if foto is not None or codigo is not None:
+        st.session_state["ronda_adjuntos_german"] = ronda + 1
+        if foto is not None:
+            _guardar_foto(foto)
+        if codigo is not None:
+            _leer_codigo(codigo)
+        st.rerun()
     if st.session_state.get("pedido_foto"):
         import base64
 
@@ -68,15 +128,14 @@ def _foto() -> None:
         if c2.button("🧹", key="sacar_foto", help="Sacar la foto"):
             st.session_state.pop("pedido_foto", None)
             st.rerun()
-        return
-    foto = st.file_uploader("📸 Adjuntar una foto (opcional)", type=TIPOS_FOTO, key=f"foto_german_{ronda}")
-    if foto is not None:
-        try:
-            st.session_state["pedido_foto"] = registro.foto_chica(foto.getvalue())
-        except Exception:
-            st.warning("No pude abrir esa foto. Probá con otra.")
-        st.session_state["ronda_foto_german"] = ronda + 1
-        st.rerun()
+
+
+def _guardar_foto(foto) -> None:
+    """📸 Foto del faltante, del estante o de lo que haya que mostrar: se guarda chica, junto al pedido."""
+    try:
+        st.session_state["pedido_foto"] = registro.foto_chica(foto.getvalue())
+    except Exception:
+        st.session_state["foto_mal"] = True
 
 
 def nombre_del_codigo(codigo: str) -> str:
@@ -93,13 +152,8 @@ def nombre_del_codigo(codigo: str) -> str:
     return f"{o.producto} {o.presentacion}".strip() if o else ""
 
 
-def _escanear() -> None:
-    """📷 Escanear el código de barras o QR del producto: queda anotado en el pedido."""
-    ronda = st.session_state.setdefault("ronda_escaneo_german", 0)
-    foto = st.file_uploader("📷 Escanear el código de barras o QR del producto (opcional)", type=TIPOS_FOTO,
-                            key=f"escaneo_german_{ronda}")
-    if foto is None:
-        return
+def _leer_codigo(foto) -> None:
+    """▌▌▌ Lee el código de barras o QR del producto: queda anotado en el pedido (la foto no se guarda)."""
     from lector.imagen import abrir, leer_codigos_de_producto
 
     with st.spinner("Leyendo el código…"):
@@ -107,14 +161,13 @@ def _escanear() -> None:
             codigos = leer_codigos_de_producto(abrir(foto))
         except Exception:
             codigos = []
-    st.session_state["ronda_escaneo_german"] = ronda + 1
     if not codigos:
         st.session_state["escaneo_mal"] = True
-        st.rerun()
+        return
     codigo = codigos[0]
     nombre = nombre_del_codigo(codigo)
     st.session_state["pedido_producto"] = f"{nombre} (código {codigo})" if nombre else f"Código {codigo}"
-    st.rerun()
+
 
 TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia", "📝 Otro"]
 
@@ -196,7 +249,9 @@ def mandar(usuarios: dict | None = None) -> None:
     persona = elegir_persona("pedido_de", desde_app=st.session_state.pop("pedido_de_app", "") or "")
     quien = persona["nombre"] if persona else None
     tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo")
-    _escanear()
+    _adjuntos()
+    if st.session_state.pop("foto_mal", False):
+        st.warning("No pude abrir esa foto. Probá con otra.")
     if st.session_state.pop("escaneo_mal", False):
         st.warning("📷 No pude leer el código. Sacá la foto de cerca, derecha y con buena luz, o escribilo en el mensaje.")
     producto = st.session_state.get("pedido_producto", "")
@@ -206,7 +261,6 @@ def mandar(usuarios: dict | None = None) -> None:
         if c2.button("🧹", key="sacar_producto", help="Sacar el producto"):
             st.session_state.pop("pedido_producto", None)
             st.rerun()
-    _foto()
     with st.container(key="mensaje_german"):
         st.text_area("Mensaje", key="pedido_texto", placeholder="Ej.: no hay más Ibupirac 600 x 10, quedan 2 cajas")
     components.html(SCRIPT_VOZ_PEDIDO, height=0)
@@ -506,7 +560,7 @@ def bandeja(clave: str) -> None:
 
 
 def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
-    st.subheader("📬 Pedidos y novedades para Germán")
+    st.subheader("📬 Pedidos y novedades para Germán ROC")
     nombres = ["✉️ Mandar a Germán", "🔒 Bandeja de Germán"]
     try:
         tab_mandar, tab_bandeja = st.tabs(nombres, default=nombres[1] if abrir_bandeja else nombres[0])

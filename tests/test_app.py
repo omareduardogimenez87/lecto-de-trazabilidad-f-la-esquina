@@ -547,3 +547,13 @@ def _png():
     f = io.BytesIO()
     Image.new("RGB", (800, 600), "white").save(f, "PNG")
     return f.getvalue()
+
+
+def test_contactos_en_un_desplegable_con_ventas_online():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    contactos = [e for e in at.expander if e.label == "📇 Contactos"]
+    assert contactos and not at.exception
+    textos = [m.value for m in contactos[0].markdown]
+    assert any("Página oficial" in t for t in textos) and any("Sucursal Mitre" in t for t in textos)
+    assert any('href="https://wa.me/5493856167711"' in t and "Ventas Online" in t for t in textos)
+    assert any("mailto:canalesdigitales@fesquina.com.ar" in t for t in textos)
