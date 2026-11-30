@@ -150,10 +150,10 @@ def al_escanear() -> None:
     st.session_state["pistola_n"] = n + 1
     if not codigo:
         return
-    if ya_esta(codigo):
-        st.session_state["repetido"] = codigo
-        return
-    st.session_state.pop("repetido", None)
+    # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel por cada vez que se escanea.
+    copias = sum(1 for it in _tanda() if it["codigo"] and ofertas.mismo_codigo(it["codigo"], codigo))
+    if copias:
+        st.toast(f"🏷️ Otro cartel del código {codigo}: van {copias + 1}.")
     del_word, del_excel = listas()
     agregar(carteles.buscar_oferta(codigo, del_word, del_excel), codigo)
 
@@ -304,22 +304,6 @@ def _por_linea(del_word: list[Oferta]) -> None:
             st.rerun()
 
 
-def _repetido() -> None:
-    codigo = st.session_state.get("repetido")
-    if not codigo:
-        return
-    st.warning(f"El código {codigo} ya está en la tanda. ¿Querés otro cartel igual?")
-    c1, c2 = st.columns(2)
-    if c1.button("Sí, otro cartel", key="repetido_si", use_container_width=True):
-        del_word, del_excel = listas()
-        agregar(carteles.buscar_oferta(codigo, del_word, del_excel), codigo)
-        st.session_state.pop("repetido", None)
-        st.rerun()
-    if c2.button("No", key="repetido_no", use_container_width=True):
-        st.session_state.pop("repetido", None)
-        st.rerun()
-
-
 def _descarga() -> None:
     dia = hoy()
     estados = [carteles.estado(it["oferta"], dia, it["precio"]) for it in _tanda()]
@@ -369,7 +353,6 @@ def mostrar(con_fotos: bool = True) -> None:
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
                       placeholder="▮▮▮ esperando código…")
     components.html(SCRIPT_FOCO, height=0)
-    _repetido()
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba
         _tarjeta(it, con_fotos)

@@ -118,9 +118,8 @@ def test_seccion_precios_con_la_pistola():
     assert not at.exception and pistola(at).value == ""  # se limpia sola
     assert any("TAFIROL DUO" in m.value for m in at.markdown)
     assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
-    escanear(at, "7798140257998")  # repetido: pregunta
-    assert any("ya está en la tanda" in w.value for w in at.warning)
-    at.button(key="repetido_si").click().run()
+    escanear(at, "7798140257998")  # repetido: se suma igual, sin preguntar
+    assert not any("ya está en la tanda" in w.value for w in at.warning)
     assert any("2 cartel(es) listo(s)" in m.value for m in at.markdown)
     escanear(at, "1234567890123")  # no está: formulario
     assert any("no está en las listas" in m.value for m in at.markdown)
