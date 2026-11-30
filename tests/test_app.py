@@ -445,3 +445,48 @@ def test_precio_alfabeta_muestra_resumen_con_pami(monkeypatch):
     assert not at.exception
     textos = " ".join(m.value for m in at.markdown)
     assert "**Montelukast** en AlfaBeta, marca **Singulair**" in textos and "PAMI AF **$ 36.828,50**" in textos
+
+
+def _boton(at, texto):
+    return next(b for b in at.button if texto in b.label)
+
+
+def test_pedidos_para_german_mandar_y_bandeja_con_clave():
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_german"] = "clave-de-prueba"
+    at.run()
+    at.pills[0].set_value("Yessi").run()
+    _boton(at, "Pedidos y novedades para Germán").click().run()
+    assert not at.exception
+    assert at.pills(key="pedido_de").value == "Yessi"  # ya viene elegida
+    at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
+    at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
+    _boton(at, "Mandar a Germán").click().run()
+    assert not at.exception and any("Germán ya lo tiene" in s.value for s in at.success)
+    assert list(registro.leer_pedidos()["mensaje"]) == ["No hay Ibupirac 600"]
+
+    # Bandeja: sin la clave no se ve nada; con mayúsculas (como a veces escribe el celular) entra.
+    assert not any("de **Yessi**" in m.value for m in at.markdown)
+    at.text_input(key="clave_german_txt").input("nada")
+    at.button(key="FormSubmitter:form_clave_german-Entrar").click().run()
+    assert at.error
+    at.text_input(key="clave_german_txt").input("Clave-De-Prueba")
+    at.button(key="FormSubmitter:form_clave_german-Entrar").click().run()
+    assert not at.exception and any("de **Yessi**" in m.value for m in at.markdown)
+
+    _boton(at, "✅ Hecho").click().run()
+    assert registro.leer_pedidos().loc[0, "estado"] == registro.HECHO
+    _boton(at, "Archivar los 1 hechos").click().run()
+    assert registro.leer_pedidos().loc[0, "estado"] == registro.ARCHIVADO
+    _boton(at, "🗑️ Eliminar").click().run()
+    _boton(at, "Sí, eliminar").click().run()
+    assert not at.exception and registro.leer_pedidos().empty
+
+
+def test_bandeja_de_german_sin_clave_cargada_no_abre():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["seccion"] = "german"
+    at.run()
+    assert not at.exception and any("clave_german" in w.value for w in at.warning)

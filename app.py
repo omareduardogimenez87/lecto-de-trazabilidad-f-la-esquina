@@ -26,17 +26,21 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from lector import accion, alfabeta, ayuda, instructivos, referencias, cajones, carteles, catalogo, consultas, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+import seccion_german
 import seccion_precios
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios):
+for _modulo in (consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
         _modulo._version_cargada = _cambio
+# registro no se recarga siempre (las pruebas lo cambian por dentro); solo si quedó la versión de antes de Pedidos.
+if not hasattr(registro, "guardar_pedido"):
+    importlib.reload(registro)
 from lector.calidad import ESTADO_OK, ESTADO_OTRA_FOTO, estado, medir
 from lector.gs1 import gtin_es_valido
 from lector.imagen import abrir, analizar, fecha_de_la_foto, leer_codigos_de_producto, ocr_disponible
@@ -312,6 +316,22 @@ if st.session_state.get("modo_precios"):
                                 # 30/11/2026). Si algún día se pone clave_validar en Secrets, manda esa.
                                 clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
     st.stop()
+# ------------------------------------------------------------ 📬 Pedidos y novedades para Germán
+# Pedido de Edu (30/11/2026): cualquiera le manda a Germán un faltante, reposición, sugerencia o incidencia;
+# Germán los lee, tilda, archiva y elimina con su contraseña (en Secrets:  clave_german = "la-clave").
+# Link directo a la bandeja para Germán: ?seccion=german
+if st.query_params.get("seccion") == "german":
+    st.session_state.update(modo_german=True, abrir_bandeja=True)
+if st.session_state.get("modo_german"):
+    def salir_de_german():
+        st.session_state["modo_german"] = False
+        st.query_params.pop("seccion", None)
+
+    st.button("⬅️ Volver a la app", key="volver_app_german", on_click=salir_de_german)
+    seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
+                           abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
+    st.stop()
+
 # Botón grande, del tamaño de los botones principales (pedido de Edu, 30/11/2026).
 st.markdown("<style>.st-key-ir_a_precios button { min-height: 3.4rem; border-radius: 14px; } "
             ".st-key-ir_a_precios button p { font-size: 1.25rem !important; font-weight: 700; }</style>",
@@ -2099,6 +2119,14 @@ if consultas.ARCHIVO.exists():
                                            on_click=nueva_busqueda)
         if desde_caja and borrar_caja:
             lugar_buscado.caption(f"🔎 Resultados de: **{st.session_state.get('consulta_activa', '').strip()}**")
+
+# Pedidos y novedades para Germán: arriba del botón de Soporte TI (pedido de Edu, 30/11/2026).
+# Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
+st.markdown("<style>.st-key-ir_a_german { align-items:center; } "
+            ".st-key-ir_a_german button { border-radius:999px; border-color:#8B5A9E; }</style>", unsafe_allow_html=True)
+with st.container(key="ir_a_german"):
+    st.button("📬 Pedidos y novedades para Germán", key="btn_ir_a_german",
+              on_click=lambda: st.session_state.update(modo_german=True, pedido_de=st.session_state.get("usuario")))
 
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"
