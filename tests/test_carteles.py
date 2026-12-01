@@ -329,7 +329,8 @@ def test_ofertas_del_mes_de_sucursales():
     assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio is None
     # Los códigos escritos entre paréntesis en el nombre salen como ofertas, cada una con su código.
     assert ofertas.por_codigo(lista, "7791293049519")[0].producto == "REXONA MUJER DEO AERX150ML"
-    assert "confirmar" in ofertas.por_codigo(lista, "7791293049519")[0].nota  # 50 % vs precio al 40 %
+    assert "confirmar" in ofertas.por_codigo(lista, "7791293049472")[0].nota  # Rexona hombre: 40 % vs precio al 50 %
+    assert "confirmar" not in ofertas.por_codigo(lista, "7791293049519")[0].nota  # Rexona mujer: corregido por Omar
     # Huggies corregidos por Omar (1/12): van al 50 %, sin el aviso de confirmar.
     assert "confirmar" not in ofertas.por_codigo(lista, "7794626011023")[0].nota
     ena = [o for o in lista if o.producto == "ENA"][0]
