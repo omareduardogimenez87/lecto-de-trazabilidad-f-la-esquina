@@ -51,16 +51,26 @@ USUARIOS = {u["nombre"]: u for u in CONFIG["usuarios"]}
 SUCURSAL = CONFIG.get("sucursal", "")
 CAMPOS = [("gtin", "GTIN (01)"), ("serie", "Serie (21)"), ("lote", "Lote (10)"), ("vencimiento", "Vencimiento"), ("elaboracion", "Elaboración")]
 EN_MAYUSCULAS = ("gtin", "serie", "lote")
-# Columnas que se ven en Registros y Revisados y salen en el Excel, con su título.
-# "Estado" no se muestra (pedido de Edu), pero se sigue guardando en el registro.
+# Columnas del Excel que se descarga de Registros y Revisados, con su título. Mismo orden que
+# la pantalla (Serie, GTIN, quién y cuándo) y después todo lo demás (pedido de Edu, 1/12).
+# En pantalla "Estado" no se muestra (pedido de Edu), pero sí va en el Excel y en la planilla.
 COLUMNAS_REGISTRO = {
-    "gtin": "GTIN",
     "serie": "Serie",
+    "gtin": "GTIN",
+    "usuario": "Envió",
+    "fecha_registro": "Guardado el",
     "lote": "Lote",
     "vencimiento": "Vencimiento",
-    "usuario": "Envió",
+    "elaboracion": "Elaboración",
     "fecha_foto": "Fecha de la foto",
-    "fecha_registro": "Guardado el",
+    "origen_fecha_foto": "De dónde salió la fecha",
+    "fuente": "Cómo se leyó",
+    "estado": "Estado",
+    "gtin_valido": "GTIN válido",
+    "avisos": "Avisos",
+    "archivo_foto": "Archivo de la foto",
+    "rol": "Rol",
+    "sucursal": "Sucursal",
 }
 
 IMAGENES = Path(__file__).parent / "imagenes"
