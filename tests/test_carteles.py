@@ -92,6 +92,12 @@ def test_periodo_y_carteles_a_retirar():
     assert [o.producto for o in carteles.a_retirar(lista, date(2026, 11, 28))] == ["PRODUCTO"]
 
 
+def test_precio_fijo_muestra_el_porcentaje():
+    o = oferta(oferta="Precio especial", descuento=None, precio=11025.15, precio_oferta=8499.9)
+    c = carteles.cartel_de(o)
+    assert c.formato == "B" and c.descuento == 0.23 and c.oferta == 8499.9
+
+
 def test_el_renglon_grande_se_achica_si_no_entra():
     corto = carteles._grande("50%", "DTO", "$1.558,00")
     largo = carteles._grande("50%", "DTO", "$128.456,50")

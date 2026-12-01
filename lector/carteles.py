@@ -138,6 +138,10 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
         final = o.precio_oferta
     else:
         final = regular * (1 - (o.descuento or 0))
+    if not base["descuento"] and regular and final and final < regular:
+        # Precio fijo: el % sale de comparar el regular con el de oferta (Omar, 1/12: "a todos
+        # los carteles poneles el % de descuento que corresponda"). Redondeado al entero.
+        base["descuento"] = round((1 - final / regular) * 100) / 100
     return Cartel(formato="B", regular=regular, oferta=final, **base)
 
 
