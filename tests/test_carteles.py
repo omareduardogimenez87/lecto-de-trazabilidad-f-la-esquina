@@ -330,6 +330,8 @@ def test_ofertas_del_mes_de_sucursales():
     # Los códigos escritos entre paréntesis en el nombre salen como ofertas, cada una con su código.
     assert ofertas.por_codigo(lista, "7791293049519")[0].producto == "REXONA MUJER DEO AERX150ML"
     assert "confirmar" in ofertas.por_codigo(lista, "7791293049519")[0].nota  # 50 % vs precio al 40 %
+    # Huggies corregidos por Omar (1/12): van al 50 %, sin el aviso de confirmar.
+    assert "confirmar" not in ofertas.por_codigo(lista, "7794626011023")[0].nota
     ena = [o for o in lista if o.producto == "ENA"][0]
     assert ena.codigo == "" and ena.descuento == 0.3 and "Todas las referencias" in ena.nota
 
