@@ -1101,6 +1101,57 @@ def filtrar(datos, clave: str):
     return vista
 
 
+# Lo que va en "Más detalles" de cada registro (pedido de Edu, 1/12: arriba solo serie, GTIN,
+# quién lo subió y la fecha). La planilla y el Excel siguen teniendo todo.
+DETALLES_REGISTRO = {
+    "lote": "Lote",
+    "vencimiento": "Vencimiento",
+    "elaboracion": "Elaboración",
+    "fecha_foto": "Fecha de la foto",
+    "fuente": "Cómo se leyó",
+    "revisado_por": "Revisado por",
+    "revisado_el": "Revisado el",
+}
+POR_PAGINA = 20  # registros que se ven de una vez; "Ver más" muestra los siguientes
+
+
+def sin_segundos(fecha: str) -> str:
+    """'01/12/2026 14:32:10' -> '01/12/2026 14:32' (para que entre en una línea en el celular)."""
+    return fecha[:-3] if len(fecha) == 19 and fecha[-3] == ":" else fecha
+
+
+def clave_tilde(r) -> str:
+    return f"tilde_{r.gtin}_{r.serie}"
+
+
+def tarjeta_registro(r, con_tilde: bool = False) -> None:
+    """Un registro: 1º N° de serie (con botón copiar), 2º GTIN, 3º quién lo subió y cuándo.
+    El resto, en "Más detalles". El botón copiar es el de st.code: aparece al pasar el mouse
+    (en la PC) o al tocar el número (en el celular)."""
+    with st.container(border=True, key=f"reg_{'p' if con_tilde else 'r'}_{r.gtin}_{r.serie}"):
+        st.caption("N° de serie")
+        st.code(r.serie or "—", language=None)
+        st.markdown(f"**GTIN** {r.gtin or '—'}")
+        st.caption(f"👤 Subió: **{r.usuario or '—'}** · 📅 {sin_segundos(r.fecha_registro) or '—'}")
+        detalles = [f"- **{t}:** {getattr(r, c)}" for c, t in DETALLES_REGISTRO.items() if getattr(r, c, "")]
+        with st.expander("Más detalles"):
+            st.markdown("\n".join(detalles) if detalles else "Sin más datos.")
+        if con_tilde:
+            st.checkbox("✔ Revisado", key=clave_tilde(r))
+
+
+def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
+    """Muestra los registros de a POR_PAGINA, con un botón para ver más."""
+    cuantos = st.session_state.get(f"pagina_{clave}", POR_PAGINA)
+    for r in vista.head(cuantos).itertuples():
+        tarjeta_registro(r, con_tilde)
+    if len(vista) > cuantos:
+        resto = len(vista) - cuantos
+        if st.button(f"⬇️ Ver {min(resto, POR_PAGINA)} más (quedan {resto})", key=f"ver_mas_{clave}", use_container_width=True):
+            st.session_state[f"pagina_{clave}"] = cuantos + POR_PAGINA
+            st.rerun()
+
+
 def descargas(tabla, nombre: str, clave: str) -> None:
     """Botón para bajar la tabla en Excel. El título y el nombre del archivo llevan
     el rango de fechas de lo que se está mostrando (según "Guardado el")."""
@@ -1127,27 +1178,24 @@ if puede_ver_registros:
             st.write(f"{len(vista)} registro(s) pendiente(s).")
             tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
             st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste, y tocá el botón para pasarlos a **Revisados**.")
-            # "Seleccionar todo" tilda todos los que se ven ahora (respeta el filtro y la búsqueda).
-            todos = st.checkbox(f"Seleccionar todo ({len(tabla)})", key="todos_pend")
-            tabla.insert(0, "Revisado", todos)
-            editada = st.data_editor(
-                tabla,
-                hide_index=True,
-                use_container_width=True,
-                disabled=[c for c in tabla.columns if c != "Revisado"],
-                column_config={"Revisado": st.column_config.CheckboxColumn("✔ Revisado", help="Visto y guardado por la farmacéutica")},
-                key=f"editor_pendientes_{int(todos)}",  # al cambiar "Seleccionar todo" se arma de nuevo
-            )
-            tildados = editada[editada["Revisado"]]
+
+            # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
+            def tildar_todos(filas=list(vista.itertuples())):
+                for r in filas:
+                    st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
+
+            st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+            lista_de_tarjetas(vista, "pend", con_tilde=True)
+            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
             if st.button(
-                f"✅ Pasar {len(tildados)} a Revisados", type="primary", disabled=tildados.empty, key="pasar_revisados"
+                f"✅ Pasar {len(tildados)} a Revisados", type="primary", disabled=not tildados, key="pasar_revisados"
             ):
-                n = registro.marcar_revisados(list(zip(tildados["GTIN"], tildados["Serie"])), usuario["nombre"])
-                for clave in ("editor_pendientes_0", "editor_pendientes_1", "todos_pend"):
+                n = registro.marcar_revisados(tildados, usuario["nombre"])
+                for clave in [k for k in st.session_state if str(k).startswith("tilde_")] + ["todos_pend"]:
                     st.session_state.pop(clave, None)
                 st.toast(f"{n} registro(s) pasaron a Revisados ✅")
                 st.rerun()
-            descargas(tabla.drop(columns="Revisado"), "Listado de registros sin revisar", "pend")
+            descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:
         st.caption("Registros que una farmacéutica ya vio y dio por buenos.")
@@ -1158,7 +1206,7 @@ if puede_ver_registros:
             st.write(f"{len(vista)} registro(s) revisado(s).")
             columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
             tabla = vista[list(columnas)].rename(columns=columnas)
-            st.dataframe(tabla, hide_index=True, use_container_width=True)
+            lista_de_tarjetas(vista, "rev")
             descargas(tabla, "Listado de revisados", "rev")
             with st.expander("¿Tildaste uno por error? Volverlo a pendientes"):
                 opciones = {f"{r.gtin} · serie {r.serie} · revisado por {r.revisado_por}": (r.gtin, r.serie) for r in vista.itertuples()}
@@ -1210,7 +1258,7 @@ if puede_ver_registros:
             st.write(f"{len(del_mes)} registro(s) en {registro.nombre_del_mes(mes)}.")
             columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
             tabla_mes = del_mes.iloc[::-1][list(columnas)].rename(columns=columnas)
-            st.dataframe(tabla_mes, hide_index=True, use_container_width=True)
+            lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
             descargas(tabla_mes, f"Listado de revisados de {registro.nombre_del_mes(mes)}", f"mes_{mes}")
 
             # Cuando un mes ya terminó, se puede eliminar su archivo (después de bajar el Excel).

@@ -55,8 +55,12 @@ def test_registros_sin_columna_estado(tmp_path, monkeypatch):
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Claudia").run()
     assert not at.exception
-    columnas = list(at.tabs[1].dataframe[0].value.columns)
-    assert "GTIN" in columnas and "Estado" not in columnas
+    # Arriba: N° de serie (con copiar), GTIN, quién lo subió y la fecha. El resto en "Más detalles".
+    assert [c.value for c in at.tabs[1].code] == ["A1"]
+    textos = " ".join(m.value for m in at.tabs[1].markdown)
+    assert "07795312020770" in textos and "Leído del DataMatrix" not in textos
+    assert any("Subió: **Omar**" in c.value for c in at.tabs[1].caption)
+    assert any(e.label == "Más detalles" for e in at.tabs[1].expander)
 
 
 def _item(n, estado, gtin="07795312020770", serie=None):
@@ -120,8 +124,9 @@ def test_revisados_sin_columna_estado(tmp_path, monkeypatch):
     registro.marcar_revisados([("07795312020770", "A1")], "Claudia")
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Claudia").run()
-    columnas = list(at.tabs[2].dataframe[0].value.columns)
-    assert "Revisado por" in columnas and "Estado" not in columnas
+    assert [c.value for c in at.tabs[2].code] == ["A1"]
+    textos = " ".join(m.value for m in at.tabs[2].markdown)
+    assert "**Revisado por:** Claudia" in textos and "Leído del DataMatrix" not in textos
 
 
 def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
@@ -137,6 +142,22 @@ def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
     boton.click().run()
     assert not at.exception
     assert (registro.leer()["revisado_por"] == "Fernanda").all()
+
+
+def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([dict(gtin="07795312020770", serie=f"S{i:02}", usuario="Omar") for i in range(25)])
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    elegir(at, "Fernanda").run()
+    assert len(at.tabs[1].code) == 20  # se ven de a 20
+    at.button(key="ver_mas_pend").click().run()
+    assert len(at.tabs[1].code) == 25
+    at.checkbox(key="tilde_07795312020770_S24").check().run()
+    at.button(key="pasar_revisados").click().run()
+    assert not at.exception
+    assert list(registro.leer().query("revisado_por == 'Fernanda'")["serie"]) == ["S24"]
 
 
 def test_archivar_y_eliminar_desde_revisados(tmp_path, monkeypatch):
