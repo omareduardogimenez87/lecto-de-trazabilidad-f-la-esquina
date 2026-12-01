@@ -26,21 +26,48 @@ TIPOS_FOTO = ["jpg", "jpeg", "png", "webp"]
 #    (Chrome en Android lo trae); si no está, no aparece y se puede usar el micrófono del teclado del celular.
 # 📷 como en el Asistente: saca una foto o la elige de la galería. Si en la foto hay un código de barras o QR,
 #    lo lee y anota el producto; la foto queda adjunta al pedido (chica), y se puede sacar con 🧹.
+# Estilo de la barra de Google (pedido de Edu, 1/12/2026): un solo recuadro redondeado, blanco, con sombra suave;
+# adentro, a la derecha: ✕ borrar | 🎤 📷, y al final el ➤ Enviar violeta.
 ESTILO_FILA_MENSAJE = """
 <style>
 .st-key-fila_mensaje_german [data-testid="stHorizontalBlock"]:has(.st-key-mensaje_german) { flex-wrap: nowrap !important;
-  gap: .3rem; align-items: flex-end; }
+  gap: .15rem; align-items: center; background: #fff; border: 1px solid #dfe1e5; border-radius: 24px;
+  padding: .3rem .4rem .3rem .9rem; box-shadow: 0 1px 6px rgba(32,33,36,.12); }
+.st-key-fila_mensaje_german [data-testid="stHorizontalBlock"]:has(.st-key-mensaje_german):hover,
+.st-key-fila_mensaje_german [data-testid="stHorizontalBlock"]:has(.st-key-mensaje_german):focus-within {
+  box-shadow: 0 1px 8px rgba(32,33,36,.28); border-color: rgba(223,225,229,0); }
+.st-key-fila_mensaje_german [data-testid="stHorizontalBlock"]:has(textarea.dictando) { border-color: #c62f3f;
+  box-shadow: 0 0 0 2px rgba(198,47,63,.25); }
 .st-key-fila_mensaje_german [data-testid="stColumn"]:has(.st-key-mensaje_german) { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
-.st-key-fila_mensaje_german [data-testid="stColumn"]:has([class*="st-key-g_foto_"]) { flex: 0 0 2.2rem !important; min-width: 2.2rem !important; width: 2.2rem !important; }
+.st-key-mensaje_german textarea { border: none !important; background: transparent !important; box-shadow: none !important;
+  min-height: 2.6rem !important; padding: .55rem 0 !important; font-size: 1rem; resize: none; }
+.st-key-mensaje_german [data-baseweb="textarea"], .st-key-mensaje_german [data-baseweb="base-input"] {
+  border: none !important; background: transparent !important; }
+.st-key-mensaje_german [data-testid="InputInstructions"] { display: none !important; }
+.st-key-mensaje_german div { border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
+/* ✕ borrar (solo si hay texto) y la rayita que lo separa del 🎤, como en Google. */
+.borrar-pedido { flex: 0 0 2rem; width: 2rem; height: 2.4rem; border: none; background: transparent; color: #70757a;
+  font-size: 1.15rem; cursor: pointer; padding: 0; line-height: 1; }
+.borrar-pedido.oculto, .raya-pedido.oculto { visibility: hidden; }
+.raya-pedido { flex: 0 0 1px; width: 1px; height: 1.6rem; background: #dadce0; margin: 0 .25rem; }
+/* ➤ Enviar al final, violeta de la app (pedido de Edu, 1/12/2026); el de abajo también, siempre activo. */
+.st-key-fila_mensaje_german [data-testid="stColumn"]:has(.st-key-enviar_fila) { flex: 0 0 2.5rem !important; min-width: 2.5rem !important; width: 2.5rem !important; }
+.st-key-enviar_fila button { min-height: 2.5rem; height: 2.5rem; width: 2.5rem; padding: 0; border-radius: 50%; font-size: 1.1rem;
+  background: #8B5A9E !important; border-color: #8B5A9E !important; color: #fff !important; }
+.st-key-btn_pedido button { background: #8B5A9E !important; border-color: #8B5A9E !important; color: #fff !important;
+  min-height: 3rem; font-size: 1.05rem; font-weight: 700; opacity: 1 !important; }
+.st-key-fila_mensaje_german [data-testid="stColumn"]:has([class*="st-key-g_foto_"]) { flex: 0 0 2.4rem !important; min-width: 2.4rem !important; width: 2.4rem !important; }
 [class*="st-key-g_foto_"] [data-testid="stFileUploaderDropzoneInstructions"],
 [class*="st-key-g_foto_"] [data-testid="stFileChip"], [class*="st-key-g_foto_"] [data-testid="stFileUploaderFile"] { display: none !important; }
 [class*="st-key-g_foto_"] section { padding: 0; background: transparent; border: none; display: block; min-height: 0; }
 [class*="st-key-g_foto_"] section > span, [class*="st-key-g_foto_"] section button { display: block !important; width: 100% !important; max-width: none; }
-[class*="st-key-g_foto_"] section button { min-height: 3rem; padding: 0; font-size: 0 !important; border-radius: .5rem; background: #fff; }
+[class*="st-key-g_foto_"] section button { min-height: 2.4rem; padding: 0; font-size: 0 !important; border: none !important;
+  border-radius: 50%; background: transparent !important; }
+[class*="st-key-g_foto_"] section button:hover, .boton-voz-pedido:hover, .borrar-pedido:hover { background: #f1f3f4 !important; border-radius: 50%; }
 [class*="st-key-g_foto_"] section button * { display: none !important; }
-[class*="st-key-g_foto_"] section button::before { content: "📷"; font-size: 1.05rem; }
-.boton-voz-pedido { flex: 0 0 2.2rem; width: 2.2rem; min-width: 2.2rem; height: 3rem; border: 1px solid rgba(49,51,63,.2);
-  border-radius: .5rem; background: #fff; font-size: 1.05rem; cursor: pointer; padding: 0; line-height: 1; align-self: flex-end; margin-bottom: 1rem; }
+[class*="st-key-g_foto_"] section button::before { content: "📷"; font-size: 1.15rem; }
+.boton-voz-pedido { flex: 0 0 2.4rem; width: 2.4rem; min-width: 2.4rem; height: 2.4rem; border: none;
+  border-radius: 50%; background: transparent; font-size: 1.15rem; cursor: pointer; padding: 0; line-height: 1; }
 .boton-voz-pedido.grabando { background: #c62f3f; border-color: #c62f3f; animation: voz-latido 1.1s ease-in-out infinite; }
 .voz-pedido { display: none; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin: .1rem 0 .4rem; }
 .voz-pedido.activo { display: flex; }
@@ -51,7 +78,6 @@ ESTILO_FILA_MENSAJE = """
 .voz-pedido .ondas i:nth-child(4) { animation-delay: .45s; }
 .voz-pedido button { padding: .45rem 1.1rem; border-radius: 999px; border: 1px solid #8B5A9E; background: #8B5A9E;
   color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
-.st-key-mensaje_german textarea.dictando { border-color: #c62f3f !important; box-shadow: 0 0 0 2px rgba(198,47,63,.25) !important; }
 @keyframes voz-onda { 0%,100% { height: 4px; } 50% { height: 18px; } }
 @keyframes voz-latido { 0%,100% { box-shadow: 0 0 0 0 rgba(198,47,63,.55); } 50% { box-shadow: 0 0 0 8px rgba(198,47,63,0); } }
 </style>
@@ -112,7 +138,14 @@ function poner() {
     try { r.start(); } catch (err) { r = null; return; }
     b.classList.add('grabando'); panel().classList.add('activo'); c.classList.add('dictando');
   };
-  colTexto.after(b);  // queda entre la caja y la 📷, como en el Asistente
+  // ✕ borra lo escrito (aparece solo si hay texto), como en Google.
+  const x = doc.createElement('button'); x.type = 'button'; x.className = 'borrar-pedido'; x.textContent = '✕'; x.title = 'Borrar';
+  const raya = doc.createElement('span'); raya.className = 'raya-pedido';
+  const mostrarX = () => { const c = doc.querySelector('.st-key-mensaje_german textarea'); const vacio = !c || !c.value;
+    x.classList.toggle('oculto', vacio); raya.classList.toggle('oculto', vacio); };
+  x.onclick = () => { const c = doc.querySelector('.st-key-mensaje_german textarea'); if (c) { escribir(c, ''); c.focus(); setTimeout(() => c.blur(), 60); } mostrarX(); };
+  caja.addEventListener('input', mostrarX); mostrarX();
+  colTexto.after(x, raya, b);  // como Google: caja, ✕ | 🎤 📷 y al final ➤ Enviar
 }
 poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
@@ -120,21 +153,25 @@ new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 """
 
 
-def _fila_mensaje(es_repo: bool) -> None:
-    """La caja del mensaje con 🎤 y 📷 al lado, como el buscador del Asistente."""
+def _fila_mensaje(es_repo: bool, al_enviar=None) -> None:
+    """La caja del mensaje como la barra de Google: ✕ | 🎤 📷 adentro, a la derecha, y ➤ Enviar al final."""
     ronda = st.session_state.setdefault("ronda_adjuntos_german", 0)
     st.markdown(ESTILO_FILA_MENSAJE, unsafe_allow_html=True)
+    st.markdown("**Comentario (opcional)**" if es_repo else "**Mensaje**")
     with st.container(key="fila_mensaje_german"):
-        c_txt, c_foto = st.columns([7, 1])
+        c_txt, c_foto, c_env = st.columns([7, 1, 1])
         with c_txt, st.container(key="mensaje_german"):
-            st.text_area("Comentario (opcional)" if es_repo else "Mensaje", key="pedido_texto",
-                         placeholder="Ej.: lo necesitamos para el lunes" if es_repo
-                         else "Ej.: no hay más Ibupirac 600 x 10, quedan 2 cajas")
+            st.text_area("Comentario (opcional)" if es_repo else "Mensaje", key="pedido_texto", height=68,
+                         label_visibility="collapsed",
+                         placeholder="Comentario (opcional)…" if es_repo
+                         else "Escribí el mensaje… (ej.: no hay más Ibupirac 600 x 10)")
         with c_foto, st.container(key=f"g_foto_{ronda}"):
             foto = st.file_uploader("Foto o código", type=TIPOS_FOTO, key=f"foto_german_{ronda}",
                                     label_visibility="collapsed", help="Foto o código de barras")
+        with c_env, st.container(key="enviar_fila"):
+            st.button("➤", key="btn_enviar_fila", help="Mandar a Germán", on_click=al_enviar)
     components.html(SCRIPT_VOZ_PEDIDO, height=0)
-    st.caption("🎤 dictás el mensaje · 📷 sacás o elegís una foto (si tiene el código de barras o QR, lo lee solo).")
+    st.caption("✕ borra · 🎤 dictás · 📷 sacás o elegís una foto (si tiene código de barras o QR, lo lee solo) · ➤ lo mandás.")
     if foto is not None:
         st.session_state["ronda_adjuntos_german"] = ronda + 1
         _guardar_foto(foto)
@@ -361,7 +398,7 @@ def mandar(usuarios: dict | None = None) -> None:
         if c2.button("🧹", key="sacar_producto", help="Sacar el producto"):
             st.session_state.pop("pedido_producto", None)
             st.rerun()
-    _fila_mensaje(es_repo)
+    _fila_mensaje(es_repo, al_enviar=lambda: intentar())
 
     def enviar():
         texto = st.session_state.get("pedido_texto", "").strip()
@@ -380,15 +417,27 @@ def mandar(usuarios: dict | None = None) -> None:
         st.session_state["pedido_tipo"] = None
         st.session_state["pedido_enviado"] = True
 
-    falta = ("elegí tu nombre" if not quien else "elegí qué es" if not tipo
-             else ("cargá un producto, escaneá el código o sacá una foto" if es_repo
-                   else "escribí el mensaje, escaneá el producto o sacá una foto")
-             if not (st.session_state.get("pedido_texto", "").strip() or producto or st.session_state.get("pedido_foto")
-                     or (es_repo and (st.session_state.get("repo_lista") or _producto_en_carga())))
-             else "")
-    st.button("📨 Mandar a Germán", type="primary", use_container_width=True, key="btn_pedido",
-              on_click=enviar, disabled=bool(falta))
-    if falta:
+    def que_falta() -> str:
+        tipo_ = st.session_state.get("pedido_tipo")
+        repo_ = tipo_ in TIPOS_CON_PRODUCTOS
+        hay_algo = (st.session_state.get("pedido_texto", "").strip() or st.session_state.get("pedido_producto")
+                    or st.session_state.get("pedido_foto")
+                    or (repo_ and (st.session_state.get("repo_lista") or _producto_en_carga())))
+        return ("elegí tu nombre" if not quien else "elegí qué es" if not tipo_ else ""
+                if hay_algo else "cargá un producto o sacá una 📷 del código" if repo_
+                else "escribí el mensaje o sacá una 📷")
+
+    def intentar():
+        # El botón siempre se ve activo (pedido de Edu, 1/12/2026): si falta algo, avisa qué.
+        if falta_ahora := que_falta():
+            st.session_state["aviso_falta"] = falta_ahora
+        else:
+            enviar()
+    falta = que_falta()
+    st.button("📨 Mandar a Germán", type="primary", use_container_width=True, key="btn_pedido", on_click=intentar)
+    if aviso := st.session_state.pop("aviso_falta", None):
+        st.warning(f"Todavía no se mandó: {aviso}.")
+    elif falta:
         st.caption(f"Para mandarlo: {falta}.")
     if st.session_state.pop("pedido_enviado", False):
         st.success("¡Listo! Germán ya lo tiene en su bandeja.")

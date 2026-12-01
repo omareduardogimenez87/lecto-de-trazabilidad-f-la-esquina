@@ -679,3 +679,19 @@ def test_mandar_a_german_reclamo_de_haberes_y_menu_como_el_asistente():
     pedido = registro.leer_pedidos().iloc[0]
     assert pedido["tipo"] == "💰 Reclamo diferencias en haberes/hs extras"
     assert pedido["mensaje"] == "Faltan 4 hs extras de noviembre"
+
+
+def test_mandar_a_german_con_la_flecha_al_lado_del_mensaje():
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    at.button(key="btn_pedido").click().run()  # nunca está apagado: si falta algo, avisa qué
+    assert any("Todavía no se mandó" in w.value for w in at.warning)
+    tocar(at, "pedido_de", "Omar")
+    at.pills(key="pedido_tipo").set_value("💡 Sugerencia").run()
+    at.text_area(key="pedido_texto").input("Poner otro cesto en la vereda").run()
+    at.button(key="btn_enviar_fila").click().run()
+    assert not at.exception
+    assert registro.leer_pedidos().iloc[0]["mensaje"] == "Poner otro cesto en la vereda"
