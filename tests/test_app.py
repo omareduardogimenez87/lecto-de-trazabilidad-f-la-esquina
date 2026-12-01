@@ -736,3 +736,20 @@ def test_asistente_arriba_y_secciones_desplegables():
     at.button(key="btn_modo_precios").click().run()
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.text_input(key="consulta_txt")  # el buscador del Asistente sigue arriba
+
+
+def test_bandeja_de_german_separa_cada_dato_para_copiar():
+    import seccion_german
+
+    productos, resto = seccion_german.partir_mensaje(
+        "📦 TAFIROL DUO CPR X 10 · ID 0000044505 · Cód. 7790375270331 · Stock actual 0 · urgente\n"
+        "📦 (sin nombre) · Cód. 7790000000003\nLo piden a la tarde"
+    )
+    assert productos[0] == dict(nombre="TAFIROL DUO CPR X 10", id="0000044505", codigo="7790375270331",
+                                otros="Stock actual 0 · urgente")
+    assert productos[1] == dict(nombre="", id="", codigo="7790000000003", otros="")
+    assert resto == "Lo piden a la tarde"
+    productos, resto = seccion_german.partir_mensaje("Falta en góndola\n📦 Producto: IBUPIRAC 600 x 10 (código 7790000000003)")
+    assert productos == [dict(nombre="IBUPIRAC 600 x 10", id="", codigo="7790000000003", otros="")]
+    assert resto == "Falta en góndola"
+    assert seccion_german.partir_mensaje("Faltan 4 hs extras") == ([], "Faltan 4 hs extras")

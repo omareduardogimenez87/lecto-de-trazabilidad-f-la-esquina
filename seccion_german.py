@@ -11,6 +11,7 @@ Los datos se guardan con lector/registro.py (pestaña "Pedidos Germán" de la pl
 
 from __future__ import annotations
 
+import re
 import hmac
 
 import streamlit as st
@@ -331,6 +332,69 @@ def linea_de_producto(item: dict) -> str:
     return " · ".join(partes)
 
 
+def partir_mensaje(mensaje: str) -> tuple[list[dict], str]:
+    """Separa un mensaje guardado en sus productos (para copiar cada dato por separado en la bandeja)
+    y el resto del texto. Entiende las dos formas en que se guardan los productos:
+    '📦 NOMBRE · ID 123 · Cód. 779… · Stock actual 0 · urgente'  y  '📦 Producto: NOMBRE (código 779…)'."""
+    productos, resto = [], []
+    for linea in (mensaje or "").splitlines():
+        if not linea.startswith("📦"):
+            resto.append(linea)
+            continue
+        cuerpo = linea.removeprefix("📦").strip()
+        item = {"nombre": "", "id": "", "codigo": "", "otros": []}
+        if cuerpo.startswith("Producto:"):
+            cuerpo = cuerpo.removeprefix("Producto:").strip()
+            m = re.fullmatch(r"(.*?)\s*\(código\s+(\S+)\)", cuerpo)
+            if m:
+                item["nombre"], item["codigo"] = m.group(1).strip(), m.group(2)
+            elif cuerpo.lower().startswith("código "):
+                item["codigo"] = cuerpo.split(None, 1)[1]
+            else:
+                item["nombre"] = cuerpo
+        else:
+            partes = [x.strip() for x in cuerpo.split(" · ")]
+            item["nombre"] = "" if partes[0] == "(sin nombre)" else partes[0]
+            for x in partes[1:]:
+                if x.startswith("ID "):
+                    item["id"] = x[3:].strip()
+                elif x.startswith("Cód. "):
+                    item["codigo"] = x[5:].strip()
+                else:
+                    item["otros"].append(x)
+        item["otros"] = " · ".join(item["otros"])
+        productos.append(item)
+    return productos, "\n".join(resto).strip()
+
+
+def _copiable(titulo: str, valor: str) -> None:
+    """Un dato con su botón copiar (aparece al pasar el mouse o al tocarlo)."""
+    if valor:
+        st.caption(titulo)
+        st.code(valor, language=None, wrap_lines=True)
+
+
+def _mensaje_para_copiar(p) -> None:
+    """En la bandeja, cada cosa del pedido se puede copiar por separado (pedido de Edu, 1/12):
+    de cada producto el nombre, el ID y el código de barras; y el comentario. Si hay productos,
+    abajo queda además "Copiar todo el mensaje"."""
+    productos, resto = partir_mensaje(p.mensaje)
+    if not productos:
+        _copiable("Mensaje", p.mensaje)
+        return
+    for i, item in enumerate(productos, start=1):
+        with st.container(border=True, key=f"prod_{p.id}_{i}"):
+            st.markdown(f"**📦 Producto {i}**" if len(productos) > 1 else "**📦 Producto**")
+            _copiable("Nombre", item["nombre"])
+            _copiable("ID", item["id"])
+            _copiable("Código de barras", item["codigo"])
+            if item["otros"]:
+                st.caption(item["otros"])
+    _copiable("Comentario", resto)
+    with st.expander("📋 Copiar todo el mensaje"):
+        st.code(p.mensaje, language=None, wrap_lines=True)
+
+
 def _producto_en_carga() -> dict:
     r = st.session_state.get("ronda_repo", 0)
     valores = {c: st.session_state.get(f"repo_{c}_{r}") for c, _ in CAMPOS_REPO}
@@ -566,10 +630,7 @@ def _tarjeta(p, archivado: bool) -> None:
     with st.container(border=True, key=f"pedido_{p.id}"):
         puesto = f" ({p.puesto})" if p.puesto else ""
         st.markdown(f"**{p.tipo}** · de **{p.usuario}**{puesto} · {_fecha_corta(p.fecha)}{espera}")
-        # El mensaje va en un recuadro con botón copiar (aparece al pasar el mouse o al tocarlo),
-        # para pegarlo en el sistema o en un pedido (pedido de Edu, 1/12).
-        if p.mensaje:
-            st.code(p.mensaje, language=None, wrap_lines=True)
+        _mensaje_para_copiar(p)
         if p.foto:
             _ver_foto(p.foto)
         if linea_de_proceso(p):
