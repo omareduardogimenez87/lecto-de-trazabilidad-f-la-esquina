@@ -669,7 +669,7 @@ def test_mandar_a_german_reclamo_de_haberes_y_menu_como_el_asistente():
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["modo_german"] = True
     at.run()
-    claves = [u.key for u in at.get("file_uploader")]
+    claves = [u.key for u in at.get("file_uploader") if "german" in u.key]
     assert claves == ["foto_german_0"]  # una sola 📷 al lado del mensaje, como en el Asistente
     tocar(at, "pedido_de", "Omar")
     at.pills(key="pedido_tipo").set_value("💰 Reclamo diferencias en haberes/hs extras").run()
@@ -695,3 +695,22 @@ def test_mandar_a_german_con_la_flecha_al_lado_del_mensaje():
     at.button(key="btn_enviar_fila").click().run()
     assert not at.exception
     assert registro.leer_pedidos().iloc[0]["mensaje"] == "Poner otro cesto en la vereda"
+
+
+def test_asistente_arriba_y_secciones_desplegables():
+    """Pedido de Edu (1/12/2026): el Asistente arriba de todo y debajo, como desplegables, Trazabilidad,
+    Gestión de Precios y Pedidos para Germán. Cerrados no muestran su contenido."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    assert not at.exception
+    claves = [b.key for b in at.button]
+    desplegables = [k for k in claves if k in ("btn_modo_trazabilidad", "btn_modo_precios", "btn_modo_german")]
+    assert desplegables == ["btn_modo_trazabilidad", "btn_modo_precios", "btn_modo_german"]
+    assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # Precios cerrado
+    at.button(key="btn_modo_precios").click().run()
+    assert [t for t in at.text_input if (t.key or "").startswith("pistola")]
+    at.button(key="btn_modo_german").click().run()
+    assert [u for u in at.get("file_uploader") if u.key == "foto_german_0"]
+    at.button(key="btn_modo_precios").click().run()
+    assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
+    assert at.text_input(key="consulta_txt")  # el buscador del Asistente sigue arriba

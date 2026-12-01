@@ -1,6 +1,8 @@
 """Barra de búsqueda estilo Google en todas las cajas de búsqueda de la app (pedido de Edu, 1/12/2026).
 
-Adentro de cada caja, a la derecha:  ✕  |  🎤  📷 (el 📷 solo donde hay foto, como en el Asistente).
+Adentro de cada caja, a la derecha, en el orden de Google (pedido de Edu, 1/12/2026):  ✕  |  🔎  🎤  📷
+(el 📷 solo donde hay foto, como en el Asistente).
+- 🔎 busca (lo mismo que Enter). En el Asistente toca el botón 🔎 del formulario, que queda escondido.
 - ✕ borra lo escrito. En el Asistente, además, borra los resultados y la foto (🧹 Limpiar búsqueda).
 - 🎤 dicta por voz: mientras escucha el micrófono se pone rojo y late, la caja se marca en rojo, abajo aparecen
   las ondas con "Escuchando… hablá ahora" y el botón 🔎 Buscar, y lo que se dice se escribe en vivo.
@@ -30,6 +32,7 @@ CAJAS = [
 
 ICONOS = {
     "x": '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
+    "lupa": '<svg viewBox="0 0 24 24" width="21" height="21"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
     "mic": '<svg viewBox="0 0 24 24" width="21" height="21"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-1.7z"/></svg>',
     "foto": '<svg viewBox="0 0 24 24" width="21" height="21"><path fill="currentColor" d="M4 7V5a1 1 0 0 1 1-1h2V2H5a3 3 0 0 0-3 3v2h2zm15-5h-2v2h2a1 1 0 0 1 1 1v2h2V5a3 3 0 0 0-3-3zM4 17H2v2a3 3 0 0 0 3 3h2v-2H5a1 1 0 0 1-1-1v-2zm16 2a1 1 0 0 1-1 1h-2v2h2a3 3 0 0 0 3-3v-2h-2v2zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 6a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>',
 }
@@ -51,6 +54,7 @@ ESTILO = """
 .barra-iconos button { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; flex: 0 0 auto;
   border: none; background: transparent; color: #70757a; border-radius: 50%; cursor: pointer; padding: 0; }
 .barra-iconos button:hover, .barra-iconos button:active { background: #f1f3f4; }
+.barra-iconos .barra-lupa { color: #8B5A9E; }
 .barra-iconos .barra-mic { color: #8B5A9E; }
 .barra-iconos .barra-foto { color: #8B5A9E; }
 .barra-iconos .barra-sep { width: 1px; height: 1.5rem; background: #dadce0; margin: 0 .25rem; }
@@ -152,7 +156,9 @@ JS = r"""
         const x = boton('barra-x', ICONOS.x, 'Borrar');
         x.onclick = () => limpiar(cfg, raiz.querySelector('input'));
         barra.append(x);
-        const derecha = [];
+        const lupa = boton('barra-lupa', ICONOS.lupa, 'Buscar');
+        lupa.onclick = () => buscar(cfg);
+        const derecha = [lupa];
         if (Reconocer) {
           const mic = boton('barra-mic', ICONOS.mic, 'Dictar por voz');
           mic.onclick = () => dictar(cfg, mic);
@@ -163,7 +169,7 @@ JS = r"""
           f.onclick = () => { const i = document.querySelector(cfg.foto); if (i) i.click(); };
           derecha.push(f);
         }
-        if (derecha.length) { const sep = document.createElement('span'); sep.className = 'barra-sep'; barra.append(sep, ...derecha); }
+        { const sep = document.createElement('span'); sep.className = 'barra-sep'; barra.append(sep, ...derecha); }
         raiz.appendChild(barra);
       }
       // La ✕ se ve si hay algo escrito (o, en el Asistente, resultados a la vista), como en Google.
@@ -178,7 +184,7 @@ JS = r"""
 })();
 """
 
-VERSION = "barra-busqueda-v3"
+VERSION = "barra-busqueda-v4"
 
 SCRIPT = (
     "<script>\nconst doc = window.parent.document;\n"
