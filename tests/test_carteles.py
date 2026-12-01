@@ -389,6 +389,14 @@ def test_descuentos_comerciales_otc_dos_archivos():
     assert carteles.carteles_del_mes(lista, date(2026, 12, 14)) == ([], [])  # vencidas: nada
     solo, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), ["Jabones"])
     assert solo and len(solo) < 10
+    # Por grupo (Omar, 1/12): marca, proveedor, % y búsqueda por nombre.
+    huggies, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), criterio="Marca", grupos=["HUGGIES"])
+    assert len(huggies) > 30 and all("HUG" in c.nombre for c in huggies)
+    assert carteles.marca_del_mes(ofertas.por_codigo(lista, "7790250040897")[0]) == "BABYSEC"  # "PL BABYSEC..."
+    mitad, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), criterio="% de descuento", grupos=["50%"])
+    assert mitad and all(c.descuento == 0.5 for c in mitad)
+    nutrilon, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), buscar="nutrilon")
+    assert nutrilon and all("NUTRILON" in c.nombre for c in nutrilon)
 
 
 def test_descuentos_comerciales_otc_en_gestion_de_precios(monkeypatch):
@@ -400,3 +408,15 @@ def test_descuentos_comerciales_otc_en_gestion_de_precios(monkeypatch):
     at.run()
     assert not at.exception
     assert any("Descuentos comerciales OTC" in e.label for e in at.expander)
+
+
+def test_imprimir_por_marca_desde_gestion_de_precios():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.run()
+    at.selectbox(key="mes_criterio").set_value("Marca").run()
+    at.multiselect(key="mes_grupos_Marca").set_value(["NUTRILON"]).run()
+    assert not at.exception
+    etiquetas = [b.proto.label for b in at.get("download_button")]
+    assert "💲 Con precio (6)" in etiquetas
