@@ -92,15 +92,23 @@ def test_periodo_y_carteles_a_retirar():
     assert [o.producto for o in carteles.a_retirar(lista, date(2026, 11, 28))] == ["PRODUCTO"]
 
 
+def test_el_renglon_grande_se_achica_si_no_entra():
+    corto = carteles._grande("50%", "DTO", "$1.558,00")
+    largo = carteles._grande("50%", "DTO", "$128.456,50")
+    tam = lambda runs: int(runs[-1].find(carteles._q("rPr")).find(carteles._q("sz")).get(carteles._q("val")))
+    assert tam(largo) < tam(corto) <= 60
+
+
 def test_genera_el_docx_de_a_6_carteles_por_hoja():
     lista = [carteles.cartel_de(carteles.buscar_oferta("7798140257998", [], EXCEL)),
              carteles.cartel_de(oferta(), leyenda="+ de regalo factor ae x100 ml (hasta agotar stock)")]
     xml = texto_del_docx(carteles.generar(lista))
     assert xml.count("<w:tbl>") == 2 and xml.count("<w:sectPr") == 1  # los dos en la misma tira
     assert 'w:w="4422"' in xml and 'w:val="thinThickSmallGap"' in xml
-    assert "Oferta Pagás C/U: $3.425,00" in xml and "$6.850,00" in xml and "2X1 Pagás: " in xml
-    assert "PRECIO REGULAR: $10.000,00" in xml and "$7.000,00" in xml
-    assert "(DESDE EL 10-11 AL 07-12)" in xml and "+ DE REGALO FACTOR AE X100 ML" in xml
+    # Modelo de Omar (1/12/2026): "PRECIO REGULAR $X" y abajo "30%" "DTO" + el precio de oferta.
+    assert ">2X1<" in xml and ">PAGÁS<" in xml and "$6.850,00" in xml
+    assert ">PRECIO REGULAR <" in xml and "$10.000,00" in xml and ">30%<" in xml and ">DTO<" in xml and "$7.000,00" in xml
+    assert "+ DE REGALO FACTOR AE X100 ML" in xml and "DESDE EL" not in xml
     xml = texto_del_docx(carteles.generar(lista * 7))  # 14 carteles: 6 + 6 + 2
     assert xml.count("<w:tbl>") == 14 and xml.count("<w:sectPr") == 3
     assert [len(g) for g in carteles.grupos(lista * 7)] == [6, 6, 2]
