@@ -224,8 +224,7 @@ def ficha(o: Oferta, hoy: date, con_laboratorio: bool = True) -> str:
 # Ofertas del mes para sucursales (Excel de comercial con rubros: Capilares, Pañales...).
 # Pedido de Edu (1/12): "cargo ofertas del mes, tené en cuenta de no mostrar las que vencieron".
 # El Excel no trae fechas: la vigencia va en la primera fila ("vigencia 01-12 al 13-12"),
-# copiada del mail de comercial. Los precios del Excel son estimados (los de imprimir llegan
-# aparte), así que se muestran como nota y no se usan para los carteles.
+# copiada del mail de comercial. Los precios (PVP y PVP oferta) se usan para los carteles.
 ARCHIVO_MES = ARCHIVO.parent / "Ofertas_Mes_Sucursales.xlsx"
 _VIGENCIA = re.compile(r"vigencia\D*(\d{1,2})[-/](\d{1,2})\D+(\d{1,2})[-/](\d{1,2})", re.I)
 _CODIGOS_EN_NOMBRE = re.compile(r"\(([\d\s\-–/]{8,})\)")
@@ -243,11 +242,6 @@ def _vigencia_del_titulo(filas, hoy: date | None = None) -> tuple[date | None, d
                     hasta = date(anio + 1, m2, d2)
                 return desde, hasta
     return None, None
-
-
-def _pesos_aprox(valor) -> str:
-    n = _a_numero(valor)
-    return pesos(round(n, 2)) if n else ""
 
 
 def leer_mes(archivo: Path = ARCHIVO_MES, hoy: date | None = None) -> list[Oferta]:
@@ -293,22 +287,21 @@ def leer_mes(archivo: Path = ARCHIVO_MES, hoy: date | None = None) -> list[Ofert
         notas = []
         if not codigos and cod_txt:
             notas.append(cod_txt.capitalize())  # "Todas las referencias", "Toda la línea", "Colágeno"
-        estimado = _pesos_aprox(pvp_oferta) if descuento is not None else _pesos_aprox(precio_fijo)
-        if descuento is not None and _a_numero(pvp) and _a_numero(pvp_oferta):
-            real = 1 - _a_numero(pvp_oferta) / _a_numero(pvp)
+        # Omar (1/12) decidió imprimir ya con los precios del Excel (6 corregidos y confirmados por él).
+        regular = round(_a_numero(pvp), 2) if _a_numero(pvp) else None
+        final = _a_numero(pvp_oferta) if descuento is not None else precio_fijo
+        final = round(final, 2) if final else None
+        if descuento is not None and regular and final:
+            real = 1 - final / regular
             if abs(real - descuento) > 0.01:  # el Excel trae el % y el precio que no cierran
-                notas.append(f"⚠️ En el Excel de comercial dice {_pct(descuento)} pero el precio estimado da "
+                notas.append(f"⚠️ En el Excel de comercial dice {_pct(descuento)} pero el precio da "
                              f"{_pct(real)}: confirmar antes de cobrar")
-        if estimado:
-            antes = _pesos_aprox(pvp)
-            notas.append(f"Precio estimado por comercial: {antes + ' → ' if antes else ''}{estimado} "
-                         "(los precios para imprimir llegan aparte)")
         for codigo in codigos or [""]:
             lista.append(Oferta(
                 id="", producto=producto, presentacion="", codigo=codigo,
                 laboratorio=" ".join(str(proveedor or "").split()).title(),
                 oferta="" if descuento is not None else "Precio especial",
-                descuento=descuento, precio=None, desde=desde, hasta=hasta,
+                descuento=descuento, precio=regular, precio_oferta=final, desde=desde, hasta=hasta,
                 nota=" · ".join(notas), rubro=rubro,
             ))
     return lista

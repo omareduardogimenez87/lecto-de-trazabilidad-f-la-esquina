@@ -326,7 +326,8 @@ def test_ofertas_del_mes_de_sucursales():
     assert lista and all((o.desde, o.hasta) == (date(2026, 12, 1), date(2026, 12, 13)) for o in lista)
     assert all(o.vigencia(date(2026, 12, 14)) == "vencida" for o in lista)
     nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
-    assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio is None
+    assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio == 56913
+    assert carteles.cartel_de(nutrilon).formato == "A"  # los 50 % van como 2x1
     # Los códigos escritos entre paréntesis en el nombre salen como ofertas, cada una con su código.
     assert ofertas.por_codigo(lista, "7791293049519")[0].producto == "REXONA MUJER DEO AERX150ML"
     assert not any("confirmar" in o.nota for o in lista)  # Omar corroboró los 4 que no cerraban (1/12)
