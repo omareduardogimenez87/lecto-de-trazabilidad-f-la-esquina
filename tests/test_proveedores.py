@@ -37,3 +37,14 @@ def test_vigentes_y_carteles_solo_porcentaje():
                                          criterio="Proveedor o laboratorio", grupos=["Caviahue"])
     assert not con and sin and all(c.nombre.startswith("CAVIAHUE") and c.descuento for c in sin)
     assert proveedores.vigentes(LECTURA.ofertas, date(2027, 1, 2)) == []
+
+
+def test_cartel_de_proveedor_antes_ahora_y_mi_esquina():
+    import io, zipfile
+    o = next(o for o in LECTURA.ofertas if o.codigo == "3499320007986")  # Cetaphil 25 %
+    from dataclasses import replace
+    con_precio = carteles.cartel_de(replace(o, precio=20000.0))
+    assert con_precio.proveedor and con_precio.formato == "B" and con_precio.oferta == 15000
+    xml = zipfile.ZipFile(io.BytesIO(carteles.generar([con_precio, carteles.cartel_de(o)]))).read("word/document.xml").decode()
+    assert ">Antes <" in xml and "<w:strike/>" in xml and ">Ahora <" in xml and ">25%<" in xml
+    assert xml.count(carteles.LEYENDA_MI_ESQUINA) == 2

@@ -85,6 +85,7 @@ class Cartel:
     texto_oferta: str = ""  # "linea": "-50% OFF"
     leyenda: str = ""
     descuento: float | None = None  # 0.5 = "50%DTO" en el cartel
+    proveedor: bool = False  # acciones de proveedores: "Antes" tachado, "Ahora" y la leyenda de MI ESQUINA
 
     def alto(self) -> int:
         """Alto aproximado (en dxa) del cartel con el modelo de Omar (1/12/2026), un poco de más
@@ -95,6 +96,8 @@ class Cartel:
         alto += ALTO_RENGLON_PRECIO
         if self.leyenda:
             alto += ALTO_RENGLON_CHICO
+        if self.proveedor:
+            alto += 2 * ALTO_RENGLON_CHICO  # "Exclusivo Programa Adheridos a MI ESQUINA" (puede ir en 2 renglones)
         return alto
 
 
@@ -127,7 +130,8 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
         nombre = nombre_del_cartel(o.producto)
     regular = precio if precio is not None else o.precio
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
-                descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None)
+                descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
+                proveedor=o.origen == "proveedores")
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:
@@ -151,7 +155,7 @@ def _q(tag: str) -> str:
 
 
 def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subrayado: bool = False,
-         color: str = "000000"):
+         color: str = "000000", tachado: bool = False):
     r = etree.Element(_q("r"))
     rpr = etree.SubElement(r, _q("rPr"))
     f = etree.SubElement(rpr, _q("rFonts"))
@@ -164,6 +168,8 @@ def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subr
     if tamano:
         etree.SubElement(rpr, _q("sz")).set(_q("val"), str(tamano))
         etree.SubElement(rpr, _q("szCs")).set(_q("val"), str(tamano))
+    if tachado:
+        etree.SubElement(rpr, _q("strike"))
     if subrayado:
         etree.SubElement(rpr, _q("u")).set(_q("val"), "single")
     t = etree.SubElement(r, _q("t"))
@@ -192,14 +198,16 @@ _ANCHO_NARROW = {**{d: 0.46 for d in "0123456789"}, "%": 0.73, "D": 0.59, "T": 0
 ANCHO_UTIL_PT = (4082 - 160) / 20 - 6  # celda de 7,2 cm menos márgenes, con un poco de aire
 
 
-def _grande(arriba: str, chico: str, precio: str) -> list:
+def _grande(arriba: str, chico: str, precio: str, antes: str = "") -> list:
     """El renglón grande: "50%" (25 pt) + "DTO" (20 pt) subrayados y el precio en Impact 30 pt.
     Si no entra en 7,2 cm, se achica todo junto (precios largos)."""
     ancho = (sum(_ANCHO_NARROW.get(c, 0.6) for c in arriba) * 25 + sum(_ANCHO_NARROW.get(c, 0.6) for c in chico) * 20
-             + sum(_ANCHO_IMPACT.get(c, 0.56) for c in precio) * 30)
+             + sum(_ANCHO_IMPACT.get(c, 0.56) for c in precio) * 30 + sum(_ANCHO_NARROW.get(c, 0.5) for c in antes) * 16)
     k = min(1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
     t = lambda pt: int(round(pt * 2 * k))  # tamaño en medios puntos
     runs = []
+    if antes:  # "Ahora " (acciones de proveedores)
+        runs.append(_run(antes, "Arial Narrow", t(16)))
     if arriba:
         runs.append(_run(arriba, "Arial Narrow", t(25), subrayado=True))
     if chico:
@@ -214,19 +222,27 @@ def _parrafos(c: Cartel) -> list:
     ps = [_parrafo(_run(c.nombre, "Arial", 22, color=gris))]
     ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
     narrow = "Arial Narrow"
+    # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
+    # "Ahora 30%DTO $Y" y abajo "Exclusivo Programa Adheridos a MI ESQUINA".
+    ahora = "Ahora " if c.proveedor else ""
     if c.regular is not None and c.formato != "linea":
-        ps.append(_parrafo(_run("PRECIO REGULAR ", narrow, 28), _run(plata(c.regular), narrow, 28, subrayado=True)))
+        runs = [_run("Antes ", narrow, 28)] if c.proveedor else []
+        runs += [_run("PRECIO REGULAR ", narrow, 28),
+                 _run(plata(c.regular), narrow, 28, subrayado=not c.proveedor, tachado=c.proveedor)]
+        ps.append(_parrafo(*runs))
     if c.formato == "A":  # 2x1 de verdad: pagás el regular y te llevás 2
-        ps.append(_parrafo(*_grande("2X1", "PAGÁS", plata(c.regular))))
+        ps.append(_parrafo(*_grande("2X1", "PAGÁS", plata(c.regular), ahora)))
     elif c.formato == "B":
         if c.descuento:
-            ps.append(_parrafo(*_grande(_pct(c.descuento), "DTO", plata(c.oferta))))
+            ps.append(_parrafo(*_grande(_pct(c.descuento), "DTO", plata(c.oferta), ahora)))
         else:
-            ps.append(_parrafo(*_grande("OFERTA", "", plata(c.oferta))))
+            ps.append(_parrafo(*_grande("OFERTA", "", plata(c.oferta), ahora)))
     else:
-        ps.append(_parrafo(*_grande(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "")))
+        ps.append(_parrafo(*_grande(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "", ahora)))
     if c.leyenda:
         ps.append(_parrafo(_run(c.leyenda.upper(), "Arial", 22, color=gris)))
+    if c.proveedor:
+        ps.append(_parrafo(_run(LEYENDA_MI_ESQUINA, "Arial", 22)))
     ps.append(_parrafo())
     return ps
 
@@ -581,6 +597,9 @@ def aprobados(filas: list[dict]) -> list[Oferta]:
         if f.get("estado") == "aprobado" and solo_digitos(str(f.get("codigo", ""))):
             ultimos[solo_digitos(str(f["codigo"])).lstrip("0")] = f
     return [oferta_de_borrador(f) for f in ultimos.values()]
+
+
+LEYENDA_MI_ESQUINA = "Exclusivo Programa Adheridos a MI ESQUINA"  # Omar, 1/12/2026 (carteles de proveedores)
 
 
 # ------------------------------------------------------------ Descuentos comerciales OTC (mes)
