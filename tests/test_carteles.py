@@ -331,6 +331,7 @@ def test_ofertas_del_mes_de_sucursales():
     assert ofertas.por_codigo(lista, "7791293049519")[0].producto == "REXONA MUJER DEO AERX150ML"
     assert "confirmar" in ofertas.por_codigo(lista, "7791293049472")[0].nota  # Rexona hombre: 40 % vs precio al 50 %
     assert "confirmar" not in ofertas.por_codigo(lista, "7791293049519")[0].nota  # Rexona mujer: corregido por Omar
+    assert "confirmar" not in ofertas.por_codigo(lista, "7791293012063")[0].nota  # Dove mujer al 40 %, corregido
     # Huggies corregidos por Omar (1/12): van al 50 %, sin el aviso de confirmar.
     assert "confirmar" not in ofertas.por_codigo(lista, "7794626011023")[0].nota
     ena = [o for o in lista if o.producto == "ENA"][0]
