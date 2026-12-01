@@ -329,7 +329,7 @@ def test_ofertas_del_mes_de_sucursales():
     assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio is None
     # Los códigos escritos entre paréntesis en el nombre salen como ofertas, cada una con su código.
     assert ofertas.por_codigo(lista, "7791293049519")[0].producto == "REXONA MUJER DEO AERX150ML"
-    assert "confirmar" in ofertas.por_codigo(lista, "7791293049472")[0].nota  # Rexona hombre: 40 % vs precio al 50 %
+    assert not any("confirmar" in o.nota for o in lista)  # Omar corroboró los 4 que no cerraban (1/12)
     assert "confirmar" not in ofertas.por_codigo(lista, "7791293049519")[0].nota  # Rexona mujer: corregido por Omar
     assert "confirmar" not in ofertas.por_codigo(lista, "7791293012063")[0].nota  # Dove mujer al 40 %, corregido
     # Huggies corregidos por Omar (1/12): van al 50 %, sin el aviso de confirmar.
@@ -344,3 +344,18 @@ def test_buscar_oferta_prefiere_la_vigente():
     nueva = Oferta("", "X", "", "7790000000001", "", "", 0.4, 1000, date(2026, 12, 1), date(2026, 12, 13), "")
     assert carteles.buscar_oferta("7790000000001", [vieja], [nueva], hoy=date(2026, 12, 2)) is nueva
     assert carteles.buscar_oferta("7790000000001", [vieja], [], hoy=date(2026, 12, 2)) is vieja  # avisa vencida
+
+
+def test_ofertas_del_mes_avisa_si_el_porcentaje_y_el_precio_no_cierran(tmp_path):
+    from datetime import date
+    from openpyxl import Workbook
+    from lector import ofertas
+
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["OFERTAS (vigencia 01-12 al 13-12)"])
+    ws.append(["Id", "Descripción", "Cod. Barra", "Proveedor", "PVP", "OFERTA", "PVP oferta"])
+    ws.append([1, "PRUEBA X 1", "7790000000001", "LAB", 1000, 0.5, 600])
+    wb.save(tmp_path / "mes.xlsx")
+    o = ofertas.leer_mes(tmp_path / "mes.xlsx", hoy=date(2026, 12, 1))[0]
+    assert "confirmar" in o.nota and o.hasta == date(2026, 12, 13)
