@@ -386,7 +386,8 @@ def tipo_de_producto(o: Oferta, referencia: str = "") -> str:
 
 def tipo_de_oferta(o: Oferta) -> str:
     if o.es_2x1():
-        return "2x1 / 50%"
+        from . import ofertas
+        return "2x1 / 50%" if ofertas.MITAD_COMO_2X1 else "2x1"
     if o.tipo() in ("3x2", "2da unidad"):
         return o.oferta
     if o.descuento:

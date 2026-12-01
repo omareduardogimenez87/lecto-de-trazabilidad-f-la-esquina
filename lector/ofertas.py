@@ -19,6 +19,11 @@ SIN_PRECIO = "sin precio cargado"
 NO_CARGADO = "Producto no cargado."
 
 
+# Omar (1/12/2026): "las ofertas del 50% no pongas 2x1, hasta nuevo aviso". Se muestran como
+# "-50%" con su precio. Cuando avise que vuelven los 2x1, poner True.
+MITAD_COMO_2X1 = False
+
+
 @dataclass
 class Oferta:
     id: str
@@ -36,15 +41,18 @@ class Oferta:
     rubro: str = ""  # título de la tabla del Word (Capilares, Pañales...)
 
     def tipo(self) -> str:
-        """La oferta normalizada: "2x1 / 50%" (del Excel nuevo) cuenta como "2x1"."""
+        """La oferta normalizada. "2x1 / 50%" cuenta como "2x1" solo si MITAD_COMO_2X1."""
         o = " ".join(self.oferta.lower().split())
-        return "2x1" if o.replace(" ", "") in ("2x1", "2x1/50%") else o
+        if o.replace(" ", "") == "2x1/50%":
+            return "2x1" if MITAD_COMO_2X1 or self.descuento is None else "descuento"
+        return "2x1" if o.replace(" ", "") == "2x1" else o
 
     def es_2x1(self) -> bool:
-        """Se cartelea como 2x1: los 2x1 y los 50 % (si lleva una sola, paga el 50 %)."""
+        """Se cartelea como 2x1: los 2x1 (y los 50 %, solo si MITAD_COMO_2X1)."""
         if self.tipo() == "2x1":
             return True
-        return self.tipo() not in ("3x2", "2da unidad") and self.descuento is not None and abs(self.descuento - 0.5) < 0.005
+        return (MITAD_COMO_2X1 and self.tipo() not in ("3x2", "2da unidad") and self.descuento is not None
+                and abs(self.descuento - 0.5) < 0.005)
 
     def unidades(self) -> int:
         return {"2x1": 2, "3x2": 3}.get(self.tipo(), 1)

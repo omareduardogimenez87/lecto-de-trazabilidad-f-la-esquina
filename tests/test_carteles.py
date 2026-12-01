@@ -42,13 +42,16 @@ def test_nombre_en_mayusculas_y_abreviado():
     assert carteles.nombre_del_cartel(corto) == corto
 
 
-def test_el_50_se_cartelea_como_2x1():
+def test_el_50_no_se_cartelea_como_2x1_hasta_nuevo_aviso():
+    """Omar (1/12): "las ofertas del 50% no pongas 2x1, hasta nuevo aviso". Los 2x1 de verdad siguen."""
     tafirol = carteles.buscar_oferta("7798140257998", [], EXCEL)  # 2x1, regular 6.850
     c = carteles.cartel_de(tafirol)
     assert c.formato == "A" and c.regular == 6850
     forte = carteles.buscar_oferta("7798140250395", [], EXCEL)  # "2x1 / 50%"
-    assert carteles.cartel_de(forte).formato == "A"
-    assert carteles.cartel_de(oferta(descuento=0.5)).formato == "A"  # 50 % común (Word) también
+    c = carteles.cartel_de(forte)
+    assert c.formato == "B" and c.oferta == c.regular * 0.5
+    c = carteles.cartel_de(oferta(descuento=0.5, precio=10000))
+    assert c.formato == "B" and c.oferta == 5000
 
 
 def test_descuento_comun():
@@ -177,7 +180,7 @@ def test_agrupar_ofertas():
     b = oferta(producto="BAYASPIRINA", laboratorio="Bayer", descuento=0.4, hasta=date(2026, 12, 20), codigo="7790000000002")
     c = oferta(producto="DOVE", codigo="", descuento=0.3, desde=hoy, hasta=date(2027, 1, 10), rubro="Capilares")
     lista = [a, b, c]
-    assert carteles.agrupar(lista, "Tipo de oferta", hoy) == {"2x1 / 50%": [a], "30% de descuento": [c],
+    assert carteles.agrupar(lista, "Tipo de oferta", hoy) == {"50% de descuento": [a], "30% de descuento": [c],
                                                               "40% de descuento": [b]}
     vig = carteles.agrupar(lista, "Vigencia", hoy)
     assert vig["⏳ Vencen esta semana (7 días)"] == [a] and vig["📅 Ofertas del mes (vencen en 8 a 31 días)"] == [b] and vig["🆕 Empiezan hoy"] == [c]
@@ -210,7 +213,7 @@ def test_ver_ofertas_agrupadas_en_la_app():
         at.selectbox(key="agrupar_por").set_value(criterio).run()
         assert not at.exception, criterio
     at.selectbox(key="agrupar_por").set_value("Tipo de oferta").run()
-    at.selectbox(key="agrupar_grupo_Tipo de oferta").set_value("2x1 / 50%").run()
+    at.selectbox(key="agrupar_grupo_Tipo de oferta").set_value("50% de descuento").run()
     at.button(key="agregar_grupo").click().run()
     assert not at.exception and len(at.session_state["tanda"]) > 5
 
@@ -327,7 +330,7 @@ def test_ofertas_del_mes_de_sucursales():
     assert all(o.vigencia(date(2026, 12, 14)) == "vencida" for o in lista)
     nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
     assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio == 56913
-    assert carteles.cartel_de(nutrilon).formato == "A"  # los 50 % van como 2x1
+    assert carteles.cartel_de(nutrilon).formato == "B"  # los 50 % ya no van como 2x1 (Omar, 1/12)
     # Los códigos escritos entre paréntesis en el nombre salen como ofertas, cada una con su código.
     assert ofertas.por_codigo(lista, "7791293049519")[0].producto == "REXONA MUJER DEO AERX150ML"
     assert not any("confirmar" in o.nota for o in lista)  # Omar corroboró los 4 que no cerraban (1/12)
