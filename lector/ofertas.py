@@ -39,6 +39,7 @@ class Oferta:
     nota: str
     precio_oferta: float | None = None  # precio final ya calculado (lista de precios de la quincena)
     rubro: str = ""  # título de la tabla del Word (Capilares, Pañales...)
+    origen: str = ""  # "mes" (Descuentos comerciales OTC) o "proveedores" (acciones de proveedores)
 
     def tipo(self) -> str:
         """La oferta normalizada. "2x1 / 50%" cuenta como "2x1" solo si MITAD_COMO_2X1."""
@@ -310,6 +311,6 @@ def leer_mes(archivo: Path = ARCHIVO_MES, hoy: date | None = None) -> list[Ofert
                 laboratorio=" ".join(str(proveedor or "").split()).title(),
                 oferta="" if descuento is not None else "Precio especial",
                 descuento=descuento, precio=regular, precio_oferta=final, desde=desde, hasta=hasta,
-                nota=" · ".join(notas), rubro=rubro,
+                nota=" · ".join(notas), rubro=rubro, origen="mes",
             ))
     return lista

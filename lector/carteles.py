@@ -108,8 +108,8 @@ def por_que_no(o: Oferta, precio: float | None = None) -> str:
         return f"Los {o.oferta} todavía no tienen modelo de cartel."
     regular = precio if precio is not None else o.precio
     if regular is None and o.precio_oferta is None:
-        if not o.codigo and o.descuento:
-            return ""  # oferta por línea: "OFERTA: -50% OFF"
+        if (not o.codigo or o.origen == "proveedores") and o.descuento:
+            return ""  # por línea, o acción de proveedor (el Excel no trae precios): solo el %
         return "Falta el precio regular."
     if not o.es_2x1() and regular is not None and o.precio_oferta is None and not o.descuento:
         return "Falta el % de descuento."
@@ -621,9 +621,22 @@ GRUPOS_MES = {
 }
 
 
+def _como_se_aplica(o: Oferta) -> str:
+    return "🔑 Valida" if "Valida" in o.nota else "💻 Sistema" if "sistema solo" in o.nota else "—"
+
+
+# Acciones de proveedores (Omar, 1/12/2026): misma idea, con sus propios grupos.
+GRUPOS_PROVEEDORES = {
+    "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
+    "Marca o línea": lambda o: o.rubro or "—",
+    "% de descuento": pct_del_mes,
+    "Cómo se aplica (Sistema o Valida)": _como_se_aplica,
+}
+
+
 def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None,
                      criterio: str = "", grupos: list[str] | None = None,
-                     buscar: str = "") -> tuple[list[Cartel], list[Cartel]]:
+                     buscar: str = "", grupos_def: dict | None = None) -> tuple[list[Cartel], list[Cartel]]:
     """Los carteles de los Descuentos comerciales OTC vigentes, por rubro y nombre.
     Devuelve (con importe en $, solo %), como los pidió Omar (1/12): dos archivos aparte.
     Si una fila del Excel trae varios códigos, sale un solo cartel ("TODAS LAS VARIEDADES")."""
@@ -633,7 +646,7 @@ def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = 
     for o in lista:
         if o.vigencia(hoy) != "vigente" or (rubros is not None and o.rubro not in rubros) or por_que_no(o):
             continue
-        if criterio and grupos and GRUPOS_MES[criterio](o) not in grupos:
+        if criterio and grupos and (grupos_def or GRUPOS_MES)[criterio](o) not in grupos:
             continue
         if buscar.strip():
             from .ofertas import normalizar
@@ -643,10 +656,10 @@ def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = 
         k = (o.rubro, o.producto, o.precio, o.precio_oferta, o.descuento)
         filas[k] = replace(filas[k], codigo="") if k in filas else o
     con, sin = [], []
-    for o in sorted(filas.values(), key=lambda o: (o.rubro, o.producto)):
+    for o in sorted(filas.values(), key=lambda o: (o.laboratorio if o.origen == "proveedores" else "", o.rubro, o.producto)):
         leyenda = ""
         if not o.codigo:
-            primera = o.nota.split(" · ")[0] if o.nota else ""
+            primera = o.nota.split(" · ")[0] if o.nota and o.origen == "mes" else ""
             leyenda = (primera if primera and "⚠️" not in primera else "Todas las variedades").upper()
         c = cartel_de(o, leyenda=leyenda)
         (sin if c.formato == "linea" or c.oferta is None else con).append(c)

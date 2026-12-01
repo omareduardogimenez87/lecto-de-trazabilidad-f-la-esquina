@@ -1,0 +1,39 @@
+"""Acciones de proveedores de diciembre (Omar, 1/12/2026)."""
+from datetime import date
+
+from lector import carteles, proveedores
+
+LECTURA = proveedores.leer(hoy=date(2026, 12, 1))
+
+
+def test_lee_todas_las_solapas():
+    assert {o.laboratorio for o in LECTURA.ofertas} == {
+        "Loreal", "LRP - Vichy - Cerave", "Isdin", "Bhul", "Accurato", "Revlon", "Cetaphil", "Siscom",
+        "Caviahue", "Andromaco", "Fisioderm", "Bago"}
+    assert all(o.origen == "proveedores" and o.precio is None for o in LECTURA.ofertas)
+
+
+def test_vigencias_por_bloque_y_por_columna():
+    effaclar = [o for o in LECTURA.ofertas if o.codigo == "3337872411083"]  # LRP: 1-13, 14-20...
+    assert {(o.desde.day, o.hasta.day) for o in effaclar} >= {(1, 13), (14, 20)}
+    cetaphil = [o for o in LECTURA.ofertas if o.codigo == "3499320007986"][0]
+    assert (cetaphil.desde, cetaphil.hasta) == (date(2026, 12, 1), date(2026, 12, 27))
+    # Isdin "SOLO ECOMMERCE" no se carga.
+    assert not any("ecommerce" in o.nota.lower() for o in LECTURA.ofertas)
+
+
+def test_sistema_o_valida_y_avisos():
+    loreal = next(o for o in LECTURA.ofertas if o.laboratorio == "Loreal")
+    cerave = next(o for o in LECTURA.ofertas if o.rubro == "Cerave")
+    assert carteles._como_se_aplica(loreal) == "💻 Sistema" and carteles._como_se_aplica(cerave) == "🔑 Valida"
+    assert any(a.solapa.startswith("Fisioderm") and "11/2026" in a.texto for a in LECTURA.avisos)
+
+
+def test_vigentes_y_carteles_solo_porcentaje():
+    hoy = proveedores.vigentes(LECTURA.ofertas, date(2026, 12, 15))
+    effaclar = [o for o in hoy if o.codigo == "3337872411083"]
+    assert len(effaclar) == 1 and (effaclar[0].desde.day, effaclar[0].hasta.day) == (14, 20)
+    con, sin = carteles.carteles_del_mes(hoy, date(2026, 12, 15), grupos_def=carteles.GRUPOS_PROVEEDORES,
+                                         criterio="Proveedor o laboratorio", grupos=["Caviahue"])
+    assert not con and sin and all(c.nombre.startswith("CAVIAHUE") and c.descuento for c in sin)
+    assert proveedores.vigentes(LECTURA.ofertas, date(2027, 1, 2)) == []

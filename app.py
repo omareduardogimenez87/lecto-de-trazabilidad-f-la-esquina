@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, vademecum
 import seccion_german
 import quien_sos
 import seccion_precios
@@ -34,7 +34,7 @@ import seccion_precios
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos):
+for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
@@ -1216,7 +1216,8 @@ def mostrar_horario_de_hoy(base, hoy) -> None:
 
 
 @st.cache_data(show_spinner=False)
-def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_mes: float = 0):
+def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_mes: float = 0,
+                _modificado_prov: float = 0, _dia: str = ""):
     """Ofertas OTC del Excel + ofertas del mes de sucursales + lista de precios de la quincena (Word)."""
     lista = ofertas.leer() if ofertas.ARCHIVO.exists() else []
     if ofertas.ARCHIVO_MES.exists():
@@ -1224,6 +1225,12 @@ def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_
             lista += ofertas.leer_mes(hoy=consultas.hoy_argentina())
         except Exception:
             pass  # si el Excel del mes viene con otro formato, que no se caiga la app
+    if proveedores.ARCHIVO.exists():
+        try:  # acciones de proveedores (Omar, 1/12/2026): las de hoy, una por código
+            dia = consultas.hoy_argentina()
+            lista += proveedores.vigentes(proveedores.leer(hoy=dia).ofertas, dia)
+        except Exception:
+            pass
     if precios.ARCHIVO.exists():
         try:
             lista += precios.leer()
@@ -1378,7 +1385,9 @@ def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: s
         hoy = consultas.hoy_argentina()
         lista = [o for o in ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
                                         precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
-                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0)
+                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
+                                        proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
+                                        str(consultas.hoy_argentina()))
                  if o.vigencia(hoy) != "vencida"]  # las vencidas no se muestran (Edu, 1/12)
         o = next((o for o in lista if (sku and o.id and o.id.lstrip("0") == sku.lstrip("0"))
                   or (ean and o.codigo and o.codigo.lstrip("0") == ean.lstrip("0"))), None)
@@ -1909,7 +1918,9 @@ if consultas.ARCHIVO.exists():
         hoy = consultas.hoy_argentina()
         todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
                                         precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
-                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0)
+                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
+                                        proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
+                                        str(consultas.hoy_argentina()))
         # Pedido de Edu (1/12): al cargar las ofertas del mes, las vencidas no se muestran en ningún lado.
         lista_ofertas = [o for o in todas_las_ofertas if o.vigencia(hoy) != "vencida"]
         items_cajones = mapa_de_cajones(cajones.ARCHIVO.stat().st_mtime if cajones.ARCHIVO.exists() else 0)

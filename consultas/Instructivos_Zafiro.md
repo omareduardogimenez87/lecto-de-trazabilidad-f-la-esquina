@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-11-30 (Swiss Medical: circular del 20/11/2026)
+actualizado: 2026-12-01 (acciones de proveedores y combos navideños de diciembre)
 ---
 
 # Instructivos del mostrador
@@ -73,6 +73,26 @@ estado: ✅ verificado
 claves: cargar ofertas, ofertas zafiro, ofertas automaticas
 estado: ✅ verificado
 1. Las ofertas ya están cargadas e impactan solas en el sistema: no hay que hacer nada manual en Zafiro.
+- ⚠️ Excepción (diciembre 2026): las acciones de proveedores de las solapas **«Valida»** no las descuenta el sistema solo. Ver **Acciones de proveedores: Sistema o Valida**.
+
+## Acciones de proveedores: Sistema o Valida (diciembre 2026)
+claves: acciones de proveedores, proveedores, sistema o valida, valida, avanter, loreal, lrp, vichy, cerave, isdin, cetaphil, andromaco, fisioderm, bago, bagovit, revlon, caviahue, siscom, accurato, hawaiian tropic, bhul
+estado: ⚠️ a confirmar cómo se valida (Excel de acciones de proveedores de diciembre, 1/12/2026)
+1. Buscá el producto en el Asistente: la ficha dice el % y cómo se aplica.
+2. **💻 Sistema** (Loreal, Bhul/Hawaiian Tropic, Accurato, Revlon, Siscom, Caviahue): el descuento lo hace Zafiro solo.
+3. **🔑 Valida** (LRP, Vichy, CeraVe, Isdin, Cetaphil, Andrómaco, Fisioderm, Bagovit): hay que validarlo. La solapa de Cetaphil dice "validadas por Avanter" y la de Bagovit "EDVS Avanter".
+- ⚠️ El Excel no explica los pasos para validar: a confirmar con Germán.
+- Algunas acciones cambian en la semana: LRP, Vichy y CeraVe tienen descuentos distintos del 1 al 13, del 14 al 20 y del 21 al 30; Isdin tiene "Especial Navidad" del 14 al 20. La app muestra la que vale ese día.
+- Las de Isdin "SOLO ECOMMERCE" (Eryfotona) no son para el mostrador.
+
+## Combos de regalo en cajas navideñas (diciembre 2026)
+claves: combos, combo, cajas, caja navideña, cajas navideñas, regalo, regalos, navidad, armar combo, papel de seda, cintas, tarjetas
+estado: ✅ verificado (mail de comercial de diciembre 2026)
+1. Desde el martes 1 de diciembre cada sucursal recibe cajas personalizadas, cintas, papel de seda y tarjetas de felicitación.
+2. Cada sucursal arma sus propios combos con el stock que tenga: maquillaje, dermocosmética, dermomasivo, regalería y otras categorías.
+3. Usar **solo las cajas** que mandan: **no usar bolsas de celofán**.
+4. Elegir y combinar con criterio: aprovechar el tamaño de la caja y que quede atractivo y equilibrado.
+- Comercial mandó una imagen de referencia de cómo tienen que quedar.
 
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
