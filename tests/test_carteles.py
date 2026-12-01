@@ -377,3 +377,26 @@ def test_ofertas_del_mes_avisa_si_el_porcentaje_y_el_precio_no_cierran(tmp_path)
     wb.save(tmp_path / "mes.xlsx")
     o = ofertas.leer_mes(tmp_path / "mes.xlsx", hoy=date(2026, 12, 1))[0]
     assert "confirmar" in o.nota and o.hasta == date(2026, 12, 13)
+
+
+def test_descuentos_comerciales_otc_dos_archivos():
+    from lector import ofertas
+
+    lista = ofertas.leer_mes(hoy=date(2026, 12, 1))
+    con, sin = carteles.carteles_del_mes(lista, date(2026, 12, 2))
+    assert len(con) == 308 and len(sin) == 17
+    assert all(c.oferta and c.descuento for c in con) and all(c.oferta is None for c in sin)
+    assert carteles.carteles_del_mes(lista, date(2026, 12, 14)) == ([], [])  # vencidas: nada
+    solo, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), ["Jabones"])
+    assert solo and len(solo) < 10
+
+
+def test_descuentos_comerciales_otc_en_gestion_de_precios(monkeypatch):
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 2))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.run()
+    assert not at.exception
+    assert any("Descuentos comerciales OTC" in e.label for e in at.expander)

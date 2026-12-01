@@ -581,3 +581,30 @@ def aprobados(filas: list[dict]) -> list[Oferta]:
         if f.get("estado") == "aprobado" and solo_digitos(str(f.get("codigo", ""))):
             ultimos[solo_digitos(str(f["codigo"])).lstrip("0")] = f
     return [oferta_de_borrador(f) for f in ultimos.values()]
+
+
+# ------------------------------------------------------------ Descuentos comerciales OTC (mes)
+NOMBRE_MES = "Descuentos comerciales OTC"  # así los llama Omar (1/12/2026): el Excel mensual de sucursales
+
+
+def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None) -> tuple[list[Cartel], list[Cartel]]:
+    """Los carteles de los Descuentos comerciales OTC vigentes, por rubro y nombre.
+    Devuelve (con importe en $, solo %), como los pidió Omar (1/12): dos archivos aparte.
+    Si una fila del Excel trae varios códigos, sale un solo cartel ("TODAS LAS VARIEDADES")."""
+    from dataclasses import replace
+
+    filas: dict = {}
+    for o in lista:
+        if o.vigencia(hoy) != "vigente" or (rubros is not None and o.rubro not in rubros) or por_que_no(o):
+            continue
+        k = (o.rubro, o.producto, o.precio, o.precio_oferta, o.descuento)
+        filas[k] = replace(filas[k], codigo="") if k in filas else o
+    con, sin = [], []
+    for o in sorted(filas.values(), key=lambda o: (o.rubro, o.producto)):
+        leyenda = ""
+        if not o.codigo:
+            primera = o.nota.split(" · ")[0] if o.nota else ""
+            leyenda = (primera if primera and "⚠️" not in primera else "Todas las variedades").upper()
+        c = cartel_de(o, leyenda=leyenda)
+        (sin if c.formato == "linea" or c.oferta is None else con).append(c)
+    return con, sin
