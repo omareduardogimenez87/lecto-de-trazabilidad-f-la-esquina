@@ -566,7 +566,10 @@ def _tarjeta(p, archivado: bool) -> None:
     with st.container(border=True, key=f"pedido_{p.id}"):
         puesto = f" ({p.puesto})" if p.puesto else ""
         st.markdown(f"**{p.tipo}** · de **{p.usuario}**{puesto} · {_fecha_corta(p.fecha)}{espera}")
-        st.markdown(p.mensaje.replace("\n", "  \n"))
+        # El mensaje va en un recuadro con botón copiar (aparece al pasar el mouse o al tocarlo),
+        # para pegarlo en el sistema o en un pedido (pedido de Edu, 1/12).
+        if p.mensaje:
+            st.code(p.mensaje, language=None, wrap_lines=True)
         if p.foto:
             _ver_foto(p.foto)
         if linea_de_proceso(p):

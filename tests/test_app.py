@@ -56,9 +56,9 @@ def test_registros_sin_columna_estado(tmp_path, monkeypatch):
     elegir(at, "Claudia").run()
     assert not at.exception
     # Arriba: N° de serie (con copiar), GTIN, quién lo subió y la fecha. El resto en "Más detalles".
-    assert [c.value for c in at.tabs[1].code] == ["A1"]
+    assert [c.value for c in at.tabs[1].code] == ["A1", "07795312020770"]  # serie y GTIN, con copiar
     textos = " ".join(m.value for m in at.tabs[1].markdown)
-    assert "07795312020770" in textos and "Leído del DataMatrix" not in textos
+    assert "Leído del DataMatrix" not in textos
     assert any("Subió: **Omar**" in c.value for c in at.tabs[1].caption)
     assert any(e.label == "Más detalles" for e in at.tabs[1].expander)
 
@@ -124,7 +124,7 @@ def test_revisados_sin_columna_estado(tmp_path, monkeypatch):
     registro.marcar_revisados([("07795312020770", "A1")], "Claudia")
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Claudia").run()
-    assert [c.value for c in at.tabs[2].code] == ["A1"]
+    assert [c.value for c in at.tabs[2].code] == ["A1", "07795312020770"]
     textos = " ".join(m.value for m in at.tabs[2].markdown)
     assert "**Revisado por:** Claudia" in textos and "Leído del DataMatrix" not in textos
 
@@ -151,9 +151,9 @@ def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
     registro.guardar([dict(gtin="07795312020770", serie=f"S{i:02}", usuario="Omar") for i in range(25)])
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Fernanda").run()
-    assert len(at.tabs[1].code) == 20  # se ven de a 20
+    assert len(at.tabs[1].code) == 40  # se ven de a 20 (serie y GTIN de cada uno)
     at.button(key="ver_mas_pend").click().run()
-    assert len(at.tabs[1].code) == 25
+    assert len(at.tabs[1].code) == 50
     at.checkbox(key="tilde_07795312020770_S24").check().run()
     at.button(key="pasar_revisados").click().run()
     assert not at.exception
@@ -548,6 +548,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.text_input(key="clave_german_txt").input("Clave-De-Prueba")
     at.button(key="FormSubmitter:form_clave_german-Entrar").click().run()
     assert not at.exception and any("de **Yesica Guzmán** (Ventas)" in m.value for m in at.markdown)
+    assert any(c.value == "No hay Ibupirac 600" for c in at.code)  # el mensaje, con botón copiar
 
     id_ = registro.leer_pedidos().loc[0, "id"]
     assert any("🟢" in m.value for m in at.markdown)  # recién mandado: verde

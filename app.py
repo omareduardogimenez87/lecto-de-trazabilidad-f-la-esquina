@@ -1135,13 +1135,14 @@ def clave_tilde(r) -> str:
 
 
 def tarjeta_registro(r, con_tilde: bool = False) -> None:
-    """Un registro: 1º N° de serie (con botón copiar), 2º GTIN, 3º quién lo subió y cuándo.
+    """Un registro: 1º N° de serie, 2º GTIN (los dos con botón copiar), 3º quién lo subió y cuándo.
     El resto, en "Más detalles". El botón copiar es el de st.code: aparece al pasar el mouse
     (en la PC) o al tocar el número (en el celular)."""
     with st.container(border=True, key=f"reg_{'p' if con_tilde else 'r'}_{r.gtin}_{r.serie}"):
         st.caption("N° de serie")
         st.code(r.serie or "—", language=None)
-        st.markdown(f"**GTIN** {r.gtin or '—'}")
+        st.caption("GTIN")
+        st.code(r.gtin or "—", language=None)
         st.caption(f"👤 Subió: **{r.usuario or '—'}** · 📅 {sin_segundos(r.fecha_registro) or '—'}")
         detalles = [f"- **{t}:** {getattr(r, c)}" for c, t in DETALLES_REGISTRO.items() if getattr(r, c, "")]
         with st.expander("Más detalles"):
