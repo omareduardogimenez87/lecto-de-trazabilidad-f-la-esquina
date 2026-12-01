@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, alfabeta, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
 import seccion_german
 import quien_sos
 import seccion_precios
@@ -261,6 +261,8 @@ if (!doc.getElementById('script-cargando-v3')) {
 </script>
 """
 components.html(SCRIPT_CARGANDO, height=0)
+# Barra estilo Google (✕ | 🎤 📷 adentro de la caja) en todas las búsquedas de la app: ver lector/barra.py.
+components.html(barra.SCRIPT, height=0)
 
 # Ícono para "Agregar a la pantalla de inicio" del celular (Streamlit no trae opción para esto).
 # En Streamlit Cloud la app corre dentro de otra página (la de afuera trae el ícono rojo de
@@ -1460,89 +1462,16 @@ ESTILO_BUSCADOR = """
 .st-key-foto_consulta section button { min-height: 3rem; padding: 0; font-size: 0 !important; border-radius: .5rem; }
 .st-key-foto_consulta section button * { display: none !important; }
 .st-key-foto_consulta section button::before { content: "📷"; font-size: 1.05rem; }
-/* 🎤 entre la 🔎 y la 📷: orden lupa, micrófono, cámara (pedido de Edu). */
-.boton-voz { flex: 0 0 2.2rem; width: 2.2rem; min-width: 2.2rem; height: 3rem; border: 1px solid rgba(49,51,63,.2);
-  border-radius: .5rem; background: #fff; font-size: 1.05rem; cursor: pointer; padding: 0; line-height: 1; align-self: center; }
+/* El 📷 de la fila queda escondido: se abre con el 📷 de adentro de la caja (barra estilo Google, lector/barra.py). */
+.st-key-fila_buscar [data-testid="stColumn"]:has(.st-key-foto_consulta) { position: absolute !important; width: 1px !important;
+  min-width: 1px !important; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+/* 🧹 Limpiar búsqueda: escondido, lo toca la ✕ de la caja (como en Google). */
+.st-key-btn_limpiar_busqueda { display: none !important; }
 .st-key-buscador input::-webkit-calendar-picker-indicator { display: none !important; }
-.boton-borrar { border: none; background: transparent; color: #8a8a8a; font-size: 1rem; padding: 0 .6rem; cursor: pointer; line-height: 1; }
-/* 🎤 escuchando (mismo estilo que el dictado de Pedidos para Germán, pedido de Edu 30/11/2026):
-   el 🎤 se pone rojo y late, abajo aparecen las ondas con "Escuchando… hablá ahora" y el botón 🔎 Buscar. */
-.boton-voz.grabando { background: #c62f3f; border-color: #c62f3f; animation: voz-latido 1.1s ease-in-out infinite; }
-.voz-asistente { display: none; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin: .1rem 0 .2rem; }
-.voz-asistente.activo { display: flex; }
-.voz-asistente .escuchando { display: inline-flex; align-items: center; gap: .45rem; color: #c62f3f; font-weight: 600; }
-.voz-asistente .ondas { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
-.voz-asistente .ondas i { width: 4px; background: #c62f3f; border-radius: 2px; animation: voz-onda .9s ease-in-out infinite; }
-.voz-asistente .ondas i:nth-child(2) { animation-delay: .15s; } .voz-asistente .ondas i:nth-child(3) { animation-delay: .3s; }
-.voz-asistente .ondas i:nth-child(4) { animation-delay: .45s; }
-.voz-asistente button { padding: .45rem 1.1rem; border-radius: 999px; border: 1px solid #8B5A9E; background: #8B5A9E;
-  color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
-.st-key-buscador [data-testid="stForm"] [data-testid="stHorizontalBlock"]:has(input.dictando) { border-color: #c62f3f;
-  box-shadow: 0 0 0 2px rgba(198,47,63,.25); }
-@keyframes voz-onda { 0%,100% { height: 4px; } 50% { height: 18px; } }
-@keyframes voz-latido { 0%,100% { box-shadow: 0 0 0 0 rgba(198,47,63,.55); } 50% { box-shadow: 0 0 0 8px rgba(198,47,63,0); } }
 </style>
 """
 
-# Dictado por voz: usa el reconocimiento de voz del navegador (Chrome en Android lo trae; en otros puede no estar).
-# Si no está, no aparece el 🎤 y se puede usar el micrófono del teclado del celular.
-SCRIPT_VOZ = """
-<script>
-const doc = window.parent.document;
-const win = window.parent;
-const Reconocer = win.SpeechRecognition || win.webkitSpeechRecognition;
-function escribir(caja, texto) {
-  const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
-  setter.call(caja, texto);
-  caja.dispatchEvent(new Event('input', { bubbles: true }));
-}
-function buscar() {
-  setTimeout(() => { const enviar = doc.querySelector('.st-key-buscador [data-testid="stFormSubmitButton"] button'); if (enviar) enviar.click(); }, 150);
-}
-// Mientras escucha (pedido de Edu, 30/11/2026): el 🎤 rojo late, abajo las ondas con "Escuchando… hablá ahora"
-// y el botón 🔎 Buscar; lo que se va diciendo se escribe en vivo en la caja. Al dejar de hablar busca solo, como antes.
-let escucha = null, dicho = '';
-function poner() {
-  const caja = doc.querySelector('.st-key-buscador input');
-  const colBuscar = doc.querySelector('.st-key-fila_buscar [data-testid="stColumn"]:has(.st-key-buscador)');
-  if (!Reconocer || !caja || !colBuscar || doc.querySelector('.boton-voz')) return;
-  const b = doc.createElement('button');
-  b.type = 'button'; b.className = 'boton-voz'; b.textContent = '🎤'; b.title = 'Dictar por voz';
-  b.onclick = () => {
-    if (escucha) { escucha.stop(); return; }  // tocar de nuevo el 🎤 deja de escuchar y busca lo dicho
-    const fila = doc.querySelector('.st-key-fila_buscar');
-    let panel = doc.querySelector('.voz-asistente');
-    if (!panel) {
-      panel = doc.createElement('div'); panel.className = 'voz-asistente';
-      panel.innerHTML = '<span class="escuchando"><span class="ondas"><i></i><i></i><i></i><i></i></span> Escuchando… hablá ahora</span>'
-        + '<button type="button">🔎 Buscar</button>';
-    }
-    if (fila && !fila.contains(panel)) fila.appendChild(panel);
-    panel.querySelector('button').onclick = () => { if (escucha) escucha.stop(); else buscar(); };
-    const r = new Reconocer(); r.lang = 'es-AR'; r.interimResults = true; r.maxAlternatives = 1;
-    dicho = '';
-    r.onresult = (e) => {
-      let t = '';
-      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-      dicho = t.replace(/\\s+/g, ' ').trim();
-      const c = doc.querySelector('.st-key-buscador input');
-      if (c) escribir(c, dicho);
-    };
-    r.onend = () => {
-      escucha = null; b.classList.remove('grabando'); panel.classList.remove('activo');
-      const c = doc.querySelector('.st-key-buscador input'); if (c) c.classList.remove('dictando');
-      if (dicho) buscar();
-    };
-    try { r.start(); } catch (err) { return; }
-    escucha = r; b.classList.add('grabando'); panel.classList.add('activo'); caja.classList.add('dictando');
-  };
-  colBuscar.after(b);  // queda entre la 🔎 y la 📷
-}
-poner();
-new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
-</script>
-"""
-# Autocompletar (lista de nombres que propone el navegador mientras se escribe) y la ✖ para borrar la caja.
+# Autocompletar (lista de nombres que propone el navegador mientras se escribe). La ✕ está en lector/barra.py.
 SCRIPT_CAJA = """
 <script>
 const doc = window.parent.document;
@@ -1557,30 +1486,14 @@ function lista() {
     dl.appendChild(frag); doc.body.appendChild(dl);
   }
 }
-function escribir(caja, texto) {
-  const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
-  setter.call(caja, texto);
-  caja.dispatchEvent(new Event('input', { bubbles: true }));
-}
 function poner() {
   const caja = doc.querySelector('.st-key-buscador input');
   if (!caja) return;
   lista();
   if (caja.getAttribute('list') !== 'nombres-buscador') { caja.setAttribute('list', 'nombres-buscador'); caja.setAttribute('autocomplete', 'off'); }
-  const raiz = caja.closest('[data-testid="stTextInputRootElement"]');
-  let x = doc.querySelector('.boton-borrar');
-  if (raiz && !raiz.contains(x)) {
-    if (x) x.remove();
-    x = doc.createElement('button');
-    x.type = 'button'; x.className = 'boton-borrar'; x.textContent = '✖'; x.title = 'Borrar lo escrito';
-    x.onclick = () => { const c = doc.querySelector('.st-key-buscador input'); escribir(c, ''); c.focus(); x.style.display = 'none'; };
-    raiz.appendChild(x);
-  }
-  if (x) x.style.display = caja.value ? 'block' : 'none';
 }
 poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
-doc.addEventListener('input', poner, true);
 </script>
 """
 TITULO_AYUDANTE = "Asistente La Esquina"  # no usa IA: busca en los archivos de la carpeta consultas
@@ -1756,6 +1669,15 @@ def nueva_busqueda() -> None:
     """Al tocar 🔎 o Enter: guarda lo escrito como la búsqueda a mostrar (aunque después se vacíe la caja)."""
     st.session_state["consulta_activa"] = st.session_state.get("consulta_txt", "")
     st.session_state["anotar_busqueda"] = True  # para "Más buscados de la semana"
+
+
+def limpiar_busqueda() -> None:
+    """🧹 Limpiar búsqueda (pedido de Edu, 30/11/2026): borra de una el texto, los resultados, la categoría y las fotos."""
+    st.session_state["consulta_activa"] = st.session_state["consulta_txt"] = ""
+    st.session_state["consulta_cat"] = None
+    st.session_state.pop("consulta_sugerida", None)
+    for ronda in ("ronda_foto_consulta", "ronda_codigo"):
+        st.session_state[ronda] = st.session_state.get(ronda, 0) + 1
 
 
 def olvidar_busqueda() -> None:
@@ -2021,7 +1943,12 @@ if consultas.ARCHIVO.exists():
                     key=f"foto_consulta_{st.session_state['ronda_foto_consulta']}",
                 )
         lugar_buscado = st.empty()  # "Resultados de: …" debajo de la fila del buscador
-        components.html(SCRIPT_VOZ, height=0)
+        # 🧹 Limpiar búsqueda (escondido): lo toca la ✕ de la caja cuando hay algo a la vista.
+        hay_algo = bool(pregunta.strip() or st.session_state.get("consulta_txt", "").strip()
+                        or st.session_state.get("consulta_cat") or foto_consulta_archivo is not None
+                        or st.session_state.get(f"foto_codigo_{st.session_state.get('ronda_codigo', 0)}") is not None)
+        if hay_algo:
+            st.button("🧹 Limpiar búsqueda", key="btn_limpiar_busqueda", on_click=limpiar_busqueda)
         components.html(SCRIPT_CAJA.replace("__NOMBRES__", json.dumps(nombres_para_autocompletar(
             lista_ofertas, items_cajones, productos, todos_los_vademecum(),
             f"{len(lista_ofertas)}-{len(items_cajones)}-{len(productos)}"), ensure_ascii=False)), height=0)
