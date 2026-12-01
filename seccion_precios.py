@@ -364,10 +364,17 @@ def _por_linea(del_word: list[Oferta]) -> None:
 
 
 @st.cache_data(show_spinner="Armando los carteles…")
-def _archivos_del_mes(_mt: float, dia: date, rubros: tuple[str, ...]) -> tuple[int, bytes | None, int, bytes | None]:
+def _archivos_del_mes(_mt: float, dia: date, criterio: str, grupos: tuple[str, ...],
+                      buscar: str) -> tuple[int, bytes | None, int, bytes | None]:
     lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), _mt) if o.rubro]
-    con, sin = carteles.carteles_del_mes(lista, dia, list(rubros) or None)
+    con, sin = carteles.carteles_del_mes(lista, dia, criterio=criterio, grupos=list(grupos), buscar=buscar)
     return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None)
+
+
+def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
+    partes = grupos[:3] + ([buscar.strip()] if buscar.strip() else [])
+    texto = " ".join(partes).replace("/", "-")[:40]
+    return f"({texto}) " if texto else ""
 
 
 def _del_mes(del_excel: list[Oferta]) -> None:
@@ -380,19 +387,30 @@ def _del_mes(del_excel: list[Oferta]) -> None:
     p = carteles.periodo(lista)
     titulo = f"🖨️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
     with st.expander(titulo):
-        rubros = sorted({o.rubro for o in lista})
-        elegidos = st.multiselect("Rubros (vacío = todos)", rubros, key="mes_rubros", placeholder="Todos los rubros")
-        n_con, con, n_sin, sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia, tuple(elegidos))
+        c1, c2 = st.columns(2)
+        criterio = c1.selectbox("Elegir por", list(carteles.GRUPOS_MES), key="mes_criterio")
+        buscar = c2.text_input("Buscar por nombre", key="mes_buscar", placeholder="Ej. leche, nutrilon, shampoo")
+        clave = carteles.GRUPOS_MES[criterio]
+        conteo: dict[str, int] = {}
+        for o in lista:
+            conteo[clave(o)] = conteo.get(clave(o), 0) + 1
+        elegidos = st.multiselect(f"{criterio.split(' (')[0]} (vacío = todos)", sorted(conteo),
+                                  format_func=lambda g: f"{g} ({conteo[g]})", key=f"mes_grupos_{criterio}",
+                                  placeholder="Todos")
+        n_con, con, n_sin, sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia, criterio, tuple(elegidos),
+                                                   buscar.strip())
+        if not (n_con or n_sin):
+            st.info("No hay carteles con esa elección.")
         st.caption("Salen de a 6 por corte, ordenados por rubro. Abrilos con Word e imprimí en la 3nStar.")
         mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         c1, c2 = st.columns(2)
         if con:
             c1.download_button(f"💲 Con precio ({n_con})", con, type="primary",
-                               file_name=f"{carteles.NOMBRE_MES} - con precio {dia:%d-%m}.docx", mime=mime,
+                               file_name=f"{carteles.NOMBRE_MES} - con precio {_nombre_eleccion(elegidos, buscar)}{dia:%d-%m}.docx", mime=mime,
                                use_container_width=True, key="mes_con_precio")
         if sin:
             c2.download_button(f"％ Solo % ({n_sin})", sin,
-                               file_name=f"{carteles.NOMBRE_MES} - solo porcentaje {dia:%d-%m}.docx", mime=mime,
+                               file_name=f"{carteles.NOMBRE_MES} - solo porcentaje {_nombre_eleccion(elegidos, buscar)}{dia:%d-%m}.docx", mime=mime,
                                use_container_width=True, key="mes_solo_pct")
 
 

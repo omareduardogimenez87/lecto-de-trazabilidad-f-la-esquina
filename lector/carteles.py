@@ -587,7 +587,43 @@ def aprobados(filas: list[dict]) -> list[Oferta]:
 NOMBRE_MES = "Descuentos comerciales OTC"  # así los llama Omar (1/12/2026): el Excel mensual de sucursales
 
 
-def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None) -> tuple[list[Cartel], list[Cartel]]:
+_NO_ES_MARCA = {"PL", "PANAL", "PAÑAL", "PAÑALES", "LINEA", "LA", "CREMA", "CEPILLO", "CEPILLOS", "TP", "ACF", "BW",
+                "DENTAL", "ALCOHOL", "ETILICO"}
+_DOS_PALABRAS = {"ST", "ORAL", "TIA", "HARRY"}
+_ALIAS = {"HUG": "HUGGIES", "GO": "GO TO BE"}
+
+
+def marca_del_mes(o: Oferta) -> str:
+    """La marca: la primera palabra del nombre que no sea "PL", "PAÑAL", etc. (HUGGIES, DOVE, REXONA)."""
+    import re as _re
+
+    palabras = [w for w in _re.split(r"[^A-ZÁÉÍÓÚÑ0-9]+", o.producto.upper()) if w and not any(c.isdigit() for c in w)]
+    for i, w in enumerate(palabras):
+        if w in _NO_ES_MARCA:
+            continue
+        if w in _DOS_PALABRAS and i + 1 < len(palabras):
+            return f"{w} {palabras[i + 1]}"  # ST TROPEZ, ORAL B, TIA NACHO
+        return _ALIAS.get(w, w)
+    return "—"
+
+
+def pct_del_mes(o: Oferta) -> str:
+    c = cartel_de(o) if not por_que_no(o) else None
+    return f"{round(c.descuento * 100)}%" if c and c.descuento else "Sin %"
+
+
+# Cómo se pueden elegir los carteles para imprimir (Omar, 1/12: "por grupo, ej. todas leches, perfumes, por marca").
+GRUPOS_MES = {
+    "Rubro (leches, pañales, capilares…)": lambda o: o.rubro or "—",
+    "Marca": marca_del_mes,
+    "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
+    "% de descuento": pct_del_mes,
+}
+
+
+def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None,
+                     criterio: str = "", grupos: list[str] | None = None,
+                     buscar: str = "") -> tuple[list[Cartel], list[Cartel]]:
     """Los carteles de los Descuentos comerciales OTC vigentes, por rubro y nombre.
     Devuelve (con importe en $, solo %), como los pidió Omar (1/12): dos archivos aparte.
     Si una fila del Excel trae varios códigos, sale un solo cartel ("TODAS LAS VARIEDADES")."""
@@ -597,6 +633,13 @@ def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = 
     for o in lista:
         if o.vigencia(hoy) != "vigente" or (rubros is not None and o.rubro not in rubros) or por_que_no(o):
             continue
+        if criterio and grupos and GRUPOS_MES[criterio](o) not in grupos:
+            continue
+        if buscar.strip():
+            from .ofertas import normalizar
+            texto = normalizar(f"{o.producto} {o.laboratorio} {o.rubro}")
+            if not all(w in texto for w in normalizar(buscar).split()):
+                continue
         k = (o.rubro, o.producto, o.precio, o.precio_oferta, o.descuento)
         filas[k] = replace(filas[k], codigo="") if k in filas else o
     con, sin = [], []
