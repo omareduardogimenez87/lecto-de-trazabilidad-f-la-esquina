@@ -292,16 +292,24 @@ ICONOS = {LISTO: "✅", FALTA_PRECIO: "⚠️", NO_ESTA: "❓", VENCIDA: "⛔", 
 
 
 def buscar_oferta(codigo: str, del_word: list[Oferta], del_excel: list[Oferta],
-                  aprobados: list[Oferta] | None = None) -> Oferta | None:
+                  aprobados: list[Oferta] | None = None, hoy: date | None = None) -> Oferta | None:
     """La oferta de ese código. Mandan los precios que Edu aprobó (borradores validados); después
     el Word de Germán y, si no está ahí, el Excel OTC. Siempre con el código exacto."""
     from .ofertas import mismo_codigo
 
-    for lista in (aprobados or [], del_word, del_excel):
-        encontradas = [o for o in lista if o.codigo and mismo_codigo(o.codigo, codigo)]
-        if encontradas:
-            con_precio = [o for o in encontradas if o.precio is not None or o.precio_oferta is not None]
-            return (con_precio or encontradas)[0]
+    if hoy is None:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        hoy = datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date()
+    # Primero las que no vencieron (pedido de Edu, 1/12: al cargar las del mes no mostrar las
+    # vencidas). Si ese código solo tiene ofertas vencidas, se devuelve igual para avisar "vencida".
+    for solo_vigentes in (True, False):
+        for lista in (aprobados or [], del_word, del_excel):
+            encontradas = [o for o in lista if o.codigo and mismo_codigo(o.codigo, codigo)
+                           and not (solo_vigentes and o.vigencia(hoy) == "vencida")]
+            if encontradas:
+                con_precio = [o for o in encontradas if o.precio is not None or o.precio_oferta is not None]
+                return (con_precio or encontradas)[0]
     return None
 
 

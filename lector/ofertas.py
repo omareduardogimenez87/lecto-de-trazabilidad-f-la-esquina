@@ -218,3 +218,97 @@ def ficha(o: Oferta, hoy: date, con_laboratorio: bool = True) -> str:
     if o.nota:
         lineas.append(f"📝 {o.nota}")
     return "  \n".join(l for l in lineas if l)
+
+
+# ---------------------------------------------------------------------------
+# Ofertas del mes para sucursales (Excel de comercial con rubros: Capilares, Pañales...).
+# Pedido de Edu (1/12): "cargo ofertas del mes, tené en cuenta de no mostrar las que vencieron".
+# El Excel no trae fechas: la vigencia va en la primera fila ("vigencia 01-12 al 13-12"),
+# copiada del mail de comercial. Los precios del Excel son estimados (los de imprimir llegan
+# aparte), así que se muestran como nota y no se usan para los carteles.
+ARCHIVO_MES = ARCHIVO.parent / "Ofertas_Mes_Sucursales.xlsx"
+_VIGENCIA = re.compile(r"vigencia\D*(\d{1,2})[-/](\d{1,2})\D+(\d{1,2})[-/](\d{1,2})", re.I)
+_CODIGOS_EN_NOMBRE = re.compile(r"\(([\d\s\-–/]{8,})\)")
+
+
+def _vigencia_del_titulo(filas, hoy: date | None = None) -> tuple[date | None, date | None]:
+    anio = (hoy or date.today()).year
+    for fila in filas[:5]:
+        for celda in fila:
+            m = _VIGENCIA.search(str(celda or ""))
+            if m:
+                d1, m1, d2, m2 = (int(x) for x in m.groups())
+                desde, hasta = date(anio, m1, d1), date(anio, m2, d2)
+                if hasta < desde:  # cruza el año (ej. 20-12 al 05-01)
+                    hasta = date(anio + 1, m2, d2)
+                return desde, hasta
+    return None, None
+
+
+def _pesos_aprox(valor) -> str:
+    n = _a_numero(valor)
+    return pesos(round(n, 2)) if n else ""
+
+
+def leer_mes(archivo: Path = ARCHIVO_MES, hoy: date | None = None) -> list[Oferta]:
+    from openpyxl import load_workbook
+
+    hoja = load_workbook(archivo, read_only=True, data_only=True).worksheets[0]
+    filas = [tuple(f) for f in hoja.iter_rows(values_only=True)]
+    desde, hasta = _vigencia_del_titulo(filas, hoy)
+    lista, rubro, en_tabla = [], "", False
+    for fila in filas:
+        fila = tuple(fila) + (None,) * (7 - len(fila))
+        _, nombre, cod, proveedor, pvp, oferta, pvp_oferta = fila[:7]
+        nombre = " ".join(str(nombre or "").split())
+        textos = [normalizar(str(c or "")) for c in fila]
+        if any("cod" in t and "barra" in t for t in textos):
+            en_tabla = True
+            if fila[0] is None and nombre and "descrip" not in normalizar(nombre):
+                rubro = nombre.title()  # fila de rubro con el encabezado repetido
+            continue
+        if not en_tabla or not nombre:
+            continue
+        if oferta is None and pvp_oferta is None:
+            if fila[0] is None:
+                rubro = nombre.title()  # título de rubro solo (ej. ALIMENTOS - NUTRICION)
+            continue
+        descuento, precio_fijo = None, None
+        texto_oferta = str(oferta or "").strip()
+        valor = _a_numero(texto_oferta.replace("%", "")) if texto_oferta else None
+        if valor is not None and "%" in texto_oferta:
+            descuento = valor / 100
+        elif valor is not None and valor <= 1:
+            descuento = valor
+        elif valor is not None:
+            precio_fijo = valor  # la columna OFERTA trae directamente el precio
+        else:
+            precio_fijo = _a_numero(pvp_oferta)
+        codigos = [solo_digitos(c) for c in re.split(r"[\s\-–/]+", " ".join(_CODIGOS_EN_NOMBRE.findall(nombre)))]
+        producto = _CODIGOS_EN_NOMBRE.sub("", nombre).strip()
+        cod_txt = " ".join(str(cod or "").split())
+        if solo_digitos(cod_txt) and len(solo_digitos(cod_txt)) >= 8:
+            codigos = [solo_digitos(cod_txt)]
+        codigos = [c for c in codigos if len(c) >= 8]
+        notas = []
+        if not codigos and cod_txt:
+            notas.append(cod_txt.capitalize())  # "Todas las referencias", "Toda la línea", "Colágeno"
+        estimado = _pesos_aprox(pvp_oferta) if descuento is not None else _pesos_aprox(precio_fijo)
+        if descuento is not None and _a_numero(pvp) and _a_numero(pvp_oferta):
+            real = 1 - _a_numero(pvp_oferta) / _a_numero(pvp)
+            if abs(real - descuento) > 0.01:  # el Excel trae el % y el precio que no cierran
+                notas.append(f"⚠️ En el Excel de comercial dice {_pct(descuento)} pero el precio estimado da "
+                             f"{_pct(real)}: confirmar antes de cobrar")
+        if estimado:
+            antes = _pesos_aprox(pvp)
+            notas.append(f"Precio estimado por comercial: {antes + ' → ' if antes else ''}{estimado} "
+                         "(los precios para imprimir llegan aparte)")
+        for codigo in codigos or [""]:
+            lista.append(Oferta(
+                id="", producto=producto, presentacion="", codigo=codigo,
+                laboratorio=" ".join(str(proveedor or "").split()).title(),
+                oferta="" if descuento is not None else "Precio especial",
+                descuento=descuento, precio=None, desde=desde, hasta=hasta,
+                nota=" · ".join(notas), rubro=rubro,
+            ))
+    return lista

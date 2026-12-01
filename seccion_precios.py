@@ -96,12 +96,18 @@ def _del_word(_mt: float) -> list[Oferta]:
 
 
 @st.cache_data(show_spinner=False)
-def _del_excel(_mt: float) -> list[Oferta]:
-    return ofertas.leer() if ofertas.ARCHIVO.exists() else []
+def _del_excel(_mt: float, _mt_mes: float = 0) -> list[Oferta]:
+    lista = ofertas.leer() if ofertas.ARCHIVO.exists() else []
+    if ofertas.ARCHIVO_MES.exists():
+        try:
+            lista += ofertas.leer_mes(hoy=hoy())  # ofertas del mes de sucursales (Edu, 1/12)
+        except Exception:
+            pass
+    return lista
 
 
 def listas() -> tuple[list[Oferta], list[Oferta]]:
-    return _del_word(_mtime(precios.ARCHIVO)), _del_excel(_mtime(ofertas.ARCHIVO))
+    return _del_word(_mtime(precios.ARCHIVO)), _del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES))
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -441,11 +447,11 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         criterio = c1.selectbox("Agrupar por", carteles.AGRUPAR, key="agrupar_por")
         buscar = c2.text_input("Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
         con_vencidas = st.toggle("Mostrar también las vencidas", key="agrupar_vencidas",
-                                 value=criterio in ("Vigencia", "Estado del cartel", carteles.A_REVISAR))
+                                 value=criterio == "Estado del cartel")  # Edu, 1/12: las vencidas no se muestran
         validados = aprobados()
         lista = validados + del_word + del_excel
         origen = {id(o): "📄 Word de Germán (lista de la quincena)" for o in del_word}
-        origen.update({id(o): "📊 Ofertas OTC (Excel)" for o in del_excel})
+        origen.update({id(o): "📊 Ofertas del mes (sucursales)" if o.rubro else "📊 Ofertas OTC (Excel)" for o in del_excel})
         origen.update({id(o): "✅ Validados por Omar (borradores aprobados)" for o in validados})
         if buscar.strip():
             palabras = ofertas.normalizar(buscar).split()

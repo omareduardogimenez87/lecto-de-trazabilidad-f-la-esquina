@@ -315,3 +315,28 @@ def test_validar_con_la_clave_de_la_app():
     at.text_input(key="clave_validar_txt").input("clave-general")
     at.button[[b.label for b in at.button].index("Entrar")].click().run()
     assert not at.exception and at.session_state["validar_ok"]
+
+
+def test_ofertas_del_mes_de_sucursales():
+    """Excel de diciembre de comercial (Edu, 1/12): vigencia de la fila 1, rubros y códigos exactos."""
+    from datetime import date
+    from lector import ofertas
+
+    lista = ofertas.leer_mes(hoy=date(2026, 12, 1))
+    assert lista and all((o.desde, o.hasta) == (date(2026, 12, 1), date(2026, 12, 13)) for o in lista)
+    assert all(o.vigencia(date(2026, 12, 14)) == "vencida" for o in lista)
+    nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
+    assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio is None
+    # Los códigos escritos entre paréntesis en el nombre salen como ofertas, cada una con su código.
+    assert ofertas.por_codigo(lista, "7791293049519")[0].producto == "REXONA MUJER DEO AERX150ML"
+    assert "confirmar" in ofertas.por_codigo(lista, "7791293049519")[0].nota  # 50 % vs precio al 40 %
+    ena = [o for o in lista if o.producto == "ENA"][0]
+    assert ena.codigo == "" and ena.descuento == 0.3 and "Todas las referencias" in ena.nota
+
+
+def test_buscar_oferta_prefiere_la_vigente():
+    from datetime import date
+    vieja = Oferta("", "X", "", "7790000000001", "", "", 0.2, 1000, date(2026, 11, 1), date(2026, 11, 30), "")
+    nueva = Oferta("", "X", "", "7790000000001", "", "", 0.4, 1000, date(2026, 12, 1), date(2026, 12, 13), "")
+    assert carteles.buscar_oferta("7790000000001", [vieja], [nueva], hoy=date(2026, 12, 2)) is nueva
+    assert carteles.buscar_oferta("7790000000001", [vieja], [], hoy=date(2026, 12, 2)) is vieja  # avisa vencida
