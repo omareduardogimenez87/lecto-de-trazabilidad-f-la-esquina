@@ -4,10 +4,10 @@ Arma un .docx a partir del modelo consultas/ofertas.docx (el marco doble grueso 
 Los carteles van apilados en una columna, de a 6 por hoja (pedido de Edu, 30/11/2026). Cada hoja
 mide 7,8 cm de ancho y tan alto como sus carteles, así la impresora corta cada 6. Se imprime desde Word.
 
-Formatos (pedido de Edu, 29/11/2026):
-  A) 2x1 y 50 %:  NOMBRE / EAN / Oferta Pagás C/U: $3.425,00 / 2X1 Pagás: $6.850,00 / (DESDE EL .. AL ..)
-  B) descuento:   NOMBRE / EAN / PRECIO REGULAR: $X / OFERTA: $Y / (DESDE EL .. AL ..)
-  Por línea o marca sin código ni precio: OFERTA: -50% OFF.
+Formato (modelo de Omar, 1/12/2026; antes era el del 29/11 con fechas):
+  NOMBRE / EAN / PRECIO REGULAR $X / 50%DTO $Y   (sin fechas)
+  Precio fijo sin %: ... / OFERTA $Y. 2x1 de verdad: ... / 2X1 PAGÁS $X. Por línea sin precio: 50%DTO.
+  Los 50 % no se cartelean como 2x1 hasta nuevo aviso (ofertas.MITAD_COMO_2X1).
 Los 3x2 y "2da unidad" todavía no tienen modelo: no se imprimen.
 """
 
@@ -41,10 +41,13 @@ ABREVIATURAS = [
 ANCHO_HOJA = 4422  # 7,8 cm
 MARGEN_LATERAL = 170  # 3 mm
 ANCHO_CARTEL = ANCHO_HOJA - 2 * MARGEN_LATERAL  # 4082 = 7,2 cm
-ALTO_A = 2653
-ALTO_A_LETRA_CHICA = 2625
-ALTO_B = 2835
-ALTO_RENGLON_EXTRA = 300  # leyenda extra o nombre en dos renglones
+# Modelo de cartel de Omar (1/12/2026, consultas/ofertas.docx): nombre y código en Arial 11,
+# "PRECIO REGULAR $X" en Arial Narrow 14 y abajo "50%DTO" + el precio de oferta en Impact 30.
+ALTO_MARCO = 260  # márgenes de la celda + bordes gruesos de arriba y abajo
+ALTO_RENGLON_CHICO = 270  # Arial 11
+ALTO_RENGLON_REGULAR = 340  # Arial Narrow 14
+ALTO_RENGLON_PRECIO = 760  # Impact 30
+LETRAS_POR_RENGLON = 30  # del nombre en Arial 11 negrita, en 7,2 cm
 
 # Tamaños de letra (en medios puntos, como los guarda Word).
 LETRA_NOMBRE, LETRA_NOMBRE_CHICA, LETRA_EAN, LETRA_TEXTO, LETRA_PRECIO, LETRA_LEYENDA = 23, 21, 22, 24, 56, 20
@@ -81,16 +84,17 @@ class Cartel:
     oferta: float | None = None  # B: precio de oferta
     texto_oferta: str = ""  # "linea": "-50% OFF"
     leyenda: str = ""
+    descuento: float | None = None  # 0.5 = "50%DTO" en el cartel
 
     def alto(self) -> int:
-        if self.formato == "A":
-            alto = ALTO_A_LETRA_CHICA if len(self.nombre) >= LARGO_LETRA_CHICA else ALTO_A
-        else:
-            alto = ALTO_B
+        """Alto aproximado (en dxa) del cartel con el modelo de Omar (1/12/2026), un poco de más
+        para que Word no pase el último cartel de la tira a otra hoja."""
+        renglones_nombre = 1 + len(self.nombre) // LETRAS_POR_RENGLON
+        alto = ALTO_MARCO + ALTO_RENGLON_CHICO * (renglones_nombre + 2)  # nombre + código + renglón vacío
+        alto += ALTO_RENGLON_REGULAR if self.regular is not None and self.formato != "linea" else 0
+        alto += ALTO_RENGLON_PRECIO
         if self.leyenda:
-            alto += ALTO_RENGLON_EXTRA
-        if LARGO_MAXIMO < len(self.nombre) < LARGO_LETRA_CHICA:  # no entra en un renglón y no se achica
-            alto += ALTO_RENGLON_EXTRA
+            alto += ALTO_RENGLON_CHICO
         return alto
 
 
@@ -122,7 +126,8 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     if not o.codigo and o.presentacion:  # por línea: la presentación va abajo, no en el nombre
         nombre = nombre_del_cartel(o.producto)
     regular = precio if precio is not None else o.precio
-    base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip())
+    base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
+                descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None)
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:
@@ -133,6 +138,10 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
         final = o.precio_oferta
     else:
         final = regular * (1 - (o.descuento or 0))
+    if not base["descuento"] and regular and final and final < regular:
+        # Precio fijo: el % sale de comparar el regular con el de oferta (Omar, 1/12: "a todos
+        # los carteles poneles el % de descuento que corresponda"). Redondeado al entero.
+        base["descuento"] = round((1 - final / regular) * 100) / 100
     return Cartel(formato="B", regular=regular, oferta=final, **base)
 
 
@@ -141,7 +150,8 @@ def _q(tag: str) -> str:
     return f"{{{W}}}{tag}"
 
 
-def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subrayado: bool = False):
+def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subrayado: bool = False,
+         color: str = "000000"):
     r = etree.Element(_q("r"))
     rpr = etree.SubElement(r, _q("rPr"))
     f = etree.SubElement(rpr, _q("rFonts"))
@@ -150,7 +160,7 @@ def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subr
     if negrita:
         etree.SubElement(rpr, _q("b"))
         etree.SubElement(rpr, _q("bCs"))
-    etree.SubElement(rpr, _q("color")).set(_q("val"), "000000")
+    etree.SubElement(rpr, _q("color")).set(_q("val"), color)
     if tamano:
         etree.SubElement(rpr, _q("sz")).set(_q("val"), str(tamano))
         etree.SubElement(rpr, _q("szCs")).set(_q("val"), str(tamano))
@@ -165,29 +175,59 @@ def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subr
 def _parrafo(*runs):
     p = etree.Element(_q("p"))
     ppr = etree.SubElement(p, _q("pPr"))
+    sp = etree.SubElement(ppr, _q("spacing"))
+    for k, v in (("before", "0"), ("after", "0"), ("line", "240"), ("lineRule", "auto")):
+        sp.set(_q(k), v)
     etree.SubElement(ppr, _q("jc")).set(_q("val"), "center")
     for r in runs:
         p.append(r)
     return p
 
 
+# Ancho aproximado de cada letra (en "em") para que el renglón grande entre en uno solo.
+_ANCHO_IMPACT = {**{d: 0.56 for d in "0123456789$"}, ".": 0.27, ",": 0.27}
+_ANCHO_NARROW = {**{d: 0.46 for d in "0123456789"}, "%": 0.73, "D": 0.59, "T": 0.5, "O": 0.64,
+                 "X": 0.55, "F": 0.5, "E": 0.55, "R": 0.59, "A": 0.59, "P": 0.55, "G": 0.64, "S": 0.55,
+                 "Á": 0.59, " ": 0.23, "L": 0.5}
+ANCHO_UTIL_PT = (4082 - 160) / 20 - 6  # celda de 7,2 cm menos márgenes, con un poco de aire
+
+
+def _grande(arriba: str, chico: str, precio: str) -> list:
+    """El renglón grande: "50%" (25 pt) + "DTO" (20 pt) subrayados y el precio en Impact 30 pt.
+    Si no entra en 7,2 cm, se achica todo junto (precios largos)."""
+    ancho = (sum(_ANCHO_NARROW.get(c, 0.6) for c in arriba) * 25 + sum(_ANCHO_NARROW.get(c, 0.6) for c in chico) * 20
+             + sum(_ANCHO_IMPACT.get(c, 0.56) for c in precio) * 30)
+    k = min(1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
+    t = lambda pt: int(round(pt * 2 * k))  # tamaño en medios puntos
+    runs = []
+    if arriba:
+        runs.append(_run(arriba, "Arial Narrow", t(25), subrayado=True))
+    if chico:
+        runs.append(_run(chico, "Arial Narrow", t(20), subrayado=True))
+    if precio:
+        runs.append(_run(precio, "Impact", t(30)))
+    return runs
+
+
 def _parrafos(c: Cartel) -> list:
-    letra = LETRA_NOMBRE_CHICA if len(c.nombre) >= LARGO_LETRA_CHICA else LETRA_NOMBRE
-    ps = [_parrafo(_run(c.nombre, "Calibri", letra)), _parrafo(_run(c.linea2, "Calibri", LETRA_EAN))]
+    gris = "2F2D2B"
+    ps = [_parrafo(_run(c.nombre, "Arial", 22, color=gris))]
+    ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
     narrow = "Arial Narrow"
-    if c.formato == "A":
-        ps.append(_parrafo(_run(f"Oferta Pagás C/U: {plata(c.regular / 2)}", narrow, LETRA_TEXTO)))
-        ps.append(_parrafo(_run("2X1 Pagás: ", narrow, LETRA_TEXTO, subrayado=True),
-                           _run(plata(c.regular), "Impact", LETRA_PRECIO)))
+    if c.regular is not None and c.formato != "linea":
+        ps.append(_parrafo(_run("PRECIO REGULAR ", narrow, 28), _run(plata(c.regular), narrow, 28, subrayado=True)))
+    if c.formato == "A":  # 2x1 de verdad: pagás el regular y te llevás 2
+        ps.append(_parrafo(*_grande("2X1", "PAGÁS", plata(c.regular))))
     elif c.formato == "B":
-        if c.regular is not None:
-            ps.append(_parrafo(_run(f"PRECIO REGULAR: {plata(c.regular)}", narrow, LETRA_TEXTO)))
-        ps.append(_parrafo(_run("OFERTA: ", narrow, LETRA_TEXTO), _run(plata(c.oferta), "Impact", LETRA_PRECIO)))
+        if c.descuento:
+            ps.append(_parrafo(*_grande(_pct(c.descuento), "DTO", plata(c.oferta))))
+        else:
+            ps.append(_parrafo(*_grande("OFERTA", "", plata(c.oferta))))
     else:
-        ps.append(_parrafo(_run("OFERTA: ", narrow, LETRA_TEXTO), _run(c.texto_oferta, "Impact", LETRA_PRECIO)))
+        ps.append(_parrafo(*_grande(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "")))
     if c.leyenda:
-        ps.append(_parrafo(_run(c.leyenda.upper(), narrow, LETRA_LEYENDA)))
-    ps.append(_parrafo(_run(f"(DESDE EL {dia_mes(c.desde)} AL {dia_mes(c.hasta)})", "Impact", None, negrita=False)))
+        ps.append(_parrafo(_run(c.leyenda.upper(), "Arial", 22, color=gris)))
+    ps.append(_parrafo())
     return ps
 
 
@@ -206,7 +246,10 @@ def _tabla(modelo_tbl, c: Cartel):
     for g in list(grid):
         grid.remove(g)
     etree.SubElement(grid, _q("gridCol")).set(_q("w"), str(ANCHO_CARTEL))
-    tr = t.find("w:tr", NS)
+    filas = t.findall("w:tr", NS)
+    for sobra in filas[1:]:
+        t.remove(sobra)
+    tr = filas[0]
     celdas = tr.findall("w:tc", NS)
     celda = celdas[1]
     for otra in (celdas[0], celdas[2]):
@@ -262,7 +305,7 @@ def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_
         raiz = etree.fromstring(z.read("word/document.xml"))
         archivos = [(i, z.read(i.filename)) for i in z.infolist() if not i.filename.endswith("/")]
     cuerpo = raiz.find("w:body", NS)
-    modelo_tbl = cuerpo.findall("w:tbl", NS)[1]  # la del Tafirol Duo
+    modelo_tbl = cuerpo.findall("w:tbl", NS)[0]  # el modelo de Omar (1/12/2026): un cartel por fila
     for el in list(cuerpo):
         cuerpo.remove(el)
     tandas = grupos(carteles, por_grupo)
@@ -386,7 +429,8 @@ def tipo_de_producto(o: Oferta, referencia: str = "") -> str:
 
 def tipo_de_oferta(o: Oferta) -> str:
     if o.es_2x1():
-        return "2x1 / 50%"
+        from . import ofertas
+        return "2x1 / 50%" if ofertas.MITAD_COMO_2X1 else "2x1"
     if o.tipo() in ("3x2", "2da unidad"):
         return o.oferta
     if o.descuento:
@@ -537,3 +581,30 @@ def aprobados(filas: list[dict]) -> list[Oferta]:
         if f.get("estado") == "aprobado" and solo_digitos(str(f.get("codigo", ""))):
             ultimos[solo_digitos(str(f["codigo"])).lstrip("0")] = f
     return [oferta_de_borrador(f) for f in ultimos.values()]
+
+
+# ------------------------------------------------------------ Descuentos comerciales OTC (mes)
+NOMBRE_MES = "Descuentos comerciales OTC"  # así los llama Omar (1/12/2026): el Excel mensual de sucursales
+
+
+def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None) -> tuple[list[Cartel], list[Cartel]]:
+    """Los carteles de los Descuentos comerciales OTC vigentes, por rubro y nombre.
+    Devuelve (con importe en $, solo %), como los pidió Omar (1/12): dos archivos aparte.
+    Si una fila del Excel trae varios códigos, sale un solo cartel ("TODAS LAS VARIEDADES")."""
+    from dataclasses import replace
+
+    filas: dict = {}
+    for o in lista:
+        if o.vigencia(hoy) != "vigente" or (rubros is not None and o.rubro not in rubros) or por_que_no(o):
+            continue
+        k = (o.rubro, o.producto, o.precio, o.precio_oferta, o.descuento)
+        filas[k] = replace(filas[k], codigo="") if k in filas else o
+    con, sin = [], []
+    for o in sorted(filas.values(), key=lambda o: (o.rubro, o.producto)):
+        leyenda = ""
+        if not o.codigo:
+            primera = o.nota.split(" · ")[0] if o.nota else ""
+            leyenda = (primera if primera and "⚠️" not in primera else "Todas las variedades").upper()
+        c = cartel_de(o, leyenda=leyenda)
+        (sin if c.formato == "linea" or c.oferta is None else con).append(c)
+    return con, sin

@@ -36,9 +36,9 @@ def test_calcula_lo_que_paga_el_cliente():
     tafirol = ofertas.por_codigo(LISTA, "7798140257998")[0]
     assert tafirol.paga_el_cliente() == 6850 and tafirol.es_2x1()
     assert "paga **$ 6.850**" in ofertas.ficha(tafirol, HOY) and "$ 3.425 c/u" in ofertas.ficha(tafirol, HOY)
-    forte = ofertas.por_codigo(LISTA, "7798140250395")[0]  # "2x1 / 50%" del Excel nuevo se porta como 2x1
-    assert forte.oferta == "2x1 / 50%" and forte.unidades() == 2 and forte.paga_el_cliente() == 13650
-    assert forte.texto_oferta() == "2x1 / 50%" and forte.es_2x1()
+    forte = ofertas.por_codigo(LISTA, "7798140250395")[0]  # "2x1 / 50%": hasta nuevo aviso va como 50 % (Omar, 1/12)
+    assert forte.oferta == "2x1 / 50%" and forte.unidades() == 1 and forte.paga_el_cliente() == 13650 / 2
+    assert forte.texto_oferta() == "50 % de descuento" and not forte.es_2x1()
     dos_por_uno = ofertas.por_codigo(LISTA, "7798140258445")[0]
     assert dos_por_uno.oferta == "2x1" and dos_por_uno.paga_el_cliente() == 6100
     assert "llevando 2" in ofertas.ficha(dos_por_uno, HOY)

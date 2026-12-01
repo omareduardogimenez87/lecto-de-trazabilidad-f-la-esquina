@@ -316,7 +316,9 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
 
 def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     dia = hoy()
-    for nombre, lista in (("Lista de precios (Word de Germán)", del_word), ("Ofertas OTC (Excel)", del_excel)):
+    for nombre, lista in (("Lista de precios (Word de Germán)", del_word),
+                          ("Ofertas OTC (Excel)", [o for o in del_excel if not o.rubro]),
+                          (carteles.NOMBRE_MES, [o for o in del_excel if o.rubro])):
         p = carteles.periodo(lista)
         if not p:
             continue
@@ -359,6 +361,39 @@ def _por_linea(del_word: list[Oferta]) -> None:
                 agregar(nombres[n])
             st.session_state["ronda_por_linea"] = ronda + 1  # la lista queda vacía para la próxima
             st.rerun()
+
+
+@st.cache_data(show_spinner="Armando los carteles…")
+def _archivos_del_mes(_mt: float, dia: date, rubros: tuple[str, ...]) -> tuple[int, bytes | None, int, bytes | None]:
+    lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), _mt) if o.rubro]
+    con, sin = carteles.carteles_del_mes(lista, dia, list(rubros) or None)
+    return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None)
+
+
+def _del_mes(del_excel: list[Oferta]) -> None:
+    """🖨️ Descuentos comerciales OTC: todos los carteles de una, en dos archivos (Omar, 1/12/2026):
+    los que tienen importe en $ y aparte los que son solo % (toda la línea, todas las referencias)."""
+    dia = hoy()
+    lista = [o for o in del_excel if o.rubro and o.vigencia(dia) == "vigente"]
+    if not lista:
+        return
+    p = carteles.periodo(lista)
+    titulo = f"🖨️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
+    with st.expander(titulo):
+        rubros = sorted({o.rubro for o in lista})
+        elegidos = st.multiselect("Rubros (vacío = todos)", rubros, key="mes_rubros", placeholder="Todos los rubros")
+        n_con, con, n_sin, sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia, tuple(elegidos))
+        st.caption("Salen de a 6 por corte, ordenados por rubro. Abrilos con Word e imprimí en la 3nStar.")
+        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        c1, c2 = st.columns(2)
+        if con:
+            c1.download_button(f"💲 Con precio ({n_con})", con, type="primary",
+                               file_name=f"{carteles.NOMBRE_MES} - con precio {dia:%d-%m}.docx", mime=mime,
+                               use_container_width=True, key="mes_con_precio")
+        if sin:
+            c2.download_button(f"％ Solo % ({n_sin})", sin,
+                               file_name=f"{carteles.NOMBRE_MES} - solo porcentaje {dia:%d-%m}.docx", mime=mime,
+                               use_container_width=True, key="mes_solo_pct")
 
 
 def _descarga() -> None:
@@ -451,7 +486,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         validados = aprobados()
         lista = validados + del_word + del_excel
         origen = {id(o): "📄 Word de Germán (lista de la quincena)" for o in del_word}
-        origen.update({id(o): "📊 Ofertas del mes (sucursales)" if o.rubro else "📊 Ofertas OTC (Excel)" for o in del_excel})
+        origen.update({id(o): f"📊 {carteles.NOMBRE_MES}" if o.rubro else "📊 Ofertas OTC (Excel)" for o in del_excel})
         origen.update({id(o): "✅ Validados por Omar (borradores aprobados)" for o in validados})
         if buscar.strip():
             palabras = ofertas.normalizar(buscar).split()
@@ -732,6 +767,7 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba
         _tarjeta(it, con_fotos)
+    _del_mes(del_excel)
     _por_linea(del_word)
     _retirar(del_word, del_excel)
     _agrupadas(del_word, del_excel)
