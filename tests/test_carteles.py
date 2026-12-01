@@ -132,8 +132,8 @@ def test_seccion_precios_con_la_pistola():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.run()
-    at.button(key="ir_a_precios").click().run()
-    assert not at.exception and not any(p.key.startswith("usuario_") for p in at.pills)  # sin elegir usuario
+    at.button(key="btn_modo_precios").click().run()
+    assert not at.exception and "usuario" not in at.session_state  # sin elegir usuario
     escanear(at, "7798140257998")
     assert not at.exception and pistola(at).value == ""  # se limpia sola
     assert any("TAFIROL DUO" in m.value for m in at.markdown)
@@ -170,10 +170,10 @@ def test_clave_de_precios_sin_clave_general():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["clave_precios"] = "perfumeria"
     at.run()
-    at.button(key="ir_a_precios").click().run()
+    at.button(key="btn_modo_precios").click().run()
     assert not any(t.key.startswith("pistola_") for t in at.text_input)
     at.text_input(key="clave_precios_txt").input("perfumeria")
-    at.button[1].click().run()
+    next(b for b in at.button if b.label == "Entrar").click().run()
     assert any(t.key.startswith("pistola_") for t in at.text_input)
 
 

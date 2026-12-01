@@ -490,76 +490,113 @@ st.session_state.setdefault("ronda", 0)  # cambia después de guardar, para vaci
 st.session_state.setdefault("avisos", [])  # mensajes para mostrar después de guardar
 st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas en esta ronda
 
+# ------------------------------------------------------------ orden de la pantalla
+# Pedido de Edu (1/12/2026): como en Google, el buscador del Asistente va siempre arriba de todo. Debajo, cada
+# sección es un botón desplegable: 1º Control de trazabilidad, 2º Gestión de Precios, 3º Pedidos para Germán.
+# El Asistente se arma más abajo en el código, pero se dibuja en zona_asistente.
+zona_asistente = st.container()
+zona_trazabilidad = st.container()
+zona_precios = st.container()
+zona_german = st.container()
+
+ESTILO_DESPLEGABLES = """<style>
+[class*="st-key-desplegable_"] button { min-height: 3.4rem; border-radius: 14px; justify-content: flex-start;
+  padding: .5rem 1rem; border: 1px solid #e2d4e8; border-left: 6px solid #8B5A9E;
+  background: linear-gradient(90deg, #f3ecf6, #faf7fb); color: #5d3a6b; }
+[class*="st-key-desplegable_"] button:hover, [class*="st-key-desplegable_"] button:focus:not(:active) {
+  border-color: #8B5A9E; color: #5d3a6b; filter: brightness(1.02); background: linear-gradient(90deg, #f3ecf6, #faf7fb); }
+[class*="st-key-desplegable_"] button[kind="primary"] { border: 2px solid #8B5A9E; border-left: 6px solid #8B5A9E; }
+[class*="st-key-desplegable_"] button[kind="primary"]::after { transform: rotate(180deg); }
+/* Adentro no se repite el título de la sección (ya está en el botón). */
+[class*="st-key-cuerpo_"] > [data-testid="stElementContainer"]:first-child:has([data-testid="stHeading"]) { display: none; }
+[class*="st-key-desplegable_"] button p { font-size: 1.2rem !important; font-weight: 700; text-align: left; }
+[class*="st-key-desplegable_"] button::after { content: "▾"; margin-left: auto; font-size: 1.3rem; padding-left: .5rem;
+  transition: transform .2s; }
+</style>"""
+st.markdown(ESTILO_DESPLEGABLES, unsafe_allow_html=True)
+
+
+def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
+    """Botón grande que abre y cierra una sección (la flecha ▾ gira al abrir). Devuelve si está abierta.
+    El estado se guarda en st.session_state[clave] (modo_trazabilidad, modo_precios, modo_german)."""
+    abierto = bool(st.session_state.get(clave))
+
+    def cambiar():
+        st.session_state[clave] = not st.session_state.get(clave)
+        if st.session_state[clave] and al_abrir:
+            al_abrir()
+
+    # Abierto = botón "primary" (así el estilo sabe girar la flecha ▾ sin agregar nada más a la pantalla).
+    with st.container(key=f"desplegable_{clave}"):
+        st.button(titulo, key=f"btn_{clave}", use_container_width=True, on_click=cambiar, help=ayuda or None,
+                  type="primary" if abierto else "secondary")
+    return abierto
+
+
 # ------------------------------------------------------------ 🏷️ Precios (carteles de ofertas)
 # Para las perfumeras: no hace falta elegir usuario. Se entra con el botón o con el link ?seccion=precios.
 if st.query_params.get("seccion") == "precios":
     st.session_state["modo_precios"] = True
-if st.session_state.get("modo_precios"):
-    if not st.session_state.get("solo_precios"):
-        def volver_a_la_app():
-            st.session_state["modo_precios"] = False
-            st.query_params.pop("seccion", None)
+    st.query_params.pop("seccion", None)
 
-        st.button("⬅️ Volver a la app", key="volver_app", on_click=volver_a_la_app)
+
+def mostrar_precios() -> None:
     if seccion_precios.pedir_clave(CLAVE_PRECIOS):
         seccion_precios.mostrar(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
                                 not in ("false", "0", "no"),
                                 # Para validar borradores se pide la misma clave de la app (elección de Edu,
                                 # 30/11/2026). Si algún día se pone clave_validar en Secrets, manda esa.
                                 clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
+
+
+if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo ve esa sección
+    mostrar_precios()
     st.stop()
+with zona_precios:
+    if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios"):
+        with st.container(key="cuerpo_precios"):
+            mostrar_precios()
 # ------------------------------------------------------------ 📬 Pedidos y novedades para Germán
 # Pedido de Edu (30/11/2026): cualquiera le manda a Germán un faltante, reposición, sugerencia o incidencia;
 # Germán los lee, tilda, archiva y elimina con su contraseña (en Secrets:  clave_german = "la-clave").
 # Link directo a la bandeja para Germán: ?seccion=german
 if st.query_params.get("seccion") == "german":
     st.session_state.update(modo_german=True, abrir_bandeja=True)
-if st.session_state.get("modo_german"):
-    def salir_de_german():
-        st.session_state["modo_german"] = False
-        st.query_params.pop("seccion", None)
+    st.query_params.pop("seccion", None)
+with zona_german:
+    # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
+    if desplegable("modo_german", "📬 Pedidos y novedades para Germán ROC", "Faltantes, reposiciones, sugerencias e incidencias",
+                   al_abrir=lambda: st.session_state.update(pedido_de_app=st.session_state.get("usuario"))):
+        with st.container(key="cuerpo_german"):
+            seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
+                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
 
-    st.button("⬅️ Volver a la app", key="volver_app_german", on_click=salir_de_german)
-    seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
-                           abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
-    st.stop()
-
-# Botón grande, del tamaño de los botones principales (pedido de Edu, 30/11/2026).
-st.markdown("<style>.st-key-ir_a_precios button { min-height: 3.4rem; border-radius: 14px; } "
-            ".st-key-ir_a_precios button p { font-size: 1.25rem !important; font-weight: 700; }</style>",
-            unsafe_allow_html=True)
-st.button("🏷️ Gestión de Precios", key="ir_a_precios", type="primary", use_container_width=True,
-          on_click=lambda: st.session_state.update(modo_precios=True))
-
-# Orden de la pantalla de inicio (pedido de Edu, 30/11/2026): 1º Gestión de Precios, 2º Asistente,
-# 3º Control de trazabilidad. El Asistente se arma más abajo en el código, pero se dibuja en este lugar.
-zona_asistente = st.container()
-# Encabezado de la parte de trazabilidad (pedido de Edu, 30/11/2026): una tarjeta con el ícono de
-# medicamentos y el de la planilla con lapicera, en el violeta de la app.
-st.markdown(
-    '<div style="display:flex; align-items:center; gap:.8rem; margin:1.2rem 0 .6rem; padding:.8rem 1rem; '
-    'border-radius:14px; background:linear-gradient(90deg, #f3ecf6, #faf7fb); border:1px solid #e2d4e8; '
-    'border-left:6px solid #8B5A9E;">'
-    '<div style="font-size:2rem; line-height:1; white-space:nowrap;">💊📝</div>'
-    '<div><div style="font-size:1.3rem; font-weight:700; color:#5d3a6b; line-height:1.2;">Control de trazabilidad</div>'
-    '<div style="font-size:.9rem; color:#6b6b6b;">Leé el DataMatrix de los medicamentos y registralos</div></div>'
-    '</div>',
-    unsafe_allow_html=True,
-)
+# ------------------------------------------------------------ 💊📝 Control de trazabilidad
+# Lo de adentro se arma siempre (así no se pierden las fotos cargadas al cerrarlo), pero solo se ve si está abierto.
+with zona_trazabilidad:
+    traz_abierta = desplegable("modo_trazabilidad", "💊📝 Control de trazabilidad",
+                               "Leé el DataMatrix de los medicamentos y registralos")
+    cuerpo_trazabilidad = st.container(key="cuerpo_trazabilidad")
+if not traz_abierta:  # el estilo va adentro del mismo cuerpo, así no deja un espacio de más en la pantalla
+    cuerpo_trazabilidad.markdown("<style>.st-key-cuerpo_trazabilidad, div:has(> .st-key-cuerpo_trazabilidad)"
+                                 ":not(:has(> :not(.st-key-cuerpo_trazabilidad))) { display: none !important; }</style>",
+                                 unsafe_allow_html=True)
 
 # ------------------------------------------------------------ ¿quién usa la app?
 # Botones agrupados por sector, con el dibujo de cada uno (quien_sos.py). Acá van solo los 6 de
 # trazabilidad; el resto del personal aparece en Gestión de Precios (pedido de Edu, 30/11/2026).
-nombre = quien_sos.botones(quien_sos.de_trazabilidad(USUARIOS), "usuario")
+with cuerpo_trazabilidad:
+    nombre = quien_sos.botones(quien_sos.de_trazabilidad(USUARIOS), "usuario")
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 
 # Clave de las farmacéuticas (pedido de Edu, 30/11/2026). Se activa poniendo en Secrets
 #   clave_farmaceuticas = "la-clave"
 # Al tocar Claudia o Fernanda se pide una sola vez por sesión del navegador; sin esa línea entran como siempre.
+# Mientras no la pone, sigue como si no hubiera elegido nombre (así el resto de la app se sigue viendo).
 CLAVE_FARMACEUTICAS = str(SECRETOS.get("clave_farmaceuticas", "") or "").strip()
 if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"):
-    with st.form("form_clave_farmaceutica", border=True):
+    with cuerpo_trazabilidad, st.form("form_clave_farmaceutica", border=True):
         st.markdown(f"🔒 **{nombre}, ingresá tu clave de farmacéutica**")
         escrita_farma = st.text_input("Clave", type="password", key="clave_farmaceutica_ingresada")
         if st.form_submit_button("Entrar", type="primary", use_container_width=True):
@@ -569,13 +606,13 @@ if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmace
                 st.session_state["farmaceutica_ok"] = True
                 st.rerun()
             st.error("Clave incorrecta.")
-    st.caption("¿No sos farmacéutica? Tocá tu nombre arriba.")
-    st.stop()
+    cuerpo_trazabilidad.caption("¿No sos farmacéutica? Tocá tu nombre arriba.")
+    usuario, es_farmaceutica = None, False
 
 # Registros y Revisados solo aparecen si se elige una farmacéutica (Claudia o Fernanda).
 puede_ver_registros = es_farmaceutica
 if not ocr_disponible():
-    st.warning("El lector de texto (Tesseract) no está instalado: solo se van a leer los DataMatrix. Mirá el README.")
+    cuerpo_trazabilidad.warning("El lector de texto (Tesseract) no está instalado: solo se van a leer los DataMatrix. Mirá el README.")
 
 
 def procesar(contenido: bytes, nombre_archivo: str) -> list[dict]:
@@ -817,12 +854,12 @@ if puede_ver_registros:
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
     nombres_tabs = ["📷 Leer fotos", "📄 Registros", "✅ Revisados"]
     try:
-        tab_leer, tab_pendientes, tab_revisados = st.tabs(nombres_tabs, default="📄 Registros")
+        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📄 Registros")
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
-        tab_leer, tab_pendientes, tab_revisados = st.tabs(nombres_tabs)
+        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 else:
     # Mostrador (o sin nombre elegido): una sola sección, sin barra de pestañas.
-    tab_leer = contextlib.nullcontext()
+    tab_leer = cuerpo_trazabilidad
     tab_pendientes = tab_revisados = None
 
 # ------------------------------------------------------------ notas u observaciones (para mejorar la app)
@@ -1476,6 +1513,9 @@ ESTILO_BUSCADOR = """
 /* 🧹 Limpiar búsqueda: escondido, lo toca la ✕ de la caja (como en Google). */
 .st-key-btn_limpiar_busqueda { display: none !important; }
 .st-key-buscador input::-webkit-calendar-picker-indicator { display: none !important; }
+/* En el Asistente la 🔎 va adentro de la barra (antes del 🎤, como en Google): el botón del formulario queda escondido. */
+.st-key-buscador [data-testid="stForm"] [data-testid="stColumn"]:has([data-testid="stFormSubmitButton"]) { position: absolute !important;
+  width: 1px !important; min-width: 1px !important; flex: 0 0 1px !important; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 </style>
 """
 
@@ -1903,7 +1943,7 @@ def linea_accion(c, web: dict | None = None) -> str:
 
 if consultas.ARCHIVO.exists():
     # Siempre a la vista (sin desplegable), así no se cierra ni se abre solo al buscar o escanear.
-    # Va arriba, debajo de Gestión de Precios (zona_asistente).
+    # Va arriba de todo, como el buscador de Google (zona_asistente).
     with zona_asistente, st.container(border=True, key="consultas"):
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
@@ -2295,18 +2335,6 @@ if consultas.ARCHIVO.exists():
                                            on_click=nueva_busqueda)
         if desde_caja and borrar_caja:
             lugar_buscado.caption(f"🔎 Resultados de: **{st.session_state.get('consulta_activa', '').strip()}**")
-
-# Pedidos y novedades para Germán: arriba del botón de Soporte TI (pedido de Edu, 30/11/2026).
-# Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
-# Destacado (pedido de Edu, 30/11/2026): grande, violeta de la app y con "Germán ROC".
-st.markdown("<style>.st-key-ir_a_german button { min-height: 3.4rem; border-radius: 14px; border: none; "
-            "background: linear-gradient(90deg, #8B5A9E, #6D3F84); color: #fff; box-shadow: 0 3px 10px rgba(109,63,132,.35); } "
-            ".st-key-ir_a_german button:hover { filter: brightness(1.08); color: #fff; } "
-            ".st-key-ir_a_german button p { font-size: 1.08rem !important; font-weight: 700; color: #fff; }</style>",
-            unsafe_allow_html=True)
-with st.container(key="ir_a_german"):
-    st.button("📬 Pedidos y novedades para Germán ROC", key="btn_ir_a_german", use_container_width=True,
-              on_click=lambda: st.session_state.update(modo_german=True, pedido_de_app=st.session_state.get("usuario")))
 
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"
