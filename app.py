@@ -1216,9 +1216,14 @@ def mostrar_horario_de_hoy(base, hoy) -> None:
 
 
 @st.cache_data(show_spinner=False)
-def ofertas_otc(_modificado: float, _modificado_precios: float = 0):
-    """Ofertas OTC del Excel + lista de precios de la quincena (Word de comercial)."""
+def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_mes: float = 0):
+    """Ofertas OTC del Excel + ofertas del mes de sucursales + lista de precios de la quincena (Word)."""
     lista = ofertas.leer() if ofertas.ARCHIVO.exists() else []
+    if ofertas.ARCHIVO_MES.exists():
+        try:
+            lista += ofertas.leer_mes(hoy=consultas.hoy_argentina())
+        except Exception:
+            pass  # si el Excel del mes viene con otro formato, que no se caiga la app
     if precios.ARCHIVO.exists():
         try:
             lista += precios.leer()
@@ -1370,8 +1375,11 @@ def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: s
             if c.codigo and c.codigo.lstrip("0") == ean.lstrip("0"):
                 d[f"Cobertura {nom}"] = c.porcentaje
     if con_oferta and (sku or ean):
-        lista = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
-                            precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0)
+        hoy = consultas.hoy_argentina()
+        lista = [o for o in ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
+                                        precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
+                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0)
+                 if o.vigencia(hoy) != "vencida"]  # las vencidas no se muestran (Edu, 1/12)
         o = next((o for o in lista if (sku and o.id and o.id.lstrip("0") == sku.lstrip("0"))
                   or (ean and o.codigo and o.codigo.lstrip("0") == ean.lstrip("0"))), None)
         if o:
@@ -1898,11 +1906,14 @@ if consultas.ARCHIVO.exists():
     # Va arriba, debajo de Gestión de Precios (zona_asistente).
     with zona_asistente, st.container(border=True, key="consultas"):
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
-        lista_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
-                                    precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0)
+        hoy = consultas.hoy_argentina()
+        todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
+                                        precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
+                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0)
+        # Pedido de Edu (1/12): al cargar las ofertas del mes, las vencidas no se muestran en ningún lado.
+        lista_ofertas = [o for o in todas_las_ofertas if o.vigencia(hoy) != "vencida"]
         items_cajones = mapa_de_cajones(cajones.ARCHIVO.stat().st_mtime if cajones.ARCHIVO.exists() else 0)
         productos = catalogo_de_productos(catalogo.ARCHIVO.stat().st_mtime if catalogo.ARCHIVO.exists() else 0)
-        hoy = consultas.hoy_argentina()
 
         # Arriba: el buscador ("ayudante", sin IA). Debajo: escanear el código del producto.
         # Encabezado con el ayudante: la cruz pixelada con ojitos (el ícono de la app), más grande y amigable.
@@ -2245,11 +2256,10 @@ if consultas.ARCHIVO.exists():
                     with st.container(border=True):
                         st.markdown(consultas.con_aviso(d, hoy))
                 st.markdown("**💊 Productos en oferta**")
-            vigentes = [o for o in lista_ofertas if o.vigencia(hoy) != "vencida"]
             st.markdown(f"**{len(lista_ofertas)} productos en oferta** · sin precio cargado: "
                         f"{sum(1 for o in lista_ofertas if o.paga_el_cliente() is None)}")
-            if len(vigentes) < len(lista_ofertas):
-                st.warning(f"❌ {len(lista_ofertas) - len(vigentes)} ofertas ya están vencidas.")
+            if len(lista_ofertas) < len(todas_las_ofertas):
+                st.caption(f"No se muestran {len(todas_las_ofertas) - len(lista_ofertas)} ofertas que ya vencieron.")
             st.dataframe(
                 [{
                     "Producto": f"{o.producto} {o.presentacion}".strip(),
