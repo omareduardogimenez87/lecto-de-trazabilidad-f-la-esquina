@@ -59,6 +59,20 @@ CHISTES = [
     "🧾 Ticket número 47… ¡ah no, ese es el de la fila!",
 ]
 
+# El dicho de la sucursal (pedido de Edu, 2/12/2026): "¿Te parece a vos?".
+TE_PARECE = [
+    "🤨 ¿Te parece a vos que demoremos tanto en buscar?",
+    "🤨 ¿Te parece a vos, {n}, que la app se tome su tiempo?",
+    "🙄 ¿Te parece a vos que la receta venga sin fecha?",
+    "🤨 ¿Te parece a vos que justo ahora se ponga lenta la planilla?",
+    "😅 ¿Te parece a vos que haya 15 presentaciones del mismo jarabe?",
+    "🤨 ¿Te parece a vos que el código de barras venga borroso?",
+    "🙄 ¿Te parece a vos que la obra social cambie todo un viernes a la tarde?",
+    "😏 ¿Te parece a vos, {n}, que yo te haga esperar? Ya casi está.",
+    "🤨 ¿Te parece a vos que el vencimiento esté escrito tan chiquito?",
+    "😂 ¿Te parece a vos que pidan el remedio por el color de la caja?",
+]
+
 # Refranes y frases de paciencia.
 REFRANES = [
     "⏳ El que espera, desespera… pero vos no, {n}.",
@@ -79,4 +93,4 @@ REFRANES = [
 
 
 def todas() -> list[str]:
-    return CHISTES + REFRANES
+    return CHISTES + TE_PARECE + REFRANES
