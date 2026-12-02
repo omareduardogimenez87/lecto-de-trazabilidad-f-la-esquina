@@ -604,7 +604,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     # Sin pestaña Archivados (pedido de Edu, 2/12/2026): arriba cuántos hay de cada uno y para bajarlos en Excel.
     assert not any("Archivados" in t.label for t in at.tabs)
     assert any("Finalizados: **1**" in m.value for m in at.markdown)
-    assert [b.label for b in at.get("download_button") if "Todos" in str(b.proto)]
+    assert [b for b in at.get("download_button") if "Todos los reportes (" in str(b.proto)]  # planilla de Excel
     _boton(at, "🗑️ Eliminar").click().run()
     _boton(at, "Sí, eliminar").click().run()
     assert len(registro.leer_pedidos()) == 1  # primero pregunta dos veces
