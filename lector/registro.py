@@ -492,6 +492,30 @@ def mas_buscados(df: pd.DataFrame, dias: int = 7, hoy: datetime | None = None, t
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
+# Agrupar por día (pedido de Edu, 2/12/2026): "Hoy", "Ayer", "Lunes 30/11"... para no deslizar tanto.
+def nombre_del_dia(dia, hoy) -> str:
+    """'Hoy', 'Ayer' o 'Lunes 30/11' (con el año si no es este año)."""
+    if dia == hoy:
+        return "Hoy"
+    if (hoy - dia).days == 1:
+        return "Ayer"
+    texto = f"{DIAS[dia.weekday()].capitalize()} {dia:%d/%m}"
+    return texto if dia.year == hoy.year else f"{texto}/{dia:%Y}"
+
+
+def por_dia(vista, columna: str = "fecha_registro") -> list[tuple[str, object]]:
+    """Agrupa los registros por el día de `columna` (lo más nuevo primero): [("Hoy", filas), ("Ayer", filas), ...]."""
+    dias = pd.to_datetime(vista[columna].astype(str).str[:10], format="%d/%m/%Y", errors="coerce").dt.date
+    hoy = ahora().date()
+    grupos = []
+    for dia in sorted(set(dias.dropna()), reverse=True):
+        grupos.append((nombre_del_dia(dia, hoy), vista[dias == dia]))
+    sin_fecha = vista[dias.isna()]
+    if not sin_fecha.empty:
+        grupos.append(("Sin fecha", sin_fecha))
+    return grupos
+
+
 def rango_de_fechas(fechas) -> str:
     """Ej.: 'desde el domingo 22/11 al viernes 27/11' (o 'del domingo 22/11' si es un solo día).
     `fechas` son textos con el formato de FORMATO_FECHA; los que no se entienden se ignoran."""

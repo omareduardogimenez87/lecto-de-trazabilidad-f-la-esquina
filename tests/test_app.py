@@ -60,7 +60,8 @@ def test_registros_sin_columna_estado(tmp_path, monkeypatch):
     textos = " ".join(m.value for m in at.tabs[1].markdown)
     assert "Leído del DataMatrix" not in textos
     assert any("Subió: **Omar**" in c.value for c in at.tabs[1].caption)
-    assert any(e.label == "Más detalles" for e in at.tabs[1].expander)
+    assert [e.label for e in at.tabs[1].expander] == ["📅 Hoy (1)"]  # agrupado por día
+    assert len(at.tabs[1].get("popover")) == 1  # "Más detalles"
 
 
 def _item(n, estado, gtin="07795312020770", serie=None):
@@ -152,7 +153,7 @@ def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Fernanda").run()
     assert len(at.tabs[1].code) == 40  # se ven de a 20 (serie y GTIN de cada uno)
-    at.button(key="ver_mas_pend").click().run()
+    at.button(key="ver_mas_pend_0").click().run()
     assert len(at.tabs[1].code) == 50
     at.checkbox(key="tilde_07795312020770_S24").check().run()
     at.button(key="pasar_revisados").click().run()
@@ -817,3 +818,20 @@ def test_reportes_a_german_al_final_de_precios_para_quien_entra_solo_a_precios()
     at.run()
     assert not at.exception
     assert at.button(key="btn_modo_german").label == "📢📬 Reportes a Germán ROC"
+
+
+def test_registros_agrupados_por_dia(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    hoy = registro.ahora()
+    f = lambda d: (hoy - timedelta(days=d)).strftime(registro.FORMATO_FECHA)
+    registro.guardar([dict(gtin="07795312020770", serie=s, usuario="Omar", fecha_registro=fecha)
+                      for s, fecha in (("V1", "15/10/2020 10:00:00"), ("A1", f(1)), ("A2", f(1)), ("H1", f(0)))])
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    elegir(at, "Omar").run()
+    at.segmented_control(key="ver_grabado").set_value("👥 Todo el equipo").run()
+    etiquetas = [e.label for e in at.tabs[1].expander]
+    assert etiquetas == ["📅 Hoy (1)", "📅 Ayer (2)", "📅 Jueves 15/10/2020 (1)"]

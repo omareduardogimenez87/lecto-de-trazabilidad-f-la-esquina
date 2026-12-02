@@ -1185,22 +1185,38 @@ def tarjeta_registro(r, con_tilde: bool = False) -> None:
         st.code(r.gtin or "—", language=None)
         st.caption(f"👤 Subió: **{r.usuario or '—'}** · 📅 {sin_segundos(r.fecha_registro) or '—'}")
         detalles = [f"- **{t}:** {getattr(r, c)}" for c, t in DETALLES_REGISTRO.items() if getattr(r, c, "")]
-        with st.expander("Más detalles"):
+        with st.popover("Más detalles"):  # popover: así puede ir adentro del desplegable del día
             st.markdown("\n".join(detalles) if detalles else "Sin más datos.")
         if con_tilde:
             st.checkbox("✔ Revisado", key=clave_tilde(r))
 
 
+# Tarjetas más chicas (pedido de Edu, 2/12/2026: "reducir la información"): menos aire entre renglones
+# y recuadros de serie/GTIN más bajos.
+ESTILO_TARJETAS = """<style>
+[class*="st-key-reg_"] { gap: .35rem !important; padding: .6rem .8rem !important; }
+[class*="st-key-reg_"] pre { padding: .35rem .7rem !important; margin: 0 !important; }
+[class*="st-key-reg_"] [data-testid="stCaptionContainer"] { margin: 0 !important; line-height: 1.2; }
+[class*="st-key-reg_"] [data-testid="stPopover"] button { min-height: 2rem; padding: .1rem .7rem; }
+</style>"""
+
+
 def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
-    """Muestra los registros de a POR_PAGINA, con un botón para ver más."""
-    cuantos = st.session_state.get(f"pagina_{clave}", POR_PAGINA)
-    for r in vista.head(cuantos).itertuples():
-        tarjeta_registro(r, con_tilde)
-    if len(vista) > cuantos:
-        resto = len(vista) - cuantos
-        if st.button(f"⬇️ Ver {min(resto, POR_PAGINA)} más (quedan {resto})", key=f"ver_mas_{clave}", use_container_width=True):
-            st.session_state[f"pagina_{clave}"] = cuantos + POR_PAGINA
-            st.rerun()
+    """Los registros agrupados por día en desplegables (pedido de Edu, 2/12/2026): "Hoy (3)", "Ayer (5)",
+    "Lunes 30/11 (2)"... Solo el primero viene abierto, así no hay que deslizar tanto. Adentro, de a POR_PAGINA."""
+    st.markdown(ESTILO_TARJETAS, unsafe_allow_html=True)
+    for n, (dia, filas) in enumerate(registro.por_dia(vista)):
+        with st.expander(f"📅 {dia} ({len(filas)})", expanded=n == 0):
+            sub = f"{clave}_{n}"
+            cuantos = st.session_state.get(f"pagina_{sub}", POR_PAGINA)
+            for r in filas.head(cuantos).itertuples():
+                tarjeta_registro(r, con_tilde)
+            if len(filas) > cuantos:
+                resto = len(filas) - cuantos
+                if st.button(f"⬇️ Ver {min(resto, POR_PAGINA)} más (quedan {resto})", key=f"ver_mas_{sub}",
+                             use_container_width=True):
+                    st.session_state[f"pagina_{sub}"] = cuantos + POR_PAGINA
+                    st.rerun()
 
 
 def descargas(tabla, nombre: str, clave: str) -> None:

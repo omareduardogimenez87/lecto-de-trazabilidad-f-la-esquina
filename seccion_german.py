@@ -523,13 +523,14 @@ def mandar(usuarios: dict | None = None) -> None:
         mios = registro.leer_pedidos()
         mios = mios[mios["usuario"] == quien].iloc[::-1].head(10)
         if not mios.empty:
-            st.write(f"**Lo último que mandaste, {quien.split()[0]}:**")
-            for p in mios.itertuples():
-                estado = ESTADOS.get(p.estado, p.estado)
-                foto = " · 📸 con foto" if p.foto else ""
-                proceso = f"  \n  {linea_de_proceso(p)}" if linea_de_proceso(p) else ""
-                st.markdown(f"- {p.tipo} · {_fecha_corta(p.fecha)} · **{estado}**{foto}  \n  {p.mensaje}".replace("\n📦", "  \n  📦")
-                            + proceso)
+            # Cerrado, para que no ocupe toda la pantalla (pedido de Edu, 2/12/2026).
+            with st.expander(f"🕑 Lo último que mandaste, {quien.split()[0]} ({len(mios)})"):
+                for p in mios.itertuples():
+                    estado = ESTADOS.get(p.estado, p.estado)
+                    foto = " · 📸 con foto" if p.foto else ""
+                    proceso = f"  \n  {linea_de_proceso(p)}" if linea_de_proceso(p) else ""
+                    st.markdown(f"- {p.tipo} · {_fecha_corta(p.fecha)} · **{estado}**{foto}  \n  {p.mensaje}".replace("\n📦", "  \n  📦")
+                                + proceso)
 
 
 # ------------------------------------------------------------ bandeja de Germán (con contraseña)
@@ -773,9 +774,12 @@ def bandeja(clave: str) -> None:
             for p in sin_finalizar.itertuples():
                 _tarjeta(p, archivado=False)
             if not ya.empty:
+                # Los finalizados, cerrados y por día, para no deslizar tanto (pedido de Edu, 2/12/2026).
                 st.markdown(f"**🏁 Finalizados ({len(ya)})**")
-                for p in ya.itertuples():
-                    _tarjeta(p, archivado=False)
+                for dia, filas in registro.por_dia(ya, "fecha"):
+                    with st.expander(f"📅 {dia} ({len(filas)})"):
+                        for p in filas.itertuples():
+                            _tarjeta(p, archivado=False)
             if not finalizados.empty and st.button(f"📦 Archivar los {len(finalizados)} finalizados", key="archivar_hechos",
                                                    use_container_width=True):
                 n = registro.archivar_pedidos(list(finalizados["id"]))
@@ -788,8 +792,10 @@ def bandeja(clave: str) -> None:
             st.info("No hay pedidos archivados.")
         else:
             vista = _filtrar(archivados, "archivo")
-            for p in vista.itertuples():
-                _tarjeta(p, archivado=True)
+            for n, (dia, filas) in enumerate(registro.por_dia(vista, "fecha")):
+                with st.expander(f"📅 {dia} ({len(filas)})", expanded=n == 0):
+                    for p in filas.itertuples():
+                        _tarjeta(p, archivado=True)
             _excel(vista, "Pedidos archivados de Germán", "archivo")
             with st.expander(f"🗑️ Eliminar los {len(archivados)} archivados"):
                 st.warning("Borra **para siempre** todos los archivados. Si los querés guardar, bajá antes el Excel.")
