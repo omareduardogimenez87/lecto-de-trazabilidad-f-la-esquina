@@ -84,6 +84,7 @@ TE_PARECE = [
     "🤨 ¿Te parece a vos, {n}, que me dejes la góndola desordenada?",
     "😤 ¿Te parece a vos que el aire acondicionado lo maneje siempre el mismo?",
     "🙃 ¿Te parece a vos que me pongas a hacer carteles un sábado a la tarde?",
+    "🐢 ¿Te parece a vos que tenga que caer justo ahora el sistema y esté todo lento?",
 ]
 
 # Refranes y frases de paciencia.
