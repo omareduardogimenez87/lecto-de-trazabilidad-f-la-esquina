@@ -393,10 +393,10 @@ def _por_linea(del_word: list[Oferta]) -> None:
 
 
 @st.cache_data(show_spinner="Armando los carteles…")
-def _archivos_del_mes(_mt: float, dia: date, criterio: str, grupos: tuple[str, ...],
+def _archivos_del_mes(_mt: float, dia: date, filtros: tuple[tuple[str, tuple[str, ...]], ...],
                       buscar: str) -> tuple[int, bytes | None, int, bytes | None]:
     lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), _mt) if o.rubro]
-    con, sin = carteles.carteles_del_mes(lista, dia, criterio=criterio, grupos=list(grupos), buscar=buscar)
+    con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros={c: list(g) for c, g in filtros})
     return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None)
 
 
@@ -406,9 +406,32 @@ def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
     return f"({texto}) " if texto else ""
 
 
+# Íconos de cada rubro de los Descuentos comerciales OTC (pedido de Edu, 2/12/2026). Se busca por palabra.
+ICONOS_RUBRO = [("leche", "🍼"), ("aliment", "🥣"), ("nutric", "🥣"), ("bebe", "🧸"), ("niño", "🧸"), ("pañal", "👶"),
+                ("capilar", "💇"), ("colora", "🎨"), ("hogar", "🏠"), ("intim", "🌸"), ("dental", "🦷"),
+                ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
+                ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐")]
+FILTROS_MES = [("Rubro (leches, pañales, capilares…)", "🗂️ Por rubro"), ("Marca", "🏷️ Por marca"),
+               ("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("% de descuento", "％ Por descuento")]
+
+
+def _icono_rubro(rubro: str) -> str:
+    r = ofertas.normalizar(rubro)
+    for palabra, icono in ICONOS_RUBRO:
+        if ofertas.normalizar(palabra) in r:
+            return icono
+    return "🛍️"
+
+
+def _poner_busqueda(texto: str) -> None:
+    st.session_state["mes_buscar"] = texto
+
+
 def _del_mes(del_excel: list[Oferta]) -> None:
     """🖨️ Descuentos comerciales OTC: todos los carteles de una, en dos archivos (Omar, 1/12/2026):
-    los que tienen importe en $ y aparte los que son solo % (toda la línea, todas las referencias)."""
+    los que tienen importe en $ y aparte los que son solo % (toda la línea, todas las referencias).
+    2/12/2026 (pedido de Edu): arriba Buscar por nombre (con sugerencias si está mal escrito) y abajo un
+    desplegable por rubro, marca, proveedor y %, con botones e íconos, que no estiran la página."""
     dia = hoy()
     lista = [o for o in del_excel if o.rubro and o.vigencia(dia) == "vigente"]
     if not lista:
@@ -416,30 +439,43 @@ def _del_mes(del_excel: list[Oferta]) -> None:
     p = carteles.periodo(lista)
     titulo = f"🖨️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
     with _caja(titulo):
-        c1, c2 = st.columns(2)
-        criterio = c1.selectbox("Elegir por", list(carteles.GRUPOS_MES), key="mes_criterio")
-        buscar = c2.text_input("Buscar por nombre", key="mes_buscar", placeholder="Ej. leche, nutrilon, shampoo")
-        clave = carteles.GRUPOS_MES[criterio]
-        conteo: dict[str, int] = {}
-        for o in lista:
-            conteo[clave(o)] = conteo.get(clave(o), 0) + 1
-        elegidos = st.multiselect(f"{criterio.split(' (')[0]} (vacío = todos)", sorted(conteo),
-                                  format_func=lambda g: f"{g} ({conteo[g]})", key=f"mes_grupos_{criterio}",
-                                  placeholder="Todos")
-        n_con, con, n_sin, sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia, criterio, tuple(elegidos),
-                                                   buscar.strip())
+        buscar = st.text_input("🔎 Buscar por nombre", key="mes_buscar", placeholder="Ej. leche, nutrilon, shampoo")
+        filtros = []
+        for criterio, etiqueta in FILTROS_MES:
+            clave = carteles.GRUPOS_MES[criterio]
+            conteo: dict[str, int] = {}
+            for o in lista:
+                conteo[clave(o)] = conteo.get(clave(o), 0) + 1
+            k = f"mes_pills_{criterio}"
+            ya = st.session_state.get(k) or []
+            with st.expander(etiqueta + (f" · {len(ya)} elegido(s)" if ya else "")):
+                es_rubro = criterio.startswith("Rubro")
+                elegidos = st.pills(etiqueta, sorted(conteo), selection_mode="multi", key=k, label_visibility="collapsed",
+                                    format_func=lambda g, r=es_rubro: (f"{_icono_rubro(g)} " if r else "") + f"{g} ({conteo[g]})")
+            if elegidos:
+                filtros.append((criterio, tuple(elegidos)))
+        elegidos_todos = [g for _, gs in filtros for g in gs]
+        n_con, con, n_sin, sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia, tuple(filtros), buscar.strip())
         if not (n_con or n_sin):
-            st.info("No hay carteles con esa elección.")
-        st.caption("Salen de a 6 por corte, ordenados por rubro. Abrilos con Word e imprimí en la 3nStar.")
+            parecidas = carteles.sugerencias_del_mes(lista, buscar) if buscar.strip() else []
+            if parecidas:
+                st.warning(f"No encontré **{buscar.strip()}**. ¿Quisiste decir…?")
+                cols = st.columns(min(len(parecidas), 3))
+                for i, palabra in enumerate(parecidas):
+                    cols[i % len(cols)].button(palabra, key=f"mes_sug_{palabra}", on_click=_poner_busqueda,
+                                               args=(palabra,), use_container_width=True)
+            else:
+                st.info("No hay carteles con esa elección.")
+        st.caption("Salen de a 6 por corte, primero los de mayor descuento en $. Abrilos con Word e imprimí en la 3nStar.")
         mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         c1, c2 = st.columns(2)
         if con:
             c1.download_button(f"💲 Con precio ({n_con})", con, type="primary",
-                               file_name=f"{carteles.NOMBRE_MES} - con precio {_nombre_eleccion(elegidos, buscar)}{dia:%d-%m}.docx", mime=mime,
+                               file_name=f"{carteles.NOMBRE_MES} - con precio {_nombre_eleccion(elegidos_todos, buscar)}{dia:%d-%m}.docx", mime=mime,
                                use_container_width=True, key="mes_con_precio")
         if sin:
             c2.download_button(f"％ Solo % ({n_sin})", sin,
-                               file_name=f"{carteles.NOMBRE_MES} - solo porcentaje {_nombre_eleccion(elegidos, buscar)}{dia:%d-%m}.docx", mime=mime,
+                               file_name=f"{carteles.NOMBRE_MES} - solo porcentaje {_nombre_eleccion(elegidos_todos, buscar)}{dia:%d-%m}.docx", mime=mime,
                                use_container_width=True, key="mes_solo_pct")
 
 

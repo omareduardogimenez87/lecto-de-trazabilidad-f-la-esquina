@@ -454,8 +454,17 @@ def test_imprimir_por_marca_desde_gestion_de_precios():
     at.session_state["quien_precios"] = "Johana"
     at.run()
     herramienta(at, "mes")
-    at.selectbox(key="mes_criterio").set_value("Marca").run()
-    at.multiselect(key="mes_grupos_Marca").set_value(["NUTRILON"]).run()
-    assert not at.exception
-    etiquetas = [b.proto.label for b in at.get("download_button")]
-    assert "💲 Con precio (6)" in etiquetas
+    # Desplegables con botones: 🗂️ Por rubro, 🏷️ Por marca, 🏭 Por proveedor y ％ Por descuento (pedido de Edu, 2/12/2026)
+    assert [e.label for e in at.expander if " Por " in e.label][:4] == [
+        "🗂️ Por rubro", "🏷️ Por marca", "🏭 Por proveedor o laboratorio", "％ Por descuento"]
+    assert any(o.content.startswith("NUTRILON (") for o in at.button_group(key="mes_pills_Marca").proto.options)
+    from seccion_precios import hoy
+
+    lista = [o for o in ofertas.leer_mes() if o.rubro]
+    assert len(carteles.carteles_del_mes(lista, hoy(), filtros={"Marca": ["NUTRILON"]})[0]) == 6
+    # Mal escrito: sugiere palabras parecidas, y al tocar una se busca esa
+    at.text_input(key="mes_buscar").input("nutrilom").run()
+    sug = [b for b in at.button if (b.key or "").startswith("mes_sug_")]
+    assert sug and any("nutrilon" in b.label for b in sug)
+    next(b for b in sug if "nutrilon" in b.label).click().run()
+    assert at.text_input(key="mes_buscar").value == "nutrilon" and at.get("download_button")
