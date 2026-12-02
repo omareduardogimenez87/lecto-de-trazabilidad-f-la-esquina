@@ -57,8 +57,12 @@ ESTILO_FILA_MENSAJE = """
 .st-key-fila_mensaje_german [data-testid="stColumn"]:has(.st-key-enviar_fila) { flex: 0 0 2.5rem !important; min-width: 2.5rem !important; width: 2.5rem !important; }
 .st-key-enviar_fila button { min-height: 2.5rem; height: 2.5rem; width: 2.5rem; padding: 0; border-radius: 50%; font-size: 1.1rem;
   background: #8B5A9E !important; border-color: #8B5A9E !important; color: #fff !important; }
-.st-key-btn_pedido button { background: #8B5A9E !important; border-color: #8B5A9E !important; color: #fff !important;
-  min-height: 3rem; font-size: 1.05rem; font-weight: 700; opacity: 1 !important; }
+/* 🚀 Enviar el reporte a Germán: grande, naranja como su menú (pedido de Edu, 2/12/2026). */
+.st-key-btn_pedido button { background: linear-gradient(135deg, #E0773C, #c85a24) !important; border: none !important;
+  color: #fff !important; min-height: 3.6rem; border-radius: 1rem !important; box-shadow: 0 6px 16px rgba(200, 90, 36, .35);
+  opacity: 1 !important; }
+.st-key-btn_pedido button:hover { filter: brightness(1.06); }
+.st-key-btn_pedido button p { font-size: 1.3rem !important; font-weight: 800; color: #fff; }
 .st-key-fila_mensaje_german [data-testid="stColumn"]:has([class*="st-key-g_foto_"]) { flex: 0 0 2.4rem !important; min-width: 2.4rem !important; width: 2.4rem !important; }
 [class*="st-key-g_foto_"] [data-testid="stFileUploaderDropzoneInstructions"],
 [class*="st-key-g_foto_"] [data-testid="stFileChip"], [class*="st-key-g_foto_"] [data-testid="stFileUploaderFile"] { display: none !important; }
@@ -512,11 +516,6 @@ def mandar(usuarios: dict | None = None) -> None:
             enviar()
     falta = que_falta()
     # Botón grande y lindo (pedido de Edu, 2/12/2026); al enviar sale el cartel animado con el nombre.
-    st.markdown("<style>.st-key-btn_pedido button { min-height: 3.6rem; border-radius: 1rem; border: none;"
-                " background: linear-gradient(135deg, #E0773C, #c85a24); box-shadow: 0 6px 16px rgba(200, 90, 36, .35); }"
-                ".st-key-btn_pedido button:hover { filter: brightness(1.05); }"
-                ".st-key-btn_pedido button p { font-size: 1.3rem !important; font-weight: 800; color: #fff; }</style>",
-                unsafe_allow_html=True)
     st.button("🚀 Enviar el reporte a Germán", type="primary", use_container_width=True, key="btn_pedido", on_click=intentar)
     if aviso := st.session_state.pop("aviso_falta", None):
         st.warning(f"Todavía no se mandó: {aviso}.")
@@ -823,14 +822,17 @@ def _estilo_pestanas() -> str:
 
     ruta = quien_sos.IMAGENES / "avatares" / "german_roc.svg"
     dibujo = base64.b64encode(ruta.read_bytes()).decode() if ruta.exists() else ""
-    t = ".st-key-cuerpo_german [data-baseweb='tab-list']"
+    # Streamlit nuevo arma las pestañas con [role=tablist] y [role=tab] (no son <button>).
+    t = ".st-key-cuerpo_german [role='tablist']"
+    tab = "[role='tab']"
     return ("<style>"
-            f"{t} {{ justify-content: space-between; gap: .5rem; }}"
-            f"{t} button[role='tab'] {{ flex: 1 1 0; justify-content: center; padding: .7rem .4rem; border-radius: .8rem .8rem 0 0; }}"
-            f"{t} button[role='tab'] p {{ font-size: 1.15rem !important; font-weight: 700; }}"
-            f"{t} button[role='tab']:last-of-type {{ background: #fdeee4; }}"
-            f"{t} button[role='tab']:first-of-type {{ background: #f3ecf6; }}"
-            + (f"{t} button[role='tab']:last-of-type p::before {{ content: ''; display: inline-block; width: 1.9rem;"
+            f"{t} {{ display: flex !important; justify-content: space-between; gap: .5rem; width: 100%; }}"
+            f"{t} {tab} {{ flex: 1 1 0; display: flex; justify-content: center; align-items: center;"
+            f" padding: .7rem .4rem; border-radius: .8rem .8rem 0 0; }}"
+            f"{t} {tab} p {{ font-size: 1.08rem !important; font-weight: 700; }}"
+            f"{t} {tab}:last-of-type {{ background: #fdeee4; }}"
+            f"{t} {tab}:first-of-type {{ background: #f3ecf6; }}"
+            + (f"{t} {tab}:last-of-type p::before {{ content: ''; display: inline-block; width: 1.9rem;"
                f" height: 1.9rem; margin-right: .35rem; vertical-align: middle;"
                f" background: url('data:image/svg+xml;base64,{dibujo}') center / contain no-repeat; }}" if dibujo else "")
             + "</style>")
