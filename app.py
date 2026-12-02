@@ -26,6 +26,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+import animacion
 import seccion_german
 import quien_sos
 import seccion_precios
@@ -34,7 +35,7 @@ import seccion_precios
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos):
+for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos, animacion):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
@@ -127,14 +128,16 @@ if (!doc.getElementById('script-cargando-v3')) {
       {tipo: 'clic', en: LUGAR('btn_ir_a_german'), textos: ['👋 Abriendo Pedidos para Germán…', '📥 Trayendo la bandeja…']},
       {tipo: 'foto', en: LUGAR('g_camara_, g_galeria_'), espera: 20000, textos: ['🖼️ Adjuntando la foto…', '🗜️ Achicando la imagen…']},
       {tipo: 'foto', en: LUGAR('g_escanear_'), espera: 20000, textos: ['📟 Leyendo el código del producto…', '🔖 Buscando el nombre…']},
-      {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📬 Enviando a Germán…', '🚀 Ya casi llega…']},
+      {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📢 Enviando el reporte…', '📬 Llegando al buzón de Germán…']},
       {tipo: 'clic', en: LUGAR('volver_app'), textos: ['🏠 Volviendo a la app…']},
       {tipo: 'clic', en: LUGAR('guardar_proceso_, archivar_, volver_'),
        textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
+      {tipo: 'clic', en: LUGAR('estado_, borrar_'), textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
       // 📷 Leer fotos
       {tipo: 'foto', en: LUGAR('camara, galeria, recamara_'), espera: 20000,
        textos: ['Cargando, espere unos segundos', '🧬 Leyendo el DataMatrix…', '📅 Anotando lote y vencimiento…']},
       {tipo: 'clic', en: LUGAR('guardar_todas'), textos: ['💾 Guardando las fotos…', '📤 Subiendo a la planilla…']},
+      {tipo: 'clic', en: LUGAR('guardar_, reemplazar_'), textos: ['💾 Guardando el registro…', '📤 Subiendo a la planilla…']},
       // 📄 Registros (farmacéuticas)
       {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
       {tipo: 'clic', en: LUGAR('pasar_revisados, btn_volver, btn_archivar'),
@@ -148,6 +151,9 @@ if (!doc.getElementById('script-cargando-v3')) {
       {tipo: 'clic', en: LUGAR('buscador') + ' [data-testid="stFormSubmitButton"]', caja: LUGAR('buscador') + ' input',
        textos: ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
       {tipo: 'clic', en: LUGAR('btn_nota'), textos: ['✍️ Enviando la nota…']},
+      {tipo: 'clic', en: LUGAR('borrar_nota_, resuelta_, enviar_nota_precios'), textos: ['✍️ Guardando la nota…']},
+      {tipo: 'clic', en: LUGAR('aprobar_, rechazar_, volver_borrador'), textos: ['✅ Guardando la decisión…', '🗂️ Actualizando la lista…']},
+      {tipo: 'clic', en: '[class*="_2_si"]', textos: ['🗑️ Eliminando…', '🧹 Limpiando la lista…']},
       // 🏷️ Gestión de Precios
       {tipo: 'clic', en: LUGAR('ir_a_precios'), textos: ['🏪 Abriendo Gestión de Precios…', '📃 Trayendo las listas…']},
       {tipo: 'enter', en: LUGAR('pistola_'), textos: ['🏷️ Buscando el precio…', '💲 Armando la tarjeta…']},
@@ -559,27 +565,38 @@ def mostrar_precios() -> None:
                                 clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
 
 
+# ------------------------------------------------------------ 📢📬 Reportes a Germán ROC
+# Pedido de Edu (30/11/2026): cualquiera le manda a Germán un faltante, reposición, sugerencia o incidencia;
+# Germán los lee, tilda, archiva y elimina con su contraseña (en Secrets:  clave_german = "la-clave").
+# 2/12/2026: el botón se llama "Reportes a Germán ROC" y también aparece al final de Gestión de Precios
+# (para quien entra solo a Precios; en la app completa ya está justo debajo).
+# Link directo a la bandeja para Germán: ?seccion=german
+if st.query_params.get("seccion") == "german":
+    st.session_state.update(modo_german=True, abrir_bandeja=True)
+    st.query_params.pop("seccion", None)
+
+
+def seccion_reportes() -> None:
+    # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
+    if desplegable("modo_german", "📢📬 Reportes a Germán ROC", "Faltantes, reposiciones, sugerencias, incidencias y reclamos",
+                   al_abrir=lambda: st.session_state.update(pedido_de_app=st.session_state.get("usuario")
+                                                             or st.session_state.get("quien_precios"))):
+        with st.container(key="cuerpo_german"):
+            seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
+                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
+
+
 if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo ve esa sección
     mostrar_precios()
+    seccion_reportes()  # al final de Precios, también los reportes a Germán (pedido de Edu, 2/12)
+    animacion.mostrar()
     st.stop()
 with zona_precios:
     if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios"):
         with st.container(key="cuerpo_precios"):
             mostrar_precios()
-# ------------------------------------------------------------ 📬 Pedidos y novedades para Germán
-# Pedido de Edu (30/11/2026): cualquiera le manda a Germán un faltante, reposición, sugerencia o incidencia;
-# Germán los lee, tilda, archiva y elimina con su contraseña (en Secrets:  clave_german = "la-clave").
-# Link directo a la bandeja para Germán: ?seccion=german
-if st.query_params.get("seccion") == "german":
-    st.session_state.update(modo_german=True, abrir_bandeja=True)
-    st.query_params.pop("seccion", None)
 with zona_german:
-    # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
-    if desplegable("modo_german", "📬 Pedidos y novedades para Germán ROC", "Faltantes, reposiciones, sugerencias e incidencias",
-                   al_abrir=lambda: st.session_state.update(pedido_de_app=st.session_state.get("usuario"))):
-        with st.container(key="cuerpo_german"):
-            seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
-                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
+    seccion_reportes()
 
 # ------------------------------------------------------------ 💊📝 Control de trazabilidad
 # Lo de adentro se arma siempre (así no se pierden las fotos cargadas al cerrarlo), pero solo se ve si está abierto.
@@ -703,6 +720,7 @@ def guardar_varios(lista: list[dict]) -> None:
         guardadas += 1
     if guardadas:
         st.session_state["avisos"].append(("success", f"✅ Se guardaron correctamente {guardadas} foto(s)."))
+        animacion.listo('Fotos guardadas')
     duplicadas = len(lista) - guardadas
     if duplicadas:
         st.session_state["avisos"].append(
@@ -755,6 +773,7 @@ def guardar_item(it: dict) -> None:
         it["duplicado"] = previo  # la tarjeta muestra el aviso con las opciones
         return
     registro.guardar([fila])
+    animacion.listo('Registro guardado')
     cerrar_tarjeta(it, ("success", f"✅ Guardado: GTIN {fila['gtin']} · serie {fila['serie']}. Ya podés cargar la próxima foto."))
 
 
@@ -892,6 +911,7 @@ def nota_u_observacion() -> None:
                 texto = st.session_state.get("texto_nota", "").strip()
                 if texto:
                     st.session_state["mis_notas"].append(registro.guardar_nota(usuario["nombre"], texto))
+                    animacion.listo('Nota enviada')
                     st.session_state["texto_nota"] = ""
                     st.session_state["nota_enviada"] = True
 
@@ -925,6 +945,7 @@ def nota_u_observacion() -> None:
                     c1.markdown(f"**{n.usuario}** · {n.fecha}  \n{n.nota}")
                     if c2.button("✅ Listo, borrar", key=f"borrar_nota_{n.id}", use_container_width=True):
                         registro.borrar_nota(n.id)
+                        animacion.listo('Nota borrada')
                         st.rerun()
 
 
@@ -1016,6 +1037,7 @@ with tab_leer:
                 b1, b2 = st.columns(2)
                 if b1.button("🔁 Reemplazar con estos datos", key=f"reemplazar_{it['id']}", use_container_width=True):
                     registro.reemplazar(fila_de(it))
+                    animacion.listo('Registro reemplazado')
                     cerrar_tarjeta(it, ("success", "🔁 Se reemplazó el registro anterior con los datos nuevos. Ya podés cargar la próxima foto."))
                     st.rerun()
                 if b2.button("🗑️ Descartar y dejar el anterior", key=f"descartar_{it['id']}", use_container_width=True):
@@ -1202,6 +1224,7 @@ if puede_ver_registros:
                 f"✅ Pasar {len(tildados)} a Revisados", type="primary", disabled=not tildados, key="pasar_revisados"
             ):
                 n = registro.marcar_revisados(tildados, usuario["nombre"])
+                animacion.listo('Pasaron a Revisados')
                 for clave in [k for k in st.session_state if str(k).startswith("tilde_")] + ["todos_pend"]:
                     st.session_state.pop(clave, None)
                 st.toast(f"{n} registro(s) pasaron a Revisados ✅")
@@ -1224,6 +1247,7 @@ if puede_ver_registros:
                 elegido = st.selectbox("Registro", list(opciones), key="volver_pend")
                 if st.button("↩️ Volver a pendientes", key="btn_volver"):
                     registro.desmarcar_revisado(*opciones[elegido])
+                    animacion.listo('Volvió a pendientes')
                     st.rerun()
 
             # Archivar por mes: Revisados queda limpio y cada mes se puede ver y bajar abajo.
@@ -1234,6 +1258,7 @@ if puede_ver_registros:
                 )
                 if st.button(f"📦 Archivar {len(revisados)} revisados", key="btn_archivar"):
                     cuantos = registro.archivar_revisados()
+                    animacion.listo('Revisados archivados')
                     detalle = ", ".join(f"{n} en {registro.nombre_del_mes(m)}" for m, n in cuantos.items())
                     st.session_state["aviso_rev"] = ("success", f"📦 Archivados: {detalle}.")
                     st.rerun()
@@ -1247,6 +1272,7 @@ if puede_ver_registros:
 
                 def eliminar_todos():
                     n = registro.eliminar_revisados()
+                    animacion.listo('Revisados eliminados')
                     st.session_state["aviso_rev"] = ("info", f"🗑️ Se eliminaron {n} revisados.")
 
                 borrar_con_doble_confirmacion("eliminar_rev", f"🗑️ Eliminar {len(revisados)} revisados", eliminar_todos)
@@ -1282,6 +1308,7 @@ if puede_ver_registros:
 
                     def eliminar_este_mes(mes=mes):
                         n = registro.eliminar_mes(mes)
+                        animacion.listo('Mes eliminado')
                         st.session_state.pop("mes_archivo", None)
                         st.session_state["aviso_rev"] = ("info", f"🗑️ Se eliminó {registro.nombre_del_mes(mes)} ({n} registros).")
 
@@ -2495,3 +2522,6 @@ st.markdown(
     </div>""",
     unsafe_allow_html=True,
 )
+
+# ✅ Cartel de "listo" de la última operación (si hubo una): ver animacion.py.
+animacion.mostrar()

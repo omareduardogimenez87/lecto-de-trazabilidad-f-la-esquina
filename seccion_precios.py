@@ -19,6 +19,8 @@ from datetime import date, datetime
 import streamlit as st
 import streamlit.components.v1 as components
 
+import animacion
+
 from lector import carteles, miniaturas, ofertas, personal, precios, referencias, registro
 from lector.ofertas import Oferta
 
@@ -622,6 +624,7 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                 elif hasta < desde:
                     st.error("La fecha «Hasta» es anterior a «Desde».")
                 else:
+                    animacion.listo('Enviado para validar')
                     registro.guardar_borrador({
                         "propuso": nombre, "codigo": codigo, "producto": producto.strip().upper(),
                         "presentacion": presentacion.strip(), "laboratorio": laboratorio.strip(), "oferta": tipo,
@@ -647,6 +650,7 @@ def _notas() -> None:
                              placeholder="Ej. que el cartel muestre también el precio por unidad")
         if st.button("📨 Enviar nota", key="enviar_nota_precios", disabled=not (texto.strip() and nombre)):
             registro.guardar_nota(f"{nombre} (Precios)", texto)
+            animacion.listo('Nota enviada')
             st.session_state["nota_precios_enviada"] = True
             st.session_state["ronda_nota_precios"] = ronda + 1
             st.rerun()
@@ -664,6 +668,7 @@ def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> Non
     if pct is not None and b.get("oferta") != "2x1":
         cambios["descuento"] = f"{pct / 100:.2f}"
     registro.cambiar_borrador(b["id"], estado, cambios)
+    animacion.listo('Aprobado' if estado == registro.APROBADO else 'Guardado')
     _olvidar_borradores()
 
 
@@ -741,6 +746,7 @@ def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> Non
             c1.markdown(f"**{n.usuario}** · {n.fecha}  \n{n.nota}")
             if c2.button("✅ Resuelta (se borra)", key=f"resuelta_{n.id}", use_container_width=True):
                 registro.borrar_nota(n.id)
+                animacion.listo('Nota resuelta')
                 st.rerun()
 
 

@@ -529,14 +529,14 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.secrets["clave_german"] = "clave-de-prueba"
     at.run()
     elegir(at, "Yessi").run()
-    _boton(at, "Pedidos y novedades para Germán").click().run()
+    _boton(at, "Reportes a Germán ROC").click().run()
     assert not at.exception
     # "Yessi" de la app ya deja elegida a Yesica Guzmán, con su puesto
     assert at.session_state["pedido_de"] == "Yessi"  # botones con todo el personal
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
     _boton(at, "Mandar a Germán").click().run()
-    assert not at.exception and any("Germán ya lo tiene" in s.value for s in at.success)
+    assert not at.exception and any("Reporte enviado" in s.value for s in at.success)
     pedido = registro.leer_pedidos().iloc[0]
     assert (pedido["mensaje"], pedido["usuario"], pedido["puesto"]) == ("No hay Ibupirac 600", "Yesica Guzmán", "Ventas")
 
@@ -600,7 +600,7 @@ def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
     at.session_state["pedido_producto"] = "IBUPIRAC 600 x 10 (código 7790000000003)"  # como si se hubiera escaneado
     at.session_state["pedido_foto"] = registro.foto_chica(_png())
     at.run()
-    tocar(at, "pedido_de", "Gastón")
+    tocar(at, "pedido_de", "Gastón").run()
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     assert any("IBUPIRAC" in i.value for i in at.info)
     _boton(at, "Mandar a Germán").click().run()  # sin mensaje: alcanza con el producto
@@ -657,7 +657,7 @@ def test_pedido_de_reposicion_con_productos():
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["modo_german"] = True
     at.run()
-    tocar(at, "pedido_de", "Omar")
+    tocar(at, "pedido_de", "Omar").run()
     at.pills(key="pedido_tipo").set_value("📦 Pedido de reposición").run()
     at.text_input(key="repo_nombre_0").input("Ácido bórico")
     at.text_input(key="repo_id_0").input("152691")
@@ -677,6 +677,7 @@ def test_codigo_escaneado_llena_los_campos_de_reposicion():
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["modo_german"] = True
     at.run()
+    tocar(at, "pedido_de", "Omar").run()
     at.pills(key="pedido_tipo").set_value("📦 Pedido de reposición").run()
     at.session_state["escaneado"] = {"codigo": "4008976681861", "nombre": "FORTISIP MAX 350G", "id": "123"}
     at.run()
@@ -691,9 +692,12 @@ def test_mandar_a_german_reclamo_de_haberes_y_menu_como_el_asistente():
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["modo_german"] = True
     at.run()
+    # Primero se elige quién hace el reporte; recién ahí aparecen las opciones (pedido de Edu, 2/12).
+    assert not [p for p in at.pills if p.key == "pedido_tipo"]
+    tocar(at, "pedido_de", "Omar").run()
     claves = [u.key for u in at.get("file_uploader") if "german" in u.key]
     assert claves == ["foto_german_0"]  # una sola 📷 al lado del mensaje, como en el Asistente
-    tocar(at, "pedido_de", "Omar")
+    assert any(e.label == "👤 Reporta: Omar G. · tocá para cambiar" for e in at.expander)
     at.pills(key="pedido_tipo").set_value("💰 Reclamo diferencias en haberes/hs extras").run()
     at.text_area(key="pedido_texto").input("Faltan 4 hs extras de noviembre").run()
     _boton(at, "Mandar a Germán").click().run()
@@ -709,9 +713,9 @@ def test_mandar_a_german_con_la_flecha_al_lado_del_mensaje():
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["modo_german"] = True
     at.run()
+    tocar(at, "pedido_de", "Omar").run()
     at.button(key="btn_pedido").click().run()  # nunca está apagado: si falta algo, avisa qué
     assert any("Todavía no se mandó" in w.value for w in at.warning)
-    tocar(at, "pedido_de", "Omar")
     at.pills(key="pedido_tipo").set_value("💡 Sugerencia").run()
     at.text_area(key="pedido_texto").input("Poner otro cesto en la vereda").run()
     at.button(key="btn_enviar_fila").click().run()
@@ -732,7 +736,8 @@ def test_asistente_arriba_y_secciones_desplegables():
     at.button(key="btn_modo_precios").click().run()
     assert [t for t in at.text_input if (t.key or "").startswith("pistola")]
     at.button(key="btn_modo_german").click().run()
-    assert [u for u in at.get("file_uploader") if u.key == "foto_german_0"]
+    assert at.button(key="btn_modo_german").label == "📢📬 Reportes a Germán ROC"
+    assert [p for p in at.pills if (p.key or "").startswith("pedido_de_")]  # primero, quién hace el reporte
     at.button(key="btn_modo_precios").click().run()
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.text_input(key="consulta_txt")  # el buscador del Asistente sigue arriba
@@ -753,3 +758,30 @@ def test_bandeja_de_german_separa_cada_dato_para_copiar():
     assert productos == [dict(nombre="IBUPIRAC 600 x 10", id="", codigo="7790000000003", otros="")]
     assert resto == "Falta en góndola"
     assert seccion_german.partir_mensaje("Faltan 4 hs extras") == ([], "Faltan 4 hs extras")
+
+
+def test_reporte_enviado_con_cartel_animado():
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    tocar(at, "pedido_de", "Omar").run()
+    at.pills(key="pedido_tipo").set_value("💡 Sugerencia").run()
+    at.text_area(key="pedido_texto").input("Otro cesto").run()
+    _boton(at, "Mandar a Germán").click().run()
+    assert not at.exception and len(registro.leer_pedidos()) == 1
+    # El cartel se dibuja una sola vez, con la frase, y dura menos de 3 segundos.
+    cartel = [h for h in at.get("iframe") if "aviso-listo" in str(h.proto)]
+    assert len(cartel) == 1 and "Reporte enviado" in str(cartel[0].proto) and "2600" in str(cartel[0].proto)
+    at.run()
+    assert not [h for h in at.get("iframe") if "aviso-listo" in str(h.proto)]
+
+
+def test_reportes_a_german_al_final_de_precios_para_quien_entra_solo_a_precios():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["solo_precios"] = True
+    at.run()
+    assert not at.exception
+    assert at.button(key="btn_modo_german").label == "📢📬 Reportes a Germán ROC"

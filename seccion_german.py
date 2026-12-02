@@ -17,6 +17,8 @@ import hmac
 import streamlit as st
 import streamlit.components.v1 as components
 
+import animacion
+
 from lector import personal, registro
 
 TIPOS_FOTO = ["jpg", "jpeg", "png", "webp"]
@@ -305,7 +307,14 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
         n = quien_sos.usuario_de(desde_app, usuarios)
         if n:
             st.session_state[key] = n
-    nombre = quien_sos.botones(usuarios, key, titulo=titulo)
+    elegido = st.session_state.get(key)
+    if elegido in usuarios:
+        # Ya eligió: la lista se achica a una línea, y se abre para cambiar de persona (pedido de Edu, 2/12).
+        texto = usuarios[elegido].get("boton", elegido)
+        with st.expander(f"👤 Reporta: {texto} · tocá para cambiar"):
+            nombre = quien_sos.botones(usuarios, key, titulo="")
+    else:
+        nombre = quien_sos.botones(usuarios, key, titulo=titulo)
     return personal.buscar(nombre, personal.cargar()) if nombre else None
 
 
@@ -432,10 +441,13 @@ def _productos_reposicion(tipo: str) -> None:
 
 
 def mandar(usuarios: dict | None = None) -> None:
-    st.caption("Un faltante, un pedido de reposición, una sugerencia o una incidencia: le llega a Germán "
-               "con tu nombre, tu puesto y la fecha.")
-    persona = elegir_persona("pedido_de", desde_app=st.session_state.pop("pedido_de_app", "") or "")
+    st.caption("Un faltante, un pedido de reposición, una sugerencia, una incidencia o un reclamo: le llega a "
+               "Germán con tu nombre, tu puesto y la fecha.")
+    persona = elegir_persona("pedido_de", titulo="¿Quién hace el reporte? Tocá tu nombre",
+                             desde_app=st.session_state.pop("pedido_de_app", "") or "")
     quien = persona["nombre"] if persona else None
+    if not persona:  # primero la persona; recién después las opciones de reporte (pedido de Edu, 2/12)
+        return
     tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo")
     es_repo = tipo in TIPOS_CON_PRODUCTOS
     if esc := st.session_state.pop("escaneado", None):
@@ -475,6 +487,7 @@ def mandar(usuarios: dict | None = None) -> None:
                 texto = "\n".join(f"📦 {linea_de_producto(i)}" for i in productos) + (f"\n{texto}" if texto else "")
             st.session_state["repo_lista"] = []
             st.session_state["ronda_repo"] = st.session_state.get("ronda_repo", 0) + 1
+        animacion.listo('Reporte enviado')
         registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
                                 st.session_state.pop("pedido_foto", ""))
         st.session_state["pedido_texto"] = ""
@@ -504,7 +517,7 @@ def mandar(usuarios: dict | None = None) -> None:
     elif falta:
         st.caption(f"Para mandarlo: {falta}.")
     if st.session_state.pop("pedido_enviado", False):
-        st.success("¡Listo! Germán ya lo tiene en su bandeja.")
+        st.success("✅ Reporte enviado. Germán ya lo tiene en su bandeja.")
 
     if quien:
         mios = registro.leer_pedidos()
@@ -552,6 +565,7 @@ def _confirmar_y_borrar(clave: str, etiqueta: str, ids: list[str], aviso: str) -
     c1, c2 = st.columns(2)
     if c1.button("🗑️ Sí, eliminar", key=f"{clave}_si", type="primary", use_container_width=True):
         n = registro.eliminar_pedidos(ids)
+        animacion.listo('Eliminado')
         st.session_state.pop(f"seguro_{clave}", None)
         st.session_state["aviso_german"] = aviso.format(n=n)
         st.rerun()
@@ -598,6 +612,7 @@ def _editar_proceso(p, abierto: bool) -> None:
         if st.button("💾 Guardar", key=f"guardar_proceso_{p.id}", use_container_width=True):
             guardar = f"Otra: {cual.strip()}" if area == "Otra" and cual.strip() else (area or "")
             registro.anotar_proceso(p.id, guardar, procesa)
+            animacion.listo('Guardado')
             st.session_state["aviso_german"] = "💾 Quedó anotado el área y quién lo procesa."
             st.rerun()
 
@@ -615,6 +630,7 @@ def _al_cambiar_estado(id_pedido: str) -> None:
     elegido = st.session_state.get(f"estado_{id_pedido}")
     # Tocar otra vez el estado marcado lo destilda: vuelve a "sin ver".
     registro.cambiar_estado_pedidos([id_pedido], elegido or registro.NUEVO)
+    animacion.listo('Estado guardado')
 
 
 def _tarjeta(p, archivado: bool) -> None:
@@ -643,6 +659,7 @@ def _tarjeta(p, archivado: bool) -> None:
             c1, c2 = st.columns(2)
             if c1.button("↩️ A la bandeja", key=f"volver_{p.id}", use_container_width=True):
                 registro.archivar_pedidos([p.id], archivar=False)
+                animacion.listo('Volvió a la bandeja')
                 st.rerun()
             with c2:
                 _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
@@ -659,6 +676,7 @@ def _tarjeta(p, archivado: bool) -> None:
         c1, c2 = st.columns(2)
         if c1.button("📦 Archivar", key=f"archivar_{p.id}", use_container_width=True):
             registro.archivar_pedidos([p.id])
+            animacion.listo('Archivado')
             st.rerun()
         with c2:
             _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
@@ -761,6 +779,7 @@ def bandeja(clave: str) -> None:
             if not finalizados.empty and st.button(f"📦 Archivar los {len(finalizados)} finalizados", key="archivar_hechos",
                                                    use_container_width=True):
                 n = registro.archivar_pedidos(list(finalizados["id"]))
+                animacion.listo('Archivados')
                 st.session_state["aviso_german"] = f"📦 Se archivaron {n} pedido(s)."
                 st.rerun()
             _excel(vista, "Pedidos y novedades para Germán", "bandeja")
@@ -779,8 +798,8 @@ def bandeja(clave: str) -> None:
 
 
 def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
-    st.subheader("📬 Pedidos y novedades para Germán ROC")
-    nombres = ["✉️ Mandar a Germán", "🔒 Bandeja de Germán"]
+    st.subheader("📢📬 Reportes a Germán ROC")
+    nombres = ["📢 Hacer un reporte", "🔒 Bandeja de Germán"]
     try:
         tab_mandar, tab_bandeja = st.tabs(nombres, default=nombres[1] if abrir_bandeja else nombres[0])
     except TypeError:  # Streamlit viejo, sin "default"
