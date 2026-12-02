@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, alfabeta, barra, ayuda, bonos, ia, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
 import animacion
 import seccion_german
 import quien_sos
@@ -1855,9 +1855,36 @@ poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 </script>
 """
-TITULO_AYUDANTE = "Asistente La Esquina"  # no usa IA: busca en los archivos de la carpeta consultas
+TITULO_AYUDANTE = "Asistente La Esquina"  # busca en los archivos de la carpeta consultas (la IA es opcional, abajo)
 CATALOGO_ETIQUETA = "🛍️ Catálogo"
 CAJONES_ETIQUETA = "🗄️ Cajones"
+
+
+def mostrar_ia(pregunta: str, hoy) -> None:
+    """Botón "🤖 Preguntarle a la IA" debajo de los resultados. La respuesta queda guardada para esa pregunta,
+    así no se vuelve a pagar si la pantalla se recarga."""
+    cfg = secretos()
+    if not ia.disponible(cfg) or not pregunta.strip():
+        return
+    st.markdown("<small>Ayuda de IA</small>", unsafe_allow_html=True)
+    guardada = st.session_state.get("ia_respuesta")
+    if guardada and guardada[0] == pregunta:
+        with st.container(border=True, key="respuesta_ia"):
+            st.markdown("**🤖 Respuesta de la IA**")
+            st.markdown(guardada[1])
+            st.caption("La IA responde con lo cargado en la app. Ante la duda, confirmalo con Germán o la farmacéutica.")
+        return
+    if ia.tiene_datos_sensibles(pregunta):
+        st.caption(ia.CON_DATOS)
+        return
+    if st.button("🤖 Preguntarle a la IA", key="btn_ia", use_container_width=True):
+        with st.spinner("La IA está leyendo los instructivos..."):
+            r = ia.preguntar(pregunta, cfg, hoy)
+        if r.ok:
+            st.session_state["ia_respuesta"] = (pregunta, r.texto)
+            st.rerun()
+        st.warning(r.texto)
+    st.caption(ia.AVISO_PRIVACIDAD)
 
 
 def mostrar_cajones(encontrados) -> None:
@@ -2580,6 +2607,9 @@ if consultas.ARCHIVO.exists():
                         if not cobertura:  # en cobertura ya se sugirió arriba
                             sugerir(pregunta)
                         st.markdown(f"🌐 [Buscarlo en la página web de La Esquina]({miniaturas.link_de_busqueda(pregunta)})")
+                # 🤖 Preguntarle a la IA (pedido de Edu, 2/12/2026): responde solo con la Base de consultas y los
+                # instructivos. Aparece solo si en Secrets está anthropic_clave. Nunca se le mandan DNI ni matrículas.
+                mostrar_ia(pregunta, hoy)
         elif categoria == AYUDA_ETIQUETA:
             st.markdown(ayuda.AYUDA)
         elif categoria == CONTROLADOS_ETIQUETA:
