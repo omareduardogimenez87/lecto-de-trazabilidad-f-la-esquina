@@ -2207,9 +2207,13 @@ if consultas.ARCHIVO.exists():
         if items_cajones:
             etiquetas.append(CAJONES_ETIQUETA)
         etiquetas.append(CONTROLADOS_ETIQUETA)
-        with st.container(key="categorias"):
-            categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
-                                 on_change=olvidar_busqueda)
+        # Pedido de Edu (2/12/2026): Ofertas, Cajones y Psicotrópicos van juntos en el desplegable "📌 Accesos rápidos".
+        # Al elegir uno, el título muestra cuál está abierto (y el desplegable se cierra para dejar ver la respuesta).
+        elegida = st.session_state.get("consulta_cat")
+        with st.expander("📌 Accesos rápidos" + (f" · {elegida}" if elegida in etiquetas else "")):
+            with st.container(key="categorias"):
+                categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
+                                     on_change=olvidar_busqueda)
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
