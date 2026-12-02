@@ -900,3 +900,20 @@ def test_volver_a_registrar_desde_archivados(tmp_path, monkeypatch):
     assert not at.exception
     assert list(registro.leer()["serie"]) == ["A2"] and (registro.leer()["revisado_por"] == "").all()
     assert list(registro.leer_mes(registro.meses_archivados()[0])["serie"]) == ["A1"]
+
+
+def test_fotos_de_iphone_heic_se_pueden_leer():
+    """Las fotos HEIC del iPhone se abren como cualquier JPG (pedido de Edu, 2/12/2026)."""
+    import io
+
+    import pytest
+    from PIL import Image
+
+    pillow_heif = pytest.importorskip("pillow_heif")
+    import lector  # noqa: F401  (registra el lector de HEIC)
+    from lector.imagen import abrir
+
+    buf = io.BytesIO()
+    pillow_heif.from_pillow(Image.new("RGB", (40, 30), "white")).save(buf, format="HEIF")
+    img = abrir(io.BytesIO(buf.getvalue()))
+    assert img.size == (40, 30)

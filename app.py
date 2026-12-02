@@ -906,7 +906,7 @@ def guardar_item(it: dict) -> None:
     cerrar_tarjeta(it, ("success", f"✅ Guardado: GTIN {fila['gtin']} · serie {fila['serie']}. Ya podés cargar la próxima foto."))
 
 
-TIPOS_FOTO = ["jpg", "jpeg", "png", "webp"]
+TIPOS_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif"]  # heic/heif: fotos de iPhone
 
 # Estilo de los dos botones grandes (📷 cámara y 🖼️ galería), en lugar del "Subir" de Streamlit.
 ESTILO_BOTONES = """
@@ -978,9 +978,12 @@ function ajustar() {
     if (i.getAttribute('capture') !== 'environment') i.setAttribute('capture', 'environment');
     if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
   });
+  // Galería: con estos tipos (y no "image/*") el iPhone pasa sus fotos HEIC a JPG al elegirlas y deja elegir
+  // varias a la vez (pedido de Edu, 2/12/2026). Y siempre "multiple", por si el navegador lo perdió.
   doc.querySelectorAll('.st-key-galeria input[type=file], .st-key-foto_consulta input[type=file]').forEach(i => {
-    if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
+    if (i.getAttribute('accept') !== 'image/jpeg,image/png,image/webp') i.setAttribute('accept', 'image/jpeg,image/png,image/webp');
   });
+  doc.querySelectorAll('.st-key-galeria input[type=file]').forEach(i => { if (!i.multiple) i.multiple = true; });
 }
 ajustar();
 new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true});

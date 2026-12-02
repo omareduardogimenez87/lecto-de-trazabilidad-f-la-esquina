@@ -21,7 +21,7 @@ import animacion
 
 from lector import personal, registro
 
-TIPOS_FOTO = ["jpg", "jpeg", "png", "webp"]
+TIPOS_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif"]  # heic/heif: fotos de iPhone
 
 # Mensaje con el mismo menú del Asistente (pedido de Edu, 30/11/2026): la caja y al lado 🎤 y 📷, en ese orden.
 # 🎤 dicta (mismo estilo que el Asistente: se pone rojo y late, abajo "Escuchando… hablá ahora" y ✅ Listo;
