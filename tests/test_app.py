@@ -220,7 +220,7 @@ def test_mostrador_ve_lo_que_grabo(tmp_path, monkeypatch):
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Omar").run()
     assert not at.exception
-    assert [t.label for t in at.tabs] == ["📷 Leer fotos", "📄 Lo grabado"]
+    assert [t.label for t in at.tabs] == ["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"]  # Omar además valida
     assert [c.value for c in at.tabs[1].code] == ["MIO1", "07795312020770"]  # de entrada, lo suyo
     assert not at.tabs[1].checkbox  # solo para mirar
     at.segmented_control(key="ver_grabado").set_value("👥 Todo el equipo").run()
@@ -596,11 +596,16 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
     at.text_input(key=f"otra_{id_}").input("Droguería")
     at.button(key=f"finalizar_{id_}").click().run()  # 🏁 Finalizar / Resuelto (también guarda lo escrito)
+    # En la bandeja el cartel es con Germán, no con quien mandó el reporte antes (pedido de Edu, 2/12/2026).
+    cartel = [str(h.proto) for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
+    assert cartel and ("Germ\\u00e1n!" in cartel[-1] or "Germán!" in cartel[-1]) and "Yessi!" not in cartel[-1]
     fila = registro.leer_pedidos().loc[0]
     assert (fila["area"], fila["estado"]) == ("Otra: Droguería", registro.FINALIZADO)
-    assert not any("🟢" in m.value for m in at.markdown)  # finalizado: sin alerta
-    _boton(at, "Archivar los 1 finalizados").click().run()
-    assert registro.leer_pedidos().loc[0, "archivado_el"]
+    assert not any("🟢 **" in m.value for m in at.markdown)  # finalizado: sin alerta
+    # Sin pestaña Archivados (pedido de Edu, 2/12/2026): arriba cuántos hay de cada uno y para bajarlos en Excel.
+    assert not any("Archivados" in t.label for t in at.tabs)
+    assert any("Finalizados: **1**" in m.value for m in at.markdown)
+    assert [b.label for b in at.get("download_button") if "Todos" in str(b.proto)]
     _boton(at, "🗑️ Eliminar").click().run()
     _boton(at, "Sí, eliminar").click().run()
     assert len(registro.leer_pedidos()) == 1  # primero pregunta dos veces
@@ -675,6 +680,7 @@ def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
     next(p for p in grupos if "Johana G." in p.options).set_value("Johana").run()
     assert not at.exception
     assert at.session_state["quien_precios"] == "Johana"
+    at.button(key="herr_notas").click().run()  # 📝 Notas para mejorar la app
     assert any("Lo manda **Johana Gallo · Perfumería**" in c.value for c in at.caption)
 
 
@@ -900,3 +906,31 @@ def test_volver_a_registrar_desde_archivados(tmp_path, monkeypatch):
     assert not at.exception
     assert list(registro.leer()["serie"]) == ["A2"] and (registro.leer()["revisado_por"] == "").all()
     assert list(registro.leer_mes(registro.meses_archivados()[0])["serie"]) == ["A1"]
+
+
+def test_fotos_de_iphone_heic_se_pueden_leer():
+    """Las fotos HEIC del iPhone se abren como cualquier JPG (pedido de Edu, 2/12/2026)."""
+    import io
+
+    import pytest
+    from PIL import Image
+
+    pillow_heif = pytest.importorskip("pillow_heif")
+    import lector  # noqa: F401  (registra el lector de HEIC)
+    from lector.imagen import abrir
+
+    buf = io.BytesIO()
+    pillow_heif.from_pillow(Image.new("RGB", (40, 30), "white")).save(buf, format="HEIF")
+    img = abrir(io.BytesIO(buf.getvalue()))
+    assert img.size == (40, 30)
+
+
+def test_contrasena_entra_sola_sin_apretar_entrar():
+    """Apenas la contraseña está bien, entra sola; si está mal y no tocó Entrar, no muestra error (Edu, 2/12/2026)."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_app"] = "mitre123"
+    at.run()
+    at.text_input(key="clave_ingresada").input("mitre").run()  # todavía escribiendo
+    assert not at.error and not [t for t in at.text_input if t.key == "consulta_txt"]
+    at.text_input(key="clave_ingresada").input("mitre123").run()  # sin tocar Entrar
+    assert not at.exception and [t for t in at.text_input if t.key == "consulta_txt"]

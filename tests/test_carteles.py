@@ -134,6 +134,11 @@ def elegir_quien(at, nombre="Johana"):
     next(p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))).set_value(nombre).run()
 
 
+def herramienta(at, clave):
+    """Gestión de Precios: los desplegables pasaron a botones con ícono (pedido de Edu, 2/12/2026)."""
+    at.button(key=f"herr_{clave}").click().run()
+
+
 def test_seccion_precios_con_la_pistola():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
@@ -149,8 +154,12 @@ def test_seccion_precios_con_la_pistola():
     escanear(at, "7798140257998")  # repetido: se suma en la misma tarjeta, sin preguntar
     assert not any("ya está en la tanda" in w.value for w in at.warning)
     assert any("2 cartel(es) listo(s)" in m.value for m in at.markdown)
-    escanear(at, "1234567890123")  # no está: formulario
+    escanear(at, "1234567890123")  # no está: solo el aviso y el botón para crearlo
     assert any("no está en las listas" in m.value for m in at.markdown)
+    nuevo = at.session_state["tanda"][-1]["id"]
+    assert not any(t.key == f"n_{nuevo}" for t in at.text_input)
+    at.button(key=f"btn_crear_{nuevo}").click().run()
+    assert any(t.key == f"n_{nuevo}" for t in at.text_input)
     escanear(at, "7798032935096")  # varios seguidos: se van sumando
     escanear(at, "7798140257998")  # otra vez el primero (con otros en el medio): se junta con los suyos
     tanda = at.session_state["tanda"]
@@ -235,6 +244,7 @@ def test_ver_ofertas_agrupadas_en_la_app():
     at.session_state["modo_precios"] = True
     at.session_state["quien_precios"] = "Johana"
     at.run()
+    herramienta(at, "agrupadas")
     for criterio in carteles.AGRUPAR:
         at.selectbox(key="agrupar_por").set_value(criterio).run()
         assert not at.exception, criterio
@@ -292,7 +302,10 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.run()
     # Una perfumera propone un artículo nuevo
     next(p for p in at.pills if p.key.startswith("quien_precios_") and "Johana G." in p.options).set_value("Johana").run()
+    herramienta(at, "proponer")
     at.text_input(key="borr_codigo_0").input("7790000000003").run()
+    assert not any(t.key == "b_prod_7790000000003_0" for t in at.text_input)  # no abre el formulario solo
+    at.button(key="btn_crear_borr_7790000000003_0").click().run()
     assert any("Artículo nuevo" in m.value for m in at.markdown)
     at.text_input(key="b_prod_7790000000003_0").input("Crema prueba")
     at.number_input(key="b_pct_7790000000003_0").set_value(20)
@@ -305,11 +318,14 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     escanear(at, "7790000000003")
     assert at.session_state["tanda"][-1]["oferta"] is None
     # Deja una nota
+    herramienta(at, "notas")
     assert any("Lo manda **Johana Gallo · Perfumería**" in c.value for c in at.caption)  # ya queda elegida
     at.text_area(key="nota_precios_0").input("Agregar precio por unidad").run()
     at.button(key="enviar_nota_precios").click().run()
     assert registro.leer_notas()["usuario"].tolist() == ["Johana Gallo (Perfumería) (Precios)"]
-    # Edu entra con su clave y aprueba
+    # Omar entra con su clave y aprueba, ahora desde su pestaña ✅ Validar de Trazabilidad (pedido de Edu, 2/12/2026)
+    at.button(key="btn_modo_trazabilidad").click().run()
+    next(p for p in at.pills if (p.key or "").startswith("usuario_") and any(o.endswith("Omar G.") for o in p.options)).set_value("Omar").run()
     at.text_input(key="clave_validar_txt").input("clave-de-prueba")
     at.button[[b.label for b in at.button].index("Entrar")].click().run()
     assert at.session_state["validar_ok"]
@@ -317,6 +333,8 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.button(key=f"aprobar_{id_}").click().run()
     assert not at.exception and registro.leer_borradores()["estado"].tolist() == ["aprobado"]
     # Ahora el código sale con el precio validado
+    at.button(key="btn_modo_precios").click().run()
+    elegir_quien(at)
     at.button(key="vaciar_tanda").click().run()
     escanear(at, "7790000000003")
     o = at.session_state["tanda"][-1]["oferta"]
@@ -330,8 +348,8 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
 def test_validar_sin_clave_configurada():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
-    at.session_state["modo_precios"] = True
-    at.session_state["quien_precios"] = "Johana"
+    at.session_state["modo_trazabilidad"] = True
+    at.session_state["usuario"] = "Omar"
     at.run()
     assert not at.exception and any("clave_app" in i.value for i in at.info)
 
@@ -341,9 +359,10 @@ def test_validar_con_la_clave_de_la_app():
     at.secrets["fotos_tienda"] = False
     at.secrets["clave_app"] = "clave-general"
     at.session_state["entro"] = True
-    at.session_state["modo_precios"] = True
-    at.session_state["quien_precios"] = "Johana"
+    at.session_state["modo_trazabilidad"] = True
+    at.session_state["usuario"] = "Omar"
     at.run()
+    assert not any(b.key == "herr_validar" for b in at.button)  # ya no está en Gestión de Precios
     at.text_input(key="clave_validar_txt").input("clave-general")
     at.button[[b.label for b in at.button].index("Entrar")].click().run()
     assert not at.exception and at.session_state["validar_ok"]
@@ -423,7 +442,9 @@ def test_descuentos_comerciales_otc_en_gestion_de_precios(monkeypatch):
     at.session_state["quien_precios"] = "Johana"
     at.run()
     assert not at.exception
-    assert any("Descuentos comerciales OTC" in e.label for e in at.expander)
+    assert any("Descuentos OTC" in b.label for b in at.button)
+    herramienta(at, "mes")
+    assert any("Descuentos comerciales OTC" in m.value for m in at.markdown)
 
 
 def test_imprimir_por_marca_desde_gestion_de_precios():
@@ -432,6 +453,7 @@ def test_imprimir_por_marca_desde_gestion_de_precios():
     at.session_state["modo_precios"] = True
     at.session_state["quien_precios"] = "Johana"
     at.run()
+    herramienta(at, "mes")
     at.selectbox(key="mes_criterio").set_value("Marca").run()
     at.multiselect(key="mes_grupos_Marca").set_value(["NUTRILON"]).run()
     assert not at.exception

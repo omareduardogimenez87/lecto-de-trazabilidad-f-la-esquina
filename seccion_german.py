@@ -21,7 +21,7 @@ import animacion
 
 from lector import personal, registro
 
-TIPOS_FOTO = ["jpg", "jpeg", "png", "webp"]
+TIPOS_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif"]  # heic/heif: fotos de iPhone
 
 # Mensaje con el mismo menú del Asistente (pedido de Edu, 30/11/2026): la caja y al lado 🎤 y 📷, en ese orden.
 # 🎤 dicta (mismo estilo que el Asistente: se pone rojo y late, abajo "Escuchando… hablá ahora" y ✅ Listo;
@@ -580,7 +580,7 @@ def _confirmar_y_borrar(clave: str, etiqueta: str, ids: list[str], aviso: str) -
             st.session_state[f"seguro_{clave}"] = 2
             st.rerun()
         n = registro.eliminar_pedidos(ids)
-        animacion.listo('Eliminado')
+        animacion.listo(persona="Germán", texto='Eliminado')
         st.session_state.pop(f"seguro_{clave}", None)
         st.session_state["aviso_german"] = aviso.format(n=n)
         st.rerun()
@@ -652,7 +652,7 @@ def _al_cambiar_estado(id_pedido: str) -> None:
     # 🔧 En proceso es la única opción (pedido de Edu, 2/12/2026); tocarla otra vez la destilda: queda 👀 Visto.
     registro.cambiar_estado_pedidos([id_pedido], elegido or registro.VISTO)
     if elegido:
-        animacion.listo('En proceso: elegí el área y quién lo procesa')
+        animacion.listo(persona="Germán", texto='En proceso: elegí el área y quién lo procesa')
 
 
 def _tarjeta(p, archivado: bool) -> None:
@@ -681,7 +681,7 @@ def _tarjeta(p, archivado: bool) -> None:
             c1, c2 = st.columns(2)
             if c1.button("↩️ A la bandeja", key=f"volver_{p.id}", use_container_width=True):
                 registro.archivar_pedidos([p.id], archivar=False)
-                animacion.listo('Volvió a la bandeja')
+                animacion.listo(persona="Germán", texto='Volvió a la bandeja')
                 st.rerun()
             with c2:
                 _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
@@ -692,7 +692,7 @@ def _tarjeta(p, archivado: bool) -> None:
             c1, c2 = st.columns(2)
             if c1.button("↩️ Reabrir", key=f"reabrir_{p.id}", use_container_width=True):
                 registro.cambiar_estado_pedidos([p.id], registro.EN_PROCESO)
-                animacion.listo('Volvió a En proceso')
+                animacion.listo(persona="Germán", texto='Volvió a En proceso')
                 st.rerun()
             with c2:
                 _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
@@ -711,13 +711,13 @@ def _tarjeta(p, archivado: bool) -> None:
             _guardar_proceso(p)
             if p.estado == registro.NUEVO:
                 registro.cambiar_estado_pedidos([p.id], registro.VISTO)
-            animacion.listo('Guardado sin finalizar')
+            animacion.listo(persona="Germán", texto='Guardado sin finalizar')
             st.session_state["aviso_german"] = "💾 Guardado. El pedido sigue sin finalizar."
             st.rerun()
         if st.button("🏁 Finalizar / Resuelto", key=f"finalizar_{p.id}", type="primary", use_container_width=True):
             _guardar_proceso(p)
             registro.cambiar_estado_pedidos([p.id], registro.FINALIZADO)
-            animacion.listo('Pedido finalizado y resuelto')
+            animacion.listo(persona="Germán", texto='Pedido finalizado y resuelto')
             st.rerun()
         _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
 
@@ -760,7 +760,7 @@ def _filtrar(df, clave: str):
     return df
 
 
-def _excel(df, nombre: str, clave: str) -> None:
+def _excel(df, nombre: str, clave: str, etiqueta: str = "⬇️ Descargar Excel") -> None:
     tabla = df[["fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "area", "procesa", "cambio_el", "finalizado_el",
                 "archivado_el"]].copy()
     tabla["estado"] = tabla["estado"].map(lambda e: ESTADOS.get(e, e))
@@ -769,7 +769,7 @@ def _excel(df, nombre: str, clave: str) -> None:
         "estado": "Estado", "area": "Área", "procesa": "Quién lo procesa / Observaciones", "cambio_el": "Último cambio", "finalizado_el": "Finalizado el", "archivado_el": "Archivado el"})
     rango = registro.rango_de_fechas(tabla["Mandado el"])
     titulo = f"{nombre} {rango}".strip()
-    st.download_button("⬇️ Descargar Excel", registro.a_excel(tabla, titulo), f"{titulo.replace('/', '-')}.xlsx",
+    st.download_button(etiqueta, registro.a_excel(tabla, titulo), f"{titulo.replace('/', '-')}.xlsx",
                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}")
 
 
@@ -788,59 +788,49 @@ def bandeja(clave: str) -> None:
     aviso = st.session_state.pop("aviso_german", None)
     if aviso:
         st.info(aviso)
-    todos = registro.leer_pedidos()
-    activos = todos[todos["archivado_el"] == ""]
-    archivados = todos[todos["archivado_el"] != ""].iloc[::-1]
-    pendientes = activos[activos["estado"] != registro.FINALIZADO]
+    # 2/12/2026 (pedido de Edu): sin pestaña Archivados. Todo queda en la bandeja: arriba lo que falta finalizar y
+    # abajo los finalizados, cerrados y por día. Los que se habían archivado antes vuelven a verse como finalizados.
+    activos = registro.leer_pedidos()
+    sin_procesar = activos[activos["estado"].isin([registro.NUEVO, registro.VISTO])]
+    sin_finalizar = activos[activos["estado"] != registro.FINALIZADO]
     finalizados = activos[activos["estado"] == registro.FINALIZADO]
-
-    tab_bandeja, tab_archivo = st.tabs([f"📥 Bandeja ({len(pendientes)} sin finalizar)", f"📦 Archivados ({len(archivados)})"])
-    with tab_bandeja:
-        if activos.empty:
-            st.info("No hay pedidos ni novedades en la bandeja. 🎉")
-        else:
-            atrasados = [h for h in (horas_esperando(f) for f in pendientes["fecha"]) if h is not None and h >= 48]
-            if atrasados:
-                st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
-            st.caption("En cada uno: 🔧 En proceso (elegís el área y quién lo procesa) y abajo 💾 Guardar sin finalizar "
-                       "o 🏁 Finalizar / Resuelto. Quien lo mandó ve el estado. "
-                       f"Hasta que esté finalizado cambia de color: {_leyenda()}.")
-            vista = _filtrar(activos, "bandeja")
-            # Arriba lo que falta finalizar, del más viejo (el más urgente) al más nuevo; abajo los finalizados.
-            sin_finalizar = vista[vista["estado"] != registro.FINALIZADO]
-            sin_finalizar = sin_finalizar.assign(_h=[horas_esperando(f) or 0 for f in sin_finalizar["fecha"]]) \
-                .sort_values("_h", ascending=False, kind="stable")
-            ya = vista[vista["estado"] == registro.FINALIZADO].iloc[::-1]
-            for p in sin_finalizar.itertuples():
-                _tarjeta(p, archivado=False)
-            if not ya.empty:
-                # Los finalizados, cerrados y por día, para no deslizar tanto (pedido de Edu, 2/12/2026).
-                st.markdown(f"**🏁 Finalizados ({len(ya)})**")
-                for dia, filas in registro.por_dia(ya, "fecha"):
-                    with st.expander(f"📅 {dia} ({len(filas)})"):
-                        for p in filas.itertuples():
-                            _tarjeta(p, archivado=False)
-            if not finalizados.empty and st.button(f"📦 Archivar los {len(finalizados)} finalizados", key="archivar_hechos",
-                                                   use_container_width=True):
-                n = registro.archivar_pedidos(list(finalizados["id"]))
-                animacion.listo('Archivados')
-                st.session_state["aviso_german"] = f"📦 Se archivaron {n} pedido(s)."
-                st.rerun()
-            _excel(vista, "Pedidos y novedades para Germán", "bandeja")
-    with tab_archivo:
-        if archivados.empty:
-            st.info("No hay pedidos archivados.")
-        else:
-            vista = _filtrar(archivados, "archivo")
-            for n, (dia, filas) in enumerate(registro.por_dia(vista, "fecha")):
-                with st.expander(f"📅 {dia} ({len(filas)})", expanded=n == 0):
-                    for p in filas.itertuples():
-                        _tarjeta(p, archivado=True)
-            _excel(vista, "Pedidos archivados de Germán", "archivo")
-            with st.expander(f"🗑️ Eliminar los {len(archivados)} archivados"):
-                st.warning("Borra **para siempre** todos los archivados. Si los querés guardar, bajá antes el Excel.")
-                _confirmar_y_borrar("borrar_archivados", f"🗑️ Eliminar {len(archivados)} archivados",
-                                    list(archivados["id"]), "🗑️ Se eliminaron {n} pedido(s) archivados.")
+    if activos.empty:
+        st.info("No hay pedidos ni novedades en la bandeja. 🎉")
+        return
+    # 📥 Cuántos hay de cada uno, y para bajarlos en Excel (pedido de Edu, 2/12/2026).
+    with st.container(border=True, key="resumen_bandeja"):
+        st.markdown(f"🆕 Sin procesar: **{len(sin_procesar)}** · 🔧 En proceso: **{len(sin_finalizar) - len(sin_procesar)}**"
+                    f" · 🏁 Finalizados: **{len(finalizados)}** · Total: **{len(activos)}**")
+        c1, c2 = st.columns(2)
+        with c1:
+            if not sin_procesar.empty:
+                _excel(sin_procesar, "Reportes sin procesar", "sin_procesar", f"⬇️ Sin procesar ({len(sin_procesar)})")
+        with c2:
+            if not sin_finalizar.empty:
+                _excel(sin_finalizar, "Reportes sin finalizar", "sin_finalizar", f"⬇️ Sin finalizar ({len(sin_finalizar)})")
+        _excel(activos, "Todos los reportes a Germán", "todos", f"⬇️ Todos ({len(activos)})")
+    atrasados = [h for h in (horas_esperando(f) for f in sin_finalizar["fecha"]) if h is not None and h >= 48]
+    if atrasados:
+        st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
+    with st.expander("❓ Cómo se usa y qué significan los colores"):
+        st.markdown("En cada reporte: **🔧 En proceso** (elegís el área y quién lo procesa) y abajo **💾 Guardar sin "
+                    "finalizar** o **🏁 Finalizar / Resuelto**. Quien lo mandó ve el estado.\n\n"
+                    f"Hasta que esté finalizado cambia de color: {_leyenda()}.")
+    vista = _filtrar(activos, "bandeja")
+    # Arriba lo que falta finalizar, del más viejo (el más urgente) al más nuevo; abajo los finalizados.
+    falta = vista[vista["estado"] != registro.FINALIZADO]
+    falta = falta.assign(_h=[horas_esperando(f) or 0 for f in falta["fecha"]]).sort_values("_h", ascending=False,
+                                                                                            kind="stable")
+    ya = vista[vista["estado"] == registro.FINALIZADO].iloc[::-1]
+    for p in falta.itertuples():
+        _tarjeta(p, archivado=False)
+    if not ya.empty:
+        # Los finalizados, cerrados y por día, para no deslizar tanto (pedido de Edu, 2/12/2026).
+        st.markdown(f"**🏁 Finalizados ({len(ya)})**")
+        for dia, filas in registro.por_dia(ya, "fecha"):
+            with st.expander(f"📅 {dia} ({len(filas)})"):
+                for p in filas.itertuples():
+                    _tarjeta(p, archivado=False)
 
 
 def olvidar_persona() -> None:
@@ -873,7 +863,20 @@ def _estilo_pestanas() -> str:
             + "</style>")
 
 
+def _salir_de_la_bandeja() -> None:
+    st.session_state["german_ok"] = False
+
+
 def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
+    if clave and st.session_state.get("german_ok"):
+        # Germán ya puso su clave: ve solo su bandeja, sin "Hacer un reporte" (pedido de Edu, 2/12/2026).
+        c1, c2 = st.columns([3, 2], vertical_alignment="center")
+        c1.markdown("### 👋 Hola, Germán")
+        c2.button("🚪 Salir", key="salir_bandeja", use_container_width=True, on_click=_salir_de_la_bandeja,
+                  help="Vuelve a pedir la clave y muestra otra vez Hacer un reporte")
+        with st.container(key="bandeja_german"):
+            bandeja(clave)
+        return
     st.subheader("📢📬 Reportes a Germán ROC")
     st.markdown(_estilo_pestanas(), unsafe_allow_html=True)
     nombres = ["📢 Hacer un reporte", "Bandeja de Germán"]
@@ -883,5 +886,5 @@ def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
         tab_mandar, tab_bandeja = st.tabs(nombres)
     with tab_mandar:
         mandar(usuarios)
-    with tab_bandeja:
+    with tab_bandeja, st.container(key="bandeja_german"):  # los carteles de acá son con Germán
         bandeja(clave)

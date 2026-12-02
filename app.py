@@ -112,9 +112,9 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v4')) {
+if (!doc.getElementById('script-cargando-v6')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v4';
+  s.id = 'script-cargando-v6';
   s.textContent = `(() => {
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
     // tipo: 'foto' (se elige una foto), 'enter' (se escribe y se aprieta Enter o la pistola) o 'clic' (botón).
@@ -178,7 +178,7 @@ if (!doc.getElementById('script-cargando-v4')) {
     }
     // textos: lo que dice el cartel (si son varios, van cambiando). espera: cuánto esperar a que la app
     // empiece a trabajar (la foto primero se sube; la búsqueda arranca enseguida).
-    function mostrar(textos, espera) {
+    function mostrar(textos, espera, donde) {
       let c = document.getElementById('aviso-cargando');
       if (c) c.remove();
       c = document.createElement('div');
@@ -186,7 +186,9 @@ if (!doc.getElementById('script-cargando-v4')) {
       c.innerHTML = '<div class="aviso-caja"><div class="aviso-anillo"><div class="aviso-rueda"></div><div class="aviso-cara"></div></div>'
         + '<div class="aviso-nombre"></div><div class="aviso-texto"></div><div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
       // Con el dibujo y el nombre de quien está usando la app (pedido de Edu, 2/12/2026). Lo anota animacion.py.
-      const p = window.__persona, cara = c.querySelector('.aviso-cara');
+      // En la Bandeja de Germán el que trabaja es Germán, no el último que se eligió (pedido de Edu, 2/12/2026).
+      const enBandeja = donde && donde.closest && donde.closest('[class*="st-key-bandeja_german"]');
+      const p = (enBandeja && window.__persona_german) || window.__persona, cara = c.querySelector('.aviso-cara');
       if (p && p.img) cara.style.backgroundImage = 'url("' + p.img + '")';
       else if (p && p.emoji) { cara.textContent = p.emoji; cara.classList.add('emoji'); }
       else cara.classList.add('punto');
@@ -236,19 +238,20 @@ if (!doc.getElementById('script-cargando-v4')) {
       const t = e.target;
       if (!t || t.type !== 'file' || !t.files || !t.files.length) return;
       const r = regla('foto', t);
-      if (r) mostrar(r.textos, r.espera || 2500);
+      if (r) mostrar(r.textos, r.espera || 2500, t);
     }, true);
     document.addEventListener('click', e => {
       const r = regla('clic', e.target);
       if (!r) return;
       if (r.caja) { const c = document.querySelector(r.caja); if (!c || !c.value.trim()) return; }
-      mostrar(r.textos, r.espera || 2500);
+      mostrar(r.textos, r.espera || 2500, e.target);
     }, true);
     document.addEventListener('keydown', e => {
       const t = e.target;
+      if (!e.isTrusted) return;  // el Enter "de mentira" de la contraseña de entrada no muestra cartel
       if (e.key !== 'Enter' || !t || t.tagName !== 'INPUT' || !t.value.trim()) return;
       const r = regla('enter', t);
-      if (r) mostrar(r.textos, r.espera || 2500);
+      if (r) mostrar(r.textos, r.espera || 2500, t);
     }, true);
   })();`;
   doc.head.appendChild(s);
@@ -296,15 +299,15 @@ components.html(SCRIPT_CARGANDO, height=0)
 SCRIPT_COPIAR = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-copiar-v1')) {
+if (!doc.getElementById('script-copiar-v2')) {
   const s = doc.createElement('script');
-  s.id = 'script-copiar-v1';
+  s.id = 'script-copiar-v2';
   s.textContent = `(() => {
     const estilo = document.createElement('style');
     estilo.textContent = '[data-testid="stCode"] pre { cursor: pointer; }'
       + ' #aviso-copiado { position: fixed; left: 50%; bottom: 1.6rem; transform: translateX(-50%); z-index: 1000002;'
       + ' background: #2E9D6B; color: #fff; font-weight: 700; padding: .55rem 1.1rem; border-radius: 2rem;'
-      + ' box-shadow: 0 6px 18px rgba(0,0,0,.2); font-size: 1rem; pointer-events: none; transition: opacity .3s; }';
+      + ' box-shadow: 0 6px 18px rgba(0,0,0,.2); font-size: 1rem; pointer-events: none; transition: opacity .3s; white-space: nowrap; }';
     document.head.appendChild(estilo);
     function aviso(texto) {
       let a = document.getElementById('aviso-copiado');
@@ -507,21 +510,55 @@ CLAVE_APP = str(secretos().get("clave_app", "")).strip()
 # Contraseña de la pestaña 🏷️ Precios (pedido de Edu, 29/11/2026): en Secrets  clave_precios = "la-clave".
 # Una sola clave por persona: si la app pide clave_app, ahí también sirve clave_precios y entra solo a Precios.
 CLAVE_PRECIOS = str(secretos().get("clave_precios", "")).strip()
-if CLAVE_APP and not st.session_state.get("entro"):
-    with st.form("form_clave", border=True):
-        st.markdown("🔒 **Ingresá la contraseña de la app**")
-        escrita = st.text_input("Contraseña", type="password", key="clave_ingresada")
-        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
-            import hmac as _hmac
+# 2/12/2026 (pedido de Edu): el cursor ya está en la caja al abrir, y apenas la contraseña está bien entra sola,
+# sin tocar Entrar ni Enter. Cómo: al dejar de escribir un instante, la página manda un Enter "de mentira" que
+# solo prueba la clave; si está mal no muestra nada (sigue escribiendo). El aviso "incorrecta" sale solo con Entrar.
+SCRIPT_CLAVE_SOLA = """
+<script>
+const doc = window.parent.document;
+let vueltas = 0;
+const buscar = setInterval(() => {  // la caja puede aparecer un poquito después que este código
+  const caja = doc.querySelector('.st-key-clave_ingresada input');
+  if (!caja && ++vueltas < 50) return;
+  clearInterval(buscar);
+  if (!caja || caja.dataset.sola) return;
+  caja.dataset.sola = '1';
+  caja.setAttribute('autocomplete', 'current-password');
+  if (!caja.value) caja.focus();
+  let reloj = null;
+  caja.addEventListener('input', () => {
+    clearTimeout(reloj);
+    if (!caja.value.trim()) return;
+    reloj = setTimeout(() => caja.dispatchEvent(new KeyboardEvent('keydown',
+      {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true})), 500);
+  });
+}, 200);
+</script>
+"""
 
-            if _hmac.compare_digest(escrita.strip(), CLAVE_APP):
-                st.session_state["entro"] = True
-                st.session_state["precios_ok"] = True  # ya puso una clave: Precios no la vuelve a pedir
-                st.rerun()
-            if CLAVE_PRECIOS and _hmac.compare_digest(escrita.strip(), CLAVE_PRECIOS):
-                st.session_state.update(entro=True, precios_ok=True, solo_precios=True, modo_precios=True)
-                st.rerun()
+
+def _probar_clave(con_aviso: bool) -> None:
+    import hmac as _hmac
+
+    escrita = (st.session_state.get("clave_ingresada") or "").strip()
+    if escrita and _hmac.compare_digest(escrita, CLAVE_APP):
+        st.session_state.update(entro=True, precios_ok=True)  # ya puso una clave: Precios no la vuelve a pedir
+    elif escrita and CLAVE_PRECIOS and _hmac.compare_digest(escrita, CLAVE_PRECIOS):
+        st.session_state.update(entro=True, precios_ok=True, solo_precios=True, modo_precios=True)
+    else:
+        st.session_state["clave_mal"] = con_aviso
+
+
+if CLAVE_APP and not st.session_state.get("entro"):
+    with st.container(border=True, key="caja_clave"):
+        st.markdown("🔒 **Ingresá la contraseña de la app**")
+        st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
+                      placeholder="Escribila: entra sola cuando esté bien")
+        st.button("Entrar", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
+                  args=(True,))
+        if st.session_state.pop("clave_mal", False):
             st.error("Contraseña incorrecta.")
+    components.html(SCRIPT_CLAVE_SOLA, height=0)
     st.stop()
 
 
@@ -906,7 +943,7 @@ def guardar_item(it: dict) -> None:
     cerrar_tarjeta(it, ("success", f"✅ Guardado: GTIN {fila['gtin']} · serie {fila['serie']}. Ya podés cargar la próxima foto."))
 
 
-TIPOS_FOTO = ["jpg", "jpeg", "png", "webp"]
+TIPOS_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif"]  # heic/heif: fotos de iPhone
 
 # Estilo de los dos botones grandes (📷 cámara y 🖼️ galería), en lugar del "Subir" de Streamlit.
 ESTILO_BOTONES = """
@@ -978,9 +1015,12 @@ function ajustar() {
     if (i.getAttribute('capture') !== 'environment') i.setAttribute('capture', 'environment');
     if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
   });
+  // Galería: con estos tipos (y no "image/*") el iPhone pasa sus fotos HEIC a JPG al elegirlas y deja elegir
+  // varias a la vez (pedido de Edu, 2/12/2026). Y siempre "multiple", por si el navegador lo perdió.
   doc.querySelectorAll('.st-key-galeria input[type=file], .st-key-foto_consulta input[type=file]').forEach(i => {
-    if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
+    if (i.getAttribute('accept') !== 'image/jpeg,image/png,image/webp') i.setAttribute('accept', 'image/jpeg,image/png,image/webp');
   });
+  doc.querySelectorAll('.st-key-galeria input[type=file]').forEach(i => { if (!i.multiple) i.multiple = true; });
 }
 ajustar();
 new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true});
@@ -1027,7 +1067,14 @@ if puede_ver_registros:
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
-    tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"])
+    if usuario.get("ve_notas"):
+        # Omar: además, ✅ Validar borradores y ver notas (salió de Gestión de Precios; pedido de Edu, 2/12/2026).
+        tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
+        with tab_validar:
+            seccion_precios.validar_en_trazabilidad(
+                str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
+    else:
+        tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"])
     tab_pendientes = tab_revisados = None
 else:
     # Sin nombre elegido: solo la lista de personas.
@@ -1342,8 +1389,12 @@ ESTILO_TARJETAS = """<style>
 [class*="st-key-reg_"] [data-testid="stCaptionContainer"] { margin: 0 !important; line-height: 1.2; }
 [class*="st-key-reg_"] [data-testid="stPopover"] button { min-height: 2rem; padding: .1rem .7rem; }
 /* ✔ Revisado y 💾 Guardar en el mismo renglón, también en el celular. */
-[class*="st-key-reg_p_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .6rem; }
-[class*="st-key-reg_p_"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; }
+/* Pegados (pedido de Edu, 2/12/2026): cada uno ocupa solo lo que necesita, uno al lado del otro. */
+[class*="st-key-reg_p_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .8rem !important;
+  justify-content: flex-start !important; }
+[class*="st-key-reg_p_"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { flex: 0 0 auto !important;
+  min-width: 0 !important; width: auto !important; }
+[class*="st-key-guardar1_"] button { padding: .3rem 1.1rem !important; min-height: 2.3rem; }
 </style>"""
 
 
