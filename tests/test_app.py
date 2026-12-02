@@ -203,15 +203,47 @@ def test_eliminar_mes_terminado_desde_la_pantalla(tmp_path, monkeypatch):
     assert not at.exception and registro.meses_archivados() == []
 
 
-def test_botones_de_foto_visibles_sin_nombre_y_pie_de_pagina():
-    # Sin nombre elegido: los botones de foto ya se ven, y el pie de página también.
+def test_primero_la_persona_y_despues_los_botones_de_foto():
+    # Pedido de Edu (2/12/2026): sin nombre elegido solo se ve la lista; al elegir aparecen Galería y Sacar foto.
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
     assert not any(p.value for p in at.pills if p.key and p.key.startswith("usuario_"))  # nadie elegido todavía
-    claves = [u.key for u in at.get("file_uploader")]
-    assert any(k and k.startswith("camara") for k in claves)
-    assert any(k and k.startswith("galeria") for k in claves)
-    assert any("Omar Eduardo Giménez" in m.value for m in at.markdown)
+    assert not [u for u in at.get("file_uploader") if (u.key or "").startswith(("camara", "galeria"))]
+    assert any("Omar Eduardo Giménez" in m.value for m in at.markdown)  # pie de página
+    elegir(at, "Omar").run()
+    claves = [u.key for u in at.get("file_uploader") if (u.key or "").startswith(("camara", "galeria"))]
+    assert claves == ["galeria_0", "camara_0"]  # primero Galería, después Sacar foto
+    assert any(e.label == "👤 Sos Omar G. · tocá para cambiar" for e in at.expander)
+
+
+def test_mostrador_ve_lo_que_grabo(tmp_path, monkeypatch):
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([dict(gtin="07795312020770", serie="MIO1", usuario="Omar"),
+                      dict(gtin="07795312020770", serie="DE_YESSI", usuario="Yessi")])
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    elegir(at, "Omar").run()
+    assert not at.exception
+    assert [t.label for t in at.tabs] == ["📷 Leer fotos", "📄 Lo grabado"]
+    assert [c.value for c in at.tabs[1].code] == ["MIO1", "07795312020770"]  # de entrada, lo suyo
+    assert not at.tabs[1].checkbox  # solo para mirar
+    at.segmented_control(key="ver_grabado").set_value("👥 Todo el equipo").run()
+    assert [c.value for c in at.tabs[1].code][::2] == ["DE_YESSI", "MIO1"]  # también lo de los demás
+
+
+def test_cartel_se_grabaron_x_archivos(tmp_path, monkeypatch):
+    from lector import registro
+    from lector.calidad import ESTADO_OK
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["items"] = [_item(1, ESTADO_OK), _item(2, ESTADO_OK)]
+    at.run()
+    elegir(at, "Omar").run()
+    at.button(key="guardar_todas").click().run()
+    cartel = [h for h in at.get("iframe") if "aviso-listo" in str(h.proto)]
+    assert len(cartel) == 1 and "Se grabaron 2 archivos" in str(cartel[0].proto)
 
 
 def test_la_ayuda_se_responde_desde_el_buscador():

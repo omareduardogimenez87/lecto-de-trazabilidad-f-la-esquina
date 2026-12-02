@@ -612,8 +612,16 @@ if not traz_abierta:  # el estilo va adentro del mismo cuerpo, así no deja un e
 # ------------------------------------------------------------ ¿quién usa la app?
 # Botones agrupados por sector, con el dibujo de cada uno (quien_sos.py). Acá van solo los 6 de
 # trazabilidad; el resto del personal aparece en Gestión de Precios (pedido de Edu, 30/11/2026).
+# 2/12/2026 (pedido de Edu, igual que en Reportes a Germán): primero solo la lista de personas; al elegir,
+# la lista queda en una línea ("Sos X · tocá para cambiar") y recién ahí aparecen las opciones.
 with cuerpo_trazabilidad:
-    nombre = quien_sos.botones(quien_sos.de_trazabilidad(USUARIOS), "usuario")
+    _de_traz = quien_sos.de_trazabilidad(USUARIOS)
+    _elegido = st.session_state.get("usuario")
+    if _elegido in _de_traz:
+        with st.expander(f"👤 Sos {_de_traz[_elegido].get('boton', _elegido)} · tocá para cambiar"):
+            nombre = quien_sos.botones(_de_traz, "usuario", titulo="")
+    else:
+        nombre = quien_sos.botones(_de_traz, "usuario")
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 
@@ -720,12 +728,17 @@ def guardar_varios(lista: list[dict]) -> None:
         guardadas += 1
     if guardadas:
         st.session_state["avisos"].append(("success", f"✅ Se guardaron correctamente {guardadas} foto(s)."))
-        animacion.listo('Fotos guardadas')
+        animacion.listo(se_grabaron(guardadas))
     duplicadas = len(lista) - guardadas
     if duplicadas:
         st.session_state["avisos"].append(
             ("warning", f"⚠️ {duplicadas} ya estaba(n) cargada(s): quedaron abajo para que elijas si reemplazar o descartar.")
         )
+
+
+def se_grabaron(n: int) -> str:
+    """Frase del cartel al terminar de grabar (pedido de Edu, 2/12/2026)."""
+    return "Se grabó 1 archivo" if n == 1 else f"Se grabaron {n} archivos"
 
 
 def fila_de(it: dict) -> dict:
@@ -773,7 +786,7 @@ def guardar_item(it: dict) -> None:
         it["duplicado"] = previo  # la tarjeta muestra el aviso con las opciones
         return
     registro.guardar([fila])
-    animacion.listo('Registro guardado')
+    animacion.listo(se_grabaron(1))
     cerrar_tarjeta(it, ("success", f"✅ Guardado: GTIN {fila['gtin']} · serie {fila['serie']}. Ya podés cargar la próxima foto."))
 
 
@@ -860,10 +873,10 @@ new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true}
 
 
 def botones_de_foto(ronda: int) -> list:
-    """Dos botones grandes: sacar foto con la cámara o elegir de la galería."""
+    """Dos botones grandes: elegir de la galería o sacar foto con la cámara."""
     st.markdown(ESTILO_BOTONES, unsafe_allow_html=True)
     with st.container(key="fotos"):
-        col_cam, col_gal = st.columns(2)
+        col_gal, col_cam = st.columns(2)  # primero Galería y después Sacar foto (pedido de Edu, 2/12)
     with col_cam:
         with st.container(key="camara"):
             de_camara = st.file_uploader(
@@ -886,10 +899,16 @@ if puede_ver_registros:
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📄 Registros")
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
+elif usuario:
+    # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
+    tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"])
+    tab_pendientes = tab_revisados = None
 else:
-    # Mostrador (o sin nombre elegido): una sola sección, sin barra de pestañas.
+    # Sin nombre elegido: solo la lista de personas.
     tab_leer = cuerpo_trazabilidad
     tab_pendientes = tab_revisados = None
+if puede_ver_registros or not usuario:
+    tab_mios = None
 
 # ------------------------------------------------------------ notas u observaciones (para mejorar la app)
 # Cualquiera deja una nota. Quien tiene "ve_notas" en usuarios.json (Omar) ve todas y las borra
@@ -956,16 +975,15 @@ with tab_leer:
         getattr(st, tipo)(texto)
     st.session_state["avisos"] = []
 
-    # Los botones de foto se ven de entrada, aun sin nombre elegido (pedido de Edu, 23/11/2026).
-    st.write(
-        "Sacá una foto o elegila de la galería. Que se vea el **cuadradito (DataMatrix)** y los datos "
-        "impresos al lado, de cerca, con buena luz y sin reflejos. **Se lee sola al cargarla.**"
-    )
-    fotos = botones_de_foto(st.session_state["ronda"])
-    nota_u_observacion()
-    # Si cargan una foto sin haber elegido quién es, se pide el nombre (la foto queda y se lee al elegirlo).
-    if fotos and not usuario:
-        st.warning("☝️ Antes de leer la foto, **tocá tu nombre** arriba. Tu nombre queda elegido hasta que cierres la app.")
+    # Los botones de foto aparecen recién al elegir quién sos (pedido de Edu, 2/12/2026).
+    fotos = []
+    if usuario:
+        st.write(
+            "Elegí la foto de la galería o sacá una. Que se vea el **cuadradito (DataMatrix)** y los datos "
+            "impresos al lado, de cerca, con buena luz y sin reflejos. **Se lee sola al cargarla.**"
+        )
+        fotos = botones_de_foto(st.session_state["ronda"])
+        nota_u_observacion()
     if usuario:
         # Leer automáticamente las fotos nuevas (sin tener que tocar otro botón).
         nuevas = [f for f in fotos or [] if hashlib.sha1(f.getvalue()).hexdigest() not in st.session_state["leidas"]]
@@ -1200,6 +1218,31 @@ def descargas(tabla, nombre: str, clave: str) -> None:
 datos = registro.leer() if puede_ver_registros else registro.leer().iloc[0:0]
 pendientes = datos[datos["revisado_por"] == ""]
 revisados = datos[datos["revisado_por"] != ""]
+
+# 📄 Lo grabado (mostrador, pedido de Edu, 2/12/2026): se ve lo propio o lo de todo el equipo, lo más nuevo
+# arriba, con el mismo formato de tarjeta y el botón copiar. Solo para mirar: tildar y borrar sigue siendo de
+# las farmacéuticas.
+if tab_mios is not None:
+    with tab_mios:
+        todos_los_registros = registro.leer()
+        de_quien = st.segmented_control("Ver", ["👤 Lo mío", "👥 Todo el equipo"], default="👤 Lo mío",
+                                        key="ver_grabado", label_visibility="collapsed")
+        solo_mio = de_quien != "👥 Todo el equipo"
+        mios = todos_los_registros[todos_los_registros["usuario"] == usuario["nombre"]] if solo_mio else todos_los_registros
+        if mios.empty:
+            st.info("Todavía no grabaste nada. Cuando guardes una foto, aparece acá." if solo_mio
+                    else "Todavía no hay nada grabado.")
+        else:
+            st.caption(("Lo que grabaste vos" if solo_mio else "Lo que grabó todo el equipo")
+                       + " y todavía no se archivó. Lo más nuevo arriba.")
+            buscar_mio = st.text_input("Buscar (GTIN, serie o lote)", key="buscar_mios")
+            vista_mia = mios.iloc[::-1]
+            if buscar_mio.strip():
+                b = buscar_mio.strip().upper()
+                vista_mia = vista_mia[vista_mia[["gtin", "serie", "lote"]].apply(
+                    lambda col: col.str.upper().str.contains(b, regex=False)).any(axis=1)]
+            st.write(f"{len(vista_mia)} registro(s).")
+            lista_de_tarjetas(vista_mia, "mios")
 
 if puede_ver_registros:
     with tab_pendientes:
