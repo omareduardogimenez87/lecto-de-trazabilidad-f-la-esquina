@@ -311,6 +311,25 @@ def archivar_revisados(archivo=None) -> dict[str, int]:
     return cuantos
 
 
+def volver_a_pendientes(mes: str, gtin: str, serie: str, archivo=None) -> bool:
+    """Saca un registro del archivo de su mes y lo vuelve a "A Registrar" sin revisar (por si se archivó por
+    error; pedido de Edu, 2/12/2026). Primero se copia a los pendientes y recién después se saca del mes."""
+    archivo = _destino(archivo)
+    destino = _destino_mes(_carpeta_archivo(archivo), mes)
+    if destino is None:
+        return False
+    df = leer(destino)
+    fila = (df["gtin"] == gtin) & (df["serie"] == serie)
+    if not fila.any():
+        return False
+    registro = df[fila].iloc[-1].to_dict()
+    registro.update(revisado_por="", revisado_el="")
+    guardar([registro], archivo)
+    _escribir(df[~fila], destino)
+    _cache_archivo.clear()
+    return True
+
+
 def eliminar_revisados(archivo=None) -> int:
     """Borra para siempre todos los revisados (no toca los pendientes ni los meses archivados)."""
     archivo = _destino(archivo)
@@ -490,6 +509,30 @@ def mas_buscados(df: pd.DataFrame, dias: int = 7, hoy: datetime | None = None, t
 
 
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+# Agrupar por día (pedido de Edu, 2/12/2026): "Hoy", "Ayer", "Lunes 30/11"... para no deslizar tanto.
+def nombre_del_dia(dia, hoy) -> str:
+    """'Hoy', 'Ayer' o 'Lunes 30/11' (con el año si no es este año)."""
+    if dia == hoy:
+        return "Hoy"
+    if (hoy - dia).days == 1:
+        return "Ayer"
+    texto = f"{DIAS[dia.weekday()].capitalize()} {dia:%d/%m}"
+    return texto if dia.year == hoy.year else f"{texto}/{dia:%Y}"
+
+
+def por_dia(vista, columna: str = "fecha_registro") -> list[tuple[str, object]]:
+    """Agrupa los registros por el día de `columna` (lo más nuevo primero): [("Hoy", filas), ("Ayer", filas), ...]."""
+    dias = pd.to_datetime(vista[columna].astype(str).str[:10], format="%d/%m/%Y", errors="coerce").dt.date
+    hoy = ahora().date()
+    grupos = []
+    for dia in sorted(set(dias.dropna()), reverse=True):
+        grupos.append((nombre_del_dia(dia, hoy), vista[dias == dia]))
+    sin_fecha = vista[dias.isna()]
+    if not sin_fecha.empty:
+        grupos.append(("Sin fecha", sin_fecha))
+    return grupos
 
 
 def rango_de_fechas(fechas) -> str:

@@ -15,7 +15,7 @@
     {"nombre": "Daiana", "solo_precios": true, "boton": "Daiana G.", "rol": "Perfumería", "sector": "Perfumería", "dibujo": "avatares/daiana.svg"},
     {"nombre": "Sol", "solo_precios": true, "boton": "Solana O.", "rol": "Perfumería", "sector": "Perfumería", "dibujo": "avatares/sol.svg"},
     {"nombre": "Gastón", "solo_precios": true, "boton": "Gastón C.", "rol": "Repo/Carga", "sector": "Repo/Carga", "dibujo": "avatares/gaston.svg"},
-    {"nombre": "Germán", "solo_precios": true, "boton": "Germán F.", "rol": "Repo/Carga", "sector": "Repo/Carga", "dibujo": "avatares/german.svg"},
+    {"nombre": "Germán", "solo_precios": true, "boton": "Germán F.", "rol": "ROC", "sector": "Repo/Carga", "dibujo": "avatares/german_roc.svg"},
     {"nombre": "Analía", "solo_precios": true, "boton": "Analía V.", "rol": "Mantenimiento", "sector": "Mantenimiento", "dibujo": "avatares/analia.svg"}
   ]
 }

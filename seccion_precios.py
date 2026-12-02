@@ -765,21 +765,48 @@ def pedir_clave(clave: str) -> bool:
     return False
 
 
-def _quien_sos() -> None:
-    """👤 Todo el personal, con su dibujo y por sector (pedido de Edu, 30/11/2026)."""
+def olvidar_persona() -> None:
+    """Al abrir Gestión de Precios no queda nadie elegido: se vuelven a ver los dibujos (como en Reportes)."""
+    for k in [k for k in st.session_state if k == "quien_precios" or str(k).startswith("quien_precios_")]:
+        st.session_state[k] = None
+
+
+def _quien_sos(claves: dict | None = None) -> bool:
+    """👤 Todo el personal, con su dibujo y por sector (pedido de Edu, 30/11/2026). Devuelve si ya puede entrar:
+    eligió su nombre y, si es Germán, Claudia o Fernanda, puso su clave (se pide apenas tocan el dibujo)."""
     import quien_sos
 
-    usuarios = quien_sos.cargar_usuarios()
+    claves = {n: c for n, c in (claves or {}).items() if c[0]}  # sin clave en Secrets, entra directo
+    usuarios = quien_sos.de_precios(quien_sos.cargar_usuarios())
+
+    def al_elegir(n):
+        if n in claves and not st.session_state.get(claves[n][1]):
+            st.session_state["_pedir_clave_precios"] = True
+
     elegido = st.session_state.get("quien_precios")
-    texto = usuarios[elegido].get("boton", elegido) if elegido in usuarios else ""
+    falta_clave = elegido in claves and not st.session_state.get(claves[elegido][1])
+    texto = usuarios[elegido].get("boton", elegido) if elegido in usuarios and not falta_clave else ""
     with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
                      expanded=not texto):
-        quien_sos.botones(usuarios, "quien_precios", titulo="")
+        elegido = quien_sos.botones(usuarios, "quien_precios", titulo="", al_elegir=al_elegir)
+    if elegido in claves and not st.session_state.get(claves[elegido][1]):
+        correcta, marca = claves[elegido]
+        nombre = usuarios[elegido].get("boton", elegido)
+        if st.session_state.pop("_pedir_clave_precios", False):
+            quien_sos.dialogo_clave(nombre, correcta, marca)
+        st.markdown(f"🔒 **{nombre}, poné tu clave para entrar**")
+        quien_sos._formulario_clave(nombre, correcta, marca, f"clave_precios_{marca}")
+        return False
+    return bool(elegido)
 
 
-def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
+def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None = None) -> None:
     st.subheader("🏷️ Gestión de Precios")
-    _quien_sos()
+    if not _quien_sos(claves):
+        # Primero el dibujo de quien usa Precios; recién al elegirlo aparecen las opciones (pedido de Edu, 2/12/2026).
+        if not st.session_state.get("quien_precios"):
+            st.info("👆 Tocá tu nombre para ver las opciones de Gestión de Precios.")
+        return
     _juntar_repetidos()
     del_word, del_excel = listas()
     _periodo(del_word, del_excel)

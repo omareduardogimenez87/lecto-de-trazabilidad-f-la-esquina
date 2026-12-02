@@ -112,16 +112,16 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v3')) {
+if (!doc.getElementById('script-cargando-v4')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v3';
+  s.id = 'script-cargando-v4';
   s.textContent = `(() => {
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
     // tipo: 'foto' (se elige una foto), 'enter' (se escribe y se aprieta Enter o la pistola) o 'clic' (botón).
     // espera: cuánto esperar a que la app empiece a trabajar (una foto primero se sube).
     const LUGAR = s => s.split(',').map(x => '[class*="st-key-' + x.trim() + '"]').join(', ');
     // Las claves (los formularios no llevan nombre en la página: se reconocen por la caja de la clave).
-    const CLAVES = LUGAR('clave_ingresada, clave_farmaceutica_ingresada, clave_german_txt, clave_precios_txt, clave_validar_txt');
+    const CLAVES = LUGAR('clave_ingresada, clave_farmaceutica_ingresada, clave_german_txt, clave_precios_txt, clave_validar_txt, clave_dialogo_, clave_precios_');
     // form: el botón de un formulario que tiene adentro esa caja.
     const REGLAS = [
       // 📬 Pedidos y novedades para Germán (van primero: sus claves también dicen "camara" y "galeria")
@@ -130,7 +130,7 @@ if (!doc.getElementById('script-cargando-v3')) {
       {tipo: 'foto', en: LUGAR('g_escanear_'), espera: 20000, textos: ['📟 Leyendo el código del producto…', '🔖 Buscando el nombre…']},
       {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📢 Enviando el reporte…', '📬 Llegando al buzón de Germán…']},
       {tipo: 'clic', en: LUGAR('volver_app'), textos: ['🏠 Volviendo a la app…']},
-      {tipo: 'clic', en: LUGAR('guardar_proceso_, archivar_, volver_'),
+      {tipo: 'clic', en: LUGAR('guardar_proceso_, finalizar_, reabrir_, archivar_, volver_'),
        textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
       {tipo: 'clic', en: LUGAR('estado_, borrar_'), textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
       // 📷 Leer fotos
@@ -140,8 +140,8 @@ if (!doc.getElementById('script-cargando-v3')) {
       {tipo: 'clic', en: LUGAR('guardar_, reemplazar_'), textos: ['💾 Guardando el registro…', '📤 Subiendo a la planilla…']},
       // 📄 Registros (farmacéuticas)
       {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
-      {tipo: 'clic', en: LUGAR('pasar_revisados, btn_volver, btn_archivar'),
-       textos: ['📋 Actualizando los registros…', '✅ Guardando los cambios…']},
+      {tipo: 'clic', en: LUGAR('btn_volver'), textos: ['↩️ Volviendo a A Registrar…']},
+      {tipo: 'clic', en: LUGAR('pasar_revisados, guardar1_'), textos: ['✅ Marcando revisado…', '📦 Archivando en su mes…']},
       // 🤖 Asistente La Esquina
       {tipo: 'foto', en: LUGAR('foto_consulta'), espera: 20000,
        textos: ['📸 Mirando la foto…', '🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
@@ -183,8 +183,14 @@ if (!doc.getElementById('script-cargando-v3')) {
       if (c) c.remove();
       c = document.createElement('div');
       c.id = 'aviso-cargando';
-      c.innerHTML = '<div class="aviso-caja"><div class="aviso-rueda"><span></span></div><div class="aviso-texto"></div>'
-        + '<div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
+      c.innerHTML = '<div class="aviso-caja"><div class="aviso-anillo"><div class="aviso-rueda"></div><div class="aviso-cara"></div></div>'
+        + '<div class="aviso-nombre"></div><div class="aviso-texto"></div><div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
+      // Con el dibujo y el nombre de quien está usando la app (pedido de Edu, 2/12/2026). Lo anota animacion.py.
+      const p = window.__persona, cara = c.querySelector('.aviso-cara');
+      if (p && p.img) cara.style.backgroundImage = 'url("' + p.img + '")';
+      else if (p && p.emoji) { cara.textContent = p.emoji; cara.classList.add('emoji'); }
+      else cara.classList.add('punto');
+      if (p && p.nombre) c.querySelector('.aviso-nombre').textContent = p.nombre + '! Tené paciencia 🙌';
       document.body.appendChild(c);
       const texto = c.querySelector('.aviso-texto');
       let n = 0;
@@ -256,10 +262,16 @@ if (!doc.getElementById('script-cargando-v3')) {
       border: 2px solid #8B5A9E; border-radius: 1.2rem; padding: 1.4rem 1.6rem 1.1rem; font-size: 1.2rem; font-weight: 700;
       text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);
       animation: aviso-late 1.8s ease-in-out infinite; }
-    #aviso-cargando .aviso-rueda { position: relative; width: 3rem; height: 3rem; margin: 0 auto .8rem; border-radius: 50%;
+    #aviso-cargando .aviso-anillo { position: relative; width: 4.4rem; height: 4.4rem; margin: 0 auto .7rem; }
+    #aviso-cargando .aviso-rueda { position: absolute; inset: 0; border-radius: 50%;
       border: 4px solid #e6d9ec; border-top-color: #8B5A9E; border-right-color: #c9a7d6; animation: aviso-girar .9s linear infinite; }
-    #aviso-cargando .aviso-rueda span { position: absolute; inset: .55rem; border-radius: 50%; background: #d8e64a;
-      animation: aviso-latido 1s ease-in-out infinite; }
+    #aviso-cargando .aviso-cara { position: absolute; inset: .5rem; border-radius: 50%; background: #f3ecf6 center / 85% no-repeat;
+      display: flex; align-items: center; justify-content: center; font-size: 2rem; animation: aviso-cabeza 1.2s ease-in-out infinite; }
+    #aviso-cargando .aviso-cara.punto { inset: 1.2rem; background: #d8e64a; animation: aviso-latido 1s ease-in-out infinite; }
+    #aviso-cargando .aviso-nombre { color: #8B5A9E; font-size: 1.25rem; margin-bottom: .2rem; }
+    #aviso-cargando .aviso-nombre:empty { display: none; }
+    @keyframes aviso-cabeza { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-.15rem) rotate(-6deg); }
+      75% { transform: translateY(-.15rem) rotate(6deg); } }
     #aviso-cargando .aviso-texto.entra { animation: aviso-texto .35s ease-out; }
     #aviso-cargando .aviso-puntos { margin-top: .6rem; }
     #aviso-cargando .aviso-puntos i { display: inline-block; width: .5rem; height: .5rem; margin: 0 .18rem; border-radius: 50%;
@@ -277,6 +289,53 @@ if (!doc.getElementById('script-cargando-v3')) {
 </script>
 """
 components.html(SCRIPT_CARGANDO, height=0)
+
+# 📋 Copiar con un toque (pedido de Edu, 2/12/2026): en Trazabilidad, en la bandeja de Germán y en el Asistente,
+# apenas se toca un número o un dato (los recuadros de st.code) queda copiado y aparece "📋 Copiado".
+# Si el navegador no deja usar el portapapeles (página sin https, en la red de la farmacia), copia a la vieja usanza.
+SCRIPT_COPIAR = """
+<script>
+const doc = window.parent.document;
+if (!doc.getElementById('script-copiar-v1')) {
+  const s = doc.createElement('script');
+  s.id = 'script-copiar-v1';
+  s.textContent = `(() => {
+    const estilo = document.createElement('style');
+    estilo.textContent = '[data-testid="stCode"] pre { cursor: pointer; }'
+      + ' #aviso-copiado { position: fixed; left: 50%; bottom: 1.6rem; transform: translateX(-50%); z-index: 1000002;'
+      + ' background: #2E9D6B; color: #fff; font-weight: 700; padding: .55rem 1.1rem; border-radius: 2rem;'
+      + ' box-shadow: 0 6px 18px rgba(0,0,0,.2); font-size: 1rem; pointer-events: none; transition: opacity .3s; }';
+    document.head.appendChild(estilo);
+    function aviso(texto) {
+      let a = document.getElementById('aviso-copiado');
+      if (!a) { a = document.createElement('div'); a.id = 'aviso-copiado'; document.body.appendChild(a); }
+      a.textContent = texto; a.style.opacity = '1';
+      clearTimeout(a._t); a._t = setTimeout(() => { a.style.opacity = '0'; }, 1300);
+    }
+    function aLaViejaUsanza(texto) {
+      const t = document.createElement('textarea');
+      t.value = texto; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, texto.length);
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      t.remove(); return ok;
+    }
+    document.addEventListener('click', ev => {
+      if (ev.target.closest('button')) return;  // el botoncito de copiar de Streamlit sigue andando igual
+      const pre = ev.target.closest('[data-testid="stCode"] pre');
+      if (!pre) return;
+      const texto = pre.innerText.trim();
+      if (!texto || texto === '—') return;
+      const listo = () => aviso('📋 Copiado: ' + (texto.length > 22 ? texto.slice(0, 22) + '…' : texto));
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(texto).then(listo, () => { if (aLaViejaUsanza(texto)) listo(); });
+      } else if (aLaViejaUsanza(texto)) listo();
+    }, true);
+  })();`;
+  doc.head.appendChild(s);
+}
+</script>
+"""
+components.html(SCRIPT_COPIAR, height=0)
 # Barra estilo Google (✕ | 🎤 📷 adentro de la caja) en todas las búsquedas de la app: ver lector/barra.py.
 components.html(barra.SCRIPT, height=0)
 
@@ -526,10 +585,43 @@ ESTILO_DESPLEGABLES = """<style>
 /* Adentro no se repite el título de la sección (ya está en el botón). */
 [class*="st-key-cuerpo_"] > [data-testid="stElementContainer"]:first-child:has([data-testid="stHeading"]) { display: none; }
 [class*="st-key-desplegable_"] button p { font-size: 1.2rem !important; font-weight: 700; text-align: left; }
-[class*="st-key-desplegable_"] button::after { content: "▾"; margin-left: auto; font-size: 1.3rem; padding-left: .5rem;
-  transition: transform .2s; }
+[class*="st-key-desplegable_"] button::after { content: "▾"; margin-left: auto; font-size: 2.6rem; line-height: 1; padding-left: .5rem;
+  color: #8B5A9E; transition: transform .2s; }  /* flecha grande (pedido de Edu, 2/12/2026) */
 </style>"""
 st.markdown(ESTILO_DESPLEGABLES, unsafe_allow_html=True)
+
+# Un color para cada menú, en tonos de farmacia (pedido de Edu, 2/12/2026), y los dibujos al lado del título:
+# las farmacéuticas en Control de trazabilidad y Germán (camisa a cuadros y anteojos) en Reportes.
+# Cada menú: (color fuerte, fondo claro, color del texto, dibujos).
+COLORES_MENUS = {
+    "modo_trazabilidad": ("#2E9D6B", "#e7f6ee", "#1f6b4a", ["claudia.svg", "fernanda.svg"]),
+    "modo_precios": ("#1E9AA8", "#e4f5f7", "#156c76", []),
+    "modo_german": ("#E0773C", "#fdeee4", "#9a4a1c", ["german_roc.svg"]),
+}
+
+
+def estilo_de_colores() -> str:
+    reglas = []
+    for clave, (fuerte, claro, texto, dibujos) in COLORES_MENUS.items():
+        b = f".st-key-desplegable_{clave} button"
+        reglas.append(f"{b}, {b}:hover, {b}:focus:not(:active) {{ border-color: {fuerte}55; border-left: 6px solid {fuerte};"
+                      f" background: linear-gradient(90deg, {claro}, #ffffff); color: {texto}; }}"
+                      f"{b}[kind='primary'] {{ border: 2px solid {fuerte}; border-left: 6px solid {fuerte}; }}"
+                      f"{b}::after {{ color: {fuerte}; }} {b} p {{ color: {texto}; }}")
+        archivos = [IMAGENES / "avatares" / d for d in dibujos if (IMAGENES / "avatares" / d).exists()]
+        if archivos:
+            fondos = ", ".join(f'url("data:image/svg+xml;base64,{en_base64(a)}") {i * 1.7}rem center / 2.3rem no-repeat'
+                               for i, a in enumerate(archivos))
+            ancho = 2.3 + 1.7 * (len(archivos) - 1)
+            reglas.append(f'{b}::before {{ content: ""; flex: none; width: {ancho}rem; height: 2.3rem; margin-right: .6rem;'
+                          f" background: {fondos}; }}")
+    return "<style>" + "".join(reglas) + "</style>"
+
+
+st.markdown(estilo_de_colores(), unsafe_allow_html=True)
+
+
+DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german")
 
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
@@ -539,8 +631,14 @@ def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool
 
     def cambiar():
         st.session_state[clave] = not st.session_state.get(clave)
-        if st.session_state[clave] and al_abrir:
-            al_abrir()
+        if st.session_state[clave]:
+            # Se abre uno y se cierran los otros, y la pantalla va al que se abrió (pedido de Edu, 2/12/2026).
+            for otro in DESPLEGABLES:
+                if otro != clave:
+                    st.session_state[otro] = False
+            animacion.ir_a(f"desplegable_{clave}")
+            if al_abrir:
+                al_abrir()
 
     # Abierto = botón "primary" (así el estilo sabe girar la flecha ▾ sin agregar nada más a la pantalla).
     with st.container(key=f"desplegable_{clave}"):
@@ -556,13 +654,21 @@ if st.query_params.get("seccion") == "precios":
     st.query_params.pop("seccion", None)
 
 
+CLAVE_FARMACEUTICAS = str(SECRETOS.get("clave_farmaceuticas", "") or "").strip()
+
+
 def mostrar_precios() -> None:
     if seccion_precios.pedir_clave(CLAVE_PRECIOS):
         seccion_precios.mostrar(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
                                 not in ("false", "0", "no"),
                                 # Para validar borradores se pide la misma clave de la app (elección de Edu,
                                 # 30/11/2026). Si algún día se pone clave_validar en Secrets, manda esa.
-                                clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
+                                clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP,
+                                # Al tocar su dibujo piden su clave: Germán la de su bandeja, Claudia y Fernanda
+                                # la de farmacéuticas (pedido de Edu, 2/12/2026). Sin clave en Secrets, entran.
+                                claves={"Germán": (str(SECRETOS.get("clave_german", "") or "").strip(), "german_ok"),
+                                        "Claudia": (CLAVE_FARMACEUTICAS, "farmaceutica_ok"),
+                                        "Fernanda": (CLAVE_FARMACEUTICAS, "farmaceutica_ok")})
 
 
 # ------------------------------------------------------------ 📢📬 Reportes a Germán ROC
@@ -577,10 +683,10 @@ if st.query_params.get("seccion") == "german":
 
 
 def seccion_reportes() -> None:
-    # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
+    # Cada vez que se abre, primero los dibujos de todos para elegir quién reporta (pedido de Edu, 2/12/2026):
+    # ya no queda elegido solo con el nombre tocado en Trazabilidad.
     if desplegable("modo_german", "📢📬 Reportes a Germán ROC", "Faltantes, reposiciones, sugerencias, incidencias y reclamos",
-                   al_abrir=lambda: st.session_state.update(pedido_de_app=st.session_state.get("usuario")
-                                                             or st.session_state.get("quien_precios"))):
+                   al_abrir=seccion_german.olvidar_persona):
         with st.container(key="cuerpo_german"):
             seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
                                    abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
@@ -592,7 +698,8 @@ if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo
     animacion.mostrar()
     st.stop()
 with zona_precios:
-    if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios"):
+    if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
+                   al_abrir=seccion_precios.olvidar_persona):
         with st.container(key="cuerpo_precios"):
             mostrar_precios()
 with zona_german:
@@ -601,7 +708,7 @@ with zona_german:
 # ------------------------------------------------------------ 💊📝 Control de trazabilidad
 # Lo de adentro se arma siempre (así no se pierden las fotos cargadas al cerrarlo), pero solo se ve si está abierto.
 with zona_trazabilidad:
-    traz_abierta = desplegable("modo_trazabilidad", "💊📝 Control de trazabilidad",
+    traz_abierta = desplegable("modo_trazabilidad", "Control de trazabilidad",
                                "Leé el DataMatrix de los medicamentos y registralos")
     cuerpo_trazabilidad = st.container(key="cuerpo_trazabilidad")
 if not traz_abierta:  # el estilo va adentro del mismo cuerpo, así no deja un espacio de más en la pantalla
@@ -614,14 +721,20 @@ if not traz_abierta:  # el estilo va adentro del mismo cuerpo, así no deja un e
 # trazabilidad; el resto del personal aparece en Gestión de Precios (pedido de Edu, 30/11/2026).
 # 2/12/2026 (pedido de Edu, igual que en Reportes a Germán): primero solo la lista de personas; al elegir,
 # la lista queda en una línea ("Sos X · tocá para cambiar") y recién ahí aparecen las opciones.
+def _al_elegir_traz(n: str | None) -> None:
+    # Claudia o Fernanda: la clave se pide apenas tocan su dibujo (pedido de Edu, 2/12/2026).
+    if n and USUARIOS.get(n, {}).get("rol", "").lower().startswith("farmac") and not st.session_state.get("farmaceutica_ok"):
+        st.session_state["_pedir_clave_farma"] = True
+
+
 with cuerpo_trazabilidad:
     _de_traz = quien_sos.de_trazabilidad(USUARIOS)
     _elegido = st.session_state.get("usuario")
     if _elegido in _de_traz:
         with st.expander(f"👤 Sos {_de_traz[_elegido].get('boton', _elegido)} · tocá para cambiar"):
-            nombre = quien_sos.botones(_de_traz, "usuario", titulo="")
+            nombre = quien_sos.botones(_de_traz, "usuario", titulo="", al_elegir=_al_elegir_traz)
     else:
-        nombre = quien_sos.botones(_de_traz, "usuario")
+        nombre = quien_sos.botones(_de_traz, "usuario", al_elegir=_al_elegir_traz)
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 
@@ -629,8 +742,10 @@ es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 #   clave_farmaceuticas = "la-clave"
 # Al tocar Claudia o Fernanda se pide una sola vez por sesión del navegador; sin esa línea entran como siempre.
 # Mientras no la pone, sigue como si no hubiera elegido nombre (así el resto de la app se sigue viendo).
-CLAVE_FARMACEUTICAS = str(SECRETOS.get("clave_farmaceuticas", "") or "").strip()
 if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"):
+    if st.session_state.pop("_pedir_clave_farma", False):
+        quien_sos.dialogo_clave(nombre, CLAVE_FARMACEUTICAS, "farmaceutica_ok",
+                                al_entrar=lambda: animacion.ir_a("desplegable_modo_trazabilidad"))
     with cuerpo_trazabilidad, st.form("form_clave_farmaceutica", border=True):
         st.markdown(f"🔒 **{nombre}, ingresá tu clave de farmacéutica**")
         escrita_farma = st.text_input("Clave", type="password", key="clave_farmaceutica_ingresada")
@@ -639,6 +754,7 @@ if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmace
 
             if _hmac.compare_digest(escrita_farma.strip().encode(), CLAVE_FARMACEUTICAS.encode()):
                 st.session_state["farmaceutica_ok"] = True
+                animacion.ir_a("desplegable_modo_trazabilidad")  # que no quede abajo, en las fotos
                 st.rerun()
             st.error("Clave incorrecta.")
     cuerpo_trazabilidad.caption("¿No sos farmacéutica? Tocá tu nombre arriba.")
@@ -891,12 +1007,22 @@ def botones_de_foto(ronda: int) -> list:
     return list(de_camara or []) + list(de_galeria or [])
 
 
+# Pestañas de Trazabilidad grandes y fáciles de tocar en el celular (pedido de Edu, 2/12/2026).
+cuerpo_trazabilidad.markdown(
+    "<style>.st-key-cuerpo_trazabilidad [role='tablist'] { display: flex !important; gap: .35rem; width: 100%; }"
+    ".st-key-cuerpo_trazabilidad [role='tab'] { flex: 1 1 0; display: flex; justify-content: center; align-items: center;"
+    " min-height: 3.2rem; padding: .5rem .3rem; border-radius: .8rem .8rem 0 0; background: #e7f6ee; }"
+    ".st-key-cuerpo_trazabilidad [role='tab'][aria-selected='true'] { background: #c9ecd9; }"
+    ".st-key-cuerpo_trazabilidad [role='tab'] p { font-size: 1.08rem !important; font-weight: 700; color: #1f6b4a;"
+    " white-space: normal; text-align: center; line-height: 1.15; }</style>", unsafe_allow_html=True)
 if puede_ver_registros:
     # Las farmacéuticas tienen tres secciones, así que van en pestañas.
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
-    nombres_tabs = ["📷 Leer fotos", "📄 Registros", "✅ Revisados"]
+    # 2/12/2026: ya no hay "Revisados": al marcar revisado pasa directo a "Archivados" (pedido de Edu).
+    # 2/12/2026: las pestañas dicen "A Registrar" y "Archivados", más grandes (pedido de Edu).
+    nombres_tabs = ["📷 Leer fotos", "📝 A Registrar", "📦 Archivados"]
     try:
-        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📄 Registros")
+        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
@@ -1011,6 +1137,8 @@ with tab_leer:
                 st.session_state["avisos"].append(
                     ("error", f"❌ No se pudo leer bien: {nombres}. **Sacá otra foto de ese envase** (está abajo, marcado con ❌).")
                 )
+                animacion.error("hubo un error en " + ("la foto cargada" if len(malas) == 1 else f"{len(malas)} fotos cargadas")
+                                + ". Sacá otra, está abajo con ❌")
             if listas or malas:
                 st.rerun()
 
@@ -1185,22 +1313,56 @@ def tarjeta_registro(r, con_tilde: bool = False) -> None:
         st.code(r.gtin or "—", language=None)
         st.caption(f"👤 Subió: **{r.usuario or '—'}** · 📅 {sin_segundos(r.fecha_registro) or '—'}")
         detalles = [f"- **{t}:** {getattr(r, c)}" for c, t in DETALLES_REGISTRO.items() if getattr(r, c, "")]
-        with st.expander("Más detalles"):
+        with st.popover("Más detalles"):  # popover: así puede ir adentro del desplegable del día
             st.markdown("\n".join(detalles) if detalles else "Sin más datos.")
         if con_tilde:
-            st.checkbox("✔ Revisado", key=clave_tilde(r))
+            # Al tildarlo aparece al lado 💾 Guardar: queda revisado y archivado solo ese (pedido de Edu, 2/12/2026).
+            col_tilde, col_guardar = st.columns([3, 2], vertical_alignment="center")
+            col_tilde.checkbox("✔ Revisado", key=clave_tilde(r))
+            if st.session_state.get(clave_tilde(r)):
+                col_guardar.button("💾 Guardar", key=f"guardar1_{r.gtin}_{r.serie}", type="primary",
+                                   use_container_width=True, on_click=guardar_revisados, args=([(r.gtin, r.serie)],))
+
+
+def guardar_revisados(claves: list[tuple[str, str]]) -> None:
+    """Marca revisados (por la farmacéutica elegida) y los pasa a Archivados, a su mes."""
+    n = registro.marcar_revisados(claves, usuario["nombre"])
+    registro.archivar_revisados()
+    animacion.listo('Quedó revisado y archivado' if n == 1 else f'Quedaron {n} revisados y archivados')
+    for clave in [k for k in st.session_state if str(k).startswith("tilde_")] + ["todos_pend"]:
+        st.session_state.pop(clave, None)
+    st.toast(f"{n} registro(s) revisado(s) y archivado(s) 📦")
+
+
+# Tarjetas más chicas (pedido de Edu, 2/12/2026: "reducir la información"): menos aire entre renglones
+# y recuadros de serie/GTIN más bajos.
+ESTILO_TARJETAS = """<style>
+[class*="st-key-reg_"] { gap: .35rem !important; padding: .6rem .8rem !important; }
+[class*="st-key-reg_"] pre { padding: .35rem .7rem !important; margin: 0 !important; }
+[class*="st-key-reg_"] [data-testid="stCaptionContainer"] { margin: 0 !important; line-height: 1.2; }
+[class*="st-key-reg_"] [data-testid="stPopover"] button { min-height: 2rem; padding: .1rem .7rem; }
+/* ✔ Revisado y 💾 Guardar en el mismo renglón, también en el celular. */
+[class*="st-key-reg_p_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .6rem; }
+[class*="st-key-reg_p_"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; }
+</style>"""
 
 
 def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
-    """Muestra los registros de a POR_PAGINA, con un botón para ver más."""
-    cuantos = st.session_state.get(f"pagina_{clave}", POR_PAGINA)
-    for r in vista.head(cuantos).itertuples():
-        tarjeta_registro(r, con_tilde)
-    if len(vista) > cuantos:
-        resto = len(vista) - cuantos
-        if st.button(f"⬇️ Ver {min(resto, POR_PAGINA)} más (quedan {resto})", key=f"ver_mas_{clave}", use_container_width=True):
-            st.session_state[f"pagina_{clave}"] = cuantos + POR_PAGINA
-            st.rerun()
+    """Los registros agrupados por día en desplegables (pedido de Edu, 2/12/2026): "Hoy (3)", "Ayer (5)",
+    "Lunes 30/11 (2)"... Solo el primero viene abierto, así no hay que deslizar tanto. Adentro, de a POR_PAGINA."""
+    st.markdown(ESTILO_TARJETAS, unsafe_allow_html=True)
+    for n, (dia, filas) in enumerate(registro.por_dia(vista)):
+        with st.expander(f"📅 {dia} ({len(filas)})", expanded=n == 0):
+            sub = f"{clave}_{n}"
+            cuantos = st.session_state.get(f"pagina_{sub}", POR_PAGINA)
+            for r in filas.head(cuantos).itertuples():
+                tarjeta_registro(r, con_tilde)
+            if len(filas) > cuantos:
+                resto = len(filas) - cuantos
+                if st.button(f"⬇️ Ver {min(resto, POR_PAGINA)} más (quedan {resto})", key=f"ver_mas_{sub}",
+                             use_container_width=True):
+                    st.session_state[f"pagina_{sub}"] = cuantos + POR_PAGINA
+                    st.rerun()
 
 
 def descargas(tabla, nombre: str, clave: str) -> None:
@@ -1216,8 +1378,11 @@ def descargas(tabla, nombre: str, clave: str) -> None:
 
 
 datos = registro.leer() if puede_ver_registros else registro.leer().iloc[0:0]
+if puede_ver_registros and (datos["revisado_por"] != "").any():
+    # Los que habían quedado en la vieja solapa "Revisados" pasan solos a Archivados, a su mes.
+    registro.archivar_revisados()
+    datos = registro.leer()
 pendientes = datos[datos["revisado_por"] == ""]
-revisados = datos[datos["revisado_por"] != ""]
 
 # 📄 Lo grabado (mostrador, pedido de Edu, 2/12/2026): se ve lo propio o lo de todo el equipo, lo más nuevo
 # arriba, con el mismo formato de tarjeta y el botón copiar. Solo para mirar: tildar y borrar sigue siendo de
@@ -1253,7 +1418,15 @@ if puede_ver_registros:
             vista = filtrar(pendientes, "pend")
             st.write(f"{len(vista)} registro(s) pendiente(s).")
             tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
-            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste, y tocá el botón para pasarlos a **Revisados**.")
+            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste y tocá **💾 Guardar**: quedan "
+                     "revisados y pasan a **Archivados**.")
+            # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
+            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
+
+            def guardar_todos(donde: str) -> None:
+                st.button(f"💾 Guardar todos los tildados ({len(tildados)})", type="primary", disabled=not tildados,
+                          key=f"pasar_revisados{donde}", use_container_width=True, on_click=guardar_revisados,
+                          args=(tildados,))
 
             # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
             def tildar_todos(filas=list(vista.itertuples())):
@@ -1261,72 +1434,21 @@ if puede_ver_registros:
                     st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
             st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+            guardar_todos("_arriba")
             lista_de_tarjetas(vista, "pend", con_tilde=True)
-            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
-            if st.button(
-                f"✅ Pasar {len(tildados)} a Revisados", type="primary", disabled=not tildados, key="pasar_revisados"
-            ):
-                n = registro.marcar_revisados(tildados, usuario["nombre"])
-                animacion.listo('Pasaron a Revisados')
-                for clave in [k for k in st.session_state if str(k).startswith("tilde_")] + ["todos_pend"]:
-                    st.session_state.pop(clave, None)
-                st.toast(f"{n} registro(s) pasaron a Revisados ✅")
-                st.rerun()
+            guardar_todos("")
             descargas(tabla, "Listado de registros sin revisar", "pend")
 
-    with tab_revisados:
-        st.caption("Registros que una farmacéutica ya vio y dio por buenos.")
-        if revisados.empty:
-            st.info("No hay registros revisados sin archivar.")
-        else:
-            vista = filtrar(revisados, "rev")
-            st.write(f"{len(vista)} registro(s) revisado(s).")
-            columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
-            tabla = vista[list(columnas)].rename(columns=columnas)
-            lista_de_tarjetas(vista, "rev")
-            descargas(tabla, "Listado de revisados", "rev")
-            with st.expander("¿Tildaste uno por error? Volverlo a pendientes"):
-                opciones = {f"{r.gtin} · serie {r.serie} · revisado por {r.revisado_por}": (r.gtin, r.serie) for r in vista.itertuples()}
-                elegido = st.selectbox("Registro", list(opciones), key="volver_pend")
-                if st.button("↩️ Volver a pendientes", key="btn_volver"):
-                    registro.desmarcar_revisado(*opciones[elegido])
-                    animacion.listo('Volvió a pendientes')
-                    st.rerun()
-
-            # Archivar por mes: Revisados queda limpio y cada mes se puede ver y bajar abajo.
-            with st.expander(f"📦 Archivar por mes los {len(revisados)} revisados"):
-                st.write(
-                    "Pasa **todos** los revisados a un archivo de su mes (según la fecha en que se guardaron) "
-                    "y los saca de esta lista. No se pierde nada: cada mes se puede ver y bajar en Excel acá abajo."
-                )
-                if st.button(f"📦 Archivar {len(revisados)} revisados", key="btn_archivar"):
-                    cuantos = registro.archivar_revisados()
-                    animacion.listo('Revisados archivados')
-                    detalle = ", ".join(f"{n} en {registro.nombre_del_mes(m)}" for m, n in cuantos.items())
-                    st.session_state["aviso_rev"] = ("success", f"📦 Archivados: {detalle}.")
-                    st.rerun()
-
-            # Eliminar todos: no se puede deshacer, por eso pregunta dos veces.
-            with st.expander(f"🗑️ Eliminar los {len(revisados)} revisados"):
-                st.warning(
-                    "Esto **borra para siempre** todos los revisados (no solo los filtrados) y **no se puede deshacer**. "
-                    "Si los querés guardar, mejor usá **Archivar por mes**. Los pendientes y los meses archivados no se tocan."
-                )
-
-                def eliminar_todos():
-                    n = registro.eliminar_revisados()
-                    animacion.listo('Revisados eliminados')
-                    st.session_state["aviso_rev"] = ("info", f"🗑️ Se eliminaron {n} revisados.")
-
-                borrar_con_doble_confirmacion("eliminar_rev", f"🗑️ Eliminar {len(revisados)} revisados", eliminar_todos)
-
+    with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado
         aviso = st.session_state.pop("aviso_rev", None)
         if aviso:
             getattr(st, aviso[0])(aviso[1])
 
         meses = registro.meses_archivados()
+        if not meses:
+            st.info("Todavía no hay nada archivado. Cuando marques registros como revisados, aparecen acá.")
         if meses:
-            st.subheader("📦 Meses archivados")
+            st.caption("Lo que una farmacéutica ya revisó, separado por mes. Lo más nuevo arriba.")
             cerrados = [registro.nombre_del_mes(m) for m in meses if registro.mes_cerrado(m)]
             if cerrados:
                 st.info(
@@ -1340,6 +1462,15 @@ if puede_ver_registros:
             tabla_mes = del_mes.iloc[::-1][list(columnas)].rename(columns=columnas)
             lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
             descargas(tabla_mes, f"Listado de revisados de {registro.nombre_del_mes(mes)}", f"mes_{mes}")
+            if not del_mes.empty:
+                with st.expander("↩️ ¿Se archivó uno por error? Volverlo a A Registrar"):
+                    opciones = {f"serie {r.serie} · GTIN {r.gtin} · revisado por {r.revisado_por}": (r.gtin, r.serie)
+                                for r in del_mes.iloc[::-1].itertuples()}
+                    elegido = st.selectbox("Registro", list(opciones), key="volver_pend")
+                    if st.button("↩️ Volver a A Registrar", key="btn_volver"):
+                        registro.volver_a_pendientes(mes, *opciones[elegido])
+                        animacion.listo("Volvió a A Registrar")
+                        st.rerun()
 
             # Cuando un mes ya terminó, se puede eliminar su archivo (después de bajar el Excel).
             if registro.mes_cerrado(mes):
@@ -2207,9 +2338,13 @@ if consultas.ARCHIVO.exists():
         if items_cajones:
             etiquetas.append(CAJONES_ETIQUETA)
         etiquetas.append(CONTROLADOS_ETIQUETA)
-        with st.container(key="categorias"):
-            categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
-                                 on_change=olvidar_busqueda)
+        # Pedido de Edu (2/12/2026): Ofertas, Cajones y Psicotrópicos van juntos en el desplegable "📌 Accesos rápidos".
+        # Al elegir uno, el título muestra cuál está abierto (y el desplegable se cierra para dejar ver la respuesta).
+        elegida = st.session_state.get("consulta_cat")
+        with st.expander("📌 Accesos rápidos" + (f" · {elegida}" if elegida in etiquetas else "")):
+            with st.container(key="categorias"):
+                categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
+                                     on_change=olvidar_busqueda)
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
