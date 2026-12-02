@@ -571,10 +571,9 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     # Bandeja: sin la clave no se ve nada; con mayúsculas (como a veces escribe el celular) entra.
     assert not any("de **Yesica Guzmán**" in m.value for m in at.markdown)
     at.text_input(key="clave_german_txt").input("nada")
-    at.button(key="FormSubmitter:form_clave_german-Entrar").click().run()
+    at.button(key="entrar_clave_german_txt").click().run()
     assert at.error
-    at.text_input(key="clave_german_txt").input("Clave-De-Prueba")
-    at.button(key="FormSubmitter:form_clave_german-Entrar").click().run()
+    at.text_input(key="clave_german_txt").input("Clave-De-Prueba").run()  # entra sola, sin Entrar
     assert not at.exception and any("de **Yesica Guzmán** (Ventas)" in m.value for m in at.markdown)
     assert any(c.value == "No hay Ibupirac 600" for c in at.code)  # el mensaje, con botón copiar
 
@@ -874,8 +873,7 @@ def test_clave_apenas_tocan_el_dibujo(tmp_path, monkeypatch):
     elegir(at, "Claudia").run()
     assert "clave_dialogo_farmaceutica_ok" in [t.key for t in at.text_input]  # se abrió la ventanita
     # AppTest no corre la ventanita sola (en el navegador sí, probado): se usa la caja de abajo, que es igual.
-    at.text_input(key="clave_farmaceutica_ingresada").input("farma")
-    at.button(key="FormSubmitter:form_clave_farmaceutica-Entrar").click().run()
+    at.text_input(key="clave_farmaceutica_ingresada").input("farma").run()  # entra sola, sin Entrar
     assert not at.exception and at.session_state["farmaceutica_ok"]
     assert at.tabs[1].label == "📝 A Registrar" and at.tabs[2].label == "📦 Archivados"
 
@@ -883,11 +881,11 @@ def test_clave_apenas_tocan_el_dibujo(tmp_path, monkeypatch):
     tocar(at, "quien_precios", "Germán").run()
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # sin clave, no entra
     assert "clave_dialogo_german_ok" in [t.key for t in at.text_input]
-    at.text_input(key="clave_precios_german_ok").input("mal")
-    at.button(key="FormSubmitter:form_clave_precios_german_ok-Entrar").click().run()
+    at.text_input(key="clave_precios_german_ok").input("mal").run()
+    assert not at.error  # mientras escribe no avisa nada
+    at.button(key="entrar_clave_precios_german_ok").click().run()
     assert any("Clave incorrecta" in e.value for e in at.error)
-    at.text_input(key="clave_precios_german_ok").input("roc")
-    at.button(key="FormSubmitter:form_clave_precios_german_ok-Entrar").click().run()
+    at.text_input(key="clave_precios_german_ok").input("roc").run()  # entra sola
     assert not at.exception and at.session_state["german_ok"]
     assert [t for t in at.text_input if (t.key or "").startswith("pistola")]
 

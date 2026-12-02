@@ -717,13 +717,9 @@ def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> Non
             st.info("Para activar esta parte hace falta la clave de la app (`clave_app` en Streamlit Secrets).")
             return
         if not st.session_state.get("validar_ok"):
-            with st.form("form_validar", border=False):
-                escrita = st.text_input("Clave de la app", type="password", key="clave_validar_txt")
-                if st.form_submit_button("Entrar"):
-                    if hmac.compare_digest(escrita.strip(), clave):
-                        st.session_state["validar_ok"] = True
-                        st.rerun()
-                    st.error("Clave incorrecta.")
+            import quien_sos
+
+            quien_sos.caja_clave(clave, "validar_ok", "clave_validar_txt", etiqueta="Clave de la app")
             return
         todos = _borradores()
         pendientes = [b for b in todos if b.get("estado") == registro.BORRADOR]
@@ -792,14 +788,11 @@ def pedir_clave(clave: str) -> bool:
     """La contraseña de la pestaña Precios (clave_precios en Secrets), una vez por sesión."""
     if not clave or st.session_state.get("precios_ok"):
         return True
-    with st.form("form_clave_precios", border=True):
-        st.markdown("🔒 **Ingresá la contraseña de Precios**")
-        escrita = st.text_input("Contraseña", type="password", key="clave_precios_txt")
-        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
-            if hmac.compare_digest(escrita.strip(), clave):
-                st.session_state["precios_ok"] = True
-                st.rerun()
-            st.error("Contraseña incorrecta.")
+    import quien_sos
+
+    with st.container(border=True):
+        st.markdown("🔒 **Ingresá la contraseña de Precios** (entra sola cuando esté bien)")
+        quien_sos.caja_clave(clave, "precios_ok", "clave_precios_txt", etiqueta="Contraseña")
     return False
 
 

@@ -783,17 +783,10 @@ if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmace
     if st.session_state.pop("_pedir_clave_farma", False):
         quien_sos.dialogo_clave(nombre, CLAVE_FARMACEUTICAS, "farmaceutica_ok",
                                 al_entrar=lambda: animacion.ir_a("desplegable_modo_trazabilidad"))
-    with cuerpo_trazabilidad, st.form("form_clave_farmaceutica", border=True):
+    with cuerpo_trazabilidad, st.container(border=True):
         st.markdown(f"🔒 **{nombre}, ingresá tu clave de farmacéutica**")
-        escrita_farma = st.text_input("Clave", type="password", key="clave_farmaceutica_ingresada")
-        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
-            import hmac as _hmac
-
-            if _hmac.compare_digest(escrita_farma.strip().encode(), CLAVE_FARMACEUTICAS.encode()):
-                st.session_state["farmaceutica_ok"] = True
-                animacion.ir_a("desplegable_modo_trazabilidad")  # que no quede abajo, en las fotos
-                st.rerun()
-            st.error("Clave incorrecta.")
+        quien_sos.caja_clave(CLAVE_FARMACEUTICAS, "farmaceutica_ok", "clave_farmaceutica_ingresada",
+                             al_entrar=lambda: animacion.ir_a("desplegable_modo_trazabilidad"))
     cuerpo_trazabilidad.caption("¿No sos farmacéutica? Tocá tu nombre arriba.")
     usuario, es_farmaceutica = None, False
 

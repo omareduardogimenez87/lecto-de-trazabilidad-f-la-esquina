@@ -114,18 +114,83 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
     return st.session_state.get(prefijo)
 
 
-def _formulario_clave(nombre: str, correcta: str, marca: str, clave: str, al_entrar=None) -> None:
+# Todas las claves entran solas (pedido de Edu, 2/12/2026): apenas se ve la caja, el cursor ya está ahí; y al
+# dejar de escribir un instante, la página manda un Enter "de mentira" que solo prueba la clave. Si está bien,
+# entra; si no, no muestra nada (sigue escribiendo). El aviso "incorrecta" sale solo al tocar Entrar.
+# Sirve también para la caja que está en una pestaña: se pone el cursor cuando la pestaña se abre.
+SCRIPT_CLAVE_SOLA = """
+<script>
+const doc = window.parent.document;
+if (!doc.getElementById('script-clave-sola-v1')) {
+  const s = doc.createElement('script');
+  s.id = 'script-clave-sola-v1';
+  s.textContent = `(() => {
+    let pendiente = false;
+    const preparar = () => {
+      pendiente = false;
+      document.querySelectorAll('[class*="st-key-clave_sola_"] input').forEach(caja => {
+        if (!caja.dataset.sola) {
+          caja.dataset.sola = '1';
+          caja.setAttribute('autocomplete', 'current-password');
+          let reloj = null;
+          caja.addEventListener('input', () => {
+            clearTimeout(reloj);
+            if (!caja.value.trim()) return;
+            reloj = setTimeout(() => caja.dispatchEvent(new KeyboardEvent('keydown',
+              {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true})), 500);
+          });
+        }
+        const visible = caja.offsetParent !== null;
+        if (!visible) { delete caja.dataset.foco; return; }
+        if (!caja.dataset.foco) { caja.dataset.foco = '1'; if (!caja.value) caja.focus({preventScroll: true}); }
+      });
+    };
+    const pronto = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(preparar); } };
+    new MutationObserver(pronto).observe(document.body, {childList: true, subtree: true, attributes: true,
+      attributeFilter: ['hidden', 'style', 'class', 'aria-hidden', 'aria-selected']});
+    document.addEventListener('click', () => setTimeout(preparar, 120), true);
+    preparar();
+  })();`;
+  doc.head.appendChild(s);
+}
+</script>
+"""
+
+
+def caja_clave(correcta: str, marca: str, clave: str, al_entrar=None, etiqueta: str = "Clave",
+               sin_mayusculas: bool = False) -> None:
+    """La caja de una clave que entra sola. Al acertar queda st.session_state[marca] = True."""
     import hmac
 
-    with st.form(f"form_{clave}", border=False):
-        escrita = st.text_input("Clave", type="password", key=clave)
-        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
-            if hmac.compare_digest(escrita.strip().encode(), correcta.encode()):
-                st.session_state[marca] = True
-                if al_entrar:
-                    al_entrar()
-                st.rerun()
-            st.error("Clave incorrecta.")
+    import streamlit.components.v1 as components
+
+    def probar(con_aviso: bool) -> None:
+        escrita = (st.session_state.get(clave) or "").strip()
+        a, b = escrita, correcta.strip()
+        if sin_mayusculas:  # el celular a veces pone la primera letra en mayúscula
+            a, b = a.lower(), b.lower()
+        if escrita and hmac.compare_digest(a.encode(), b.encode()):
+            st.session_state[marca] = True
+            st.session_state[f"_{clave}_entro"] = True
+        else:
+            st.session_state[f"_{clave}_mal"] = con_aviso
+
+    with st.container(key=f"clave_sola_{clave}"):
+        st.text_input(etiqueta, type="password", key=clave, on_change=probar, args=(False,),
+                      placeholder="Escribila: entra sola cuando esté bien")
+    st.button("Entrar", type="primary", use_container_width=True, key=f"entrar_{clave}", on_click=probar,
+              args=(True,))
+    if st.session_state.pop(f"_{clave}_mal", False):
+        st.error("Clave incorrecta.")
+    components.html(SCRIPT_CLAVE_SOLA, height=0)
+    if st.session_state.pop(f"_{clave}_entro", False):
+        if al_entrar:
+            al_entrar()
+        st.rerun()  # en la ventanita, también la cierra
+
+
+def _formulario_clave(nombre: str, correcta: str, marca: str, clave: str, al_entrar=None) -> None:
+    caja_clave(correcta, marca, clave, al_entrar)
 
 
 @st.dialog("🔒 Ingresá tu clave")

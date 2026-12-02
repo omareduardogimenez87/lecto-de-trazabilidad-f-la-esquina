@@ -548,15 +548,11 @@ def pedir_clave(clave: str) -> bool:
         st.warning("🔒 La bandeja todavía no tiene contraseña. Hay que cargar **clave_german** en Secrets "
                    "(Streamlit → Settings → Secrets).")
         return False
-    with st.form("form_clave_german", border=True):
-        st.markdown("🔒 **Bandeja de Germán:** ingresá la contraseña")
-        escrita = st.text_input("Contraseña", type="password", key="clave_german_txt")
-        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
-            # Sin distinguir mayúsculas: el celular a veces pone la primera letra en mayúscula.
-            if hmac.compare_digest(escrita.strip().lower().encode(), clave.strip().lower().encode()):
-                st.session_state["german_ok"] = True
-                st.rerun()
-            st.error("Contraseña incorrecta.")
+    import quien_sos
+
+    with st.container(border=True):
+        st.markdown("🔒 **Bandeja de Germán:** poné tu contraseña (entra sola cuando esté bien)")
+        quien_sos.caja_clave(clave, "german_ok", "clave_german_txt", etiqueta="Contraseña", sin_mayusculas=True)
     return False
 
 
