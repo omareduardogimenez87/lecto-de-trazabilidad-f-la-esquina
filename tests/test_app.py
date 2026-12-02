@@ -917,3 +917,14 @@ def test_fotos_de_iphone_heic_se_pueden_leer():
     pillow_heif.from_pillow(Image.new("RGB", (40, 30), "white")).save(buf, format="HEIF")
     img = abrir(io.BytesIO(buf.getvalue()))
     assert img.size == (40, 30)
+
+
+def test_contrasena_entra_sola_sin_apretar_entrar():
+    """Apenas la contraseña está bien, entra sola; si está mal y no tocó Entrar, no muestra error (Edu, 2/12/2026)."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_app"] = "mitre123"
+    at.run()
+    at.text_input(key="clave_ingresada").input("mitre").run()  # todavía escribiendo
+    assert not at.error and not [t for t in at.text_input if t.key == "consulta_txt"]
+    at.text_input(key="clave_ingresada").input("mitre123").run()  # sin tocar Entrar
+    assert not at.exception and [t for t in at.text_input if t.key == "consulta_txt"]
