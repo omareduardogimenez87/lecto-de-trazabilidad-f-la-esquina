@@ -26,6 +26,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+import animacion
 import seccion_german
 import quien_sos
 import seccion_precios
@@ -34,7 +35,7 @@ import seccion_precios
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos):
+for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos, animacion):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
@@ -51,16 +52,26 @@ USUARIOS = {u["nombre"]: u for u in CONFIG["usuarios"]}
 SUCURSAL = CONFIG.get("sucursal", "")
 CAMPOS = [("gtin", "GTIN (01)"), ("serie", "Serie (21)"), ("lote", "Lote (10)"), ("vencimiento", "Vencimiento"), ("elaboracion", "Elaboración")]
 EN_MAYUSCULAS = ("gtin", "serie", "lote")
-# Columnas que se ven en Registros y Revisados y salen en el Excel, con su título.
-# "Estado" no se muestra (pedido de Edu), pero se sigue guardando en el registro.
+# Columnas del Excel que se descarga de Registros y Revisados, con su título. Mismo orden que
+# la pantalla (Serie, GTIN, quién y cuándo) y después todo lo demás (pedido de Edu, 1/12).
+# En pantalla "Estado" no se muestra (pedido de Edu), pero sí va en el Excel y en la planilla.
 COLUMNAS_REGISTRO = {
-    "gtin": "GTIN",
     "serie": "Serie",
+    "gtin": "GTIN",
+    "usuario": "Envió",
+    "fecha_registro": "Guardado el",
     "lote": "Lote",
     "vencimiento": "Vencimiento",
-    "usuario": "Envió",
+    "elaboracion": "Elaboración",
     "fecha_foto": "Fecha de la foto",
-    "fecha_registro": "Guardado el",
+    "origen_fecha_foto": "De dónde salió la fecha",
+    "fuente": "Cómo se leyó",
+    "estado": "Estado",
+    "gtin_valido": "GTIN válido",
+    "avisos": "Avisos",
+    "archivo_foto": "Archivo de la foto",
+    "rol": "Rol",
+    "sucursal": "Sucursal",
 }
 
 IMAGENES = Path(__file__).parent / "imagenes"
@@ -117,14 +128,16 @@ if (!doc.getElementById('script-cargando-v3')) {
       {tipo: 'clic', en: LUGAR('btn_ir_a_german'), textos: ['👋 Abriendo Pedidos para Germán…', '📥 Trayendo la bandeja…']},
       {tipo: 'foto', en: LUGAR('g_camara_, g_galeria_'), espera: 20000, textos: ['🖼️ Adjuntando la foto…', '🗜️ Achicando la imagen…']},
       {tipo: 'foto', en: LUGAR('g_escanear_'), espera: 20000, textos: ['📟 Leyendo el código del producto…', '🔖 Buscando el nombre…']},
-      {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📬 Enviando a Germán…', '🚀 Ya casi llega…']},
+      {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📢 Enviando el reporte…', '📬 Llegando al buzón de Germán…']},
       {tipo: 'clic', en: LUGAR('volver_app'), textos: ['🏠 Volviendo a la app…']},
       {tipo: 'clic', en: LUGAR('guardar_proceso_, archivar_, volver_'),
        textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
+      {tipo: 'clic', en: LUGAR('estado_, borrar_'), textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
       // 📷 Leer fotos
       {tipo: 'foto', en: LUGAR('camara, galeria, recamara_'), espera: 20000,
        textos: ['Cargando, espere unos segundos', '🧬 Leyendo el DataMatrix…', '📅 Anotando lote y vencimiento…']},
       {tipo: 'clic', en: LUGAR('guardar_todas'), textos: ['💾 Guardando las fotos…', '📤 Subiendo a la planilla…']},
+      {tipo: 'clic', en: LUGAR('guardar_, reemplazar_'), textos: ['💾 Guardando el registro…', '📤 Subiendo a la planilla…']},
       // 📄 Registros (farmacéuticas)
       {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
       {tipo: 'clic', en: LUGAR('pasar_revisados, btn_volver, btn_archivar'),
@@ -138,6 +151,9 @@ if (!doc.getElementById('script-cargando-v3')) {
       {tipo: 'clic', en: LUGAR('buscador') + ' [data-testid="stFormSubmitButton"]', caja: LUGAR('buscador') + ' input',
        textos: ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
       {tipo: 'clic', en: LUGAR('btn_nota'), textos: ['✍️ Enviando la nota…']},
+      {tipo: 'clic', en: LUGAR('borrar_nota_, resuelta_, enviar_nota_precios'), textos: ['✍️ Guardando la nota…']},
+      {tipo: 'clic', en: LUGAR('aprobar_, rechazar_, volver_borrador'), textos: ['✅ Guardando la decisión…', '🗂️ Actualizando la lista…']},
+      {tipo: 'clic', en: '[class*="_2_si"]', textos: ['🗑️ Eliminando…', '🧹 Limpiando la lista…']},
       // 🏷️ Gestión de Precios
       {tipo: 'clic', en: LUGAR('ir_a_precios'), textos: ['🏪 Abriendo Gestión de Precios…', '📃 Trayendo las listas…']},
       {tipo: 'enter', en: LUGAR('pistola_'), textos: ['🏷️ Buscando el precio…', '💲 Armando la tarjeta…']},
@@ -549,27 +565,38 @@ def mostrar_precios() -> None:
                                 clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
 
 
+# ------------------------------------------------------------ 📢📬 Reportes a Germán ROC
+# Pedido de Edu (30/11/2026): cualquiera le manda a Germán un faltante, reposición, sugerencia o incidencia;
+# Germán los lee, tilda, archiva y elimina con su contraseña (en Secrets:  clave_german = "la-clave").
+# 2/12/2026: el botón se llama "Reportes a Germán ROC" y también aparece al final de Gestión de Precios
+# (para quien entra solo a Precios; en la app completa ya está justo debajo).
+# Link directo a la bandeja para Germán: ?seccion=german
+if st.query_params.get("seccion") == "german":
+    st.session_state.update(modo_german=True, abrir_bandeja=True)
+    st.query_params.pop("seccion", None)
+
+
+def seccion_reportes() -> None:
+    # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
+    if desplegable("modo_german", "📢📬 Reportes a Germán ROC", "Faltantes, reposiciones, sugerencias, incidencias y reclamos",
+                   al_abrir=lambda: st.session_state.update(pedido_de_app=st.session_state.get("usuario")
+                                                             or st.session_state.get("quien_precios"))):
+        with st.container(key="cuerpo_german"):
+            seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
+                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
+
+
 if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo ve esa sección
     mostrar_precios()
+    seccion_reportes()  # al final de Precios, también los reportes a Germán (pedido de Edu, 2/12)
+    animacion.mostrar()
     st.stop()
 with zona_precios:
     if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios"):
         with st.container(key="cuerpo_precios"):
             mostrar_precios()
-# ------------------------------------------------------------ 📬 Pedidos y novedades para Germán
-# Pedido de Edu (30/11/2026): cualquiera le manda a Germán un faltante, reposición, sugerencia o incidencia;
-# Germán los lee, tilda, archiva y elimina con su contraseña (en Secrets:  clave_german = "la-clave").
-# Link directo a la bandeja para Germán: ?seccion=german
-if st.query_params.get("seccion") == "german":
-    st.session_state.update(modo_german=True, abrir_bandeja=True)
-    st.query_params.pop("seccion", None)
 with zona_german:
-    # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
-    if desplegable("modo_german", "📬 Pedidos y novedades para Germán ROC", "Faltantes, reposiciones, sugerencias e incidencias",
-                   al_abrir=lambda: st.session_state.update(pedido_de_app=st.session_state.get("usuario"))):
-        with st.container(key="cuerpo_german"):
-            seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
-                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
+    seccion_reportes()
 
 # ------------------------------------------------------------ 💊📝 Control de trazabilidad
 # Lo de adentro se arma siempre (así no se pierden las fotos cargadas al cerrarlo), pero solo se ve si está abierto.
@@ -693,6 +720,7 @@ def guardar_varios(lista: list[dict]) -> None:
         guardadas += 1
     if guardadas:
         st.session_state["avisos"].append(("success", f"✅ Se guardaron correctamente {guardadas} foto(s)."))
+        animacion.listo('Fotos guardadas')
     duplicadas = len(lista) - guardadas
     if duplicadas:
         st.session_state["avisos"].append(
@@ -745,6 +773,7 @@ def guardar_item(it: dict) -> None:
         it["duplicado"] = previo  # la tarjeta muestra el aviso con las opciones
         return
     registro.guardar([fila])
+    animacion.listo('Registro guardado')
     cerrar_tarjeta(it, ("success", f"✅ Guardado: GTIN {fila['gtin']} · serie {fila['serie']}. Ya podés cargar la próxima foto."))
 
 
@@ -882,6 +911,7 @@ def nota_u_observacion() -> None:
                 texto = st.session_state.get("texto_nota", "").strip()
                 if texto:
                     st.session_state["mis_notas"].append(registro.guardar_nota(usuario["nombre"], texto))
+                    animacion.listo('Nota enviada')
                     st.session_state["texto_nota"] = ""
                     st.session_state["nota_enviada"] = True
 
@@ -915,6 +945,7 @@ def nota_u_observacion() -> None:
                     c1.markdown(f"**{n.usuario}** · {n.fecha}  \n{n.nota}")
                     if c2.button("✅ Listo, borrar", key=f"borrar_nota_{n.id}", use_container_width=True):
                         registro.borrar_nota(n.id)
+                        animacion.listo('Nota borrada')
                         st.rerun()
 
 
@@ -1006,6 +1037,7 @@ with tab_leer:
                 b1, b2 = st.columns(2)
                 if b1.button("🔁 Reemplazar con estos datos", key=f"reemplazar_{it['id']}", use_container_width=True):
                     registro.reemplazar(fila_de(it))
+                    animacion.listo('Registro reemplazado')
                     cerrar_tarjeta(it, ("success", "🔁 Se reemplazó el registro anterior con los datos nuevos. Ya podés cargar la próxima foto."))
                     st.rerun()
                 if b2.button("🗑️ Descartar y dejar el anterior", key=f"descartar_{it['id']}", use_container_width=True):
@@ -1101,6 +1133,58 @@ def filtrar(datos, clave: str):
     return vista
 
 
+# Lo que va en "Más detalles" de cada registro (pedido de Edu, 1/12: arriba solo serie, GTIN,
+# quién lo subió y la fecha). La planilla y el Excel siguen teniendo todo.
+DETALLES_REGISTRO = {
+    "lote": "Lote",
+    "vencimiento": "Vencimiento",
+    "elaboracion": "Elaboración",
+    "fecha_foto": "Fecha de la foto",
+    "fuente": "Cómo se leyó",
+    "revisado_por": "Revisado por",
+    "revisado_el": "Revisado el",
+}
+POR_PAGINA = 20  # registros que se ven de una vez; "Ver más" muestra los siguientes
+
+
+def sin_segundos(fecha: str) -> str:
+    """'01/12/2026 14:32:10' -> '01/12/2026 14:32' (para que entre en una línea en el celular)."""
+    return fecha[:-3] if len(fecha) == 19 and fecha[-3] == ":" else fecha
+
+
+def clave_tilde(r) -> str:
+    return f"tilde_{r.gtin}_{r.serie}"
+
+
+def tarjeta_registro(r, con_tilde: bool = False) -> None:
+    """Un registro: 1º N° de serie, 2º GTIN (los dos con botón copiar), 3º quién lo subió y cuándo.
+    El resto, en "Más detalles". El botón copiar es el de st.code: aparece al pasar el mouse
+    (en la PC) o al tocar el número (en el celular)."""
+    with st.container(border=True, key=f"reg_{'p' if con_tilde else 'r'}_{r.gtin}_{r.serie}"):
+        st.caption("N° de serie")
+        st.code(r.serie or "—", language=None)
+        st.caption("GTIN")
+        st.code(r.gtin or "—", language=None)
+        st.caption(f"👤 Subió: **{r.usuario or '—'}** · 📅 {sin_segundos(r.fecha_registro) or '—'}")
+        detalles = [f"- **{t}:** {getattr(r, c)}" for c, t in DETALLES_REGISTRO.items() if getattr(r, c, "")]
+        with st.expander("Más detalles"):
+            st.markdown("\n".join(detalles) if detalles else "Sin más datos.")
+        if con_tilde:
+            st.checkbox("✔ Revisado", key=clave_tilde(r))
+
+
+def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
+    """Muestra los registros de a POR_PAGINA, con un botón para ver más."""
+    cuantos = st.session_state.get(f"pagina_{clave}", POR_PAGINA)
+    for r in vista.head(cuantos).itertuples():
+        tarjeta_registro(r, con_tilde)
+    if len(vista) > cuantos:
+        resto = len(vista) - cuantos
+        if st.button(f"⬇️ Ver {min(resto, POR_PAGINA)} más (quedan {resto})", key=f"ver_mas_{clave}", use_container_width=True):
+            st.session_state[f"pagina_{clave}"] = cuantos + POR_PAGINA
+            st.rerun()
+
+
 def descargas(tabla, nombre: str, clave: str) -> None:
     """Botón para bajar la tabla en Excel. El título y el nombre del archivo llevan
     el rango de fechas de lo que se está mostrando (según "Guardado el")."""
@@ -1127,27 +1211,25 @@ if puede_ver_registros:
             st.write(f"{len(vista)} registro(s) pendiente(s).")
             tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
             st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste, y tocá el botón para pasarlos a **Revisados**.")
-            # "Seleccionar todo" tilda todos los que se ven ahora (respeta el filtro y la búsqueda).
-            todos = st.checkbox(f"Seleccionar todo ({len(tabla)})", key="todos_pend")
-            tabla.insert(0, "Revisado", todos)
-            editada = st.data_editor(
-                tabla,
-                hide_index=True,
-                use_container_width=True,
-                disabled=[c for c in tabla.columns if c != "Revisado"],
-                column_config={"Revisado": st.column_config.CheckboxColumn("✔ Revisado", help="Visto y guardado por la farmacéutica")},
-                key=f"editor_pendientes_{int(todos)}",  # al cambiar "Seleccionar todo" se arma de nuevo
-            )
-            tildados = editada[editada["Revisado"]]
+
+            # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
+            def tildar_todos(filas=list(vista.itertuples())):
+                for r in filas:
+                    st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
+
+            st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+            lista_de_tarjetas(vista, "pend", con_tilde=True)
+            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
             if st.button(
-                f"✅ Pasar {len(tildados)} a Revisados", type="primary", disabled=tildados.empty, key="pasar_revisados"
+                f"✅ Pasar {len(tildados)} a Revisados", type="primary", disabled=not tildados, key="pasar_revisados"
             ):
-                n = registro.marcar_revisados(list(zip(tildados["GTIN"], tildados["Serie"])), usuario["nombre"])
-                for clave in ("editor_pendientes_0", "editor_pendientes_1", "todos_pend"):
+                n = registro.marcar_revisados(tildados, usuario["nombre"])
+                animacion.listo('Pasaron a Revisados')
+                for clave in [k for k in st.session_state if str(k).startswith("tilde_")] + ["todos_pend"]:
                     st.session_state.pop(clave, None)
                 st.toast(f"{n} registro(s) pasaron a Revisados ✅")
                 st.rerun()
-            descargas(tabla.drop(columns="Revisado"), "Listado de registros sin revisar", "pend")
+            descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:
         st.caption("Registros que una farmacéutica ya vio y dio por buenos.")
@@ -1158,13 +1240,14 @@ if puede_ver_registros:
             st.write(f"{len(vista)} registro(s) revisado(s).")
             columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
             tabla = vista[list(columnas)].rename(columns=columnas)
-            st.dataframe(tabla, hide_index=True, use_container_width=True)
+            lista_de_tarjetas(vista, "rev")
             descargas(tabla, "Listado de revisados", "rev")
             with st.expander("¿Tildaste uno por error? Volverlo a pendientes"):
                 opciones = {f"{r.gtin} · serie {r.serie} · revisado por {r.revisado_por}": (r.gtin, r.serie) for r in vista.itertuples()}
                 elegido = st.selectbox("Registro", list(opciones), key="volver_pend")
                 if st.button("↩️ Volver a pendientes", key="btn_volver"):
                     registro.desmarcar_revisado(*opciones[elegido])
+                    animacion.listo('Volvió a pendientes')
                     st.rerun()
 
             # Archivar por mes: Revisados queda limpio y cada mes se puede ver y bajar abajo.
@@ -1175,6 +1258,7 @@ if puede_ver_registros:
                 )
                 if st.button(f"📦 Archivar {len(revisados)} revisados", key="btn_archivar"):
                     cuantos = registro.archivar_revisados()
+                    animacion.listo('Revisados archivados')
                     detalle = ", ".join(f"{n} en {registro.nombre_del_mes(m)}" for m, n in cuantos.items())
                     st.session_state["aviso_rev"] = ("success", f"📦 Archivados: {detalle}.")
                     st.rerun()
@@ -1188,6 +1272,7 @@ if puede_ver_registros:
 
                 def eliminar_todos():
                     n = registro.eliminar_revisados()
+                    animacion.listo('Revisados eliminados')
                     st.session_state["aviso_rev"] = ("info", f"🗑️ Se eliminaron {n} revisados.")
 
                 borrar_con_doble_confirmacion("eliminar_rev", f"🗑️ Eliminar {len(revisados)} revisados", eliminar_todos)
@@ -1210,7 +1295,7 @@ if puede_ver_registros:
             st.write(f"{len(del_mes)} registro(s) en {registro.nombre_del_mes(mes)}.")
             columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
             tabla_mes = del_mes.iloc[::-1][list(columnas)].rename(columns=columnas)
-            st.dataframe(tabla_mes, hide_index=True, use_container_width=True)
+            lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
             descargas(tabla_mes, f"Listado de revisados de {registro.nombre_del_mes(mes)}", f"mes_{mes}")
 
             # Cuando un mes ya terminó, se puede eliminar su archivo (después de bajar el Excel).
@@ -1223,6 +1308,7 @@ if puede_ver_registros:
 
                     def eliminar_este_mes(mes=mes):
                         n = registro.eliminar_mes(mes)
+                        animacion.listo('Mes eliminado')
                         st.session_state.pop("mes_archivo", None)
                         st.session_state["aviso_rev"] = ("info", f"🗑️ Se eliminó {registro.nombre_del_mes(mes)} ({n} registros).")
 
@@ -2436,3 +2522,6 @@ st.markdown(
     </div>""",
     unsafe_allow_html=True,
 )
+
+# ✅ Cartel de "listo" de la última operación (si hubo una): ver animacion.py.
+animacion.mostrar()
