@@ -487,7 +487,7 @@ def mandar(usuarios: dict | None = None) -> None:
                 texto = "\n".join(f"📦 {linea_de_producto(i)}" for i in productos) + (f"\n{texto}" if texto else "")
             st.session_state["repo_lista"] = []
             st.session_state["ronda_repo"] = st.session_state.get("ronda_repo", 0) + 1
-        animacion.listo('Reporte enviado')
+        animacion.listo('Quedó grabado con éxito el reporte a Germán')
         registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
                                 st.session_state.pop("pedido_foto", ""))
         st.session_state["pedido_texto"] = ""

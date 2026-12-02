@@ -112,9 +112,9 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v3')) {
+if (!doc.getElementById('script-cargando-v4')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v3';
+  s.id = 'script-cargando-v4';
   s.textContent = `(() => {
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
     // tipo: 'foto' (se elige una foto), 'enter' (se escribe y se aprieta Enter o la pistola) o 'clic' (botón).
@@ -183,8 +183,14 @@ if (!doc.getElementById('script-cargando-v3')) {
       if (c) c.remove();
       c = document.createElement('div');
       c.id = 'aviso-cargando';
-      c.innerHTML = '<div class="aviso-caja"><div class="aviso-rueda"><span></span></div><div class="aviso-texto"></div>'
-        + '<div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
+      c.innerHTML = '<div class="aviso-caja"><div class="aviso-anillo"><div class="aviso-rueda"></div><div class="aviso-cara"></div></div>'
+        + '<div class="aviso-nombre"></div><div class="aviso-texto"></div><div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
+      // Con el dibujo y el nombre de quien está usando la app (pedido de Edu, 2/12/2026). Lo anota animacion.py.
+      const p = window.__persona, cara = c.querySelector('.aviso-cara');
+      if (p && p.img) cara.style.backgroundImage = 'url("' + p.img + '")';
+      else if (p && p.emoji) { cara.textContent = p.emoji; cara.classList.add('emoji'); }
+      else cara.classList.add('punto');
+      if (p && p.nombre) c.querySelector('.aviso-nombre').textContent = p.nombre + '! Tené paciencia 🙌';
       document.body.appendChild(c);
       const texto = c.querySelector('.aviso-texto');
       let n = 0;
@@ -256,10 +262,16 @@ if (!doc.getElementById('script-cargando-v3')) {
       border: 2px solid #8B5A9E; border-radius: 1.2rem; padding: 1.4rem 1.6rem 1.1rem; font-size: 1.2rem; font-weight: 700;
       text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);
       animation: aviso-late 1.8s ease-in-out infinite; }
-    #aviso-cargando .aviso-rueda { position: relative; width: 3rem; height: 3rem; margin: 0 auto .8rem; border-radius: 50%;
+    #aviso-cargando .aviso-anillo { position: relative; width: 4.4rem; height: 4.4rem; margin: 0 auto .7rem; }
+    #aviso-cargando .aviso-rueda { position: absolute; inset: 0; border-radius: 50%;
       border: 4px solid #e6d9ec; border-top-color: #8B5A9E; border-right-color: #c9a7d6; animation: aviso-girar .9s linear infinite; }
-    #aviso-cargando .aviso-rueda span { position: absolute; inset: .55rem; border-radius: 50%; background: #d8e64a;
-      animation: aviso-latido 1s ease-in-out infinite; }
+    #aviso-cargando .aviso-cara { position: absolute; inset: .5rem; border-radius: 50%; background: #f3ecf6 center / 85% no-repeat;
+      display: flex; align-items: center; justify-content: center; font-size: 2rem; animation: aviso-cabeza 1.2s ease-in-out infinite; }
+    #aviso-cargando .aviso-cara.punto { inset: 1.2rem; background: #d8e64a; animation: aviso-latido 1s ease-in-out infinite; }
+    #aviso-cargando .aviso-nombre { color: #8B5A9E; font-size: 1.25rem; margin-bottom: .2rem; }
+    #aviso-cargando .aviso-nombre:empty { display: none; }
+    @keyframes aviso-cabeza { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-.15rem) rotate(-6deg); }
+      75% { transform: translateY(-.15rem) rotate(6deg); } }
     #aviso-cargando .aviso-texto.entra { animation: aviso-texto .35s ease-out; }
     #aviso-cargando .aviso-puntos { margin-top: .6rem; }
     #aviso-cargando .aviso-puntos i { display: inline-block; width: .5rem; height: .5rem; margin: 0 .18rem; border-radius: 50%;
@@ -526,8 +538,8 @@ ESTILO_DESPLEGABLES = """<style>
 /* Adentro no se repite el título de la sección (ya está en el botón). */
 [class*="st-key-cuerpo_"] > [data-testid="stElementContainer"]:first-child:has([data-testid="stHeading"]) { display: none; }
 [class*="st-key-desplegable_"] button p { font-size: 1.2rem !important; font-weight: 700; text-align: left; }
-[class*="st-key-desplegable_"] button::after { content: "▾"; margin-left: auto; font-size: 1.3rem; padding-left: .5rem;
-  transition: transform .2s; }
+[class*="st-key-desplegable_"] button::after { content: "▾"; margin-left: auto; font-size: 2.6rem; line-height: 1; padding-left: .5rem;
+  color: #8B5A9E; transition: transform .2s; }  /* flecha grande (pedido de Edu, 2/12/2026) */
 </style>"""
 st.markdown(ESTILO_DESPLEGABLES, unsafe_allow_html=True)
 
@@ -1011,6 +1023,8 @@ with tab_leer:
                 st.session_state["avisos"].append(
                     ("error", f"❌ No se pudo leer bien: {nombres}. **Sacá otra foto de ese envase** (está abajo, marcado con ❌).")
                 )
+                animacion.error("hubo un error en " + ("la foto cargada" if len(malas) == 1 else f"{len(malas)} fotos cargadas")
+                                + ". Sacá otra, está abajo con ❌")
             if listas or malas:
                 st.rerun()
 

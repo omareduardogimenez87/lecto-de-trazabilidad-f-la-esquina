@@ -243,8 +243,8 @@ def test_cartel_se_grabaron_x_archivos(tmp_path, monkeypatch):
     at.run()
     elegir(at, "Omar").run()
     at.button(key="guardar_todas").click().run()
-    cartel = [h for h in at.get("iframe") if "aviso-listo" in str(h.proto)]
-    assert len(cartel) == 1 and "Se grabaron 2 archivos" in str(cartel[0].proto)
+    cartel = [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
+    assert len(cartel) == 1 and "Se grabaron 2 archivos" in str(cartel[0].proto) and "Omar!" in str(cartel[0].proto)
 
 
 def test_la_ayuda_se_responde_desde_el_buscador():
@@ -805,10 +805,12 @@ def test_reporte_enviado_con_cartel_animado():
     _boton(at, "Mandar a Germán").click().run()
     assert not at.exception and len(registro.leer_pedidos()) == 1
     # El cartel se dibuja una sola vez, con la frase, y dura menos de 3 segundos.
-    cartel = [h for h in at.get("iframe") if "aviso-listo" in str(h.proto)]
-    assert len(cartel) == 1 and "Reporte enviado" in str(cartel[0].proto) and "2600" in str(cartel[0].proto)
+    cartel = [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
+    # Con el nombre de quien lo mandó (pedido de Edu, 2/12): "Omar! Quedó grabado con éxito el reporte a Germán".
+    assert len(cartel) == 1 and "Omar!" in str(cartel[0].proto) and "el reporte a Germ" in str(cartel[0].proto)
+    assert "2600" in str(cartel[0].proto)
     at.run()
-    assert not [h for h in at.get("iframe") if "aviso-listo" in str(h.proto)]
+    assert not [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
 
 
 def test_reportes_a_german_al_final_de_precios_para_quien_entra_solo_a_precios():
@@ -835,3 +837,13 @@ def test_registros_agrupados_por_dia(tmp_path, monkeypatch):
     at.segmented_control(key="ver_grabado").set_value("👥 Todo el equipo").run()
     etiquetas = [e.label for e in at.tabs[1].expander]
     assert etiquetas == ["📅 Hoy (1)", "📅 Ayer (2)", "📅 Jueves 15/10/2020 (1)"]
+
+
+def test_carteles_con_nombre_y_error_en_rojo():
+    import animacion
+
+    persona = {"nombre": "Yessi", "img": "", "emoji": ""}
+    assert animacion.titulo_y_texto({"tipo": "ok", "texto": "Se grabaron 3 archivos"}, persona) == ("Yessi!", "Se grabaron 3 archivos")
+    assert animacion.titulo_y_texto({"tipo": "error", "texto": "Hubo un error en la foto"}, persona) == (
+        "Yessi,", "hubo un error en la foto")
+    assert animacion.titulo_y_texto({"tipo": "ok", "texto": "listo"}, None) == ("", "Listo")
