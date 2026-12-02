@@ -812,9 +812,10 @@ def bandeja(clave: str) -> None:
     atrasados = [h for h in (horas_esperando(f) for f in sin_finalizar["fecha"]) if h is not None and h >= 48]
     if atrasados:
         st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
-    st.caption("En cada uno: 🔧 En proceso (elegís el área y quién lo procesa) y abajo 💾 Guardar sin finalizar "
-               "o 🏁 Finalizar / Resuelto. Quien lo mandó ve el estado. "
-               f"Hasta que esté finalizado cambia de color: {_leyenda()}.")
+    with st.expander("❓ Cómo se usa y qué significan los colores"):
+        st.markdown("En cada reporte: **🔧 En proceso** (elegís el área y quién lo procesa) y abajo **💾 Guardar sin "
+                    "finalizar** o **🏁 Finalizar / Resuelto**. Quien lo mandó ve el estado.\n\n"
+                    f"Hasta que esté finalizado cambia de color: {_leyenda()}.")
     vista = _filtrar(activos, "bandeja")
     # Arriba lo que falta finalizar, del más viejo (el más urgente) al más nuevo; abajo los finalizados.
     falta = vista[vista["estado"] != registro.FINALIZADO]
@@ -862,7 +863,20 @@ def _estilo_pestanas() -> str:
             + "</style>")
 
 
+def _salir_de_la_bandeja() -> None:
+    st.session_state["german_ok"] = False
+
+
 def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
+    if clave and st.session_state.get("german_ok"):
+        # Germán ya puso su clave: ve solo su bandeja, sin "Hacer un reporte" (pedido de Edu, 2/12/2026).
+        c1, c2 = st.columns([3, 2], vertical_alignment="center")
+        c1.markdown("### 👋 Hola, Germán")
+        c2.button("🚪 Salir", key="salir_bandeja", use_container_width=True, on_click=_salir_de_la_bandeja,
+                  help="Vuelve a pedir la clave y muestra otra vez Hacer un reporte")
+        with st.container(key="bandeja_german"):
+            bandeja(clave)
+        return
     st.subheader("📢📬 Reportes a Germán ROC")
     st.markdown(_estilo_pestanas(), unsafe_allow_html=True)
     nombres = ["📢 Hacer un reporte", "Bandeja de Germán"]

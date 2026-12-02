@@ -1067,7 +1067,14 @@ if puede_ver_registros:
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
-    tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"])
+    if usuario.get("ve_notas"):
+        # Omar: además, ✅ Validar borradores y ver notas (salió de Gestión de Precios; pedido de Edu, 2/12/2026).
+        tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
+        with tab_validar:
+            seccion_precios.validar_en_trazabilidad(
+                str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
+    else:
+        tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"])
     tab_pendientes = tab_revisados = None
 else:
     # Sin nombre elegido: solo la lista de personas.

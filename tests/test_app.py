@@ -220,7 +220,7 @@ def test_mostrador_ve_lo_que_grabo(tmp_path, monkeypatch):
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Omar").run()
     assert not at.exception
-    assert [t.label for t in at.tabs] == ["📷 Leer fotos", "📄 Lo grabado"]
+    assert [t.label for t in at.tabs] == ["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"]  # Omar además valida
     assert [c.value for c in at.tabs[1].code] == ["MIO1", "07795312020770"]  # de entrada, lo suyo
     assert not at.tabs[1].checkbox  # solo para mirar
     at.segmented_control(key="ver_grabado").set_value("👥 Todo el equipo").run()
@@ -601,7 +601,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert cartel and ("Germ\\u00e1n!" in cartel[-1] or "Germán!" in cartel[-1]) and "Yessi!" not in cartel[-1]
     fila = registro.leer_pedidos().loc[0]
     assert (fila["area"], fila["estado"]) == ("Otra: Droguería", registro.FINALIZADO)
-    assert not any("🟢" in m.value for m in at.markdown)  # finalizado: sin alerta
+    assert not any("🟢 **" in m.value for m in at.markdown)  # finalizado: sin alerta
     # Sin pestaña Archivados (pedido de Edu, 2/12/2026): arriba cuántos hay de cada uno y para bajarlos en Excel.
     assert not any("Archivados" in t.label for t in at.tabs)
     assert any("Finalizados: **1**" in m.value for m in at.markdown)
@@ -680,6 +680,7 @@ def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
     next(p for p in grupos if "Johana G." in p.options).set_value("Johana").run()
     assert not at.exception
     assert at.session_state["quien_precios"] == "Johana"
+    at.button(key="herr_notas").click().run()  # 📝 Notas para mejorar la app
     assert any("Lo manda **Johana Gallo · Perfumería**" in c.value for c in at.caption)
 
 
