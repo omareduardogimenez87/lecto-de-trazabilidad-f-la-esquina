@@ -141,7 +141,7 @@ if (!doc.getElementById('script-cargando-v4')) {
       // 📄 Registros (farmacéuticas)
       {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
       {tipo: 'clic', en: LUGAR('btn_volver'), textos: ['↩️ Volviendo a A Registrar…']},
-      {tipo: 'clic', en: LUGAR('pasar_revisados'), textos: ['✅ Marcando revisado…', '📦 Archivando en su mes…']},
+      {tipo: 'clic', en: LUGAR('pasar_revisados, guardar1_'), textos: ['✅ Marcando revisado…', '📦 Archivando en su mes…']},
       // 🤖 Asistente La Esquina
       {tipo: 'foto', en: LUGAR('foto_consulta'), espera: 20000,
        textos: ['📸 Mirando la foto…', '🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
@@ -289,6 +289,53 @@ if (!doc.getElementById('script-cargando-v4')) {
 </script>
 """
 components.html(SCRIPT_CARGANDO, height=0)
+
+# 📋 Copiar con un toque (pedido de Edu, 2/12/2026): en Trazabilidad, en la bandeja de Germán y en el Asistente,
+# apenas se toca un número o un dato (los recuadros de st.code) queda copiado y aparece "📋 Copiado".
+# Si el navegador no deja usar el portapapeles (página sin https, en la red de la farmacia), copia a la vieja usanza.
+SCRIPT_COPIAR = """
+<script>
+const doc = window.parent.document;
+if (!doc.getElementById('script-copiar-v1')) {
+  const s = doc.createElement('script');
+  s.id = 'script-copiar-v1';
+  s.textContent = `(() => {
+    const estilo = document.createElement('style');
+    estilo.textContent = '[data-testid="stCode"] pre { cursor: pointer; }'
+      + ' #aviso-copiado { position: fixed; left: 50%; bottom: 1.6rem; transform: translateX(-50%); z-index: 1000002;'
+      + ' background: #2E9D6B; color: #fff; font-weight: 700; padding: .55rem 1.1rem; border-radius: 2rem;'
+      + ' box-shadow: 0 6px 18px rgba(0,0,0,.2); font-size: 1rem; pointer-events: none; transition: opacity .3s; }';
+    document.head.appendChild(estilo);
+    function aviso(texto) {
+      let a = document.getElementById('aviso-copiado');
+      if (!a) { a = document.createElement('div'); a.id = 'aviso-copiado'; document.body.appendChild(a); }
+      a.textContent = texto; a.style.opacity = '1';
+      clearTimeout(a._t); a._t = setTimeout(() => { a.style.opacity = '0'; }, 1300);
+    }
+    function aLaViejaUsanza(texto) {
+      const t = document.createElement('textarea');
+      t.value = texto; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, texto.length);
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      t.remove(); return ok;
+    }
+    document.addEventListener('click', ev => {
+      if (ev.target.closest('button')) return;  // el botoncito de copiar de Streamlit sigue andando igual
+      const pre = ev.target.closest('[data-testid="stCode"] pre');
+      if (!pre) return;
+      const texto = pre.innerText.trim();
+      if (!texto || texto === '—') return;
+      const listo = () => aviso('📋 Copiado: ' + (texto.length > 22 ? texto.slice(0, 22) + '…' : texto));
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(texto).then(listo, () => { if (aLaViejaUsanza(texto)) listo(); });
+      } else if (aLaViejaUsanza(texto)) listo();
+    }, true);
+  })();`;
+  doc.head.appendChild(s);
+}
+</script>
+"""
+components.html(SCRIPT_COPIAR, height=0)
 # Barra estilo Google (✕ | 🎤 📷 adentro de la caja) en todas las búsquedas de la app: ver lector/barra.py.
 components.html(barra.SCRIPT, height=0)
 
@@ -1269,7 +1316,22 @@ def tarjeta_registro(r, con_tilde: bool = False) -> None:
         with st.popover("Más detalles"):  # popover: así puede ir adentro del desplegable del día
             st.markdown("\n".join(detalles) if detalles else "Sin más datos.")
         if con_tilde:
-            st.checkbox("✔ Revisado", key=clave_tilde(r))
+            # Al tildarlo aparece al lado 💾 Guardar: queda revisado y archivado solo ese (pedido de Edu, 2/12/2026).
+            col_tilde, col_guardar = st.columns([3, 2], vertical_alignment="center")
+            col_tilde.checkbox("✔ Revisado", key=clave_tilde(r))
+            if st.session_state.get(clave_tilde(r)):
+                col_guardar.button("💾 Guardar", key=f"guardar1_{r.gtin}_{r.serie}", type="primary",
+                                   use_container_width=True, on_click=guardar_revisados, args=([(r.gtin, r.serie)],))
+
+
+def guardar_revisados(claves: list[tuple[str, str]]) -> None:
+    """Marca revisados (por la farmacéutica elegida) y los pasa a Archivados, a su mes."""
+    n = registro.marcar_revisados(claves, usuario["nombre"])
+    registro.archivar_revisados()
+    animacion.listo('Quedó revisado y archivado' if n == 1 else f'Quedaron {n} revisados y archivados')
+    for clave in [k for k in st.session_state if str(k).startswith("tilde_")] + ["todos_pend"]:
+        st.session_state.pop(clave, None)
+    st.toast(f"{n} registro(s) revisado(s) y archivado(s) 📦")
 
 
 # Tarjetas más chicas (pedido de Edu, 2/12/2026: "reducir la información"): menos aire entre renglones
@@ -1279,6 +1341,9 @@ ESTILO_TARJETAS = """<style>
 [class*="st-key-reg_"] pre { padding: .35rem .7rem !important; margin: 0 !important; }
 [class*="st-key-reg_"] [data-testid="stCaptionContainer"] { margin: 0 !important; line-height: 1.2; }
 [class*="st-key-reg_"] [data-testid="stPopover"] button { min-height: 2rem; padding: .1rem .7rem; }
+/* ✔ Revisado y 💾 Guardar en el mismo renglón, también en el celular. */
+[class*="st-key-reg_p_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .6rem; }
+[class*="st-key-reg_p_"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; }
 </style>"""
 
 
@@ -1353,8 +1418,15 @@ if puede_ver_registros:
             vista = filtrar(pendientes, "pend")
             st.write(f"{len(vista)} registro(s) pendiente(s).")
             tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
-            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste, y tocá el botón: quedan revisados "
-                     "y pasan a **Archivados**.")
+            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste y tocá **💾 Guardar**: quedan "
+                     "revisados y pasan a **Archivados**.")
+            # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
+            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
+
+            def guardar_todos(donde: str) -> None:
+                st.button(f"💾 Guardar todos los tildados ({len(tildados)})", type="primary", disabled=not tildados,
+                          key=f"pasar_revisados{donde}", use_container_width=True, on_click=guardar_revisados,
+                          args=(tildados,))
 
             # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
             def tildar_todos(filas=list(vista.itertuples())):
@@ -1362,19 +1434,9 @@ if puede_ver_registros:
                     st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
             st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+            guardar_todos("_arriba")
             lista_de_tarjetas(vista, "pend", con_tilde=True)
-            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
-            if st.button(
-                f"✅ Marcar revisado y archivar ({len(tildados)})", type="primary", disabled=not tildados,
-                key="pasar_revisados", use_container_width=True
-            ):
-                n = registro.marcar_revisados(tildados, usuario["nombre"])
-                registro.archivar_revisados()
-                animacion.listo('Quedó revisado y archivado' if n == 1 else f'Quedaron {n} revisados y archivados')
-                for clave in [k for k in st.session_state if str(k).startswith("tilde_")] + ["todos_pend"]:
-                    st.session_state.pop(clave, None)
-                st.toast(f"{n} registro(s) revisado(s) y archivado(s) 📦")
-                st.rerun()
+            guardar_todos("")
             descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado

@@ -139,7 +139,8 @@ def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
     elegir(at, "Fernanda").run()
     at.checkbox(key="todos_pend").check().run()
     boton = at.button(key="pasar_revisados")
-    assert boton.label == "✅ Marcar revisado y archivar (3)"
+    assert boton.label == "💾 Guardar todos los tildados (3)"
+    assert at.button(key="pasar_revisados_arriba").label == boton.label  # también arriba
     boton.click().run()
     assert not at.exception
     # Pedido de Edu (2/12/2026): pasan directo a Archivados (ya no hay solapa Revisados).
@@ -160,7 +161,7 @@ def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
     at.button(key="ver_mas_pend_0").click().run()
     assert len(at.tabs[1].code) == 50
     at.checkbox(key="tilde_07795312020770_S24").check().run()
-    at.button(key="pasar_revisados").click().run()
+    at.button(key="guardar1_07795312020770_S24").click().run()  # 💾 al lado del tilde (pedido de Edu, 2/12)
     assert not at.exception
     assert len(registro.leer()) == 24 and "S24" not in list(registro.leer()["serie"])
     assert list(registro.leer_mes(registro.meses_archivados()[0])["serie"]) == ["S24"]
