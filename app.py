@@ -2120,6 +2120,47 @@ def obras_por_sucursal(_mtime: float) -> list:
     return respuesta.obras_por_sucursal()
 
 
+def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
+    """Respuesta principal del DNI, grande y con color (pedido de Edu, 2/12/2026).
+
+    Solo dice en qué lista figura: en la app no hay nombres ni datos de salud (ver padron.py).
+    """
+    meses = datos_padron.get("meses", {})
+    mes = lambda n: f" (padrón {meses[n]})" if meses.get(n) else ""
+    afiliado = [n for n in listas if n in ("OSDOP", "OSDOP Monotributo")]
+    if afiliado:
+        tipo = "Monotributista" if "OSDOP Monotributo" in afiliado and "OSDOP" not in afiliado else "activo"
+        detalle = [f"Figura en el padrón de {' y '.join(afiliado)}{mes(afiliado[0])}."]
+        if "Cobertura especial" in listas:
+            detalle.append("También está en <b>Cobertura especial (crónico)</b>.")
+        if "ISSPSE" in listas:
+            detalle.append("Además, el DNI está en la lista de <b>médicos con convenio ISSPSE</b> (descuento extra).")
+        st.markdown(respuesta.cartel("si", f"✅ DNI {dni}: afiliado OSDOP {tipo}", " ".join(detalle)),
+                    unsafe_allow_html=True)
+    elif listas:
+        nombres = [{"Cobertura especial": "Cobertura especial (crónico)",
+                    "ISSPSE": "médicos con convenio ISSPSE (descuento extra)"}.get(n, n) for n in listas]
+        titulo = (f"🩺 DNI {dni}: médico con convenio ISSPSE" if listas == ["ISSPSE"]
+                  else f"✅ DNI {dni}: figura en {' · '.join(nombres)}")
+        detalle = ("Es la lista de médicos con convenio (descuento extra), no de afiliados." if "ISSPSE" in listas else
+                   "No figura en el padrón general de OSDOP ni en Monotributo: confirmalo en Zafiro.")
+        st.markdown(respuesta.cartel("si" if listas != ["ISSPSE"] else "info", titulo, detalle), unsafe_allow_html=True)
+    else:
+        mes_osdop = meses.get("OSDOP", "")
+        st.markdown(respuesta.cartel(
+            "no", f"❌ DNI {dni}: no está en la base de datos",
+            "No figura como afiliado de OSDOP (ni Monotributo ni Cobertura especial)"
+            + (f" en el padrón {respuesta.esc(mes_osdop)}" if mes_osdop else "")
+            + " ni en la lista ISSPSE. Puede estar inactivo o no ser afiliado: validalo en Zafiro."),
+            unsafe_allow_html=True)
+    if "ISSPSE" in listas:
+        st.warning(AVISO_ISSPSE)
+    if "ISSPSE" not in listas:
+        st.caption("Ojo: la lista ISSPSE de la app es la de **médicos con convenio** (descuento extra), "
+                   "no la de afiliados. Para saber si un **paciente** está afiliado al ISSPSE, "
+                   "validalo en el sistema de validación de ISSPSE.")
+
+
 def cartel_de_sucursal(suc: dict) -> None:
     """"bramed bolivia" -> ✅ SÍ / ❌ NO se trabaja en Bolivia, y en cuáles sí. Siempre con el aviso de referencia."""
     obra, dato, mitre, sucursal = respuesta.esc(suc["obra"]), suc["dato"], suc["mitre"], suc["sucursal"]
@@ -2533,6 +2574,17 @@ if consultas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
             if medicos:
+                # Respuesta principal grande (pedido de Edu, 2/12/2026); la lista queda abajo como detalle.
+                if len(medicos) == 1:
+                    m0 = medicos[0]
+                    st.markdown(respuesta.cartel(
+                        "si", f"👨‍⚕️ {respuesta.esc(m0.nombre)} · Matrícula {respuesta.esc(str(m0.matricula))}",
+                        {"Sí": "✅ Tiene convenio ISSPSE (descuento extra).",
+                         "Probable": "🟡 Convenio ISSPSE probable: confirmá con \"dni\" y su número."}.get(m0.isspse, "")),
+                        unsafe_allow_html=True)
+                else:
+                    st.markdown(respuesta.cartel("si", f"👨‍⚕️ Encontré {len(medicos)} médicos",
+                                                 "Están abajo, con su matrícula."), unsafe_allow_html=True)
                 marca = {"Sí": " · ✅ **Convenio ISSPSE** (descuento extra)",
                          "Probable": " · 🟡 Convenio ISSPSE probable: confirmá con \"dni\" y su número"}
                 st.markdown("\n".join(f"- 👨‍⚕️ **{m.nombre}** · Matrícula **{m.matricula}**{marca.get(m.isspse, '')}"
@@ -2543,7 +2595,9 @@ if consultas.ARCHIVO.exists():
                            "confirmalo escribiendo \"isspse\" y su DNI.")
                 borrar_caja = True
             else:
-                st.info("👨‍⚕️ No encontré ese médico o matrícula en el listado de la provincia.")
+                st.markdown(respuesta.cartel("no", "❌ No encontré ese médico o matrícula",
+                                             "No figura en el listado de médicos de la provincia cargado en la app."),
+                            unsafe_allow_html=True)
             pregunta = ""
         dni = padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None
         if dni:
@@ -2559,18 +2613,7 @@ if consultas.ARCHIVO.exists():
                     st.error(f"🔑 La clave del padrón (padron_clave en Secrets) no coincide con la de: {', '.join(otra_clave)}. "
                              "Hasta corregirla, el resultado de esas listas no es confiable.")
                 listas = padron.consultar(datos_padron, dni, clave)
-                mes = datos_padron.get("mes", "")
-                if listas:
-                    nombres = [{"Cobertura especial": "Cobertura especial (crónico)",
-                                "ISSPSE": "médicos con convenio ISSPSE (descuento extra)"}.get(l, l) for l in listas]
-                    st.success(f"🪪 DNI {dni}: figura en **{' · '.join(nombres)}**" + (f" (padrón {mes})" if mes else ""))
-                    if "ISSPSE" in listas:
-                        st.warning(AVISO_ISSPSE)
-                else:
-                    st.warning(f"🪪 DNI {dni}: **no figura** en los padrones cargados (OSDOP, ISSPSE)" + (f", {mes}" if mes else "") + ".")
-                    st.caption("Ojo: la lista ISSPSE de la app es la de **médicos con convenio** (descuento extra), "
-                               "no la de afiliados. Para saber si un **paciente** está afiliado al ISSPSE, "
-                               "validalo en el sistema de validación de ISSPSE.")
+                cartel_de_dni(dni, listas, datos_padron)
             pregunta, borrar_caja = "", True  # no buscar el número en el resto de la base
         cargadas = vademecum.fuentes()  # {"vale": ("Vale Salud", ruta)}
         cobertura = (consultas.medicamento_de_cobertura(pregunta, {k: (k,) for k in cargadas})
