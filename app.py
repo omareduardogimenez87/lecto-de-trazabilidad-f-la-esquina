@@ -26,6 +26,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, respuesta, vademecum
+import frases_carga
 import animacion
 import seccion_german
 import quien_sos
@@ -112,10 +113,11 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v6')) {
+if (!doc.getElementById('script-cargando-v7')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v6';
+  s.id = 'script-cargando-v7';
   s.textContent = `(() => {
+    const SALUDOS = __SALUDOS__, FRASES = __FRASES__;
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
     // tipo: 'foto' (se elige una foto), 'enter' (se escribe y se aprieta Enter o la pistola) o 'clic' (botón).
     // espera: cuánto esperar a que la app empiece a trabajar (una foto primero se sube).
@@ -171,7 +173,7 @@ if (!doc.getElementById('script-cargando-v6')) {
     function app() { return document.querySelector('[data-testid="stApp"]'); }
     function trabajando() { const a = app(); return !!a && a.getAttribute('data-test-script-state') === 'running'; }
     function sacar() {
-      clearInterval(reloj); clearInterval(rota); if (mira) mira.disconnect();
+      clearInterval(reloj); clearTimeout(rota); if (mira) mira.disconnect();
       reloj = rota = mira = null;
       const c = document.getElementById('aviso-cargando');
       if (c) { c.classList.add('saliendo'); setTimeout(() => c.remove(), 250); }
@@ -192,17 +194,33 @@ if (!doc.getElementById('script-cargando-v6')) {
       if (p && p.img) cara.style.backgroundImage = 'url("' + p.img + '")';
       else if (p && p.emoji) { cara.textContent = p.emoji; cara.classList.add('emoji'); }
       else cara.classList.add('punto');
-      if (p && p.nombre) c.querySelector('.aviso-nombre').textContent = p.nombre + '! Tené paciencia 🙌';
+      // Frases graciosas al azar mientras espera (pedido de Edu, 2/12/2026): están en frases_carga.py.
+      const nombre = (p && p.nombre) || '';
+      const conNombre = f => nombre ? f.split('{n}').join(nombre) : f.split('{n}').join('').replace(/^[!, ]+/, '');
+      const azar = l => l[Math.floor(Math.random() * l.length)];
+      c.querySelector('.aviso-nombre').textContent = nombre ? conNombre(azar(SALUDOS)) : '';
       document.body.appendChild(c);
       const texto = c.querySelector('.aviso-texto');
-      let n = 0;
+      // Primero lo que está haciendo; después, chistes y refranes sin repetir hasta que se acaben.
+      let bolsa = [];
+      const otraFrase = () => {
+        if (!bolsa.length) bolsa = FRASES.slice().sort(() => Math.random() - .5);
+        return conNombre(bolsa.pop());
+      };
+      const cola = textos.slice(1);
       texto.textContent = textos[0];
-      clearInterval(rota);
-      if (textos.length > 1) rota = setInterval(() => {
-        n = Math.min(n + 1, textos.length - 1);
+      clearTimeout(rota);
+      // Se intercalan: una frase graciosa, lo que está haciendo, otra frase… (las frases duran más, para leerlas).
+      let toca_frase = true;
+      const siguiente = demora => { rota = setTimeout(() => {
+        const es_frase = toca_frase || !cola.length;
+        const t = es_frase ? otraFrase() : cola.shift();
+        toca_frase = !toca_frase;
         texto.classList.remove('entra'); void texto.offsetWidth; texto.classList.add('entra');
-        texto.textContent = textos[n];
-      }, 1400);
+        texto.textContent = t;
+        siguiente(es_frase ? 2800 : 1400);
+      }, demora); };
+      siguiente(1200);
       // Se saca cuando la app terminó: dejó de trabajar y siguió quieta un momento
       // (a veces se vuelve a dibujar una o dos veces seguidas). Tope: 2 minutos.
       const inicio = Date.now();
@@ -275,6 +293,7 @@ if (!doc.getElementById('script-cargando-v6')) {
     #aviso-cargando .aviso-nombre:empty { display: none; }
     @keyframes aviso-cabeza { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-.15rem) rotate(-6deg); }
       75% { transform: translateY(-.15rem) rotate(6deg); } }
+    #aviso-cargando .aviso-texto { min-height: 4em; line-height: 1.35; max-width: 22rem; margin: 0 auto; }
     #aviso-cargando .aviso-texto.entra { animation: aviso-texto .35s ease-out; }
     #aviso-cargando .aviso-puntos { margin-top: .6rem; }
     #aviso-cargando .aviso-puntos i { display: inline-block; width: .5rem; height: .5rem; margin: 0 .18rem; border-radius: 50%;
@@ -291,6 +310,11 @@ if (!doc.getElementById('script-cargando-v6')) {
 }
 </script>
 """
+# Las frases graciosas del cartel (frases_carga.py). Sin comillas dobles ni barras: van dentro del código.
+for _f in frases_carga.SALUDOS + frases_carga.todas():
+    assert not any(x in _f for x in ('"', "\\", "`", "${")), _f
+SCRIPT_CARGANDO = (SCRIPT_CARGANDO.replace("__SALUDOS__", json.dumps(frases_carga.SALUDOS, ensure_ascii=False))
+                   .replace("__FRASES__", json.dumps(frases_carga.todas(), ensure_ascii=False)))
 components.html(SCRIPT_CARGANDO, height=0)
 
 # 📋 Copiar con un toque (pedido de Edu, 2/12/2026): en Trazabilidad, en la bandeja de Germán y en el Asistente,
@@ -783,17 +807,10 @@ if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmace
     if st.session_state.pop("_pedir_clave_farma", False):
         quien_sos.dialogo_clave(nombre, CLAVE_FARMACEUTICAS, "farmaceutica_ok",
                                 al_entrar=lambda: animacion.ir_a("desplegable_modo_trazabilidad"))
-    with cuerpo_trazabilidad, st.form("form_clave_farmaceutica", border=True):
+    with cuerpo_trazabilidad, st.container(border=True):
         st.markdown(f"🔒 **{nombre}, ingresá tu clave de farmacéutica**")
-        escrita_farma = st.text_input("Clave", type="password", key="clave_farmaceutica_ingresada")
-        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
-            import hmac as _hmac
-
-            if _hmac.compare_digest(escrita_farma.strip().encode(), CLAVE_FARMACEUTICAS.encode()):
-                st.session_state["farmaceutica_ok"] = True
-                animacion.ir_a("desplegable_modo_trazabilidad")  # que no quede abajo, en las fotos
-                st.rerun()
-            st.error("Clave incorrecta.")
+        quien_sos.caja_clave(CLAVE_FARMACEUTICAS, "farmaceutica_ok", "clave_farmaceutica_ingresada",
+                             al_entrar=lambda: animacion.ir_a("desplegable_modo_trazabilidad"))
     cuerpo_trazabilidad.caption("¿No sos farmacéutica? Tocá tu nombre arriba.")
     usuario, es_farmaceutica = None, False
 

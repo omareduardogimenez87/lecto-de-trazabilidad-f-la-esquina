@@ -548,15 +548,11 @@ def pedir_clave(clave: str) -> bool:
         st.warning("🔒 La bandeja todavía no tiene contraseña. Hay que cargar **clave_german** en Secrets "
                    "(Streamlit → Settings → Secrets).")
         return False
-    with st.form("form_clave_german", border=True):
-        st.markdown("🔒 **Bandeja de Germán:** ingresá la contraseña")
-        escrita = st.text_input("Contraseña", type="password", key="clave_german_txt")
-        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
-            # Sin distinguir mayúsculas: el celular a veces pone la primera letra en mayúscula.
-            if hmac.compare_digest(escrita.strip().lower().encode(), clave.strip().lower().encode()):
-                st.session_state["german_ok"] = True
-                st.rerun()
-            st.error("Contraseña incorrecta.")
+    import quien_sos
+
+    with st.container(border=True):
+        st.markdown("🔒 **Bandeja de Germán:** poné tu contraseña (entra sola cuando esté bien)")
+        quien_sos.caja_clave(clave, "german_ok", "clave_german_txt", etiqueta="Contraseña", sin_mayusculas=True)
     return False
 
 
@@ -769,8 +765,12 @@ def _excel(df, nombre: str, clave: str, etiqueta: str = "⬇️ Descargar Excel"
         "estado": "Estado", "area": "Área", "procesa": "Quién lo procesa / Observaciones", "cambio_el": "Último cambio", "finalizado_el": "Finalizado el", "archivado_el": "Archivado el"})
     rango = registro.rango_de_fechas(tabla["Mandado el"])
     titulo = f"{nombre} {rango}".strip()
-    st.download_button(etiqueta, registro.a_excel(tabla, titulo), f"{titulo.replace('/', '-')}.xlsx",
-                       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}")
+    # El archivo se llama como el botón y con la fecha del día: "Reportes sin procesar - 02-12-2026.xlsx"
+    # (pedido de Edu, 2/12/2026). Adentro, el título dice de qué días son los reportes.
+    archivo = f"{nombre} - {registro.ahora():%d-%m-%Y}.xlsx"
+    st.download_button(etiqueta, registro.a_excel(tabla, titulo), archivo,
+                       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
+                       use_container_width=True, help="Se baja una planilla de Excel (.xlsx) para abrir o imprimir")
 
 
 def _leyenda() -> str:
@@ -801,14 +801,16 @@ def bandeja(clave: str) -> None:
     with st.container(border=True, key="resumen_bandeja"):
         st.markdown(f"🆕 Sin procesar: **{len(sin_procesar)}** · 🔧 En proceso: **{len(sin_finalizar) - len(sin_procesar)}**"
                     f" · 🏁 Finalizados: **{len(finalizados)}** · Total: **{len(activos)}**")
-        c1, c2 = st.columns(2)
-        with c1:
+        # Un solo botón que abre el menú con las 3 planillas, para no alargar la página (pedido de Edu, 2/12/2026).
+        with st.popover("📊 Descargar Excel", use_container_width=True):
+            st.caption("Se baja una planilla de Excel con la fecha de hoy en el nombre.")
             if not sin_procesar.empty:
-                _excel(sin_procesar, "Reportes sin procesar", "sin_procesar", f"⬇️ Sin procesar ({len(sin_procesar)})")
-        with c2:
+                _excel(sin_procesar, "Reportes sin procesar", "sin_procesar",
+                       f"🆕 Reportes sin procesar ({len(sin_procesar)})")
             if not sin_finalizar.empty:
-                _excel(sin_finalizar, "Reportes sin finalizar", "sin_finalizar", f"⬇️ Sin finalizar ({len(sin_finalizar)})")
-        _excel(activos, "Todos los reportes a Germán", "todos", f"⬇️ Todos ({len(activos)})")
+                _excel(sin_finalizar, "Reportes sin finalizar", "sin_finalizar",
+                       f"🔧 Reportes sin finalizar ({len(sin_finalizar)})")
+            _excel(activos, "Todos los reportes a Germán", "todos", f"📋 Todos los reportes ({len(activos)})")
     atrasados = [h for h in (horas_esperando(f) for f in sin_finalizar["fecha"]) if h is not None and h >= 48]
     if atrasados:
         st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
