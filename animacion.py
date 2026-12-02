@@ -60,6 +60,7 @@ SCRIPT = """
 (() => {
   const w = window.parent, doc = w.document;
   w.__persona = __PERSONA__;  // la usa también el cartel de "cargando"
+  w.__persona_german = __GERMAN__;  // en la Bandeja de Germán, el cartel de "cargando" es con Germán
   if (!doc.getElementById('estilo-listo')) {
     const e = doc.createElement('style');
     e.id = 'estilo-listo';
@@ -90,7 +91,7 @@ SCRIPT = """
     const marca = AVISO.tipo === 'error' ? '<path d="M12 6v8M12 18.5v.5"/>' : '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
     c.innerHTML = '<div class="listo-caja"><div class="listo-cara"><div class="listo-marca"><svg viewBox="0 0 24 24">'
       + marca + '</svg></div></div><div class="listo-nombre"></div><div class="listo-texto"></div></div>';
-    const p = w.__persona;
+    const p = AVISO.persona || w.__persona;
     const cara = c.querySelector('.listo-cara');
     if (p && p.img) cara.style.backgroundImage = 'url("' + p.img + '")';
     else if (p && p.emoji) cara.insertAdjacentText('afterbegin', p.emoji);
@@ -107,9 +108,10 @@ SCRIPT = """
 """
 
 
-def listo(texto: str) -> None:
-    """Deja anotado el cartel de "listo" para mostrarlo al terminar de dibujar la pantalla."""
-    st.session_state[CLAVE] = {"tipo": "ok", "texto": texto}
+def listo(texto: str, persona: str | None = None) -> None:
+    """Deja anotado el cartel de "listo" para mostrarlo al terminar de dibujar la pantalla.
+    persona: quién hizo la operación, si no es la última elegida (en la Bandeja de Germán es "Germán")."""
+    st.session_state[CLAVE] = {"tipo": "ok", "texto": texto, "persona": persona}
 
 
 def ir_a(clave: str) -> None:
@@ -117,12 +119,12 @@ def ir_a(clave: str) -> None:
     st.session_state["_ir_a"] = clave
 
 
-def error(texto: str) -> None:
+def error(texto: str, persona: str | None = None) -> None:
     """Igual que listo(), pero en rojo: algo no salió bien (por ejemplo, una foto que no se pudo leer)."""
     previo = st.session_state.get(CLAVE)
     if previo and previo["tipo"] == "ok":  # "Se grabaron 2 archivos, pero hubo un error en la foto cargada"
         texto = f"{previo['texto']}, pero {texto}"
-    st.session_state[CLAVE] = {"tipo": "error", "texto": texto}
+    st.session_state[CLAVE] = {"tipo": "error", "texto": texto, "persona": persona or (previo or {}).get("persona")}
 
 
 def _persona_actual() -> str | None:
@@ -173,14 +175,15 @@ def mostrar() -> None:
     aviso = st.session_state.pop(CLAVE, None)
     datos_aviso = None
     if aviso:
-        titulo, texto = titulo_y_texto(aviso, persona)
-        datos_aviso = {"tipo": aviso["tipo"], "titulo": titulo, "texto": texto}
+        de_quien = _datos_persona(aviso.get("persona")) if aviso.get("persona") else persona
+        titulo, texto = titulo_y_texto(aviso, de_quien)
+        datos_aviso = {"tipo": aviso["tipo"], "titulo": titulo, "texto": texto, "persona": de_quien}
     # Sin aviso, el cuadro solo cambia cuando cambia la persona; con aviso, la marca con la hora lo hace nuevo
     # (si no, Streamlit no lo vuelve a correr).
     destino = st.session_state.pop("_ir_a", None)
     marca = (f"{datos_aviso} {destino} {time.time()}" if datos_aviso or destino
              else f"{persona and persona['nombre']}")
-    codigo = (SCRIPT.replace("__PERSONA__", json.dumps(persona)).replace("__ESTILO__", json.dumps(ESTILO))
+    codigo = (SCRIPT.replace("__PERSONA__", json.dumps(persona)).replace("__GERMAN__", json.dumps(_datos_persona("Germán"))).replace("__ESTILO__", json.dumps(ESTILO))
               .replace("__AVISO__", json.dumps(datos_aviso)).replace("__IR_A__", json.dumps(destino)).replace("__DURACION__", str(DURACION_MS))
               .replace("__MARCA__", html.escape(marca)))
     components.html(codigo, height=0)

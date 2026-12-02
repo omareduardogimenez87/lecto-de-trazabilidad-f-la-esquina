@@ -596,6 +596,9 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
     at.text_input(key=f"otra_{id_}").input("Droguería")
     at.button(key=f"finalizar_{id_}").click().run()  # 🏁 Finalizar / Resuelto (también guarda lo escrito)
+    # En la bandeja el cartel es con Germán, no con quien mandó el reporte antes (pedido de Edu, 2/12/2026).
+    cartel = [str(h.proto) for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
+    assert cartel and ("Germ\\u00e1n!" in cartel[-1] or "Germán!" in cartel[-1]) and "Yessi!" not in cartel[-1]
     fila = registro.leer_pedidos().loc[0]
     assert (fila["area"], fila["estado"]) == ("Otra: Droguería", registro.FINALIZADO)
     assert not any("🟢" in m.value for m in at.markdown)  # finalizado: sin alerta

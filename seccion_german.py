@@ -580,7 +580,7 @@ def _confirmar_y_borrar(clave: str, etiqueta: str, ids: list[str], aviso: str) -
             st.session_state[f"seguro_{clave}"] = 2
             st.rerun()
         n = registro.eliminar_pedidos(ids)
-        animacion.listo('Eliminado')
+        animacion.listo(persona="Germán", texto='Eliminado')
         st.session_state.pop(f"seguro_{clave}", None)
         st.session_state["aviso_german"] = aviso.format(n=n)
         st.rerun()
@@ -652,7 +652,7 @@ def _al_cambiar_estado(id_pedido: str) -> None:
     # 🔧 En proceso es la única opción (pedido de Edu, 2/12/2026); tocarla otra vez la destilda: queda 👀 Visto.
     registro.cambiar_estado_pedidos([id_pedido], elegido or registro.VISTO)
     if elegido:
-        animacion.listo('En proceso: elegí el área y quién lo procesa')
+        animacion.listo(persona="Germán", texto='En proceso: elegí el área y quién lo procesa')
 
 
 def _tarjeta(p, archivado: bool) -> None:
@@ -681,7 +681,7 @@ def _tarjeta(p, archivado: bool) -> None:
             c1, c2 = st.columns(2)
             if c1.button("↩️ A la bandeja", key=f"volver_{p.id}", use_container_width=True):
                 registro.archivar_pedidos([p.id], archivar=False)
-                animacion.listo('Volvió a la bandeja')
+                animacion.listo(persona="Germán", texto='Volvió a la bandeja')
                 st.rerun()
             with c2:
                 _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
@@ -692,7 +692,7 @@ def _tarjeta(p, archivado: bool) -> None:
             c1, c2 = st.columns(2)
             if c1.button("↩️ Reabrir", key=f"reabrir_{p.id}", use_container_width=True):
                 registro.cambiar_estado_pedidos([p.id], registro.EN_PROCESO)
-                animacion.listo('Volvió a En proceso')
+                animacion.listo(persona="Germán", texto='Volvió a En proceso')
                 st.rerun()
             with c2:
                 _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
@@ -711,13 +711,13 @@ def _tarjeta(p, archivado: bool) -> None:
             _guardar_proceso(p)
             if p.estado == registro.NUEVO:
                 registro.cambiar_estado_pedidos([p.id], registro.VISTO)
-            animacion.listo('Guardado sin finalizar')
+            animacion.listo(persona="Germán", texto='Guardado sin finalizar')
             st.session_state["aviso_german"] = "💾 Guardado. El pedido sigue sin finalizar."
             st.rerun()
         if st.button("🏁 Finalizar / Resuelto", key=f"finalizar_{p.id}", type="primary", use_container_width=True):
             _guardar_proceso(p)
             registro.cambiar_estado_pedidos([p.id], registro.FINALIZADO)
-            animacion.listo('Pedido finalizado y resuelto')
+            animacion.listo(persona="Germán", texto='Pedido finalizado y resuelto')
             st.rerun()
         _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
 
@@ -823,7 +823,7 @@ def bandeja(clave: str) -> None:
             if not finalizados.empty and st.button(f"📦 Archivar los {len(finalizados)} finalizados", key="archivar_hechos",
                                                    use_container_width=True):
                 n = registro.archivar_pedidos(list(finalizados["id"]))
-                animacion.listo('Archivados')
+                animacion.listo(persona="Germán", texto='Archivados')
                 st.session_state["aviso_german"] = f"📦 Se archivaron {n} pedido(s)."
                 st.rerun()
             _excel(vista, "Pedidos y novedades para Germán", "bandeja")
@@ -883,5 +883,5 @@ def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
         tab_mandar, tab_bandeja = st.tabs(nombres)
     with tab_mandar:
         mandar(usuarios)
-    with tab_bandeja:
+    with tab_bandeja, st.container(key="bandeja_german"):  # los carteles de acá son con Germán
         bandeja(clave)

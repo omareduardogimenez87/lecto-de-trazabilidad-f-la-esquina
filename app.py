@@ -112,9 +112,9 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v5')) {
+if (!doc.getElementById('script-cargando-v6')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v5';
+  s.id = 'script-cargando-v6';
   s.textContent = `(() => {
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
     // tipo: 'foto' (se elige una foto), 'enter' (se escribe y se aprieta Enter o la pistola) o 'clic' (botón).
@@ -178,7 +178,7 @@ if (!doc.getElementById('script-cargando-v5')) {
     }
     // textos: lo que dice el cartel (si son varios, van cambiando). espera: cuánto esperar a que la app
     // empiece a trabajar (la foto primero se sube; la búsqueda arranca enseguida).
-    function mostrar(textos, espera) {
+    function mostrar(textos, espera, donde) {
       let c = document.getElementById('aviso-cargando');
       if (c) c.remove();
       c = document.createElement('div');
@@ -186,7 +186,9 @@ if (!doc.getElementById('script-cargando-v5')) {
       c.innerHTML = '<div class="aviso-caja"><div class="aviso-anillo"><div class="aviso-rueda"></div><div class="aviso-cara"></div></div>'
         + '<div class="aviso-nombre"></div><div class="aviso-texto"></div><div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
       // Con el dibujo y el nombre de quien está usando la app (pedido de Edu, 2/12/2026). Lo anota animacion.py.
-      const p = window.__persona, cara = c.querySelector('.aviso-cara');
+      // En la Bandeja de Germán el que trabaja es Germán, no el último que se eligió (pedido de Edu, 2/12/2026).
+      const enBandeja = donde && donde.closest && donde.closest('[class*="st-key-bandeja_german"]');
+      const p = (enBandeja && window.__persona_german) || window.__persona, cara = c.querySelector('.aviso-cara');
       if (p && p.img) cara.style.backgroundImage = 'url("' + p.img + '")';
       else if (p && p.emoji) { cara.textContent = p.emoji; cara.classList.add('emoji'); }
       else cara.classList.add('punto');
@@ -236,20 +238,20 @@ if (!doc.getElementById('script-cargando-v5')) {
       const t = e.target;
       if (!t || t.type !== 'file' || !t.files || !t.files.length) return;
       const r = regla('foto', t);
-      if (r) mostrar(r.textos, r.espera || 2500);
+      if (r) mostrar(r.textos, r.espera || 2500, t);
     }, true);
     document.addEventListener('click', e => {
       const r = regla('clic', e.target);
       if (!r) return;
       if (r.caja) { const c = document.querySelector(r.caja); if (!c || !c.value.trim()) return; }
-      mostrar(r.textos, r.espera || 2500);
+      mostrar(r.textos, r.espera || 2500, e.target);
     }, true);
     document.addEventListener('keydown', e => {
       const t = e.target;
       if (!e.isTrusted) return;  // el Enter "de mentira" de la contraseña de entrada no muestra cartel
       if (e.key !== 'Enter' || !t || t.tagName !== 'INPUT' || !t.value.trim()) return;
       const r = regla('enter', t);
-      if (r) mostrar(r.textos, r.espera || 2500);
+      if (r) mostrar(r.textos, r.espera || 2500, t);
     }, true);
   })();`;
   doc.head.appendChild(s);
