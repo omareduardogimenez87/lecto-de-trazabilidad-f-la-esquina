@@ -135,6 +135,9 @@ if (!doc.getElementById('script-cargando-v7')) {
       {tipo: 'clic', en: LUGAR('guardar_proceso_, finalizar_, reabrir_, archivar_, volver_'),
        textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
       {tipo: 'clic', en: LUGAR('estado_, borrar_'), textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
+      // Al filtrar o cambiar de lista en la bandeja de Germán, también el cartel (pedido de Edu, 2/12/2026).
+      {tipo: 'clic', en: LUGAR('tipo_bandeja, sector_bandeja, lista_bandeja'),
+       textos: ['🔎 Buscando los reportes…', '🗂️ Ordenando la bandeja…']},
       // 📷 Leer fotos
       {tipo: 'foto', en: LUGAR('camara, galeria, recamara_'), espera: 20000,
        textos: ['Cargando, espere unos segundos', '🧬 Leyendo el DataMatrix…', '📅 Anotando lote y vencimiento…']},
@@ -792,8 +795,13 @@ with cuerpo_trazabilidad:
     _de_traz = quien_sos.de_trazabilidad(USUARIOS)
     _elegido = st.session_state.get("usuario")
     if _elegido in _de_traz:
-        with st.expander(f"👤 Sos {_de_traz[_elegido].get('boton', _elegido)} · tocá para cambiar"):
-            nombre = quien_sos.botones(_de_traz, "usuario", titulo="", al_elegir=_al_elegir_traz)
+        with quien_sos.fila():
+            with st.expander(f"👤 Sos {quien_sos.sos(_elegido, _de_traz)} · tocá para cambiar"):
+                nombre = quien_sos.botones(_de_traz, "usuario", titulo="", al_elegir=_al_elegir_traz)
+            _farma_sin_clave = (_de_traz[_elegido].get("rol", "").lower().startswith("farmac") and CLAVE_FARMACEUTICAS
+                                and not st.session_state.get("farmaceutica_ok"))
+            if nombre == _elegido and not _farma_sin_clave:
+                quien_sos.lapiz(_elegido, _de_traz)
     else:
         nombre = quien_sos.botones(_de_traz, "usuario", al_elegir=_al_elegir_traz)
 usuario = USUARIOS.get(nombre)
