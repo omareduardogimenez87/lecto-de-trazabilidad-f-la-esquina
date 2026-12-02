@@ -130,7 +130,7 @@ if (!doc.getElementById('script-cargando-v4')) {
       {tipo: 'foto', en: LUGAR('g_escanear_'), espera: 20000, textos: ['📟 Leyendo el código del producto…', '🔖 Buscando el nombre…']},
       {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📢 Enviando el reporte…', '📬 Llegando al buzón de Germán…']},
       {tipo: 'clic', en: LUGAR('volver_app'), textos: ['🏠 Volviendo a la app…']},
-      {tipo: 'clic', en: LUGAR('guardar_proceso_, archivar_, volver_'),
+      {tipo: 'clic', en: LUGAR('guardar_proceso_, finalizar_, reabrir_, archivar_, volver_'),
        textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
       {tipo: 'clic', en: LUGAR('estado_, borrar_'), textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
       // 📷 Leer fotos

@@ -581,26 +581,30 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     id_ = registro.leer_pedidos().loc[0, "id"]
     assert any("🟢" in m.value for m in at.markdown)  # recién mandado: verde
     assert at.segmented_control(key="sector_bandeja").options[1].startswith("Ventas")
+    # Una sola opción arriba: 🔧 En proceso (pedido de Edu, 2/12/2026). Al tocarla se abre el área y quién lo procesa.
+    assert [o.endswith("En proceso") for o in at.segmented_control(key=f"estado_{id_}").options] == [True]
+    assert f"area_{id_}" not in [s.key for s in at.selectbox]
     at.segmented_control(key=f"estado_{id_}").set_value(registro.EN_PROCESO).run()
     assert registro.leer_pedidos().loc[0, "estado"] == registro.EN_PROCESO
-    # En proceso: se elige el área y quién lo procesa, y lo ve también quien lo mandó
     at.selectbox(key=f"area_{id_}").set_value("Compras Medicamentos")
     at.text_input(key=f"procesa_{id_}").input("María")
-    at.button(key=f"guardar_proceso_{id_}").click().run()
+    at.button(key=f"guardar_proceso_{id_}").click().run()  # 💾 Guardar sin finalizar
     fila = registro.leer_pedidos().loc[0]
     assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
+    assert fila["estado"] == registro.EN_PROCESO
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
     at.text_input(key=f"otra_{id_}").input("Droguería")
-    at.button(key=f"guardar_proceso_{id_}").click().run()
-    assert registro.leer_pedidos().loc[0, "area"] == "Otra: Droguería"
-    at.segmented_control(key=f"estado_{id_}").set_value(registro.FINALIZADO).run()
-    assert registro.leer_pedidos().loc[0, "estado"] == registro.FINALIZADO
+    at.button(key=f"finalizar_{id_}").click().run()  # 🏁 Finalizar / Resuelto (también guarda lo escrito)
+    fila = registro.leer_pedidos().loc[0]
+    assert (fila["area"], fila["estado"]) == ("Otra: Droguería", registro.FINALIZADO)
     assert not any("🟢" in m.value for m in at.markdown)  # finalizado: sin alerta
     _boton(at, "Archivar los 1 finalizados").click().run()
     assert registro.leer_pedidos().loc[0, "archivado_el"]
     _boton(at, "🗑️ Eliminar").click().run()
     _boton(at, "Sí, eliminar").click().run()
+    assert len(registro.leer_pedidos()) == 1  # primero pregunta dos veces
+    _boton(at, "Sí, eliminar para siempre").click().run()
     assert not at.exception and registro.leer_pedidos().empty
 
 

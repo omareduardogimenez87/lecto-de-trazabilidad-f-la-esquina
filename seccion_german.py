@@ -561,15 +561,24 @@ def pedir_clave(clave: str) -> bool:
 
 
 def _confirmar_y_borrar(clave: str, etiqueta: str, ids: list[str], aviso: str) -> None:
-    """Botón de eliminar que pregunta antes (se borra para siempre)."""
-    if not st.session_state.get(f"seguro_{clave}"):
+    """Botón de eliminar que pregunta dos veces antes (se borra para siempre; pedido de Edu, 2/12/2026)."""
+    paso = st.session_state.get(f"seguro_{clave}", 0)
+    if not paso:
         if st.button(etiqueta, key=f"{clave}_0", use_container_width=True):
-            st.session_state[f"seguro_{clave}"] = True
+            st.session_state[f"seguro_{clave}"] = 1
             st.rerun()
         return
-    st.error("¿Eliminar? Se borra para siempre y **no se puede deshacer**.")
+    if paso == 1:
+        st.warning("¿Querés eliminarlo?")
+        si, etiqueta_si = f"{clave}_1_si", "🗑️ Sí, eliminar"
+    else:
+        st.error("¿Seguro? Se borra para siempre y **no se puede deshacer**.")
+        si, etiqueta_si = f"{clave}_2_si", "🗑️ Sí, eliminar para siempre"
     c1, c2 = st.columns(2)
-    if c1.button("🗑️ Sí, eliminar", key=f"{clave}_si", type="primary", use_container_width=True):
+    if c1.button(etiqueta_si, key=si, type="primary", use_container_width=True):
+        if paso == 1:
+            st.session_state[f"seguro_{clave}"] = 2
+            st.rerun()
         n = registro.eliminar_pedidos(ids)
         animacion.listo('Eliminado')
         st.session_state.pop(f"seguro_{clave}", None)
@@ -613,14 +622,20 @@ def _editar_proceso(p, abierto: bool) -> None:
         cual = ""
         if area == "Otra":
             cual = st.text_input("¿Cuál área?", otra_actual, key=f"otra_{p.id}", placeholder="Ej.: Droguería del Sud")
-        procesa = st.text_input("¿Quién lo procesa? / Observaciones", p.procesa, key=f"procesa_{p.id}",
-                                placeholder="Ej.: María, de Compras, lo pide el lunes")
-        if st.button("💾 Guardar", key=f"guardar_proceso_{p.id}", use_container_width=True):
-            guardar = f"Otra: {cual.strip()}" if area == "Otra" and cual.strip() else (area or "")
-            registro.anotar_proceso(p.id, guardar, procesa)
-            animacion.listo('Guardado')
-            st.session_state["aviso_german"] = "💾 Quedó anotado el área y quién lo procesa."
-            st.rerun()
+        st.text_input("¿Quién lo procesa? / Observaciones", p.procesa, key=f"procesa_{p.id}",
+                      placeholder="Ej.: María, de Compras, lo pide el lunes")
+        st.caption("Se guarda con los botones de abajo: 💾 Guardar sin finalizar o 🏁 Finalizar / Resuelto.")
+
+
+def _guardar_proceso(p) -> bool:
+    """Anota lo que está escrito en "Área y quién lo procesa" (si se abrió). Devuelve si había algo para guardar."""
+    if f"procesa_{p.id}" not in st.session_state:
+        return False
+    area = st.session_state.get(f"area_{p.id}") or ""
+    cual = (st.session_state.get(f"otra_{p.id}") or "").strip()
+    guardar = f"Otra: {cual}" if area == "Otra" and cual else area
+    registro.anotar_proceso(p.id, guardar, st.session_state.get(f"procesa_{p.id}") or "")
+    return True
 
 
 def _ver_foto(texto: str, ancho: int = 220) -> None:
@@ -634,9 +649,10 @@ def _ver_foto(texto: str, ancho: int = 220) -> None:
 
 def _al_cambiar_estado(id_pedido: str) -> None:
     elegido = st.session_state.get(f"estado_{id_pedido}")
-    # Tocar otra vez el estado marcado lo destilda: vuelve a "sin ver".
-    registro.cambiar_estado_pedidos([id_pedido], elegido or registro.NUEVO)
-    animacion.listo('Estado guardado')
+    # 🔧 En proceso es la única opción (pedido de Edu, 2/12/2026); tocarla otra vez la destilda: queda 👀 Visto.
+    registro.cambiar_estado_pedidos([id_pedido], elegido or registro.VISTO)
+    if elegido:
+        animacion.listo('En proceso: elegí el área y quién lo procesa')
 
 
 def _tarjeta(p, archivado: bool) -> None:
@@ -670,22 +686,40 @@ def _tarjeta(p, archivado: bool) -> None:
             with c2:
                 _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
             return
-        st.session_state[f"estado_{p.id}"] = p.estado if p.estado != registro.NUEVO else None
-        st.segmented_control("Estado", [e for e in ESTADOS if e != registro.NUEVO], key=f"estado_{p.id}",
-                             format_func=ESTADOS.get, label_visibility="collapsed",
-                             on_change=_al_cambiar_estado, args=(p.id,))
         if p.cambio_el:
             st.caption(" · ".join(detalle))
-        # Al ponerlo 🔧 En proceso se abre para elegir el área y escribir quién lo procesa (pedido de Edu).
-        if p.estado == registro.EN_PROCESO or p.area or p.procesa:
-            _editar_proceso(p, abierto=p.estado == registro.EN_PROCESO and not (p.area or p.procesa))
-        c1, c2 = st.columns(2)
-        if c1.button("📦 Archivar", key=f"archivar_{p.id}", use_container_width=True):
-            registro.archivar_pedidos([p.id])
-            animacion.listo('Archivado')
+        if finalizado:
+            c1, c2 = st.columns(2)
+            if c1.button("↩️ Reabrir", key=f"reabrir_{p.id}", use_container_width=True):
+                registro.cambiar_estado_pedidos([p.id], registro.EN_PROCESO)
+                animacion.listo('Volvió a En proceso')
+                st.rerun()
+            with c2:
+                _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
+            return
+        # Una sola opción: 🔧 En proceso. Al tocarla se abre enseguida el área y quién lo procesa (pedido de Edu, 2/12).
+        en_proceso = p.estado == registro.EN_PROCESO
+        st.session_state[f"estado_{p.id}"] = registro.EN_PROCESO if en_proceso else None
+        st.segmented_control("Estado", [registro.EN_PROCESO], key=f"estado_{p.id}",
+                             format_func=ESTADOS.get, label_visibility="collapsed",
+                             on_change=_al_cambiar_estado, args=(p.id,))
+        if en_proceso or p.area or p.procesa:
+            _editar_proceso(p, abierto=en_proceso)
+        # Abajo, las tres opciones: guardar sin finalizar, finalizar/resuelto y eliminar (con doble pregunta).
+        if st.button("💾 Guardar sin finalizar", key=f"guardar_proceso_{p.id}", use_container_width=True,
+                     help="Se guarda, pero el pedido sigue sin resolver"):
+            _guardar_proceso(p)
+            if p.estado == registro.NUEVO:
+                registro.cambiar_estado_pedidos([p.id], registro.VISTO)
+            animacion.listo('Guardado sin finalizar')
+            st.session_state["aviso_german"] = "💾 Guardado. El pedido sigue sin finalizar."
             st.rerun()
-        with c2:
-            _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
+        if st.button("🏁 Finalizar / Resuelto", key=f"finalizar_{p.id}", type="primary", use_container_width=True):
+            _guardar_proceso(p)
+            registro.cambiar_estado_pedidos([p.id], registro.FINALIZADO)
+            animacion.listo('Pedido finalizado y resuelto')
+            st.rerun()
+        _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
 
 
 def _orden_de_sectores() -> list[str]:
@@ -768,7 +802,8 @@ def bandeja(clave: str) -> None:
             atrasados = [h for h in (horas_esperando(f) for f in pendientes["fecha"]) if h is not None and h >= 48]
             if atrasados:
                 st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
-            st.caption("Marcá cada uno: 👀 Visto → 🔧 En proceso → 📋 Procesado → 🏁 Finalizado. Quien lo mandó ve el estado. "
+            st.caption("En cada uno: 🔧 En proceso (elegís el área y quién lo procesa) y abajo 💾 Guardar sin finalizar "
+                       "o 🏁 Finalizar / Resuelto. Quien lo mandó ve el estado. "
                        f"Hasta que esté finalizado cambia de color: {_leyenda()}.")
             vista = _filtrar(activos, "bandeja")
             # Arriba lo que falta finalizar, del más viejo (el más urgente) al más nuevo; abajo los finalizados.
