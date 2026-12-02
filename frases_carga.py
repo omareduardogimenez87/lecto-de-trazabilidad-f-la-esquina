@@ -71,6 +71,19 @@ TE_PARECE = [
     "😏 ¿Te parece a vos, {n}, que yo te haga esperar? Ya casi está.",
     "🤨 ¿Te parece a vos que el vencimiento esté escrito tan chiquito?",
     "😂 ¿Te parece a vos que pidan el remedio por el color de la caja?",
+    # Las quejas graciosas entre compañeros (como se dice en la sucursal).
+    "😤 ¿Te parece a vos que me dejes solo y te vayas a tu casa?",
+    "🥤 ¿Te parece a vos que yo tenga que pagar la gaseosa?",
+    "🥐 ¿Te parece a vos que te comas la última factura del mate?",
+    "🧉 ¿Te parece a vos que me ceben el mate frío, {n}?",
+    "😤 ¿Te parece a vos que justo en el cierre de caja llegue la fila entera?",
+    "🙄 ¿Te parece a vos que el franco me toque un martes?",
+    "🍕 ¿Te parece a vos que pidan pizza y no me avisen?",
+    "😅 ¿Te parece a vos que siempre me toque acomodar el pedido a mí?",
+    "🕐 ¿Te parece a vos que el reloj no avance cuando falta poco para salir?",
+    "🤨 ¿Te parece a vos, {n}, que me dejes la góndola desordenada?",
+    "😤 ¿Te parece a vos que el aire acondicionado lo maneje siempre el mismo?",
+    "🙃 ¿Te parece a vos que me pongas a hacer carteles un sábado a la tarde?",
 ]
 
 # Refranes y frases de paciencia.
