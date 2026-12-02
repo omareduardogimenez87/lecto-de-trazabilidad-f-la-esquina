@@ -901,7 +901,7 @@ if puede_ver_registros:
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
-    tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo que grabé"])
+    tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"])
     tab_pendientes = tab_revisados = None
 else:
     # Sin nombre elegido: solo la lista de personas.
@@ -1219,16 +1219,22 @@ datos = registro.leer() if puede_ver_registros else registro.leer().iloc[0:0]
 pendientes = datos[datos["revisado_por"] == ""]
 revisados = datos[datos["revisado_por"] != ""]
 
-# 📄 Lo que grabé (mostrador, pedido de Edu, 2/12/2026): cada uno ve sus propios registros, lo más nuevo arriba,
-# con el mismo formato de tarjeta y el botón copiar. Solo para mirar: tildar y borrar sigue siendo de las farmacéuticas.
+# 📄 Lo grabado (mostrador, pedido de Edu, 2/12/2026): se ve lo propio o lo de todo el equipo, lo más nuevo
+# arriba, con el mismo formato de tarjeta y el botón copiar. Solo para mirar: tildar y borrar sigue siendo de
+# las farmacéuticas.
 if tab_mios is not None:
     with tab_mios:
-        mios = registro.leer()
-        mios = mios[mios["usuario"] == usuario["nombre"]]
+        todos_los_registros = registro.leer()
+        de_quien = st.segmented_control("Ver", ["👤 Lo mío", "👥 Todo el equipo"], default="👤 Lo mío",
+                                        key="ver_grabado", label_visibility="collapsed")
+        solo_mio = de_quien != "👥 Todo el equipo"
+        mios = todos_los_registros[todos_los_registros["usuario"] == usuario["nombre"]] if solo_mio else todos_los_registros
         if mios.empty:
-            st.info("Todavía no grabaste nada. Cuando guardes una foto, aparece acá.")
+            st.info("Todavía no grabaste nada. Cuando guardes una foto, aparece acá." if solo_mio
+                    else "Todavía no hay nada grabado.")
         else:
-            st.caption("Lo que grabaste vos y todavía no se archivó. Lo más nuevo arriba.")
+            st.caption(("Lo que grabaste vos" if solo_mio else "Lo que grabó todo el equipo")
+                       + " y todavía no se archivó. Lo más nuevo arriba.")
             buscar_mio = st.text_input("Buscar (GTIN, serie o lote)", key="buscar_mios")
             vista_mia = mios.iloc[::-1]
             if buscar_mio.strip():

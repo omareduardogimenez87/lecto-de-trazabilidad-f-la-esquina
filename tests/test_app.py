@@ -225,9 +225,11 @@ def test_mostrador_ve_lo_que_grabo(tmp_path, monkeypatch):
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Omar").run()
     assert not at.exception
-    assert [t.label for t in at.tabs] == ["📷 Leer fotos", "📄 Lo que grabé"]
-    assert [c.value for c in at.tabs[1].code] == ["MIO1", "07795312020770"]  # solo lo suyo
+    assert [t.label for t in at.tabs] == ["📷 Leer fotos", "📄 Lo grabado"]
+    assert [c.value for c in at.tabs[1].code] == ["MIO1", "07795312020770"]  # de entrada, lo suyo
     assert not at.tabs[1].checkbox  # solo para mirar
+    at.segmented_control(key="ver_grabado").set_value("👥 Todo el equipo").run()
+    assert [c.value for c in at.tabs[1].code][::2] == ["DE_YESSI", "MIO1"]  # también lo de los demás
 
 
 def test_cartel_se_grabaron_x_archivos(tmp_path, monkeypatch):
