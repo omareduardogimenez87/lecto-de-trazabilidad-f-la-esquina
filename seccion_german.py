@@ -244,6 +244,23 @@ def _leer_codigo(foto, avisar: bool = True) -> None:
 TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia",
          "💰 Reclamo diferencias en haberes/hs extras", "📝 Otro"]
 
+# El filtro "Qué es" de la bandeja agrupa los tipos en 4 (pedido de Edu, 2/12/2026). Los reportes viejos
+# (Sugerencia, Incidencia, Otro) entran en "Otros tipos de reclamos".
+GRUPOS = {
+    "🚫 Faltantes / diferencia de stock": ["🚫 Faltante"],
+    "📦 Pedido de reposición": ["📦 Pedido de reposición"],
+    "💰 Diferencias en haberes / hs extras": ["💰 Reclamo diferencias en haberes/hs extras"],
+    "📝 Otros tipos de reclamos": [],  # todo lo demás
+}
+
+
+def grupo_de(tipo: str) -> str:
+    for g, tipos in GRUPOS.items():
+        if tipo in tipos:
+            return g
+    return "📝 Otros tipos de reclamos"
+
+
 # Lo que se ve de cada estado (el que lo mandó también lo ve).
 ESTADOS = {
     registro.NUEVO: "🆕 Sin ver",
@@ -314,9 +331,12 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
     elegido = st.session_state.get(key)
     if elegido in usuarios:
         # Ya eligió: la lista se achica a una línea, y se abre para cambiar de persona (pedido de Edu, 2/12).
-        texto = usuarios[elegido].get("boton", elegido)
-        with st.expander(f"👤 Reporta: {texto} · tocá para cambiar"):
-            nombre = quien_sos.botones(usuarios, key, titulo="")
+        texto = quien_sos.sos(elegido, usuarios)
+        with quien_sos.fila("_reportes"):
+            with st.expander(f"👤 Reporta: {texto} · tocá para cambiar"):
+                nombre = quien_sos.botones(usuarios, key, titulo="")
+            if nombre == elegido:
+                quien_sos.lapiz(elegido, usuarios, "_reportes")
     else:
         nombre = quien_sos.botones(usuarios, key, titulo=titulo)
     return personal.buscar(nombre, personal.cargar()) if nombre else None
@@ -643,12 +663,15 @@ def _ver_foto(texto: str, ancho: int = 220) -> None:
         st.caption("📸 (no se pudo mostrar la foto)")
 
 
-def _al_cambiar_estado(id_pedido: str) -> None:
+def _al_cambiar_estado(id_pedido: str, ya_en_proceso: bool) -> None:
     elegido = st.session_state.get(f"estado_{id_pedido}")
-    # 🔧 En proceso es la única opción (pedido de Edu, 2/12/2026); tocarla otra vez la destilda: queda 👀 Visto.
+    if not ya_en_proceso:
+        # Un reporte nuevo: tocar 🔧 En proceso solo abre el área y quién lo procesa. Recién con
+        # 💾 Guardar sin finalizar pasa a En proceso y sale de los Nuevos (pedido de Edu, 2/12/2026).
+        st.session_state[f"abierto_{id_pedido}"] = bool(elegido)
+        return
+    # 🔧 En proceso es la única opción (pedido de Edu, 2/12/2026); tocarla otra vez la destilda: vuelve a Nuevos.
     registro.cambiar_estado_pedidos([id_pedido], elegido or registro.VISTO)
-    if elegido:
-        animacion.listo(persona="Germán", texto='En proceso: elegí el área y quién lo procesa')
 
 
 def _tarjeta(p, archivado: bool) -> None:
@@ -695,20 +718,22 @@ def _tarjeta(p, archivado: bool) -> None:
             return
         # Una sola opción: 🔧 En proceso. Al tocarla se abre enseguida el área y quién lo procesa (pedido de Edu, 2/12).
         en_proceso = p.estado == registro.EN_PROCESO
-        st.session_state[f"estado_{p.id}"] = registro.EN_PROCESO if en_proceso else None
+        abierto = en_proceso or st.session_state.get(f"abierto_{p.id}", False)
+        st.session_state[f"estado_{p.id}"] = registro.EN_PROCESO if abierto else None
         st.segmented_control("Estado", [registro.EN_PROCESO], key=f"estado_{p.id}",
                              format_func=ESTADOS.get, label_visibility="collapsed",
-                             on_change=_al_cambiar_estado, args=(p.id,))
-        if en_proceso or p.area or p.procesa:
-            _editar_proceso(p, abierto=en_proceso)
+                             on_change=_al_cambiar_estado, args=(p.id, en_proceso))
+        if abierto or p.area or p.procesa:
+            _editar_proceso(p, abierto=abierto)
         # Abajo, las tres opciones: guardar sin finalizar, finalizar/resuelto y eliminar (con doble pregunta).
         if st.button("💾 Guardar sin finalizar", key=f"guardar_proceso_{p.id}", use_container_width=True,
                      help="Se guarda, pero el pedido sigue sin resolver"):
             _guardar_proceso(p)
-            if p.estado == registro.NUEVO:
-                registro.cambiar_estado_pedidos([p.id], registro.VISTO)
-            animacion.listo(persona="Germán", texto='Guardado sin finalizar')
-            st.session_state["aviso_german"] = "💾 Guardado. El pedido sigue sin finalizar."
+            # Pasa a 🔧 En proceso y sale de los Nuevos: la bandeja queda limpia (pedido de Edu, 2/12/2026).
+            registro.cambiar_estado_pedidos([p.id], registro.EN_PROCESO)
+            st.session_state.pop(f"abierto_{p.id}", None)
+            animacion.listo(persona="Germán", texto='Guardado sin finalizar: pasó a En proceso')
+            st.session_state["aviso_german"] = "💾 Guardado. Lo encontrás en 🔧 En proceso."
             st.rerun()
         if st.button("🏁 Finalizar / Resuelto", key=f"finalizar_{p.id}", type="primary", use_container_width=True):
             _guardar_proceso(p)
@@ -744,13 +769,14 @@ def _por_sector(df, clave: str):
 
 def _filtrar(df, clave: str):
     df = _por_sector(df, clave)
+    grupos = df["tipo"].map(grupo_de)
     with st.expander("🔎 Más filtros"):
-        c1, c2 = st.columns(2)
-        tipos = c1.multiselect("Qué es", [t for t in TIPOS if t in set(df["tipo"])], key=f"tipo_{clave}", placeholder="Todos")
-        quienes = c2.multiselect("Quién lo mandó", sorted(u for u in df["usuario"].unique() if u), key=f"quien_{clave}",
+        tipos = st.pills("Qué es", list(GRUPOS), selection_mode="multi", key=f"tipo_{clave}",
+                         format_func=lambda g: f"{g} ({int((grupos == g).sum())})")
+        quienes = st.multiselect("Quién lo mandó", sorted(u for u in df["usuario"].unique() if u), key=f"quien_{clave}",
                                  placeholder="Todos")
     if tipos:
-        df = df[df["tipo"].isin(tipos)]
+        df = df[grupos.isin(tipos)]
     if quienes:
         df = df[df["usuario"].isin(quienes)]
     return df
@@ -797,12 +823,21 @@ def bandeja(clave: str) -> None:
     if activos.empty:
         st.info("No hay pedidos ni novedades en la bandeja. 🎉")
         return
-    # 📥 Cuántos hay de cada uno, y para bajarlos en Excel (pedido de Edu, 2/12/2026).
+    en_proceso = activos[activos["estado"].isin([registro.EN_PROCESO, registro.PROCESADO])]
+    # Arriba, tres botones con cuántos hay: 🆕 Nuevos, 🔧 En proceso y 🏁 Finalizados. Cada uno muestra solo esa
+    # lista, y de entrada se ven solo los nuevos: la bandeja queda siempre limpia (pedido de Edu, 2/12/2026).
+    listas = {"nuevos": sin_procesar, "proceso": en_proceso, "finalizados": finalizados}
+    nombres = {"nuevos": f"🆕 Nuevos ({len(sin_procesar)})", "proceso": f"🔧 En proceso ({len(en_proceso)})",
+               "finalizados": f"🏁 Finalizados ({len(finalizados)})"}
+    if not st.session_state.get("lista_bandeja"):
+        st.session_state["lista_bandeja"] = "nuevos"
     with st.container(border=True, key="resumen_bandeja"):
-        st.markdown(f"🆕 Sin procesar: **{len(sin_procesar)}** · 🔧 En proceso: **{len(sin_finalizar) - len(sin_procesar)}**"
-                    f" · 🏁 Finalizados: **{len(finalizados)}** · Total: **{len(activos)}**")
+        st.segmented_control("Ver", list(nombres), key="lista_bandeja", format_func=nombres.get,
+                             label_visibility="collapsed", width="stretch")
+        c1, c2 = st.columns([3, 2], vertical_alignment="center")
+        c1.caption(f"Total: {len(activos)} reportes")
         # Un solo botón que abre el menú con las 3 planillas, para no alargar la página (pedido de Edu, 2/12/2026).
-        with st.popover("📊 Descargar Excel", use_container_width=True):
+        with c2.popover("📊 Excel", use_container_width=True, help="Descargar en planilla de Excel"):
             st.caption("Se baja una planilla de Excel con la fecha de hoy en el nombre.")
             if not sin_procesar.empty:
                 _excel(sin_procesar, "Reportes sin procesar", "sin_procesar",
@@ -815,24 +850,29 @@ def bandeja(clave: str) -> None:
     if atrasados:
         st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
     with st.expander("❓ Cómo se usa y qué significan los colores"):
-        st.markdown("En cada reporte: **🔧 En proceso** (elegís el área y quién lo procesa) y abajo **💾 Guardar sin "
-                    "finalizar** o **🏁 Finalizar / Resuelto**. Quien lo mandó ve el estado.\n\n"
+        st.markdown("Arriba elegís qué ver: **🆕 Nuevos**, **🔧 En proceso** o **🏁 Finalizados**. En cada reporte "
+                    "tocás **🔧 En proceso** (elegís el área y quién lo procesa) y abajo **💾 Guardar sin finalizar** "
+                    "(pasa a En proceso) o **🏁 Finalizar / Resuelto**. Quien lo mandó ve el estado.\n\n"
                     f"Hasta que esté finalizado cambia de color: {_leyenda()}.")
-    vista = _filtrar(activos, "bandeja")
-    # Arriba lo que falta finalizar, del más viejo (el más urgente) al más nuevo; abajo los finalizados.
-    falta = vista[vista["estado"] != registro.FINALIZADO]
-    falta = falta.assign(_h=[horas_esperando(f) or 0 for f in falta["fecha"]]).sort_values("_h", ascending=False,
-                                                                                            kind="stable")
-    ya = vista[vista["estado"] == registro.FINALIZADO].iloc[::-1]
-    for p in falta.itertuples():
-        _tarjeta(p, archivado=False)
-    if not ya.empty:
+    elegida = st.session_state.get("lista_bandeja") or "nuevos"
+    lista = listas[elegida]
+    if lista.empty:
+        st.info({"nuevos": "🎉 No hay reportes nuevos. Todo al día.", "proceso": "No hay reportes en proceso.",
+                 "finalizados": "Todavía no hay reportes finalizados."}[elegida])
+        return
+    vista = _filtrar(lista, "bandeja")
+    if elegida == "finalizados":
         # Los finalizados, cerrados y por día, para no deslizar tanto (pedido de Edu, 2/12/2026).
-        st.markdown(f"**🏁 Finalizados ({len(ya)})**")
-        for dia, filas in registro.por_dia(ya, "fecha"):
+        for dia, filas in registro.por_dia(vista.iloc[::-1], "fecha"):
             with st.expander(f"📅 {dia} ({len(filas)})"):
                 for p in filas.itertuples():
                     _tarjeta(p, archivado=False)
+        return
+    # Del más viejo (el más urgente) al más nuevo.
+    vista = vista.assign(_h=[horas_esperando(f) or 0 for f in vista["fecha"]]).sort_values("_h", ascending=False,
+                                                                                           kind="stable")
+    for p in vista.itertuples():
+        _tarjeta(p, archivado=False)
 
 
 def olvidar_persona() -> None:

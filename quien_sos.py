@@ -58,6 +58,9 @@ def sin_german(usuarios: dict[str, dict]) -> dict[str, dict]:
 def _dibujos(usuarios: dict[str, dict]) -> dict[str, str]:
     dibujos = {}
     for n, u in usuarios.items():
+        if u.get("svg_propio"):  # el que eligió la persona (✏️ Mi dibujo y apodo)
+            dibujos[n] = u["svg_propio"]
+            continue
         ruta = IMAGENES / u["dibujo"] if u.get("dibujo") else None
         if ruta and ruta.is_file():
             dibujos[n] = base64.b64encode(ruta.read_bytes()).decode()
@@ -68,6 +71,9 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
             titulo: str = "¿Quién sos? Tocá tu nombre") -> str | None:
     """Dibuja los botones y devuelve el nombre elegido (queda en st.session_state[prefijo]).
     Cada sector es un grupo con su clave (f"{prefijo}_{i}"); se elige uno solo entre todos."""
+    import avatar_propio
+
+    usuarios = avatar_propio.con_propios(usuarios)
     dibujos = _dibujos(usuarios)
     sectores: dict[str, list[str]] = {}
     for n, u in usuarios.items():
@@ -241,7 +247,9 @@ def usuario_de(nombre: str, usuarios: dict[str, dict]) -> str | None:
 
 def dibujo_en_linea(nombre: str, usuarios: dict[str, dict] | None = None) -> str:
     """<img> chiquito con el dibujo de la persona (o su emoji), para ponerlo al lado del nombre en una lista."""
-    usuarios = usuarios or cargar_usuarios()
+    import avatar_propio
+
+    usuarios = avatar_propio.con_propios(usuarios or cargar_usuarios())
     n = usuario_de(nombre, usuarios)
     if not n:
         return ""
@@ -250,3 +258,25 @@ def dibujo_en_linea(nombre: str, usuarios: dict[str, dict] | None = None) -> str
         return (f'<img src="data:image/svg+xml;base64,{dibujo}" alt="" '
                 f'style="height:1.5em; width:1.5em; vertical-align:middle; margin-right:.25em">')
     return usuarios[n].get("avatar", "")
+
+
+def sos(nombre: str, usuarios: dict[str, dict]) -> str:
+    """'Claudia S. (Clau)': el nombre del botón, y el apodo si eligió uno (pedido de Edu, 2/12/2026)."""
+    import avatar_propio
+
+    texto = usuarios.get(nombre, {}).get("boton", nombre)
+    apodo = avatar_propio.apodo(nombre)
+    return f"{texto} ({apodo})" if apodo else texto
+
+
+def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
+    """✏️ Mi dibujo y apodo, para quien ya se eligió."""
+    import avatar_propio
+
+    if nombre in usuarios:
+        avatar_propio.editor(nombre, usuarios[nombre], donde)
+
+
+def fila(donde: str = ""):
+    """La línea "Sos …" con el lapicito a la derecha, en la misma fila (pedido de Edu, 2/12/2026)."""
+    return st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small", key=f"fila_sos{donde}")

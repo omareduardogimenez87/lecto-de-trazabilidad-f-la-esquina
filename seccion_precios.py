@@ -816,10 +816,14 @@ def _quien_sos(claves: dict | None = None) -> bool:
 
     elegido = st.session_state.get("quien_precios")
     falta_clave = elegido in claves and not st.session_state.get(claves[elegido][1])
-    texto = usuarios[elegido].get("boton", elegido) if elegido in usuarios and not falta_clave else ""
-    with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
-                     expanded=not texto):
-        elegido = quien_sos.botones(usuarios, "quien_precios", titulo="", al_elegir=al_elegir)
+    texto = quien_sos.sos(elegido, usuarios) if elegido in usuarios and not falta_clave else ""
+    antes = elegido
+    with quien_sos.fila("_precios"):
+        with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
+                         expanded=not texto):
+            elegido = quien_sos.botones(usuarios, "quien_precios", titulo="", al_elegir=al_elegir)
+        if elegido and texto and elegido == antes:  # el lapicito, en la misma línea
+            quien_sos.lapiz(elegido, usuarios, "_precios")
     if elegido in claves and not st.session_state.get(claves[elegido][1]):
         correcta, marca = claves[elegido]
         nombre = usuarios[elegido].get("boton", elegido)
