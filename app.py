@@ -25,7 +25,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, vademecum
+from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, respuesta, vademecum
 import animacion
 import seccion_german
 import quien_sos
@@ -2088,6 +2088,139 @@ def filtros_de_variantes(pares: list, clave: str, desde: int = 5) -> list:
     return pares
 
 
+@st.cache_data(show_spinner=False)
+def obras_de_la_mitre(_mtime: float) -> list:
+    return respuesta.obras_de_la_mitre()
+
+
+def cartel_de_cobertura(obra: str, medicamento: str, v) -> None:
+    """Respuesta principal grande y con color (pedido de Edu, 2/12): SÍ cubre / NO cubre."""
+    m = respuesta.esc(medicamento.upper())
+    if v.estado == "si":
+        n = len(v.filas)
+        detalle = (f"Figura en el vademécum de {obra}: <b>{respuesta.esc(v.filas[0].producto)}</b>"
+                   + (f" · {respuesta.esc(v.filas[0].laboratorio)}" if v.filas[0].laboratorio else "") if n == 1
+                   else f"Figura en el vademécum de {obra} con {n} presentaciones (están abajo).")
+        st.markdown(respuesta.cartel("si", f"✅ SÍ · {obra} cubre {m}: {respuesta.texto_porcentaje(v.porcentajes)}",
+                                     detalle), unsafe_allow_html=True)
+    elif v.estado == "otra":
+        lista = ", ".join(respuesta.esc(c.producto) for c in v.filas[:3]) + (" …" if len(v.filas) > 3 else "")
+        st.markdown(respuesta.cartel(
+            "otra", f"⚠️ {obra}: esa presentación no figura",
+            f"En el vademécum de {obra} está la marca, pero en otra presentación: {lista.rstrip('.')}. "
+            "El % vale solo para la misma presentación: confirmá en Zafiro."), unsafe_allow_html=True)
+    else:
+        st.markdown(respuesta.cartel("no", f"❌ {obra} NO cubre {m}",
+                                     f"No figura en el vademécum de {obra} cargado en la app. "
+                                     "Si creés que está mal escrito, mirá las sugerencias de abajo."), unsafe_allow_html=True)
+
+
+@st.cache_data(show_spinner=False)
+def obras_por_sucursal(_mtime: float) -> list:
+    return respuesta.obras_por_sucursal()
+
+
+def cartel_de_sucursal(suc: dict) -> None:
+    """"bramed bolivia" -> ✅ SÍ / ❌ NO se trabaja en Bolivia, y en cuáles sí. Siempre con el aviso de referencia."""
+    obra, dato, mitre, sucursal = respuesta.esc(suc["obra"]), suc["dato"], suc["mitre"], suc["sucursal"]
+    if sucursal == "Mitre" and mitre is not None:
+        # De la Mitre hay dato propio y más nuevo (tabla 4.1).
+        cartel_de_obra_social(mitre, "")
+        return
+    if dato is None:
+        detalle = "No figura en el listado de obras sociales por sucursal que tiene la app."
+        if mitre is not None:
+            detalle += f" En la Mitre: {respuesta.esc(mitre.mitre)}."
+        st.markdown(respuesta.cartel("info", f"🟡 No tengo el dato de {obra}"
+                                     + (f" en {respuesta.esc(sucursal)}" if sucursal else " por sucursal"),
+                                     detalle + " Consultalo con Germán (ROC) o con las farmacéuticas."),
+                    unsafe_allow_html=True)
+        return
+    si = dato.donde_si()
+    lista_si = ", ".join(si) if si else "ninguna de las que figuran"
+    nota = respuesta.esc(dato.nota)
+    if sucursal is None:
+        tipo, titulo = "si", f"🏥 {obra}: en qué sucursales se trabaja"
+        detalle = f"<b>Sí en:</b> {respuesta.esc(lista_si)}."
+    else:
+        trabaja = dato.trabaja(sucursal)
+        s_txt = respuesta.esc(sucursal)
+        if trabaja:
+            tipo, titulo, detalle = "si", f"✅ SÍ · {obra} se trabaja en {s_txt}", ""
+        elif trabaja is False:
+            tipo, titulo = "no", f"❌ {obra} NO se trabaja en {s_txt}"
+            detalle = f"<b>Pero sí en:</b> {respuesta.esc(lista_si)}." if si else ""
+        else:
+            tipo, titulo = "info", f"🟡 No tengo el dato de {obra} en {s_txt}"
+            detalle = (f"{s_txt} no figura en el cartel. <b>Sí se trabaja en:</b> {respuesta.esc(lista_si)}.")
+    if mitre is not None and sucursal != "Mitre" and "Mitre" in si and mitre.estado == "no":
+        detalle += f" Ojo: en la Mitre hoy {respuesta.esc(mitre.mitre)} ({respuesta.esc(mitre.nota)})."
+    if nota:
+        detalle += f" {nota}."
+    detalle += f"<br><small>{respuesta.esc(dato.aviso())}</small>"
+    st.markdown(respuesta.cartel(tipo, titulo, detalle.strip()), unsafe_allow_html=True)
+
+
+def cartel_de_producto(pregunta: str, encontradas: list, en_cajon: list, del_catalogo: list) -> None:
+    """¿Lo tenemos? Sin stock en la app: se contesta con las ofertas y, si no, con la página web (Edu, 2/12)."""
+    p = respuesta.esc(pregunta.strip().upper())
+    aviso = f"{respuesta.AVISO_OFERTAS} <b>{respuesta.VERIFICAR_STOCK}</b>"
+    if encontradas:
+        if len(encontradas) == 1:
+            o = encontradas[0]
+            titulo = f"✅ En oferta: {respuesta.esc(f'{o.producto} {o.presentacion}'.strip())}"
+            detalle = respuesta.esc(o.oferta) + (" · " if o.oferta else "")
+        else:
+            titulo, detalle = f"✅ Hay {len(encontradas)} ofertas de {p}", "Están abajo, con el precio. "
+        st.markdown(respuesta.cartel("si", titulo, detalle + aviso), unsafe_allow_html=True)
+        return
+    en_vademecum = any(vademecum.buscar([c], pregunta) for _, c in todos_los_vademecum())
+    web = miniaturas.productos_de_la_esquina(pregunta, 10) if FOTOS_TIENDA and len(pregunta.strip()) >= 3 else []
+    if not (del_catalogo or en_vademecum or web or en_cajon):
+        return  # no es un producto (o no se encontró): sigue la respuesta de siempre
+    exacto = respuesta.web_exacto(pregunta, web)
+    if exacto and exacto.get("precio"):
+        detalle = (f"<b>Está en la página web de La Esquina:</b> {respuesta.esc(exacto['nombre'])} a "
+                   f"<b>{respuesta.esc(pesos(exacto['precio']))}</b> (precio web). ")
+    elif web:
+        detalle = "Está en la página web de La Esquina: mirá abajo cuál es la presentación. "
+    else:
+        detalle = ""
+    st.markdown(respuesta.cartel("info", f"🟡 {p}: no está en las ofertas", detalle + aviso), unsafe_allow_html=True)
+
+
+def cartel_de_obra_social(obra, resto: str) -> str:
+    """"galeno" -> ❌ La Mitre NO trabaja Galeno. "sertal osde" -> 🟡 sin vademécum cargado de OSDE.
+
+    Devuelve qué seguir buscando: el producto (si preguntó por uno) o "" para buscar la pregunta entera.
+    """
+    nombre = respuesta.esc(obra.nombre)
+    datos = " · ".join(respuesta.esc(x) for x in (obra.convenio, obra.forma and f"forma {obra.forma}", obra.pagina)
+                       if x and x not in ("—", "-"))
+    nota = respuesta.esc(obra.nota) if obra.nota and obra.nota not in ("—", "-") else ""
+    producto = resto.strip() if resto.strip() and not respuesta.es_de_tramite(resto) else ""
+    if obra.estado == "no":
+        st.markdown(respuesta.cartel(
+            "no", f"❌ La Mitre NO trabaja {nombre}",
+            (f"No se puede cobrar {respuesta.esc(producto.upper())} por {nombre}. " if producto else "") + nota),
+            unsafe_allow_html=True)
+    elif producto:
+        estado = (f"La Mitre sí trabaja {nombre}" + (f" ({datos})" if datos else "") + "." if obra.estado == "si"
+                  else f"⚠️ {nombre} en la Mitre: {respuesta.esc(obra.mitre)}. {nota}")
+        st.markdown(respuesta.cartel(
+            "info", f"🟡 No tengo el vademécum de {nombre} cargado",
+            f"No puedo decirte si cubre {respuesta.esc(producto.upper())}: confirmalo en Zafiro al validar. {estado}"),
+            unsafe_allow_html=True)
+    elif obra.estado == "si":
+        st.markdown(respuesta.cartel("si", f"✅ La Mitre SÍ trabaja {nombre}",
+                                     " · ".join(x for x in (datos, nota) if x)), unsafe_allow_html=True)
+    else:
+        st.markdown(respuesta.cartel("otra", f"⚠️ {nombre} en la Mitre: a confirmar",
+                                     " · ".join(x for x in (respuesta.esc(obra.mitre), datos, nota) if x)),
+                    unsafe_allow_html=True)
+    return producto
+
+
 def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
     """Datos del producto que figuran en los vademécums (laboratorio, droga, presentación, cobertura).
 
@@ -2446,8 +2579,25 @@ if consultas.ARCHIVO.exists():
             # "factor ae vale salud" (sin la palabra cobertura): solo si el producto figura en el vademécum.
             posible = consultas.medicamento_de_cobertura(pregunta, {k: (k,) for k in cargadas}, con_fuente=True)
             if posible and ("pami" in posible[1]
-                            or any(vademecum.buscar([c for _, c in todos_los_vademecum()], posible[0]))):
+                            or any(vademecum.buscar([c for _, c in todos_los_vademecum()], posible[0]))
+                            # "buscapina vale salud": aunque no esté, se contesta "Vale Salud NO lo cubre"
+                            # (pedido de Edu, 2/12). Salvo que pregunte por el trámite ("vale salud imprime").
+                            or (any(k in cargadas for k in posible[1]) and len(posible[0]) >= 3
+                                and not respuesta.es_de_tramite(posible[0]))):
                 cobertura = posible  # "montelukast pami" también (PAMI se consulta en AlfaBeta)
+        obra_nombrada = None
+        if not cobertura and pregunta.strip():
+            # "bramed trabaja en sucursal bolivia": qué sucursales trabajan cada obra social (pedido de Edu, 2/12).
+            suc = respuesta.pregunta_de_sucursal(pregunta, obras_por_sucursal(
+                respuesta.SUCURSALES_CSV.stat().st_mtime if respuesta.SUCURSALES_CSV.exists() else 0),
+                obras_de_la_mitre(respuesta.BASE.stat().st_mtime if respuesta.BASE.exists() else 0))
+            if suc:
+                cartel_de_sucursal(suc)
+                pregunta, borrar_caja = "", True
+        if not cobertura and pregunta.strip():
+            # "sertal osde" o "galeno": obra social de la tabla 4.1 sin vademécum cargado.
+            obra_nombrada = respuesta.obra_en_la_pregunta(pregunta, obras_de_la_mitre(
+                respuesta.BASE.stat().st_mtime if respuesta.BASE.exists() else 0))
         precio_de = None
         if not cobertura and pregunta.strip():
             # "precio montelukast" / "montelukast alfabeta": precios de AlfaBeta con PAMI AF.
@@ -2462,13 +2612,23 @@ if consultas.ARCHIVO.exists():
             # "clinal cobertura": tabla obra social -> % con todos los vademécums cargados.
             # "clinal cobertura vale": solo Vale Salud.
             medicamento, elegidas = cobertura
-            st.markdown(f"**🩺 Cobertura de {medicamento}**")
             pares = []
             for clave in elegidas:
                 if clave in cargadas:
                     nombre, ruta = cargadas[clave]
-                    pares += [(nombre, c) for c in vademecum.buscar(vademecum_cargado(str(ruta), ruta.stat().st_mtime),
-                                                                    medicamento, limite=TOPE_VARIANTES)]
+                    v = respuesta.cobertura(vademecum_cargado(str(ruta), ruta.stat().st_mtime), medicamento,
+                                            limite=TOPE_VARIANTES)
+                    cartel_de_cobertura(nombre, medicamento, v)
+                    pares += [(nombre, c) for c in v.filas]
+            otras_sin_archivo = [k for k in elegidas if k not in cargadas]
+            if otras_sin_archivo and len(elegidas) == 1:
+                nombre_otra = {"pami": "PAMI", "osdop": "OSDOP"}.get(otras_sin_archivo[0], otras_sin_archivo[0].upper())
+                st.markdown(respuesta.cartel(
+                    "info", f"🟡 {nombre_otra}: no hay vademécum cargado",
+                    "PAMI se consulta en Alfabeta (botón de abajo)." if "pami" in otras_sin_archivo
+                    else "Confirmá la cobertura en Zafiro al validar."), unsafe_allow_html=True)
+            if pares:
+                st.markdown(f"<small>🩺 Detalle de la cobertura de {respuesta.esc(medicamento)}</small>", unsafe_allow_html=True)
             pares = filtros_de_variantes(pares, f"cob_{consultas.normalizar(medicamento)}")
             filas = [{"Obra social": nombre, "Cobertura": c.porcentaje, "Producto": c.producto,
                       "Laboratorio": c.laboratorio, "Droga": c.droga, "Marca": c.marca} for nombre, c in pares]
@@ -2485,9 +2645,6 @@ if consultas.ARCHIVO.exists():
             hay_alfabeta = mostrar_alfabeta(medicamento) if "pami" in elegidas and "pami" not in cargadas else False
             if not filas and not hay_alfabeta:
                 sugerir(medicamento, " cobertura" + "".join(f" {k}" for k in elegidas if len(elegidas) == 1), "cobertura")
-            sin_dato = [cargadas[k][0] for k in elegidas if k in cargadas and not any(f["Obra social"] == cargadas[k][0] for f in filas)]
-            if sin_dato:
-                st.caption(f"No figura en el vademécum de: {', '.join(sin_dato)}.")
             if "pami" in elegidas and "pami" not in cargadas:
                 # Alfabeta tiene una página por marca comercial (alfabeta.net/precio/bronax-cb.html).
                 # Si se buscó por droga ("ibuprofeno"), se arman los links con las marcas del vademécum.
@@ -2511,6 +2668,8 @@ if consultas.ARCHIVO.exists():
             if "vale" in elegidas and "vale" not in cargadas:
                 st.link_button("Vale Salud (vademécum)", "https://valesalud.ar/vademecum.html", use_container_width=True)
             pregunta = medicamento  # además, lo que haya del producto (ofertas, cajón, catálogo)
+        if obra_nombrada:
+            pregunta = cartel_de_obra_social(*obra_nombrada) or pregunta
         if pregunta.strip():
             borrar_caja = True  # se vuelve False más abajo si no encontró nada
             de_bonos = mostrar_bonos(pregunta, hoy)  # el código del bono va primero (pedido de Edu)
@@ -2539,7 +2698,10 @@ if consultas.ARCHIVO.exists():
                             if o.codigo not in ids:
                                 encontradas.append(o)
                                 ids.add(o.codigo)
+                del_catalogo = catalogo.buscar(productos, pregunta)
                 if not cobertura:
+                    # Respuesta principal del producto: ofertas o, si no, la página web (pedido de Edu, 2/12/2026).
+                    cartel_de_producto(pregunta, encontradas, en_cajon, del_catalogo)
                     # Medicamento: todo lo cargado en una sola respuesta, con un resumen arriba (pedido de Edu, 27/11/2026).
                     resumen_del_producto(pregunta, encontradas, en_cajon)
                 if en_cajon:
@@ -2563,7 +2725,6 @@ if consultas.ARCHIVO.exists():
                     st.markdown(f"**{q}**  \n{resp}")
                     st.divider()
                 en_vademecum = fichas_de_vademecum(pregunta) if not cobertura else bool(filas)
-                del_catalogo = catalogo.buscar(productos, pregunta)
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
