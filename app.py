@@ -543,6 +543,36 @@ ESTILO_DESPLEGABLES = """<style>
 </style>"""
 st.markdown(ESTILO_DESPLEGABLES, unsafe_allow_html=True)
 
+# Un color para cada menú, en tonos de farmacia (pedido de Edu, 2/12/2026), y los dibujos al lado del título:
+# las farmacéuticas en Control de trazabilidad y Germán (camisa a cuadros y anteojos) en Reportes.
+# Cada menú: (color fuerte, fondo claro, color del texto, dibujos).
+COLORES_MENUS = {
+    "modo_trazabilidad": ("#2E9D6B", "#e7f6ee", "#1f6b4a", ["claudia.svg", "fernanda.svg"]),
+    "modo_precios": ("#1E9AA8", "#e4f5f7", "#156c76", []),
+    "modo_german": ("#E0773C", "#fdeee4", "#9a4a1c", ["german_roc.svg"]),
+}
+
+
+def estilo_de_colores() -> str:
+    reglas = []
+    for clave, (fuerte, claro, texto, dibujos) in COLORES_MENUS.items():
+        b = f".st-key-desplegable_{clave} button"
+        reglas.append(f"{b}, {b}:hover, {b}:focus:not(:active) {{ border-color: {fuerte}55; border-left: 6px solid {fuerte};"
+                      f" background: linear-gradient(90deg, {claro}, #ffffff); color: {texto}; }}"
+                      f"{b}[kind='primary'] {{ border: 2px solid {fuerte}; border-left: 6px solid {fuerte}; }}"
+                      f"{b}::after {{ color: {fuerte}; }} {b} p {{ color: {texto}; }}")
+        archivos = [IMAGENES / "avatares" / d for d in dibujos if (IMAGENES / "avatares" / d).exists()]
+        if archivos:
+            fondos = ", ".join(f'url("data:image/svg+xml;base64,{en_base64(a)}") {i * 1.7}rem center / 2.3rem no-repeat'
+                               for i, a in enumerate(archivos))
+            ancho = 2.3 + 1.7 * (len(archivos) - 1)
+            reglas.append(f'{b}::before {{ content: ""; flex: none; width: {ancho}rem; height: 2.3rem; margin-right: .6rem;'
+                          f" background: {fondos}; }}")
+    return "<style>" + "".join(reglas) + "</style>"
+
+
+st.markdown(estilo_de_colores(), unsafe_allow_html=True)
+
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
     """Botón grande que abre y cierra una sección (la flecha ▾ gira al abrir). Devuelve si está abierta.
@@ -613,7 +643,7 @@ with zona_german:
 # ------------------------------------------------------------ 💊📝 Control de trazabilidad
 # Lo de adentro se arma siempre (así no se pierden las fotos cargadas al cerrarlo), pero solo se ve si está abierto.
 with zona_trazabilidad:
-    traz_abierta = desplegable("modo_trazabilidad", "💊📝 Control de trazabilidad",
+    traz_abierta = desplegable("modo_trazabilidad", "Control de trazabilidad",
                                "Leé el DataMatrix de los medicamentos y registralos")
     cuerpo_trazabilidad = st.container(key="cuerpo_trazabilidad")
 if not traz_abierta:  # el estilo va adentro del mismo cuerpo, así no deja un espacio de más en la pantalla
