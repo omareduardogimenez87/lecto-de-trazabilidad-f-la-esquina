@@ -1909,13 +1909,22 @@ def alfabeta_de(marca: str):
     return alfabeta.pedir(marca)
 
 
-def mostrar_alfabeta(medicamento: str) -> bool:
-    """Precios de AlfaBeta y PAMI AF (lo que paga el afiliado), como en el ejemplo de Edu. True si mostró algo."""
-    marcas = alfabeta.marcas_para(medicamento, [c for _, c in todos_los_vademecum()])
-    es_droga = [consultas.normalizar(m) for m in marcas] != [consultas.normalizar(medicamento)]
+def mostrar_alfabeta(medicamento: str, con_cartel: bool = False) -> bool:
+    """Precios de AlfaBeta y PAMI AF (lo que paga el afiliado), como en el ejemplo de Edu. True si mostró algo.
+
+    con_cartel: "sertal pami" -> arriba, grande, ✅ SÍ / ❌ NO cubre PAMI (pedido de Edu, 2/12/2026).
+    """
+    # AlfaBeta tiene una página por marca, sin la dosis: "singulair 10" se pide como "singulair"
+    # y después se elige la presentación con el 10.
+    sin_dosis = " ".join(w for w in medicamento.split() if not re.search(r"\d", w)
+                         and consultas.normalizar(w) not in respuesta.FORMAS_Y_UNIDADES) or medicamento
+    marcas = alfabeta.marcas_para(sin_dosis, [c for _, c in todos_los_vademecum()])
+    es_droga = [consultas.normalizar(m) for m in marcas] != [consultas.normalizar(sin_dosis)]
     mostro = False
     with st.spinner("Buscando en AlfaBeta..."):
         paginas = [(m, alfabeta_de(m)) for m in marcas]
+    if con_cartel:
+        cartel_de_pami(medicamento, [p for _, p in paginas if p])
     for marca, pagina in paginas:
         if not pagina:
             continue
@@ -1931,6 +1940,37 @@ def mostrar_alfabeta(medicamento: str) -> bool:
                    + (f" (probé: {', '.join(marcas)})" if es_droga else "")
                    + ". AlfaBeta busca por marca: probá con el nombre comercial (ej.: Singulair).")
     return mostro
+
+
+def cartel_de_pami(medicamento: str, paginas: list) -> None:
+    estado, filas = respuesta.pami(paginas, medicamento)
+    m = respuesta.esc(medicamento.upper())
+    fuente = "Según AlfaBeta (alfabeta.net). Confirmá en Zafiro al validar."
+    if estado == "si":
+        if len(filas) == 1:
+            marca, p = filas[0]
+            st.markdown(respuesta.cartel(
+                "si", f"✅ SÍ · PAMI cubre {respuesta.esc(marca.marca.upper())} {respuesta.esc(p.nombre)}: "
+                      f"el afiliado paga {respuesta.esc(p.pami_af)}",
+                f"Precio de AlfaBeta {respuesta.esc(p.precio)} ({respuesta.esc(p.fecha)}). {fuente}"), unsafe_allow_html=True)
+        else:
+            st.markdown(respuesta.cartel(
+                "si", f"✅ SÍ · PAMI cubre {m}",
+                f"{len(filas)} presentaciones con PAMI: abajo está lo que paga el afiliado en cada una. {fuente}"),
+                unsafe_allow_html=True)
+    elif estado == "otra":
+        st.markdown(respuesta.cartel(
+            "otra", f"⚠️ PAMI: esa presentación de {m} no figura",
+            "PAMI cubre otras presentaciones (abajo). El dato vale solo para la misma presentación. " + fuente),
+            unsafe_allow_html=True)
+    elif estado == "no":
+        st.markdown(respuesta.cartel("no", f"❌ PAMI NO cubre {m}",
+                                     "En AlfaBeta figura sin descuento PAMI. " + fuente), unsafe_allow_html=True)
+    else:
+        st.markdown(respuesta.cartel(
+            "info", f"🟡 No pude consultar PAMI para {m}",
+            "AlfaBeta no contestó o no tiene una página con ese nombre. Probá con el nombre comercial "
+            "o abrí AlfaBeta con el botón de abajo."), unsafe_allow_html=True)
 
 
 @st.cache_data(show_spinner=False)
@@ -2134,17 +2174,17 @@ def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
         if "Cobertura especial" in listas:
             detalle.append("También está en <b>Cobertura especial (crónico)</b>.")
         if "ISSPSE" in listas:
-            detalle.append("Además, el DNI está en la lista de <b>médicos con convenio ISSPSE</b> (descuento extra).")
+            detalle.append("Además está cargado en el <b>convenio ISSPSE</b> (descuento extra).")
         st.markdown(respuesta.cartel("si", f"✅ DNI {dni}: afiliado OSDOP {tipo}", " ".join(detalle)),
                     unsafe_allow_html=True)
     elif listas:
         nombres = [{"Cobertura especial": "Cobertura especial (crónico)",
-                    "ISSPSE": "médicos con convenio ISSPSE (descuento extra)"}.get(n, n) for n in listas]
-        titulo = (f"🩺 DNI {dni}: médico con convenio ISSPSE" if listas == ["ISSPSE"]
+                    "ISSPSE": "convenio ISSPSE (descuento extra)"}.get(n, n) for n in listas]
+        titulo = (f"✅ DNI {dni}: afiliado ISSPSE con convenio" if listas == ["ISSPSE"]
                   else f"✅ DNI {dni}: figura en {' · '.join(nombres)}")
-        detalle = ("Es la lista de médicos con convenio (descuento extra), no de afiliados." if "ISSPSE" in listas else
+        detalle = ("Está cargado en el convenio ISSPSE (descuento extra)." if "ISSPSE" in listas else
                    "No figura en el padrón general de OSDOP ni en Monotributo: confirmalo en Zafiro.")
-        st.markdown(respuesta.cartel("si" if listas != ["ISSPSE"] else "info", titulo, detalle), unsafe_allow_html=True)
+        st.markdown(respuesta.cartel("si", titulo, detalle), unsafe_allow_html=True)
     else:
         mes_osdop = meses.get("OSDOP", "")
         st.markdown(respuesta.cartel(
@@ -2155,10 +2195,6 @@ def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
             unsafe_allow_html=True)
     if "ISSPSE" in listas:
         st.warning(AVISO_ISSPSE)
-    if "ISSPSE" not in listas:
-        st.caption("Ojo: la lista ISSPSE de la app es la de **médicos con convenio** (descuento extra), "
-                   "no la de afiliados. Para saber si un **paciente** está afiliado al ISSPSE, "
-                   "validalo en el sistema de validación de ISSPSE.")
 
 
 def cartel_de_sucursal(suc: dict) -> None:
@@ -2663,13 +2699,12 @@ if consultas.ARCHIVO.exists():
                                             limite=TOPE_VARIANTES)
                     cartel_de_cobertura(nombre, medicamento, v)
                     pares += [(nombre, c) for c in v.filas]
-            otras_sin_archivo = [k for k in elegidas if k not in cargadas]
+            otras_sin_archivo = [k for k in elegidas if k not in cargadas and k != "pami"]  # PAMI: cartel con AlfaBeta
             if otras_sin_archivo and len(elegidas) == 1:
                 nombre_otra = {"pami": "PAMI", "osdop": "OSDOP"}.get(otras_sin_archivo[0], otras_sin_archivo[0].upper())
                 st.markdown(respuesta.cartel(
                     "info", f"🟡 {nombre_otra}: no hay vademécum cargado",
-                    "PAMI se consulta en Alfabeta (botón de abajo)." if "pami" in otras_sin_archivo
-                    else "Confirmá la cobertura en Zafiro al validar."), unsafe_allow_html=True)
+                    "Confirmá la cobertura en Zafiro al validar."), unsafe_allow_html=True)
             if pares:
                 st.markdown(f"<small>🩺 Detalle de la cobertura de {respuesta.esc(medicamento)}</small>", unsafe_allow_html=True)
             pares = filtros_de_variantes(pares, f"cob_{consultas.normalizar(medicamento)}")
@@ -2685,7 +2720,8 @@ if consultas.ARCHIVO.exists():
                              hide_index=True, use_container_width=True)
                 if len(filas) > MOSTRAR_COBERTURA:
                     st.caption(f"Y {len(filas) - MOSTRAR_COBERTURA} más: tocá 🔎 Filtrar, arriba, para achicar la lista.")
-            hay_alfabeta = mostrar_alfabeta(medicamento) if "pami" in elegidas and "pami" not in cargadas else False
+            hay_alfabeta = (mostrar_alfabeta(medicamento, con_cartel=True)
+                            if "pami" in elegidas and "pami" not in cargadas else False)
             if not filas and not hay_alfabeta:
                 sugerir(medicamento, " cobertura" + "".join(f" {k}" for k in elegidas if len(elegidas) == 1), "cobertura")
             if "pami" in elegidas and "pami" not in cargadas:
@@ -2767,7 +2803,7 @@ if consultas.ARCHIVO.exists():
                     st.markdown(f"<small>Ayuda de la app</small>", unsafe_allow_html=True)
                     st.markdown(f"**{q}**  \n{resp}")
                     st.divider()
-                en_vademecum = fichas_de_vademecum(pregunta) if not cobertura else bool(filas)
+                en_vademecum = fichas_de_vademecum(pregunta) if not cobertura else (bool(filas) or hay_alfabeta)
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).

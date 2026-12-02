@@ -969,7 +969,7 @@ def test_dni_cartel_monotributista(monkeypatch):
 
 def test_dni_cartel_isspse_es_medico(monkeypatch):
     _padron_de_prueba(monkeypatch)
-    assert "médico con convenio ISSPSE" in _buscar_dni("issp 27111222")
+    assert "afiliado ISSPSE con convenio" in _buscar_dni("issp 27111222")
 
 
 def test_dni_cartel_no_esta_en_la_base(monkeypatch):
@@ -995,3 +995,32 @@ def test_obra_social_por_sucursal_con_aviso():
     at.button(key="btn_buscar").click().run()
     texto = " ".join(m.value for m in at.markdown)
     assert "SCIS NO se trabaja en Bolivia" in texto and "Germán (ROC)" in texto
+
+
+def _pami_de_prueba(monkeypatch):
+    from lector import alfabeta
+    from tests.test_alfabeta import SINGULAIR, CLINAL
+
+    import streamlit as st
+
+    st.cache_data.clear()  # otra prueba pudo dejar guardada una respuesta vacía de AlfaBeta
+    paginas = {"singulair": SINGULAIR, "clinal": CLINAL}
+    monkeypatch.setattr(alfabeta, "pedir", lambda marca: alfabeta.leer_pagina(paginas[alfabeta.slug(marca)], marca)
+                        if alfabeta.slug(marca) in paginas else None)
+
+
+def _buscar(texto):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input(texto)
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    return " ".join(m.value for m in at.markdown)
+
+
+def test_pami_cartel_si_no_y_sin_dato(monkeypatch):
+    _pami_de_prueba(monkeypatch)
+    assert "SÍ · PAMI cubre SINGULAIR 10 mg comp.x 30: el afiliado paga $ 36.828,50" in _buscar("singulair 10 pami")
+    assert "SÍ · PAMI cubre SINGULAIR" in _buscar("singulair pami")
+    assert "PAMI NO cubre SINGULAIR 5" in _buscar("singulair 5 pami")
+    assert "PAMI NO cubre CLINAL" in _buscar("clinal pami")
+    assert "No pude consultar PAMI" in _buscar("inventadol pami")

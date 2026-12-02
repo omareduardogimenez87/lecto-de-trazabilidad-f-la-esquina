@@ -326,3 +326,27 @@ def web_exacto(pregunta: str, lista: list[dict]) -> dict | None:
                 and all(n in nombre for n in numeros):
             candidatos.append(w)
     return candidatos[0] if len(candidatos) == 1 else None
+
+
+# ---------------------------------------------------------------------------------------------------------
+# PAMI: no hay vademécum en archivo; se consulta la página de AlfaBeta de cada marca (lector/alfabeta.py).
+# Si la presentación tiene "AF $..." (lo que paga el afiliado), PAMI la cubre.
+# ---------------------------------------------------------------------------------------------------------
+
+def pami(paginas: list, medicamento: str) -> tuple[str, list]:
+    """("si" | "otra" | "no" | "sin_dato", [(marca, presentacion), ...]).
+
+    Con números en la pregunta ("singulair 10") solo cuenta esa presentación (regla de Edu).
+    """
+    todas = [(m, p) for m in paginas if m for p in m.presentaciones]
+    if not todas:
+        return "sin_dato", []
+    numeros = [w for w in _palabras(medicamento) if w.isdigit()]
+    if numeros:
+        iguales = [(m, p) for m, p in todas if all(n in _palabras(p.nombre) for n in numeros)]
+        if not iguales:
+            con_af = [(m, p) for m, p in todas if p.pami_af]
+            return ("otra", con_af) if con_af else ("no", [])
+        todas = iguales
+    con_af = [(m, p) for m, p in todas if p.pami_af]
+    return ("si", con_af) if con_af else ("no", [])
