@@ -311,6 +311,25 @@ def archivar_revisados(archivo=None) -> dict[str, int]:
     return cuantos
 
 
+def volver_a_pendientes(mes: str, gtin: str, serie: str, archivo=None) -> bool:
+    """Saca un registro del archivo de su mes y lo vuelve a "A Registrar" sin revisar (por si se archivó por
+    error; pedido de Edu, 2/12/2026). Primero se copia a los pendientes y recién después se saca del mes."""
+    archivo = _destino(archivo)
+    destino = _destino_mes(_carpeta_archivo(archivo), mes)
+    if destino is None:
+        return False
+    df = leer(destino)
+    fila = (df["gtin"] == gtin) & (df["serie"] == serie)
+    if not fila.any():
+        return False
+    registro = df[fila].iloc[-1].to_dict()
+    registro.update(revisado_por="", revisado_el="")
+    guardar([registro], archivo)
+    _escribir(df[~fila], destino)
+    _cache_archivo.clear()
+    return True
+
+
 def eliminar_revisados(archivo=None) -> int:
     """Borra para siempre todos los revisados (no toca los pendientes ni los meses archivados)."""
     archivo = _destino(archivo)

@@ -849,3 +849,49 @@ def test_carteles_con_nombre_y_error_en_rojo():
         "Yessi,", "hubo un error en la foto")
     assert animacion.titulo_y_texto({"tipo": "ok", "texto": "listo"}, None) == ("", "Listo")
 
+
+
+def test_clave_apenas_tocan_el_dibujo(tmp_path, monkeypatch):
+    """Claudia, Fernanda y Germán: al tocar su dibujo se abre la ventanita de la clave (pedido de Edu, 2/12/2026)."""
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_farmaceuticas"] = "farma"
+    at.secrets["clave_german"] = "roc"
+    at.run()
+    elegir(at, "Claudia").run()
+    assert "clave_dialogo_farmaceutica_ok" in [t.key for t in at.text_input]  # se abrió la ventanita
+    # AppTest no corre la ventanita sola (en el navegador sí, probado): se usa la caja de abajo, que es igual.
+    at.text_input(key="clave_farmaceutica_ingresada").input("farma")
+    at.button(key="FormSubmitter:form_clave_farmaceutica-Entrar").click().run()
+    assert not at.exception and at.session_state["farmaceutica_ok"]
+    assert at.tabs[1].label == "📝 A Registrar" and at.tabs[2].label == "📦 Archivados"
+
+    at.button(key="btn_modo_precios").click().run()
+    tocar(at, "quien_precios", "Germán").run()
+    assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # sin clave, no entra
+    assert "clave_dialogo_german_ok" in [t.key for t in at.text_input]
+    at.text_input(key="clave_precios_german_ok").input("mal")
+    at.button(key="FormSubmitter:form_clave_precios_german_ok-Entrar").click().run()
+    assert any("Clave incorrecta" in e.value for e in at.error)
+    at.text_input(key="clave_precios_german_ok").input("roc")
+    at.button(key="FormSubmitter:form_clave_precios_german_ok-Entrar").click().run()
+    assert not at.exception and at.session_state["german_ok"]
+    assert [t for t in at.text_input if (t.key or "").startswith("pistola")]
+
+
+def test_volver_a_registrar_desde_archivados(tmp_path, monkeypatch):
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([dict(gtin="07795312020770", serie=s, usuario="Omar") for s in ("A1", "A2")])
+    registro.marcar_revisados([("07795312020770", "A1"), ("07795312020770", "A2")], "Claudia")
+    registro.archivar_revisados()
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    elegir(at, "Claudia").run()
+    at.selectbox(key="volver_pend").select_index(0).run()  # el más nuevo primero: A2
+    at.button(key="btn_volver").click().run()
+    assert not at.exception
+    assert list(registro.leer()["serie"]) == ["A2"] and (registro.leer()["revisado_por"] == "").all()
+    assert list(registro.leer_mes(registro.meses_archivados()[0])["serie"]) == ["A1"]

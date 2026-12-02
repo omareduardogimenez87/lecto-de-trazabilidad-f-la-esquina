@@ -74,6 +74,11 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
         sectores.setdefault(u.get("sector") or u.get("rol", ""), []).append(n)
 
     reglas = f".st-key-quien_{prefijo} [data-testid='stWidgetLabel'] p {{ font-size: .8rem; color: #8B5A9E; font-weight: 600; }}"
+    # Que el nombre no se corte en el celular ("Germán ROC", "Maximiliano F."): si no entra, baja a dos líneas.
+    reglas += (f".st-key-quien_{prefijo} button {{ padding-left: .6rem !important; padding-right: .6rem !important; }}"
+               f".st-key-quien_{prefijo} button p, .st-key-quien_{prefijo} button div {{ white-space: nowrap !important;"
+               f" overflow: visible !important; text-overflow: clip !important; }}"
+               f".st-key-quien_{prefijo} button p {{ font-size: .93em; letter-spacing: -.01em; }}")
     for i, nombres in enumerate(sectores.values()):
         for j, n in enumerate(nombres):
             boton = f".st-key-{prefijo}_{i} button:nth-of-type({j + 1})"
@@ -107,6 +112,28 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
             st.pills(f"{ICONOS_SECTOR.get(sector, '')} {sector}".strip(), nombres, selection_mode="single",
                      key=f"{prefijo}_{i}", on_change=elegir, args=(i,), format_func=en_el_boton)
     return st.session_state.get(prefijo)
+
+
+def _formulario_clave(nombre: str, correcta: str, marca: str, clave: str, al_entrar=None) -> None:
+    import hmac
+
+    with st.form(f"form_{clave}", border=False):
+        escrita = st.text_input("Clave", type="password", key=clave)
+        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
+            if hmac.compare_digest(escrita.strip().encode(), correcta.encode()):
+                st.session_state[marca] = True
+                if al_entrar:
+                    al_entrar()
+                st.rerun()
+            st.error("Clave incorrecta.")
+
+
+@st.dialog("🔒 Ingresá tu clave")
+def dialogo_clave(nombre: str, correcta: str, marca: str, al_entrar=None) -> None:
+    """Apenas tocan su dibujo (Claudia, Fernanda, Germán) se abre esta ventanita con la clave (pedido de Edu,
+    2/12/2026). Al acertar queda st.session_state[marca] = True por toda la sesión."""
+    st.markdown(f"**{nombre}**, poné tu clave para entrar.")
+    _formulario_clave(nombre, correcta, marca, f"clave_dialogo_{marca}", al_entrar)
 
 
 def _persona_exacta(texto: str, lista: list[dict]) -> dict | None:

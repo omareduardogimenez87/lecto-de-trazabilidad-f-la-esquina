@@ -121,7 +121,7 @@ if (!doc.getElementById('script-cargando-v4')) {
     // espera: cuánto esperar a que la app empiece a trabajar (una foto primero se sube).
     const LUGAR = s => s.split(',').map(x => '[class*="st-key-' + x.trim() + '"]').join(', ');
     // Las claves (los formularios no llevan nombre en la página: se reconocen por la caja de la clave).
-    const CLAVES = LUGAR('clave_ingresada, clave_farmaceutica_ingresada, clave_german_txt, clave_precios_txt, clave_validar_txt');
+    const CLAVES = LUGAR('clave_ingresada, clave_farmaceutica_ingresada, clave_german_txt, clave_precios_txt, clave_validar_txt, clave_dialogo_, clave_precios_');
     // form: el botón de un formulario que tiene adentro esa caja.
     const REGLAS = [
       // 📬 Pedidos y novedades para Germán (van primero: sus claves también dicen "camara" y "galeria")
@@ -140,6 +140,7 @@ if (!doc.getElementById('script-cargando-v4')) {
       {tipo: 'clic', en: LUGAR('guardar_, reemplazar_'), textos: ['💾 Guardando el registro…', '📤 Subiendo a la planilla…']},
       // 📄 Registros (farmacéuticas)
       {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
+      {tipo: 'clic', en: LUGAR('btn_volver'), textos: ['↩️ Volviendo a A Registrar…']},
       {tipo: 'clic', en: LUGAR('pasar_revisados'), textos: ['✅ Marcando revisado…', '📦 Archivando en su mes…']},
       // 🤖 Asistente La Esquina
       {tipo: 'foto', en: LUGAR('foto_consulta'), espera: 20000,
@@ -606,13 +607,21 @@ if st.query_params.get("seccion") == "precios":
     st.query_params.pop("seccion", None)
 
 
+CLAVE_FARMACEUTICAS = str(SECRETOS.get("clave_farmaceuticas", "") or "").strip()
+
+
 def mostrar_precios() -> None:
     if seccion_precios.pedir_clave(CLAVE_PRECIOS):
         seccion_precios.mostrar(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
                                 not in ("false", "0", "no"),
                                 # Para validar borradores se pide la misma clave de la app (elección de Edu,
                                 # 30/11/2026). Si algún día se pone clave_validar en Secrets, manda esa.
-                                clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
+                                clave_validar=str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP,
+                                # Al tocar su dibujo piden su clave: Germán la de su bandeja, Claudia y Fernanda
+                                # la de farmacéuticas (pedido de Edu, 2/12/2026). Sin clave en Secrets, entran.
+                                claves={"Germán": (str(SECRETOS.get("clave_german", "") or "").strip(), "german_ok"),
+                                        "Claudia": (CLAVE_FARMACEUTICAS, "farmaceutica_ok"),
+                                        "Fernanda": (CLAVE_FARMACEUTICAS, "farmaceutica_ok")})
 
 
 # ------------------------------------------------------------ 📢📬 Reportes a Germán ROC
@@ -665,14 +674,20 @@ if not traz_abierta:  # el estilo va adentro del mismo cuerpo, así no deja un e
 # trazabilidad; el resto del personal aparece en Gestión de Precios (pedido de Edu, 30/11/2026).
 # 2/12/2026 (pedido de Edu, igual que en Reportes a Germán): primero solo la lista de personas; al elegir,
 # la lista queda en una línea ("Sos X · tocá para cambiar") y recién ahí aparecen las opciones.
+def _al_elegir_traz(n: str | None) -> None:
+    # Claudia o Fernanda: la clave se pide apenas tocan su dibujo (pedido de Edu, 2/12/2026).
+    if n and USUARIOS.get(n, {}).get("rol", "").lower().startswith("farmac") and not st.session_state.get("farmaceutica_ok"):
+        st.session_state["_pedir_clave_farma"] = True
+
+
 with cuerpo_trazabilidad:
     _de_traz = quien_sos.de_trazabilidad(USUARIOS)
     _elegido = st.session_state.get("usuario")
     if _elegido in _de_traz:
         with st.expander(f"👤 Sos {_de_traz[_elegido].get('boton', _elegido)} · tocá para cambiar"):
-            nombre = quien_sos.botones(_de_traz, "usuario", titulo="")
+            nombre = quien_sos.botones(_de_traz, "usuario", titulo="", al_elegir=_al_elegir_traz)
     else:
-        nombre = quien_sos.botones(_de_traz, "usuario")
+        nombre = quien_sos.botones(_de_traz, "usuario", al_elegir=_al_elegir_traz)
 usuario = USUARIOS.get(nombre)
 es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 
@@ -680,8 +695,10 @@ es_farmaceutica = bool(usuario and usuario["rol"].lower().startswith("farmac"))
 #   clave_farmaceuticas = "la-clave"
 # Al tocar Claudia o Fernanda se pide una sola vez por sesión del navegador; sin esa línea entran como siempre.
 # Mientras no la pone, sigue como si no hubiera elegido nombre (así el resto de la app se sigue viendo).
-CLAVE_FARMACEUTICAS = str(SECRETOS.get("clave_farmaceuticas", "") or "").strip()
 if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"):
+    if st.session_state.pop("_pedir_clave_farma", False):
+        quien_sos.dialogo_clave(nombre, CLAVE_FARMACEUTICAS, "farmaceutica_ok",
+                                al_entrar=lambda: animacion.ir_a("desplegable_modo_trazabilidad"))
     with cuerpo_trazabilidad, st.form("form_clave_farmaceutica", border=True):
         st.markdown(f"🔒 **{nombre}, ingresá tu clave de farmacéutica**")
         escrita_farma = st.text_input("Clave", type="password", key="clave_farmaceutica_ingresada")
@@ -943,13 +960,22 @@ def botones_de_foto(ronda: int) -> list:
     return list(de_camara or []) + list(de_galeria or [])
 
 
+# Pestañas de Trazabilidad grandes y fáciles de tocar en el celular (pedido de Edu, 2/12/2026).
+cuerpo_trazabilidad.markdown(
+    "<style>.st-key-cuerpo_trazabilidad [role='tablist'] { display: flex !important; gap: .35rem; width: 100%; }"
+    ".st-key-cuerpo_trazabilidad [role='tab'] { flex: 1 1 0; display: flex; justify-content: center; align-items: center;"
+    " min-height: 3.2rem; padding: .5rem .3rem; border-radius: .8rem .8rem 0 0; background: #e7f6ee; }"
+    ".st-key-cuerpo_trazabilidad [role='tab'][aria-selected='true'] { background: #c9ecd9; }"
+    ".st-key-cuerpo_trazabilidad [role='tab'] p { font-size: 1.08rem !important; font-weight: 700; color: #1f6b4a;"
+    " white-space: normal; text-align: center; line-height: 1.15; }</style>", unsafe_allow_html=True)
 if puede_ver_registros:
     # Las farmacéuticas tienen tres secciones, así que van en pestañas.
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
     # 2/12/2026: ya no hay "Revisados": al marcar revisado pasa directo a "Archivados" (pedido de Edu).
-    nombres_tabs = ["📷 Leer fotos", "📄 Registros", "📦 Archivados"]
+    # 2/12/2026: las pestañas dicen "A Registrar" y "Archivados", más grandes (pedido de Edu).
+    nombres_tabs = ["📷 Leer fotos", "📝 A Registrar", "📦 Archivados"]
     try:
-        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📄 Registros")
+        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
@@ -1374,6 +1400,15 @@ if puede_ver_registros:
             tabla_mes = del_mes.iloc[::-1][list(columnas)].rename(columns=columnas)
             lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
             descargas(tabla_mes, f"Listado de revisados de {registro.nombre_del_mes(mes)}", f"mes_{mes}")
+            if not del_mes.empty:
+                with st.expander("↩️ ¿Se archivó uno por error? Volverlo a A Registrar"):
+                    opciones = {f"serie {r.serie} · GTIN {r.gtin} · revisado por {r.revisado_por}": (r.gtin, r.serie)
+                                for r in del_mes.iloc[::-1].itertuples()}
+                    elegido = st.selectbox("Registro", list(opciones), key="volver_pend")
+                    if st.button("↩️ Volver a A Registrar", key="btn_volver"):
+                        registro.volver_a_pendientes(mes, *opciones[elegido])
+                        animacion.listo("Volvió a A Registrar")
+                        st.rerun()
 
             # Cuando un mes ya terminó, se puede eliminar su archivo (después de bajar el Excel).
             if registro.mes_cerrado(mes):
