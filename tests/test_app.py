@@ -584,13 +584,19 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert [o.endswith("En proceso") for o in at.segmented_control(key=f"estado_{id_}").options] == [True]
     assert f"area_{id_}" not in [s.key for s in at.selectbox]
     at.segmented_control(key=f"estado_{id_}").set_value(registro.EN_PROCESO).run()
-    assert registro.leer_pedidos().loc[0, "estado"] == registro.EN_PROCESO
+    # Solo abre el área y quién lo procesa: sigue en 🆕 Nuevos hasta Guardar sin finalizar (pedido de Edu, 2/12/2026).
+    assert registro.leer_pedidos().loc[0, "estado"] == registro.NUEVO
     at.selectbox(key=f"area_{id_}").set_value("Compras Medicamentos")
     at.text_input(key=f"procesa_{id_}").input("María")
     at.button(key=f"guardar_proceso_{id_}").click().run()  # 💾 Guardar sin finalizar
     fila = registro.leer_pedidos().loc[0]
     assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
     assert fila["estado"] == registro.EN_PROCESO
+    # La bandeja queda limpia: el reporte salió de 🆕 Nuevos y está en 🔧 En proceso.
+    assert not any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
+    assert [o.split(" (")[0].split()[-1] for o in at.segmented_control(key="lista_bandeja").options] == [
+        "Nuevos", "proceso", "Finalizados"]
+    at.segmented_control(key="lista_bandeja").set_value("proceso").run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
     at.text_input(key=f"otra_{id_}").input("Droguería")
@@ -603,7 +609,8 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert not any("🟢 **" in m.value for m in at.markdown)  # finalizado: sin alerta
     # Sin pestaña Archivados (pedido de Edu, 2/12/2026): arriba cuántos hay de cada uno y para bajarlos en Excel.
     assert not any("Archivados" in t.label for t in at.tabs)
-    assert any("Finalizados: **1**" in m.value for m in at.markdown)
+    assert any("No hay reportes en proceso" in i.value for i in at.info)
+    at.segmented_control(key="lista_bandeja").set_value("finalizados").run()
     assert [b for b in at.get("download_button") if "Todos los reportes (" in str(b.proto)]  # planilla de Excel
     _boton(at, "🗑️ Eliminar").click().run()
     _boton(at, "Sí, eliminar").click().run()
@@ -932,3 +939,45 @@ def test_contrasena_entra_sola_sin_apretar_entrar():
     assert not at.error and not [t for t in at.text_input if t.key == "consulta_txt"]
     at.text_input(key="clave_ingresada").input("mitre123").run()  # sin tocar Entrar
     assert not at.exception and [t for t in at.text_input if t.key == "consulta_txt"]
+
+
+def test_cada_uno_cambia_su_dibujo_y_apodo_hasta_2_veces_por_dia(tmp_path, monkeypatch):
+    """✏️ Mi dibujo y apodo (pedido de Edu, 2/12/2026): galería o armar el suyo, apodo, máximo 2 cambios por día."""
+    import avatar_propio
+    import quien_sos
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    monkeypatch.setattr(registro, "ARCHIVO_AVATARES", tmp_path / "avatares.csv")
+    avatar_propio._elegidos_cache.clear()
+    usuarios = quien_sos.cargar_usuarios()
+    opciones = avatar_propio.galeria("Yessi", usuarios["Yessi"])
+    assert 5 <= len(opciones) <= 9 and all(avatar_propio.svg(r).startswith("<svg") for r in opciones)
+    assert avatar_propio.galeria("Omar", usuarios["Omar"])  # también quien tiene emoji
+
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    elegir(at, "Yessi").run()
+    claves = [b.key for b in at.button]
+    assert any(k and k.startswith("av_g_Yessi_") for k in claves)
+    next(b for b in at.button if b.key and b.key.startswith("av_g_Yessi_")).click().run()
+    assert not at.exception and registro.cambios_de_hoy("Yessi") == 1
+    assert "svg_propio" in avatar_propio.con_propios(usuarios)["Yessi"]
+    at.text_input(key="av_apodo_Yessi").input("Yesi")
+    at.button(key="av_guardar_apodo_Yessi").click().run()
+    assert registro.cambios_de_hoy("Yessi") == 2
+    assert any(e.label == "👤 Sos Yesica G. (Yesi) · tocá para cambiar" for e in at.expander), [e.label for e in at.expander][:6]
+    assert avatar_propio.con_propios(usuarios)["Yessi"]["boton"] == "Yesica G."  # el nombre no cambia
+    assert not any(b.key and b.key.startswith("av_g_Yessi_") for b in at.button)  # ya hizo los 2 del día
+    assert any("2 veces hoy" in i.value for i in at.info)
+    assert not registro.guardar_avatar("Yessi", {"emoji": "😎"})
+    avatar_propio._elegidos_cache.clear()
+
+
+def test_filtro_que_es_agrupa_en_4():
+    """Filtro de la bandeja (pedido de Edu, 2/12/2026): 4 grupos; los tipos viejos van a Otros tipos de reclamos."""
+    import seccion_german as g
+
+    assert list(g.GRUPOS) == ["🚫 Faltantes / diferencia de stock", "📦 Pedido de reposición",
+                              "💰 Diferencias en haberes / hs extras", "📝 Otros tipos de reclamos"]
+    assert g.grupo_de("🚫 Faltante") == "🚫 Faltantes / diferencia de stock"
+    assert g.grupo_de("⚠️ Incidencia") == g.grupo_de("💡 Sugerencia") == "📝 Otros tipos de reclamos"

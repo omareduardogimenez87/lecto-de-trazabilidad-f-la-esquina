@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import time
 from datetime import datetime
 from pathlib import Path
@@ -869,3 +870,75 @@ def eliminar_pedidos(ids: list[str]) -> int:
     if filas.any():
         _escribir_pedidos(df[~filas])
     return int(filas.sum())
+
+
+# ------------------------------------------------------------ dibujos elegidos por cada uno (pedido de Edu, 2/12/2026)
+# Cada cambio es una fila (fecha, usuario, receta). La receta es un texto JSON corto con cómo es el dibujo
+# (piel, pelo, peinado, anteojos, barba) o {"emoji": "🙂"}. Vale la última fila de cada uno.
+# Se puede cambiar hasta CAMBIOS_POR_DIA veces por día.
+PESTANA_AVATARES = "Avatares"
+ARCHIVO_AVATARES = CARPETA / "avatares.csv"
+COLUMNAS_AVATARES = ["fecha", "usuario", "receta"]
+CAMBIOS_POR_DIA = 2
+
+
+def _lugar_avatares(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_AVATARES
+    libro = _planilla.spreadsheet
+    for hoja in libro.worksheets():
+        if hoja.title == PESTANA_AVATARES:
+            return hoja
+    if not crear:
+        return None
+    hoja = libro.add_worksheet(title=PESTANA_AVATARES, rows=200, cols=len(COLUMNAS_AVATARES))
+    hoja.update([COLUMNAS_AVATARES], "A1", value_input_option="RAW")
+    return hoja
+
+
+def leer_avatares() -> pd.DataFrame:
+    lugar = _lugar_avatares()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_AVATARES)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_AVATARES)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_AVATARES, fill_value="").fillna("").reset_index(drop=True)
+
+
+def avatares_elegidos(df: pd.DataFrame | None = None) -> dict[str, dict]:
+    """{usuario: receta} con el último dibujo que eligió cada uno."""
+    df = leer_avatares() if df is None else df
+    elegidos = {}
+    for _, f in df.iterrows():
+        try:
+            elegidos[f["usuario"]] = json.loads(f["receta"])
+        except (ValueError, TypeError):
+            continue
+    return elegidos
+
+
+def cambios_de_hoy(usuario: str, df: pd.DataFrame | None = None) -> int:
+    df = leer_avatares() if df is None else df
+    hoy_txt = ahora().strftime("%d/%m/%Y")
+    return int(((df["usuario"] == usuario) & df["fecha"].str.startswith(hoy_txt)).sum())
+
+
+def guardar_avatar(usuario: str, receta: dict) -> bool:
+    """Anota el dibujo nuevo. False si ya hizo los cambios del día."""
+    df = leer_avatares()
+    if cambios_de_hoy(usuario, df) >= CAMBIOS_POR_DIA:
+        return False
+    fila = [ahora().strftime(FORMATO_FECHA), usuario, json.dumps(receta, ensure_ascii=False)]
+    lugar = _lugar_avatares(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        pd.concat([df, pd.DataFrame([fila], columns=COLUMNAS_AVATARES)]).to_csv(
+            lugar, sep=";", index=False, encoding="utf-8-sig")
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
+    return True

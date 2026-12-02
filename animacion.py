@@ -149,12 +149,15 @@ def _datos_persona(nombre: str | None) -> dict | None:
         return None
     import quien_sos
 
-    u = quien_sos.cargar_usuarios().get(nombre)
+    import avatar_propio
+
+    u = avatar_propio.con_propios(quien_sos.cargar_usuarios()).get(nombre)
     if not u:
         return {"nombre": nombre, "img": "", "emoji": ""}
-    img = ""
+    img = "data:image/svg+xml;base64," + u["svg_propio"] if u.get("svg_propio") else ""
+    nombre = u.get("apodo") or nombre  # en los carteles, con el apodo (pedido de Edu, 2/12/2026)
     ruta = quien_sos.IMAGENES / u["dibujo"] if u.get("dibujo") else None
-    if ruta and ruta.is_file():
+    if not img and ruta and ruta.is_file():
         img = "data:image/svg+xml;base64," + base64.b64encode(ruta.read_bytes()).decode()
     return {"nombre": nombre, "img": img, "emoji": "" if img else (u.get("avatar") or "")}
 
