@@ -128,12 +128,20 @@ def escanear(at, codigo):
     pistola(at).input(codigo).run()
 
 
+def elegir_quien(at, nombre="Johana"):
+    """En Gestión de Precios primero se toca el nombre; recién ahí aparecen las opciones (pedido de Edu, 2/12/2026)."""
+    grupos = [p for p in at.pills if (p.key or "").startswith("quien_precios_")]
+    next(p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))).set_value(nombre).run()
+
+
 def test_seccion_precios_con_la_pistola():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.run()
     at.button(key="btn_modo_precios").click().run()
-    assert not at.exception and "usuario" not in at.session_state  # sin elegir usuario
+    assert not at.exception and "usuario" not in at.session_state  # sin elegir usuario de Trazabilidad
+    assert not any(t.key.startswith("pistola_") for t in at.text_input)  # primero el nombre
+    elegir_quien(at)
     escanear(at, "7798140257998")
     assert not at.exception and pistola(at).value == ""  # se limpia sola
     assert any("TAFIROL DUO" in m.value for m in at.markdown)
@@ -162,6 +170,7 @@ def test_clave_de_precios_entra_solo_a_precios():
     at.text_input(key="clave_ingresada").input("perfumeria")
     at.button[0].click().run()
     assert not at.exception and not any(p.key.startswith("usuario_") for p in at.pills)
+    elegir_quien(at)
     assert pistola(at) is not None
     assert not any(b.label == "⬅️ Volver a la app" for b in at.button)
 
@@ -174,6 +183,7 @@ def test_clave_de_precios_sin_clave_general():
     assert not any(t.key.startswith("pistola_") for t in at.text_input)
     at.text_input(key="clave_precios_txt").input("perfumeria")
     next(b for b in at.button if b.label == "Entrar").click().run()
+    elegir_quien(at)
     assert any(t.key.startswith("pistola_") for t in at.text_input)
 
 
@@ -182,6 +192,7 @@ def test_junta_tarjetas_repetidas_de_antes():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
     at.session_state["tanda"] = [dict(id=i, codigo="7798140250395", oferta=o, precio=None, leyenda="", copias=1)
                                  for i in ("a", "b")]
     at.run()
@@ -222,6 +233,7 @@ def test_ver_ofertas_agrupadas_en_la_app():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
     at.run()
     for criterio in carteles.AGRUPAR:
         at.selectbox(key="agrupar_por").set_value(criterio).run()
@@ -276,6 +288,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.secrets["fotos_tienda"] = False
     at.secrets["clave_validar"] = "clave-de-prueba"
     at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
     at.run()
     # Una perfumera propone un artículo nuevo
     next(p for p in at.pills if p.key.startswith("quien_precios_") and "Johana G." in p.options).set_value("Johana").run()
@@ -318,6 +331,7 @@ def test_validar_sin_clave_configurada():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
     at.run()
     assert not at.exception and any("clave_app" in i.value for i in at.info)
 
@@ -328,6 +342,7 @@ def test_validar_con_la_clave_de_la_app():
     at.secrets["clave_app"] = "clave-general"
     at.session_state["entro"] = True
     at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
     at.run()
     at.text_input(key="clave_validar_txt").input("clave-general")
     at.button[[b.label for b in at.button].index("Entrar")].click().run()
@@ -405,6 +420,7 @@ def test_descuentos_comerciales_otc_en_gestion_de_precios(monkeypatch):
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
     at.run()
     assert not at.exception
     assert any("Descuentos comerciales OTC" in e.label for e in at.expander)
@@ -414,6 +430,7 @@ def test_imprimir_por_marca_desde_gestion_de_precios():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
     at.run()
     at.selectbox(key="mes_criterio").set_value("Marca").run()
     at.multiselect(key="mes_grupos_Marca").set_value(["NUTRILON"]).run()

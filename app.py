@@ -140,8 +140,7 @@ if (!doc.getElementById('script-cargando-v4')) {
       {tipo: 'clic', en: LUGAR('guardar_, reemplazar_'), textos: ['💾 Guardando el registro…', '📤 Subiendo a la planilla…']},
       // 📄 Registros (farmacéuticas)
       {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
-      {tipo: 'clic', en: LUGAR('pasar_revisados, btn_volver, btn_archivar'),
-       textos: ['📋 Actualizando los registros…', '✅ Guardando los cambios…']},
+      {tipo: 'clic', en: LUGAR('pasar_revisados'), textos: ['✅ Marcando revisado…', '📦 Archivando en su mes…']},
       // 🤖 Asistente La Esquina
       {tipo: 'foto', en: LUGAR('foto_consulta'), espera: 20000,
        textos: ['📸 Mirando la foto…', '🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
@@ -574,6 +573,9 @@ def estilo_de_colores() -> str:
 st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 
+DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german")
+
+
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
     """Botón grande que abre y cierra una sección (la flecha ▾ gira al abrir). Devuelve si está abierta.
     El estado se guarda en st.session_state[clave] (modo_trazabilidad, modo_precios, modo_german)."""
@@ -581,8 +583,14 @@ def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool
 
     def cambiar():
         st.session_state[clave] = not st.session_state.get(clave)
-        if st.session_state[clave] and al_abrir:
-            al_abrir()
+        if st.session_state[clave]:
+            # Se abre uno y se cierran los otros, y la pantalla va al que se abrió (pedido de Edu, 2/12/2026).
+            for otro in DESPLEGABLES:
+                if otro != clave:
+                    st.session_state[otro] = False
+            animacion.ir_a(f"desplegable_{clave}")
+            if al_abrir:
+                al_abrir()
 
     # Abierto = botón "primary" (así el estilo sabe girar la flecha ▾ sin agregar nada más a la pantalla).
     with st.container(key=f"desplegable_{clave}"):
@@ -619,10 +627,10 @@ if st.query_params.get("seccion") == "german":
 
 
 def seccion_reportes() -> None:
-    # Se recuerda quién eligió su nombre, para que en la sección ya aparezca elegido.
+    # Cada vez que se abre, primero los dibujos de todos para elegir quién reporta (pedido de Edu, 2/12/2026):
+    # ya no queda elegido solo con el nombre tocado en Trazabilidad.
     if desplegable("modo_german", "📢📬 Reportes a Germán ROC", "Faltantes, reposiciones, sugerencias, incidencias y reclamos",
-                   al_abrir=lambda: st.session_state.update(pedido_de_app=st.session_state.get("usuario")
-                                                             or st.session_state.get("quien_precios"))):
+                   al_abrir=seccion_german.olvidar_persona):
         with st.container(key="cuerpo_german"):
             seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
                                    abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
@@ -634,7 +642,8 @@ if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo
     animacion.mostrar()
     st.stop()
 with zona_precios:
-    if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios"):
+    if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
+                   al_abrir=seccion_precios.olvidar_persona):
         with st.container(key="cuerpo_precios"):
             mostrar_precios()
 with zona_german:
@@ -681,6 +690,7 @@ if es_farmaceutica and CLAVE_FARMACEUTICAS and not st.session_state.get("farmace
 
             if _hmac.compare_digest(escrita_farma.strip().encode(), CLAVE_FARMACEUTICAS.encode()):
                 st.session_state["farmaceutica_ok"] = True
+                animacion.ir_a("desplegable_modo_trazabilidad")  # que no quede abajo, en las fotos
                 st.rerun()
             st.error("Clave incorrecta.")
     cuerpo_trazabilidad.caption("¿No sos farmacéutica? Tocá tu nombre arriba.")
@@ -936,7 +946,8 @@ def botones_de_foto(ronda: int) -> list:
 if puede_ver_registros:
     # Las farmacéuticas tienen tres secciones, así que van en pestañas.
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
-    nombres_tabs = ["📷 Leer fotos", "📄 Registros", "✅ Revisados"]
+    # 2/12/2026: ya no hay "Revisados": al marcar revisado pasa directo a "Archivados" (pedido de Edu).
+    nombres_tabs = ["📷 Leer fotos", "📄 Registros", "📦 Archivados"]
     try:
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📄 Registros")
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
@@ -1276,8 +1287,11 @@ def descargas(tabla, nombre: str, clave: str) -> None:
 
 
 datos = registro.leer() if puede_ver_registros else registro.leer().iloc[0:0]
+if puede_ver_registros and (datos["revisado_por"] != "").any():
+    # Los que habían quedado en la vieja solapa "Revisados" pasan solos a Archivados, a su mes.
+    registro.archivar_revisados()
+    datos = registro.leer()
 pendientes = datos[datos["revisado_por"] == ""]
-revisados = datos[datos["revisado_por"] != ""]
 
 # 📄 Lo grabado (mostrador, pedido de Edu, 2/12/2026): se ve lo propio o lo de todo el equipo, lo más nuevo
 # arriba, con el mismo formato de tarjeta y el botón copiar. Solo para mirar: tildar y borrar sigue siendo de
@@ -1313,7 +1327,8 @@ if puede_ver_registros:
             vista = filtrar(pendientes, "pend")
             st.write(f"{len(vista)} registro(s) pendiente(s).")
             tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
-            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste, y tocá el botón para pasarlos a **Revisados**.")
+            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste, y tocá el botón: quedan revisados "
+                     "y pasan a **Archivados**.")
 
             # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
             def tildar_todos(filas=list(vista.itertuples())):
@@ -1324,69 +1339,28 @@ if puede_ver_registros:
             lista_de_tarjetas(vista, "pend", con_tilde=True)
             tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
             if st.button(
-                f"✅ Pasar {len(tildados)} a Revisados", type="primary", disabled=not tildados, key="pasar_revisados"
+                f"✅ Marcar revisado y archivar ({len(tildados)})", type="primary", disabled=not tildados,
+                key="pasar_revisados", use_container_width=True
             ):
                 n = registro.marcar_revisados(tildados, usuario["nombre"])
-                animacion.listo('Pasaron a Revisados')
+                registro.archivar_revisados()
+                animacion.listo('Quedó revisado y archivado' if n == 1 else f'Quedaron {n} revisados y archivados')
                 for clave in [k for k in st.session_state if str(k).startswith("tilde_")] + ["todos_pend"]:
                     st.session_state.pop(clave, None)
-                st.toast(f"{n} registro(s) pasaron a Revisados ✅")
+                st.toast(f"{n} registro(s) revisado(s) y archivado(s) 📦")
                 st.rerun()
             descargas(tabla, "Listado de registros sin revisar", "pend")
 
-    with tab_revisados:
-        st.caption("Registros que una farmacéutica ya vio y dio por buenos.")
-        if revisados.empty:
-            st.info("No hay registros revisados sin archivar.")
-        else:
-            vista = filtrar(revisados, "rev")
-            st.write(f"{len(vista)} registro(s) revisado(s).")
-            columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
-            tabla = vista[list(columnas)].rename(columns=columnas)
-            lista_de_tarjetas(vista, "rev")
-            descargas(tabla, "Listado de revisados", "rev")
-            with st.expander("¿Tildaste uno por error? Volverlo a pendientes"):
-                opciones = {f"{r.gtin} · serie {r.serie} · revisado por {r.revisado_por}": (r.gtin, r.serie) for r in vista.itertuples()}
-                elegido = st.selectbox("Registro", list(opciones), key="volver_pend")
-                if st.button("↩️ Volver a pendientes", key="btn_volver"):
-                    registro.desmarcar_revisado(*opciones[elegido])
-                    animacion.listo('Volvió a pendientes')
-                    st.rerun()
-
-            # Archivar por mes: Revisados queda limpio y cada mes se puede ver y bajar abajo.
-            with st.expander(f"📦 Archivar por mes los {len(revisados)} revisados"):
-                st.write(
-                    "Pasa **todos** los revisados a un archivo de su mes (según la fecha en que se guardaron) "
-                    "y los saca de esta lista. No se pierde nada: cada mes se puede ver y bajar en Excel acá abajo."
-                )
-                if st.button(f"📦 Archivar {len(revisados)} revisados", key="btn_archivar"):
-                    cuantos = registro.archivar_revisados()
-                    animacion.listo('Revisados archivados')
-                    detalle = ", ".join(f"{n} en {registro.nombre_del_mes(m)}" for m, n in cuantos.items())
-                    st.session_state["aviso_rev"] = ("success", f"📦 Archivados: {detalle}.")
-                    st.rerun()
-
-            # Eliminar todos: no se puede deshacer, por eso pregunta dos veces.
-            with st.expander(f"🗑️ Eliminar los {len(revisados)} revisados"):
-                st.warning(
-                    "Esto **borra para siempre** todos los revisados (no solo los filtrados) y **no se puede deshacer**. "
-                    "Si los querés guardar, mejor usá **Archivar por mes**. Los pendientes y los meses archivados no se tocan."
-                )
-
-                def eliminar_todos():
-                    n = registro.eliminar_revisados()
-                    animacion.listo('Revisados eliminados')
-                    st.session_state["aviso_rev"] = ("info", f"🗑️ Se eliminaron {n} revisados.")
-
-                borrar_con_doble_confirmacion("eliminar_rev", f"🗑️ Eliminar {len(revisados)} revisados", eliminar_todos)
-
+    with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado
         aviso = st.session_state.pop("aviso_rev", None)
         if aviso:
             getattr(st, aviso[0])(aviso[1])
 
         meses = registro.meses_archivados()
+        if not meses:
+            st.info("Todavía no hay nada archivado. Cuando marques registros como revisados, aparecen acá.")
         if meses:
-            st.subheader("📦 Meses archivados")
+            st.caption("Lo que una farmacéutica ya revisó, separado por mes. Lo más nuevo arriba.")
             cerrados = [registro.nombre_del_mes(m) for m in meses if registro.mes_cerrado(m)]
             if cerrados:
                 st.info(

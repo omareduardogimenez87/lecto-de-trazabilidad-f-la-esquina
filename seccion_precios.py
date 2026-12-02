@@ -765,11 +765,17 @@ def pedir_clave(clave: str) -> bool:
     return False
 
 
+def olvidar_persona() -> None:
+    """Al abrir Gestión de Precios no queda nadie elegido: se vuelven a ver los dibujos (como en Reportes)."""
+    for k in [k for k in st.session_state if k == "quien_precios" or str(k).startswith("quien_precios_")]:
+        st.session_state[k] = None
+
+
 def _quien_sos() -> None:
     """👤 Todo el personal, con su dibujo y por sector (pedido de Edu, 30/11/2026)."""
     import quien_sos
 
-    usuarios = quien_sos.cargar_usuarios()
+    usuarios = quien_sos.de_precios(quien_sos.cargar_usuarios())
     elegido = st.session_state.get("quien_precios")
     texto = usuarios[elegido].get("boton", elegido) if elegido in usuarios else ""
     with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
@@ -780,6 +786,10 @@ def _quien_sos() -> None:
 def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
     st.subheader("🏷️ Gestión de Precios")
     _quien_sos()
+    if not st.session_state.get("quien_precios"):
+        # Primero el dibujo de quien usa Precios; recién al elegirlo aparecen las opciones (pedido de Edu, 2/12/2026).
+        st.info("👆 Tocá tu nombre para ver las opciones de Gestión de Precios.")
+        return
     _juntar_repetidos()
     del_word, del_excel = listas()
     _periodo(del_word, del_excel)

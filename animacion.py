@@ -66,6 +66,13 @@ SCRIPT = """
     e.textContent = __ESTILO__;
     doc.head.appendChild(e);
   }
+  // Llevar la pantalla a un lugar (al abrir un menú, o al entrar con la clave de farmacéutica la pantalla
+  // quedaba más abajo, en las fotos; pedido de Edu, 2/12/2026).
+  const IR_A = __IR_A__;
+  if (IR_A) setTimeout(() => {
+    const e = doc.querySelector('.st-key-' + IR_A);
+    if (e) { e.style.scrollMarginTop = '4.5rem'; e.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+  }, 250);
   const AVISO = __AVISO__;
   if (!AVISO) return;
   const inicio = Date.now();
@@ -103,6 +110,11 @@ SCRIPT = """
 def listo(texto: str) -> None:
     """Deja anotado el cartel de "listo" para mostrarlo al terminar de dibujar la pantalla."""
     st.session_state[CLAVE] = {"tipo": "ok", "texto": texto}
+
+
+def ir_a(clave: str) -> None:
+    """Al terminar de dibujar, la pantalla se mueve hasta el elemento con esa key (st-key-<clave>)."""
+    st.session_state["_ir_a"] = clave
 
 
 def error(texto: str) -> None:
@@ -165,8 +177,10 @@ def mostrar() -> None:
         datos_aviso = {"tipo": aviso["tipo"], "titulo": titulo, "texto": texto}
     # Sin aviso, el cuadro solo cambia cuando cambia la persona; con aviso, la marca con la hora lo hace nuevo
     # (si no, Streamlit no lo vuelve a correr).
-    marca = f"{datos_aviso} {time.time()}" if datos_aviso else f"{persona and persona['nombre']}"
+    destino = st.session_state.pop("_ir_a", None)
+    marca = (f"{datos_aviso} {destino} {time.time()}" if datos_aviso or destino
+             else f"{persona and persona['nombre']}")
     codigo = (SCRIPT.replace("__PERSONA__", json.dumps(persona)).replace("__ESTILO__", json.dumps(ESTILO))
-              .replace("__AVISO__", json.dumps(datos_aviso)).replace("__DURACION__", str(DURACION_MS))
+              .replace("__AVISO__", json.dumps(datos_aviso)).replace("__IR_A__", json.dumps(destino)).replace("__DURACION__", str(DURACION_MS))
               .replace("__MARCA__", html.escape(marca)))
     components.html(codigo, height=0)

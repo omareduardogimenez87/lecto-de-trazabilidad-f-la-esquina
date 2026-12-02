@@ -172,7 +172,7 @@ def _fila_mensaje(es_repo: bool, al_enviar=None) -> None:
             foto = st.file_uploader("Foto o código", type=TIPOS_FOTO, key=f"foto_german_{ronda}",
                                     label_visibility="collapsed", help="Foto o código de barras")
         with c_env, st.container(key="enviar_fila"):
-            st.button("➤", key="btn_enviar_fila", help="Mandar a Germán", on_click=al_enviar)
+            st.button("➤", key="btn_enviar_fila", help="Enviar el reporte a Germán", on_click=al_enviar)
     components.html(SCRIPT_VOZ_PEDIDO, height=0)
     st.caption("✕ borra · 🎤 dictás · 📷 sacás o elegís una foto (si tiene código de barras o QR, lo lee solo) · ➤ lo mandás.")
     if foto is not None:
@@ -302,7 +302,7 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
     persona elegida de personal.json ({nombre, sobrenombres, puesto}) o None."""
     import quien_sos
 
-    usuarios = quien_sos.cargar_usuarios()
+    usuarios = quien_sos.sin_german(quien_sos.cargar_usuarios())
     if desde_app and not st.session_state.get(key):  # el nombre tocado arriba en la app ya queda elegido
         n = quien_sos.usuario_de(desde_app, usuarios)
         if n:
@@ -511,7 +511,13 @@ def mandar(usuarios: dict | None = None) -> None:
         else:
             enviar()
     falta = que_falta()
-    st.button("📨 Mandar a Germán", type="primary", use_container_width=True, key="btn_pedido", on_click=intentar)
+    # Botón grande y lindo (pedido de Edu, 2/12/2026); al enviar sale el cartel animado con el nombre.
+    st.markdown("<style>.st-key-btn_pedido button { min-height: 3.6rem; border-radius: 1rem; border: none;"
+                " background: linear-gradient(135deg, #E0773C, #c85a24); box-shadow: 0 6px 16px rgba(200, 90, 36, .35); }"
+                ".st-key-btn_pedido button:hover { filter: brightness(1.05); }"
+                ".st-key-btn_pedido button p { font-size: 1.3rem !important; font-weight: 800; color: #fff; }</style>",
+                unsafe_allow_html=True)
+    st.button("🚀 Enviar el reporte a Germán", type="primary", use_container_width=True, key="btn_pedido", on_click=intentar)
     if aviso := st.session_state.pop("aviso_falta", None):
         st.warning(f"Todavía no se mandó: {aviso}.")
     elif falta:
@@ -803,9 +809,37 @@ def bandeja(clave: str) -> None:
                                     list(archivados["id"]), "🗑️ Se eliminaron {n} pedido(s) archivados.")
 
 
+def olvidar_persona() -> None:
+    """Al abrir Reportes a Germán no queda nadie elegido: se vuelven a ver los dibujos de todos."""
+    for k in [k for k in st.session_state if k == "pedido_de" or str(k).startswith("pedido_de_")]:
+        st.session_state[k] = None
+
+
+def _estilo_pestanas() -> str:
+    """Pestañas grandes, una en cada punta; la Bandeja con el dibujo de Germán (pedido de Edu, 2/12/2026)."""
+    import base64
+
+    import quien_sos
+
+    ruta = quien_sos.IMAGENES / "avatares" / "german_roc.svg"
+    dibujo = base64.b64encode(ruta.read_bytes()).decode() if ruta.exists() else ""
+    t = ".st-key-cuerpo_german [data-baseweb='tab-list']"
+    return ("<style>"
+            f"{t} {{ justify-content: space-between; gap: .5rem; }}"
+            f"{t} button[role='tab'] {{ flex: 1 1 0; justify-content: center; padding: .7rem .4rem; border-radius: .8rem .8rem 0 0; }}"
+            f"{t} button[role='tab'] p {{ font-size: 1.15rem !important; font-weight: 700; }}"
+            f"{t} button[role='tab']:last-of-type {{ background: #fdeee4; }}"
+            f"{t} button[role='tab']:first-of-type {{ background: #f3ecf6; }}"
+            + (f"{t} button[role='tab']:last-of-type p::before {{ content: ''; display: inline-block; width: 1.9rem;"
+               f" height: 1.9rem; margin-right: .35rem; vertical-align: middle;"
+               f" background: url('data:image/svg+xml;base64,{dibujo}') center / contain no-repeat; }}" if dibujo else "")
+            + "</style>")
+
+
 def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
     st.subheader("📢📬 Reportes a Germán ROC")
-    nombres = ["📢 Hacer un reporte", "🔒 Bandeja de Germán"]
+    st.markdown(_estilo_pestanas(), unsafe_allow_html=True)
+    nombres = ["📢 Hacer un reporte", "Bandeja de Germán"]
     try:
         tab_mandar, tab_bandeja = st.tabs(nombres, default=nombres[1] if abrir_bandeja else nombres[0])
     except TypeError:  # Streamlit viejo, sin "default"

@@ -139,10 +139,14 @@ def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
     elegir(at, "Fernanda").run()
     at.checkbox(key="todos_pend").check().run()
     boton = at.button(key="pasar_revisados")
-    assert boton.label == "✅ Pasar 3 a Revisados"
+    assert boton.label == "✅ Marcar revisado y archivar (3)"
     boton.click().run()
     assert not at.exception
-    assert (registro.leer()["revisado_por"] == "Fernanda").all()
+    # Pedido de Edu (2/12/2026): pasan directo a Archivados (ya no hay solapa Revisados).
+    assert registro.leer().empty
+    archivados = registro.leer_mes(registro.meses_archivados()[0])
+    assert sorted(archivados["serie"]) == ["A1", "A2", "A3"] and (archivados["revisado_por"] == "Fernanda").all()
+    assert at.tabs[2].label == "📦 Archivados"
 
 
 def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
@@ -158,10 +162,12 @@ def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
     at.checkbox(key="tilde_07795312020770_S24").check().run()
     at.button(key="pasar_revisados").click().run()
     assert not at.exception
-    assert list(registro.leer().query("revisado_por == 'Fernanda'")["serie"]) == ["S24"]
+    assert len(registro.leer()) == 24 and "S24" not in list(registro.leer()["serie"])
+    assert list(registro.leer_mes(registro.meses_archivados()[0])["serie"]) == ["S24"]
 
 
-def test_archivar_y_eliminar_desde_revisados(tmp_path, monkeypatch):
+def test_los_revisados_de_antes_pasan_solos_a_archivados(tmp_path, monkeypatch):
+    """Los que quedaron en la vieja solapa Revisados se archivan solos en su mes (pedido de Edu, 2/12/2026)."""
     from lector import registro
 
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
@@ -169,23 +175,10 @@ def test_archivar_y_eliminar_desde_revisados(tmp_path, monkeypatch):
     registro.marcar_revisados([("07795312020770", "A1")], "Claudia")
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Claudia").run()
-    at.button(key="btn_archivar").click().run()
-    assert not at.exception
-    assert any("Archivados: 1 en" in s.value for s in at.success)
-    assert registro.meses_archivados() and at.selectbox(key="mes_archivo").value
-
-    registro.guardar([dict(gtin="07795312020770", serie="A3", usuario="Omar")])
-    registro.marcar_revisados([("07795312020770", "A3")], "Claudia")
-    at.run()
-    at.button(key="eliminar_rev_0").click().run()
-    at.button(key="eliminar_rev_1_no").click().run()  # cancelar en la primera pregunta: no borra
-    assert len(registro.leer()) == 2
-    at.button(key="eliminar_rev_0").click().run()
-    at.button(key="eliminar_rev_1_si").click().run()
-    assert len(registro.leer()) == 2  # todavía falta la segunda pregunta
-    at.button(key="eliminar_rev_2_si").click().run()
     assert not at.exception
     assert list(registro.leer()["serie"]) == ["A2"]
+    assert at.selectbox(key="mes_archivo").value == registro.meses_archivados()[0]
+    assert "A1" in [c.value for c in at.tabs[2].code]
 
 
 def test_eliminar_mes_terminado_desde_la_pantalla(tmp_path, monkeypatch):
@@ -564,11 +557,12 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     elegir(at, "Yessi").run()
     _boton(at, "Reportes a Germán ROC").click().run()
     assert not at.exception
-    # "Yessi" de la app ya deja elegida a Yesica Guzmán, con su puesto
-    assert at.session_state["pedido_de"] == "Yessi"  # botones con todo el personal
+    # Aunque eligió "Yessi" arriba, primero se ven los dibujos de todos (pedido de Edu, 2/12/2026).
+    assert not [p for p in at.pills if p.key == "pedido_tipo"]
+    tocar(at, "pedido_de", "Yessi").run()
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
-    _boton(at, "Mandar a Germán").click().run()
+    _boton(at, "Enviar el reporte a Germán").click().run()
     assert not at.exception and any("Reporte enviado" in s.value for s in at.success)
     pedido = registro.leer_pedidos().iloc[0]
     assert (pedido["mensaje"], pedido["usuario"], pedido["puesto"]) == ("No hay Ibupirac 600", "Yesica Guzmán", "Ventas")
@@ -636,7 +630,7 @@ def test_pedido_para_german_con_codigo_escaneado_y_foto(monkeypatch):
     tocar(at, "pedido_de", "Gastón").run()
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     assert any("IBUPIRAC" in i.value for i in at.info)
-    _boton(at, "Mandar a Germán").click().run()  # sin mensaje: alcanza con el producto
+    _boton(at, "Enviar el reporte a Germán").click().run()  # sin mensaje: alcanza con el producto
     assert not at.exception
     pedido = registro.leer_pedidos().iloc[0]
     assert pedido["mensaje"] == "📦 Producto: IBUPIRAC 600 x 10 (código 7790000000003)" and pedido["foto"]
@@ -668,7 +662,11 @@ def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
     at.session_state["modo_precios"] = True
     at.run()
     grupos = [p for p in at.pills if p.key and p.key.startswith("quien_precios_")]
-    assert sum(len(p.options) for p in grupos) == 16 and len(grupos) == 6
+    # Pedido de Edu (2/12): perfumería, caja, mostrador y al final Germán ROC con las farmacéuticas.
+    assert [len(p.options) for p in grupos] == [4, 3, 4, 3]
+    assert "Johana G." in grupos[0].options and "Blanca R." in grupos[1].options
+    assert grupos[3].options == ["Germán ROC", "Claudia S.", "Fernanda C."]
+    assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # sin nombre, sin opciones
     next(p for p in grupos if "Johana G." in p.options).set_value("Johana").run()
     assert not at.exception
     assert at.session_state["quien_precios"] == "Johana"
@@ -700,7 +698,7 @@ def test_pedido_de_reposicion_con_productos():
     at.button(key="repo_agregar").click().run()
     assert any("Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente" in m.value for m in at.markdown)
     at.text_input(key="repo_nombre_1").input("Tafirol Duo x 10")  # el segundo, sin tocar Agregar
-    _boton(at, "Mandar a Germán").click().run()
+    _boton(at, "Enviar el reporte a Germán").click().run()
     assert not at.exception
     assert registro.leer_pedidos().iloc[0]["mensaje"] == (
         "📦 Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente\n📦 Tafirol Duo x 10")
@@ -733,7 +731,7 @@ def test_mandar_a_german_reclamo_de_haberes_y_menu_como_el_asistente():
     assert any(e.label == "👤 Reporta: Omar G. · tocá para cambiar" for e in at.expander)
     at.pills(key="pedido_tipo").set_value("💰 Reclamo diferencias en haberes/hs extras").run()
     at.text_area(key="pedido_texto").input("Faltan 4 hs extras de noviembre").run()
-    _boton(at, "Mandar a Germán").click().run()
+    _boton(at, "Enviar el reporte a Germán").click().run()
     assert not at.exception
     pedido = registro.leer_pedidos().iloc[0]
     assert pedido["tipo"] == "💰 Reclamo diferencias en haberes/hs extras"
@@ -767,8 +765,11 @@ def test_asistente_arriba_y_secciones_desplegables():
     assert desplegables == ["btn_modo_trazabilidad", "btn_modo_precios", "btn_modo_german"]
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # Precios cerrado
     at.button(key="btn_modo_precios").click().run()
+    tocar(at, "quien_precios", "Johana").run()
     assert [t for t in at.text_input if (t.key or "").startswith("pistola")]
     at.button(key="btn_modo_german").click().run()
+    assert not at.session_state["modo_precios"]  # al abrir uno se cierra el otro (pedido de Edu, 2/12/2026)
+    assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.button(key="btn_modo_german").label == "📢📬 Reportes a Germán ROC"
     assert [p for p in at.pills if (p.key or "").startswith("pedido_de_")]  # primero, quién hace el reporte
     at.button(key="btn_modo_precios").click().run()
@@ -802,7 +803,7 @@ def test_reporte_enviado_con_cartel_animado():
     tocar(at, "pedido_de", "Omar").run()
     at.pills(key="pedido_tipo").set_value("💡 Sugerencia").run()
     at.text_area(key="pedido_texto").input("Otro cesto").run()
-    _boton(at, "Mandar a Germán").click().run()
+    _boton(at, "Enviar el reporte a Germán").click().run()
     assert not at.exception and len(registro.leer_pedidos()) == 1
     # El cartel se dibuja una sola vez, con la frase, y dura menos de 3 segundos.
     cartel = [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
@@ -847,3 +848,4 @@ def test_carteles_con_nombre_y_error_en_rojo():
     assert animacion.titulo_y_texto({"tipo": "error", "texto": "Hubo un error en la foto"}, persona) == (
         "Yessi,", "hubo un error en la foto")
     assert animacion.titulo_y_texto({"tipo": "ok", "texto": "listo"}, None) == ("", "Listo")
+

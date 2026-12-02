@@ -19,7 +19,7 @@ import streamlit as st
 CARPETA = Path(__file__).parent
 IMAGENES = CARPETA / "imagenes"
 ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "🛍️", "Caja": "💵", "Perfumería": "🌸",
-                 "Repo/Carga": "📦", "Mantenimiento": "🧹"}
+                 "Repo/Carga": "📦", "Mantenimiento": "🧹", "Farmacéuticas y ROC": "⚕️"}
 
 
 def cargar_usuarios() -> dict[str, dict]:
@@ -30,6 +30,29 @@ def cargar_usuarios() -> dict[str, dict]:
 def de_trazabilidad(usuarios: dict[str, dict]) -> dict[str, dict]:
     """Los que aparecen en Control de trazabilidad (sin los que son solo de Gestión de Precios)."""
     return {n: u for n, u in usuarios.items() if not u.get("solo_precios")}
+
+
+# Gestión de Precios (pedido de Edu, 2/12/2026): primero perfumería, después caja, después mostrador y al final
+# Germán ROC junto a Claudia y Fernanda. Gastón y Analía no van.
+ORDEN_PRECIOS = [("Perfumería", ["Johana", "Flor", "Daiana", "Sol"]), ("Caja", ["Blanca", "Sabri", "Majo"]),
+                 ("Ventas", ["Silvia", "Yessi", "Maxi", "Omar"]), ("Farmacéuticas y ROC", ["Germán", "Claudia", "Fernanda"])]
+
+
+def de_precios(usuarios: dict[str, dict]) -> dict[str, dict]:
+    """Los de Gestión de Precios, en el orden de Edu. Germán aparece como "Germán ROC"."""
+    salida = {}
+    for sector, nombres in ORDEN_PRECIOS:
+        for n in nombres:
+            if n in usuarios:
+                salida[n] = {**usuarios[n], "sector": sector}
+    if "Germán" in salida:
+        salida["Germán"]["boton"] = "Germán ROC"
+    return salida
+
+
+def sin_german(usuarios: dict[str, dict]) -> dict[str, dict]:
+    """Reportes a Germán: él no se elige, es quien los recibe (pedido de Edu, 2/12/2026)."""
+    return {n: u for n, u in usuarios.items() if n != "Germán"}
 
 
 def _dibujos(usuarios: dict[str, dict]) -> dict[str, str]:
