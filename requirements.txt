@@ -1,6 +1,7 @@
 streamlit>=1.50
 pandas>=2.2
 pillow>=10.0
+pillow-heif>=0.16
 numpy>=1.26
 zxing-cpp>=2.2
 pytesseract>=0.3.10

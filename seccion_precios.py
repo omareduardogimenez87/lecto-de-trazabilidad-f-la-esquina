@@ -19,6 +19,8 @@ from datetime import date, datetime
 import streamlit as st
 import streamlit.components.v1 as components
 
+import animacion
+
 from lector import carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro
 from lector.ofertas import Oferta
 
@@ -34,11 +36,21 @@ SIN_FOTO = ('<div style="width:64px; height:64px; border-radius:10px; background
 SCRIPT_FOCO = """
 <script>
 const doc = window.parent.document;
+const w = window.parent;
+// En el celular no se pone el cursor solo en la pistola: si no, al tocar una nota aparecía el teclado de números
+// (pedido de Edu, 2/12/2026). Y en la PC, tampoco si recién se tocó algo (otra caja, un botón).
+const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
+if (!w.__toques_pistola) {
+  w.__toques_pistola = true;
+  doc.addEventListener('pointerdown', () => { w.__ultimo_toque = Date.now(); }, true);
+  doc.addEventListener('focusin', e => { if (!e.target.closest('.st-key-pistola')) w.__ultimo_toque = Date.now(); }, true);
+}
 function enfocar() {
   const caja = doc.querySelector('.st-key-pistola input');
   if (!caja) return;
   caja.setAttribute('autocomplete', 'off');
-  caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números
+  caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números (solo en esta caja)
+  if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000) return;
   const activo = doc.activeElement;
   // Solo si no hay nada elegido (el cursor "en el aire"). Si tocaron otra cosa (un desplegable,
   // un botón, otro campo), se respeta. Y sin mover la pantalla: en la PC, al abrir
@@ -74,7 +86,9 @@ window.parent.__pistola_auto = al_tipear;
 doc.addEventListener('input', al_tipear, true);
 enfocar();
 setTimeout(enfocar, 300);
-new MutationObserver(enfocar).observe(doc.body, {childList: true, subtree: true});
+if (w.__mira_pistola) w.__mira_pistola.disconnect();  // uno solo, aunque la pantalla se dibuje muchas veces
+w.__mira_pistola = new MutationObserver(enfocar);
+w.__mira_pistola.observe(doc.body, {childList: true, subtree: true});
 </script>
 """
 
@@ -291,6 +305,10 @@ def _formulario_nuevo(it: dict) -> None:
                 st.rerun()
 
 
+def _abrir_crear(clave: str) -> None:
+    st.session_state[clave] = True
+
+
 def _tarjeta(it: dict, con_fotos: bool) -> None:
     o, dia = it["oferta"], hoy()
     est = carteles.estado(o, dia, it["precio"])
@@ -305,8 +323,12 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
         c_x.button("🗑️", key=f"quitar_{it['id']}", help="Sacar de la tanda", on_click=_quitar, args=(it["id"],))
         icono = carteles.ICONOS[est]
         if o is None:
-            c_txt.markdown(f"{icono} **Código {it['codigo']}: no está en las listas.** Cargalo acá abajo.")
-            _formulario_nuevo(it)
+            c_txt.markdown(f"{icono} **Código {it['codigo']}: no está en las listas.**")
+            if st.session_state.get(f"crear_{it['id']}"):
+                _formulario_nuevo(it)
+            else:
+                c_txt.button("🆕 Crear artículo nuevo", key=f"btn_crear_{it['id']}", on_click=_abrir_crear,
+                             args=(f"crear_{it['id']}",))
             return
         c_txt.markdown(_descripcion(o, it["precio"]))
         if est == carteles.LISTO:
@@ -346,12 +368,19 @@ def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             st.caption("🗓️ " + texto)
 
 
+def _caja(titulo: str):
+    """El recuadro de la herramienta elegida con los botones de arriba (antes era un desplegable)."""
+    st.session_state["_panel_dibujado"] = True
+    st.markdown(f"#### {titulo}")
+    return st.container(border=True)
+
+
 def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     dia = hoy()
     lista = carteles.a_retirar(del_word + del_excel, dia, RETIRAR_DIAS)
     if not lista:
         return
-    with st.expander(f"🧹 Carteles a retirar ({len(lista)}): vencidos o que vencen en {RETIRAR_DIAS} días"):
+    with _caja(f"⚠️ Carteles a retirar ({len(lista)}): vencidos o que vencen en {RETIRAR_DIAS} días"):
         renglones = []
         for o in lista:
             cuando = "**vencida**" if o.hasta < dia else f"vence el {o.hasta.strftime('%d/%m')}"
@@ -364,7 +393,7 @@ def _por_linea(del_word: list[Oferta]) -> None:
     lista = [o for o in carteles.por_linea(del_word) if o.vigencia(dia) == "vigente" and not carteles.por_que_no(o)]
     if not lista:
         return
-    with st.expander(f"📋 Ofertas por línea o marca, sin código ({len(lista)})"):
+    with _caja(f"📋 Ofertas por línea o marca, sin código ({len(lista)})"):
         st.caption("No se escanean: tildá las que quieras y tocá Agregar.")
         nombres = {f"{o.producto} – {o.presentacion or 'sin detalle'} – {o.texto_oferta()} ({o.rubro})": o for o in lista}
         ronda = st.session_state.setdefault("ronda_por_linea", 0)
@@ -402,7 +431,7 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
     """🖨️ Todos los carteles de una lista de una, eligiendo por grupo (Omar, 1/12/2026): los que
     tienen importe en $ y aparte los que son solo %."""
     dia = hoy()
-    with st.expander(titulo):
+    with _caja(titulo):
         if aclaracion:
             st.caption(aclaracion)
         c1, c2 = st.columns(2)
@@ -535,7 +564,7 @@ def _tabla_referencias(_mt: float):
 def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     """📊 Opción extra, abajo de todo (pedido de Edu, 30/11): ver las ofertas agrupadas."""
     dia = hoy()
-    with st.expander("📊 Ver ofertas agrupadas"):
+    with _caja("📊 Ver ofertas agrupadas"):
         c1, c2 = st.columns(2)
         criterio = c1.selectbox("Agrupar por", carteles.AGRUPAR, key="agrupar_por")
         buscar = c2.text_input("Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
@@ -618,7 +647,7 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     """✏️ Crear un artículo nuevo o corregir uno que ya está. Queda como borrador hasta que Edu lo valida."""
     pendientes = [b for b in _borradores() if b.get("estado") == registro.BORRADOR]
     titulo = "✏️ Crear o editar artículo (queda como borrador)"
-    with st.expander(titulo + (f" · {len(pendientes)} esperando validación" if pendientes else "")):
+    with _caja(titulo + (f" · {len(pendientes)} esperando validación" if pendientes else "")):
         st.caption("Proponé un artículo nuevo o una corrección de precio. **No cambia nada todavía**: queda "
                    "como borrador y recién cuando Omar lo valida pasa a la lista final de los carteles.")
         if aviso := st.session_state.pop("borrador_enviado", None):
@@ -633,9 +662,14 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         if o:
             st.markdown(f"✏️ **Ya está en la lista:** {o.producto} {o.presentacion}".rstrip() +
                         f"  \n{_texto_oferta_md(o)}  \nCambiá lo que haga falta.")
-        else:
-            st.markdown("🆕 **Artículo nuevo:** ese código no está en las listas. Completá los datos.")
         k = f"{codigo}_{ronda}"
+        if not o:
+            st.markdown("❓ **Ese código no está en las listas.**")
+            if not st.session_state.get(f"crear_borr_{k}"):
+                st.button("🆕 Crear artículo nuevo", key=f"btn_crear_borr_{k}", on_click=_abrir_crear,
+                          args=(f"crear_borr_{k}",))
+                return
+            st.markdown("🆕 **Artículo nuevo:** completá los datos.")
         es_2x1 = bool(o and o.es_2x1())
         with st.form(f"borrador_{k}", border=False):
             c1, c2 = st.columns(2)
@@ -663,6 +697,7 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                 elif hasta < desde:
                     st.error("La fecha «Hasta» es anterior a «Desde».")
                 else:
+                    animacion.listo('Enviado para validar')
                     registro.guardar_borrador({
                         "propuso": nombre, "codigo": codigo, "producto": producto.strip().upper(),
                         "presentacion": presentacion.strip(), "laboratorio": laboratorio.strip(), "oferta": tipo,
@@ -677,7 +712,7 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
 
 def _notas() -> None:
     """📝 Para pedirle a Edu correcciones, cambios u opciones nuevas para la app."""
-    with st.expander("📝 Notas y observaciones para Omar"):
+    with _caja("📝 Notas para mejorar la app"):
         st.caption("¿Algo para corregir, cambiar o agregar a la app o a los carteles? Escribilo acá: "
                    "queda guardado con tu nombre y la fecha.")
         if st.session_state.pop("nota_precios_enviada", False):
@@ -688,6 +723,7 @@ def _notas() -> None:
                              placeholder="Ej. que el cartel muestre también el precio por unidad")
         if st.button("📨 Enviar nota", key="enviar_nota_precios", disabled=not (texto.strip() and nombre)):
             registro.guardar_nota(f"{nombre} (Precios)", texto)
+            animacion.listo('Nota enviada')
             st.session_state["nota_precios_enviada"] = True
             st.session_state["ronda_nota_precios"] = ronda + 1
             st.rerun()
@@ -705,23 +741,26 @@ def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> Non
     if pct is not None and b.get("oferta") != "2x1":
         cambios["descuento"] = f"{pct / 100:.2f}"
     registro.cambiar_borrador(b["id"], estado, cambios)
+    animacion.listo('Aprobado' if estado == registro.APROBADO else 'Guardado')
     _olvidar_borradores()
+
+
+def validar_en_trazabilidad(clave: str) -> None:
+    """✅ Para Omar, en su pestaña de Trazabilidad (pedido de Edu, 2/12/2026)."""
+    del_word, del_excel = listas()
+    _validar(clave, del_word, del_excel)
 
 
 def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     """✅ Edu aprueba o rechaza los borradores y ve las notas. Se pide la clave de la app (o clave_validar)."""
-    with st.expander("✅ Validar borradores y ver notas (solo Omar)"):
+    with _caja("✅ Validar borradores y ver notas (solo Omar)"):
         if not clave:
             st.info("Para activar esta parte hace falta la clave de la app (`clave_app` en Streamlit Secrets).")
             return
         if not st.session_state.get("validar_ok"):
-            with st.form("form_validar", border=False):
-                escrita = st.text_input("Clave de la app", type="password", key="clave_validar_txt")
-                if st.form_submit_button("Entrar"):
-                    if hmac.compare_digest(escrita.strip(), clave):
-                        st.session_state["validar_ok"] = True
-                        st.rerun()
-                    st.error("Clave incorrecta.")
+            import quien_sos
+
+            quien_sos.caja_clave(clave, "validar_ok", "clave_validar_txt", etiqueta="Clave de la app")
             return
         todos = _borradores()
         pendientes = [b for b in todos if b.get("estado") == registro.BORRADOR]
@@ -782,6 +821,7 @@ def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> Non
             c1.markdown(f"**{n.usuario}** · {n.fecha}  \n{n.nota}")
             if c2.button("✅ Resuelta (se borra)", key=f"resuelta_{n.id}", use_container_width=True):
                 registro.borrar_nota(n.id)
+                animacion.listo('Nota resuelta')
                 st.rerun()
 
 
@@ -789,32 +829,60 @@ def pedir_clave(clave: str) -> bool:
     """La contraseña de la pestaña Precios (clave_precios en Secrets), una vez por sesión."""
     if not clave or st.session_state.get("precios_ok"):
         return True
-    with st.form("form_clave_precios", border=True):
-        st.markdown("🔒 **Ingresá la contraseña de Precios**")
-        escrita = st.text_input("Contraseña", type="password", key="clave_precios_txt")
-        if st.form_submit_button("Entrar", type="primary", use_container_width=True):
-            if hmac.compare_digest(escrita.strip(), clave):
-                st.session_state["precios_ok"] = True
-                st.rerun()
-            st.error("Contraseña incorrecta.")
+    import quien_sos
+
+    with st.container(border=True):
+        st.markdown("🔒 **Ingresá la contraseña de Precios** (entra sola cuando esté bien)")
+        quien_sos.caja_clave(clave, "precios_ok", "clave_precios_txt", etiqueta="Contraseña")
     return False
 
 
-def _quien_sos() -> None:
-    """👤 Todo el personal, con su dibujo y por sector (pedido de Edu, 30/11/2026)."""
+def olvidar_persona() -> None:
+    """Al abrir Gestión de Precios no queda nadie elegido: se vuelven a ver los dibujos (como en Reportes)."""
+    for k in [k for k in st.session_state if k == "quien_precios" or str(k).startswith("quien_precios_")]:
+        st.session_state[k] = None
+
+
+def _quien_sos(claves: dict | None = None) -> bool:
+    """👤 Todo el personal, con su dibujo y por sector (pedido de Edu, 30/11/2026). Devuelve si ya puede entrar:
+    eligió su nombre y, si es Germán, Claudia o Fernanda, puso su clave (se pide apenas tocan el dibujo)."""
     import quien_sos
 
-    usuarios = quien_sos.cargar_usuarios()
+    claves = {n: c for n, c in (claves or {}).items() if c[0]}  # sin clave en Secrets, entra directo
+    usuarios = quien_sos.de_precios(quien_sos.cargar_usuarios())
+
+    def al_elegir(n):
+        if n in claves and not st.session_state.get(claves[n][1]):
+            st.session_state["_pedir_clave_precios"] = True
+
     elegido = st.session_state.get("quien_precios")
-    texto = usuarios[elegido].get("boton", elegido) if elegido in usuarios else ""
-    with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
-                     expanded=not texto):
-        quien_sos.botones(usuarios, "quien_precios", titulo="")
+    falta_clave = elegido in claves and not st.session_state.get(claves[elegido][1])
+    texto = quien_sos.sos(elegido, usuarios) if elegido in usuarios and not falta_clave else ""
+    antes = elegido
+    with quien_sos.fila("_precios"):
+        with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
+                         expanded=not texto):
+            elegido = quien_sos.botones(usuarios, "quien_precios", titulo="", al_elegir=al_elegir)
+        if elegido and texto and elegido == antes:  # el lapicito, en la misma línea
+            quien_sos.lapiz(elegido, usuarios, "_precios")
+    if elegido in claves and not st.session_state.get(claves[elegido][1]):
+        correcta, marca = claves[elegido]
+        nombre = usuarios[elegido].get("boton", elegido)
+        if st.session_state.pop("_pedir_clave_precios", False):
+            quien_sos.dialogo_clave(nombre, correcta, marca)
+        st.markdown(f"🔒 **{nombre}, poné tu clave para entrar**")
+        quien_sos._formulario_clave(nombre, correcta, marca, f"clave_precios_{marca}")
+        return False
+    return bool(elegido)
 
 
-def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
+def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None = None) -> None:
     st.subheader("🏷️ Gestión de Precios")
-    _quien_sos()
+    if not _quien_sos(claves):
+        # Primero el dibujo de quien usa Precios; recién al elegirlo aparecen las opciones (pedido de Edu, 2/12/2026).
+        if not st.session_state.get("quien_precios"):
+            st.info("👆 Tocá tu nombre para ver las opciones de Gestión de Precios.")
+        return
     _juntar_repetidos()
     del_word, del_excel = listas()
     _periodo(del_word, del_excel)
@@ -826,18 +894,62 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "") -> None:
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba
         _tarjeta(it, con_fotos)
-    _del_mes(del_excel)
-    _de_proveedores_seccion(del_excel)
-    _por_linea(del_word)
-    _retirar(del_word, del_excel)
-    _agrupadas(del_word, del_excel)
-    _proponer(del_word, del_excel)
-    _notas()
-    _validar(clave_validar, del_word, del_excel)
-    with st.expander("❓ Cómo imprimir"):
+    _herramientas(clave_validar, del_word, del_excel)
+
+
+def _como_imprimir() -> None:
+    with _caja("❓ Cómo imprimir"):
         st.markdown(
             "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
             "2. Tocá **🖨️ Descargar** y abrí el archivo con **Word**.\n"
             "3. Archivo → Imprimir → elegí la **3nStar**. Salen uno abajo del otro, de a 6 por corte.\n\n"
             "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
             "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
+
+
+# Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Se toca uno y abajo se
+# abre esa herramienta; tocarlo otra vez la cierra. De a una por vez, así la pantalla queda corta.
+HERRAMIENTAS = [
+    ("mes", "🖨️", "Descuentos OTC"), ("prov", "🧴", "Acciones de proveedores"),
+    ("linea", "📋", "Ofertas por línea"),
+    ("agrupadas", "📊", "Ofertas agrupadas"), ("proponer", "✏️", "Crear o editar artículo"),
+    ("retirar", "⚠️", "Carteles a retirar"), ("notas", "📝", "Notas para mejorar la app"),
+    ("imprimir", "❓", "Cómo imprimir"),
+    # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
+]
+ESTILO_HERRAMIENTAS = """<style>
+.st-key-herramientas_precios [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .6rem !important; }
+.st-key-herramientas_precios [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
+.st-key-herramientas_precios button { min-height: 4.6rem; border-radius: 1rem; flex-direction: column;
+  box-shadow: 0 2px 8px rgba(30, 154, 168, .15); border: 1.5px solid #bfe6ea; background: #f4fbfc; }
+.st-key-herramientas_precios button[kind="primary"] { background: #1E9AA8 !important; border-color: #1E9AA8 !important; }
+.st-key-herramientas_precios button p { font-size: 1rem !important; font-weight: 700; line-height: 1.2; white-space: normal; }
+</style>"""
+
+
+def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    dibujar = {
+        "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
+        "linea": lambda: _por_linea(del_word),
+        "retirar": lambda: _retirar(del_word, del_excel), "agrupadas": lambda: _agrupadas(del_word, del_excel),
+        "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
+        "imprimir": _como_imprimir,
+    }
+    abierta = st.session_state.get("herramienta_precios")
+
+    def tocar(clave: str) -> None:
+        st.session_state["herramienta_precios"] = None if st.session_state.get("herramienta_precios") == clave else clave
+
+    st.markdown(ESTILO_HERRAMIENTAS, unsafe_allow_html=True)
+    st.markdown("**🧰 Herramientas**")
+    with st.container(key="herramientas_precios"):
+        for fila in range(0, len(HERRAMIENTAS), 2):
+            columnas = st.columns(2)
+            for col, (clave, icono, nombre) in zip(columnas, HERRAMIENTAS[fila:fila + 2]):
+                col.button(f"{icono} {nombre}", key=f"herr_{clave}", use_container_width=True, on_click=tocar,
+                           args=(clave,), type="primary" if abierta == clave else "secondary")
+    if abierta in dibujar:
+        st.session_state["_panel_dibujado"] = False
+        dibujar[abierta]()
+        if not st.session_state.pop("_panel_dibujado", False):
+            st.info("Por ahora no hay nada para mostrar acá.")

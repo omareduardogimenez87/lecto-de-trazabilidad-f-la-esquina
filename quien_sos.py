@@ -19,7 +19,7 @@ import streamlit as st
 CARPETA = Path(__file__).parent
 IMAGENES = CARPETA / "imagenes"
 ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "🛍️", "Caja": "💵", "Perfumería": "🌸",
-                 "Repo/Carga": "📦", "Mantenimiento": "🧹"}
+                 "Repo/Carga": "📦", "Mantenimiento": "🧹", "Farmacéuticas y ROC": "⚕️"}
 
 
 def cargar_usuarios() -> dict[str, dict]:
@@ -32,9 +32,35 @@ def de_trazabilidad(usuarios: dict[str, dict]) -> dict[str, dict]:
     return {n: u for n, u in usuarios.items() if not u.get("solo_precios")}
 
 
+# Gestión de Precios (pedido de Edu, 2/12/2026): primero perfumería, después caja, después mostrador y al final
+# Germán ROC junto a Claudia y Fernanda. Gastón y Analía no van.
+ORDEN_PRECIOS = [("Perfumería", ["Johana", "Flor", "Daiana", "Sol"]), ("Caja", ["Blanca", "Sabri", "Majo"]),
+                 ("Ventas", ["Silvia", "Yessi", "Maxi", "Omar"]), ("Farmacéuticas y ROC", ["Germán", "Claudia", "Fernanda"])]
+
+
+def de_precios(usuarios: dict[str, dict]) -> dict[str, dict]:
+    """Los de Gestión de Precios, en el orden de Edu. Germán aparece como "Germán ROC"."""
+    salida = {}
+    for sector, nombres in ORDEN_PRECIOS:
+        for n in nombres:
+            if n in usuarios:
+                salida[n] = {**usuarios[n], "sector": sector}
+    if "Germán" in salida:
+        salida["Germán"]["boton"] = "Germán ROC"
+    return salida
+
+
+def sin_german(usuarios: dict[str, dict]) -> dict[str, dict]:
+    """Reportes a Germán: él no se elige, es quien los recibe (pedido de Edu, 2/12/2026)."""
+    return {n: u for n, u in usuarios.items() if n != "Germán"}
+
+
 def _dibujos(usuarios: dict[str, dict]) -> dict[str, str]:
     dibujos = {}
     for n, u in usuarios.items():
+        if u.get("svg_propio"):  # el que eligió la persona (✏️ Mi dibujo y apodo)
+            dibujos[n] = u["svg_propio"]
+            continue
         ruta = IMAGENES / u["dibujo"] if u.get("dibujo") else None
         if ruta and ruta.is_file():
             dibujos[n] = base64.b64encode(ruta.read_bytes()).decode()
@@ -45,12 +71,20 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
             titulo: str = "¿Quién sos? Tocá tu nombre") -> str | None:
     """Dibuja los botones y devuelve el nombre elegido (queda en st.session_state[prefijo]).
     Cada sector es un grupo con su clave (f"{prefijo}_{i}"); se elige uno solo entre todos."""
+    import avatar_propio
+
+    usuarios = avatar_propio.con_propios(usuarios)
     dibujos = _dibujos(usuarios)
     sectores: dict[str, list[str]] = {}
     for n, u in usuarios.items():
         sectores.setdefault(u.get("sector") or u.get("rol", ""), []).append(n)
 
     reglas = f".st-key-quien_{prefijo} [data-testid='stWidgetLabel'] p {{ font-size: .8rem; color: #8B5A9E; font-weight: 600; }}"
+    # Que el nombre no se corte en el celular ("Germán ROC", "Maximiliano F."): si no entra, baja a dos líneas.
+    reglas += (f".st-key-quien_{prefijo} button {{ padding-left: .6rem !important; padding-right: .6rem !important; }}"
+               f".st-key-quien_{prefijo} button p, .st-key-quien_{prefijo} button div {{ white-space: nowrap !important;"
+               f" overflow: visible !important; text-overflow: clip !important; }}"
+               f".st-key-quien_{prefijo} button p {{ font-size: .93em; letter-spacing: -.01em; }}")
     for i, nombres in enumerate(sectores.values()):
         for j, n in enumerate(nombres):
             boton = f".st-key-{prefijo}_{i} button:nth-of-type({j + 1})"
@@ -84,6 +118,93 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
             st.pills(f"{ICONOS_SECTOR.get(sector, '')} {sector}".strip(), nombres, selection_mode="single",
                      key=f"{prefijo}_{i}", on_change=elegir, args=(i,), format_func=en_el_boton)
     return st.session_state.get(prefijo)
+
+
+# Todas las claves entran solas (pedido de Edu, 2/12/2026): apenas se ve la caja, el cursor ya está ahí; y al
+# dejar de escribir un instante, la página manda un Enter "de mentira" que solo prueba la clave. Si está bien,
+# entra; si no, no muestra nada (sigue escribiendo). El aviso "incorrecta" sale solo al tocar Entrar.
+# Sirve también para la caja que está en una pestaña: se pone el cursor cuando la pestaña se abre.
+SCRIPT_CLAVE_SOLA = """
+<script>
+const doc = window.parent.document;
+if (!doc.getElementById('script-clave-sola-v1')) {
+  const s = doc.createElement('script');
+  s.id = 'script-clave-sola-v1';
+  s.textContent = `(() => {
+    let pendiente = false;
+    const preparar = () => {
+      pendiente = false;
+      document.querySelectorAll('[class*="st-key-clave_sola_"] input').forEach(caja => {
+        if (!caja.dataset.sola) {
+          caja.dataset.sola = '1';
+          caja.setAttribute('autocomplete', 'current-password');
+          let reloj = null;
+          caja.addEventListener('input', () => {
+            clearTimeout(reloj);
+            if (!caja.value.trim()) return;
+            reloj = setTimeout(() => caja.dispatchEvent(new KeyboardEvent('keydown',
+              {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true})), 500);
+          });
+        }
+        const visible = caja.offsetParent !== null;
+        if (!visible) { delete caja.dataset.foco; return; }
+        if (!caja.dataset.foco) { caja.dataset.foco = '1'; if (!caja.value) caja.focus({preventScroll: true}); }
+      });
+    };
+    const pronto = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(preparar); } };
+    new MutationObserver(pronto).observe(document.body, {childList: true, subtree: true, attributes: true,
+      attributeFilter: ['hidden', 'style', 'class', 'aria-hidden', 'aria-selected']});
+    document.addEventListener('click', () => setTimeout(preparar, 120), true);
+    preparar();
+  })();`;
+  doc.head.appendChild(s);
+}
+</script>
+"""
+
+
+def caja_clave(correcta: str, marca: str, clave: str, al_entrar=None, etiqueta: str = "Clave",
+               sin_mayusculas: bool = False) -> None:
+    """La caja de una clave que entra sola. Al acertar queda st.session_state[marca] = True."""
+    import hmac
+
+    import streamlit.components.v1 as components
+
+    def probar(con_aviso: bool) -> None:
+        escrita = (st.session_state.get(clave) or "").strip()
+        a, b = escrita, correcta.strip()
+        if sin_mayusculas:  # el celular a veces pone la primera letra en mayúscula
+            a, b = a.lower(), b.lower()
+        if escrita and hmac.compare_digest(a.encode(), b.encode()):
+            st.session_state[marca] = True
+            st.session_state[f"_{clave}_entro"] = True
+        else:
+            st.session_state[f"_{clave}_mal"] = con_aviso
+
+    with st.container(key=f"clave_sola_{clave}"):
+        st.text_input(etiqueta, type="password", key=clave, on_change=probar, args=(False,),
+                      placeholder="Escribila: entra sola cuando esté bien")
+    st.button("Entrar", type="primary", use_container_width=True, key=f"entrar_{clave}", on_click=probar,
+              args=(True,))
+    if st.session_state.pop(f"_{clave}_mal", False):
+        st.error("Clave incorrecta.")
+    components.html(SCRIPT_CLAVE_SOLA, height=0)
+    if st.session_state.pop(f"_{clave}_entro", False):
+        if al_entrar:
+            al_entrar()
+        st.rerun()  # en la ventanita, también la cierra
+
+
+def _formulario_clave(nombre: str, correcta: str, marca: str, clave: str, al_entrar=None) -> None:
+    caja_clave(correcta, marca, clave, al_entrar)
+
+
+@st.dialog("🔒 Ingresá tu clave")
+def dialogo_clave(nombre: str, correcta: str, marca: str, al_entrar=None) -> None:
+    """Apenas tocan su dibujo (Claudia, Fernanda, Germán) se abre esta ventanita con la clave (pedido de Edu,
+    2/12/2026). Al acertar queda st.session_state[marca] = True por toda la sesión."""
+    st.markdown(f"**{nombre}**, poné tu clave para entrar.")
+    _formulario_clave(nombre, correcta, marca, f"clave_dialogo_{marca}", al_entrar)
 
 
 def _persona_exacta(texto: str, lista: list[dict]) -> dict | None:
@@ -126,7 +247,9 @@ def usuario_de(nombre: str, usuarios: dict[str, dict]) -> str | None:
 
 def dibujo_en_linea(nombre: str, usuarios: dict[str, dict] | None = None) -> str:
     """<img> chiquito con el dibujo de la persona (o su emoji), para ponerlo al lado del nombre en una lista."""
-    usuarios = usuarios or cargar_usuarios()
+    import avatar_propio
+
+    usuarios = avatar_propio.con_propios(usuarios or cargar_usuarios())
     n = usuario_de(nombre, usuarios)
     if not n:
         return ""
@@ -135,3 +258,25 @@ def dibujo_en_linea(nombre: str, usuarios: dict[str, dict] | None = None) -> str
         return (f'<img src="data:image/svg+xml;base64,{dibujo}" alt="" '
                 f'style="height:1.5em; width:1.5em; vertical-align:middle; margin-right:.25em">')
     return usuarios[n].get("avatar", "")
+
+
+def sos(nombre: str, usuarios: dict[str, dict]) -> str:
+    """'Claudia S. (Clau)': el nombre del botón, y el apodo si eligió uno (pedido de Edu, 2/12/2026)."""
+    import avatar_propio
+
+    texto = usuarios.get(nombre, {}).get("boton", nombre)
+    apodo = avatar_propio.apodo(nombre)
+    return f"{texto} ({apodo})" if apodo else texto
+
+
+def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
+    """✏️ Mi dibujo y apodo, para quien ya se eligió."""
+    import avatar_propio
+
+    if nombre in usuarios:
+        avatar_propio.editor(nombre, usuarios[nombre], donde)
+
+
+def fila(donde: str = ""):
+    """La línea "Sos …" con el lapicito a la derecha, en la misma fila (pedido de Edu, 2/12/2026)."""
+    return st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small", key=f"fila_sos{donde}")
