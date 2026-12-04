@@ -1322,3 +1322,9 @@ def test_precios_no_se_cae_si_quedan_dos_versiones_de_oferta():
     finally:
         importlib.reload(mod_precios)
         importlib.reload(carteles)
+
+
+def test_accesos_rapidos_explica_medicos_y_padrones():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    textos = " ".join(m.value for e in at.expander if "Accesos" in str(e.label) for m in e.markdown)
+    assert "Médicos, ISSPSE y OSDOP" in textos and "matricula 2911" in textos
