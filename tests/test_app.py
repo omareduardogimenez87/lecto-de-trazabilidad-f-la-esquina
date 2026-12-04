@@ -1155,3 +1155,20 @@ def test_perfil_mostrador_no_ve_validar_y_salir_pide_la_clave():
     assert "✅ Validar" not in [t.label for t in at.tabs]
     at.button(key="salir_perfil").click().run()
     assert "clave_ingresada" in [t.key for t in at.text_input]
+
+
+def test_perfil_farmaceuticas_orden_y_solo_sus_dibujos():
+    """Pedido de Edu (4/12/2026): Trazabilidad, Reportes, Asistente y Precios; solo Claudia y Fernanda."""
+    at = _entrar(_con_perfiles(), "farma")
+    personas = _personas_traz(at)
+    assert any("Claudia" in o for o in personas) and not any("Omar" in o or "Maxi" in o for o in personas)
+    at.button(key="btn_modo_precios").click().run()
+    precios = [o for p in at.pills if (p.key or "").startswith("quien_precios") for o in p.options]
+    assert precios and all(("Claudia" in o or "Fernanda" in o) for o in precios)
+
+
+def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
+    at = _entrar(_con_perfiles(), "mostra")
+    at.button(key="btn_modo_precios").click().run()
+    precios = [o for p in at.pills if (p.key or "").startswith("quien_precios") for o in p.options]
+    assert precios and not any(n in o for o in precios for n in ("Claudia", "Fernanda", "Johana", "Blanca", "Germán"))

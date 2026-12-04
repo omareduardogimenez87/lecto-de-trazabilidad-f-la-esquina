@@ -13,13 +13,23 @@ agregan o se sacan palabras de su lista "ve":
   bandeja       la bandeja de Germán
 
 "abre": qué sección queda abierta al entrar (trazabilidad, precios o bandeja; None = ninguna).
+"orden": en qué orden van las secciones en la pantalla (si no está, el de siempre).
+"personas": los únicos dibujos que aparecen en "¿Quién sos?" y "¿Quién reporta?" (si no está, todos).
 """
 
 MOSTRADOR = ["asistente", "trazabilidad", "precios", "reportes"]
+ORDEN_DE_SIEMPRE = ["asistente", "trazabilidad", "precios", "reportes"]
 
 PERFILES = {
-    "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": None},
-    "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad"},
+    # Pedido de Edu (4/12/2026): los chicos de mostrador no ven lo de las farmacéuticas, y en cada opción
+    # solo aparecen sus dibujos. El resto queda como siempre.
+    "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": None,
+                  "personas": ["Silvia", "Yessi", "Maxi", "Omar"]},
+    # Pedido de Edu (4/12/2026): las dos entran con la misma contraseña y adentro no se les pide otra.
+    # Orden: Trazabilidad, Reportes a Germán, Asistente y al final Precios. Solo aparecen ellas dos.
+    "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad",
+                      "orden": ["trazabilidad", "reportes", "asistente", "precios"],
+                      "personas": ["Claudia", "Fernanda"]},
     "Germán": {"clave": "clave_german", "ve": MOSTRADOR + ["bandeja"], "abre": "bandeja"},
     "Omar": {"clave": "clave_omar", "ve": MOSTRADOR + ["validar"], "abre": None},
     "Perfumería y Caja": {"clave": "clave_precios", "ve": ["precios", "reportes"], "abre": "precios"},
@@ -63,6 +73,16 @@ def al_entrar(nombre: str) -> dict:
     elif abre == "bandeja":
         estado.update(modo_german=True, abrir_bandeja=True)
     return estado
+
+
+def orden(nombre: str | None) -> list[str]:
+    """En qué orden van las secciones para ese perfil."""
+    return list((PERFILES.get(nombre or "") or {}).get("orden") or ORDEN_DE_SIEMPRE)
+
+
+def personas(nombre: str | None) -> list[str] | None:
+    """Los únicos nombres que se muestran para elegir (None = todos)."""
+    return (PERFILES.get(nombre or "") or {}).get("personas")
 
 
 def ve(nombre: str | None, que: str) -> bool:

@@ -27,9 +27,17 @@ def cargar_usuarios() -> dict[str, dict]:
     return {u["nombre"]: u for u in datos["usuarios"]}
 
 
+def del_perfil(usuarios: dict[str, dict]) -> dict[str, dict]:
+    """Solo los dibujos del perfil con que se entró (pedido de Edu, 4/12/2026: perfiles.py, "personas")."""
+    import perfiles
+
+    nombres = perfiles.personas(st.session_state.get("perfil"))
+    return usuarios if not nombres else {n: u for n, u in usuarios.items() if n in nombres}
+
+
 def de_trazabilidad(usuarios: dict[str, dict]) -> dict[str, dict]:
     """Los que aparecen en Control de trazabilidad (sin los que son solo de Gestión de Precios)."""
-    return {n: u for n, u in usuarios.items() if not u.get("solo_precios")}
+    return del_perfil({n: u for n, u in usuarios.items() if not u.get("solo_precios")})
 
 
 # Gestión de Precios (pedido de Edu, 2/12/2026): primero perfumería, después caja, después mostrador y al final
@@ -47,12 +55,12 @@ def de_precios(usuarios: dict[str, dict]) -> dict[str, dict]:
                 salida[n] = {**usuarios[n], "sector": sector}
     if "Germán" in salida:
         salida["Germán"]["boton"] = "Germán ROC"
-    return salida
+    return del_perfil(salida)
 
 
 def sin_german(usuarios: dict[str, dict]) -> dict[str, dict]:
     """Reportes a Germán: él no se elige, es quien los recibe (pedido de Edu, 2/12/2026)."""
-    return {n: u for n, u in usuarios.items() if n != "Germán"}
+    return del_perfil({n: u for n, u in usuarios.items() if n != "Germán"})
 
 
 def _dibujos(usuarios: dict[str, dict]) -> dict[str, str]:

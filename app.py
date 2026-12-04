@@ -678,10 +678,11 @@ st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas 
 # Pedido de Edu (1/12/2026): como en Google, el buscador del Asistente va siempre arriba de todo. Debajo, cada
 # sección es un botón desplegable: 1º Control de trazabilidad, 2º Gestión de Precios, 3º Pedidos para Germán.
 # El Asistente se arma más abajo en el código, pero se dibuja en zona_asistente.
-zona_asistente = st.container()
-zona_trazabilidad = st.container()
-zona_precios = st.container()
-zona_german = st.container()
+# 4/12/2026: el orden depende del perfil con que se entró (perfiles.py, "orden"); las farmacéuticas
+# ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
+_zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
+zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas["trazabilidad"]
+zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
 
 ESTILO_DESPLEGABLES = """<style>
 [class*="st-key-desplegable_"] button { min-height: 3.4rem; border-radius: 14px; justify-content: flex-start;
@@ -717,6 +718,8 @@ def estilo_de_colores() -> str:
                       f" background: linear-gradient(90deg, {claro}, #ffffff); color: {texto}; }}"
                       f"{b}[kind='primary'] {{ border: 2px solid {fuerte}; border-left: 6px solid {fuerte}; }}"
                       f"{b}::after {{ color: {fuerte}; }} {b} p {{ color: {texto}; }}")
+        if not ve("registros"):  # perfil sin lo de las farmacéuticas: sin sus dibujos en el botón (4/12/2026)
+            dibujos = [d for d in dibujos if d not in ("claudia.svg", "fernanda.svg")]
         archivos = [IMAGENES / "avatares" / d for d in dibujos if (IMAGENES / "avatares" / d).exists()]
         if archivos:
             fondos = ", ".join(f'url("data:image/svg+xml;base64,{en_base64(a)}") {i * 1.7}rem center / 2.3rem no-repeat'
@@ -846,6 +849,8 @@ with cuerpo_trazabilidad:
     _de_traz = quien_sos.de_trazabilidad(USUARIOS)
     if not ve("registros"):  # perfil sin Registros: Claudia y Fernanda no aparecen (pedido de Edu, 4/12/2026)
         _de_traz = {n: u for n, u in _de_traz.items() if not u.get("rol", "").lower().startswith("farmac")}
+    if not _de_traz:  # por si un perfil se queda sin nadie: mejor todos que ninguno
+        _de_traz = quien_sos.de_trazabilidad(USUARIOS)
     _elegido = st.session_state.get("usuario")
     if _elegido in _de_traz:
         with quien_sos.fila():
