@@ -2225,11 +2225,16 @@ def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
     else:
         mes_osdop = meses.get("OSDOP", "")
         st.markdown(respuesta.cartel(
-            "no", f"❌ DNI {dni}: no está en la base de datos",
-            "No figura como afiliado de OSDOP (ni Monotributo ni Cobertura especial)"
-            + (f" en el padrón {respuesta.esc(mes_osdop)}" if mes_osdop else "")
+            "no", f"❌ DNI {dni}: no figura en el padrón" + (f" de {respuesta.esc(mes_osdop)}" if mes_osdop else ""),
+            "Este DNI no está en la base de datos: no figura como afiliado de OSDOP (ni Monotributo ni Cobertura especial)"
+            + (f" en el padrón de {respuesta.esc(mes_osdop)}" if mes_osdop else "")
             + " ni en la lista ISSPSE. Puede estar inactivo o no ser afiliado: validalo en Zafiro."),
             unsafe_allow_html=True)
+    mes_osdop = meses.get("OSDOP", "")
+    if mes_osdop and not padron.esta_al_dia(mes_osdop):
+        # El padrón de OSDOP tiene que ser siempre el del mes en curso (pedido de Edu, 4/12/2026).
+        st.warning(f"⚠️ Falta cargar el padrón de OSDOP de **{padron.mes_en_curso()}**: el que tiene la app es de "
+                   f"{mes_osdop}. Hasta que se cargue, confirmá la afiliación en Zafiro.")
     if "ISSPSE" in listas:
         st.warning(AVISO_ISSPSE)
 

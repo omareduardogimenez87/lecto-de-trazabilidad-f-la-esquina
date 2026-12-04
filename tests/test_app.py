@@ -941,12 +941,14 @@ def test_contrasena_entra_sola_sin_apretar_entrar():
     assert not at.exception and [t for t in at.text_input if t.key == "consulta_txt"]
 
 
-def _padron_de_prueba(monkeypatch, clave="prueba"):
+def _padron_de_prueba(monkeypatch, clave="prueba", mes=None):
     from lector import padron
+
+    mes = mes or padron.mes_en_curso()
 
     listas = {"OSDOP": [padron.codigo("20111222", clave)], "OSDOP Monotributo": [padron.codigo("30111222", clave)],
               "Cobertura especial": [padron.codigo("20111222", clave)], "ISSPSE": [padron.codigo("27111222", clave)]}
-    datos = {"listas": listas, "meses": {n: "diciembre 2026" for n in listas}, "mes": "diciembre 2026",
+    datos = {"listas": listas, "meses": {n: mes for n in listas}, "mes": mes,
              "controles": {n: padron.control(clave) for n in listas}}
     monkeypatch.setattr(padron, "leer", lambda *a, **k: datos)
 
@@ -981,6 +983,33 @@ def test_dni_cartel_no_esta_en_la_base(monkeypatch):
     _padron_de_prueba(monkeypatch)
     texto = _buscar_dni("dni 12345678")
     assert "no está en la base de datos" in texto and "OSDOP" in texto and "ISSPSE" in texto
+
+
+def test_dni_no_figura_dice_el_mes_del_padron(monkeypatch):
+    from lector import padron
+
+    _padron_de_prueba(monkeypatch)
+    texto = _buscar_dni("dni 12345678")
+    assert f"no figura en el padrón de {padron.mes_en_curso()}" in texto
+
+
+def _avisos_dni(texto):
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["padron_clave"] = "prueba"
+    at.run()
+    at.text_input(key="consulta_txt").input(texto)
+    at.button(key="btn_buscar").click().run()
+    return " ".join(w.value for w in at.warning)
+
+
+def test_dni_avisa_si_el_padron_no_es_del_mes_en_curso(monkeypatch):
+    _padron_de_prueba(monkeypatch, mes="enero 2000")
+    assert "Falta cargar el padrón de OSDOP" in _avisos_dni("dni 20111222")
+
+
+def test_dni_sin_aviso_con_padron_del_mes(monkeypatch):
+    _padron_de_prueba(monkeypatch)
+    assert "Falta cargar" not in _avisos_dni("dni 20111222")
 
 
 def test_cobertura_si_y_no_en_cartel():
