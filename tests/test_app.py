@@ -336,7 +336,16 @@ def test_ofertas_muestra_promos_de_la_semana_y_sin_carteles_por_defecto():
     assert "No tengo ese dato cargado" not in " ".join(i.value for i in at.info)
     assert "Lo marcado con" not in textos
     at.pills(key="consulta_cat").set_value("🏷️ Ofertas").run()
-    assert any("Naranja X" in m.value for m in at.markdown)
+    # Una promo que todavía vale se ve; las vencidas no (Naranja X terminó el 29/11/2026: regla de Edu del 1/12).
+    from datetime import date
+
+    from lector import consultas
+    hoy = consultas.hoy_argentina()
+    textos = " ".join(m.value for m in at.markdown)
+    if hoy <= date(2027, 1, 31):
+        assert "Sertal Compuesto" in textos
+    if hoy > date(2026, 11, 29):
+        assert "Naranja X" not in textos
 
 
 def test_cobertura_vale_muestra_solo_vale_salud_con_porcentaje():
