@@ -1482,12 +1482,49 @@ ESTILO_TARJETAS = """<style>
 </style>"""
 
 
+# Los botones de cada día, más grandes (pedido de Edu, 4/12/2026).
+ESTILO_DIAS = """<style>
+[class*="st-key-dia_"] summary { min-height: 3.4rem; padding: .7rem 1rem !important; }
+[class*="st-key-dia_"] summary p { font-size: 1.3rem !important; font-weight: 800 !important; }
+</style>"""
+# En A Registrar, los días con más de 2 días sin revisar se van poniendo rojos, cada vez más fuerte (como la bandeja
+# de Germán; pedido de Edu, 4/12/2026): (desde cuántos días, color fuerte, color suave).
+ROJOS_POR_DIAS = [(7, "#B91C1C", "#FBD5D5"), (5, "#DC2626", "#FCE0E0"), (4, "#EF4444", "#FDE8E8"), (3, "#F87171", "#FEF0F0")]
+
+
+def dias_de_atraso(filas) -> int | None:
+    """Cuántos días pasaron desde el día de esos registros (según "Guardado el")."""
+    from datetime import datetime as _dt
+
+    try:
+        dia = _dt.strptime(str(filas["fecha_registro"].iloc[0])[:10], "%d/%m/%Y").date()
+    except (ValueError, IndexError, KeyError):
+        return None
+    return (registro.ahora().date() - dia).days
+
+
+def rojo_del_dia(dias: int | None) -> tuple[str, str] | None:
+    if dias is None or dias <= 2:
+        return None
+    return next((fuerte, suave) for desde, fuerte, suave in ROJOS_POR_DIAS if dias >= desde)
+
+
 def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
     """Los registros agrupados por día en desplegables (pedido de Edu, 2/12/2026): "Hoy (3)", "Ayer (5)",
     "Lunes 30/11 (2)"... Solo el primero viene abierto, así no hay que deslizar tanto. Adentro, de a POR_PAGINA."""
-    st.markdown(ESTILO_TARJETAS, unsafe_allow_html=True)
+    st.markdown(ESTILO_TARJETAS + ESTILO_DIAS, unsafe_allow_html=True)
     for n, (dia, filas) in enumerate(registro.por_dia(vista)):
-        with st.expander(f"📅 {dia} ({len(filas)})", expanded=n == 0):
+        etiqueta = f"📅 {dia} ({len(filas)})"
+        dias = dias_de_atraso(filas) if con_tilde else None
+        rojo = rojo_del_dia(dias)
+        if rojo:
+            fuerte, suave = rojo
+            etiqueta += f" · ⏰ {dias} días"
+            st.markdown(f"<style>.st-key-dia_{clave}_{n} {{ border-left: 8px solid {fuerte} !important; }}"
+                        f".st-key-dia_{clave}_{n} summary {{ background: linear-gradient(90deg, {suave}, #ffffff00) !important; }}"
+                        f".st-key-dia_{clave}_{n} summary p {{ color: {fuerte} !important; }}</style>",
+                        unsafe_allow_html=True)
+        with st.expander(etiqueta, expanded=n == 0, key=f"dia_{clave}_{n}"):
             sub = f"{clave}_{n}"
             cuantos = st.session_state.get(f"pagina_{sub}", POR_PAGINA)
             for r in filas.head(cuantos).itertuples():
@@ -1507,7 +1544,7 @@ def descargas(tabla, nombre: str, clave: str) -> None:
     titulo = f"{nombre} {rango}".strip()
     archivo = titulo.replace("/", "-")  # en un nombre de archivo no puede ir "/"
     st.download_button(
-        "⬇️ Descargar Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
+        "⬇️ Descargar trazabilidad Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
     )
 
@@ -1550,29 +1587,38 @@ if puede_ver_registros:
         if pendientes.empty:
             st.info("No hay registros pendientes de revisión. 🎉")
         else:
-            vista = filtrar(pendientes, "pend")
-            st.write(f"{len(vista)} registro(s) pendiente(s).")
-            tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
-            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste y tocá **💾 Guardar**: quedan "
-                     "revisados y pasan a **Archivados**.")
-            # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
-            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
+            # Quién lo subió y Buscar van al final, en "🧰 Más herramientas de trazabilidad" (pedido de Edu,
+            # 4/12/2026): arriba queda solo la lista. Se dibujan abajo pero filtran la lista de arriba.
+            arriba = st.container()
+            abajo = st.container()
+            with abajo:
+                hay_filtro = bool(st.session_state.get("filtro_pend")) or bool(str(st.session_state.get("buscar_pend") or "").strip())
+                with st.expander("🧰 Más herramientas de trazabilidad" + (" · 🔎 filtrando" if hay_filtro else ""),
+                                 expanded=hay_filtro):
+                    vista = filtrar(pendientes, "pend")
+            with arriba:
+                st.write(f"{len(vista)} registro(s) pendiente(s)." + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
+                tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
+                st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste y tocá **💾 Guardar**: quedan "
+                         "revisados y pasan a **Archivados**.")
+                # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
+                tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
-            def guardar_todos(donde: str) -> None:
-                st.button(f"💾 Guardar todos los tildados ({len(tildados)})", type="primary", disabled=not tildados,
-                          key=f"pasar_revisados{donde}", use_container_width=True, on_click=guardar_revisados,
-                          args=(tildados,))
+                def guardar_todos(donde: str) -> None:
+                    st.button(f"💾 Guardar todos los tildados ({len(tildados)})", type="primary", disabled=not tildados,
+                              key=f"pasar_revisados{donde}", use_container_width=True, on_click=guardar_revisados,
+                              args=(tildados,))
 
-            # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
-            def tildar_todos(filas=list(vista.itertuples())):
-                for r in filas:
-                    st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
+                # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
+                def tildar_todos(filas=list(vista.itertuples())):
+                    for r in filas:
+                        st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
-            st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
-            guardar_todos("_arriba")
-            lista_de_tarjetas(vista, "pend", con_tilde=True)
-            guardar_todos("")
-            descargas(tabla, "Listado de registros sin revisar", "pend")
+                st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+                guardar_todos("_arriba")
+                lista_de_tarjetas(vista, "pend", con_tilde=True)
+                guardar_todos("")
+                descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado
         aviso = st.session_state.pop("aviso_rev", None)

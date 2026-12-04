@@ -60,7 +60,7 @@ def test_registros_sin_columna_estado(tmp_path, monkeypatch):
     textos = " ".join(m.value for m in at.tabs[1].markdown)
     assert "Leído del DataMatrix" not in textos
     assert any("Subió: **Omar**" in c.value for c in at.tabs[1].caption)
-    assert [e.label for e in at.tabs[1].expander] == ["📅 Hoy (1)"]  # agrupado por día
+    assert [e.label for e in at.tabs[1].expander if e.label.startswith("📅")] == ["📅 Hoy (1)"]  # agrupado por día
     assert len(at.tabs[1].get("popover")) == 1  # "Más detalles"
 
 
@@ -1218,3 +1218,24 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
     assert at.session_state["modo_trazabilidad"]
     assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "precios"]
     assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "precios"]
+
+
+def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeypatch):
+    """Días con más de 2 días sin revisar, en rojo; Quién lo subió y Buscar en 🧰 al final (Edu, 4/12/2026)."""
+    from datetime import timedelta
+
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    h = registro.ahora()
+    registro.guardar([dict(fecha_registro=(h - timedelta(days=d)).strftime(registro.FORMATO_FECHA), gtin="0779",
+                           serie=f"S{d}", usuario="Yessi") for d in (5, 0)])
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    elegir(at, "Claudia").run()
+    assert not at.exception
+    dias = [e.label for e in at.expander if e.label.startswith("📅")]
+    assert dias[0] == "📅 Hoy (1)" and dias[1].endswith("· ⏰ 5 días")
+    assert any(e.label.startswith("🧰 Más herramientas de trazabilidad") for e in at.expander)
+    assert any(b.label == "⬇️ Descargar trazabilidad Excel" for b in at.get("download_button"))
+    at.text_input(key="buscar_pend").input("S5").run()
+    assert any("1 registro(s) pendiente(s)" in m.value for m in at.markdown)
