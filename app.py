@@ -601,8 +601,11 @@ def _probar_clave(con_aviso: bool) -> None:
 
 def _salir_del_perfil() -> None:
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
-              "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german"):
+              "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
+              "persona_activa", "pedido_de", "quien_precios"):
         st.session_state.pop(k, None)
+    for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios)_\d+$", str(k))]:
+        st.session_state.pop(k, None)  # los botones de personas, sin nadie marcado
 
 
 if CLAVES_PERFILES and not st.session_state.get("entro"):
@@ -650,7 +653,10 @@ if PERFIL:
             _seguro_de_salir()
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
                 " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
-                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; }"
+                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; flex-wrap: nowrap !important; }"
+                ".st-key-fila_perfil > div:has(.sesion-perfil) { flex: 1 1 0 !important; min-width: 0 !important;"
+                " width: auto !important; }"  # el nombre largo baja de renglón y Salir queda al lado (4/12/2026)
+                ".st-key-fila_perfil > div:has(.st-key-salir_perfil) { flex: 0 0 auto !important; }"
                 ".sesion-perfil { display: flex; align-items: center; gap: .6rem; padding: .35rem .9rem .35rem .4rem;"
                 " border-radius: 2rem; background: #F1F8E9; border: 2px solid #8BC34A; }"
                 ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"
@@ -894,6 +900,7 @@ with cuerpo_trazabilidad:
         _de_traz = {n: u for n, u in _de_traz.items() if not u.get("rol", "").lower().startswith("farmac")}
     if not _de_traz:  # por si un perfil se queda sin nadie: mejor todos que ninguno
         _de_traz = quien_sos.de_trazabilidad(USUARIOS)
+    quien_sos.sincronizar(_de_traz, "usuario")  # el que se eligió en otra sección (Edu, 4/12/2026)
     # El perfil es de una persona (Omar): ya queda elegida, sin tocar el dibujo (pedido de Edu, 4/12/2026).
     if len(_de_traz) == 1:
         st.session_state["usuario"] = next(iter(_de_traz))
@@ -1594,9 +1601,16 @@ def descargas(tabla, nombre: str, clave: str) -> None:
     rango = registro.rango_de_fechas(tabla["Guardado el"]) if "Guardado el" in tabla else ""
     titulo = f"{nombre} {rango}".strip()
     archivo = titulo.replace("/", "-")  # en un nombre de archivo no puede ir "/"
+    # Más grande y verde planilla, con el texto que pidió Edu (4/12/2026).
+    st.markdown(f"<style>.st-key-xlsx_{clave} button {{ min-height: 3.4rem; border-radius: 14px;"
+                " border: 2px solid #1D6F42 !important; background: linear-gradient(90deg, #E8F5EC, #ffffff) !important;"
+                " box-shadow: 0 3px 10px rgba(29, 111, 66, .18); }"
+                f" .st-key-xlsx_{clave} button p {{ font-size: 1.2rem !important; font-weight: 800; color: #1D6F42; }}"
+                "</style>", unsafe_allow_html=True)
     st.download_button(
-        "⬇️ Descargar trazabilidad Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
+        "📊 Descargar trazabilidad a Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
+        use_container_width=True,
     )
 
 
@@ -2229,15 +2243,18 @@ def busquedas_guardadas():
     return registro.leer_busquedas()
 
 
-def mostrar_mas_buscados() -> None:
-    """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró."""
+def mostrar_mas_buscados(lugar) -> None:
+    """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró.
+    Va adentro del desplegable de Accesos rápidos (pedido de Edu, 4/12/2026)."""
     try:
         datos = registro.mas_buscados(busquedas_guardadas())
     except Exception:
         return
     if not datos["total"]:
         return
-    with st.expander(f"📊 Más buscados de la semana ({datos['total']} búsquedas)"):
+    with lugar:
+        st.divider()
+        st.markdown(f"**📊 Más buscados de la semana** ({datos['total']} búsquedas)")
         st.markdown("  \n".join(f"{i}. **{t}** · {n} {'vez' if n == 1 else 'veces'}"
                                 for i, (t, n) in enumerate(datos["todas"], 1)))
         if datos["sin_resultado"]:
@@ -2791,10 +2808,13 @@ if consultas.ARCHIVO.exists():
         # Pedido de Edu (2/12/2026): Ofertas, Cajones y Psicotrópicos van juntos en el desplegable "📌 Accesos rápidos".
         # Al elegir uno, el título muestra cuál está abierto (y el desplegable se cierra para dejar ver la respuesta).
         elegida = st.session_state.get("consulta_cat")
-        with st.expander("📌 Accesos rápidos" + (f" · {elegida}" if elegida in etiquetas else "")):
+        # 4/12/2026 (Edu): Accesos rápidos y Más buscados de la semana, juntos en un solo desplegable.
+        with st.expander("📌 Accesos rápidos y más buscados" + (f" · {elegida}" if elegida in etiquetas else ""),
+                         key="accesos_y_buscados"):
             with st.container(key="categorias"):
                 categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
                                      on_change=olvidar_busqueda)
+            lugar_mas_buscados = st.container()
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
@@ -3066,7 +3086,7 @@ if consultas.ARCHIVO.exists():
 
         if st.session_state.pop("anotar_busqueda", False) and desde_caja:
             anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
-        mostrar_mas_buscados()
+        mostrar_mas_buscados(lugar_mas_buscados)
 
         # La caja de búsqueda (arriba, en su lugar): vacía si encontró algo; con el texto si no encontró, para corregirlo.
         if desde_caja and borrar_caja:

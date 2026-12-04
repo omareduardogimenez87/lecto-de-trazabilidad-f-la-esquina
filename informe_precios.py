@@ -146,7 +146,24 @@ def mostrar(donde: str) -> None:
     import quien_sos
     import seccion_precios
 
-    with st.expander("📊 Informe de Precios: quién hizo qué y qué falta imprimir"):
+    # "Seguimientos de Precios", con más aspecto de botón (pedido de Edu, 4/12/2026).
+    st.markdown(f"<style>.st-key-seguimiento_{donde} {{ margin-top: 1.2rem; }}"
+                f" .st-key-seguimiento_{donde} details {{ border: 2px solid #1E9AA8 !important; border-left: 8px solid"
+                f" #1E9AA8 !important; border-radius: 14px !important; background: linear-gradient(90deg, #e4f5f7,"
+                f" #ffffff) !important; }} .st-key-seguimiento_{donde} summary {{ min-height: 3.6rem; }}"
+                f" .st-key-seguimiento_{donde} summary p {{ font-size: 1.2rem !important; font-weight: 800;"
+                f" color: #156c76; }}"
+                # El desplegable de rubros, adentro, más chico y sin el borde del de afuera.
+                f" .st-key-seguimiento_{donde} .st-key-rubros_{donde} details {{ border: 1px solid #9fd3d9 !important;"
+                f" border-radius: 10px !important; background: #ffffff !important; }}"
+                f" .st-key-seguimiento_{donde} .st-key-rubros_{donde} summary {{ min-height: 2.8rem; }}"
+                f" .st-key-seguimiento_{donde} .st-key-rubros_{donde} summary p {{ font-size: 1.05rem !important;"
+                f" font-weight: 700; color: #156c76; }}"
+                f" .st-key-seguimiento_{donde} .st-key-rubros_{donde} details details {{ border: 1px solid #e5e7eb !important; }}"
+                f" .st-key-seguimiento_{donde} .st-key-rubros_{donde} details details summary p {{ font-size: 1rem !important;"
+                f" font-weight: 600; color: #374151; }}</style>", unsafe_allow_html=True)
+    with st.expander("📈 Seguimientos de Precios", key=f"seguimiento_{donde}"):
+        st.caption("Quién usó Gestión de Precios y qué carteles faltan imprimir.")
         k = f"inf_periodo_{donde}"
         if not st.session_state.get(k):
             st.session_state[k] = "hoy"
@@ -158,7 +175,7 @@ def mostrar(donde: str) -> None:
             usuarios = quien_sos.de_precios(quien_sos.cargar_usuarios())
         except Exception:
             usuarios = {}
-        st.markdown("**👥 Quién usó Precios**")
+        st.markdown("**👥 Quién usó Gestión de Precios**")
         if not personas:
             st.caption("Nadie usó Gestión de Precios en este período.")
         for r in personas:
@@ -181,7 +198,7 @@ def mostrar(donde: str) -> None:
 
         dia = seccion_precios.hoy()
         rubros = _sin_imprimir_cache(seccion_precios._mtime(ofertas.ARCHIVO_MES), dia, len(_impresos()))
-        st.markdown(f"**🖨️ {carteles.NOMBRE_MES}: lo que falta imprimir**")
+        st.markdown(f"**💸 {carteles.NOMBRE_MES}: carteles que faltan imprimir**")
         if not rubros:
             st.caption("No hay una lista de Descuentos OTC vigente.")
         else:
@@ -191,18 +208,20 @@ def mostrar(donde: str) -> None:
                 st.warning(f"Faltan **{faltan}** de {total} carteles. Primero, los de mayor descuento en $.")
             else:
                 st.success(f"🎉 Están impresos los {total} carteles.")
-            for r in rubros:
-                icono = seccion_precios._icono_rubro(r["rubro"])
-                estado = f"faltan {len(r['faltan'])}" if r["faltan"] else "✅ completo"
-                with st.expander(f"{icono} {r['rubro']} · {estado} de {len(r['faltan']) + len(r['hechos'])}"):
-                    # Todo en un solo bloque, renglones juntos, para no estirar la página.
-                    lineas = [f"❌ {_txt(n)}" for n in r["faltan"]]
-                    lineas += [f"✅ {_txt(n)} · {_txt(quien)} {_cuando(cuando)}" for n, quien, cuando in r["hechos"]]
-                    st.markdown("<small>" + "<br>".join(lineas) + "</small>", unsafe_allow_html=True)
+            # Los rubros, guardados en un solo desplegable: se entiende de un vistazo (pedido de Edu, 4/12/2026).
+            with st.expander(f"📋 Ver el detalle por rubro ({len(rubros)} rubros)", key=f"rubros_{donde}"):
+                for r in rubros:
+                    icono = seccion_precios._icono_rubro(r["rubro"])
+                    estado = f"faltan {len(r['faltan'])}" if r["faltan"] else "✅ completo"
+                    with st.expander(f"{icono} {r['rubro']} · {estado} de {len(r['faltan']) + len(r['hechos'])}"):
+                        # Todo en un solo bloque, renglones juntos, para no estirar la página.
+                        lineas = [f"❌ {_txt(n)}" for n in r["faltan"]]
+                        lineas += [f"✅ {_txt(n)} · {_txt(quien)} {_cuando(cuando)}" for n, quien, cuando in r["hechos"]]
+                        st.markdown("<small>" + "<br>".join(lineas) + "</small>", unsafe_allow_html=True)
         tabla = _tabla_excel(personas, rubros)
         if not tabla.empty:
-            titulo = f"Informe de Precios ({PERIODOS[periodo][2:].strip()})"
+            titulo = f"Seguimientos de Precios ({PERIODOS[periodo][2:].strip()})"
             st.download_button("📥 Bajar el informe en Excel", registro.a_excel(tabla, titulo),
-                               f"Informe de Precios - {registro.ahora():%d-%m-%Y}.xlsx",
+                               f"Seguimientos de Precios - {registro.ahora():%d-%m-%Y}.xlsx",
                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                key=f"inf_excel_{donde}", use_container_width=True)

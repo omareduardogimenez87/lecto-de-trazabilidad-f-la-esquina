@@ -12,7 +12,11 @@ APP = str(Path(__file__).resolve().parent.parent / "app.py")
 def tocar(at, prefijo, nombre):
     """Toca un nombre en una lista de botones de personas (prefijo: "pedido_de", "quien_precios"...)."""
     grupos = [p for p in at.pills if p.key and p.key.startswith(prefijo + "_")]
-    return next(p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))).set_value(nombre)
+    pill = next((p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))), None)
+    if pill is not None:
+        return pill.set_value(nombre)
+    # Ya hay alguien elegido (viene de otra sección, Edu 4/12/2026): se cambia con 🔄 Cambiar de usuario.
+    return next(b for b in at.button if (b.key or "").startswith(f"cambio_{prefijo}") and b.key.endswith(f"_{nombre}")).click()
 
 def elegir(at, nombre):
     """Toca un nombre en "¿Quién sos?" (los botones van agrupados por sector)."""
@@ -109,7 +113,7 @@ def test_avatares_en_los_botones_y_nombre_solo_en_el_registro(tmp_path, monkeypa
     assert at.pills(key="usuario_0").format_func("Claudia") == "Claudia S."
     # En trazabilidad, solo los 6 de siempre; el resto del personal va en Gestión de Precios.
     grupos = [p for p in at.pills if p.key and p.key.startswith("usuario_")]
-    assert [p.label for p in grupos] == ["⚕️ Farmacéuticas", "🛍️ Ventas"]
+    assert [p.label for p in grupos] == ["⚕️ Farmacéuticas", "💊 Ventas"]
     assert sum(len(p.options) for p in grupos) == 6
     assert any("avatar" not in m.value and "data:image/svg+xml;base64," in m.value for m in at.markdown)
     elegir(at, "Omar").run()
@@ -520,7 +524,7 @@ def test_mas_buscados_de_la_semana():
     at.text_input(key="consulta_txt").input("zzzqqq")
     at.button(key="btn_buscar").click().run()
     assert not at.exception
-    caja = next(e for e in at.expander if "Más buscados" in e.label)
+    caja = next(e for e in at.expander if "más buscados" in e.label.lower())  # junto con Accesos rápidos (4/12)
     textos = " ".join(m.value for m in caja.markdown)
     assert "tafirol" in textos and "zzzqqq" in textos
 
@@ -558,9 +562,8 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     elegir(at, "Yessi").run()
     _boton(at, "Reportes a Germán ROC").click().run()
     assert not at.exception
-    # Aunque eligió "Yessi" arriba, primero se ven los dibujos de todos (pedido de Edu, 2/12/2026).
-    assert not [p for p in at.pills if p.key == "pedido_tipo"]
-    tocar(at, "pedido_de", "Yessi").run()
+    # Eligió "Yessi" arriba: ya queda elegida también acá (pedido de Edu, 4/12/2026).
+    assert at.session_state["pedido_de"] == "Yessi"
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
     _boton(at, "Enviar el reporte a Germán").click().run()
@@ -569,12 +572,12 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert (pedido["mensaje"], pedido["usuario"], pedido["puesto"]) == ("No hay Ibupirac 600", "Yesica Guzmán", "Ventas")
 
     # Bandeja: sin la clave no se ve nada; con mayúsculas (como a veces escribe el celular) entra.
-    assert not any("de **Yesica Guzmán**" in m.value for m in at.markdown)
+    assert not any("Yesica Guzmán (Ventas)" in m.value for m in at.markdown)
     at.text_input(key="clave_german_txt").input("nada")
     at.button(key="entrar_clave_german_txt").click().run()
     assert at.error
     at.text_input(key="clave_german_txt").input("Clave-De-Prueba").run()  # entra sola, sin Entrar
-    assert not at.exception and any("de **Yesica Guzmán** (Ventas)" in m.value for m in at.markdown)
+    assert not at.exception and any("👤 Yesica Guzmán (Ventas)" in m.value for m in at.markdown)
     assert any(c.value == "No hay Ibupirac 600" for c in at.code)  # el mensaje, con botón copiar
 
     id_ = registro.leer_pedidos().loc[0, "id"]
@@ -595,7 +598,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     # La bandeja queda limpia: el reporte salió de 🆕 Nuevos y está en 🔧 En proceso.
     assert not any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     assert [o.split(" (")[0].split()[-1] for o in at.segmented_control(key="lista_bandeja").options] == [
-        "Nuevos", "proceso", "Finalizados"]
+        "finalizar", "Nuevos", "proceso", "Finalizados"]  # 🚨 Urgentes sin finalizar primero (4/12)
     at.segmented_control(key="lista_bandeja").set_value("proceso").run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
@@ -788,7 +791,7 @@ def test_asistente_arriba_y_secciones_desplegables():
     assert not at.session_state["modo_precios"]  # al abrir uno se cierra el otro (pedido de Edu, 2/12/2026)
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.button(key="btn_modo_german").label == "📢📬 Reportes a Germán ROC"
-    assert [p for p in at.pills if (p.key or "").startswith("pedido_de_")]  # primero, quién hace el reporte
+    assert at.session_state["pedido_de"] == "Johana"  # la que se eligió en Precios sigue elegida (Edu, 4/12/2026)
     at.button(key="btn_modo_precios").click().run()
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.text_input(key="consulta_txt")  # el buscador del Asistente sigue arriba
@@ -1212,7 +1215,8 @@ def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
     assert at.session_state["modo_precios"]
     precios = _personas(at, "quien_precios")
     assert any("Johana" in o for o in precios) and any("Blanca" in o for o in precios)
-    assert not any(n in o for o in precios for n in ("Claudia", "Germán", "Omar", "Silvia", "Gastón"))
+    assert not any(n in o for o in precios for n in ("Claudia", "Germán", "Omar", "Silvia", "Gastón", "Analía"))
+    assert any("Perfu, Caja, Repo y Mantenimiento" in m.value for m in at.markdown)
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # también el Asistente
     at.button(key="btn_modo_german").click().run()
     reportes = _personas(at, "pedido_de")
@@ -1246,7 +1250,7 @@ def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeyp
     dias = [e.label for e in at.expander if e.label.startswith("📅")]
     assert dias[0] == "📅 Hoy (1)" and dias[1].endswith("· ⏰ 5 días")
     assert any(e.label.startswith("🧰 Más herramientas de trazabilidad") for e in at.expander)
-    assert any(b.label == "⬇️ Descargar trazabilidad Excel" for b in at.get("download_button"))
+    assert any(b.label == "📊 Descargar trazabilidad a Excel" for b in at.get("download_button"))
     at.text_input(key="buscar_pend").input("S5").run()
     assert any("1 registro(s) para revisar" in m.value for m in at.markdown)
 
@@ -1263,3 +1267,38 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     assert at.button(key="cambio_usuario_Fernanda").label == "Fernanda C."  # la otra, en 🔄 Cambiar de usuario
     at.button(key="cambio_usuario_Fernanda").click().run()
     assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_usuario_Fernanda").label == "Fernanda C."
+
+
+def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
+    """Pedido de Edu (4/12/2026): si Yesi se elige en Precios, ya está elegida en Reportes y en Trazabilidad."""
+    at = _entrar(_con_perfiles(), "mostra")
+    at.button(key="btn_modo_precios").click().run()
+    tocar(at, "quien_precios", "Yessi").run()
+    at.button(key="btn_modo_german").click().run()
+    assert not at.exception and at.session_state["pedido_de"] == "Yessi"
+    assert at.button(key="av_pedido_de_reportes_Yessi")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    assert at.session_state["usuario"] == "Yessi"
+    at.button(key="cambio_usuario_Maxi").click().run()  # cambia de usuario: cambia en todas
+    at.button(key="btn_modo_german").click().run()
+    assert at.session_state["pedido_de"] == "Maxi"
+    assert any("💊" in m.value and "Mostrador" in m.value for m in at.markdown)  # ícono medicinal
+
+
+def test_german_tilda_urgente_y_lo_ve_en_urgentes_sin_finalizar(tmp_path, monkeypatch):
+    """Pedido de Edu (4/12/2026): en cada reporte Germán puede tildar 🚨 Urgente, y hay un botón para verlos."""
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    p = registro.guardar_pedido("Yessi", "🚫 Faltante", "No hay Tafirol", "Ventas")
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_german"] = "roc"
+    at.session_state["german_ok"] = True
+    at.session_state["modo_german"] = True
+    at.run()
+    assert any("reporte(s) para resolver" in m.value for m in at.markdown)
+    at.checkbox(key=f"urgente_{p['id']}").check().run()
+    assert registro.leer_pedidos().loc[0, "urgente"] == "si"
+    at.segmented_control(key="lista_bandeja").set_value("urgentes").run()
+    assert not at.exception and any("🚨 URGENTE" in m.value for m in at.markdown)
+    assert any("Seguimientos de Precios" in e.label for e in at.expander)
