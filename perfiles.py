@@ -52,11 +52,11 @@ PERFILES = {
     # Y entra como Omar en todas las secciones, sin elegir dibujo (Edu, 4/12/2026).
     # Igual puede elegir a otra persona con 👥 (por ejemplo, para ver lo de las farmacéuticas).
     "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None, "yo": "Omar"},
-    # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (los 4 sectores), después
-    # el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
+    # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (solo Perfumería y Caja),
+    # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     "Perfu, Caja, Repo y Mantenimiento": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
                                  "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
-                                 "personas": {"precios": PERFUMERIA_Y_CAJA + ["Gastón", "Analía"],  # Edu, 4/12
+                                 "personas": {"precios": PERFUMERIA_Y_CAJA,  # solo ellas (Edu, 4/12)
                                               "reportes": PERFUMERIA_Y_CAJA + ["Gastón", "Analía"]}},
 }
 
