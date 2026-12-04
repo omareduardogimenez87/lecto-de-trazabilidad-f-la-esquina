@@ -59,14 +59,44 @@ def plata(valor: float) -> str:
     return "$" + texto
 
 
+# Palabras de la descripción que se pueden abreviar si el nombre no entra en un renglón (pedido de Omar,
+# 4/12/2026). La primera palabra (el nombre del producto, la marca) nunca se abrevia: es lo que lo identifica.
+ABREVIAR_PALABRAS = {
+    "ACCION": "ACC", "RAPIDA": "RAP", "RAPIDO": "RAP", "COMPRIMIDOS": "COMP.", "COMPRIMIDO": "COMP.",
+    "CAPSULAS": "CAPS.", "CAPSULA": "CAPS.", "GRAGEAS": "GRAG.", "SOBRES": "SOB.", "SUSPENSION": "SUSP.",
+    "SOLUCION": "SOL.", "JARABE": "JBE.", "PEDIATRICO": "PED.", "PEDIATRICA": "PED.", "GOTAS": "GTS.",
+    "CREMA": "CR.", "LOCION": "LOC.", "SHAMPOO": "SH.", "ACONDICIONADOR": "ACOND.", "DESODORANTE": "DESOD.",
+    "ANTITRANSPIRANTE": "ANTITRANSP.", "PROTECTOR": "PROT.", "HIDRATANTE": "HIDRAT.", "RECUBIERTOS": "REC.",
+    "RECUBIERTO": "REC.", "EFERVESCENTES": "EFERV.", "EFERVESCENTE": "EFERV.", "MASTICABLES": "MAST.",
+    "PROLONGADA": "PROL.", "LIBERACION": "LIB.", "INFANTIL": "INF.", "ADULTOS": "AD.", "FRASCO": "FCO.",
+    "UNIDADES": "UN.", "BLISTER": "BL.", "BLANDAS": "BL.", "BLANDA": "BL.", "VITAMINA": "VIT.", "DESINFLAMANTE": "DESINF.",
+}
+
+
+def _entra_en_un_renglon(nombre: str, pt: float = 11) -> bool:
+    return sum(_ANCHO_ARIAL_NEGRITA.get(c, 0.556) for c in nombre.upper()) * pt <= ANCHO_UTIL_PT * 0.97
+
+
 def nombre_del_cartel(producto: str, presentacion: str = "") -> str:
-    """NOMBRE + presentación en mayúsculas, abreviado si pasa de 34 caracteres."""
+    """NOMBRE + presentación en mayúsculas. Si no entra en un renglón (o pasa de 34 letras), se abrevia la
+    descripción ("RAPIDA ACCION" → "RAP ACC"); la primera palabra, el nombre del producto, queda entera."""
+    from .ofertas import normalizar
+
     nombre = " ".join(f"{producto} {presentacion}".upper().split())
+    largo_ok = lambda n: len(n) <= LARGO_MAXIMO and _entra_en_un_renglon(n)
     for largo, corto in ABREVIATURAS:
-        if len(nombre) <= LARGO_MAXIMO:
+        if largo_ok(nombre):
             break
-        nombre = nombre.replace(largo, corto)
-    return nombre
+        primera, _, resto = nombre.partition(" ")
+        nombre = f"{primera} {resto.replace(largo, corto)}".strip()
+    palabras = nombre.split()
+    for i in range(1, len(palabras)):
+        if _entra_en_un_renglon(" ".join(palabras)):
+            break
+        corto = ABREVIAR_PALABRAS.get(normalizar(palabras[i]).upper().rstrip(".,"))
+        if corto:
+            palabras[i] = corto
+    return " ".join(palabras)
 
 
 def dia_mes(d: date | None) -> str:

@@ -35,7 +35,10 @@ def test_moneda_del_cartel_con_dos_decimales():
 
 
 def test_nombre_en_mayusculas_y_abreviado():
-    assert carteles.nombre_del_cartel("Tafirol Duo", "comp.blister x 10") == "TAFIROL DUO COMP.BLISTER X 10"
+    # No entra en un renglón con Arial 11: se abrevia la descripción (Omar, 4/12/2026)
+    assert carteles.nombre_del_cartel("Tafirol Duo", "comp.blister x 10") == "TAFIROL DUO COMP.BL. X 10"
+    # El nombre del producto (la primera palabra) nunca se abrevia
+    assert carteles.nombre_del_cartel("CREMA", "rapida accion hidratante protector x 200 ml").startswith("CREMA ")
     # pasa de 34: se abrevia en orden hasta que entre
     assert carteles.nombre_del_cartel("TAFIROL PLUS RAPIDA ACCION", "caps.bl. x 16") == "TAFIROL PLUS RAP ACC CAPS.BL. X 16"
     corto = "IBUPIRAC RAPIDA ACCION X 10"  # entra: no se toca
