@@ -518,3 +518,12 @@ def test_precios_tipo_autogestion_una_pantalla_por_vez():
     assert at.button(key="ir_a_lista")  # desde otra pantalla se vuelve a la lista con un toque
     at.button(key="ir_a_lista").click().run()
     assert hay_pistola(at) and not at.exception
+
+
+def test_nombre_en_un_solo_renglon():
+    # Pedido de Omar (4/12/2026): la descripción entra en una línea; si es larga, la letra se achica.
+    assert carteles.tamano_nombre("IBUPIRAC") == 11
+    assert 7 <= carteles.tamano_nombre("GENIOL PLUS RAP ACC CAPS.BL. X 12") < 11
+    c = carteles.Cartel("GENIOL PLUS RAP ACC CAPS.BL. X 12", "7796285289362", "A", None, None, regular=7320.10)
+    xml = texto_del_docx(carteles.generar([c]))
+    assert f'w:val="{int(carteles.tamano_nombre(c.nombre) * 2)}"' in xml and ">7796285289362<" in xml

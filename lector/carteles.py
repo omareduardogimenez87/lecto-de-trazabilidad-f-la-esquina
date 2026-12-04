@@ -89,7 +89,8 @@ class Cartel:
     def alto(self) -> int:
         """Alto aproximado (en dxa) del cartel con el modelo de Omar (1/12/2026), un poco de más
         para que Word no pase el último cartel de la tira a otra hoja."""
-        renglones_nombre = 1 + len(self.nombre) // LETRAS_POR_RENGLON
+        # El nombre va en un renglón (se achica la letra); solo si ni con 7 pt entra, ocupa más.
+        renglones_nombre = 1 if tamano_nombre(self.nombre) > NOMBRE_PT_MINIMO else 1 + len(self.nombre) // LETRAS_POR_RENGLON
         alto = ALTO_MARCO + ALTO_RENGLON_CHICO * (renglones_nombre + 2)  # nombre + código + renglón vacío
         alto += ALTO_RENGLON_REGULAR if self.regular is not None and self.formato != "linea" else 0
         alto += ALTO_RENGLON_PRECIO
@@ -209,9 +210,27 @@ def _grande(arriba: str, chico: str, precio: str) -> list:
     return runs
 
 
+# Ancho de cada letra de Arial negrita (en "em"), para que el nombre entre en un solo renglón.
+_ANCHO_ARIAL_NEGRITA = {**{c: 0.722 for c in "ABCDHKNRUVXÁÚÑ"}, **{c: 0.778 for c in "GOQÓ"},
+                        **{c: 0.667 for c in "EPSYZÉ"}, "F": 0.611, "L": 0.611, "T": 0.611, "I": 0.278, "Í": 0.278,
+                        "J": 0.556, "M": 0.833, "W": 0.944, " ": 0.278, ".": 0.278, ",": 0.278, "-": 0.333,
+                        "/": 0.278, "%": 0.889, "+": 0.584, "(": 0.333, ")": 0.333}
+NOMBRE_PT, NOMBRE_PT_MINIMO = 11, 7
+
+
+def tamano_nombre(nombre: str) -> float:
+    """El nombre del artículo va en un solo renglón (pedido de Omar, 4/12/2026): Arial 11 negrita y, si
+    no entra en 7,2 cm, más chico (de a medio punto, hasta 7)."""
+    ancho = sum(_ANCHO_ARIAL_NEGRITA.get(c, 0.556) for c in nombre.upper())
+    if not ancho:
+        return NOMBRE_PT
+    pt = min(NOMBRE_PT, int(ANCHO_UTIL_PT * 0.97 / ancho * 2) / 2)
+    return max(NOMBRE_PT_MINIMO, pt)
+
+
 def _parrafos(c: Cartel) -> list:
     gris = "2F2D2B"
-    ps = [_parrafo(_run(c.nombre, "Arial", 22, color=gris))]
+    ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
     ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
     narrow = "Arial Narrow"
     if c.regular is not None and c.formato != "linea":
