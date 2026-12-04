@@ -162,23 +162,29 @@ new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 """
 
 
-def _fila_mensaje(es_repo: bool, al_enviar=None) -> None:
-    """La caja del mensaje como la barra de Google: ✕ | 🎤 📷 adentro, a la derecha, y ➤ Enviar al final."""
+def _fila_mensaje(es_repo: bool, al_enviar=None, desactivado: bool = False) -> None:
+    """La caja del mensaje como la barra de Google: ✕ | 🎤 📷 adentro, a la derecha, y ➤ Enviar al final.
+    Con `desactivado` (todavía no se eligió qué es) no se puede escribir, dictar ni adjuntar (pedido de Edu, 4/12/2026)."""
     ronda = st.session_state.setdefault("ronda_adjuntos_german", 0)
     st.markdown(ESTILO_FILA_MENSAJE, unsafe_allow_html=True)
     st.markdown("**Comentario (opcional)**" if es_repo else "**Mensaje**")
+    if desactivado:
+        st.markdown("<style>.st-key-fila_mensaje_german { opacity: .45; pointer-events: none; filter: grayscale(1); }"
+                    "</style>", unsafe_allow_html=True)
     with st.container(key="fila_mensaje_german"):
         c_txt, c_foto, c_env = st.columns([7, 1, 1])
         with c_txt, st.container(key="mensaje_german"):
             st.text_area("Comentario (opcional)" if es_repo else "Mensaje", key="pedido_texto", height=68,
-                         label_visibility="collapsed",
-                         placeholder="Comentario (opcional)…" if es_repo
+                         label_visibility="collapsed", disabled=desactivado,
+                         placeholder="☝️ Primero elegí qué es" if desactivado
+                         else "Comentario (opcional)…" if es_repo
                          else "Escribí el mensaje… (ej.: no hay más Ibupirac 600 x 10)")
         with c_foto, st.container(key=f"g_foto_{ronda}"):
             foto = st.file_uploader("Foto o código", type=TIPOS_FOTO, key=f"foto_german_{ronda}",
-                                    label_visibility="collapsed", help="Foto o código de barras")
+                                    label_visibility="collapsed", help="Foto o código de barras", disabled=desactivado)
         with c_env, st.container(key="enviar_fila"):
-            st.button("➤", key="btn_enviar_fila", help="Enviar el reporte a Germán", on_click=al_enviar)
+            st.button("➤", key="btn_enviar_fila", help="Enviar el reporte a Germán", on_click=al_enviar,
+                      disabled=desactivado)
     components.html(SCRIPT_VOZ_PEDIDO, height=0)
     st.caption("✕ borra · 🎤 dictás · 📷 sacás o elegís una foto (si tiene código de barras o QR, lo lee solo) · ➤ lo mandás.")
     if foto is not None:
@@ -505,7 +511,7 @@ def mandar(usuarios: dict | None = None) -> None:
         if c2.button("🧹", key="sacar_producto", help="Sacar el producto"):
             st.session_state.pop("pedido_producto", None)
             st.rerun()
-    _fila_mensaje(es_repo, al_enviar=lambda: intentar())
+    _fila_mensaje(es_repo, al_enviar=lambda: intentar(), desactivado=not tipo)
 
     def enviar():
         texto = st.session_state.get("pedido_texto", "").strip()

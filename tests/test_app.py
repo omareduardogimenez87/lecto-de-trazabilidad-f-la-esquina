@@ -564,7 +564,10 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert not at.exception
     # Eligió "Yessi" arriba: ya queda elegida también acá (pedido de Edu, 4/12/2026).
     assert at.session_state["pedido_de"] == "Yessi"
+    # El mensaje se activa recién al elegir qué es (pedido de Edu, 4/12/2026).
+    assert at.text_area(key="pedido_texto").disabled and at.button(key="btn_enviar_fila").disabled
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
+    assert not at.text_area(key="pedido_texto").disabled
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
     _boton(at, "Enviar el reporte a Germán").click().run()
     assert not at.exception and any("Reporte enviado" in s.value for s in at.success)
