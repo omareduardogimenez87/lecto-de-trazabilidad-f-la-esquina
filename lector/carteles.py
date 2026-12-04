@@ -255,6 +255,18 @@ def _tabla(modelo_tbl, c: Cartel):
     for otra in (celdas[0], celdas[2]):
         tr.remove(otra)
     celda.find("w:tcPr/w:tcW", NS).set(_q("w"), str(ANCHO_CARTEL))
+    # Sin las líneas de los costados: quedan solo las de arriba y abajo (Omar, 4/12/2026).
+    for bordes, lados in ((tp.find("w:tblBorders", NS), ("left", "right", "insideV")),
+                          (celda.find("w:tcPr/w:tcBorders", NS), ("left", "right"))):
+        if bordes is None:
+            continue
+        for lado in lados:
+            b = bordes.find(f"w:{lado}", NS)
+            if b is None:
+                b = etree.SubElement(bordes, _q(lado))
+            for k in list(b.attrib):
+                del b.attrib[k]
+            b.set(_q("val"), "nil")
     for p in celda.findall("w:p", NS):
         celda.remove(p)
     for p in _parrafos(c):
@@ -327,6 +339,65 @@ def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_
                 datos = etree.tostring(raiz, xml_declaration=True, encoding="UTF-8", standalone=True)
             zo.writestr(info, datos)
     return salida.getvalue()
+
+
+# ------------------------------------------------------------ para imprimir directo (sin Word)
+_MM_POR_DXA = 25.4 / 1440
+
+
+def _html_parrafo(p) -> str:
+    """Un párrafo del cartel (el mismo que va al Word) pasado a HTML, con sus letras y tamaños."""
+    from html import escape
+
+    partes = []
+    for r in p.findall("w:r", NS):
+        rpr = r.find("w:rPr", NS)
+        texto = "".join(t.text or "" for t in r.findall("w:t", NS))
+        fuente = rpr.find("w:rFonts", NS).get(_q("ascii")) if rpr is not None and rpr.find("w:rFonts", NS) is not None else "Arial"
+        sz = rpr.find("w:sz", NS) if rpr is not None else None
+        estilo = [f"font-family:'{fuente}',{'Impact,' if fuente == 'Impact' else ''}Arial,sans-serif",
+                  f"font-size:{int(sz.get(_q('val'))) / 2 if sz is not None else 11}pt"]
+        if fuente == "Arial Narrow":
+            estilo.append("font-stretch:condensed")
+        if rpr is not None and rpr.find("w:b", NS) is not None:
+            estilo.append("font-weight:bold")
+        color = rpr.find("w:color", NS) if rpr is not None else None
+        if color is not None:
+            estilo.append(f"color:#{color.get(_q('val'))}")
+        deco = [n for n, tag in (("underline", "u"), ("line-through", "strike"))
+                if rpr is not None and rpr.find(f"w:{tag}", NS) is not None]
+        if deco:
+            estilo.append("text-decoration:" + " ".join(deco))
+        partes.append(f'<span style="{";".join(estilo)}">{escape(texto)}</span>')
+    return f"<p>{''.join(partes) or '&nbsp;'}</p>"
+
+
+def html(carteles: list[Cartel], por_grupo: int = POR_GRUPO, imprimir_al_abrir: bool = False) -> str:
+    """Los mismos carteles del Word, en una página lista para imprimir desde el navegador en la 3nStar
+    (pedido de Omar, 4/12/2026): hoja de 7,8 cm de ancho y, cada 6, una hoja nueva (un corte)."""
+    if not carteles:
+        raise ValueError("No hay carteles para imprimir.")
+    margen = MARGEN_LATERAL * _MM_POR_DXA
+    paginas, hojas = [], []
+    for i, grupo in enumerate(grupos(carteles, por_grupo)):
+        alto = (sum(c.alto() for c in grupo) + HOLGURA_GRUPO) * _MM_POR_DXA
+        paginas.append(f"@page g{i} {{ size: {ANCHO_HOJA * _MM_POR_DXA:.1f}mm {alto:.1f}mm; margin: 0 {margen:.1f}mm; }}")
+        cuerpo = "".join(f'<div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div>' for c in grupo)
+        hojas.append(f'<section class="hoja" style="page: g{i}">{cuerpo}</section>')
+    script = "<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>" \
+        if imprimir_al_abrir else ""
+    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles</title><style>
+{chr(10).join(paginas)}
+* {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+html, body {{ margin: 0; padding: 0; background: #fff; }}
+.hoja {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; margin: 0 auto; break-after: page; }}
+.hoja:last-child {{ break-after: auto; }}
+.cartel {{ border-top: 4.5pt double #000; border-bottom: 4.5pt double #000; padding: 0.7mm 1.4mm; text-align: center;
+          break-inside: avoid; }}
+.cartel + .cartel {{ border-top: none; }}
+.cartel p {{ margin: 0; line-height: 1.15; }}
+@media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; margin-bottom: 8px; }} }}
+</style></head><body>{"".join(hojas)}{script}</body></html>"""
 
 
 # ------------------------------------------------------------ la tanda (lo que se escanea)
