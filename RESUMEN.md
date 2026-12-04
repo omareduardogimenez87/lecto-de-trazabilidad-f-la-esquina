@@ -109,4 +109,5 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 
 - PR 105 (4/12): Imprimir anda también la segunda vez, el cartel sale derecho como el de Word, todo en negro y "50%DTO" sin encimarse con el precio.
 - PR 106 (4/12): el cartel "✅ Entraste como" mide lo justo para el texto (ya no ocupa todo el ancho), en todos los perfiles.
+- PR 107 (4/12): la prueba de Ofertas ya no depende de la promo Naranja X (venció el 29/11); ahora verifica una vigente y que la vencida no se vea.
 - PR 108 (4/12): si falta padron_clave en Secrets, la app lo dice (antes decía "padrones no cargados") y la encuentra aunque quede debajo de una sección [algo].
