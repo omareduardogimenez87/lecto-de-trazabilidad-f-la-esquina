@@ -56,12 +56,12 @@ def test_registros_sin_columna_estado(tmp_path, monkeypatch):
     elegir(at, "Claudia").run()
     assert not at.exception
     # Arriba: N° de serie (con copiar), GTIN, quién lo subió y la fecha. El resto en "Más detalles".
-    assert [c.value for c in at.tabs[1].code] == ["A1", "07795312020770"]  # serie y GTIN, con copiar
-    textos = " ".join(m.value for m in at.tabs[1].markdown)
+    assert [c.value for c in at.tabs[0].code] == ["A1", "07795312020770"]  # serie y GTIN, con copiar
+    textos = " ".join(m.value for m in at.tabs[0].markdown)
     assert "Leído del DataMatrix" not in textos
-    assert any("Subió: **Omar**" in c.value for c in at.tabs[1].caption)
-    assert [e.label for e in at.tabs[1].expander if e.label.startswith("📅")] == ["📅 Hoy (1)"]  # agrupado por día
-    assert len(at.tabs[1].get("popover")) == 1  # "Más detalles"
+    assert any("Subió: **Omar**" in c.value for c in at.tabs[0].caption)
+    assert [e.label for e in at.tabs[0].expander if e.label.startswith("📅")] == ["📅 Hoy (1)"]  # agrupado por día
+    assert len(at.tabs[0].get("popover")) == 1  # "Más detalles"
 
 
 def _item(n, estado, gtin="07795312020770", serie=None):
@@ -157,9 +157,9 @@ def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
     registro.guardar([dict(gtin="07795312020770", serie=f"S{i:02}", usuario="Omar") for i in range(25)])
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Fernanda").run()
-    assert len(at.tabs[1].code) == 40  # se ven de a 20 (serie y GTIN de cada uno)
+    assert len(at.tabs[0].code) == 40  # se ven de a 20 (serie y GTIN de cada uno)
     at.button(key="ver_mas_pend_0").click().run()
-    assert len(at.tabs[1].code) == 50
+    assert len(at.tabs[0].code) == 50
     at.checkbox(key="tilde_07795312020770_S24").check().run()
     at.button(key="guardar1_07795312020770_S24").click().run()  # 💾 al lado del tilde (pedido de Edu, 2/12)
     assert not at.exception
@@ -882,7 +882,7 @@ def test_clave_apenas_tocan_el_dibujo(tmp_path, monkeypatch):
     # AppTest no corre la ventanita sola (en el navegador sí, probado): se usa la caja de abajo, que es igual.
     at.text_input(key="clave_farmaceutica_ingresada").input("farma").run()  # entra sola, sin Entrar
     assert not at.exception and at.session_state["farmaceutica_ok"]
-    assert at.tabs[1].label == "📝 A Registrar" and at.tabs[2].label == "📦 Archivados"
+    assert at.tabs[0].label == "📝 A Registrar" and at.tabs[2].label == "📦 Archivados"
 
     at.button(key="btn_modo_precios").click().run()
     tocar(at, "quien_precios", "Germán").run()
@@ -1238,4 +1238,4 @@ def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeyp
     assert any(e.label.startswith("🧰 Más herramientas de trazabilidad") for e in at.expander)
     assert any(b.label == "⬇️ Descargar trazabilidad Excel" for b in at.get("download_button"))
     at.text_input(key="buscar_pend").input("S5").run()
-    assert any("1 registro(s) pendiente(s)" in m.value for m in at.markdown)
+    assert any("1 registro(s) para revisar" in m.value for m in at.markdown)

@@ -1144,11 +1144,12 @@ if puede_ver_registros:
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
     # 2/12/2026: ya no hay "Revisados": al marcar revisado pasa directo a "Archivados" (pedido de Edu).
     # 2/12/2026: las pestañas dicen "A Registrar" y "Archivados", más grandes (pedido de Edu).
-    nombres_tabs = ["📷 Leer fotos", "📝 A Registrar", "📦 Archivados"]
+    # 4/12/2026: A Registrar va primera y siempre elegida: es la tarea del día de las farmacéuticas (pedido de Edu).
+    nombres_tabs = ["📝 A Registrar", "📷 Leer fotos", "📦 Archivados"]
     try:
-        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
+        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
-        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
+        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
     if usuario.get("ve_notas") and ve("validar"):
@@ -1583,7 +1584,6 @@ if tab_mios is not None:
 
 if puede_ver_registros:
     with tab_pendientes:
-        st.caption("Lo que cargó todo el equipo y todavía no revisó una farmacéutica. Lo más nuevo arriba.")
         if pendientes.empty:
             st.info("No hay registros pendientes de revisión. 🎉")
         else:
@@ -1597,10 +1597,12 @@ if puede_ver_registros:
                                  expanded=hay_filtro):
                     vista = filtrar(pendientes, "pend")
             with arriba:
-                st.write(f"{len(vista)} registro(s) pendiente(s)." + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
+                # Arriba, en dos renglones claros: cuántos hay y qué hacer (pedido de Edu, 4/12/2026).
+                st.markdown(f"### 📝 {len(vista)} registro(s) para revisar"
+                            + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
                 tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
-                st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste y tocá **💾 Guardar**: quedan "
-                         "revisados y pasan a **Archivados**.")
+                st.caption(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
+                           "Pasan a 📦 Archivados. Lo más nuevo arriba.")
                 # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
                 tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
