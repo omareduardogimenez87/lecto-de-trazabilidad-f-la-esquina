@@ -2264,10 +2264,11 @@ def mostrar_medicos_y_padrones() -> None:
     if medicos:
         lineas.append(f"- **Matrícula o nombre del médico** ({medicos} cargados): escribí *matricula 2911* o *dr abalos*.")
     if meses.get("ISSPSE"):
-        lineas.append(f"- **Convenio ISSPSE** (médicos, descuento extra), {meses['ISSPSE']}: escribí el **DNI del médico** "
+        # ISSPSE es fijo hasta nuevo aviso (Edu, 4/12/2026); OSDOP cambia mes a mes.
+        lineas.append("- **Convenio ISSPSE** (médicos, descuento extra), vigente hasta nuevo aviso: escribí el **DNI del médico** "
                       "solo o con *issp* delante.")
     if meses.get("OSDOP"):
-        lineas.append(f"- **Padrón OSDOP**, {meses['OSDOP']}: escribí el **DNI del afiliado**.")
+        lineas.append(f"- **Padrón OSDOP**, {meses['OSDOP']} (se actualiza mes a mes): escribí el **DNI del afiliado**.")
     st.markdown("\n".join(lineas) or "Todavía no hay listados de médicos ni padrones cargados.")
 
 
