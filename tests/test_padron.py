@@ -40,3 +40,12 @@ def test_avisa_si_la_clave_de_secrets_es_otra():
 
 def test_padrones_cargados_traen_control():
     assert set(padron.leer().get("controles", {})) == {"OSDOP", "OSDOP Monotributo", "Cobertura especial", "ISSPSE"}
+
+
+def test_mes_en_curso_y_al_dia():
+    from datetime import date
+
+    assert padron.mes_en_curso(date(2026, 12, 4)) == "diciembre 2026"
+    assert padron.esta_al_dia("Diciembre 2026", date(2026, 12, 31))
+    assert not padron.esta_al_dia("noviembre 2026", date(2026, 12, 1))
+    assert not padron.esta_al_dia("", date(2026, 12, 1))
