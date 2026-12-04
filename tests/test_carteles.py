@@ -116,6 +116,11 @@ def test_pagina_para_imprimir_directo():
     assert "window.print" not in pagina and "window.print" in carteles.html(lista, imprimir_al_abrir=True)
 
 
+def test_pdf_para_el_celular():
+    pdf = carteles.pdf([carteles.cartel_de(oferta())] * 7)
+    assert pdf.startswith(b"%PDF") and pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") >= 2
+
+
 def test_genera_el_docx_de_a_6_carteles_por_hoja():
     lista = [carteles.cartel_de(carteles.buscar_oferta("7798140257998", [], EXCEL)),
              carteles.cartel_de(oferta(), leyenda="+ de regalo factor ae x100 ml (hasta agotar stock)")]
@@ -196,6 +201,7 @@ def test_seccion_precios_con_la_pistola():
     assert pistola(at).value == "" and len(tanda) == 3
     assert tanda[-1]["codigo"] == "7798140257998" and tanda[-1]["copias"] == 3
     assert at.number_input(key=f"copias_{tanda[-1]['id']}").value == 3
+    assert any(b.label == "📄 PDF (celular)" for b in at.get("download_button"))
     at.button(key="imprimir_carteles").click().run()  # 🖨️ Imprimir directo (Omar, 4/12/2026)
     assert not at.exception and not at.session_state["_para_imprimir"]
     assert any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))

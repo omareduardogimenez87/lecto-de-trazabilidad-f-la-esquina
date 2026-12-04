@@ -449,6 +449,112 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 </style></head><body>{"".join(hojas)}{script}</body></html>"""
 
 
+# ------------------------------------------------------------ PDF (para el celular)
+# Letras que trae el PDF sin instalar nada: Helvetica negrita (igual a Arial) y, para Arial Narrow e Impact,
+# la misma más angosta (en el PDF no hay Impact ni Arial Narrow).
+_ANGOSTA = {"Arial Narrow": 82, "Impact": 74}
+
+
+def _runs(p) -> list[dict]:
+    salida = []
+    for r in p.findall("w:r", NS):
+        rpr = r.find("w:rPr", NS)
+        f = rpr.find("w:rFonts", NS) if rpr is not None else None
+        sz = rpr.find("w:sz", NS) if rpr is not None else None
+        salida.append({"texto": "".join(t.text or "" for t in r.findall("w:t", NS)),
+                       "fuente": f.get(_q("ascii")) if f is not None else "Arial",
+                       "pt": int(sz.get(_q("val"))) / 2 if sz is not None else 11,
+                       "negrita": rpr is not None and rpr.find("w:b", NS) is not None,
+                       "sub": rpr is not None and rpr.find("w:u", NS) is not None,
+                       "tachado": rpr is not None and rpr.find("w:strike", NS) is not None})
+    return salida
+
+
+def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
+    """Los mismos carteles en PDF (pedido de Omar, 4/12/2026), para el celular: hoja de 7,8 cm de ancho y
+    una hoja cada 6 carteles, igual que el Word. Se abre en el celular y se imprime o se comparte."""
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    from reportlab.pdfgen import canvas
+
+    if not carteles:
+        raise ValueError("No hay carteles para imprimir.")
+    ancho_hoja = ANCHO_HOJA / 1440 * 72
+    ancho = ANCHO_CARTEL / 1440 * 72
+    util = ancho - 2 * 1.4 * mm
+    x0 = (ancho_hoja - ancho) / 2
+    borde, aire = 4.5, 1.2 * mm
+
+    def medir(run, pt):
+        letra = "Helvetica-Bold" if run["negrita"] else "Helvetica"
+        return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100
+
+    def renglones(p):
+        """Cada párrafo en renglones [(runs, escala)]: los chicos se cortan por palabras; los grandes se achican."""
+        runs = [r for r in _runs(p) if r["texto"]]
+        if not runs:
+            return [([], 1.0, 11)]
+        total = sum(medir(r, r["pt"]) for r in runs)
+        alto_pt = max(r["pt"] for r in runs)
+        if total <= util:
+            return [(runs, 1.0, alto_pt)]
+        if len(runs) == 1 and alto_pt <= 12:
+            r, salida, actual = runs[0], [], ""
+            for w in r["texto"].split():
+                prueba = f"{actual} {w}".strip()
+                if actual and medir({**r, "texto": prueba}, r["pt"]) > util:
+                    salida.append(([{**r, "texto": actual}], 1.0, alto_pt))
+                    actual = w
+                else:
+                    actual = prueba
+            salida.append(([{**r, "texto": actual}], 1.0, alto_pt))
+            return salida
+        return [(runs, util / total, alto_pt * util / total)]
+
+    salida = io.BytesIO()
+    hoja = canvas.Canvas(salida)
+    hoja.setTitle("Carteles")
+    for grupo in grupos(carteles, por_grupo):
+        armados = []
+        for c in grupo:
+            lineas = [l for p in _parrafos(c)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
+            alto = sum(a * 1.18 for _, _, a in lineas) + 2 * aire + borde
+            armados.append((lineas, alto))
+        alto_hoja = sum(a for _, a in armados) + borde + 2 * mm
+        hoja.setPageSize((ancho_hoja, alto_hoja))
+        y = alto_hoja - 1 * mm
+        for lineas, alto in armados:
+            hoja.setLineWidth(borde)
+            hoja.line(x0, y - borde / 2, x0 + ancho, y - borde / 2)
+            y -= borde + aire
+            for runs, escala, a in lineas:
+                y -= a * 1.18
+                base = y + a * 0.25
+                largo = sum(medir(r, r["pt"] * escala) for r in runs)
+                x = x0 + (ancho - largo) / 2
+                for r in runs:
+                    pt = r["pt"] * escala
+                    letra = "Helvetica-Bold" if r["negrita"] else "Helvetica"
+                    w = medir(r, pt)
+                    t = hoja.beginText(x, base)
+                    t.setFont(letra, pt)
+                    t.setHorizScale(_ANGOSTA.get(r["fuente"], 100))
+                    t.textOut(r["texto"])
+                    hoja.drawText(t)
+                    hoja.setLineWidth(max(0.6, pt / 18))
+                    if r["sub"]:
+                        hoja.line(x, base - pt * 0.12, x + w, base - pt * 0.12)
+                    if r["tachado"]:
+                        hoja.line(x, base + pt * 0.3, x + w, base + pt * 0.3)
+                    x += w
+            y -= aire
+        hoja.setLineWidth(borde)
+        hoja.line(x0, y - borde / 2, x0 + ancho, y - borde / 2)
+        hoja.showPage()
+    hoja.save()
+    return salida.getvalue()
+
+
 # ------------------------------------------------------------ la tanda (lo que se escanea)
 LISTO, FALTA_PRECIO, NO_ESTA, VENCIDA, SIN_MODELO = "listo", "falta_precio", "no_esta", "vencida", "sin_modelo"
 ICONOS = {LISTO: "✅", FALTA_PRECIO: "⚠️", NO_ESTA: "❓", VENCIDA: "⛔", SIN_MODELO: "🚧"}
