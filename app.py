@@ -34,6 +34,7 @@ import seccion_german
 import perfiles
 import quien_sos
 import seccion_precios
+from cache_seguro import cache_objetos
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
@@ -665,7 +666,8 @@ if PERFIL:
                 ".sesion-perfil { display: flex; align-items: center; gap: .6rem; padding: .35rem .9rem .35rem .4rem;"
                 " border-radius: 2rem; background: #F1F8E9; border: 2px solid #8BC34A; }"
                 ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"
-                " width: 2.5rem; height: 2.5rem; display: flex; align-items: center; justify-content: center; }"
+                " width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; overflow: hidden; display: flex; align-items: center;"
+                " justify-content: center; }"
                 ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
                 ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
@@ -1747,7 +1749,7 @@ if puede_ver_registros:
 # ------------------------------------------------------------ consultas rápidas del mostrador (sin IA)
 # Busca en consultas/Base_Consultas_Mostrador_Mitre.md. Solo muestra lo que está escrito ahí;
 # el horario se actualiza cada viernes reemplazando ese archivo (ver README).
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def base_de_consultas(_modificado: float):
     return consultas.leer()
 
@@ -1764,13 +1766,13 @@ def mostrar_horario_de_hoy(base, hoy) -> None:
                 unsafe_allow_html=True)
 
 
-@st.cache_data(show_spinner=False)
-def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_mes: float = 0):
+@cache_objetos()
+def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_mes: float = 0, dia=None):
     """Ofertas OTC del Excel + ofertas del mes de sucursales + lista de precios de la quincena (Word)."""
     lista = ofertas.leer() if ofertas.ARCHIVO.exists() else []
     if ofertas.ARCHIVO_MES.exists():
         try:
-            lista += ofertas.leer_mes(hoy=consultas.hoy_argentina())
+            lista += ofertas.leer_mes(hoy=dia or consultas.hoy_argentina())
         except Exception:
             pass  # si el Excel del mes viene con otro formato, que no se caiga la app
     if precios.ARCHIVO.exists():
@@ -1781,7 +1783,7 @@ def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_
     return lista
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def vademecum_cargado(ruta: str, _modificado: float):
     try:
         return vademecum.leer(Path(ruta))
@@ -1789,17 +1791,17 @@ def vademecum_cargado(ruta: str, _modificado: float):
         return []
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def lista_de_medicos(_modificado: float):
     return matriculas.leer()
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def mapa_de_cajones(_modificado: float):
     return cajones.leer() if cajones.ARCHIVO.exists() else []
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def catalogo_de_productos(_modificado: float):
     return catalogo.leer() if catalogo.ARCHIVO.exists() else []
 
@@ -1927,7 +1929,8 @@ def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: s
         hoy = consultas.hoy_argentina()
         lista = [o for o in ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
                                         precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
-                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0)
+                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
+                                        consultas.hoy_argentina())
                  if o.vigencia(hoy) != "vencida"]  # las vencidas no se muestran (Edu, 1/12)
         o = next((o for o in lista if (sku and o.id and o.id.lstrip("0") == sku.lstrip("0"))
                   or (ean and o.codigo and o.codigo.lstrip("0") == ean.lstrip("0"))), None)
@@ -2104,7 +2107,7 @@ def responder_codigo(codigo: str, base, lista, hoy) -> None:
 PALABRAS_ALFABETA = ("precio", "precios", "alfabeta")
 
 
-@st.cache_data(ttl=24 * 3600, show_spinner=False)
+@cache_objetos(ttl=24 * 3600)
 def alfabeta_de(marca: str):
     """Página de AlfaBeta de la marca (se pide una vez por día). None si no hay."""
     return alfabeta.pedir(marca)
@@ -2174,7 +2177,7 @@ def cartel_de_pami(medicamento: str, paginas: list) -> None:
             "o abrí AlfaBeta con el botón de abajo."), unsafe_allow_html=True)
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def bonos_cargados(_mtime: float) -> list:
     return bonos.leer()
 
@@ -2200,7 +2203,7 @@ def mostrar_bonos(pregunta: str, hoy) -> list:
     return de_bonos
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def instructivos_cargados(_mtime: float) -> list:
     return instructivos.leer()
 
@@ -2332,7 +2335,7 @@ def filtros_de_variantes(pares: list, clave: str, desde: int = 5) -> list:
     return pares
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def obras_de_la_mitre(_mtime: float) -> list:
     return respuesta.obras_de_la_mitre()
 
@@ -2359,7 +2362,7 @@ def cartel_de_cobertura(obra: str, medicamento: str, v) -> None:
                                      "Si creés que está mal escrito, mirá las sugerencias de abajo."), unsafe_allow_html=True)
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def obras_por_sucursal(_mtime: float) -> list:
     return respuesta.obras_por_sucursal()
 
@@ -2681,7 +2684,8 @@ if consultas.ARCHIVO.exists():
         hoy = consultas.hoy_argentina()
         todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
                                         precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
-                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0)
+                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
+                                        consultas.hoy_argentina())
         # Pedido de Edu (1/12): al cargar las ofertas del mes, las vencidas no se muestran en ningún lado.
         lista_ofertas = [o for o in todas_las_ofertas if o.vigencia(hoy) != "vencida"]
         items_cajones = mapa_de_cajones(cajones.ARCHIVO.stat().st_mtime if cajones.ARCHIVO.exists() else 0)

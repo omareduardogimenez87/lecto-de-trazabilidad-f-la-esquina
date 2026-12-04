@@ -1041,6 +1041,7 @@ def _pami_de_prueba(monkeypatch):
     import streamlit as st
 
     st.cache_data.clear()  # otra prueba pudo dejar guardada una respuesta vacía de AlfaBeta
+    st.cache_resource.clear()  # alfabeta_de ahora se guarda sin pickle (cache_objetos, 4/12/2026)
     paginas = {"singulair": SINGULAIR, "clinal": CLINAL}
     monkeypatch.setattr(alfabeta, "pedir", lambda marca: alfabeta.leer_pagina(paginas[alfabeta.slug(marca)], marca)
                         if alfabeta.slug(marca) in paginas else None)
@@ -1302,3 +1303,22 @@ def test_german_tilda_urgente_y_lo_ve_en_urgentes_sin_finalizar(tmp_path, monkey
     at.segmented_control(key="lista_bandeja").set_value("urgentes").run()
     assert not at.exception and any("🚨 URGENTE" in m.value for m in at.markdown)
     assert any("Seguimientos de Precios" in e.label for e in at.expander)
+
+
+def test_precios_no_se_cae_si_quedan_dos_versiones_de_oferta():
+    """4/12/2026: después de un merge, Gestión de Precios se caía con UnserializableReturnValueError
+    (PicklingError en ofertas_otc). Se simula: se recarga lector.ofertas y lector.precios queda con la clase vieja."""
+    import importlib
+
+    import streamlit as st
+    from lector import carteles, ofertas as mod_ofertas, precios as mod_precios
+
+    at = _entrar(_con_perfiles(), "mostra")
+    try:
+        importlib.reload(mod_ofertas)
+        st.cache_data.clear()
+        at.button(key="btn_modo_precios").click().run()
+        assert not at.exception
+    finally:
+        importlib.reload(mod_precios)
+        importlib.reload(carteles)
