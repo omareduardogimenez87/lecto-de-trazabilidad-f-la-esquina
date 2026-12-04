@@ -113,7 +113,9 @@ def test_pagina_para_imprimir_directo():
     pagina = carteles.html(lista)
     assert pagina.count('class="cartel"') == 7 and pagina.count('class="hoja"') == 2  # 6 + 1, un corte cada 6
     assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "Impact" in pagina
-    assert "window.print" not in pagina and "window.print" in carteles.html(lista, imprimir_al_abrir=True)
+    assert "window.print()" not in pagina and "window.print()" in carteles.html(lista, imprimir_al_abrir=True)
+    # En la térmica: todo negro y el renglón del precio en uno solo, achicándose si no entra (Omar, 4/12/2026)
+    assert "2F2D2B" not in pagina and 'class="grande"' in pagina and "scrollWidth" in pagina
 
 
 def test_pdf_para_el_celular():
