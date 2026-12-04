@@ -652,7 +652,7 @@ def _seguro_de_salir() -> None:
 
 if PERFIL:
     with st.container(key="fila_perfil", horizontal=True, vertical_alignment="center", gap="small"):
-        # Más grande y con el ícono del perfil, más amigable (pedido de Edu, 4/12/2026).
+        # Más grande y con el ícono del perfil, más amigable; del tamaño justo del texto (pedido de Edu, 4/12/2026).
         st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{perfiles.icono(PERFIL)}</span><span>'
                     f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b></span></div>', unsafe_allow_html=True)
         # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
@@ -664,7 +664,7 @@ if PERFIL:
                 ".st-key-fila_perfil > div:has(.sesion-perfil) { flex: 1 1 0 !important; min-width: 0 !important;"
                 " width: auto !important; }"  # el nombre largo baja de renglón y Salir queda al lado (4/12/2026)
                 ".st-key-fila_perfil > div:has(.st-key-salir_perfil) { flex: 0 0 auto !important; }"
-                ".sesion-perfil { display: flex; align-items: center; gap: .6rem; padding: .35rem .9rem .35rem .4rem;"
+                ".sesion-perfil { display: inline-flex; max-width: 100%; align-items: center; gap: .6rem; padding: .35rem .9rem .35rem .4rem;"
                 " border-radius: 2rem; background: #F1F8E9; border: 2px solid #8BC34A; }"
                 ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"
                 " width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; overflow: hidden; display: flex; align-items: center;"
