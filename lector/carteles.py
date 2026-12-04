@@ -59,14 +59,44 @@ def plata(valor: float) -> str:
     return "$" + texto
 
 
+# Palabras de la descripción que se pueden abreviar si el nombre no entra en un renglón (pedido de Omar,
+# 4/12/2026). La primera palabra (el nombre del producto, la marca) nunca se abrevia: es lo que lo identifica.
+ABREVIAR_PALABRAS = {
+    "ACCION": "ACC", "RAPIDA": "RAP", "RAPIDO": "RAP", "COMPRIMIDOS": "COMP.", "COMPRIMIDO": "COMP.",
+    "CAPSULAS": "CAPS.", "CAPSULA": "CAPS.", "GRAGEAS": "GRAG.", "SOBRES": "SOB.", "SUSPENSION": "SUSP.",
+    "SOLUCION": "SOL.", "JARABE": "JBE.", "PEDIATRICO": "PED.", "PEDIATRICA": "PED.", "GOTAS": "GTS.",
+    "CREMA": "CR.", "LOCION": "LOC.", "SHAMPOO": "SH.", "ACONDICIONADOR": "ACOND.", "DESODORANTE": "DESOD.",
+    "ANTITRANSPIRANTE": "ANTITRANSP.", "PROTECTOR": "PROT.", "HIDRATANTE": "HIDRAT.", "RECUBIERTOS": "REC.",
+    "RECUBIERTO": "REC.", "EFERVESCENTES": "EFERV.", "EFERVESCENTE": "EFERV.", "MASTICABLES": "MAST.",
+    "PROLONGADA": "PROL.", "LIBERACION": "LIB.", "INFANTIL": "INF.", "ADULTOS": "AD.", "FRASCO": "FCO.",
+    "UNIDADES": "UN.", "BLISTER": "BL.", "BLANDAS": "BL.", "BLANDA": "BL.", "VITAMINA": "VIT.", "DESINFLAMANTE": "DESINF.",
+}
+
+
+def _entra_en_un_renglon(nombre: str, pt: float = 11) -> bool:
+    return sum(_ANCHO_ARIAL_NEGRITA.get(c, 0.556) for c in nombre.upper()) * pt <= ANCHO_UTIL_PT * 0.97
+
+
 def nombre_del_cartel(producto: str, presentacion: str = "") -> str:
-    """NOMBRE + presentación en mayúsculas, abreviado si pasa de 34 caracteres."""
+    """NOMBRE + presentación en mayúsculas. Si no entra en un renglón (o pasa de 34 letras), se abrevia la
+    descripción ("RAPIDA ACCION" → "RAP ACC"); la primera palabra, el nombre del producto, queda entera."""
+    from .ofertas import normalizar
+
     nombre = " ".join(f"{producto} {presentacion}".upper().split())
+    largo_ok = lambda n: len(n) <= LARGO_MAXIMO and _entra_en_un_renglon(n)
     for largo, corto in ABREVIATURAS:
-        if len(nombre) <= LARGO_MAXIMO:
+        if largo_ok(nombre):
             break
-        nombre = nombre.replace(largo, corto)
-    return nombre
+        primera, _, resto = nombre.partition(" ")
+        nombre = f"{primera} {resto.replace(largo, corto)}".strip()
+    palabras = nombre.split()
+    for i in range(1, len(palabras)):
+        if _entra_en_un_renglon(" ".join(palabras)):
+            break
+        corto = ABREVIAR_PALABRAS.get(normalizar(palabras[i]).upper().rstrip(".,"))
+        if corto:
+            palabras[i] = corto
+    return " ".join(palabras)
 
 
 def dia_mes(d: date | None) -> str:
@@ -89,7 +119,8 @@ class Cartel:
     def alto(self) -> int:
         """Alto aproximado (en dxa) del cartel con el modelo de Omar (1/12/2026), un poco de más
         para que Word no pase el último cartel de la tira a otra hoja."""
-        renglones_nombre = 1 + len(self.nombre) // LETRAS_POR_RENGLON
+        # El nombre va en un renglón (se achica la letra); solo si ni con 7 pt entra, ocupa más.
+        renglones_nombre = 1 if tamano_nombre(self.nombre) > NOMBRE_PT_MINIMO else 1 + len(self.nombre) // LETRAS_POR_RENGLON
         alto = ALTO_MARCO + ALTO_RENGLON_CHICO * (renglones_nombre + 2)  # nombre + código + renglón vacío
         alto += ALTO_RENGLON_REGULAR if self.regular is not None and self.formato != "linea" else 0
         alto += ALTO_RENGLON_PRECIO
@@ -209,9 +240,27 @@ def _grande(arriba: str, chico: str, precio: str) -> list:
     return runs
 
 
+# Ancho de cada letra de Arial negrita (en "em"), para que el nombre entre en un solo renglón.
+_ANCHO_ARIAL_NEGRITA = {**{c: 0.722 for c in "ABCDHKNRUVXÁÚÑ"}, **{c: 0.778 for c in "GOQÓ"},
+                        **{c: 0.667 for c in "EPSYZÉ"}, "F": 0.611, "L": 0.611, "T": 0.611, "I": 0.278, "Í": 0.278,
+                        "J": 0.556, "M": 0.833, "W": 0.944, " ": 0.278, ".": 0.278, ",": 0.278, "-": 0.333,
+                        "/": 0.278, "%": 0.889, "+": 0.584, "(": 0.333, ")": 0.333}
+NOMBRE_PT, NOMBRE_PT_MINIMO = 11, 7
+
+
+def tamano_nombre(nombre: str) -> float:
+    """El nombre del artículo va en un solo renglón (pedido de Omar, 4/12/2026): Arial 11 negrita y, si
+    no entra en 7,2 cm, más chico (de a medio punto, hasta 7)."""
+    ancho = sum(_ANCHO_ARIAL_NEGRITA.get(c, 0.556) for c in nombre.upper())
+    if not ancho:
+        return NOMBRE_PT
+    pt = min(NOMBRE_PT, int(ANCHO_UTIL_PT * 0.97 / ancho * 2) / 2)
+    return max(NOMBRE_PT_MINIMO, pt)
+
+
 def _parrafos(c: Cartel) -> list:
     gris = "2F2D2B"
-    ps = [_parrafo(_run(c.nombre, "Arial", 22, color=gris))]
+    ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
     ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
     narrow = "Arial Narrow"
     if c.regular is not None and c.formato != "linea":
@@ -255,6 +304,18 @@ def _tabla(modelo_tbl, c: Cartel):
     for otra in (celdas[0], celdas[2]):
         tr.remove(otra)
     celda.find("w:tcPr/w:tcW", NS).set(_q("w"), str(ANCHO_CARTEL))
+    # Sin las líneas de los costados: quedan solo las de arriba y abajo (Omar, 4/12/2026).
+    for bordes, lados in ((tp.find("w:tblBorders", NS), ("left", "right", "insideV")),
+                          (celda.find("w:tcPr/w:tcBorders", NS), ("left", "right"))):
+        if bordes is None:
+            continue
+        for lado in lados:
+            b = bordes.find(f"w:{lado}", NS)
+            if b is None:
+                b = etree.SubElement(bordes, _q(lado))
+            for k in list(b.attrib):
+                del b.attrib[k]
+            b.set(_q("val"), "nil")
     for p in celda.findall("w:p", NS):
         celda.remove(p)
     for p in _parrafos(c):
@@ -326,6 +387,171 @@ def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_
             if info.filename == "word/document.xml":
                 datos = etree.tostring(raiz, xml_declaration=True, encoding="UTF-8", standalone=True)
             zo.writestr(info, datos)
+    return salida.getvalue()
+
+
+# ------------------------------------------------------------ para imprimir directo (sin Word)
+_MM_POR_DXA = 25.4 / 1440
+
+
+def _html_parrafo(p) -> str:
+    """Un párrafo del cartel (el mismo que va al Word) pasado a HTML, con sus letras y tamaños."""
+    from html import escape
+
+    partes = []
+    for r in p.findall("w:r", NS):
+        rpr = r.find("w:rPr", NS)
+        texto = "".join(t.text or "" for t in r.findall("w:t", NS))
+        fuente = rpr.find("w:rFonts", NS).get(_q("ascii")) if rpr is not None and rpr.find("w:rFonts", NS) is not None else "Arial"
+        sz = rpr.find("w:sz", NS) if rpr is not None else None
+        estilo = [f"font-family:'{fuente}',{'Impact,' if fuente == 'Impact' else ''}Arial,sans-serif",
+                  f"font-size:{int(sz.get(_q('val'))) / 2 if sz is not None else 11}pt"]
+        if fuente == "Arial Narrow":
+            estilo.append("font-stretch:condensed")
+        if rpr is not None and rpr.find("w:b", NS) is not None:
+            estilo.append("font-weight:bold")
+        color = rpr.find("w:color", NS) if rpr is not None else None
+        if color is not None:
+            estilo.append(f"color:#{color.get(_q('val'))}")
+        deco = [n for n, tag in (("underline", "u"), ("line-through", "strike"))
+                if rpr is not None and rpr.find(f"w:{tag}", NS) is not None]
+        if deco:
+            estilo.append("text-decoration:" + " ".join(deco))
+        partes.append(f'<span style="{";".join(estilo)}">{escape(texto)}</span>')
+    return f"<p>{''.join(partes) or '&nbsp;'}</p>"
+
+
+def html(carteles: list[Cartel], por_grupo: int = POR_GRUPO, imprimir_al_abrir: bool = False) -> str:
+    """Los mismos carteles del Word, en una página lista para imprimir desde el navegador en la 3nStar
+    (pedido de Omar, 4/12/2026): hoja de 7,8 cm de ancho y, cada 6, una hoja nueva (un corte)."""
+    if not carteles:
+        raise ValueError("No hay carteles para imprimir.")
+    margen = MARGEN_LATERAL * _MM_POR_DXA
+    paginas, hojas = [], []
+    for i, grupo in enumerate(grupos(carteles, por_grupo)):
+        alto = (sum(c.alto() for c in grupo) + HOLGURA_GRUPO) * _MM_POR_DXA
+        paginas.append(f"@page g{i} {{ size: {ANCHO_HOJA * _MM_POR_DXA:.1f}mm {alto:.1f}mm; margin: 0 {margen:.1f}mm; }}")
+        cuerpo = "".join(f'<div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div>' for c in grupo)
+        hojas.append(f'<section class="hoja" style="page: g{i}">{cuerpo}</section>')
+    script = "<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>" \
+        if imprimir_al_abrir else ""
+    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles</title><style>
+{chr(10).join(paginas)}
+* {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+html, body {{ margin: 0; padding: 0; background: #fff; }}
+.hoja {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; margin: 0 auto; break-after: page; }}
+.hoja:last-child {{ break-after: auto; }}
+.cartel {{ border-top: 4.5pt double #000; border-bottom: 4.5pt double #000; padding: 0.7mm 1.4mm; text-align: center;
+          break-inside: avoid; }}
+.cartel + .cartel {{ border-top: none; }}
+.cartel p {{ margin: 0; line-height: 1.15; }}
+@media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; margin-bottom: 8px; }} }}
+</style></head><body>{"".join(hojas)}{script}</body></html>"""
+
+
+# ------------------------------------------------------------ PDF (para el celular)
+# Letras que trae el PDF sin instalar nada: Helvetica negrita (igual a Arial) y, para Arial Narrow e Impact,
+# la misma más angosta (en el PDF no hay Impact ni Arial Narrow).
+_ANGOSTA = {"Arial Narrow": 82, "Impact": 74}
+
+
+def _runs(p) -> list[dict]:
+    salida = []
+    for r in p.findall("w:r", NS):
+        rpr = r.find("w:rPr", NS)
+        f = rpr.find("w:rFonts", NS) if rpr is not None else None
+        sz = rpr.find("w:sz", NS) if rpr is not None else None
+        salida.append({"texto": "".join(t.text or "" for t in r.findall("w:t", NS)),
+                       "fuente": f.get(_q("ascii")) if f is not None else "Arial",
+                       "pt": int(sz.get(_q("val"))) / 2 if sz is not None else 11,
+                       "negrita": rpr is not None and rpr.find("w:b", NS) is not None,
+                       "sub": rpr is not None and rpr.find("w:u", NS) is not None,
+                       "tachado": rpr is not None and rpr.find("w:strike", NS) is not None})
+    return salida
+
+
+def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
+    """Los mismos carteles en PDF (pedido de Omar, 4/12/2026), para el celular: hoja de 7,8 cm de ancho y
+    una hoja cada 6 carteles, igual que el Word. Se abre en el celular y se imprime o se comparte."""
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    from reportlab.pdfgen import canvas
+
+    if not carteles:
+        raise ValueError("No hay carteles para imprimir.")
+    ancho_hoja = ANCHO_HOJA / 1440 * 72
+    ancho = ANCHO_CARTEL / 1440 * 72
+    util = ancho - 2 * 1.4 * mm
+    x0 = (ancho_hoja - ancho) / 2
+    borde, aire = 4.5, 1.2 * mm
+
+    def medir(run, pt):
+        letra = "Helvetica-Bold" if run["negrita"] else "Helvetica"
+        return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100
+
+    def renglones(p):
+        """Cada párrafo en renglones [(runs, escala)]: los chicos se cortan por palabras; los grandes se achican."""
+        runs = [r for r in _runs(p) if r["texto"]]
+        if not runs:
+            return [([], 1.0, 11)]
+        total = sum(medir(r, r["pt"]) for r in runs)
+        alto_pt = max(r["pt"] for r in runs)
+        if total <= util:
+            return [(runs, 1.0, alto_pt)]
+        if len(runs) == 1 and alto_pt <= 12:
+            r, salida, actual = runs[0], [], ""
+            for w in r["texto"].split():
+                prueba = f"{actual} {w}".strip()
+                if actual and medir({**r, "texto": prueba}, r["pt"]) > util:
+                    salida.append(([{**r, "texto": actual}], 1.0, alto_pt))
+                    actual = w
+                else:
+                    actual = prueba
+            salida.append(([{**r, "texto": actual}], 1.0, alto_pt))
+            return salida
+        return [(runs, util / total, alto_pt * util / total)]
+
+    salida = io.BytesIO()
+    hoja = canvas.Canvas(salida)
+    hoja.setTitle("Carteles")
+    for grupo in grupos(carteles, por_grupo):
+        armados = []
+        for c in grupo:
+            lineas = [l for p in _parrafos(c)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
+            alto = sum(a * 1.18 for _, _, a in lineas) + 2 * aire + borde
+            armados.append((lineas, alto))
+        alto_hoja = sum(a for _, a in armados) + borde + 2 * mm
+        hoja.setPageSize((ancho_hoja, alto_hoja))
+        y = alto_hoja - 1 * mm
+        for lineas, alto in armados:
+            hoja.setLineWidth(borde)
+            hoja.line(x0, y - borde / 2, x0 + ancho, y - borde / 2)
+            y -= borde + aire
+            for runs, escala, a in lineas:
+                y -= a * 1.18
+                base = y + a * 0.25
+                largo = sum(medir(r, r["pt"] * escala) for r in runs)
+                x = x0 + (ancho - largo) / 2
+                for r in runs:
+                    pt = r["pt"] * escala
+                    letra = "Helvetica-Bold" if r["negrita"] else "Helvetica"
+                    w = medir(r, pt)
+                    t = hoja.beginText(x, base)
+                    t.setFont(letra, pt)
+                    t.setHorizScale(_ANGOSTA.get(r["fuente"], 100))
+                    t.textOut(r["texto"])
+                    hoja.drawText(t)
+                    hoja.setLineWidth(max(0.6, pt / 18))
+                    if r["sub"]:
+                        hoja.line(x, base - pt * 0.12, x + w, base - pt * 0.12)
+                    if r["tachado"]:
+                        hoja.line(x, base + pt * 0.3, x + w, base + pt * 0.3)
+                    x += w
+            y -= aire
+        hoja.setLineWidth(borde)
+        hoja.line(x0, y - borde / 2, x0 + ancho, y - borde / 2)
+        hoja.showPage()
+    hoja.save()
     return salida.getvalue()
 
 
