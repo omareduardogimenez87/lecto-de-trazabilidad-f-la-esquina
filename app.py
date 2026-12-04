@@ -628,11 +628,27 @@ def ve(que: str) -> bool:
     return perfiles.ve(PERFIL, que)
 
 
+@st.dialog("🚪 ¿Seguro que querés salir?")
+def _seguro_de_salir() -> None:
+    st.markdown("Para volver a entrar vas a tener que poner la contraseña de nuevo.")
+    c1, c2 = st.columns(2)
+    if c1.button("✅ Sí, salir", key="salir_si", type="primary", use_container_width=True,
+                 on_click=_salir_del_perfil):
+        st.rerun()
+    if c2.button("✖️ No, me quedo", key="salir_no", use_container_width=True):
+        st.rerun()
+
+
 if PERFIL:
     with st.container(key="fila_perfil", horizontal=True, vertical_alignment="center", gap="small"):
         st.caption(f"🔑 Entraste como: **{PERFIL}**")
-        st.button("🚪 Salir", key="salir_perfil", on_click=_salir_del_perfil, type="tertiary",
-                  help="Vuelve a pedir la contraseña (para entrar con otro perfil)")
+        # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
+        if st.button("🚪 Salir", key="salir_perfil"):
+            _seguro_de_salir()
+    st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
+                " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
+                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; }</style>",
+                unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
@@ -684,8 +700,11 @@ st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas 
 _zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
 zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas["trazabilidad"]
 zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
+zona_ti = _zonas.get("ti")  # Equipo TI como sección grande (perfil Farmacéuticas, pedido de Edu, 4/12/2026)
 
 ESTILO_DESPLEGABLES = """<style>
+/* Un poco de aire entre una sección y otra (pedido de Edu, 4/12/2026). */
+[class*="st-key-desplegable_"], .st-key-ti_grande { margin-top: .9rem; }
 [class*="st-key-desplegable_"] button { min-height: 3.4rem; border-radius: 14px; justify-content: flex-start;
   padding: .5rem 1rem; border: 1px solid #e2d4e8; border-left: 6px solid #8B5A9E;
   background: linear-gradient(90deg, #f3ecf6, #faf7fb); color: #5d3a6b; }
@@ -853,9 +872,20 @@ with cuerpo_trazabilidad:
         _de_traz = {n: u for n, u in _de_traz.items() if not u.get("rol", "").lower().startswith("farmac")}
     if not _de_traz:  # por si un perfil se queda sin nadie: mejor todos que ninguno
         _de_traz = quien_sos.de_trazabilidad(USUARIOS)
+    # El perfil es de una persona (Omar): ya queda elegida, sin tocar el dibujo (pedido de Edu, 4/12/2026).
+    if len(_de_traz) == 1:
+        st.session_state["usuario"] = next(iter(_de_traz))
+    elif perfiles.yo(PERFIL) in _de_traz and not st.session_state.get("usuario"):
+        quien_sos._poner(_de_traz, "usuario", perfiles.yo(PERFIL))
     _elegido = st.session_state.get("usuario")
+    _farma_sin_clave = bool(_elegido in _de_traz and _de_traz[_elegido].get("rol", "").lower().startswith("farmac")
+                            and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"))
     if not ve("trazabilidad"):  # perfil sin Trazabilidad: ni siquiera se arma la lista de personas
         nombre = None
+    elif _elegido in _de_traz and not _farma_sin_clave:
+        # El activo con su dibujo y nombre; los otros de su sector en blanco y negro (pedido de Edu, 4/12/2026).
+        quien_sos.fila_de_avatares(_elegido, _de_traz)
+        nombre = st.session_state.get("usuario")
     elif _elegido in _de_traz:
         with quien_sos.fila():
             with st.expander(f"👤 Sos {quien_sos.sos(_elegido, _de_traz)} · tocá para cambiar"):
@@ -1147,11 +1177,12 @@ if puede_ver_registros:
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
     # 2/12/2026: ya no hay "Revisados": al marcar revisado pasa directo a "Archivados" (pedido de Edu).
     # 2/12/2026: las pestañas dicen "A Registrar" y "Archivados", más grandes (pedido de Edu).
-    nombres_tabs = ["📷 Leer fotos", "📝 A Registrar", "📦 Archivados"]
+    # 4/12/2026: A Registrar va primera y siempre elegida: es la tarea del día de las farmacéuticas (pedido de Edu).
+    nombres_tabs = ["📝 A Registrar", "📷 Leer fotos", "📦 Archivados"]
     try:
-        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
+        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
-        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
+        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
     if usuario.get("ve_notas") and ve("validar"):
@@ -1485,12 +1516,49 @@ ESTILO_TARJETAS = """<style>
 </style>"""
 
 
+# Los botones de cada día, más grandes (pedido de Edu, 4/12/2026).
+ESTILO_DIAS = """<style>
+[class*="st-key-dia_"] summary { min-height: 3.4rem; padding: .7rem 1rem !important; }
+[class*="st-key-dia_"] summary p { font-size: 1.3rem !important; font-weight: 800 !important; }
+</style>"""
+# En A Registrar, los días con más de 2 días sin revisar se van poniendo rojos, cada vez más fuerte (como la bandeja
+# de Germán; pedido de Edu, 4/12/2026): (desde cuántos días, color fuerte, color suave).
+ROJOS_POR_DIAS = [(7, "#B91C1C", "#FBD5D5"), (5, "#DC2626", "#FCE0E0"), (4, "#EF4444", "#FDE8E8"), (3, "#F87171", "#FEF0F0")]
+
+
+def dias_de_atraso(filas) -> int | None:
+    """Cuántos días pasaron desde el día de esos registros (según "Guardado el")."""
+    from datetime import datetime as _dt
+
+    try:
+        dia = _dt.strptime(str(filas["fecha_registro"].iloc[0])[:10], "%d/%m/%Y").date()
+    except (ValueError, IndexError, KeyError):
+        return None
+    return (registro.ahora().date() - dia).days
+
+
+def rojo_del_dia(dias: int | None) -> tuple[str, str] | None:
+    if dias is None or dias <= 2:
+        return None
+    return next((fuerte, suave) for desde, fuerte, suave in ROJOS_POR_DIAS if dias >= desde)
+
+
 def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
     """Los registros agrupados por día en desplegables (pedido de Edu, 2/12/2026): "Hoy (3)", "Ayer (5)",
     "Lunes 30/11 (2)"... Solo el primero viene abierto, así no hay que deslizar tanto. Adentro, de a POR_PAGINA."""
-    st.markdown(ESTILO_TARJETAS, unsafe_allow_html=True)
+    st.markdown(ESTILO_TARJETAS + ESTILO_DIAS, unsafe_allow_html=True)
     for n, (dia, filas) in enumerate(registro.por_dia(vista)):
-        with st.expander(f"📅 {dia} ({len(filas)})", expanded=n == 0):
+        etiqueta = f"📅 {dia} ({len(filas)})"
+        dias = dias_de_atraso(filas) if con_tilde else None
+        rojo = rojo_del_dia(dias)
+        if rojo:
+            fuerte, suave = rojo
+            etiqueta += f" · ⏰ {dias} días"
+            st.markdown(f"<style>.st-key-dia_{clave}_{n} {{ border-left: 8px solid {fuerte} !important; }}"
+                        f".st-key-dia_{clave}_{n} summary {{ background: linear-gradient(90deg, {suave}, #ffffff00) !important; }}"
+                        f".st-key-dia_{clave}_{n} summary p {{ color: {fuerte} !important; }}</style>",
+                        unsafe_allow_html=True)
+        with st.expander(etiqueta, expanded=n == 0, key=f"dia_{clave}_{n}"):
             sub = f"{clave}_{n}"
             cuantos = st.session_state.get(f"pagina_{sub}", POR_PAGINA)
             for r in filas.head(cuantos).itertuples():
@@ -1510,7 +1578,7 @@ def descargas(tabla, nombre: str, clave: str) -> None:
     titulo = f"{nombre} {rango}".strip()
     archivo = titulo.replace("/", "-")  # en un nombre de archivo no puede ir "/"
     st.download_button(
-        "⬇️ Descargar Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
+        "⬇️ Descargar trazabilidad Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
     )
 
@@ -1549,33 +1617,43 @@ if tab_mios is not None:
 
 if puede_ver_registros:
     with tab_pendientes:
-        st.caption("Lo que cargó todo el equipo y todavía no revisó una farmacéutica. Lo más nuevo arriba.")
         if pendientes.empty:
             st.info("No hay registros pendientes de revisión. 🎉")
         else:
-            vista = filtrar(pendientes, "pend")
-            st.write(f"{len(vista)} registro(s) pendiente(s).")
-            tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
-            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste y tocá **💾 Guardar**: quedan "
-                     "revisados y pasan a **Archivados**.")
-            # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
-            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
+            # Quién lo subió y Buscar van al final, en "🧰 Más herramientas de trazabilidad" (pedido de Edu,
+            # 4/12/2026): arriba queda solo la lista. Se dibujan abajo pero filtran la lista de arriba.
+            arriba = st.container()
+            abajo = st.container()
+            with abajo:
+                hay_filtro = bool(st.session_state.get("filtro_pend")) or bool(str(st.session_state.get("buscar_pend") or "").strip())
+                with st.expander("🧰 Más herramientas de trazabilidad" + (" · 🔎 filtrando" if hay_filtro else ""),
+                                 expanded=hay_filtro):
+                    vista = filtrar(pendientes, "pend")
+            with arriba:
+                # Arriba, en dos renglones claros: cuántos hay y qué hacer (pedido de Edu, 4/12/2026).
+                st.markdown(f"### 📝 {len(vista)} registro(s) para revisar"
+                            + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
+                tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
+                st.caption(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
+                           "Pasan a 📦 Archivados. Lo más nuevo arriba.")
+                # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
+                tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
-            def guardar_todos(donde: str) -> None:
-                st.button(f"💾 Guardar todos los tildados ({len(tildados)})", type="primary", disabled=not tildados,
-                          key=f"pasar_revisados{donde}", use_container_width=True, on_click=guardar_revisados,
-                          args=(tildados,))
+                def guardar_todos(donde: str) -> None:
+                    st.button(f"💾 Guardar todos los tildados ({len(tildados)})", type="primary", disabled=not tildados,
+                              key=f"pasar_revisados{donde}", use_container_width=True, on_click=guardar_revisados,
+                              args=(tildados,))
 
-            # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
-            def tildar_todos(filas=list(vista.itertuples())):
-                for r in filas:
-                    st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
+                # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
+                def tildar_todos(filas=list(vista.itertuples())):
+                    for r in filas:
+                        st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
-            st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
-            guardar_todos("_arriba")
-            lista_de_tarjetas(vista, "pend", con_tilde=True)
-            guardar_todos("")
-            descargas(tabla, "Listado de registros sin revisar", "pend")
+                st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+                guardar_todos("_arriba")
+                lista_de_tarjetas(vista, "pend", con_tilde=True)
+                guardar_todos("")
+                descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado
         aviso = st.session_state.pop("aviso_rev", None)
@@ -2988,7 +3066,21 @@ if consultas.ARCHIVO.exists():
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"
 URL_TICKETS = "https://area-t-i-tickets.vercel.app/"
-if LOGO_TI.exists():
+if zona_ti is not None:
+    # Del mismo tamaño que Reportes a Germán, con los colores de Área TI (pedido de Edu, 4/12/2026).
+    logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:2.2rem; width:2.2rem;'
+            f' border-radius:50%; box-shadow: 0 0 0 2px #22C55E;">' if LOGO_TI.exists() else "🛠️")
+    with zona_ti, st.container(key="ti_grande"):
+        st.markdown(
+            f"""<a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:.9rem;
+            min-height:3.4rem; padding:.5rem 1rem; border-radius:14px; text-decoration:none; border:1px solid #d9cdf5;
+            border-left:6px solid #7C3AED; background: linear-gradient(90deg, #f1ebfe, #eefaf2);">{logo}
+            <span style="font-size:1.1rem; font-weight:700; color:#4b2a86; line-height:1.2;">Reportar incidencia a
+            <span style="color:#7C3AED">Equipo</span> <span style="color:#16A34A">TI</span></span>
+            <span style="margin-left:auto; font-size:1.6rem; color:#7C3AED;">↗</span></a>""",
+            unsafe_allow_html=True,
+        )
+elif LOGO_TI.exists():
     st.markdown(
         # Colores de Área TI, pero discreto (pedido de Edu): botón chico y centrado, fondo claro,
         # borde fino degradé violeta → verde y el logo redondo con aro verde.

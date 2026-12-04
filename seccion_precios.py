@@ -891,6 +891,11 @@ def _quien_sos(claves: dict | None = None) -> bool:
         st.session_state["quien_precios"] = unico
         st.markdown(f"👤 **Sos {quien_sos.sos(unico, usuarios)}**")
         return not (unico in claves and not st.session_state.get(claves[unico][1]))
+    import perfiles
+
+    yo = perfiles.yo(st.session_state.get("perfil"))
+    if yo in usuarios and not st.session_state.get("quien_precios"):  # perfil de Omar: ya queda elegido él
+        quien_sos._poner(usuarios, "quien_precios", yo)
     elegido = st.session_state.get("quien_precios")
     falta_clave = elegido in claves and not st.session_state.get(claves[elegido][1])
     texto = quien_sos.sos(elegido, usuarios) if elegido in usuarios and not falta_clave else ""

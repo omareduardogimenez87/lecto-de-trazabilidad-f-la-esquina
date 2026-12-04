@@ -328,15 +328,18 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
         n = quien_sos.usuario_de(desde_app, usuarios)
         if n:
             st.session_state[key] = n
+    import perfiles
+
+    yo = perfiles.yo(st.session_state.get("perfil"))
+    if len(usuarios) == 1:  # el perfil es de una sola persona: ya queda elegida (Edu, 4/12/2026)
+        st.session_state[key] = next(iter(usuarios))
+    elif yo in usuarios and not st.session_state.get(key):  # perfil de Omar: ya queda elegido él
+        quien_sos._poner(usuarios, key, yo)
     elegido = st.session_state.get(key)
     if elegido in usuarios:
-        # Ya eligió: la lista se achica a una línea, y se abre para cambiar de persona (pedido de Edu, 2/12).
-        texto = quien_sos.sos(elegido, usuarios)
-        with quien_sos.fila("_reportes"):
-            with st.expander(f"👤 Reporta: {texto} · tocá para cambiar"):
-                nombre = quien_sos.botones(usuarios, key, titulo="")
-            if nombre == elegido:
-                quien_sos.lapiz(elegido, usuarios, "_reportes")
+        # Ya eligió: su dibujo y nombre, y los otros de su sector en blanco y negro para cambiar (Edu, 4/12/2026).
+        quien_sos.fila_de_avatares(elegido, usuarios, key, "_reportes")
+        nombre = st.session_state.get(key)
     else:
         nombre = quien_sos.botones(usuarios, key, titulo=titulo)
     return personal.buscar(nombre, personal.cargar()) if nombre else None
