@@ -581,8 +581,9 @@ const buscar = setInterval(() => {  // la caja puede aparecer un poquito despué
 # Las contraseñas van en Secrets: clave_app (Mostrador), clave_farmaceuticas, clave_german, clave_omar y
 # clave_precios (Perfumería y Caja). Con la de un perfil, adentro no se vuelve a pedir otra clave.
 CLAVES_PERFILES = perfiles.claves_cargadas(secretos())
-# Como antes: la contraseña de entrada se pide si está la general (clave_app) o la de Precios.
-if not ({"Mostrador", "Perfumería, Caja y resto"} & set(CLAVES_PERFILES)):
+# Como antes: la contraseña de entrada se pide solo si está la general (clave_app). Sin ella, la app abre
+# como siempre y cada sección pide su clave adentro (por ejemplo clave_precios en Gestión de Precios).
+if "Mostrador" not in CLAVES_PERFILES:
     CLAVES_PERFILES = {}
 
 
@@ -853,7 +854,9 @@ with cuerpo_trazabilidad:
     if not _de_traz:  # por si un perfil se queda sin nadie: mejor todos que ninguno
         _de_traz = quien_sos.de_trazabilidad(USUARIOS)
     _elegido = st.session_state.get("usuario")
-    if _elegido in _de_traz:
+    if not ve("trazabilidad"):  # perfil sin Trazabilidad: ni siquiera se arma la lista de personas
+        nombre = None
+    elif _elegido in _de_traz:
         with quien_sos.fila():
             with st.expander(f"👤 Sos {quien_sos.sos(_elegido, _de_traz)} · tocá para cambiar"):
                 nombre = quien_sos.botones(_de_traz, "usuario", titulo="", al_elegir=_al_elegir_traz)
