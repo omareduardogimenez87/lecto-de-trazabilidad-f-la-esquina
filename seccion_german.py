@@ -912,8 +912,10 @@ def _salir_de_la_bandeja() -> None:
     st.session_state["german_ok"] = False
 
 
-def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
-    if clave and st.session_state.get("german_ok"):
+def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False, con_bandeja: bool = True,
+            con_reporte: bool = True) -> None:
+    """con_bandeja / con_reporte: según el perfil con que se entró (perfiles.py, pedido de Edu, 4/12/2026)."""
+    if con_bandeja and (not con_reporte or (clave and st.session_state.get("german_ok"))):
         # Germán ya puso su clave: ve solo su bandeja, sin "Hacer un reporte" (pedido de Edu, 2/12/2026).
         c1, c2 = st.columns([3, 2], vertical_alignment="center")
         c1.markdown("### 👋 Hola, Germán")
@@ -923,6 +925,9 @@ def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False) -> None:
             bandeja(clave)
         return
     st.subheader("📢📬 Reportes a Germán ROC")
+    if not con_bandeja:  # el perfil no ve la bandeja: solo mandar un reporte
+        mandar(usuarios)
+        return
     st.markdown(_estilo_pestanas(), unsafe_allow_html=True)
     nombres = ["📢 Hacer un reporte", "Bandeja de Germán"]
     try:

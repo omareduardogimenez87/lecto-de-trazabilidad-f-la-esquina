@@ -29,6 +29,7 @@ from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referenc
 import frases_carga
 import animacion
 import seccion_german
+import perfiles
 import quien_sos
 import seccion_precios
 
@@ -576,19 +577,33 @@ const buscar = setInterval(() => {  // la caja puede aparecer un poquito despué
 """
 
 
-def _probar_clave(con_aviso: bool) -> None:
-    import hmac as _hmac
+# Perfiles (pedido de Edu, 4/12/2026): cada contraseña abre la app con lo que ve ese perfil (perfiles.py).
+# Las contraseñas van en Secrets: clave_app (Mostrador), clave_farmaceuticas, clave_german, clave_omar y
+# clave_precios (Perfumería y Caja). Con la de un perfil, adentro no se vuelve a pedir otra clave.
+CLAVES_PERFILES = perfiles.claves_cargadas(secretos())
+# Como antes: la contraseña de entrada se pide si está la general (clave_app) o la de Precios.
+if not ({"Mostrador", "Perfumería y Caja"} & set(CLAVES_PERFILES)):
+    CLAVES_PERFILES = {}
 
-    escrita = (st.session_state.get("clave_ingresada") or "").strip()
-    if escrita and _hmac.compare_digest(escrita, CLAVE_APP):
-        st.session_state.update(entro=True, precios_ok=True)  # ya puso una clave: Precios no la vuelve a pedir
-    elif escrita and CLAVE_PRECIOS and _hmac.compare_digest(escrita, CLAVE_PRECIOS):
-        st.session_state.update(entro=True, precios_ok=True, solo_precios=True, modo_precios=True)
+
+def _probar_clave(con_aviso: bool) -> None:
+    nombre = perfiles.buscar(st.session_state.get("clave_ingresada"), secretos())
+    if nombre:
+        st.session_state.update(perfiles.al_entrar(nombre))
+        abre = perfiles.PERFILES[nombre].get("abre")  # la pantalla va a la sección que se abrió
+        if abre:
+            animacion.ir_a("desplegable_modo_" + {"bandeja": "german"}.get(abre, abre))
     else:
         st.session_state["clave_mal"] = con_aviso
 
 
-if CLAVE_APP and not st.session_state.get("entro"):
+def _salir_del_perfil() -> None:
+    for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
+              "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german"):
+        st.session_state.pop(k, None)
+
+
+if CLAVES_PERFILES and not st.session_state.get("entro"):
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá la contraseña de la app**")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
@@ -599,6 +614,24 @@ if CLAVE_APP and not st.session_state.get("entro"):
             st.error("Contraseña incorrecta.")
     components.html(SCRIPT_CLAVE_SOLA, height=0)
     st.stop()
+
+PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
+# Lo que es de un perfil sin contraseña cargada todavía se sigue viendo como antes (con su clave de adentro).
+_DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"}
+
+
+def ve(que: str) -> bool:
+    """Si el perfil con que se entró ve esa parte de la app."""
+    if que in _DUENO and _DUENO[que] not in CLAVES_PERFILES:
+        return True
+    return perfiles.ve(PERFIL, que)
+
+
+if PERFIL:
+    with st.container(key="fila_perfil", horizontal=True, vertical_alignment="center", gap="small"):
+        st.caption(f"🔑 Entraste como: **{PERFIL}**")
+        st.button("🚪 Salir", key="salir_perfil", on_click=_salir_del_perfil, type="tertiary",
+                  help="Vuelve a pedir la contraseña (para entrar con otro perfil)")
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
@@ -765,7 +798,8 @@ def seccion_reportes() -> None:
                    al_abrir=seccion_german.olvidar_persona):
         with st.container(key="cuerpo_german"):
             seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
-                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
+                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False),
+                                   con_bandeja=ve("bandeja"), con_reporte=ve("reportes"))
 
 
 if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo ve esa sección
@@ -774,12 +808,13 @@ if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo
     animacion.mostrar()
     st.stop()
 with zona_precios:
-    if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
+    if ve("precios") and desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
                    al_abrir=seccion_precios.olvidar_persona):
         with st.container(key="cuerpo_precios"):
             mostrar_precios()
 with zona_german:
-    seccion_reportes()
+    if ve("reportes") or ve("bandeja"):
+        seccion_reportes()
 
 # ------------------------------------------------------------ 💊📝 Control de trazabilidad
 # Lo de adentro se arma siempre (así no se pierden las fotos cargadas al cerrarlo), pero solo se ve si está abierto.
@@ -787,6 +822,10 @@ with zona_trazabilidad:
     traz_abierta = desplegable("modo_trazabilidad", "Control de trazabilidad",
                                "Leé el DataMatrix de los medicamentos y registralos")
     cuerpo_trazabilidad = st.container(key="cuerpo_trazabilidad")
+if not ve("trazabilidad"):  # perfil sin Trazabilidad: no se ve ni el botón
+    zona_trazabilidad.markdown("<style>.st-key-desplegable_modo_trazabilidad, .st-key-cuerpo_trazabilidad"
+                               " { display: none !important; }</style>", unsafe_allow_html=True)
+    traz_abierta = False
 if not traz_abierta:  # el estilo va adentro del mismo cuerpo, así no deja un espacio de más en la pantalla
     cuerpo_trazabilidad.markdown("<style>.st-key-cuerpo_trazabilidad, div:has(> .st-key-cuerpo_trazabilidad)"
                                  ":not(:has(> :not(.st-key-cuerpo_trazabilidad))) { display: none !important; }</style>",
@@ -805,6 +844,8 @@ def _al_elegir_traz(n: str | None) -> None:
 
 with cuerpo_trazabilidad:
     _de_traz = quien_sos.de_trazabilidad(USUARIOS)
+    if not ve("registros"):  # perfil sin Registros: Claudia y Fernanda no aparecen (pedido de Edu, 4/12/2026)
+        _de_traz = {n: u for n, u in _de_traz.items() if not u.get("rol", "").lower().startswith("farmac")}
     _elegido = st.session_state.get("usuario")
     if _elegido in _de_traz:
         with quien_sos.fila():
@@ -1104,7 +1145,7 @@ if puede_ver_registros:
         tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
-    if usuario.get("ve_notas"):
+    if usuario.get("ve_notas") and ve("validar"):
         # Omar: además, ✅ Validar borradores y ver notas (salió de Gestión de Precios; pedido de Edu, 2/12/2026).
         tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
         with tab_validar:
@@ -2507,6 +2548,8 @@ def linea_accion(c, web: dict | None = None) -> str:
 if consultas.ARCHIVO.exists():
     # Siempre a la vista (sin desplegable), así no se cierra ni se abre solo al buscar o escanear.
     # Va arriba de todo, como el buscador de Google (zona_asistente).
+    if not ve("asistente"):  # perfil sin Asistente
+        zona_asistente.markdown("<style>.st-key-consultas { display: none !important; }</style>", unsafe_allow_html=True)
     with zona_asistente, st.container(border=True, key="consultas"):
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()

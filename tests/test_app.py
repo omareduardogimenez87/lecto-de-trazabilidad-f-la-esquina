@@ -1099,3 +1099,59 @@ def test_filtro_que_es_agrupa_en_4():
                               "💰 Diferencias en haberes / hs extras", "📝 Otros tipos de reclamos"]
     assert g.grupo_de("🚫 Faltante") == "🚫 Faltantes / diferencia de stock"
     assert g.grupo_de("⚠️ Incidencia") == g.grupo_de("💡 Sugerencia") == "📝 Otros tipos de reclamos"
+
+
+def _con_perfiles():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_farmaceuticas="farma", clave_german="roc", clave_omar="omar1",
+                      clave_precios="perfu")
+    return at.run()
+
+
+def _entrar(at, clave):
+    at.text_input(key="clave_ingresada").input(clave).run()
+    assert not at.exception
+    return at
+
+
+def _personas_traz(at):
+    return [o for p in at.pills if (p.key or "").startswith("usuario_") for o in p.options]
+
+
+def test_perfil_mostrador_no_ve_farmaceuticas_ni_bandeja():
+    """Pedido de Edu (4/12/2026): cada contraseña abre la app con lo de su perfil."""
+    at = _entrar(_con_perfiles(), "mostra")
+    assert any("Mostrador" in c.value for c in at.caption)
+    assert [t for t in at.text_input if t.key == "consulta_txt"]  # Asistente
+    assert not any("Claudia" in o or "Fernanda" in o for o in _personas_traz(at))
+    at.button(key="btn_modo_german").click().run()
+    assert not at.exception and not [t for t in at.tabs if "Bandeja" in t.label]
+
+
+def test_perfil_farmaceuticas_abre_trazabilidad_sin_otra_clave():
+    at = _entrar(_con_perfiles(), "farma")
+    assert at.session_state["modo_trazabilidad"] and at.session_state["farmaceutica_ok"]
+    elegir(at, "Claudia").run()
+    assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
+
+
+def test_perfil_german_abre_su_bandeja():
+    at = _entrar(_con_perfiles(), "roc")
+    assert any("Hola, Germán" in m.value for m in at.markdown)
+
+
+def test_perfil_omar_ve_validar_sin_otra_clave():
+    at = _entrar(_con_perfiles(), "omar1")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    elegir(at, "Omar").run()
+    assert not at.exception and "✅ Validar" in [t.label for t in at.tabs]
+    assert "clave_validar_txt" not in [t.key for t in at.text_input]
+
+
+def test_perfil_mostrador_no_ve_validar_y_salir_pide_la_clave():
+    at = _entrar(_con_perfiles(), "mostra")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    elegir(at, "Omar").run()
+    assert "✅ Validar" not in [t.label for t in at.tabs]
+    at.button(key="salir_perfil").click().run()
+    assert "clave_ingresada" in [t.key for t in at.text_input]

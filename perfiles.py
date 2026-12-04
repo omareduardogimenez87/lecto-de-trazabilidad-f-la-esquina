@@ -1,0 +1,72 @@
+"""Perfiles de entrada (pedido de Edu, 4/12/2026).
+
+Cada contraseña abre la app con lo que ve ese perfil, sin elegir nada más. Las contraseñas van en
+Streamlit Secrets (nunca acá), con el nombre que dice "clave". Para cambiar qué ve un perfil, se
+agregan o se sacan palabras de su lista "ve":
+
+  asistente     el buscador del Asistente (arriba de todo)
+  trazabilidad  Control de trazabilidad (leer fotos y Lo grabado)
+  registros     A Registrar y Archivados de las farmacéuticas (Claudia y Fernanda en "¿Quién sos?")
+  validar       la pestaña ✅ Validar de Omar
+  precios       Gestión de Precios
+  reportes      Reportes a Germán ROC (mandar un reporte)
+  bandeja       la bandeja de Germán
+
+"abre": qué sección queda abierta al entrar (trazabilidad, precios o bandeja; None = ninguna).
+"""
+
+MOSTRADOR = ["asistente", "trazabilidad", "precios", "reportes"]
+
+PERFILES = {
+    "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": None},
+    "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad"},
+    "Germán": {"clave": "clave_german", "ve": MOSTRADOR + ["bandeja"], "abre": "bandeja"},
+    "Omar": {"clave": "clave_omar", "ve": MOSTRADOR + ["validar"], "abre": None},
+    "Perfumería y Caja": {"clave": "clave_precios", "ve": ["precios", "reportes"], "abre": "precios"},
+}
+
+# Lo que ya queda desbloqueado al entrar con el perfil (así adentro no se vuelve a pedir otra clave).
+_LLAVES = {"registros": "farmaceutica_ok", "bandeja": "german_ok", "validar": "validar_ok"}
+
+
+def claves_cargadas(secretos: dict) -> dict:
+    """{perfil: contraseña} de los perfiles que tienen su contraseña en Secrets."""
+    return {nombre: str(secretos.get(p["clave"], "") or "").strip() for nombre, p in PERFILES.items()
+            if str(secretos.get(p["clave"], "") or "").strip()}
+
+
+def buscar(escrita: str, secretos: dict) -> str | None:
+    """El perfil de la contraseña escrita (o None). Compara sin dar pistas por el tiempo que tarda."""
+    import hmac
+
+    escrita = (escrita or "").strip()
+    if not escrita:
+        return None
+    for nombre, clave in claves_cargadas(secretos).items():
+        if hmac.compare_digest(escrita.encode(), clave.encode()):
+            return nombre
+    return None
+
+
+def al_entrar(nombre: str) -> dict:
+    """Lo que se guarda en la sesión al entrar con ese perfil."""
+    p = PERFILES[nombre]
+    estado = {"entro": True, "perfil": nombre, "precios_ok": True}
+    estado.update({llave: True for que, llave in _LLAVES.items() if que in p["ve"]})
+    if p["ve"] == ["precios", "reportes"]:
+        estado["solo_precios"] = True  # la pantalla corta de siempre para Perfumería y Caja
+    abre = p.get("abre")
+    if abre == "trazabilidad":
+        estado["modo_trazabilidad"] = True
+    elif abre == "precios":
+        estado["modo_precios"] = True
+    elif abre == "bandeja":
+        estado.update(modo_german=True, abrir_bandeja=True)
+    return estado
+
+
+def ve(nombre: str | None, que: str) -> bool:
+    """Si el perfil con que entró ve esa parte. Sin perfil (la app no pide contraseña), ve todo como siempre."""
+    if not nombre or nombre not in PERFILES:
+        return True
+    return que in PERFILES[nombre]["ve"]
