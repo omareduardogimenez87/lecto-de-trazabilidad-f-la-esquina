@@ -940,6 +940,7 @@ def _quien_sos(claves: dict | None = None) -> bool:
         if n in claves and not st.session_state.get(claves[n][1]):
             st.session_state["_pedir_clave_precios"] = True
 
+    quien_sos.sincronizar(usuarios, "quien_precios")  # el que se eligió en otra sección (Edu, 4/12/2026)
     if len(usuarios) == 1:  # el perfil tiene una sola persona (Germán): ya queda elegida, sin tocar el dibujo
         unico = next(iter(usuarios))
         st.session_state["quien_precios"] = unico

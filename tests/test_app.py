@@ -12,7 +12,11 @@ APP = str(Path(__file__).resolve().parent.parent / "app.py")
 def tocar(at, prefijo, nombre):
     """Toca un nombre en una lista de botones de personas (prefijo: "pedido_de", "quien_precios"...)."""
     grupos = [p for p in at.pills if p.key and p.key.startswith(prefijo + "_")]
-    return next(p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))).set_value(nombre)
+    pill = next((p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))), None)
+    if pill is not None:
+        return pill.set_value(nombre)
+    # Ya hay alguien elegido (viene de otra sección, Edu 4/12/2026): se cambia con 🔄 Cambiar de usuario.
+    return next(b for b in at.button if (b.key or "").startswith(f"cambio_{prefijo}") and b.key.endswith(f"_{nombre}")).click()
 
 def elegir(at, nombre):
     """Toca un nombre en "¿Quién sos?" (los botones van agrupados por sector)."""
@@ -109,7 +113,7 @@ def test_avatares_en_los_botones_y_nombre_solo_en_el_registro(tmp_path, monkeypa
     assert at.pills(key="usuario_0").format_func("Claudia") == "Claudia S."
     # En trazabilidad, solo los 6 de siempre; el resto del personal va en Gestión de Precios.
     grupos = [p for p in at.pills if p.key and p.key.startswith("usuario_")]
-    assert [p.label for p in grupos] == ["⚕️ Farmacéuticas", "🛍️ Ventas"]
+    assert [p.label for p in grupos] == ["⚕️ Farmacéuticas", "💊 Ventas"]
     assert sum(len(p.options) for p in grupos) == 6
     assert any("avatar" not in m.value and "data:image/svg+xml;base64," in m.value for m in at.markdown)
     elegir(at, "Omar").run()
@@ -558,9 +562,8 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     elegir(at, "Yessi").run()
     _boton(at, "Reportes a Germán ROC").click().run()
     assert not at.exception
-    # Aunque eligió "Yessi" arriba, primero se ven los dibujos de todos (pedido de Edu, 2/12/2026).
-    assert not [p for p in at.pills if p.key == "pedido_tipo"]
-    tocar(at, "pedido_de", "Yessi").run()
+    # Eligió "Yessi" arriba: ya queda elegida también acá (pedido de Edu, 4/12/2026).
+    assert at.session_state["pedido_de"] == "Yessi"
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
     _boton(at, "Enviar el reporte a Germán").click().run()
@@ -788,7 +791,7 @@ def test_asistente_arriba_y_secciones_desplegables():
     assert not at.session_state["modo_precios"]  # al abrir uno se cierra el otro (pedido de Edu, 2/12/2026)
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.button(key="btn_modo_german").label == "📢📬 Reportes a Germán ROC"
-    assert [p for p in at.pills if (p.key or "").startswith("pedido_de_")]  # primero, quién hace el reporte
+    assert at.session_state["pedido_de"] == "Johana"  # la que se eligió en Precios sigue elegida (Edu, 4/12/2026)
     at.button(key="btn_modo_precios").click().run()
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.text_input(key="consulta_txt")  # el buscador del Asistente sigue arriba
@@ -1263,3 +1266,19 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     assert at.button(key="cambio_usuario_Fernanda").label == "Fernanda C."  # la otra, en 🔄 Cambiar de usuario
     at.button(key="cambio_usuario_Fernanda").click().run()
     assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_usuario_Fernanda").label == "Fernanda C."
+
+
+def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
+    """Pedido de Edu (4/12/2026): si Yesi se elige en Precios, ya está elegida en Reportes y en Trazabilidad."""
+    at = _entrar(_con_perfiles(), "mostra")
+    at.button(key="btn_modo_precios").click().run()
+    tocar(at, "quien_precios", "Yessi").run()
+    at.button(key="btn_modo_german").click().run()
+    assert not at.exception and at.session_state["pedido_de"] == "Yessi"
+    assert at.button(key="av_pedido_de_reportes_Yessi")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    assert at.session_state["usuario"] == "Yessi"
+    at.button(key="cambio_usuario_Maxi").click().run()  # cambia de usuario: cambia en todas
+    at.button(key="btn_modo_german").click().run()
+    assert at.session_state["pedido_de"] == "Maxi"
+    assert any("💊" in m.value and "Mostrador" in m.value for m in at.markdown)  # ícono medicinal

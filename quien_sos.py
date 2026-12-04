@@ -18,7 +18,7 @@ import streamlit as st
 
 CARPETA = Path(__file__).parent
 IMAGENES = CARPETA / "imagenes"
-ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "🛍️", "Caja": "💵", "Perfumería": "🌸",
+ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "💊", "Caja": "💵", "Perfumería": "🌸",
                  "Repo/Carga": "📦", "Mantenimiento": "🧹", "Farmacéuticas y ROC": "⚕️"}
 
 
@@ -113,6 +113,8 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
 
     def elegir(i: int) -> None:
         st.session_state[prefijo] = st.session_state.get(f"{prefijo}_{i}")
+        if st.session_state[prefijo]:  # queda activo en toda la app (Edu, 4/12/2026)
+            st.session_state[ACTIVA] = st.session_state[prefijo]
         for k in range(len(sectores)):
             if k != i:
                 st.session_state[f"{prefijo}_{k}"] = None
@@ -297,6 +299,17 @@ def fila(donde: str = ""):
     return st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small", key=f"fila_sos{donde}")
 
 
+# Quien se elige en una sección queda elegido en todas, hasta Salir o Cambiar de usuario (pedido de Edu, 4/12/2026).
+ACTIVA = "persona_activa"
+
+
+def sincronizar(usuarios: dict[str, dict], prefijo: str) -> None:
+    """Si alguien ya se eligió en otra sección y también está en esta, queda elegido acá."""
+    activa = st.session_state.get(ACTIVA)
+    if activa in usuarios and st.session_state.get(prefijo) != activa:
+        _poner(usuarios, prefijo, activa)
+
+
 def _poner(usuarios: dict[str, dict], prefijo: str, nombre: str) -> None:
     """Elige a `nombre` (como si lo hubiera tocado en los botones de ¿Quién sos?)."""
     sectores: list[str] = []
@@ -308,6 +321,7 @@ def _poner(usuarios: dict[str, dict], prefijo: str, nombre: str) -> None:
     for i, s in enumerate(sectores):
         st.session_state[f"{prefijo}_{i}"] = nombre if s == mio else None
     st.session_state[prefijo] = nombre
+    st.session_state[ACTIVA] = nombre
 
 
 def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "",

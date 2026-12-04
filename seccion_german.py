@@ -332,6 +332,7 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
     import perfiles
 
     yo = perfiles.yo(st.session_state.get("perfil"))
+    quien_sos.sincronizar(usuarios, key)  # el que se eligió en otra sección (Edu, 4/12/2026)
     if len(usuarios) == 1:  # el perfil es de una sola persona: ya queda elegida (Edu, 4/12/2026)
         st.session_state[key] = next(iter(usuarios))
     elif yo in usuarios and not st.session_state.get(key):  # perfil de Omar: ya queda elegido él

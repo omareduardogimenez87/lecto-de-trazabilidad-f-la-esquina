@@ -138,7 +138,11 @@ def escanear(at, codigo):
 def elegir_quien(at, nombre="Johana"):
     """En Gestión de Precios primero se toca el nombre; recién ahí aparecen las opciones (pedido de Edu, 2/12/2026)."""
     grupos = [p for p in at.pills if (p.key or "").startswith("quien_precios_")]
-    next(p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))).set_value(nombre).run()
+    pill = next((p for p in grupos if p.format_func(nombre).endswith(tuple(p.options))), None)
+    if pill is not None:
+        pill.set_value(nombre).run()
+    elif at.session_state["quien_precios"] != nombre:  # ya hay alguien (de otra sección): 🔄 Cambiar de usuario
+        at.button(key=f"cambio_quien_precios_precios_{nombre}").click().run()
 
 
 def herramienta(at, clave):

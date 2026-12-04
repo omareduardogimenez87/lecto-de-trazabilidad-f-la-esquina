@@ -601,8 +601,11 @@ def _probar_clave(con_aviso: bool) -> None:
 
 def _salir_del_perfil() -> None:
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
-              "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german"):
+              "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
+              "persona_activa", "pedido_de", "quien_precios"):
         st.session_state.pop(k, None)
+    for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios)_\d+$", str(k))]:
+        st.session_state.pop(k, None)  # los botones de personas, sin nadie marcado
 
 
 if CLAVES_PERFILES and not st.session_state.get("entro"):
@@ -894,6 +897,7 @@ with cuerpo_trazabilidad:
         _de_traz = {n: u for n, u in _de_traz.items() if not u.get("rol", "").lower().startswith("farmac")}
     if not _de_traz:  # por si un perfil se queda sin nadie: mejor todos que ninguno
         _de_traz = quien_sos.de_trazabilidad(USUARIOS)
+    quien_sos.sincronizar(_de_traz, "usuario")  # el que se eligió en otra sección (Edu, 4/12/2026)
     # El perfil es de una persona (Omar): ya queda elegida, sin tocar el dibujo (pedido de Edu, 4/12/2026).
     if len(_de_traz) == 1:
         st.session_state["usuario"] = next(iter(_de_traz))
