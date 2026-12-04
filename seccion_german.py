@@ -20,6 +20,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import animacion
+import exportar
 
 from lector import personal, registro
 
@@ -857,6 +858,8 @@ def _excel(df, nombre: str, clave: str, etiqueta: str = "⬇️ Descargar Excel"
     st.download_button(etiqueta, registro.a_excel(tabla, titulo), archivo,
                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
                        use_container_width=True, help="Se baja una planilla de Excel (.xlsx) para abrir o imprimir")
+    # 🖨️ Imprimir y PDF de la misma lista, con íconos clásicos (pedido de Omar, 4/12/2026).
+    exportar.botones(tabla, titulo, archivo.removesuffix(".xlsx"), f"german_{clave}")
 
 
 def _leyenda() -> str:
@@ -1005,7 +1008,7 @@ def bandeja(clave: str) -> None:
     with abajo:  # se dibuja abajo, pero se arma primero: así los filtros ya cuentan para la lista de arriba
         with st.expander("🧰 Más herramientas de la bandeja", key="herramientas_bandeja"):
             vista = _filtrar(lista, "bandeja") if not lista.empty else lista
-            st.markdown("**📊 Descargar en Excel** (con la fecha de hoy en el nombre)")
+            st.markdown("**📊 Descargar en Excel, imprimir o PDF** (con la fecha de hoy en el nombre)")
             if not sin_procesar.empty:
                 _excel(sin_procesar, "Reportes sin procesar", "sin_procesar",
                        f"📥 Reportes sin procesar ({len(sin_procesar)})")

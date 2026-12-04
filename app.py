@@ -34,6 +34,7 @@ import seccion_german
 import perfiles
 import quien_sos
 import seccion_precios
+import exportar
 from cache_seguro import cache_objetos
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
@@ -1614,11 +1615,14 @@ def descargas(tabla, nombre: str, clave: str) -> None:
                 " box-shadow: 0 3px 10px rgba(29, 111, 66, .18); }"
                 f" .st-key-xlsx_{clave} button p {{ font-size: 1.2rem !important; font-weight: 800; color: #1D6F42; }}"
                 "</style>", unsafe_allow_html=True)
+    st.markdown(exportar.estilo_iconos({exportar.ICONO_EXCEL: [f"xlsx_{clave}"]}), unsafe_allow_html=True)
     st.download_button(
-        "📊 Descargar trazabilidad a Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
+        "Descargar trazabilidad a Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
         use_container_width=True,
     )
+    # 🖨️ Imprimir y PDF de la misma tabla (pedido de Omar, 4/12/2026).
+    exportar.botones(tabla, titulo, archivo, f"traza_{clave}")
 
 
 datos = registro.leer() if puede_ver_registros else registro.leer().iloc[0:0]

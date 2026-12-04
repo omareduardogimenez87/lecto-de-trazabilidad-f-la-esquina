@@ -619,6 +619,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert any("No hay reportes en proceso" in i.value for i in at.info)
     at.segmented_control(key="lista_bandeja").set_value("finalizados").run()
     assert [b for b in at.get("download_button") if "Todos los reportes (" in str(b.proto)]  # planilla de Excel
+    assert any(b.key == "pdf_german_todos" for b in at.get("download_button"))  # y en PDF (Omar, 4/12/2026)
     _boton(at, "🗑️ Eliminar").click().run()
     _boton(at, "Sí, eliminar").click().run()
     assert len(registro.leer_pedidos()) == 1  # primero pregunta dos veces
@@ -1258,7 +1259,11 @@ def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeyp
     dias = [e.label for e in at.expander if e.label.startswith("📅")]
     assert dias[0] == "📅 Hoy (1)" and dias[1].endswith("· ⏰ 5 días")
     assert any(e.label.startswith("🧰 Más herramientas de trazabilidad") for e in at.expander)
-    assert any(b.label == "📊 Descargar trazabilidad a Excel" for b in at.get("download_button"))
+    assert any(b.label == "Descargar trazabilidad a Excel" for b in at.get("download_button"))
+    # Imprimir y PDF de la misma tabla (Omar, 4/12/2026)
+    assert any(b.key == "pdf_traza_pend" for b in at.get("download_button"))
+    at.button(key="imprimir_traza_pend").click().run()
+    assert not at.exception and any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.text_input(key="buscar_pend").input("S5").run()
     assert any("1 registro(s) para revisar" in m.value for m in at.markdown)
 

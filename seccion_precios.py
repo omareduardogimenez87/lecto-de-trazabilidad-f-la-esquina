@@ -580,8 +580,8 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
                                                args=(k_buscar, palabra), use_container_width=True)
             else:
                 st.info("No hay carteles con esa elección.")
-        st.caption("Salen de a 6 por corte, primero los de mayor descuento en $. **🖨️ Imprimir** los manda directo "
-                   "a la impresora; **⬇️** baja el Word.")
+        st.caption("Salen de a 6 por corte, primero los de mayor descuento en $. **Imprimir** los manda directo "
+                   "a la impresora; **PDF** es para el celular y **Word** baja el archivo.")
         mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         eleccion = _nombre_eleccion(elegidos_todos, buscar)
         partes = [p for p in (("con", "con precio", n_con, con, html_con, claves_con, pdf_con),
@@ -590,7 +590,7 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
             # 🖨️ Imprimir directo, sin Word (pedido de Omar, 4/12/2026); abajo, el Word por si hace falta.
             cols = st.columns(2)
             for col, (k, texto, n, _, pagina, claves, _pdf) in zip(cols, partes):
-                col.button(f"🖨️ Imprimir {texto} ({n})", key=f"{fuente}_imprimir_{k}", type="primary",
+                col.button(f"Imprimir {texto} ({n})", key=f"{fuente}_imprimir_{k}", type="primary",
                            use_container_width=True, on_click=_pedir_impresion,
                            args=(f"{fuente}_imprimir_{k}", pagina, [(c, nom, 1) for c, nom in claves]))
             for k, *_ in partes:
@@ -598,13 +598,13 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
             cols = st.columns(2)
             for col, (k, texto, n, _, _, claves, archivo_pdf) in zip(cols, partes):
                 # 📄 PDF: para el celular (Omar, 4/12/2026), se abre y se imprime o se comparte.
-                col.download_button(f"📄 PDF {texto} ({n})", archivo_pdf, mime="application/pdf",
+                col.download_button(f"PDF {texto} ({n})", archivo_pdf, mime="application/pdf",
                                     file_name=f"{nombre} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.pdf",
                                     use_container_width=True, key=f"{fuente}_pdf_{k}",
                                     on_click=_anotar_impresos, args=([(c, nom, 1) for c, nom in claves],))
             cols = st.columns(2)
             for col, (k, texto, n, archivo, _, claves, _pdf) in zip(cols, partes):
-                col.download_button(f"⬇️ Word {texto} ({n})", archivo,
+                col.download_button(f"Word {texto} ({n})", archivo,
                                     file_name=f"{nombre} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.docx",
                                     mime=mime, use_container_width=True,
                                     key=f"{fuente}_{'con_precio' if k == 'con' else 'solo_pct'}",
@@ -632,13 +632,13 @@ def _descarga() -> None:
         anotar = [(it["codigo"], carteles.nombre_del_cartel(it["oferta"].producto, it["oferta"].presentacion), copias(it))
                   for it in listos]
         # 🖨️ Imprimir directo, sin Word (pedido de Omar, 4/12/2026).
-        c0.button(f"🖨️ Imprimir {total} cartel(es)", key="imprimir_carteles", type="primary", use_container_width=True,
+        c0.button(f"Imprimir {total} cartel(es)", key="imprimir_carteles", type="primary", use_container_width=True,
                   on_click=_pedir_impresion, args=("imprimir_carteles", carteles.html(lista), anotar))
         # 📄 PDF para el celular (Omar, 4/12/2026): se abre con el visor y se imprime o se comparte.
-        c3.download_button("📄 PDF (celular)", carteles.pdf(lista), mime="application/pdf",
+        c3.download_button("PDF (celular)", carteles.pdf(lista), mime="application/pdf",
                            file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf", use_container_width=True,
                            key="pdf_carteles", on_click=_anotar_impresos, args=(anotar,))
-        c1.download_button("⬇️ Descargar en Word (.docx)", carteles.generar(lista),
+        c1.download_button("Word (.docx)", carteles.generar(lista),
                            file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.docx",
                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                            use_container_width=True, key="descargar_carteles",
@@ -1075,6 +1075,17 @@ def _quien_sos(claves: dict | None = None) -> bool:
     return bool(elegido)
 
 
+# Íconos clásicos en los botones de imprimir, PDF y Word (pedido de Omar, 4/12/2026), en vez de emojis.
+from exportar import ICONO_IMPRIMIR, ICONO_PDF, ICONO_WORD, estilo_iconos  # noqa: E402
+
+_BOTONES_CON_ICONO = {
+    ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "prov") for k in ("con", "sin")],
+    ICONO_PDF: ["pdf_carteles"] + [f"{f}_pdf_{k}" for f in ("mes", "prov") for k in ("con", "sin")],
+    ICONO_WORD: ["descargar_carteles"] + [f"{f}_{k}" for f in ("mes", "prov") for k in ("con_precio", "solo_pct")],
+}
+ESTILO_ICONOS = estilo_iconos(_BOTONES_CON_ICONO)
+
+
 def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None = None) -> None:
     st.subheader("🏷️ Gestión de Precios")
     if not _quien_sos(claves):
@@ -1083,6 +1094,7 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
             st.info("👆 Tocá tu nombre para ver las opciones de Gestión de Precios.")
         return
     _juntar_repetidos()
+    st.markdown(ESTILO_ICONOS, unsafe_allow_html=True)
     del_word, del_excel = listas()
     # Como las pantallas de autogestión (pedido de Edu, 2/12/2026): primero "¿Qué querés hacer?" con botones grandes
     # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
@@ -1150,8 +1162,8 @@ def _como_imprimir() -> None:
             "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
             "2. Tocá **🖨️ Imprimir**: se abre la ventana de imprimir con los carteles. Elegí la **3nStar** y tocá "
             "Imprimir. Salen uno abajo del otro, de a 6 por corte.\n"
-            "3. Si preferís Word, tocá **⬇️ Descargar en Word**, abrilo y Archivo → Imprimir → **3nStar**.\n"
-            "4. **Desde el celular:** tocá **📄 PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
+            "3. Si preferís Word, tocá **Word (.docx)**, abrilo y Archivo → Imprimir → **3nStar**.\n"
+            "4. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
             "con el ancho de la 3nStar).\n\n"
             "**Para que imprima directo, sin la ventana (solo en la PC de la farmacia):**\n"
             "1. Poné la **3nStar** como impresora predeterminada de Windows (Configuración → Impresoras).\n"

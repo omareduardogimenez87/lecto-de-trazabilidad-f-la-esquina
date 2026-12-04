@@ -201,7 +201,7 @@ def test_seccion_precios_con_la_pistola():
     assert pistola(at).value == "" and len(tanda) == 3
     assert tanda[-1]["codigo"] == "7798140257998" and tanda[-1]["copias"] == 3
     assert at.number_input(key=f"copias_{tanda[-1]['id']}").value == 3
-    assert any(b.label == "📄 PDF (celular)" for b in at.get("download_button"))
+    assert any(b.label == "PDF (celular)" for b in at.get("download_button"))
     at.button(key="imprimir_carteles").click().run()  # 🖨️ Imprimir directo (Omar, 4/12/2026)
     assert not at.exception and not at.session_state["_para_imprimir"]
     assert any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
@@ -536,3 +536,13 @@ def test_nombre_en_un_solo_renglon():
     c = carteles.Cartel("GENIOL PLUS RAP ACC CAPS.BL. X 12", "7796285289362", "A", None, None, regular=7320.10)
     xml = texto_del_docx(carteles.generar([c]))
     assert f'w:val="{int(carteles.tamano_nombre(c.nombre) * 2)}"' in xml and ">7796285289362<" in xml
+
+
+def test_tabla_en_pdf_e_impresion():
+    import pandas as pd
+
+    import exportar
+    df = pd.DataFrame({"Guardado el": ["04/12/2026 10:00"], "Producto": ["IBUPIRAC <400>"], "Lote": [None]})
+    assert exportar.tabla_pdf(df, "Listado").startswith(b"%PDF")
+    pagina = exportar.tabla_html(df, "Listado")
+    assert "A4 landscape" in pagina and "IBUPIRAC &lt;400&gt;" in pagina and ">None<" not in pagina
