@@ -115,6 +115,12 @@ def test_genera_el_docx_de_a_6_carteles_por_hoja():
     assert ">2X1<" in xml and ">PAGÁS<" in xml and "$6.850,00" in xml
     assert ">PRECIO REGULAR <" in xml and "$10.000,00" in xml and ">30%<" in xml and ">DTO<" in xml and "$7.000,00" in xml
     assert "+ DE REGALO FACTOR AE X100 ML" in xml and "DESDE EL" not in xml
+    # Sin las líneas de los costados (Omar, 4/12/2026): solo las de arriba y abajo.
+    import re
+    for bordes in re.findall(r"<w:(?:tbl|tc)Borders>.*?</w:(?:tbl|tc)Borders>", xml):
+        for lado in ("left", "right", "insideV"):
+            m = re.search(rf'<w:{lado} [^>]*w:val="(\w+)"', bordes)
+            assert m is None or m.group(1) == "nil", bordes
     xml = texto_del_docx(carteles.generar(lista * 7))  # 14 carteles: 6 + 6 + 2
     assert xml.count("<w:tbl>") == 14 and xml.count("<w:sectPr") == 3
     assert [len(g) for g in carteles.grupos(lista * 7)] == [6, 6, 2]

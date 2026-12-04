@@ -271,6 +271,18 @@ def _tabla(modelo_tbl, c: Cartel):
     for otra in (celdas[0], celdas[2]):
         tr.remove(otra)
     celda.find("w:tcPr/w:tcW", NS).set(_q("w"), str(ANCHO_CARTEL))
+    # Sin las líneas de los costados: quedan solo las de arriba y abajo (Omar, 4/12/2026).
+    for bordes, lados in ((tp.find("w:tblBorders", NS), ("left", "right", "insideV")),
+                          (celda.find("w:tcPr/w:tcBorders", NS), ("left", "right"))):
+        if bordes is None:
+            continue
+        for lado in lados:
+            b = bordes.find(f"w:{lado}", NS)
+            if b is None:
+                b = etree.SubElement(bordes, _q(lado))
+            for k in list(b.attrib):
+                del b.attrib[k]
+            b.set(_q("val"), "nil")
     for p in celda.findall("w:p", NS):
         celda.remove(p)
     for p in _parrafos(c):
