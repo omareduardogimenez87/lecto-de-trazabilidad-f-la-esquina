@@ -12,6 +12,7 @@ vale solo para la tanda de esa pestaña: no se guarda.
 
 from __future__ import annotations
 
+import copy
 import re
 
 import hmac
@@ -110,7 +111,10 @@ def _mtime(ruta) -> float:
     return ruta.stat().st_mtime if ruta.exists() else 0
 
 
-@st.cache_data(show_spinner=False)
+# Las listas de Oferta se guardan con cache_resource (sin pickle) y se entregan copiadas: después de un merge,
+# Streamlit Cloud puede quedar con dos versiones de la clase Oferta y cache_data no la podía guardar
+# (PicklingError en la bandeja de Germán, 4/12/2026).
+@st.cache_resource(show_spinner=False)
 def _del_word(_mt: float) -> list[Oferta]:
     try:
         return precios.leer() if precios.ARCHIVO.exists() else []
@@ -118,7 +122,7 @@ def _del_word(_mt: float) -> list[Oferta]:
         return []  # si el Word viene con otro formato, que no se caiga la app
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def _del_excel(_mt: float, _mt_mes: float = 0) -> list[Oferta]:
     lista = ofertas.leer() if ofertas.ARCHIVO.exists() else []
     if ofertas.ARCHIVO_MES.exists():
@@ -130,10 +134,11 @@ def _del_excel(_mt: float, _mt_mes: float = 0) -> list[Oferta]:
 
 
 def listas() -> tuple[list[Oferta], list[Oferta]]:
-    return _del_word(_mtime(precios.ARCHIVO)), _del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES))
+    return (copy.deepcopy(_del_word(_mtime(precios.ARCHIVO))),
+            copy.deepcopy(_del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES))))
 
 
-@st.cache_data(ttl=30, show_spinner=False)
+@st.cache_resource(ttl=30, show_spinner=False)
 def _aprobados_cache() -> list[Oferta]:
     try:
         return carteles.aprobados(registro.leer_borradores().to_dict("records"))
@@ -143,7 +148,7 @@ def _aprobados_cache() -> list[Oferta]:
 
 def aprobados() -> list[Oferta]:
     """Los precios que Edu validó (lista final). Mandan sobre el Word y el Excel."""
-    return _aprobados_cache()
+    return copy.deepcopy(_aprobados_cache())
 
 
 def _borradores() -> list[dict]:
