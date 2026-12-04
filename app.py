@@ -487,6 +487,18 @@ def secretos() -> dict:
         return {}
 
 
+def clave_del_padron() -> str:
+    """padron_clave de Secrets. También la encuentra si quedó pegada debajo de una sección [algo]
+    (en TOML, todo lo que va después de [algo] pertenece a esa sección)."""
+    datos = secretos()
+    if datos.get("padron_clave"):
+        return str(datos["padron_clave"]).strip()
+    for valor in datos.values():
+        if isinstance(valor, dict) and valor.get("padron_clave"):
+            return str(valor["padron_clave"]).strip()
+    return ""
+
+
 # Botón "Escanear código o producto" del Asistente. Apagado hasta tener los códigos cargados;
 # se prende en Secrets con  escaneo_activo = true  (el código del lector queda intacto).
 ESCANEO_ACTIVO = str(secretos().get("escaneo_activo", False)).strip().lower() in ("true", "1", "si", "sí")
@@ -2891,9 +2903,13 @@ if consultas.ARCHIVO.exists():
         dni = padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None
         if dni:
             # "25333620", "dni ..." o "issp ...": en qué listas figura (OSDOP, ISSPSE...) (sin nombre ni enfermedad).
-            datos_padron, clave = padron.leer(), str(secretos().get("padron_clave", ""))
-            if not datos_padron or not clave:
+            datos_padron, clave = padron.leer(), clave_del_padron()
+            if not datos_padron:
                 st.info("🪪 Los padrones (OSDOP, ISSPSE) todavía no están cargados.")
+            elif not clave:
+                # 4/12/2026: en la nube decía "no están cargados" cuando lo que faltaba era la clave en Secrets.
+                st.error("🔑 Falta la clave del padrón en Secrets: agregá el renglón padron_clave = \"...\" "
+                         "arriba de todo en Streamlit → Settings → Secrets.")
             else:
                 otra_clave = padron.listas_con_otra_clave(datos_padron, clave)
                 if otra_clave:
