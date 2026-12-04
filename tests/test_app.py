@@ -941,6 +941,95 @@ def test_contrasena_entra_sola_sin_apretar_entrar():
     assert not at.exception and [t for t in at.text_input if t.key == "consulta_txt"]
 
 
+def _padron_de_prueba(monkeypatch, clave="prueba"):
+    from lector import padron
+
+    listas = {"OSDOP": [padron.codigo("20111222", clave)], "OSDOP Monotributo": [padron.codigo("30111222", clave)],
+              "Cobertura especial": [padron.codigo("20111222", clave)], "ISSPSE": [padron.codigo("27111222", clave)]}
+    datos = {"listas": listas, "meses": {n: "diciembre 2026" for n in listas}, "mes": "diciembre 2026",
+             "controles": {n: padron.control(clave) for n in listas}}
+    monkeypatch.setattr(padron, "leer", lambda *a, **k: datos)
+
+
+def _buscar_dni(texto):
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["padron_clave"] = "prueba"
+    at.run()
+    at.text_input(key="consulta_txt").input(texto)
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    return " ".join(m.value for m in at.markdown)
+
+
+def test_dni_cartel_afiliado_osdop_activo(monkeypatch):
+    _padron_de_prueba(monkeypatch)
+    texto = _buscar_dni("dni 20111222")
+    assert "afiliado OSDOP activo" in texto and "Cobertura especial" in texto
+
+
+def test_dni_cartel_monotributista(monkeypatch):
+    _padron_de_prueba(monkeypatch)
+    assert "afiliado OSDOP Monotributista" in _buscar_dni("30111222")
+
+
+def test_dni_cartel_isspse_es_medico(monkeypatch):
+    _padron_de_prueba(monkeypatch)
+    assert "afiliado ISSPSE con convenio" in _buscar_dni("issp 27111222")
+
+
+def test_dni_cartel_no_esta_en_la_base(monkeypatch):
+    _padron_de_prueba(monkeypatch)
+    texto = _buscar_dni("dni 12345678")
+    assert "no está en la base de datos" in texto and "OSDOP" in texto and "ISSPSE" in texto
+
+
+def test_cobertura_si_y_no_en_cartel():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("sertal perlas vale salud")
+    at.button(key="btn_buscar").click().run()
+    assert any("SÍ · Vale Salud cubre SERTAL PERLAS: 20 %" in m.value for m in at.markdown)
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("buscapina vale salud")
+    at.button(key="btn_buscar").click().run()
+    assert any("Vale Salud NO cubre BUSCAPINA" in m.value for m in at.markdown)
+
+
+def test_obra_social_por_sucursal_con_aviso():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("scis bolivia")
+    at.button(key="btn_buscar").click().run()
+    texto = " ".join(m.value for m in at.markdown)
+    assert "SCIS NO se trabaja en Bolivia" in texto and "Germán (ROC)" in texto
+
+
+def _pami_de_prueba(monkeypatch):
+    from lector import alfabeta
+    from tests.test_alfabeta import SINGULAIR, CLINAL
+
+    import streamlit as st
+
+    st.cache_data.clear()  # otra prueba pudo dejar guardada una respuesta vacía de AlfaBeta
+    paginas = {"singulair": SINGULAIR, "clinal": CLINAL}
+    monkeypatch.setattr(alfabeta, "pedir", lambda marca: alfabeta.leer_pagina(paginas[alfabeta.slug(marca)], marca)
+                        if alfabeta.slug(marca) in paginas else None)
+
+
+def _buscar(texto):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input(texto)
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    return " ".join(m.value for m in at.markdown)
+
+
+def test_pami_cartel_si_no_y_sin_dato(monkeypatch):
+    _pami_de_prueba(monkeypatch)
+    assert "SÍ · PAMI cubre SINGULAIR 10 mg comp.x 30: el afiliado paga $ 36.828,50" in _buscar("singulair 10 pami")
+    assert "SÍ · PAMI cubre SINGULAIR" in _buscar("singulair pami")
+    assert "PAMI NO cubre SINGULAIR 5" in _buscar("singulair 5 pami")
+    assert "PAMI NO cubre CLINAL" in _buscar("clinal pami")
+    assert "No pude consultar PAMI" in _buscar("inventadol pami")
+
 def test_cada_uno_cambia_su_dibujo_y_apodo_hasta_2_veces_por_dia(tmp_path, monkeypatch):
     """✏️ Mi dibujo y apodo (pedido de Edu, 2/12/2026): galería o armar el suyo, apodo, máximo 2 cambios por día."""
     import avatar_propio

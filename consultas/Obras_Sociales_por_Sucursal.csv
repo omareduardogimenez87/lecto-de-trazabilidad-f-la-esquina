@@ -1,0 +1,27 @@
+obra;alias;regla;sucursales;fuente;nota
+OSPIF;;solo;Esquina 1, Norte, Chasqui, Belgrano, Termas 1, Fernández;Instructivo de Obras Sociales (07/09/2026);Desde el 01/09/2026, vía Lignum. "La Esquina SRL" tomada como Esquina 1
+Osalara;;solo;25 de Mayo, Avellaneda;Instructivo de Obras Sociales (07/09/2026);Avellaneda solo planes ambulatorios; autorizaciones y planes especiales solo en 25 de Mayo
+Red de Seguro;red de seguros;solo;Esquina 1, Esquina 2, Mitre, 25 de Mayo, Avellaneda, 9 de Julio, Independencia, Belgrano;Instructivo de Obras Sociales (07/09/2026);
+NOBIS;;todas;;Instructivo de Obras Sociales (07/09/2026);Por Compañía, excepto Termas, Norte e Inmigrantes, que la tienen por Colegio
+VITTA;vita;solo;25 de Mayo, Avellaneda;Confirmado por Omar;Coseguro
+IOSEP;;todas_cartel;;cartel;
+Serv. Social Municipal;municipal;todas_cartel;;cartel;
+Boreal;;todas_cartel;;cartel;
+Ospatca;;todas_cartel;;cartel;
+OSPE;;todas_cartel;;cartel;
+SADAIC;;todas_cartel;;cartel;
+San Pedro;;todas_cartel;;cartel;
+Sancor;;todas_cartel;;cartel;
+Medicus;;todas_cartel;;cartel;
+Medife;;todas_cartel;;cartel;
+OSDE;;todas_cartel;;cartel;
+Camioneros;oscoca;todas_cartel;;cartel;
+PAMI;;todas_cartel;;cartel;Por FACAF en la mayoría; por Colegio en 25 de Mayo, Avellaneda y Esquina 1
+Policía Federal;;todas_cartel;;cartel;En la Mitre hoy está suspendida
+Poder Judicial;;todas_menos;Esquina 1;cartel;
+SCIS;;todas_menos;Bolivia, Oeste;cartel;
+MPN;;todas_menos;Bolivia, Oeste;cartel;Por FACAF o por COFA según la sucursal
+Unión Personal;union personal;solo;9 de Julio, 25 de Mayo, Avellaneda, Esquina 1;cartel;No confundir con el coseguro UPCN
+Galeno;;todas_menos;Mitre, 25 de Mayo, Oeste;cartel;En la Mitre: no, hasta nuevo aviso
+Iosfa;;solo;Esquina 1;cartel;
+Asistmed;;solo;Esquina 1;cartel;
