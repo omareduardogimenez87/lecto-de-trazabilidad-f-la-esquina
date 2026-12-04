@@ -1622,7 +1622,7 @@ def descargas(tabla, nombre: str, clave: str) -> None:
         use_container_width=True,
     )
     # 🖨️ Imprimir y PDF de la misma tabla (pedido de Omar, 4/12/2026).
-    exportar.botones(tabla, titulo, archivo, f"traza_{clave}")
+    exportar.botones(tabla, titulo, archivo, f"traza_{clave}", grande=True)
 
 
 datos = registro.leer() if puede_ver_registros else registro.leer().iloc[0:0]
