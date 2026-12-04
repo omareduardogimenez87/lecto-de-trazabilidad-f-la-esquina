@@ -100,4 +100,4 @@ Para reemplazar uno: subirlo con **el mismo nombre** a `consultas/`.
 Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y por qué). Si cambia una regla, un perfil, un secret o un archivo de datos, se corrige también la sección de arriba.
 
 - PR 100 (4/12): Reportes a Germán más limpios: tipo en desplegable, 🔧 Procesar y sin botón Nuevos.
-- PR (este) (4/12): se crea RESUMEN.md para que cada hilo nuevo arranque leyéndolo.
+- PR 101 (4/12): se crea RESUMEN.md para que cada hilo nuevo arranque leyéndolo.
