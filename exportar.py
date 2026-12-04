@@ -61,11 +61,14 @@ def pedir_impresion(clave: str, pagina: str) -> None:
 
 
 def lanzar_impresion(clave: str) -> None:
-    """Abre la ventana de imprimir del navegador con la página (una sola vez por toque)."""
+    """Abre la ventana de imprimir del navegador con la página (una sola vez por toque).
+    Cada toque lleva un número distinto: si no, Streamlit reusaba el mismo cuadro y la segunda vez no
+    imprimía nada (lo vio Omar el 4/12/2026)."""
     pagina = st.session_state.get("_para_imprimir", {}).pop(clave, None)
     if not pagina:
         return
-    components.html(f"""<script>
+    vez = st.session_state["_veces_impreso"] = st.session_state.get("_veces_impreso", 0) + 1
+    components.html(f"""<!-- impresión {vez} --><script>
 const f = document.createElement('iframe');
 f.style.cssText = 'position:fixed;width:0;height:0;border:0;';
 (document.body || document.documentElement).appendChild(f);
