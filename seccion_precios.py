@@ -871,6 +871,7 @@ def olvidar_persona() -> None:
     """Al abrir Gestión de Precios no queda nadie elegido: se vuelven a ver los dibujos (como en Reportes)."""
     for k in [k for k in st.session_state if k == "quien_precios" or str(k).startswith("quien_precios_")]:
         st.session_state[k] = None
+    st.session_state["herramienta_precios"] = None  # se vuelve a ver el menú ¿Qué querés hacer?
 
 
 def _quien_sos(claves: dict | None = None) -> bool:
@@ -915,7 +916,26 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
         return
     _juntar_repetidos()
     del_word, del_excel = listas()
-    _periodo(del_word, del_excel)
+    # Como las pantallas de autogestión (pedido de Edu, 2/12/2026): primero "¿Qué querés hacer?" con botones grandes
+    # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
+    abierta = st.session_state.get("herramienta_precios")
+    if abierta not in {c for c, *_ in HERRAMIENTAS}:
+        _periodo(del_word, del_excel)
+        _inicio()
+        return
+    st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
+    st.button("◀ Volver al menú", key="volver_precios", on_click=_ir_a, args=(None,), use_container_width=True)
+    if abierta == "escanear":
+        _escanear(con_fotos)
+        return
+    if _tanda():
+        st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
+                  on_click=_ir_a, args=("escanear",), use_container_width=True)
+    _herramientas(clave_validar, del_word, del_excel, abierta)
+
+
+def _escanear(con_fotos: bool) -> None:
+    """📟 La pistola, la lista de carteles y el botón para imprimir."""
     with st.container(key="pistola"):
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
@@ -924,7 +944,6 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba
         _tarjeta(it, con_fotos)
-    _herramientas(clave_validar, del_word, del_excel)
 
 
 def _como_imprimir() -> None:
@@ -937,45 +956,73 @@ def _como_imprimir() -> None:
             "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
 
 
-# Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Se toca uno y abajo se
-# abre esa herramienta; tocarlo otra vez la cierra. De a una por vez, así la pantalla queda corta.
+# Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Tipo autogestión: cada uno
+# con su color y una línea que dice para qué sirve. Se toca uno y se ve solo esa pantalla.
 HERRAMIENTAS = [
-    ("mes", "🖨️", "Descuentos OTC"), ("linea", "📋", "Ofertas por línea"),
-    ("agrupadas", "📊", "Ofertas agrupadas"), ("proponer", "✏️", "Crear o editar artículo"),
-    ("retirar", "⚠️", "Carteles a retirar"), ("notas", "📝", "Notas para mejorar la app"),
-    ("imprimir", "❓", "Cómo imprimir"),
+    ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
+    ("mes", "🖨️", "Descuentos OTC", "Todos los del mes, por rubro", "#E07A1F"),
+    ("linea", "📋", "Ofertas por línea", "Toda una marca junta", "#7A5AC8"),
+    ("agrupadas", "📊", "Ofertas agrupadas", "Por vencimiento, marca o tipo", "#2E86DE"),
+    ("proponer", "✏️", "Crear o editar artículo", "Un precio nuevo o corregido", "#2F9E5B"),
+    ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
+    ("notas", "📝", "Notas para mejorar la app", "Contale a Omar qué cambiar", "#8B5A9E"),
+    ("imprimir", "❓", "Cómo imprimir", "Paso a paso con la 3nStar", "#6B7A8F"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
-ESTILO_HERRAMIENTAS = """<style>
-.st-key-herramientas_precios [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .6rem !important; }
-.st-key-herramientas_precios [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
-.st-key-herramientas_precios button { min-height: 4.6rem; border-radius: 1rem; flex-direction: column;
-  box-shadow: 0 2px 8px rgba(30, 154, 168, .15); border: 1.5px solid #bfe6ea; background: #f4fbfc; }
-.st-key-herramientas_precios button[kind="primary"] { background: #1E9AA8 !important; border-color: #1E9AA8 !important; }
-.st-key-herramientas_precios button p { font-size: 1rem !important; font-weight: 700; line-height: 1.2; white-space: normal; }
+
+
+def _estilo_herramientas() -> str:
+    colores = "\n".join(
+        f".st-key-herr_{c} button {{ background: {color} !important; border-color: {color} !important; }}"
+        for c, _, _, _, color in HERRAMIENTAS)
+    return f"""<style>
+.st-key-herramientas_precios [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: .6rem !important; }}
+.st-key-herramientas_precios [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+.st-key-herramientas_precios button {{ min-height: 6.2rem; border-radius: 1.1rem; flex-direction: column;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .14); border: none; }}
+.st-key-herramientas_precios button:active {{ transform: scale(.97); }}
+.st-key-herramientas_precios button p {{ color: #fff !important; font-size: 1.05rem !important; font-weight: 800;
+  line-height: 1.2; white-space: normal; }}
+.st-key-herramientas_precios button p em {{ display: block; font-style: normal; font-weight: 500; font-size: .8rem;
+  opacity: .92; margin-top: .25rem; }}
+.st-key-herr_escanear button {{ min-height: 5.2rem; }}
+.st-key-volver_precios button {{ min-height: 3.4rem; border-radius: 1rem; font-weight: 800; background: #f1f3f6;
+  border: 2px solid #c9d1db; }}
+.st-key-volver_precios button p {{ font-size: 1.15rem !important; font-weight: 800; }}
+.st-key-ir_a_lista button {{ border-radius: .9rem; background: #e4f5f7; border: 1.5px solid #1E9AA8; }}
+{colores}
 </style>"""
 
 
-def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+def _ir_a(clave: str | None) -> None:
+    st.session_state["herramienta_precios"] = clave
+
+
+def _inicio() -> None:
+    """La pantalla de entrada: ¿Qué querés hacer? El de escanear, solo y ancho; los demás, de a dos."""
+    st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
+    st.markdown("### ¿Qué querés hacer?")
+    with st.container(key="herramientas_precios"):
+        clave, icono, nombre, ayuda, _ = HERRAMIENTAS[0]
+        if _tanda():
+            ayuda = f"Tenés {_cuantos()} cartel(es) en la lista"
+        st.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
+                  on_click=_ir_a, args=(clave,))
+        resto = HERRAMIENTAS[1:]
+        for fila in range(0, len(resto), 2):
+            columnas = st.columns(2)
+            for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
+                col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
+                           on_click=_ir_a, args=(clave,))
+
+
+def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "linea": lambda: _por_linea(del_word),
         "retirar": lambda: _retirar(del_word, del_excel), "agrupadas": lambda: _agrupadas(del_word, del_excel),
         "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
         "imprimir": _como_imprimir,
     }
-    abierta = st.session_state.get("herramienta_precios")
-
-    def tocar(clave: str) -> None:
-        st.session_state["herramienta_precios"] = None if st.session_state.get("herramienta_precios") == clave else clave
-
-    st.markdown(ESTILO_HERRAMIENTAS, unsafe_allow_html=True)
-    st.markdown("**🧰 Herramientas**")
-    with st.container(key="herramientas_precios"):
-        for fila in range(0, len(HERRAMIENTAS), 2):
-            columnas = st.columns(2)
-            for col, (clave, icono, nombre) in zip(columnas, HERRAMIENTAS[fila:fila + 2]):
-                col.button(f"{icono} {nombre}", key=f"herr_{clave}", use_container_width=True, on_click=tocar,
-                           args=(clave,), type="primary" if abierta == clave else "secondary")
     if abierta in dibujar:
         st.session_state["_panel_dibujado"] = False
         dibujar[abierta]()
