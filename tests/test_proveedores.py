@@ -48,3 +48,25 @@ def test_cartel_de_proveedor_antes_ahora_y_mi_esquina():
     xml = zipfile.ZipFile(io.BytesIO(carteles.generar([con_precio, carteles.cartel_de(o)]))).read("word/document.xml").decode()
     assert ">Antes <" in xml and "<w:strike/>" in xml and ">Ahora <" in xml and ">25%<" in xml
     assert xml.count(carteles.LEYENDA_MI_ESQUINA) == 2
+
+
+def test_acciones_de_proveedores_en_gestion_de_precios(monkeypatch):
+    from datetime import date as _date
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 2))
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    at.button(key="herr_prov").click().run()
+    assert not at.exception
+    assert any("Acciones de proveedores" in m.value for m in at.markdown)
+    assert at.button_group(key="prov_pills_Proveedor o laboratorio")
+    assert at.button(key="prov_imprimir_sin")  # 🖨️ Imprimir solo % (el Excel no trae precios)
+    at.button(key="prov_imprimir_sin").click().run()
+    assert not at.exception

@@ -105,6 +105,14 @@ def test_el_renglon_grande_se_achica_si_no_entra():
     assert tam(largo) < tam(corto) <= 60
 
 
+def test_pagina_para_imprimir_directo():
+    lista = [carteles.cartel_de(oferta())] * 7
+    pagina = carteles.html(lista)
+    assert pagina.count('class="cartel"') == 7 and pagina.count('class="hoja"') == 2  # 6 + 1, un corte cada 6
+    assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "Impact" in pagina
+    assert "window.print" not in pagina and "window.print" in carteles.html(lista, imprimir_al_abrir=True)
+
+
 def test_genera_el_docx_de_a_6_carteles_por_hoja():
     lista = [carteles.cartel_de(carteles.buscar_oferta("7798140257998", [], EXCEL)),
              carteles.cartel_de(oferta(), leyenda="+ de regalo factor ae x100 ml (hasta agotar stock)")]
@@ -185,6 +193,11 @@ def test_seccion_precios_con_la_pistola():
     assert pistola(at).value == "" and len(tanda) == 3
     assert tanda[-1]["codigo"] == "7798140257998" and tanda[-1]["copias"] == 3
     assert at.number_input(key=f"copias_{tanda[-1]['id']}").value == 3
+    at.button(key="imprimir_carteles").click().run()  # 🖨️ Imprimir directo (Omar, 4/12/2026)
+    assert not at.exception and not at.session_state["_para_imprimir"]
+    assert any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
+    at.run()  # una sola vez por toque
+    assert not any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
     assert at.session_state["tanda"] == [] and any("0 cartel(es)" in m.value for m in at.markdown)
 
