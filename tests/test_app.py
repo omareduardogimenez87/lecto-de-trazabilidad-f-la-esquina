@@ -1208,3 +1208,13 @@ def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
     reportes = _personas(at, "pedido_de")
     assert any("Gastón" in o for o in reportes)
     assert not any(n in o for o in reportes for n in ("Omar", "Claudia", "Silvia", "Maxi"))
+
+
+def test_perfil_mostrador_abre_trazabilidad_primero():
+    """Pedido de Edu (4/12/2026): Trazabilidad, Asistente, Reportes a Germán y Precios."""
+    import perfiles
+
+    at = _entrar(_con_perfiles(), "mostra")
+    assert at.session_state["modo_trazabilidad"]
+    assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "precios"]
+    assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "precios"]

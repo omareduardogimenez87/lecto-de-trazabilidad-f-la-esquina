@@ -30,12 +30,14 @@ PERFUMERIA_Y_CAJA = ["Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo
 PERFILES = {
     # Pedido de Edu (4/12/2026): los chicos de mostrador no ven lo de las farmacéuticas, y en cada opción
     # solo aparecen sus dibujos. El resto queda como siempre.
-    "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": None,
+    # 4/12/2026 (más tarde): apenas entran, Trazabilidad abierta; después Asistente, Reportes y Precios.
+    "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": "trazabilidad",
+                  "orden": ["trazabilidad", "asistente", "reportes", "precios"],
                   "personas": VENTAS},
     # Pedido de Edu (4/12/2026): las dos entran con la misma contraseña y adentro no se les pide otra.
-    # Orden: Trazabilidad, Reportes a Germán, Asistente y al final Precios. Solo aparecen ellas dos.
+    # Orden: Trazabilidad, Asistente, Reportes a Germán y al final Precios. Solo aparecen ellas dos.
     "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad",
-                      "orden": ["trazabilidad", "reportes", "asistente", "precios"],
+                      "orden": ["trazabilidad", "asistente", "reportes", "precios"],  # cambiado por Edu, 4/12
                       "personas": FARMACEUTICAS},
     # Pedido de Edu (4/12/2026): primero su bandeja, después Precios (ya como Germán, sin elegir dibujo) y
     # tercero el Asistente. No se le pide ninguna otra clave.
