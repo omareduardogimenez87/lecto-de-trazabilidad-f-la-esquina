@@ -104,3 +104,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR 78 (4/12): acciones de proveedores de diciembre (Sistema/Valida), carteles "Antes / Ahora / MI ESQUINA"; precios pendientes del informe de Zafiro de Germán.
 - PR 98 (4/12): carteles sin líneas laterales, nombre en un renglón (abrevia la descripción, nunca el nombre), 🖨️ Imprimir directo y PDF para celular.
 - PR 102 (4/12): íconos clásicos (impresora, PDF, Word, Excel) e Imprimir/PDF también en Trazabilidad y Reportes a Germán (exportar.py).
+- PR 104 (4/12): bandeja de Germán con cada reporte plegado en una línea (tipo · quién · fecha · espera) y en acordeón.
