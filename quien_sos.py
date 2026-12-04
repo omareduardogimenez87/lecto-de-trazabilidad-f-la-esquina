@@ -44,12 +44,18 @@ def de_trazabilidad(usuarios: dict[str, dict]) -> dict[str, dict]:
 # Germán ROC junto a Claudia y Fernanda. Gastón y Analía no van.
 ORDEN_PRECIOS = [("Perfumería", ["Johana", "Flor", "Daiana", "Sol"]), ("Caja", ["Blanca", "Sabri", "Majo"]),
                  ("Ventas", ["Silvia", "Yessi", "Maxi", "Omar"]), ("Farmacéuticas y ROC", ["Germán", "Claudia", "Fernanda"])]
+ORDEN_PRECIOS_EXTRA = [("Repo/Carga", ["Gastón"]), ("Mantenimiento", ["Analía"])]
 
 
 def de_precios(usuarios: dict[str, dict]) -> dict[str, dict]:
     """Los de Gestión de Precios, en el orden de Edu. Germán aparece como "Germán ROC"."""
+    import perfiles
+
     salida = {}
-    for sector, nombres in ORDEN_PRECIOS:
+    # Repo y Mantenimiento aparecen solo si el perfil los pide (perfil Perfu, Caja, Repo y Mantenimiento, 4/12/2026).
+    pedidos = perfiles.personas(st.session_state.get("perfil"), "precios") or []
+    extra = [(s, [n for n in ns if n in pedidos]) for s, ns in ORDEN_PRECIOS_EXTRA]
+    for sector, nombres in ORDEN_PRECIOS + extra:
         for n in nombres:
             if n in usuarios:
                 salida[n] = {**usuarios[n], "sector": sector}

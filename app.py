@@ -653,7 +653,10 @@ if PERFIL:
             _seguro_de_salir()
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
                 " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
-                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; }"
+                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; flex-wrap: nowrap !important; }"
+                ".st-key-fila_perfil > div:has(.sesion-perfil) { flex: 1 1 0 !important; min-width: 0 !important;"
+                " width: auto !important; }"  # el nombre largo baja de renglón y Salir queda al lado (4/12/2026)
+                ".st-key-fila_perfil > div:has(.st-key-salir_perfil) { flex: 0 0 auto !important; }"
                 ".sesion-perfil { display: flex; align-items: center; gap: .6rem; padding: .35rem .9rem .35rem .4rem;"
                 " border-radius: 2rem; background: #F1F8E9; border: 2px solid #8BC34A; }"
                 ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"

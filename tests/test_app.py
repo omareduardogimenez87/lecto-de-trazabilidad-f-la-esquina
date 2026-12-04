@@ -1215,7 +1215,9 @@ def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
     assert at.session_state["modo_precios"]
     precios = _personas(at, "quien_precios")
     assert any("Johana" in o for o in precios) and any("Blanca" in o for o in precios)
-    assert not any(n in o for o in precios for n in ("Claudia", "Germán", "Omar", "Silvia", "Gastón"))
+    assert any("Gastón" in o for o in precios) and any("Analía" in o for o in precios)  # Repo y Mantenimiento (4/12)
+    assert not any(n in o for o in precios for n in ("Claudia", "Germán", "Omar", "Silvia"))
+    assert any("Perfu, Caja, Repo y Mantenimiento" in m.value for m in at.markdown)
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # también el Asistente
     at.button(key="btn_modo_german").click().run()
     reportes = _personas(at, "pedido_de")
