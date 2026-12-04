@@ -958,7 +958,55 @@ def _por_dias(vista, clave: str, atrasos: bool) -> None:
                         "</style>", unsafe_allow_html=True)
         with st.expander(etiqueta, expanded=n == 0, key=f"dia_bandeja_{clave}_{n}"):
             for p in filas.itertuples():  # dentro del día, del más viejo (el más urgente) al más nuevo
-                _tarjeta(p, archivado=False)
+                # Cada reporte, plegado en una línea; se abre al tocarlo y cierra al que estaba abierto
+                # (acordeón, pedido de Edu, 4/12/2026).
+                with st.expander(_resumen_tarjeta(p), key=f"tarjeta_{p.id}"):
+                    _tarjeta(p, archivado=False)
+    components.html(SCRIPT_ACORDEON_TARJETAS, height=0)
+
+
+# Al abrir un reporte se cierra el que estaba abierto (solo los reportes, no lo de adentro).
+SCRIPT_ACORDEON_TARJETAS = """
+<script>
+const doc = window.parent.document;
+function afuera(caja) { return caja.querySelector('details'); }
+function enganchar() {
+  doc.querySelectorAll('[class*="st-key-tarjeta_"]').forEach(caja => {
+    const d = afuera(caja);
+    if (!d || d.dataset.acordeon) return;
+    d.dataset.acordeon = '1';
+    d.addEventListener('toggle', () => {
+      if (!d.open) return;
+      doc.querySelectorAll('[class*="st-key-tarjeta_"]').forEach(otra => {
+        const o = afuera(otra);
+        if (o && o !== d && o.open) { const s = o.querySelector('summary'); if (s) s.click(); }
+      });
+    });
+  });
+}
+enganchar();
+new MutationObserver(enganchar).observe(doc.body, {childList: true, subtree: true});
+</script>
+"""
+
+
+def _resumen_tarjeta(p) -> str:
+    """La línea del reporte plegado: qué es, quién, cuándo y cuánto espera (y si es urgente)."""
+    finalizado = p.estado == registro.FINALIZADO
+    partes = [p.tipo, (p.usuario or "").split()[0] if p.usuario else "", _fecha_corta(p.fecha)]
+    horas = None if finalizado else horas_esperando(p.fecha)
+    if horas is not None:
+        partes.append(f"{color_de_espera(horas)[2]} {_cuanto(horas)}")
+    if getattr(p, "urgente", "") == "si" and not finalizado:
+        partes.insert(0, "🚨 URGENTE")
+    fuerte, suave = color_de_tipo(p.tipo)
+    k = f".st-key-tarjeta_{p.id}"
+    fuera = f"{k} details:not({k} details details)"
+    st.markdown(f"<style>{fuera} {{ border: 2px solid {fuerte} !important; border-left: 8px solid {fuerte} !important;"
+                f" border-radius: 12px !important; background: linear-gradient(90deg, {suave}, #ffffff) !important; }}"
+                f" {fuera} > summary p {{ color: {fuerte} !important; font-size: 1.1rem !important;"
+                f" font-weight: 800 !important; }}</style>", unsafe_allow_html=True)
+    return " · ".join(x for x in partes if x)
 
 
 def bandeja(clave: str) -> None:
