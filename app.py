@@ -29,6 +29,7 @@ import streamlit.components.v1 as components
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, registro, respuesta, vademecum
 import frases_carga
 import animacion
+import informe_precios
 import seccion_german
 import perfiles
 import quien_sos
@@ -38,11 +39,15 @@ import seccion_precios
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos, animacion):
+# Si se recarga uno, se recargan también los que vienen después (usan sus clases, como Oferta), para que no
+# queden dos versiones de la misma clase (PicklingError en la bandeja de Germán, 4/12/2026).
+_recargar_resto = False
+for _modulo in (personal, consultas, ofertas, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, informe_precios, seccion_german, quien_sos, animacion):
     _cambio = Path(_modulo.__file__).stat().st_mtime
-    if getattr(_modulo, "_version_cargada", None) != _cambio:
+    if _recargar_resto or getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
         _modulo._version_cargada = _cambio
+        _recargar_resto = _recargar_resto or _modulo in (ofertas, precios, carteles)
 # registro no se recarga siempre (las pruebas lo cambian por dentro); solo si quedó la versión de antes de Pedidos.
 if not hasattr(registro, "guardar_pedido"):
     importlib.reload(registro)
