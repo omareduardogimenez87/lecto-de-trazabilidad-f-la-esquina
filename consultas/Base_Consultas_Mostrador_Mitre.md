@@ -105,7 +105,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 - ✅ Blanca: el lunes 07 hace 15:30 a 00; el resto de la semana 10 a 14 y 18 a 22.
 - ✅ Majo (M. José Sardaña): vacaciones hasta el lunes 07/12 inclusive. El feriado 08/12 trabaja 15:30 a 23:30 y desde el miércoles vuelve a 15:30 a 00.
 - ✅ Claudia Spinatto: **vacaciones hasta el 30/12 inclusive**. Las consultas de farmacéutica esta semana van a Fernanda.
-- ⚠️ La foto del domingo 06/12 termina en Perfumería: si había más filas abajo (repo, carga, mantenimiento), no se ven. A confirmar con Germán.
+- ✅ Domingo 06/12: solo trabajan los que figuran en la planilla (no hay repo, carga ni mantenimiento). Confirmado por Edu.
 - ⚠️ El sábado 12/12 en adelante no está en estas planillas: llega con el horario del viernes 11/12.
 
 > Si el horario de Germán trae personas que no están en la tabla, se agregan como filas nuevas.
