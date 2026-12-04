@@ -659,18 +659,8 @@ def _pedir_impresion(clave: str, pagina: str, anotar: list[tuple[str, str, int]]
 def _lanzar_impresion(clave: str) -> None:
     """Abre la ventana de imprimir del navegador con los carteles (una sola vez por toque). En la PC de la
     farmacia, con el acceso directo de Chrome con --kiosk-printing, sale directo por la 3nStar sin preguntar."""
-    pagina = st.session_state.get("_para_imprimir", {}).pop(clave, None)
-    if not pagina:
-        return
-    import json
-
-    components.html(f"""<script>
-const f = document.createElement('iframe');
-f.style.cssText = 'position:fixed;width:0;height:0;border:0;';
-(document.body || document.documentElement).appendChild(f);
-f.onload = () => setTimeout(() => {{ f.contentWindow.focus(); f.contentWindow.print(); }}, 200);
-f.srcdoc = {json.dumps(pagina)};
-</script>""", height=0)
+    from exportar import lanzar_impresion
+    lanzar_impresion(clave)
 
 
 def limpiar() -> None:

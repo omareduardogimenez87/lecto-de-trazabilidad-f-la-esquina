@@ -113,7 +113,13 @@ def test_pagina_para_imprimir_directo():
     pagina = carteles.html(lista)
     assert pagina.count('class="cartel"') == 7 and pagina.count('class="hoja"') == 2  # 6 + 1, un corte cada 6
     assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "Impact" in pagina
-    assert "window.print" not in pagina and "window.print" in carteles.html(lista, imprimir_al_abrir=True)
+    assert "window.print()" not in pagina and "window.print()" in carteles.html(lista, imprimir_al_abrir=True)
+    # En la térmica: todo negro y el renglón del precio en uno solo, achicándose si no entra (Omar, 4/12/2026)
+    # Con un solo cartel, la hoja no queda apaisada (salía girada a lo largo del rollo, Omar 4/12/2026)
+    import re
+    ancho, alto = map(float, re.search(r"size: ([\d.]+)mm ([\d.]+)mm", carteles.html(lista[:1])).groups())
+    assert alto > ancho
+    assert "2F2D2B" not in pagina and 'class="grande"' in pagina and "scrollWidth" in pagina
 
 
 def test_pdf_para_el_celular():
@@ -207,6 +213,8 @@ def test_seccion_precios_con_la_pistola():
     assert any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.run()  # una sola vez por toque
     assert not any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
+    at.button(key="imprimir_carteles").click().run()  # la segunda vez también imprime (Omar, 4/12/2026)
+    assert any("impresión 2" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
     assert at.session_state["tanda"] == [] and any("0 cartel(es)" in m.value for m in at.markdown)
 

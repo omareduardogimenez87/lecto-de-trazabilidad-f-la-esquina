@@ -389,7 +389,7 @@ def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_
     for i, grupo in enumerate(tandas):
         for c in grupo:  # tablas pegadas: Word las muestra como una sola columna de carteles
             cuerpo.append(_tabla(modelo_tbl, c))
-        alto = sum(c.alto() for c in grupo) + HOLGURA_GRUPO
+        alto = max(sum(c.alto() for c in grupo) + HOLGURA_GRUPO, ANCHO_HOJA + 10)  # nunca apaisada (sale girada)
         sep = _separador()
         if i == len(tandas) - 1:
             cuerpo.append(sep)
@@ -427,14 +427,18 @@ def _html_parrafo(p) -> str:
         if rpr is not None and rpr.find("w:b", NS) is not None:
             estilo.append("font-weight:bold")
         color = rpr.find("w:color", NS) if rpr is not None else None
-        if color is not None:
-            estilo.append(f"color:#{color.get(_q('val'))}")
+        # En la térmica, el gris sale punteado y clarito: todo en negro (Omar, 4/12/2026).
+        estilo.append("color:#000")
         deco = [n for n, tag in (("underline", "u"), ("line-through", "strike"))
                 if rpr is not None and rpr.find(f"w:{tag}", NS) is not None]
         if deco:
             estilo.append("text-decoration:" + " ".join(deco))
         partes.append(f'<span style="{";".join(estilo)}">{escape(texto)}</span>')
-    return f"<p>{''.join(partes) or '&nbsp;'}</p>"
+    # Los renglones de precios ("PRECIO REGULAR $X" y "50%DTO $Y"): en uno solo y sin encimarse.
+    grande = any("Impact" in x or "Arial Narrow" in x for x in partes)
+    if any("Impact" in x for x in partes[-1:]) and len(partes) > 1:
+        partes[-1] = partes[-1].replace('<span style="', '<span style="margin-left:0.12em;', 1)
+    return f"<p{' class=\"grande\"' if grande else ''}>{''.join(partes) or '&nbsp;'}</p>"
 
 
 def html(carteles: list[Cartel], por_grupo: int = POR_GRUPO, imprimir_al_abrir: bool = False) -> str:
@@ -445,12 +449,24 @@ def html(carteles: list[Cartel], por_grupo: int = POR_GRUPO, imprimir_al_abrir: 
     margen = MARGEN_LATERAL * _MM_POR_DXA
     paginas, hojas = [], []
     for i, grupo in enumerate(grupos(carteles, por_grupo)):
-        alto = (sum(c.alto() for c in grupo) + HOLGURA_GRUPO) * _MM_POR_DXA
+        # La hoja nunca más baja que ancha: si no, el navegador la toma como apaisada y el cartel sale girado
+        # a lo largo del rollo (le pasó a Omar con 1 cartel, 4/12/2026).
+        alto = max(sum(c.alto() for c in grupo) + HOLGURA_GRUPO, ANCHO_HOJA + 10) * _MM_POR_DXA
         paginas.append(f"@page g{i} {{ size: {ANCHO_HOJA * _MM_POR_DXA:.1f}mm {alto:.1f}mm; margin: 0 {margen:.1f}mm; }}")
         cuerpo = "".join(f'<div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div>' for c in grupo)
         hojas.append(f'<section class="hoja" style="page: g{i}">{cuerpo}</section>')
-    script = "<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>" \
-        if imprimir_al_abrir else ""
+    # Si el renglón del precio no entra en el ancho (letras distintas en cada PC), se achica hasta que entre
+    # (el "50%DTO" quedaba encimado con el precio, Omar 4/12/2026).
+    script = """<script>
+function ajustar() {
+  document.querySelectorAll('.cartel p.grande').forEach(p => {
+    for (let i = 0; i < 40 && p.scrollWidth > p.clientWidth + 1; i++)
+      p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
+  });
+}
+document.addEventListener('DOMContentLoaded', ajustar);
+</script>""" + ("<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>"
+               if imprimir_al_abrir else "")
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles</title><style>
 {chr(10).join(paginas)}
 * {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
@@ -461,6 +477,7 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
           break-inside: avoid; }}
 .cartel + .cartel {{ border-top: none; }}
 .cartel p {{ margin: 0; line-height: 1.15; }}
+.cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
 @media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; margin-bottom: 8px; }} }}
 </style></head><body>{"".join(hojas)}{script}</body></html>"""
 
@@ -536,7 +553,7 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
             lineas = [l for p in _parrafos(c)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
             alto = sum(a * 1.18 for _, _, a in lineas) + 2 * aire + borde
             armados.append((lineas, alto))
-        alto_hoja = sum(a for _, a in armados) + borde + 2 * mm
+        alto_hoja = max(sum(a for _, a in armados) + borde + 2 * mm, ancho_hoja + 2 * mm)  # nunca apaisada
         hoja.setPageSize((ancho_hoja, alto_hoja))
         y = alto_hoja - 1 * mm
         for lineas, alto in armados:
