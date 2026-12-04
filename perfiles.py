@@ -1,0 +1,115 @@
+"""Perfiles de entrada (pedido de Edu, 4/12/2026).
+
+Cada contraseña abre la app con lo que ve ese perfil, sin elegir nada más. Las contraseñas van en
+Streamlit Secrets (nunca acá), con el nombre que dice "clave". Para cambiar qué ve un perfil, se
+agregan o se sacan palabras de su lista "ve":
+
+  asistente     el buscador del Asistente (arriba de todo)
+  trazabilidad  Control de trazabilidad (leer fotos y Lo grabado)
+  registros     A Registrar y Archivados de las farmacéuticas (Claudia y Fernanda en "¿Quién sos?")
+  validar       la pestaña ✅ Validar de Omar
+  precios       Gestión de Precios
+  reportes      Reportes a Germán ROC (mandar un reporte)
+  bandeja       la bandeja de Germán
+
+"abre": qué sección queda abierta al entrar (trazabilidad, precios o bandeja; None = ninguna).
+"orden": en qué orden van las secciones en la pantalla (si no está, el de siempre).
+"personas": los únicos dibujos que aparecen para elegir (si no está, todos). Puede ser una lista para toda la
+            app, o una por sección: {"precios": [...], "reportes": [...], "trazabilidad": [...]}.
+            Si en una sección queda una sola persona, ya queda elegida (no hay que tocar el dibujo).
+"solo_bandeja": en Reportes a Germán ve directo la bandeja (sin "Hacer un reporte").
+"""
+
+MOSTRADOR = ["asistente", "trazabilidad", "precios", "reportes"]
+TODO = MOSTRADOR + ["registros", "validar", "bandeja"]
+ORDEN_DE_SIEMPRE = ["asistente", "trazabilidad", "precios", "reportes"]
+VENTAS = ["Silvia", "Yessi", "Maxi", "Omar"]
+FARMACEUTICAS = ["Claudia", "Fernanda"]
+PERFUMERIA_Y_CAJA = ["Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo"]
+
+PERFILES = {
+    # Pedido de Edu (4/12/2026): los chicos de mostrador no ven lo de las farmacéuticas, y en cada opción
+    # solo aparecen sus dibujos. El resto queda como siempre.
+    # 4/12/2026 (más tarde): apenas entran, Trazabilidad abierta; después Asistente, Reportes y Precios.
+    "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": "trazabilidad",
+                  "orden": ["trazabilidad", "asistente", "reportes", "precios"],
+                  "personas": VENTAS},
+    # Pedido de Edu (4/12/2026): las dos entran con la misma contraseña y adentro no se les pide otra.
+    # Orden: Trazabilidad, Asistente, Reportes a Germán y al final Precios. Solo aparecen ellas dos.
+    "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad",
+                      "orden": ["trazabilidad", "asistente", "reportes", "precios"],  # cambiado por Edu, 4/12
+                      "personas": FARMACEUTICAS},
+    # Pedido de Edu (4/12/2026): primero su bandeja, después Precios (ya como Germán, sin elegir dibujo) y
+    # tercero el Asistente. No se le pide ninguna otra clave.
+    "Germán": {"clave": "clave_german", "ve": ["bandeja", "precios", "asistente"], "abre": "bandeja",
+               "orden": ["reportes", "precios", "asistente", "trazabilidad"], "solo_bandeja": True,
+               "personas": {"precios": ["Germán"]}},
+    # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.
+    "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None},
+    # Pedido de Edu (4/12/2026): perfumeras, caja y el resto del personal. Primero Precios (solo Perfumería y
+    # Caja), después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
+    "Perfumería, Caja y resto": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
+                                 "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
+                                 "personas": {"precios": PERFUMERIA_Y_CAJA,  # solo ellas (Edu, 4/12)
+                                              "reportes": PERFUMERIA_Y_CAJA + ["Gastón", "Analía"]}},
+}
+
+# Lo que ya queda desbloqueado al entrar con el perfil (así adentro no se vuelve a pedir otra clave).
+_LLAVES = {"registros": "farmaceutica_ok", "bandeja": "german_ok", "validar": "validar_ok"}
+
+
+def claves_cargadas(secretos: dict) -> dict:
+    """{perfil: contraseña} de los perfiles que tienen su contraseña en Secrets."""
+    return {nombre: str(secretos.get(p["clave"], "") or "").strip() for nombre, p in PERFILES.items()
+            if str(secretos.get(p["clave"], "") or "").strip()}
+
+
+def buscar(escrita: str, secretos: dict) -> str | None:
+    """El perfil de la contraseña escrita (o None). Compara sin dar pistas por el tiempo que tarda."""
+    import hmac
+
+    escrita = (escrita or "").strip()
+    if not escrita:
+        return None
+    for nombre, clave in claves_cargadas(secretos).items():
+        if hmac.compare_digest(escrita.encode(), clave.encode()):
+            return nombre
+    return None
+
+
+def al_entrar(nombre: str) -> dict:
+    """Lo que se guarda en la sesión al entrar con ese perfil."""
+    p = PERFILES[nombre]
+    estado = {"entro": True, "perfil": nombre, "precios_ok": True}
+    estado.update({llave: True for que, llave in _LLAVES.items() if que in p["ve"]})
+    abre = p.get("abre")
+    if abre == "trazabilidad":
+        estado["modo_trazabilidad"] = True
+    elif abre == "precios":
+        estado["modo_precios"] = True
+    elif abre == "bandeja":
+        estado.update(modo_german=True, abrir_bandeja=True)
+    return estado
+
+
+def orden(nombre: str | None) -> list[str]:
+    """En qué orden van las secciones para ese perfil."""
+    return list((PERFILES.get(nombre or "") or {}).get("orden") or ORDEN_DE_SIEMPRE)
+
+
+def personas(nombre: str | None, seccion: str = "") -> list[str] | None:
+    """Los únicos nombres que se muestran para elegir en esa sección (None = todos)."""
+    p = (PERFILES.get(nombre or "") or {}).get("personas")
+    return p.get(seccion) if isinstance(p, dict) else p
+
+
+def solo_bandeja(nombre: str | None) -> bool | None:
+    """Si en Reportes ve directo la bandeja (None = sin perfil: como antes)."""
+    return bool(PERFILES[nombre].get("solo_bandeja")) if nombre in PERFILES else None
+
+
+def ve(nombre: str | None, que: str) -> bool:
+    """Si el perfil con que entró ve esa parte. Sin perfil (la app no pide contraseña), ve todo como siempre."""
+    if not nombre or nombre not in PERFILES:
+        return True
+    return que in PERFILES[nombre]["ve"]

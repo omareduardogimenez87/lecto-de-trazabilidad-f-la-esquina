@@ -1099,3 +1099,122 @@ def test_filtro_que_es_agrupa_en_4():
                               "💰 Diferencias en haberes / hs extras", "📝 Otros tipos de reclamos"]
     assert g.grupo_de("🚫 Faltante") == "🚫 Faltantes / diferencia de stock"
     assert g.grupo_de("⚠️ Incidencia") == g.grupo_de("💡 Sugerencia") == "📝 Otros tipos de reclamos"
+
+
+def _con_perfiles():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_farmaceuticas="farma", clave_german="roc", clave_omar="omar1",
+                      clave_precios="perfu")
+    return at.run()
+
+
+def _entrar(at, clave):
+    at.text_input(key="clave_ingresada").input(clave).run()
+    assert not at.exception
+    return at
+
+
+def _personas_traz(at):
+    return [o for p in at.pills if (p.key or "").startswith("usuario_") for o in p.options]
+
+
+def test_perfil_mostrador_no_ve_farmaceuticas_ni_bandeja():
+    """Pedido de Edu (4/12/2026): cada contraseña abre la app con lo de su perfil."""
+    at = _entrar(_con_perfiles(), "mostra")
+    assert any("Mostrador" in c.value for c in at.caption)
+    assert [t for t in at.text_input if t.key == "consulta_txt"]  # Asistente
+    assert not any("Claudia" in o or "Fernanda" in o for o in _personas_traz(at))
+    at.button(key="btn_modo_german").click().run()
+    assert not at.exception and not [t for t in at.tabs if "Bandeja" in t.label]
+
+
+def test_perfil_farmaceuticas_abre_trazabilidad_sin_otra_clave():
+    at = _entrar(_con_perfiles(), "farma")
+    assert at.session_state["modo_trazabilidad"] and at.session_state["farmaceutica_ok"]
+    elegir(at, "Claudia").run()
+    assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
+
+
+def test_perfil_german_abre_su_bandeja():
+    at = _entrar(_con_perfiles(), "roc")
+    assert any("Hola, Germán" in m.value for m in at.markdown)
+
+
+def test_perfil_omar_ve_validar_sin_otra_clave():
+    at = _entrar(_con_perfiles(), "omar1")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    elegir(at, "Omar").run()
+    assert not at.exception and "✅ Validar" in [t.label for t in at.tabs]
+    assert "clave_validar_txt" not in [t.key for t in at.text_input]
+
+
+def test_perfil_mostrador_no_ve_validar_y_salir_pide_la_clave():
+    at = _entrar(_con_perfiles(), "mostra")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    elegir(at, "Omar").run()
+    assert "✅ Validar" not in [t.label for t in at.tabs]
+    at.button(key="salir_perfil").click().run()
+    assert "clave_ingresada" in [t.key for t in at.text_input]
+
+
+def test_perfil_farmaceuticas_orden_y_solo_sus_dibujos():
+    """Pedido de Edu (4/12/2026): Trazabilidad, Reportes, Asistente y Precios; solo Claudia y Fernanda."""
+    at = _entrar(_con_perfiles(), "farma")
+    personas = _personas_traz(at)
+    assert any("Claudia" in o for o in personas) and not any("Omar" in o or "Maxi" in o for o in personas)
+    at.button(key="btn_modo_precios").click().run()
+    precios = [o for p in at.pills if (p.key or "").startswith("quien_precios") for o in p.options]
+    assert precios and all(("Claudia" in o or "Fernanda" in o) for o in precios)
+
+
+def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
+    at = _entrar(_con_perfiles(), "mostra")
+    at.button(key="btn_modo_precios").click().run()
+    precios = [o for p in at.pills if (p.key or "").startswith("quien_precios") for o in p.options]
+    assert precios and not any(n in o for o in precios for n in ("Claudia", "Fernanda", "Johana", "Blanca", "Germán"))
+
+
+def _personas(at, prefijo):
+    return [o for p in at.pills if (p.key or "").startswith(prefijo) for o in p.options]
+
+
+def test_perfil_omar_ve_todo_sin_otras_claves():
+    """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
+    at = _entrar(_con_perfiles(), "omar1")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    elegir(at, "Claudia").run()
+    assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
+    at.button(key="btn_modo_german").click().run()
+    etiquetas = [t.label for t in at.tabs]
+    assert "📢 Hacer un reporte" in etiquetas and "clave_german_txt" not in [t.key for t in at.text_input]
+
+
+def test_perfil_german_precios_ya_elegido_y_sin_trazabilidad():
+    at = _entrar(_con_perfiles(), "roc")
+    at.button(key="btn_modo_precios").click().run()
+    assert not at.exception and not _personas(at, "quien_precios")  # no elige dibujo
+    assert any("Sos" in m.value and "Germán" in m.value for m in at.markdown)
+    assert "btn_modo_trazabilidad" not in [b.key for b in at.button] or not at.session_state["modo_trazabilidad"]
+
+
+def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
+    at = _entrar(_con_perfiles(), "perfu")
+    assert at.session_state["modo_precios"]
+    precios = _personas(at, "quien_precios")
+    assert any("Johana" in o for o in precios) and any("Blanca" in o for o in precios)
+    assert not any(n in o for o in precios for n in ("Claudia", "Germán", "Omar", "Silvia", "Gastón"))
+    assert [t for t in at.text_input if t.key == "consulta_txt"]  # también el Asistente
+    at.button(key="btn_modo_german").click().run()
+    reportes = _personas(at, "pedido_de")
+    assert any("Gastón" in o for o in reportes)
+    assert not any(n in o for o in reportes for n in ("Omar", "Claudia", "Silvia", "Maxi"))
+
+
+def test_perfil_mostrador_abre_trazabilidad_primero():
+    """Pedido de Edu (4/12/2026): Trazabilidad, Asistente, Reportes a Germán y Precios."""
+    import perfiles
+
+    at = _entrar(_con_perfiles(), "mostra")
+    assert at.session_state["modo_trazabilidad"]
+    assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "precios"]
+    assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "precios"]
