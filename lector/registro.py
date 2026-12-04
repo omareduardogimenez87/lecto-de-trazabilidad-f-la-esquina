@@ -585,7 +585,7 @@ def a_excel(df: pd.DataFrame, titulo: str = "") -> bytes:
 
 # ------------------------------------------------------------ carteles impresos (sección 🏷️ Gestión de Precios)
 # Sin usuario: solo la fecha y hora, el código y el nombre del cartel (pedido de Edu, 29/11/2026).
-COLUMNAS_IMPRESOS = ["fecha", "codigo", "nombre", "cantidad"]
+COLUMNAS_IMPRESOS = ["fecha", "codigo", "nombre", "cantidad", "usuario"]  # usuario: desde 4/12/2026
 PESTANA_IMPRESOS = "Carteles impresos"
 ARCHIVO_IMPRESOS = CARPETA / "carteles_impresos.csv"
 
@@ -600,15 +600,20 @@ def _lugar_impresos(crear: bool = False):
     return libro.add_worksheet(title=PESTANA_IMPRESOS, rows=1000, cols=len(COLUMNAS_IMPRESOS)) if crear else None
 
 
-def anotar_impresos(carteles: list[tuple[str, str, int]]) -> None:
-    """Anota los carteles descargados para imprimir: [(código, nombre, cantidad), ...]."""
+def anotar_impresos(carteles: list[tuple[str, str, int]], usuario: str = "") -> None:
+    """Anota los carteles descargados para imprimir: [(código, nombre, cantidad), ...] y quién los bajó."""
     if not carteles:
         return
     fecha = ahora().strftime(FORMATO_FECHA)
-    filas = [[fecha, codigo, nombre, str(cantidad)] for codigo, nombre, cantidad in carteles]
+    filas = [[fecha, codigo, nombre, str(cantidad), usuario] for codigo, nombre, cantidad in carteles]
     lugar = _lugar_impresos(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
+        if lugar.exists():  # un archivo viejo (sin la columna usuario): se le agrega la columna
+            viejo = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+            if list(viejo.columns) != COLUMNAS_IMPRESOS:
+                viejo.reindex(columns=COLUMNAS_IMPRESOS, fill_value="").to_csv(lugar, sep=";", index=False,
+                                                                              encoding="utf-8-sig")
         nuevo = not lugar.exists()
         with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
             w = csv.writer(f, delimiter=";")
@@ -617,6 +622,8 @@ def anotar_impresos(carteles: list[tuple[str, str, int]]) -> None:
             w.writerows(filas)
     else:
         if lugar.row_values(1) != COLUMNAS_IMPRESOS:
+            if lugar.col_count < len(COLUMNAS_IMPRESOS):  # la pestaña vieja tenía 4 columnas
+                lugar.add_cols(len(COLUMNAS_IMPRESOS) - lugar.col_count)
             lugar.update([COLUMNAS_IMPRESOS], "A1", value_input_option="RAW")
         lugar.append_rows(filas, value_input_option="RAW")
 
@@ -631,7 +638,8 @@ def leer_impresos() -> pd.DataFrame:
         valores = lugar.get_all_values()
         if not valores:
             return pd.DataFrame(columns=COLUMNAS_IMPRESOS)
-        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+        ancho = len(valores[0])
+        df = pd.DataFrame([(f + [""] * ancho)[:ancho] for f in valores[1:]], columns=valores[0], dtype=str)
     return df.reindex(columns=COLUMNAS_IMPRESOS, fill_value="")
 
 
@@ -721,7 +729,8 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None)
 # (visto, en proceso, procesado, finalizado), lo archiva o lo elimina.
 # En la PC: registros/pedidos_german.csv · En la nube: pestaña "Pedidos Germán" de la planilla.
 COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "cambio_el", "finalizado_el",
-                    "archivado_el", "area", "procesa", "foto"]
+                    "archivado_el", "area", "procesa", "foto", "urgente"]
+# "urgente": "si" cuando Germán lo tilda 🚨 Urgente (pedido de Edu, 4/12/2026).
 # "area" y "procesa": a qué área de la empresa lo derivó Germán y quién lo está procesando o una observación
 # (pedido de Edu, 30/11/2026: se cargan al ponerlo 🔧 En proceso).
 # "foto": la foto adjunta, achicada (como una miniatura) y guardada como texto en la misma fila (elección de Edu,
@@ -853,6 +862,17 @@ def anotar_proceso(id_pedido: str, area: str, procesa: str) -> bool:
     return True
 
 
+def marcar_urgente(id_pedido: str, urgente: bool) -> bool:
+    """🚨 Germán tilda (o destilda) un reporte como urgente."""
+    df = leer_pedidos()
+    fila = df["id"] == id_pedido
+    if not fila.any():
+        return False
+    df.loc[fila, "urgente"] = "si" if urgente else ""
+    _escribir_pedidos(df)
+    return True
+
+
 def archivar_pedidos(ids: list[str], archivar: bool = True) -> int:
     """Pasa pedidos a Archivados (o los devuelve a la bandeja, con el estado que tenían)."""
     df = leer_pedidos()
@@ -942,3 +962,54 @@ def guardar_avatar(usuario: str, receta: dict) -> bool:
     else:
         lugar.append_row(fila, value_input_option="RAW")
     return True
+
+
+# ------------------------------------------------------------ uso de 🏷️ Gestión de Precios (pedido de Edu, 2/12/2026)
+# Quién hizo qué: escaneó, buscó o descargó carteles para imprimir. Para el informe de Germán y Omar.
+PESTANA_USO = "Uso de Precios"
+ARCHIVO_USO = CARPETA / "uso_precios.csv"
+COLUMNAS_USO = ["fecha", "usuario", "accion", "detalle", "cantidad"]
+ESCANEO, BUSQUEDA, IMPRESION = "📟 Escaneó", "🔎 Buscó", "🖨️ Descargó para imprimir"
+
+
+def _lugar_uso(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_USO
+    libro = _planilla.spreadsheet
+    for hoja in libro.worksheets():
+        if hoja.title == PESTANA_USO:
+            return hoja
+    if not crear:
+        return None
+    hoja = libro.add_worksheet(title=PESTANA_USO, rows=2000, cols=len(COLUMNAS_USO))
+    hoja.update([COLUMNAS_USO], "A1", value_input_option="RAW")
+    return hoja
+
+
+def anotar_uso(usuario: str, accion: str, detalle: str = "", cantidad: int = 1) -> None:
+    fila = [ahora().strftime(FORMATO_FECHA), usuario or "—", accion, str(detalle)[:500], str(int(cantidad or 0))]
+    lugar = _lugar_uso(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_USO)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
+
+
+def leer_uso() -> pd.DataFrame:
+    lugar = _lugar_uso()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_USO)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_USO)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_USO, fill_value="").fillna("").reset_index(drop=True)

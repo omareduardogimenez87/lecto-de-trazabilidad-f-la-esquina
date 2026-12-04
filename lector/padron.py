@@ -70,3 +70,21 @@ def consultar(padron: dict, dni: str, clave: str) -> list[str]:
     """Las listas en las que figura el DNI (vacía si no figura)."""
     c = codigo(dni, clave)
     return [nombre for nombre in LISTAS if c in set(padron.get("listas", {}).get(nombre, []))]
+
+
+MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+         "septiembre", "octubre", "noviembre", "diciembre")
+
+
+def mes_en_curso(hoy=None) -> str:
+    """"diciembre 2026": el mes de hoy en Argentina (el padrón de OSDOP tiene que ser siempre el del mes en curso)."""
+    if hoy is None:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        hoy = datetime.now(ZoneInfo("America/Argentina/Buenos_Aires"))
+    return f"{MESES[hoy.month - 1]} {hoy.year}"
+
+
+def esta_al_dia(mes: str, hoy=None) -> bool:
+    """True si el padrón es del mes en curso ("diciembre 2026", sin importar mayúsculas)."""
+    return " ".join(str(mes or "").lower().split()) == mes_en_curso(hoy)

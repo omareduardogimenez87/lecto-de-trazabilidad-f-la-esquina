@@ -18,7 +18,7 @@ import streamlit as st
 
 CARPETA = Path(__file__).parent
 IMAGENES = CARPETA / "imagenes"
-ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "🛍️", "Caja": "💵", "Perfumería": "🌸",
+ICONOS_SECTOR = {"Farmacéuticas": "⚕️", "Ventas": "💊", "Caja": "💵", "Perfumería": "🌸",
                  "Repo/Carga": "📦", "Mantenimiento": "🧹", "Farmacéuticas y ROC": "⚕️"}
 
 
@@ -27,9 +27,17 @@ def cargar_usuarios() -> dict[str, dict]:
     return {u["nombre"]: u for u in datos["usuarios"]}
 
 
+def del_perfil(usuarios: dict[str, dict], seccion: str) -> dict[str, dict]:
+    """Solo los dibujos del perfil con que se entró (pedido de Edu, 4/12/2026: perfiles.py, "personas")."""
+    import perfiles
+
+    nombres = perfiles.personas(st.session_state.get("perfil"), seccion)
+    return usuarios if not nombres else {n: u for n, u in usuarios.items() if n in nombres}
+
+
 def de_trazabilidad(usuarios: dict[str, dict]) -> dict[str, dict]:
     """Los que aparecen en Control de trazabilidad (sin los que son solo de Gestión de Precios)."""
-    return {n: u for n, u in usuarios.items() if not u.get("solo_precios")}
+    return del_perfil({n: u for n, u in usuarios.items() if not u.get("solo_precios")}, "trazabilidad")
 
 
 # Gestión de Precios (pedido de Edu, 2/12/2026): primero perfumería, después caja, después mostrador y al final
@@ -47,12 +55,12 @@ def de_precios(usuarios: dict[str, dict]) -> dict[str, dict]:
                 salida[n] = {**usuarios[n], "sector": sector}
     if "Germán" in salida:
         salida["Germán"]["boton"] = "Germán ROC"
-    return salida
+    return del_perfil(salida, "precios")
 
 
 def sin_german(usuarios: dict[str, dict]) -> dict[str, dict]:
     """Reportes a Germán: él no se elige, es quien los recibe (pedido de Edu, 2/12/2026)."""
-    return {n: u for n, u in usuarios.items() if n != "Germán"}
+    return del_perfil({n: u for n, u in usuarios.items() if n != "Germán"}, "reportes")
 
 
 def _dibujos(usuarios: dict[str, dict]) -> dict[str, str]:
@@ -80,7 +88,14 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
         sectores.setdefault(u.get("sector") or u.get("rol", ""), []).append(n)
 
     reglas = f".st-key-quien_{prefijo} [data-testid='stWidgetLabel'] p {{ font-size: .8rem; color: #8B5A9E; font-weight: 600; }}"
-    # Que el nombre no se corte en el celular ("Germán ROC", "Maximiliano F."): si no entra, baja a dos líneas.
+    # Que el nombre no se corte en el celular ("Germán ROC", "Claudia S."): si no entra, baja a dos líneas.
+    # Separados, uno en cada punta con espacio en el medio (pedido de Edu, 4/12/2026).
+    reglas += (f".st-key-quien_{prefijo} [data-testid='stElementContainer']:has([data-testid='stButtonGroup']),"
+               f".st-key-quien_{prefijo} [data-testid='stButtonGroup'] {{ width: 100% !important; }}"
+               f".st-key-quien_{prefijo} [data-testid='stButtonGroup'] > div:last-child {{ display: flex !important;"
+               f" flex-wrap: wrap; width: 100% !important; max-width: none !important; justify-content: space-between; }}"
+               f".st-key-quien_{prefijo} [data-testid='stButtonGroup'] > div:last-child > button {{ width: auto !important;"
+               f" flex: 0 0 auto !important; }}")
     reglas += (f".st-key-quien_{prefijo} button {{ padding-left: .6rem !important; padding-right: .6rem !important; }}"
                f".st-key-quien_{prefijo} button p, .st-key-quien_{prefijo} button div {{ white-space: nowrap !important;"
                f" overflow: visible !important; text-overflow: clip !important; }}"
@@ -98,6 +113,8 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
 
     def elegir(i: int) -> None:
         st.session_state[prefijo] = st.session_state.get(f"{prefijo}_{i}")
+        if st.session_state[prefijo]:  # queda activo en toda la app (Edu, 4/12/2026)
+            st.session_state[ACTIVA] = st.session_state[prefijo]
         for k in range(len(sectores)):
             if k != i:
                 st.session_state[f"{prefijo}_{k}"] = None
@@ -266,7 +283,7 @@ def sos(nombre: str, usuarios: dict[str, dict]) -> str:
 
     texto = usuarios.get(nombre, {}).get("boton", nombre)
     apodo = avatar_propio.apodo(nombre)
-    return f"{texto} ({apodo})" if apodo else texto
+    return f"{texto} ({apodo})" if apodo and apodo.strip().lower() != texto.strip().lower() else texto
 
 
 def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
@@ -280,3 +297,92 @@ def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
 def fila(donde: str = ""):
     """La línea "Sos …" con el lapicito a la derecha, en la misma fila (pedido de Edu, 2/12/2026)."""
     return st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small", key=f"fila_sos{donde}")
+
+
+# Quien se elige en una sección queda elegido en todas, hasta Salir o Cambiar de usuario (pedido de Edu, 4/12/2026).
+ACTIVA = "persona_activa"
+
+
+def sincronizar(usuarios: dict[str, dict], prefijo: str) -> None:
+    """Si alguien ya se eligió en otra sección y también está en esta, queda elegido acá."""
+    activa = st.session_state.get(ACTIVA)
+    if activa in usuarios and st.session_state.get(prefijo) != activa:
+        _poner(usuarios, prefijo, activa)
+
+
+def _poner(usuarios: dict[str, dict], prefijo: str, nombre: str) -> None:
+    """Elige a `nombre` (como si lo hubiera tocado en los botones de ¿Quién sos?)."""
+    sectores: list[str] = []
+    for u in usuarios.values():
+        s = u.get("sector") or u.get("rol", "")
+        if s not in sectores:
+            sectores.append(s)
+    mio = usuarios[nombre].get("sector") or usuarios[nombre].get("rol", "")
+    for i, s in enumerate(sectores):
+        st.session_state[f"{prefijo}_{i}"] = nombre if s == mio else None
+    st.session_state[prefijo] = nombre
+    st.session_state[ACTIVA] = nombre
+
+
+def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "",
+                     al_elegir=None) -> None:
+    """Quién está activo y cómo cambiar (pedido de Edu, 4/12/2026, igual en todas las secciones): arriba su dibujo y
+    su nombre con el ✏️; debajo el desplegable "🔄 Cambiar de usuario" con los dibujos de todos, el activo en color
+    y los otros en blanco y negro. Al tocar otro, queda elegido y el desplegable se cierra."""
+    import avatar_propio
+
+    propios = avatar_propio.con_propios(usuarios)
+    dibujos = _dibujos(propios)
+    sectores: dict[str, list[str]] = {}
+    for n, u in usuarios.items():
+        sectores.setdefault(u.get("sector") or u.get("rol", ""), []).append(n)
+    activo = f".st-key-av_{prefijo}{donde}_{elegido} button"
+    reglas = (f".st-key-fila_av{donde} {{ align-items: center; }}"
+              f"{activo} {{ border-radius: 2rem; padding: .25rem .9rem .25rem .3rem; min-height: 3rem;"
+              f" border: 2px solid #2E9E6B !important; background: #E6F6EE !important; cursor: default; }}"
+              f"{activo} p {{ font-weight: 800; font-size: 1.05rem; white-space: nowrap; }}"
+              f"[class*='st-key-cambio_{prefijo}{donde}_'] button {{ border-radius: 2rem; padding: .2rem .7rem .2rem .25rem;"
+              f" min-height: 2.8rem; }}"
+              f"[class*='st-key-cambio_{prefijo}{donde}_'] button p {{ font-weight: 700; white-space: nowrap; }}"
+              f"[class*='st-key-cambiar_{prefijo}{donde}'] summary p {{ font-weight: 700; }}")
+    for n in usuarios:
+        for k in (activo if n == elegido else None, f".st-key-cambio_{prefijo}{donde}_{n} button"):
+            if k and n in dibujos:
+                reglas += (f'{k} p::before {{ content: ""; display: inline-block; width: 2.2em; height: 2.2em;'
+                           f' margin-right: .35em; vertical-align: middle; border-radius: 50%;'
+                           f' background: url("data:image/svg+xml;base64,{dibujos[n]}") center / contain no-repeat; }}')
+        k = f".st-key-cambio_{prefijo}{donde}_{n} button"
+        if n == elegido:
+            reglas += f"{k} {{ border: 2px solid #2E9E6B !important; background: #E6F6EE !important; }}"
+        else:  # los que no están activos: en blanco y negro
+            reglas += f"{k} {{ filter: grayscale(1); opacity: .6; }}"
+    st.markdown(f"<style>{reglas}</style>", unsafe_allow_html=True)
+
+    def emoji(n: str) -> str:
+        return "" if n in dibujos else f"{propios[n].get('avatar', '👤')} "
+
+    ronda = f"_ronda_cambio_{prefijo}{donde}"
+
+    def cambiar(n: str) -> None:
+        _poner(usuarios, prefijo, n)
+        st.session_state[ronda] = st.session_state.get(ronda, 0) + 1  # otra clave: el desplegable se cierra
+        if al_elegir:
+            al_elegir(n)
+
+    with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
+                      horizontal_alignment="distribute"):
+        st.button(f"{emoji(elegido)}{sos(elegido, usuarios)}", key=f"av_{prefijo}{donde}_{elegido}")
+        lapiz(elegido, usuarios, donde)
+    if len(usuarios) < 2:
+        return
+    with st.expander("🔄 Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}"):
+        for sector, nombres in sectores.items():
+            if len(sectores) > 1:
+                st.caption(f"{ICONOS_SECTOR.get(sector, '')} {sector}".strip())
+            with st.container(horizontal=True, wrap=True, gap="small"):
+                for n in nombres:
+                    texto = f"{emoji(n)}{propios[n].get('boton') or n}"
+                    if n == elegido:
+                        st.button(f"{texto} ✓", key=f"cambio_{prefijo}{donde}_{n}")
+                    else:
+                        st.button(texto, key=f"cambio_{prefijo}{donde}_{n}", on_click=cambiar, args=(n,))

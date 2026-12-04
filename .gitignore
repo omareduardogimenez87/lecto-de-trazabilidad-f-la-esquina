@@ -18,6 +18,7 @@ __pycache__/
 !consultas/Vademecum_*.csv
 !consultas/Accion_Terapeutica.csv
 !consultas/Referencia_Productos.csv
+!consultas/Obras_Sociales_por_Sucursal.csv
 
 # Padrones de afiliados: nunca al repo (solo va padron_osdop.json con códigos)
 *osdop*.xlsx

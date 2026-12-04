@@ -11,6 +11,7 @@ foto y la fecha. Se puede descargar en Excel. Las fotos NO se guardan.
 
 from __future__ import annotations
 
+import html
 import base64
 import contextlib
 import hashlib
@@ -25,22 +26,29 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, vademecum
+from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum
 import frases_carga
 import animacion
+import informe_precios
 import seccion_german
+import perfiles
 import quien_sos
 import seccion_precios
+from cache_seguro import cache_objetos
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
 # (y aparece un AttributeError hasta hacer "Reboot app"). Si el archivo cambió, se vuelve a cargar.
 import importlib
 
-for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, seccion_german, quien_sos, animacion):
+# Si se recarga uno, se recargan también los que vienen después (usan sus clases, como Oferta), para que no
+# queden dos versiones de la misma clase (PicklingError en la bandeja de Germán, 4/12/2026).
+_recargar_resto = False
+for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, informe_precios, seccion_german, quien_sos, animacion):
     _cambio = Path(_modulo.__file__).stat().st_mtime
-    if getattr(_modulo, "_version_cargada", None) != _cambio:
+    if _recargar_resto or getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
         _modulo._version_cargada = _cambio
+        _recargar_resto = _recargar_resto or _modulo in (ofertas, precios, carteles)
 # registro no se recarga siempre (las pruebas lo cambian por dentro); solo si quedó la versión de antes de Pedidos.
 if not hasattr(registro, "guardar_pedido"):
     importlib.reload(registro)
@@ -113,9 +121,9 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v7')) {
+if (!doc.getElementById('script-cargando-v8')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v7';
+  s.id = 'script-cargando-v8';
   s.textContent = `(() => {
     const SALUDOS = __SALUDOS__, FRASES = __FRASES__;
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
@@ -261,8 +269,20 @@ if (!doc.getElementById('script-cargando-v7')) {
       const r = regla('foto', t);
       if (r) mostrar(r.textos, r.espera || 2500, t);
     }, true);
+    // Cualquier otro botón de la app también muestra el cartel (pedido de Edu, 2/12/2026): botones, opciones
+    // tipo píldora y los de los formularios. No: copiar, descargas, menús que solo se abren, ni la barra de arriba.
+    const GENERICO = {textos: ['⏳ Un momento…', '⚙️ Preparando todo…'], espera: 1500};
+    function botonDeLaApp(t) {
+      const b = t && t.closest && t.closest('button');
+      if (!b || b.disabled) return false;
+      if (!b.closest('[data-testid="stMain"], [data-testid="stDialog"], [data-testid="stPopoverBody"]')) return false;
+      if (b.closest('[data-testid="stCode"], [data-testid="stDownloadButton"], [data-testid="stPopover"], '
+                    + '[data-testid="stExpander"] summary, [data-testid="stFileUploader"], [role="tab"]')) return false;
+      return !!b.closest('[data-testid="stButton"], [data-testid="stFormSubmitButton"], [data-testid="stButtonGroup"]');
+    }
     document.addEventListener('click', e => {
-      const r = regla('clic', e.target);
+      let r = regla('clic', e.target);
+      if (!r && botonDeLaApp(e.target)) r = GENERICO;
       if (!r) return;
       if (r.caja) { const c = document.querySelector(r.caja); if (!c || !c.value.trim()) return; }
       mostrar(r.textos, r.espera || 2500, e.target);
@@ -564,19 +584,37 @@ const buscar = setInterval(() => {  // la caja puede aparecer un poquito despué
 """
 
 
-def _probar_clave(con_aviso: bool) -> None:
-    import hmac as _hmac
+# Perfiles (pedido de Edu, 4/12/2026): cada contraseña abre la app con lo que ve ese perfil (perfiles.py).
+# Las contraseñas van en Secrets: clave_app (Mostrador), clave_farmaceuticas, clave_german, clave_omar y
+# clave_precios (Perfumería y Caja). Con la de un perfil, adentro no se vuelve a pedir otra clave.
+CLAVES_PERFILES = perfiles.claves_cargadas(secretos())
+# Como antes: la contraseña de entrada se pide solo si está la general (clave_app). Sin ella, la app abre
+# como siempre y cada sección pide su clave adentro (por ejemplo clave_precios en Gestión de Precios).
+if "Mostrador" not in CLAVES_PERFILES:
+    CLAVES_PERFILES = {}
 
-    escrita = (st.session_state.get("clave_ingresada") or "").strip()
-    if escrita and _hmac.compare_digest(escrita, CLAVE_APP):
-        st.session_state.update(entro=True, precios_ok=True)  # ya puso una clave: Precios no la vuelve a pedir
-    elif escrita and CLAVE_PRECIOS and _hmac.compare_digest(escrita, CLAVE_PRECIOS):
-        st.session_state.update(entro=True, precios_ok=True, solo_precios=True, modo_precios=True)
+
+def _probar_clave(con_aviso: bool) -> None:
+    nombre = perfiles.buscar(st.session_state.get("clave_ingresada"), secretos())
+    if nombre:
+        st.session_state.update(perfiles.al_entrar(nombre))
+        abre = perfiles.PERFILES[nombre].get("abre")  # la pantalla va a la sección que se abrió
+        if abre:
+            animacion.ir_a("desplegable_modo_" + {"bandeja": "german"}.get(abre, abre))
     else:
         st.session_state["clave_mal"] = con_aviso
 
 
-if CLAVE_APP and not st.session_state.get("entro"):
+def _salir_del_perfil() -> None:
+    for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
+              "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
+              "persona_activa", "pedido_de", "quien_precios"):
+        st.session_state.pop(k, None)
+    for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios)_\d+$", str(k))]:
+        st.session_state.pop(k, None)  # los botones de personas, sin nadie marcado
+
+
+if CLAVES_PERFILES and not st.session_state.get("entro"):
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá la contraseña de la app**")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
@@ -587,6 +625,52 @@ if CLAVE_APP and not st.session_state.get("entro"):
             st.error("Contraseña incorrecta.")
     components.html(SCRIPT_CLAVE_SOLA, height=0)
     st.stop()
+
+PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
+# Lo que es de un perfil sin contraseña cargada todavía se sigue viendo como antes (con su clave de adentro).
+_DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"}
+
+
+def ve(que: str) -> bool:
+    """Si el perfil con que se entró ve esa parte de la app."""
+    if que in _DUENO and _DUENO[que] not in CLAVES_PERFILES:
+        return True
+    return perfiles.ve(PERFIL, que)
+
+
+@st.dialog("🚪 ¿Seguro que querés salir?")
+def _seguro_de_salir() -> None:
+    st.markdown("Para volver a entrar vas a tener que poner la contraseña de nuevo.")
+    c1, c2 = st.columns(2)
+    if c1.button("✅ Sí, salir", key="salir_si", type="primary", use_container_width=True,
+                 on_click=_salir_del_perfil):
+        st.rerun()
+    if c2.button("✖️ No, me quedo", key="salir_no", use_container_width=True):
+        st.rerun()
+
+
+if PERFIL:
+    with st.container(key="fila_perfil", horizontal=True, vertical_alignment="center", gap="small"):
+        # Más grande y con el ícono del perfil, más amigable (pedido de Edu, 4/12/2026).
+        st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{perfiles.icono(PERFIL)}</span><span>'
+                    f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b></span></div>', unsafe_allow_html=True)
+        # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
+        if st.button("🚪 Salir", key="salir_perfil"):
+            _seguro_de_salir()
+    st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
+                " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
+                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; flex-wrap: nowrap !important; }"
+                ".st-key-fila_perfil > div:has(.sesion-perfil) { flex: 1 1 0 !important; min-width: 0 !important;"
+                " width: auto !important; }"  # el nombre largo baja de renglón y Salir queda al lado (4/12/2026)
+                ".st-key-fila_perfil > div:has(.st-key-salir_perfil) { flex: 0 0 auto !important; }"
+                ".sesion-perfil { display: flex; align-items: center; gap: .6rem; padding: .35rem .9rem .35rem .4rem;"
+                " border-radius: 2rem; background: #F1F8E9; border: 2px solid #8BC34A; }"
+                ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"
+                " width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; overflow: hidden; display: flex; align-items: center;"
+                " justify-content: center; }"
+                ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
+                ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
+                unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
@@ -633,12 +717,29 @@ st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas 
 # Pedido de Edu (1/12/2026): como en Google, el buscador del Asistente va siempre arriba de todo. Debajo, cada
 # sección es un botón desplegable: 1º Control de trazabilidad, 2º Gestión de Precios, 3º Pedidos para Germán.
 # El Asistente se arma más abajo en el código, pero se dibuja en zona_asistente.
-zona_asistente = st.container()
-zona_trazabilidad = st.container()
-zona_precios = st.container()
-zona_german = st.container()
+# 4/12/2026: el orden depende del perfil con que se entró (perfiles.py, "orden"); las farmacéuticas
+# ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
+_zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
+zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas["trazabilidad"]
+zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
+# Equipo TI como sección grande, del mismo tamaño que las otras y en todos los perfiles (pedido de Edu, 4/12/2026):
+# donde el perfil no lo ubica, va debajo de la última sección.
+zona_ti = _zonas.get("ti") or st.container()
 
 ESTILO_DESPLEGABLES = """<style>
+/* Un poco de aire entre una sección y otra (pedido de Edu, 4/12/2026). */
+[class*="st-key-desplegable_"], .st-key-ti_grande { margin-top: 1.1rem; }
+/* Botones con texto largo: se lee completo, en dos renglones si hace falta, en vez de cortarse con "…"
+   (pedido de Edu, 4/12/2026; ej. "Reclamo diferencias en haberes/hs extras"). Vale para toda la app. */
+[data-testid="stButtonGroup"] button { height: auto; min-height: 2.5rem; padding-left: .8rem; padding-right: .8rem; }
+[data-testid="stButtonGroup"] button > div > span { display: block; text-align: center; }
+[data-testid="stButtonGroup"] button > div > span > span { display: inline !important; }
+[data-testid="stButtonGroup"] button [data-testid="stIconEmoji"] { margin-right: .3em; }
+[data-testid="stButtonGroup"] button[data-variant="pills"] { border-radius: 1.4rem; }
+[data-testid="stButtonGroup"] button [data-testid="stMarkdownContainer"],
+[data-testid="stButtonGroup"] button [data-testid="stMarkdownContainer"] p { display: inline; }
+[data-testid="stButtonGroup"] button div, [data-testid="stButtonGroup"] button p {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
 [class*="st-key-desplegable_"] button { min-height: 3.4rem; border-radius: 14px; justify-content: flex-start;
   padding: .5rem 1rem; border: 1px solid #e2d4e8; border-left: 6px solid #8B5A9E;
   background: linear-gradient(90deg, #f3ecf6, #faf7fb); color: #5d3a6b; }
@@ -672,6 +773,8 @@ def estilo_de_colores() -> str:
                       f" background: linear-gradient(90deg, {claro}, #ffffff); color: {texto}; }}"
                       f"{b}[kind='primary'] {{ border: 2px solid {fuerte}; border-left: 6px solid {fuerte}; }}"
                       f"{b}::after {{ color: {fuerte}; }} {b} p {{ color: {texto}; }}")
+        if not ve("registros"):  # perfil sin lo de las farmacéuticas: sin sus dibujos en el botón (4/12/2026)
+            dibujos = [d for d in dibujos if d not in ("claudia.svg", "fernanda.svg")]
         archivos = [IMAGENES / "avatares" / d for d in dibujos if (IMAGENES / "avatares" / d).exists()]
         if archivos:
             fondos = ", ".join(f'url("data:image/svg+xml;base64,{en_base64(a)}") {i * 1.7}rem center / 2.3rem no-repeat'
@@ -753,7 +856,9 @@ def seccion_reportes() -> None:
                    al_abrir=seccion_german.olvidar_persona):
         with st.container(key="cuerpo_german"):
             seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
-                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False))
+                                   abrir_bandeja=st.session_state.pop("abrir_bandeja", False),
+                                   con_bandeja=ve("bandeja"), con_reporte=ve("reportes"),
+                                   solo_bandeja=perfiles.solo_bandeja(PERFIL))
 
 
 if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo ve esa sección
@@ -762,12 +867,13 @@ if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo
     animacion.mostrar()
     st.stop()
 with zona_precios:
-    if desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
+    if ve("precios") and desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
                    al_abrir=seccion_precios.olvidar_persona):
         with st.container(key="cuerpo_precios"):
             mostrar_precios()
 with zona_german:
-    seccion_reportes()
+    if ve("reportes") or ve("bandeja"):
+        seccion_reportes()
 
 # ------------------------------------------------------------ 💊📝 Control de trazabilidad
 # Lo de adentro se arma siempre (así no se pierden las fotos cargadas al cerrarlo), pero solo se ve si está abierto.
@@ -775,6 +881,10 @@ with zona_trazabilidad:
     traz_abierta = desplegable("modo_trazabilidad", "Control de trazabilidad",
                                "Leé el DataMatrix de los medicamentos y registralos")
     cuerpo_trazabilidad = st.container(key="cuerpo_trazabilidad")
+if not ve("trazabilidad"):  # perfil sin Trazabilidad: no se ve ni el botón
+    zona_trazabilidad.markdown("<style>.st-key-desplegable_modo_trazabilidad, .st-key-cuerpo_trazabilidad"
+                               " { display: none !important; }</style>", unsafe_allow_html=True)
+    traz_abierta = False
 if not traz_abierta:  # el estilo va adentro del mismo cuerpo, así no deja un espacio de más en la pantalla
     cuerpo_trazabilidad.markdown("<style>.st-key-cuerpo_trazabilidad, div:has(> .st-key-cuerpo_trazabilidad)"
                                  ":not(:has(> :not(.st-key-cuerpo_trazabilidad))) { display: none !important; }</style>",
@@ -793,15 +903,28 @@ def _al_elegir_traz(n: str | None) -> None:
 
 with cuerpo_trazabilidad:
     _de_traz = quien_sos.de_trazabilidad(USUARIOS)
+    if not ve("registros"):  # perfil sin Registros: Claudia y Fernanda no aparecen (pedido de Edu, 4/12/2026)
+        _de_traz = {n: u for n, u in _de_traz.items() if not u.get("rol", "").lower().startswith("farmac")}
+    if not _de_traz:  # por si un perfil se queda sin nadie: mejor todos que ninguno
+        _de_traz = quien_sos.de_trazabilidad(USUARIOS)
+    quien_sos.sincronizar(_de_traz, "usuario")  # el que se eligió en otra sección (Edu, 4/12/2026)
+    # El perfil es de una persona (Omar): ya queda elegida, sin tocar el dibujo (pedido de Edu, 4/12/2026).
+    if len(_de_traz) == 1:
+        st.session_state["usuario"] = next(iter(_de_traz))
+    elif perfiles.yo(PERFIL) in _de_traz and not st.session_state.get("usuario"):
+        quien_sos._poner(_de_traz, "usuario", perfiles.yo(PERFIL))
     _elegido = st.session_state.get("usuario")
-    if _elegido in _de_traz:
-        with quien_sos.fila():
-            with st.expander(f"👤 Sos {quien_sos.sos(_elegido, _de_traz)} · tocá para cambiar"):
-                nombre = quien_sos.botones(_de_traz, "usuario", titulo="", al_elegir=_al_elegir_traz)
-            _farma_sin_clave = (_de_traz[_elegido].get("rol", "").lower().startswith("farmac") and CLAVE_FARMACEUTICAS
-                                and not st.session_state.get("farmaceutica_ok"))
-            if nombre == _elegido and not _farma_sin_clave:
-                quien_sos.lapiz(_elegido, _de_traz)
+    _farma_sin_clave = bool(_elegido in _de_traz and _de_traz[_elegido].get("rol", "").lower().startswith("farmac")
+                            and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"))
+    if not ve("trazabilidad"):  # perfil sin Trazabilidad: ni siquiera se arma la lista de personas
+        nombre = None
+    elif _elegido in _de_traz and not _farma_sin_clave:
+        # El activo con su dibujo y nombre, y abajo 🔄 Cambiar de usuario (pedido de Edu, 4/12/2026).
+        quien_sos.fila_de_avatares(_elegido, _de_traz, al_elegir=_al_elegir_traz)
+        nombre = st.session_state.get("usuario")
+    elif _elegido in _de_traz:
+        # Eligió a una farmacéutica y falta su clave: los dibujos siguen a la vista para cambiar (Edu, 4/12/2026).
+        nombre = quien_sos.botones(_de_traz, "usuario", al_elegir=_al_elegir_traz)
     else:
         nombre = quien_sos.botones(_de_traz, "usuario", al_elegir=_al_elegir_traz)
 usuario = USUARIOS.get(nombre)
@@ -1085,14 +1208,15 @@ if puede_ver_registros:
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
     # 2/12/2026: ya no hay "Revisados": al marcar revisado pasa directo a "Archivados" (pedido de Edu).
     # 2/12/2026: las pestañas dicen "A Registrar" y "Archivados", más grandes (pedido de Edu).
-    nombres_tabs = ["📷 Leer fotos", "📝 A Registrar", "📦 Archivados"]
+    # 4/12/2026: A Registrar va primera y siempre elegida: es la tarea del día de las farmacéuticas (pedido de Edu).
+    nombres_tabs = ["📝 A Registrar", "📷 Leer fotos", "📦 Archivados"]
     try:
-        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
+        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
-        tab_leer, tab_pendientes, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
+        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
-    if usuario.get("ve_notas"):
+    if usuario.get("ve_notas") and ve("validar"):
         # Omar: además, ✅ Validar borradores y ver notas (salió de Gestión de Precios; pedido de Edu, 2/12/2026).
         tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
         with tab_validar:
@@ -1423,12 +1547,49 @@ ESTILO_TARJETAS = """<style>
 </style>"""
 
 
+# Los botones de cada día, más grandes (pedido de Edu, 4/12/2026).
+ESTILO_DIAS = """<style>
+[class*="st-key-dia_"] summary { min-height: 3.4rem; padding: .7rem 1rem !important; }
+[class*="st-key-dia_"] summary p { font-size: 1.3rem !important; font-weight: 800 !important; }
+</style>"""
+# En A Registrar, los días con más de 2 días sin revisar se van poniendo rojos, cada vez más fuerte (como la bandeja
+# de Germán; pedido de Edu, 4/12/2026): (desde cuántos días, color fuerte, color suave).
+ROJOS_POR_DIAS = [(7, "#B91C1C", "#FBD5D5"), (5, "#DC2626", "#FCE0E0"), (4, "#EF4444", "#FDE8E8"), (3, "#F87171", "#FEF0F0")]
+
+
+def dias_de_atraso(filas) -> int | None:
+    """Cuántos días pasaron desde el día de esos registros (según "Guardado el")."""
+    from datetime import datetime as _dt
+
+    try:
+        dia = _dt.strptime(str(filas["fecha_registro"].iloc[0])[:10], "%d/%m/%Y").date()
+    except (ValueError, IndexError, KeyError):
+        return None
+    return (registro.ahora().date() - dia).days
+
+
+def rojo_del_dia(dias: int | None) -> tuple[str, str] | None:
+    if dias is None or dias <= 2:
+        return None
+    return next((fuerte, suave) for desde, fuerte, suave in ROJOS_POR_DIAS if dias >= desde)
+
+
 def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
     """Los registros agrupados por día en desplegables (pedido de Edu, 2/12/2026): "Hoy (3)", "Ayer (5)",
     "Lunes 30/11 (2)"... Solo el primero viene abierto, así no hay que deslizar tanto. Adentro, de a POR_PAGINA."""
-    st.markdown(ESTILO_TARJETAS, unsafe_allow_html=True)
+    st.markdown(ESTILO_TARJETAS + ESTILO_DIAS, unsafe_allow_html=True)
     for n, (dia, filas) in enumerate(registro.por_dia(vista)):
-        with st.expander(f"📅 {dia} ({len(filas)})", expanded=n == 0):
+        etiqueta = f"📅 {dia} ({len(filas)})"
+        dias = dias_de_atraso(filas) if con_tilde else None
+        rojo = rojo_del_dia(dias)
+        if rojo:
+            fuerte, suave = rojo
+            etiqueta += f" · ⏰ {dias} días"
+            st.markdown(f"<style>.st-key-dia_{clave}_{n} {{ border-left: 8px solid {fuerte} !important; }}"
+                        f".st-key-dia_{clave}_{n} summary {{ background: linear-gradient(90deg, {suave}, #ffffff00) !important; }}"
+                        f".st-key-dia_{clave}_{n} summary p {{ color: {fuerte} !important; }}</style>",
+                        unsafe_allow_html=True)
+        with st.expander(etiqueta, expanded=n == 0, key=f"dia_{clave}_{n}"):
             sub = f"{clave}_{n}"
             cuantos = st.session_state.get(f"pagina_{sub}", POR_PAGINA)
             for r in filas.head(cuantos).itertuples():
@@ -1447,9 +1608,16 @@ def descargas(tabla, nombre: str, clave: str) -> None:
     rango = registro.rango_de_fechas(tabla["Guardado el"]) if "Guardado el" in tabla else ""
     titulo = f"{nombre} {rango}".strip()
     archivo = titulo.replace("/", "-")  # en un nombre de archivo no puede ir "/"
+    # Más grande y verde planilla, con el texto que pidió Edu (4/12/2026).
+    st.markdown(f"<style>.st-key-xlsx_{clave} button {{ min-height: 3.4rem; border-radius: 14px;"
+                " border: 2px solid #1D6F42 !important; background: linear-gradient(90deg, #E8F5EC, #ffffff) !important;"
+                " box-shadow: 0 3px 10px rgba(29, 111, 66, .18); }"
+                f" .st-key-xlsx_{clave} button p {{ font-size: 1.2rem !important; font-weight: 800; color: #1D6F42; }}"
+                "</style>", unsafe_allow_html=True)
     st.download_button(
-        "⬇️ Descargar Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
+        "📊 Descargar trazabilidad a Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
+        use_container_width=True,
     )
 
 
@@ -1487,33 +1655,43 @@ if tab_mios is not None:
 
 if puede_ver_registros:
     with tab_pendientes:
-        st.caption("Lo que cargó todo el equipo y todavía no revisó una farmacéutica. Lo más nuevo arriba.")
         if pendientes.empty:
             st.info("No hay registros pendientes de revisión. 🎉")
         else:
-            vista = filtrar(pendientes, "pend")
-            st.write(f"{len(vista)} registro(s) pendiente(s).")
-            tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
-            st.write(f"**{usuario['nombre']}**, tildá los que ya viste y confirmaste y tocá **💾 Guardar**: quedan "
-                     "revisados y pasan a **Archivados**.")
-            # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
-            tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
+            # Quién lo subió y Buscar van al final, en "🧰 Más herramientas de trazabilidad" (pedido de Edu,
+            # 4/12/2026): arriba queda solo la lista. Se dibujan abajo pero filtran la lista de arriba.
+            arriba = st.container()
+            abajo = st.container()
+            with abajo:
+                hay_filtro = bool(st.session_state.get("filtro_pend")) or bool(str(st.session_state.get("buscar_pend") or "").strip())
+                with st.expander("🧰 Más herramientas de trazabilidad" + (" · 🔎 filtrando" if hay_filtro else ""),
+                                 expanded=hay_filtro):
+                    vista = filtrar(pendientes, "pend")
+            with arriba:
+                # Arriba, en dos renglones claros: cuántos hay y qué hacer (pedido de Edu, 4/12/2026).
+                st.markdown(f"### 📝 {len(vista)} registro(s) para revisar"
+                            + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
+                tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
+                st.caption(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
+                           "Pasan a 📦 Archivados. Lo más nuevo arriba.")
+                # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
+                tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
-            def guardar_todos(donde: str) -> None:
-                st.button(f"💾 Guardar todos los tildados ({len(tildados)})", type="primary", disabled=not tildados,
-                          key=f"pasar_revisados{donde}", use_container_width=True, on_click=guardar_revisados,
-                          args=(tildados,))
+                def guardar_todos(donde: str) -> None:
+                    st.button(f"💾 Guardar todos los tildados ({len(tildados)})", type="primary", disabled=not tildados,
+                              key=f"pasar_revisados{donde}", use_container_width=True, on_click=guardar_revisados,
+                              args=(tildados,))
 
-            # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
-            def tildar_todos(filas=list(vista.itertuples())):
-                for r in filas:
-                    st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
+                # "Seleccionar todo" tilda todos los que coinciden con el filtro y la búsqueda (también los de "Ver más").
+                def tildar_todos(filas=list(vista.itertuples())):
+                    for r in filas:
+                        st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
-            st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
-            guardar_todos("_arriba")
-            lista_de_tarjetas(vista, "pend", con_tilde=True)
-            guardar_todos("")
-            descargas(tabla, "Listado de registros sin revisar", "pend")
+                st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+                guardar_todos("_arriba")
+                lista_de_tarjetas(vista, "pend", con_tilde=True)
+                guardar_todos("")
+                descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado
         aviso = st.session_state.pop("aviso_rev", None)
@@ -1571,7 +1749,7 @@ if puede_ver_registros:
 # ------------------------------------------------------------ consultas rápidas del mostrador (sin IA)
 # Busca en consultas/Base_Consultas_Mostrador_Mitre.md. Solo muestra lo que está escrito ahí;
 # el horario se actualiza cada viernes reemplazando ese archivo (ver README).
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def base_de_consultas(_modificado: float):
     return consultas.leer()
 
@@ -1588,20 +1766,20 @@ def mostrar_horario_de_hoy(base, hoy) -> None:
                 unsafe_allow_html=True)
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_mes: float = 0,
-                _modificado_prov: float = 0, _dia: str = ""):
+                _modificado_prov: float = 0, dia=None):
     """Ofertas OTC del Excel + ofertas del mes de sucursales + lista de precios de la quincena (Word)."""
     lista = ofertas.leer() if ofertas.ARCHIVO.exists() else []
     if ofertas.ARCHIVO_MES.exists():
         try:
-            lista += ofertas.leer_mes(hoy=consultas.hoy_argentina())
+            lista += ofertas.leer_mes(hoy=dia or consultas.hoy_argentina())
         except Exception:
             pass  # si el Excel del mes viene con otro formato, que no se caiga la app
     if proveedores.ARCHIVO.exists():
         try:  # acciones de proveedores (Omar, 1/12/2026): las de hoy, una por código
-            dia = consultas.hoy_argentina()
-            lista += proveedores.vigentes(proveedores.leer(hoy=dia).ofertas, dia)
+            d = dia or consultas.hoy_argentina()
+            lista += proveedores.vigentes(proveedores.leer(hoy=d).ofertas, d)
         except Exception:
             pass
     if precios.ARCHIVO.exists():
@@ -1612,7 +1790,7 @@ def ofertas_otc(_modificado: float, _modificado_precios: float = 0, _modificado_
     return lista
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def vademecum_cargado(ruta: str, _modificado: float):
     try:
         return vademecum.leer(Path(ruta))
@@ -1620,17 +1798,17 @@ def vademecum_cargado(ruta: str, _modificado: float):
         return []
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def lista_de_medicos(_modificado: float):
     return matriculas.leer()
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def mapa_de_cajones(_modificado: float):
     return cajones.leer() if cajones.ARCHIVO.exists() else []
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def catalogo_de_productos(_modificado: float):
     return catalogo.leer() if catalogo.ARCHIVO.exists() else []
 
@@ -1760,7 +1938,7 @@ def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: s
                                         precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
                                         ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
                                         proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
-                                        str(consultas.hoy_argentina()))
+                                        consultas.hoy_argentina())
                  if o.vigencia(hoy) != "vencida"]  # las vencidas no se muestran (Edu, 1/12)
         o = next((o for o in lista if (sku and o.id and o.id.lstrip("0") == sku.lstrip("0"))
                   or (ean and o.codigo and o.codigo.lstrip("0") == ean.lstrip("0"))), None)
@@ -1937,19 +2115,28 @@ def responder_codigo(codigo: str, base, lista, hoy) -> None:
 PALABRAS_ALFABETA = ("precio", "precios", "alfabeta")
 
 
-@st.cache_data(ttl=24 * 3600, show_spinner=False)
+@cache_objetos(ttl=24 * 3600)
 def alfabeta_de(marca: str):
     """Página de AlfaBeta de la marca (se pide una vez por día). None si no hay."""
     return alfabeta.pedir(marca)
 
 
-def mostrar_alfabeta(medicamento: str) -> bool:
-    """Precios de AlfaBeta y PAMI AF (lo que paga el afiliado), como en el ejemplo de Edu. True si mostró algo."""
-    marcas = alfabeta.marcas_para(medicamento, [c for _, c in todos_los_vademecum()])
-    es_droga = [consultas.normalizar(m) for m in marcas] != [consultas.normalizar(medicamento)]
+def mostrar_alfabeta(medicamento: str, con_cartel: bool = False) -> bool:
+    """Precios de AlfaBeta y PAMI AF (lo que paga el afiliado), como en el ejemplo de Edu. True si mostró algo.
+
+    con_cartel: "sertal pami" -> arriba, grande, ✅ SÍ / ❌ NO cubre PAMI (pedido de Edu, 2/12/2026).
+    """
+    # AlfaBeta tiene una página por marca, sin la dosis: "singulair 10" se pide como "singulair"
+    # y después se elige la presentación con el 10.
+    sin_dosis = " ".join(w for w in medicamento.split() if not re.search(r"\d", w)
+                         and consultas.normalizar(w) not in respuesta.FORMAS_Y_UNIDADES) or medicamento
+    marcas = alfabeta.marcas_para(sin_dosis, [c for _, c in todos_los_vademecum()])
+    es_droga = [consultas.normalizar(m) for m in marcas] != [consultas.normalizar(sin_dosis)]
     mostro = False
     with st.spinner("Buscando en AlfaBeta..."):
         paginas = [(m, alfabeta_de(m)) for m in marcas]
+    if con_cartel:
+        cartel_de_pami(medicamento, [p for _, p in paginas if p])
     for marca, pagina in paginas:
         if not pagina:
             continue
@@ -1967,7 +2154,38 @@ def mostrar_alfabeta(medicamento: str) -> bool:
     return mostro
 
 
-@st.cache_data(show_spinner=False)
+def cartel_de_pami(medicamento: str, paginas: list) -> None:
+    estado, filas = respuesta.pami(paginas, medicamento)
+    m = respuesta.esc(medicamento.upper())
+    fuente = "Según AlfaBeta (alfabeta.net). Confirmá en Zafiro al validar."
+    if estado == "si":
+        if len(filas) == 1:
+            marca, p = filas[0]
+            st.markdown(respuesta.cartel(
+                "si", f"✅ SÍ · PAMI cubre {respuesta.esc(marca.marca.upper())} {respuesta.esc(p.nombre)}: "
+                      f"el afiliado paga {respuesta.esc(p.pami_af)}",
+                f"Precio de AlfaBeta {respuesta.esc(p.precio)} ({respuesta.esc(p.fecha)}). {fuente}"), unsafe_allow_html=True)
+        else:
+            st.markdown(respuesta.cartel(
+                "si", f"✅ SÍ · PAMI cubre {m}",
+                f"{len(filas)} presentaciones con PAMI: abajo está lo que paga el afiliado en cada una. {fuente}"),
+                unsafe_allow_html=True)
+    elif estado == "otra":
+        st.markdown(respuesta.cartel(
+            "otra", f"⚠️ PAMI: esa presentación de {m} no figura",
+            "PAMI cubre otras presentaciones (abajo). El dato vale solo para la misma presentación. " + fuente),
+            unsafe_allow_html=True)
+    elif estado == "no":
+        st.markdown(respuesta.cartel("no", f"❌ PAMI NO cubre {m}",
+                                     "En AlfaBeta figura sin descuento PAMI. " + fuente), unsafe_allow_html=True)
+    else:
+        st.markdown(respuesta.cartel(
+            "info", f"🟡 No pude consultar PAMI para {m}",
+            "AlfaBeta no contestó o no tiene una página con ese nombre. Probá con el nombre comercial "
+            "o abrí AlfaBeta con el botón de abajo."), unsafe_allow_html=True)
+
+
+@cache_objetos()
 def bonos_cargados(_mtime: float) -> list:
     return bonos.leer()
 
@@ -1993,7 +2211,7 @@ def mostrar_bonos(pregunta: str, hoy) -> list:
     return de_bonos
 
 
-@st.cache_data(show_spinner=False)
+@cache_objetos()
 def instructivos_cargados(_mtime: float) -> list:
     return instructivos.leer()
 
@@ -2041,15 +2259,18 @@ def busquedas_guardadas():
     return registro.leer_busquedas()
 
 
-def mostrar_mas_buscados() -> None:
-    """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró."""
+def mostrar_mas_buscados(lugar) -> None:
+    """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró.
+    Va adentro del desplegable de Accesos rápidos (pedido de Edu, 4/12/2026)."""
     try:
         datos = registro.mas_buscados(busquedas_guardadas())
     except Exception:
         return
     if not datos["total"]:
         return
-    with st.expander(f"📊 Más buscados de la semana ({datos['total']} búsquedas)"):
+    with lugar:
+        st.divider()
+        st.markdown(f"**📊 Más buscados de la semana** ({datos['total']} búsquedas)")
         st.markdown("  \n".join(f"{i}. **{t}** · {n} {'vez' if n == 1 else 'veces'}"
                                 for i, (t, n) in enumerate(datos["todas"], 1)))
         if datos["sin_resultado"]:
@@ -2120,6 +2341,181 @@ def filtros_de_variantes(pares: list, clave: str, desde: int = 5) -> list:
     if not pares:
         st.caption("Ninguna variante tiene todo lo tildado: destildá algún filtro.")
     return pares
+
+
+@cache_objetos()
+def obras_de_la_mitre(_mtime: float) -> list:
+    return respuesta.obras_de_la_mitre()
+
+
+def cartel_de_cobertura(obra: str, medicamento: str, v) -> None:
+    """Respuesta principal grande y con color (pedido de Edu, 2/12): SÍ cubre / NO cubre."""
+    m = respuesta.esc(medicamento.upper())
+    if v.estado == "si":
+        n = len(v.filas)
+        detalle = (f"Figura en el vademécum de {obra}: <b>{respuesta.esc(v.filas[0].producto)}</b>"
+                   + (f" · {respuesta.esc(v.filas[0].laboratorio)}" if v.filas[0].laboratorio else "") if n == 1
+                   else f"Figura en el vademécum de {obra} con {n} presentaciones (están abajo).")
+        st.markdown(respuesta.cartel("si", f"✅ SÍ · {obra} cubre {m}: {respuesta.texto_porcentaje(v.porcentajes)}",
+                                     detalle), unsafe_allow_html=True)
+    elif v.estado == "otra":
+        lista = ", ".join(respuesta.esc(c.producto) for c in v.filas[:3]) + (" …" if len(v.filas) > 3 else "")
+        st.markdown(respuesta.cartel(
+            "otra", f"⚠️ {obra}: esa presentación no figura",
+            f"En el vademécum de {obra} está la marca, pero en otra presentación: {lista.rstrip('.')}. "
+            "El % vale solo para la misma presentación: confirmá en Zafiro."), unsafe_allow_html=True)
+    else:
+        st.markdown(respuesta.cartel("no", f"❌ {obra} NO cubre {m}",
+                                     f"No figura en el vademécum de {obra} cargado en la app. "
+                                     "Si creés que está mal escrito, mirá las sugerencias de abajo."), unsafe_allow_html=True)
+
+
+@cache_objetos()
+def obras_por_sucursal(_mtime: float) -> list:
+    return respuesta.obras_por_sucursal()
+
+
+def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
+    """Respuesta principal del DNI, grande y con color (pedido de Edu, 2/12/2026).
+
+    Solo dice en qué lista figura: en la app no hay nombres ni datos de salud (ver padron.py).
+    """
+    meses = datos_padron.get("meses", {})
+    mes = lambda n: f" (padrón {meses[n]})" if meses.get(n) else ""
+    afiliado = [n for n in listas if n in ("OSDOP", "OSDOP Monotributo")]
+    if afiliado:
+        tipo = "Monotributista" if "OSDOP Monotributo" in afiliado and "OSDOP" not in afiliado else "activo"
+        detalle = [f"Figura en el padrón de {' y '.join(afiliado)}{mes(afiliado[0])}."]
+        if "Cobertura especial" in listas:
+            detalle.append("También está en <b>Cobertura especial (crónico)</b>.")
+        if "ISSPSE" in listas:
+            detalle.append("Además está cargado en el <b>convenio ISSPSE</b> (descuento extra).")
+        st.markdown(respuesta.cartel("si", f"✅ DNI {dni}: afiliado OSDOP {tipo}", " ".join(detalle)),
+                    unsafe_allow_html=True)
+    elif listas:
+        nombres = [{"Cobertura especial": "Cobertura especial (crónico)",
+                    "ISSPSE": "convenio ISSPSE (descuento extra)"}.get(n, n) for n in listas]
+        titulo = (f"✅ DNI {dni}: afiliado ISSPSE con convenio" if listas == ["ISSPSE"]
+                  else f"✅ DNI {dni}: figura en {' · '.join(nombres)}")
+        detalle = ("Está cargado en el convenio ISSPSE (descuento extra)." if "ISSPSE" in listas else
+                   "No figura en el padrón general de OSDOP ni en Monotributo: confirmalo en Zafiro.")
+        st.markdown(respuesta.cartel("si", titulo, detalle), unsafe_allow_html=True)
+    else:
+        mes_osdop = meses.get("OSDOP", "")
+        st.markdown(respuesta.cartel(
+            "no", f"❌ DNI {dni}: no figura en el padrón" + (f" de {respuesta.esc(mes_osdop)}" if mes_osdop else ""),
+            "Este DNI no está en la base de datos: no figura como afiliado de OSDOP (ni Monotributo ni Cobertura especial)"
+            + (f" en el padrón de {respuesta.esc(mes_osdop)}" if mes_osdop else "")
+            + " ni en la lista ISSPSE. Puede estar inactivo o no ser afiliado: validalo en Zafiro."),
+            unsafe_allow_html=True)
+    mes_osdop = meses.get("OSDOP", "")
+    if mes_osdop and not padron.esta_al_dia(mes_osdop):
+        # El padrón de OSDOP tiene que ser siempre el del mes en curso (pedido de Edu, 4/12/2026).
+        st.warning(f"⚠️ Falta cargar el padrón de OSDOP de **{padron.mes_en_curso()}**: el que tiene la app es de "
+                   f"{mes_osdop}. Hasta que se cargue, confirmá la afiliación en Zafiro.")
+    if "ISSPSE" in listas:
+        st.warning(AVISO_ISSPSE)
+
+
+def cartel_de_sucursal(suc: dict) -> None:
+    """"bramed bolivia" -> ✅ SÍ / ❌ NO se trabaja en Bolivia, y en cuáles sí. Siempre con el aviso de referencia."""
+    obra, dato, mitre, sucursal = respuesta.esc(suc["obra"]), suc["dato"], suc["mitre"], suc["sucursal"]
+    if sucursal == "Mitre" and mitre is not None:
+        # De la Mitre hay dato propio y más nuevo (tabla 4.1).
+        cartel_de_obra_social(mitre, "")
+        return
+    if dato is None:
+        detalle = "No figura en el listado de obras sociales por sucursal que tiene la app."
+        if mitre is not None:
+            detalle += f" En la Mitre: {respuesta.esc(mitre.mitre)}."
+        st.markdown(respuesta.cartel("info", f"🟡 No tengo el dato de {obra}"
+                                     + (f" en {respuesta.esc(sucursal)}" if sucursal else " por sucursal"),
+                                     detalle + " Consultalo con Germán (ROC) o con las farmacéuticas."),
+                    unsafe_allow_html=True)
+        return
+    si = dato.donde_si()
+    lista_si = ", ".join(si) if si else "ninguna de las que figuran"
+    nota = respuesta.esc(dato.nota)
+    if sucursal is None:
+        tipo, titulo = "si", f"🏥 {obra}: en qué sucursales se trabaja"
+        detalle = f"<b>Sí en:</b> {respuesta.esc(lista_si)}."
+    else:
+        trabaja = dato.trabaja(sucursal)
+        s_txt = respuesta.esc(sucursal)
+        if trabaja:
+            tipo, titulo, detalle = "si", f"✅ SÍ · {obra} se trabaja en {s_txt}", ""
+        elif trabaja is False:
+            tipo, titulo = "no", f"❌ {obra} NO se trabaja en {s_txt}"
+            detalle = f"<b>Pero sí en:</b> {respuesta.esc(lista_si)}." if si else ""
+        else:
+            tipo, titulo = "info", f"🟡 No tengo el dato de {obra} en {s_txt}"
+            detalle = (f"{s_txt} no figura en el cartel. <b>Sí se trabaja en:</b> {respuesta.esc(lista_si)}.")
+    if mitre is not None and sucursal != "Mitre" and "Mitre" in si and mitre.estado == "no":
+        detalle += f" Ojo: en la Mitre hoy {respuesta.esc(mitre.mitre)} ({respuesta.esc(mitre.nota)})."
+    if nota:
+        detalle += f" {nota}."
+    detalle += f"<br><small>{respuesta.esc(dato.aviso())}</small>"
+    st.markdown(respuesta.cartel(tipo, titulo, detalle.strip()), unsafe_allow_html=True)
+
+
+def cartel_de_producto(pregunta: str, encontradas: list, en_cajon: list, del_catalogo: list) -> None:
+    """¿Lo tenemos? Sin stock en la app: se contesta con las ofertas y, si no, con la página web (Edu, 2/12)."""
+    p = respuesta.esc(pregunta.strip().upper())
+    aviso = f"{respuesta.AVISO_OFERTAS} <b>{respuesta.VERIFICAR_STOCK}</b>"
+    if encontradas:
+        if len(encontradas) == 1:
+            o = encontradas[0]
+            titulo = f"✅ En oferta: {respuesta.esc(f'{o.producto} {o.presentacion}'.strip())}"
+            detalle = respuesta.esc(o.oferta) + (" · " if o.oferta else "")
+        else:
+            titulo, detalle = f"✅ Hay {len(encontradas)} ofertas de {p}", "Están abajo, con el precio. "
+        st.markdown(respuesta.cartel("si", titulo, detalle + aviso), unsafe_allow_html=True)
+        return
+    en_vademecum = any(vademecum.buscar([c], pregunta) for _, c in todos_los_vademecum())
+    web = miniaturas.productos_de_la_esquina(pregunta, 10) if FOTOS_TIENDA and len(pregunta.strip()) >= 3 else []
+    if not (del_catalogo or en_vademecum or web or en_cajon):
+        return  # no es un producto (o no se encontró): sigue la respuesta de siempre
+    exacto = respuesta.web_exacto(pregunta, web)
+    if exacto and exacto.get("precio"):
+        detalle = (f"<b>Está en la página web de La Esquina:</b> {respuesta.esc(exacto['nombre'])} a "
+                   f"<b>{respuesta.esc(pesos(exacto['precio']))}</b> (precio web). ")
+    elif web:
+        detalle = "Está en la página web de La Esquina: mirá abajo cuál es la presentación. "
+    else:
+        detalle = ""
+    st.markdown(respuesta.cartel("info", f"🟡 {p}: no está en las ofertas", detalle + aviso), unsafe_allow_html=True)
+
+
+def cartel_de_obra_social(obra, resto: str) -> str:
+    """"galeno" -> ❌ La Mitre NO trabaja Galeno. "sertal osde" -> 🟡 sin vademécum cargado de OSDE.
+
+    Devuelve qué seguir buscando: el producto (si preguntó por uno) o "" para buscar la pregunta entera.
+    """
+    nombre = respuesta.esc(obra.nombre)
+    datos = " · ".join(respuesta.esc(x) for x in (obra.convenio, obra.forma and f"forma {obra.forma}", obra.pagina)
+                       if x and x not in ("—", "-"))
+    nota = respuesta.esc(obra.nota) if obra.nota and obra.nota not in ("—", "-") else ""
+    producto = resto.strip() if resto.strip() and not respuesta.es_de_tramite(resto) else ""
+    if obra.estado == "no":
+        st.markdown(respuesta.cartel(
+            "no", f"❌ La Mitre NO trabaja {nombre}",
+            (f"No se puede cobrar {respuesta.esc(producto.upper())} por {nombre}. " if producto else "") + nota),
+            unsafe_allow_html=True)
+    elif producto:
+        estado = (f"La Mitre sí trabaja {nombre}" + (f" ({datos})" if datos else "") + "." if obra.estado == "si"
+                  else f"⚠️ {nombre} en la Mitre: {respuesta.esc(obra.mitre)}. {nota}")
+        st.markdown(respuesta.cartel(
+            "info", f"🟡 No tengo el vademécum de {nombre} cargado",
+            f"No puedo decirte si cubre {respuesta.esc(producto.upper())}: confirmalo en Zafiro al validar. {estado}"),
+            unsafe_allow_html=True)
+    elif obra.estado == "si":
+        st.markdown(respuesta.cartel("si", f"✅ La Mitre SÍ trabaja {nombre}",
+                                     " · ".join(x for x in (datos, nota) if x)), unsafe_allow_html=True)
+    else:
+        st.markdown(respuesta.cartel("otra", f"⚠️ {nombre} en la Mitre: a confirmar",
+                                     " · ".join(x for x in (respuesta.esc(obra.mitre), datos, nota) if x)),
+                    unsafe_allow_html=True)
+    return producto
 
 
 def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
@@ -2289,6 +2685,8 @@ def linea_accion(c, web: dict | None = None) -> str:
 if consultas.ARCHIVO.exists():
     # Siempre a la vista (sin desplegable), así no se cierra ni se abre solo al buscar o escanear.
     # Va arriba de todo, como el buscador de Google (zona_asistente).
+    if not ve("asistente"):  # perfil sin Asistente
+        zona_asistente.markdown("<style>.st-key-consultas { display: none !important; }</style>", unsafe_allow_html=True)
     with zona_asistente, st.container(border=True, key="consultas"):
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
@@ -2296,7 +2694,7 @@ if consultas.ARCHIVO.exists():
                                         precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
                                         ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
                                         proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
-                                        str(consultas.hoy_argentina()))
+                                        consultas.hoy_argentina())
         # Pedido de Edu (1/12): al cargar las ofertas del mes, las vencidas no se muestran en ningún lado.
         lista_ofertas = [o for o in todas_las_ofertas if o.vigencia(hoy) != "vencida"]
         items_cajones = mapa_de_cajones(cajones.ARCHIVO.stat().st_mtime if cajones.ARCHIVO.exists() else 0)
@@ -2428,14 +2826,28 @@ if consultas.ARCHIVO.exists():
         # Pedido de Edu (2/12/2026): Ofertas, Cajones y Psicotrópicos van juntos en el desplegable "📌 Accesos rápidos".
         # Al elegir uno, el título muestra cuál está abierto (y el desplegable se cierra para dejar ver la respuesta).
         elegida = st.session_state.get("consulta_cat")
-        with st.expander("📌 Accesos rápidos" + (f" · {elegida}" if elegida in etiquetas else "")):
+        # 4/12/2026 (Edu): Accesos rápidos y Más buscados de la semana, juntos en un solo desplegable.
+        with st.expander("📌 Accesos rápidos y más buscados" + (f" · {elegida}" if elegida in etiquetas else ""),
+                         key="accesos_y_buscados"):
             with st.container(key="categorias"):
                 categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
                                      on_change=olvidar_busqueda)
+            lugar_mas_buscados = st.container()
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
             if medicos:
+                # Respuesta principal grande (pedido de Edu, 2/12/2026); la lista queda abajo como detalle.
+                if len(medicos) == 1:
+                    m0 = medicos[0]
+                    st.markdown(respuesta.cartel(
+                        "si", f"👨‍⚕️ {respuesta.esc(m0.nombre)} · Matrícula {respuesta.esc(str(m0.matricula))}",
+                        {"Sí": "✅ Tiene convenio ISSPSE (descuento extra).",
+                         "Probable": "🟡 Convenio ISSPSE probable: confirmá con \"dni\" y su número."}.get(m0.isspse, "")),
+                        unsafe_allow_html=True)
+                else:
+                    st.markdown(respuesta.cartel("si", f"👨‍⚕️ Encontré {len(medicos)} médicos",
+                                                 "Están abajo, con su matrícula."), unsafe_allow_html=True)
                 marca = {"Sí": " · ✅ **Convenio ISSPSE** (descuento extra)",
                          "Probable": " · 🟡 Convenio ISSPSE probable: confirmá con \"dni\" y su número"}
                 st.markdown("\n".join(f"- 👨‍⚕️ **{m.nombre}** · Matrícula **{m.matricula}**{marca.get(m.isspse, '')}"
@@ -2446,7 +2858,9 @@ if consultas.ARCHIVO.exists():
                            "confirmalo escribiendo \"isspse\" y su DNI.")
                 borrar_caja = True
             else:
-                st.info("👨‍⚕️ No encontré ese médico o matrícula en el listado de la provincia.")
+                st.markdown(respuesta.cartel("no", "❌ No encontré ese médico o matrícula",
+                                             "No figura en el listado de médicos de la provincia cargado en la app."),
+                            unsafe_allow_html=True)
             pregunta = ""
         dni = padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None
         if dni:
@@ -2462,18 +2876,7 @@ if consultas.ARCHIVO.exists():
                     st.error(f"🔑 La clave del padrón (padron_clave en Secrets) no coincide con la de: {', '.join(otra_clave)}. "
                              "Hasta corregirla, el resultado de esas listas no es confiable.")
                 listas = padron.consultar(datos_padron, dni, clave)
-                mes = datos_padron.get("mes", "")
-                if listas:
-                    nombres = [{"Cobertura especial": "Cobertura especial (crónico)",
-                                "ISSPSE": "médicos con convenio ISSPSE (descuento extra)"}.get(l, l) for l in listas]
-                    st.success(f"🪪 DNI {dni}: figura en **{' · '.join(nombres)}**" + (f" (padrón {mes})" if mes else ""))
-                    if "ISSPSE" in listas:
-                        st.warning(AVISO_ISSPSE)
-                else:
-                    st.warning(f"🪪 DNI {dni}: **no figura** en los padrones cargados (OSDOP, ISSPSE)" + (f", {mes}" if mes else "") + ".")
-                    st.caption("Ojo: la lista ISSPSE de la app es la de **médicos con convenio** (descuento extra), "
-                               "no la de afiliados. Para saber si un **paciente** está afiliado al ISSPSE, "
-                               "validalo en el sistema de validación de ISSPSE.")
+                cartel_de_dni(dni, listas, datos_padron)
             pregunta, borrar_caja = "", True  # no buscar el número en el resto de la base
         cargadas = vademecum.fuentes()  # {"vale": ("Vale Salud", ruta)}
         cobertura = (consultas.medicamento_de_cobertura(pregunta, {k: (k,) for k in cargadas})
@@ -2482,8 +2885,25 @@ if consultas.ARCHIVO.exists():
             # "factor ae vale salud" (sin la palabra cobertura): solo si el producto figura en el vademécum.
             posible = consultas.medicamento_de_cobertura(pregunta, {k: (k,) for k in cargadas}, con_fuente=True)
             if posible and ("pami" in posible[1]
-                            or any(vademecum.buscar([c for _, c in todos_los_vademecum()], posible[0]))):
+                            or any(vademecum.buscar([c for _, c in todos_los_vademecum()], posible[0]))
+                            # "buscapina vale salud": aunque no esté, se contesta "Vale Salud NO lo cubre"
+                            # (pedido de Edu, 2/12). Salvo que pregunte por el trámite ("vale salud imprime").
+                            or (any(k in cargadas for k in posible[1]) and len(posible[0]) >= 3
+                                and not respuesta.es_de_tramite(posible[0]))):
                 cobertura = posible  # "montelukast pami" también (PAMI se consulta en AlfaBeta)
+        obra_nombrada = None
+        if not cobertura and pregunta.strip():
+            # "bramed trabaja en sucursal bolivia": qué sucursales trabajan cada obra social (pedido de Edu, 2/12).
+            suc = respuesta.pregunta_de_sucursal(pregunta, obras_por_sucursal(
+                respuesta.SUCURSALES_CSV.stat().st_mtime if respuesta.SUCURSALES_CSV.exists() else 0),
+                obras_de_la_mitre(respuesta.BASE.stat().st_mtime if respuesta.BASE.exists() else 0))
+            if suc:
+                cartel_de_sucursal(suc)
+                pregunta, borrar_caja = "", True
+        if not cobertura and pregunta.strip():
+            # "sertal osde" o "galeno": obra social de la tabla 4.1 sin vademécum cargado.
+            obra_nombrada = respuesta.obra_en_la_pregunta(pregunta, obras_de_la_mitre(
+                respuesta.BASE.stat().st_mtime if respuesta.BASE.exists() else 0))
         precio_de = None
         if not cobertura and pregunta.strip():
             # "precio montelukast" / "montelukast alfabeta": precios de AlfaBeta con PAMI AF.
@@ -2498,13 +2918,22 @@ if consultas.ARCHIVO.exists():
             # "clinal cobertura": tabla obra social -> % con todos los vademécums cargados.
             # "clinal cobertura vale": solo Vale Salud.
             medicamento, elegidas = cobertura
-            st.markdown(f"**🩺 Cobertura de {medicamento}**")
             pares = []
             for clave in elegidas:
                 if clave in cargadas:
                     nombre, ruta = cargadas[clave]
-                    pares += [(nombre, c) for c in vademecum.buscar(vademecum_cargado(str(ruta), ruta.stat().st_mtime),
-                                                                    medicamento, limite=TOPE_VARIANTES)]
+                    v = respuesta.cobertura(vademecum_cargado(str(ruta), ruta.stat().st_mtime), medicamento,
+                                            limite=TOPE_VARIANTES)
+                    cartel_de_cobertura(nombre, medicamento, v)
+                    pares += [(nombre, c) for c in v.filas]
+            otras_sin_archivo = [k for k in elegidas if k not in cargadas and k != "pami"]  # PAMI: cartel con AlfaBeta
+            if otras_sin_archivo and len(elegidas) == 1:
+                nombre_otra = {"pami": "PAMI", "osdop": "OSDOP"}.get(otras_sin_archivo[0], otras_sin_archivo[0].upper())
+                st.markdown(respuesta.cartel(
+                    "info", f"🟡 {nombre_otra}: no hay vademécum cargado",
+                    "Confirmá la cobertura en Zafiro al validar."), unsafe_allow_html=True)
+            if pares:
+                st.markdown(f"<small>🩺 Detalle de la cobertura de {respuesta.esc(medicamento)}</small>", unsafe_allow_html=True)
             pares = filtros_de_variantes(pares, f"cob_{consultas.normalizar(medicamento)}")
             filas = [{"Obra social": nombre, "Cobertura": c.porcentaje, "Producto": c.producto,
                       "Laboratorio": c.laboratorio, "Droga": c.droga, "Marca": c.marca} for nombre, c in pares]
@@ -2518,12 +2947,10 @@ if consultas.ARCHIVO.exists():
                              hide_index=True, use_container_width=True)
                 if len(filas) > MOSTRAR_COBERTURA:
                     st.caption(f"Y {len(filas) - MOSTRAR_COBERTURA} más: tocá 🔎 Filtrar, arriba, para achicar la lista.")
-            hay_alfabeta = mostrar_alfabeta(medicamento) if "pami" in elegidas and "pami" not in cargadas else False
+            hay_alfabeta = (mostrar_alfabeta(medicamento, con_cartel=True)
+                            if "pami" in elegidas and "pami" not in cargadas else False)
             if not filas and not hay_alfabeta:
                 sugerir(medicamento, " cobertura" + "".join(f" {k}" for k in elegidas if len(elegidas) == 1), "cobertura")
-            sin_dato = [cargadas[k][0] for k in elegidas if k in cargadas and not any(f["Obra social"] == cargadas[k][0] for f in filas)]
-            if sin_dato:
-                st.caption(f"No figura en el vademécum de: {', '.join(sin_dato)}.")
             if "pami" in elegidas and "pami" not in cargadas:
                 # Alfabeta tiene una página por marca comercial (alfabeta.net/precio/bronax-cb.html).
                 # Si se buscó por droga ("ibuprofeno"), se arman los links con las marcas del vademécum.
@@ -2547,6 +2974,8 @@ if consultas.ARCHIVO.exists():
             if "vale" in elegidas and "vale" not in cargadas:
                 st.link_button("Vale Salud (vademécum)", "https://valesalud.ar/vademecum.html", use_container_width=True)
             pregunta = medicamento  # además, lo que haya del producto (ofertas, cajón, catálogo)
+        if obra_nombrada:
+            pregunta = cartel_de_obra_social(*obra_nombrada) or pregunta
         if pregunta.strip():
             borrar_caja = True  # se vuelve False más abajo si no encontró nada
             de_bonos = mostrar_bonos(pregunta, hoy)  # el código del bono va primero (pedido de Edu)
@@ -2575,7 +3004,10 @@ if consultas.ARCHIVO.exists():
                             if o.codigo not in ids:
                                 encontradas.append(o)
                                 ids.add(o.codigo)
+                del_catalogo = catalogo.buscar(productos, pregunta)
                 if not cobertura:
+                    # Respuesta principal del producto: ofertas o, si no, la página web (pedido de Edu, 2/12/2026).
+                    cartel_de_producto(pregunta, encontradas, en_cajon, del_catalogo)
                     # Medicamento: todo lo cargado en una sola respuesta, con un resumen arriba (pedido de Edu, 27/11/2026).
                     resumen_del_producto(pregunta, encontradas, en_cajon)
                 if en_cajon:
@@ -2598,8 +3030,7 @@ if consultas.ARCHIVO.exists():
                     st.markdown(f"<small>Ayuda de la app</small>", unsafe_allow_html=True)
                     st.markdown(f"**{q}**  \n{resp}")
                     st.divider()
-                en_vademecum = fichas_de_vademecum(pregunta) if not cobertura else bool(filas)
-                del_catalogo = catalogo.buscar(productos, pregunta)
+                en_vademecum = fichas_de_vademecum(pregunta) if not cobertura else (bool(filas) or hay_alfabeta)
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
@@ -2673,7 +3104,7 @@ if consultas.ARCHIVO.exists():
 
         if st.session_state.pop("anotar_busqueda", False) and desde_caja:
             anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
-        mostrar_mas_buscados()
+        mostrar_mas_buscados(lugar_mas_buscados)
 
         # La caja de búsqueda (arriba, en su lugar): vacía si encontró algo; con el texto si no encontró, para corregirlo.
         if desde_caja and borrar_caja:
@@ -2690,21 +3121,20 @@ if consultas.ARCHIVO.exists():
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"
 URL_TICKETS = "https://area-t-i-tickets.vercel.app/"
-if LOGO_TI.exists():
+# Del mismo tamaño que Reportes a Germán, con los colores de Área TI (pedido de Edu, 4/12/2026).
+logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:2.1rem; width:2.1rem; flex:none;'
+        f' border-radius:50%; box-shadow: 0 0 0 2px #22C55E;">' if LOGO_TI.exists() else "🛠️")
+with zona_ti, st.container(key="ti_grande"):
     st.markdown(
-        # Colores de Área TI, pero discreto (pedido de Edu): botón chico y centrado, fondo claro,
-        # borde fino degradé violeta → verde y el logo redondo con aro verde.
-        f"""<div style="text-align:center;"><a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:inline-flex;
-        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid transparent; border-radius:999px;
-        text-decoration:none; color:#31333f; font-size:1.05rem; font-weight:500;
-        background: linear-gradient(#ffffff, #ffffff) padding-box, linear-gradient(90deg, #8B5CF6, #22C55E) border-box;">
-        <img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:1.6rem; width:1.6rem; border-radius:50%;
-        box-shadow: 0 0 0 1px #22C55E;">
-        <span>Reportar incidencia a <span style="color:#7C3AED">Equipo</span> <span style="color:#16A34A">TI</span></span></a></div>""",
+        f"""<a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:.6rem;
+        min-height:3.6rem; padding:.5rem .8rem; border-radius:14px; text-decoration:none; border:1px solid #d9cdf5;
+        border-left:6px solid #7C3AED; background: linear-gradient(90deg, #f1ebfe, #eefaf2);">{logo}
+        <span style="font-size:clamp(.95rem, 4.3vw, 1.2rem); font-weight:700; color:#4b2a86; line-height:1.2;
+        white-space:nowrap;">Reportar incidencia a
+        <span style="color:#7C3AED">Equipo</span> <span style="color:#16A34A">TI</span></span>
+        <span style="margin-left:auto; font-size:1.6rem; line-height:1; color:#7C3AED;">↗</span></a>""",
         unsafe_allow_html=True,
     )
-else:
-    st.link_button("Reportar incidencia a Equipo TI", URL_TICKETS, use_container_width=True)
 
 # Contactos: página oficial, WhatsApp y correo de la sucursal y de Ventas Online, juntos en un desplegable
 # cerrado (pedido de Edu, 30/11/2026). Germán ROC y Equipo TI quedan afuera.

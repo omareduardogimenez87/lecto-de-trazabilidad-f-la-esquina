@@ -12,6 +12,9 @@ vale solo para la tanda de esa pestaña: no se guarda.
 
 from __future__ import annotations
 
+import copy
+import re
+
 import hmac
 import uuid
 from datetime import date, datetime
@@ -20,6 +23,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import animacion
+from cache_seguro import cache_objetos
 
 from lector import carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro
 from lector.ofertas import Oferta
@@ -50,6 +54,13 @@ function enfocar() {
   if (!caja) return;
   caja.setAttribute('autocomplete', 'off');
   caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números (solo en esta caja)
+  // Recién aparece (se entró a 📟 Escanear o se cargó un código): el cursor va directo ahí, también en el
+  // celular, listo para escanear (pedido de Edu, 4/12/2026).
+  if (w.__caja_pistola !== caja) {
+    w.__caja_pistola = caja;
+    caja.focus({preventScroll: true});
+    return;
+  }
   if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000) return;
   const activo = doc.activeElement;
   // Solo si no hay nada elegido (el cursor "en el aire"). Si tocaron otra cosa (un desplegable,
@@ -101,27 +112,31 @@ def _mtime(ruta) -> float:
     return ruta.stat().st_mtime if ruta.exists() else 0
 
 
-@st.cache_data(show_spinner=False)
-def _del_word(_mt: float) -> list[Oferta]:
+# Las listas de Oferta se guardan sin pickle (cache_objetos) y se entregan copiadas: después de un merge,
+# Streamlit Cloud puede quedar con dos versiones de la clase Oferta y cache_data no la podía guardar
+# (PicklingError en la bandeja de Germán y en Gestión de Precios, 4/12/2026). Si cambia el archivo
+# (mt = cuándo se modificó), se vuelve a leer.
+@cache_objetos()
+def _del_word(mt: float) -> list[Oferta]:
     try:
         return precios.leer() if precios.ARCHIVO.exists() else []
     except Exception:
         return []  # si el Word viene con otro formato, que no se caiga la app
 
 
-@st.cache_data(show_spinner=False)
-def _del_excel(_mt: float, _mt_mes: float = 0) -> list[Oferta]:
+@cache_objetos()
+def _del_excel(mt: float, mt_mes: float = 0, dia: date | None = None) -> list[Oferta]:
     lista = ofertas.leer() if ofertas.ARCHIVO.exists() else []
     if ofertas.ARCHIVO_MES.exists():
         try:
-            lista += ofertas.leer_mes(hoy=hoy())  # ofertas del mes de sucursales (Edu, 1/12)
+            lista += ofertas.leer_mes(hoy=dia or hoy())  # ofertas del mes de sucursales (Edu, 1/12)
         except Exception:
             pass
     return lista
 
 
-@st.cache_data(show_spinner=False)
-def _de_proveedores(_mt: float, dia: date) -> list[Oferta]:
+@cache_objetos()
+def _de_proveedores(mt: float, dia: date) -> list[Oferta]:
     """Acciones de proveedores (Omar, 1/12/2026): las que valen hoy, una por código."""
     if not proveedores.ARCHIVO.exists():
         return []
@@ -133,12 +148,13 @@ def _de_proveedores(_mt: float, dia: date) -> list[Oferta]:
 
 def listas() -> tuple[list[Oferta], list[Oferta]]:
     """(Word de Germán, Excel OTC + Descuentos comerciales OTC + acciones de proveedores)."""
+    dia = hoy()
     return (_del_word(_mtime(precios.ARCHIVO)),
-            _del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES))
-            + _de_proveedores(_mtime(proveedores.ARCHIVO), hoy()))
+            _del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), dia)
+            + _de_proveedores(_mtime(proveedores.ARCHIVO), dia))
 
 
-@st.cache_data(ttl=30, show_spinner=False)
+@cache_objetos(ttl=30)
 def _aprobados_cache() -> list[Oferta]:
     try:
         return carteles.aprobados(registro.leer_borradores().to_dict("records"))
@@ -234,7 +250,9 @@ def al_escanear() -> None:
         return
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
-    n = agregar(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()), codigo)
+    o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
+    n = agregar(o, codigo)
+    _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
     if n > 1:
         st.toast(f"🏷️ Otro cartel del código {codigo}: van {n}.")
 
@@ -350,29 +368,74 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
             c_txt.markdown(f"{icono} **{carteles.por_que_no(o)}** No se imprime por ahora.")
 
 
+ESTILO_AVISOS = """<style>
+.st-key-avisos_precios { border: 2px solid #F59E0B; border-left: 8px solid #F59E0B; border-radius: 1rem;
+  background: #FFFBEB; padding: .8rem 1rem !important; gap: .35rem; margin-top: 1rem; }
+.st-key-avisos_precios .aviso { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem;
+  border-radius: .7rem; font-size: 1rem; line-height: 1.35; }
+.st-key-avisos_precios .aviso.urgente { background: #FEE2E2; color: #991B1B; }
+.st-key-avisos_precios .aviso.pronto { background: #FEF3C7; color: #92400E; }
+.st-key-avisos_precios .aviso.ok { color: #4B5563; }
+.st-key-avisos_precios .chip { flex: 0 0 auto; font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+  padding: .15rem .5rem; border-radius: 1rem; margin-top: .15rem; }
+.st-key-avisos_precios .urgente .chip { background: #DC2626; color: #fff; }
+.st-key-avisos_precios .pronto .chip { background: #F59E0B; color: #fff; }
+.st-key-avisos_precios .ok .chip { background: #D1FAE5; color: #065F46; }
+</style>"""
+
+
 def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """⚠️ Para revisar: la vigencia de cada lista, abajo de "¿Qué querés hacer?" (pedido de Edu, 4/12/2026). Lo
+    vencido sale como URGENTE en rojo, lo que vence pronto en naranja y lo vigente en gris."""
+    import html
+
     dia = hoy()
+    avisos = []
     for nombre, lista in (("Lista de precios (Word de Germán)", del_word),
                           ("Ofertas OTC (Excel)", [o for o in del_excel if not o.origen]),
                           (carteles.NOMBRE_MES, [o for o in del_excel if o.origen == "mes"])):
         p = carteles.periodo(lista)
         if not p:
             continue
-        texto = f"**{nombre}:** ofertas del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}"
+        texto = f"<b>{html.escape(nombre)}:</b> del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}"
         faltan = (p[1] - dia).days
         if faltan < 0:
-            st.error(f"⛔ {texto}: **ya venció**. Hay que subir la lista nueva.")
+            avisos.append(("urgente", "URGENTE", f"{texto}. <b>Ya venció</b>: hay que subir la lista nueva."))
         elif faltan <= AVISO_DIAS:
-            st.warning(f"⏳ {texto}: vence {'hoy' if faltan == 0 else f'en {faltan} día(s)'}.")
+            avisos.append(("pronto", "VENCE PRONTO", f"{texto}. Vence {'hoy' if faltan == 0 else f'en {faltan} día(s)'}."))
         else:
-            st.caption("🗓️ " + texto)
+            avisos.append(("ok", "VIGENTE", texto))
+    if not avisos:
+        return
+    st.markdown(ESTILO_AVISOS, unsafe_allow_html=True)
+    hay = sum(1 for a in avisos if a[0] != "ok")
+    with st.container(key="avisos_precios"):
+        st.markdown(f"**⚠️ Para revisar{f' ({hay})' if hay else ''}**" if hay else "**🗓️ Vigencia de las listas**")
+        st.markdown("".join(f'<div class="aviso {c}"><span class="chip">{chip}</span><span>{t}</span></div>'
+                            for c, chip, t in sorted(avisos, key=lambda a: ["urgente", "pronto", "ok"].index(a[0]))),
+                    unsafe_allow_html=True)
 
 
 def _caja(titulo: str):
     """El recuadro de la herramienta elegida con los botones de arriba (antes era un desplegable)."""
     st.session_state["_panel_dibujado"] = True
     st.markdown(f"#### {titulo}")
-    return st.container(border=True)
+    st.markdown(ESTILO_CAJA, unsafe_allow_html=True)
+    clave = re.sub(r"[^a-z0-9]+", "_", ofertas.normalizar(titulo))[:30].strip("_")
+    return st.container(border=True, key=f"caja_precios_{clave}")
+
+
+# Letras más grandes en todas las herramientas de Gestión de Precios (pedido de Edu, 4/12/2026): los
+# desplegables (Por rubro, Por marca…), los botones, las cajas para escribir y las aclaraciones.
+ESTILO_CAJA = """<style>
+[class*="st-key-caja_precios"] summary p { font-size: 1.2rem !important; font-weight: 700; }
+[class*="st-key-caja_precios"] summary { min-height: 3.2rem; }
+[class*="st-key-caja_precios"] [data-testid="stWidgetLabel"] p { font-size: 1.15rem !important; font-weight: 600; }
+[class*="st-key-caja_precios"] input, [class*="st-key-caja_precios"] textarea { font-size: 1.15rem !important; }
+[class*="st-key-caja_precios"] button p { font-size: 1.12rem !important; }
+[class*="st-key-caja_precios"] [data-testid="stCaptionContainer"] p { font-size: 1.02rem !important; }
+[class*="st-key-caja_precios"] [data-testid="stMarkdownContainer"] p { font-size: 1.08rem; }
+</style>"""
 
 
 def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
@@ -407,17 +470,20 @@ def _por_linea(del_word: list[Oferta]) -> None:
 
 
 @st.cache_data(show_spinner="Armando los carteles…")
-def _archivos(fuente: str, _mt: float, dia: date, criterio: str, grupos: tuple[str, ...],
-              buscar: str) -> tuple[int, bytes | None, int, bytes | None]:
+def _archivos(fuente: str, mt: float, dia: date, filtros: tuple[tuple[str, tuple[str, ...]], ...],
+              buscar: str) -> tuple:
+    """Los dos archivos (con $ y solo %) de los Descuentos comerciales OTC ("mes") o de las acciones
+    de proveedores ("prov"), con lo elegido."""
     if fuente == "mes":
-        lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), _mt) if o.origen == "mes"]
+        lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), mt, dia) if o.origen == "mes"]
         definicion = carteles.GRUPOS_MES
     else:
-        lista = _de_proveedores(_mt, dia)
+        lista = _de_proveedores(mt, dia)
         definicion = carteles.GRUPOS_PROVEEDORES
-    con, sin = carteles.carteles_del_mes(lista, dia, criterio=criterio, grupos=list(grupos), buscar=buscar,
+    con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros={c: list(g) for c, g in filtros},
                                          grupos_def=definicion)
-    return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None)
+    return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None,
+            [carteles.clave_cartel(c) for c in con], [carteles.clave_cartel(c) for c in sin])
 
 
 def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
@@ -426,61 +492,105 @@ def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
     return f"({texto}) " if texto else ""
 
 
-def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: str, definicion: dict,
-                        mt: float, ejemplo: str, aclaracion: str = "") -> None:
-    """🖨️ Todos los carteles de una lista de una, eligiendo por grupo (Omar, 1/12/2026): los que
-    tienen importe en $ y aparte los que son solo %."""
-    dia = hoy()
-    with _caja(titulo):
-        if aclaracion:
-            st.caption(aclaracion)
-        c1, c2 = st.columns(2)
-        criterio = c1.selectbox("Elegir por", list(definicion), key=f"{fuente}_criterio")
-        buscar = c2.text_input("Buscar por nombre", key=f"{fuente}_buscar", placeholder=ejemplo)
-        clave = definicion[criterio]
-        conteo: dict[str, int] = {}
-        for o in lista:
-            conteo[clave(o)] = conteo.get(clave(o), 0) + 1
-        elegidos = st.multiselect(f"{criterio.split(' (')[0]} (vacío = todos)", sorted(conteo),
-                                  format_func=lambda g: f"{g} ({conteo[g]})", key=f"{fuente}_grupos_{criterio}",
-                                  placeholder="Todos")
-        n_con, con, n_sin, sin = _archivos(fuente, mt, dia, criterio, tuple(elegidos), buscar.strip())
-        if not (n_con or n_sin):
-            st.info("No hay carteles con esa elección.")
-        st.caption("Salen de a 6 por corte. Abrilos con Word e imprimí en la 3nStar.")
-        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        c1, c2 = st.columns(2)
-        eleccion = _nombre_eleccion(elegidos, buscar)
-        if con:
-            c1.download_button(f"💲 Con precio ({n_con})", con, type="primary",
-                               file_name=f"{nombre} - con precio {eleccion}{dia:%d-%m}.docx", mime=mime,
-                               use_container_width=True, key=f"{fuente}_con_precio")
-        if sin:
-            c2.download_button(f"％ Solo % ({n_sin})", sin, type="secondary" if con else "primary",
-                               file_name=f"{nombre} - solo porcentaje {eleccion}{dia:%d-%m}.docx", mime=mime,
-                               use_container_width=True, key=f"{fuente}_solo_pct")
+# Íconos de cada rubro de los Descuentos comerciales OTC (pedido de Edu, 2/12/2026). Se busca por palabra.
+ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nutric", "🥣"), ("bebe", "🧸"), ("niño", "🧸"),
+                ("capilar", "💇"), ("colora", "🎨"), ("hogar", "🏠"), ("intim", "🌸"), ("dental", "🦷"),
+                ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
+                ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐")]
+FILTROS_MES = [("Rubro (leches, pañales, capilares…)", "🗂️ Por rubro"), ("Marca", "🏷️ Por marca"),
+               ("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("% de descuento", "％ Por descuento")]
+FILTROS_PROVEEDORES = [("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("Marca o línea", "🏷️ Por marca o línea"),
+                       ("% de descuento", "％ Por descuento"), ("Cómo se aplica (Sistema o Valida)", "🔑 Sistema o Valida")]
+
+
+def _icono_rubro(rubro: str) -> str:
+    r = ofertas.normalizar(rubro)
+    for palabra, icono in ICONOS_RUBRO:
+        if ofertas.normalizar(palabra) in r:
+            return icono
+    return "🛍️"
+
+
+def _poner_busqueda(clave: str, texto: str) -> None:
+    st.session_state[clave] = texto
 
 
 def _del_mes(del_excel: list[Oferta]) -> None:
+    """🖨️ Descuentos comerciales OTC: todos los carteles de una, en dos archivos (Omar, 1/12/2026):
+    los que tienen importe en $ y aparte los que son solo % (toda la línea, todas las referencias).
+    2/12/2026 (pedido de Edu): arriba Buscar por nombre (con sugerencias si está mal escrito) y abajo un
+    desplegable por rubro, marca, proveedor y %, con botones e íconos, que no estiran la página."""
     dia = hoy()
     lista = [o for o in del_excel if o.origen == "mes" and o.vigencia(dia) == "vigente"]
     if not lista:
         return
     p = carteles.periodo(lista)
     titulo = f"🖨️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
-    _imprimir_por_grupo("mes", lista, titulo, carteles.NOMBRE_MES, carteles.GRUPOS_MES,
+    _imprimir_por_grupo("mes", lista, titulo, carteles.NOMBRE_MES, carteles.GRUPOS_MES, FILTROS_MES,
                         _mtime(ofertas.ARCHIVO_MES), "Ej. leche, nutrilon, shampoo")
 
 
 def _de_proveedores_seccion(del_excel: list[Oferta]) -> None:
+    """🧴 Acciones de proveedores del mes (Omar, 1/12/2026), con los mismos filtros que los Descuentos OTC."""
     lista = [o for o in del_excel if o.origen == "proveedores"]
     if not lista:
         return
     _imprimir_por_grupo("prov", lista, f"🧴 {proveedores.NOMBRE} ({len({o.laboratorio for o in lista})} proveedores)",
-                        proveedores.NOMBRE, carteles.GRUPOS_PROVEEDORES, _mtime(proveedores.ARCHIVO),
-                        "Ej. cerave, solar, effaclar",
+                        proveedores.NOMBRE, carteles.GRUPOS_PROVEEDORES, FILTROS_PROVEEDORES,
+                        _mtime(proveedores.ARCHIVO), "Ej. cerave, solar, effaclar",
                         "El Excel de proveedores no trae precios: los carteles salen con el % y el código. "
                         "Si querés el cartel con precio, escaneá el artículo y cargale el precio regular.")
+
+
+def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: str, definicion: dict,
+                        filtros_def: list[tuple[str, str]], mt: float, ejemplo: str, aclaracion: str = "") -> None:
+    dia = hoy()
+    with _caja(titulo):
+        if aclaracion:
+            st.caption(aclaracion)
+        k_buscar = f"{fuente}_buscar"
+        buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder=ejemplo,
+                               on_change=_al_buscar, args=(k_buscar,))
+        filtros = []
+        for criterio, etiqueta in filtros_def:
+            clave = definicion[criterio]
+            conteo: dict[str, int] = {}
+            for o in lista:
+                conteo[clave(o)] = conteo.get(clave(o), 0) + 1
+            k = f"{fuente}_pills_{criterio}"
+            ya = st.session_state.get(k) or []
+            with st.expander(etiqueta + (f" · {len(ya)} elegido(s)" if ya else "")):
+                es_rubro = criterio.startswith("Rubro")
+                elegidos = st.pills(etiqueta, sorted(conteo), selection_mode="multi", key=k, label_visibility="collapsed",
+                                    format_func=lambda g, r=es_rubro, n=conteo: (f"{_icono_rubro(g)} " if r else "") + f"{g} ({n[g]})")
+            if elegidos:
+                filtros.append((criterio, tuple(elegidos)))
+        elegidos_todos = [g for _, gs in filtros for g in gs]
+        n_con, con, n_sin, sin, claves_con, claves_sin = _archivos(fuente, mt, dia, tuple(filtros), buscar.strip())
+        if not (n_con or n_sin):
+            parecidas = carteles.sugerencias_del_mes(lista, buscar) if buscar.strip() else []
+            if parecidas:
+                st.warning(f"No encontré **{buscar.strip()}**. ¿Quisiste decir…?")
+                cols = st.columns(min(len(parecidas), 3))
+                for i, palabra in enumerate(parecidas):
+                    cols[i % len(cols)].button(palabra, key=f"{fuente}_sug_{palabra}", on_click=_poner_busqueda,
+                                               args=(k_buscar, palabra), use_container_width=True)
+            else:
+                st.info("No hay carteles con esa elección.")
+        st.caption("Salen de a 6 por corte, primero los de mayor descuento en $. Abrilos con Word e imprimí en la 3nStar.")
+        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        c1, c2 = st.columns(2)
+        eleccion = _nombre_eleccion(elegidos_todos, buscar)
+        if con:
+            c1.download_button(f"💲 Con precio ({n_con})", con, type="primary",
+                               file_name=f"{nombre} - con precio {eleccion}{dia:%d-%m}.docx", mime=mime,
+                               use_container_width=True, key=f"{fuente}_con_precio",
+                               on_click=_anotar_impresos, args=([(c, n, 1) for c, n in claves_con],))
+        if sin:
+            c2.download_button(f"％ Solo % ({n_sin})", sin, type="secondary" if con else "primary",
+                               file_name=f"{nombre} - solo porcentaje {eleccion}{dia:%d-%m}.docx", mime=mime,
+                               use_container_width=True, key=f"{fuente}_solo_pct",
+                               on_click=_anotar_impresos, args=([(c, n, 1) for c, n in claves_sin],))
 
 
 def _descarga() -> None:
@@ -535,13 +645,37 @@ def _juntar_repetidos() -> None:
     st.session_state["tanda"] = nueva
 
 
-def _anotar_impresos(lista: list[tuple[str, str, int]]) -> None:
-    """Al descargar: anota en la planilla qué carteles se imprimieron (solo fecha y hora, sin usuario)."""
+def _quien() -> str:
+    """Quién está usando Gestión de Precios (lo que tocó en 👤 ¿Quién sos?)."""
+    return str(st.session_state.get("quien_precios") or "")
+
+
+def _uso(accion: str, detalle: str = "", cantidad: int = 1) -> None:
+    """Anota quién hizo qué, para el 📊 Informe de Precios (pedido de Edu, 2/12/2026)."""
     try:
-        registro.anotar_impresos(lista)
+        registro.anotar_uso(_quien(), accion, detalle, cantidad)
+        import informe_precios
+
+        informe_precios.olvidar()
+    except Exception:
+        pass  # si la planilla no responde, la app sigue igual
+
+
+def _al_buscar(clave: str = "mes_buscar") -> None:
+    texto = str(st.session_state.get(clave) or "").strip()
+    if texto:
+        _uso(registro.BUSQUEDA, texto, 0)
+
+
+def _anotar_impresos(lista: list[tuple[str, str, int]]) -> None:
+    """Al descargar: anota en la planilla qué carteles se imprimieron y quién los bajó (desde 4/12/2026)."""
+    try:
+        registro.anotar_impresos(lista, _quien())
         _impresos.clear()
     except Exception:
         pass  # si la planilla no responde, la descarga sigue igual
+    nombres = ", ".join(n for _, n, _ in lista[:30]) + (f" y {len(lista) - 30} más" if len(lista) > 30 else "")
+    _uso(registro.IMPRESION, nombres, sum(int(c or 1) for _, _, c in lista))
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -554,7 +688,7 @@ def _impresos() -> set[str]:
 
 
 @st.cache_data(show_spinner=False)
-def _tabla_referencias(_mt: float):
+def _tabla_referencias(mt: float):
     try:
         return referencias.leer()
     except Exception:
@@ -749,6 +883,10 @@ def validar_en_trazabilidad(clave: str) -> None:
     """✅ Para Omar, en su pestaña de Trazabilidad (pedido de Edu, 2/12/2026)."""
     del_word, del_excel = listas()
     _validar(clave, del_word, del_excel)
+    if st.session_state.get("validar_ok"):
+        import informe_precios
+
+        informe_precios.mostrar("omar")
 
 
 def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
@@ -841,6 +979,7 @@ def olvidar_persona() -> None:
     """Al abrir Gestión de Precios no queda nadie elegido: se vuelven a ver los dibujos (como en Reportes)."""
     for k in [k for k in st.session_state if k == "quien_precios" or str(k).startswith("quien_precios_")]:
         st.session_state[k] = None
+    st.session_state["herramienta_precios"] = None  # se vuelve a ver el menú ¿Qué querés hacer?
 
 
 def _quien_sos(claves: dict | None = None) -> bool:
@@ -855,16 +994,26 @@ def _quien_sos(claves: dict | None = None) -> bool:
         if n in claves and not st.session_state.get(claves[n][1]):
             st.session_state["_pedir_clave_precios"] = True
 
+    quien_sos.sincronizar(usuarios, "quien_precios")  # el que se eligió en otra sección (Edu, 4/12/2026)
+    if len(usuarios) == 1:  # el perfil tiene una sola persona (Germán): ya queda elegida, sin tocar el dibujo
+        unico = next(iter(usuarios))
+        st.session_state["quien_precios"] = unico
+        st.markdown(f"👤 **Sos {quien_sos.sos(unico, usuarios)}**")
+        return not (unico in claves and not st.session_state.get(claves[unico][1]))
+    import perfiles
+
+    yo = perfiles.yo(st.session_state.get("perfil"))
+    if yo in usuarios and not st.session_state.get("quien_precios"):  # perfil de Omar: ya queda elegido él
+        quien_sos._poner(usuarios, "quien_precios", yo)
     elegido = st.session_state.get("quien_precios")
     falta_clave = elegido in claves and not st.session_state.get(claves[elegido][1])
     texto = quien_sos.sos(elegido, usuarios) if elegido in usuarios and not falta_clave else ""
-    antes = elegido
-    with quien_sos.fila("_precios"):
-        with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
-                         expanded=not texto):
-            elegido = quien_sos.botones(usuarios, "quien_precios", titulo="", al_elegir=al_elegir)
-        if elegido and texto and elegido == antes:  # el lapicito, en la misma línea
-            quien_sos.lapiz(elegido, usuarios, "_precios")
+    if texto:  # ya eligió: su dibujo y nombre, y abajo 🔄 Cambiar de usuario (pedido de Edu, 4/12/2026)
+        quien_sos.fila_de_avatares(elegido, usuarios, "quien_precios", "_precios", al_elegir=al_elegir)
+        return True
+    # Todavía no eligió (o falta su clave): los dibujos a la vista, sin desplegable, igual que en Reportes a Germán
+    # (pedido de Edu, 4/12/2026).
+    elegido = quien_sos.botones(usuarios, "quien_precios", al_elegir=al_elegir)
     if elegido in claves and not st.session_state.get(claves[elegido][1]):
         correcta, marca = claves[elegido]
         nombre = usuarios[elegido].get("boton", elegido)
@@ -885,16 +1034,64 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
         return
     _juntar_repetidos()
     del_word, del_excel = listas()
-    _periodo(del_word, del_excel)
+    # Como las pantallas de autogestión (pedido de Edu, 2/12/2026): primero "¿Qué querés hacer?" con botones grandes
+    # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
+    abierta = st.session_state.get("herramienta_precios")
+    if abierta not in {c for c, *_ in HERRAMIENTAS}:
+        _inicio()  # primero ¿Qué querés hacer?, y abajo los avisos (pedido de Edu, 4/12/2026)
+        _periodo(del_word, del_excel)
+        return
+    st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
+    st.button("◀ Volver al menú", key="volver_precios", on_click=_ir_a, args=(None,), use_container_width=True)
+    if abierta == "escanear":
+        _escanear(con_fotos)
+        return
+    if _tanda():
+        st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
+                  on_click=_ir_a, args=("escanear",), use_container_width=True)
+    _herramientas(clave_validar, del_word, del_excel, abierta)
+
+
+# Una pistola lectora de códigos de barras con su rayo rojo (dibujo propio).
+ICONO_PISTOLA = """<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+<rect x="2" y="10" width="34" height="20" rx="6" fill="#1E9AA8"/>
+<path d="M14 28h14l-4 26a4 4 0 0 1-4 3.4h-4a3 3 0 0 1-3-3.6z" fill="#156c76"/>
+<rect x="22" y="31" width="6" height="8" rx="2" fill="#FBBF24"/>
+<rect x="6" y="14" width="18" height="8" rx="2" fill="#e4f5f7"/>
+<g stroke="#156c76" stroke-width="1.6"><line x1="9" y1="15.5" x2="9" y2="20.5"/><line x1="12" y1="15.5" x2="12" y2="20.5"/>
+<line x1="14" y1="15.5" x2="14" y2="20.5"/><line x1="17" y1="15.5" x2="17" y2="20.5"/><line x1="20" y1="15.5" x2="20" y2="20.5"/></g>
+<path d="M36 14 L62 6 M36 20 L62 20 M36 26 L62 34" stroke="#EF4444" stroke-width="2.4" stroke-linecap="round" class="rayo"/>
+</svg>"""
+ESTILO_PISTOLA = """<style>
+.st-key-pistola { border: 3px solid #1E9AA8; border-radius: 1.2rem; padding: .9rem 1rem 1rem !important;
+  background: linear-gradient(135deg, #e4f5f7, #ffffff); box-shadow: 0 4px 14px rgba(30, 154, 168, .25); gap: .6rem; }
+.st-key-pistola .cabeza-pistola { display: flex; align-items: center; gap: .8rem; }
+.st-key-pistola .cabeza-pistola b { display: block; font-size: 1.35rem; color: #156c76; line-height: 1.15; }
+.st-key-pistola .cabeza-pistola span { display: block; font-size: .9rem; color: #4b6b70; }
+.st-key-pistola .rayo { animation: rayo 1.4s ease-in-out infinite; }
+@keyframes rayo { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.st-key-pistola input { font-size: 1.6rem !important; font-weight: 700; letter-spacing: .08em; min-height: 3.6rem;
+  text-align: center; }
+.st-key-pistola input::placeholder { font-size: 1.1rem; font-weight: 500; letter-spacing: 0; }
+.st-key-pistola [data-baseweb="input"] { border: 2px solid #1E9AA8 !important; border-radius: .9rem !important; }
+.st-key-pistola [data-baseweb="input"]:focus-within { box-shadow: 0 0 0 4px rgba(30, 154, 168, .3); }
+</style>"""
+
+
+def _escanear(con_fotos: bool) -> None:
+    """📟 La pistola, la lista de carteles y el botón para imprimir."""
+    # La caja de escanear, grande y con su ícono, que se note que es lo principal (pedido de Edu, 4/12/2026).
+    st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     with st.container(key="pistola"):
+        st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
+                    '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
-                      placeholder="▮▮▮ esperando código…")
+                      placeholder="▮▮▮ esperando código", label_visibility="collapsed")
     components.html(SCRIPT_FOCO, height=0)
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba
         _tarjeta(it, con_fotos)
-    _herramientas(clave_validar, del_word, del_excel)
 
 
 def _como_imprimir() -> None:
@@ -907,27 +1104,68 @@ def _como_imprimir() -> None:
             "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
 
 
-# Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Se toca uno y abajo se
-# abre esa herramienta; tocarlo otra vez la cierra. De a una por vez, así la pantalla queda corta.
+# Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Tipo autogestión: cada uno
+# con su color y una línea que dice para qué sirve. Se toca uno y se ve solo esa pantalla.
 HERRAMIENTAS = [
-    ("mes", "🖨️", "Descuentos OTC"), ("prov", "🧴", "Acciones de proveedores"),
-    ("linea", "📋", "Ofertas por línea"),
-    ("agrupadas", "📊", "Ofertas agrupadas"), ("proponer", "✏️", "Crear o editar artículo"),
-    ("retirar", "⚠️", "Carteles a retirar"), ("notas", "📝", "Notas para mejorar la app"),
-    ("imprimir", "❓", "Cómo imprimir"),
+    ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
+    ("mes", "🖨️", "Descuentos OTC", "Todos los del mes, por rubro", "#E07A1F"),
+    ("prov", "🧴", "Acciones de proveedores", "Por laboratorio, marca o %", "#C2185B"),
+    ("linea", "📋", "Ofertas por línea", "Toda una marca junta", "#7A5AC8"),
+    ("agrupadas", "📊", "Ofertas agrupadas", "Por vencimiento, marca o tipo", "#2E86DE"),
+    ("proponer", "✏️", "Crear o editar artículo", "Un precio nuevo o corregido", "#2F9E5B"),
+    ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
+    ("notas", "📝", "Notas para mejorar la app", "Contale a Omar qué cambiar", "#8B5A9E"),
+    ("imprimir", "❓", "Cómo imprimir", "Paso a paso con la 3nStar", "#6B7A8F"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
-ESTILO_HERRAMIENTAS = """<style>
-.st-key-herramientas_precios [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .6rem !important; }
-.st-key-herramientas_precios [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
-.st-key-herramientas_precios button { min-height: 4.6rem; border-radius: 1rem; flex-direction: column;
-  box-shadow: 0 2px 8px rgba(30, 154, 168, .15); border: 1.5px solid #bfe6ea; background: #f4fbfc; }
-.st-key-herramientas_precios button[kind="primary"] { background: #1E9AA8 !important; border-color: #1E9AA8 !important; }
-.st-key-herramientas_precios button p { font-size: 1rem !important; font-weight: 700; line-height: 1.2; white-space: normal; }
+
+
+def _estilo_herramientas() -> str:
+    colores = "\n".join(
+        f".st-key-herr_{c} button {{ background: {color} !important; border-color: {color} !important; }}"
+        for c, _, _, _, color in HERRAMIENTAS)
+    return f"""<style>
+.st-key-herramientas_precios [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: .6rem !important; }}
+.st-key-herramientas_precios [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+.st-key-herramientas_precios button {{ min-height: 6.2rem; border-radius: 1.1rem; flex-direction: column;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .14); border: none; }}
+.st-key-herramientas_precios button:active {{ transform: scale(.97); }}
+.st-key-herramientas_precios button p {{ color: #fff !important; font-size: 1.05rem !important; font-weight: 800;
+  line-height: 1.2; white-space: normal; }}
+.st-key-herramientas_precios button p em {{ display: block; font-style: normal; font-weight: 500; font-size: .8rem;
+  opacity: .92; margin-top: .25rem; }}
+.st-key-herr_escanear button {{ min-height: 5.2rem; }}
+.st-key-volver_precios button {{ min-height: 3.4rem; border-radius: 1rem; font-weight: 800; background: #f1f3f6;
+  border: 2px solid #c9d1db; }}
+.st-key-volver_precios button p {{ font-size: 1.15rem !important; font-weight: 800; }}
+.st-key-ir_a_lista button {{ border-radius: .9rem; background: #e4f5f7; border: 1.5px solid #1E9AA8; }}
+{colores}
 </style>"""
 
 
-def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+def _ir_a(clave: str | None) -> None:
+    st.session_state["herramienta_precios"] = clave
+
+
+def _inicio() -> None:
+    """La pantalla de entrada: ¿Qué querés hacer? El de escanear, solo y ancho; los demás, de a dos."""
+    st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
+    st.markdown("### ¿Qué querés hacer?")
+    with st.container(key="herramientas_precios"):
+        clave, icono, nombre, ayuda, _ = HERRAMIENTAS[0]
+        if _tanda():
+            ayuda = f"Tenés {_cuantos()} cartel(es) en la lista"
+        st.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
+                  on_click=_ir_a, args=(clave,))
+        resto = HERRAMIENTAS[1:]
+        for fila in range(0, len(resto), 2):
+            columnas = st.columns(2)
+            for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
+                col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
+                           on_click=_ir_a, args=(clave,))
+
+
+def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
         "linea": lambda: _por_linea(del_word),
@@ -935,19 +1173,6 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
         "imprimir": _como_imprimir,
     }
-    abierta = st.session_state.get("herramienta_precios")
-
-    def tocar(clave: str) -> None:
-        st.session_state["herramienta_precios"] = None if st.session_state.get("herramienta_precios") == clave else clave
-
-    st.markdown(ESTILO_HERRAMIENTAS, unsafe_allow_html=True)
-    st.markdown("**🧰 Herramientas**")
-    with st.container(key="herramientas_precios"):
-        for fila in range(0, len(HERRAMIENTAS), 2):
-            columnas = st.columns(2)
-            for col, (clave, icono, nombre) in zip(columnas, HERRAMIENTAS[fila:fila + 2]):
-                col.button(f"{icono} {nombre}", key=f"herr_{clave}", use_container_width=True, on_click=tocar,
-                           args=(clave,), type="primary" if abierta == clave else "secondary")
     if abierta in dibujar:
         st.session_state["_panel_dibujado"] = False
         dibujar[abierta]()

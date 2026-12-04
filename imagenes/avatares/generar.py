@@ -2,7 +2,7 @@
 
 Para cambiar a alguien (pelo, anteojos, barba...), se edita su línea en PERSONAS y se corre:
     python imagenes/avatares/generar.py
-Silvia y Omar siguen con su emoji (pedido de Edu), del mismo tamaño que los dibujos.
+Todos con dibujo del mismo estilo (pedido de Edu, 4/12/2026): mostrador de blanco, farmacéuticas de verde agua.
 Primera versión (30/11/2026): los rasgos de las personas nuevas son a confirmar con Edu.
 """
 
@@ -16,8 +16,8 @@ PELO = {"rubio": "#f1cb5a", "colorado": "#d2552a", "castano": "#7a4a2a", "castan
 
 # Ropa por sector y un detalle chiquito abajo a la derecha.
 SECTOR = {
-    "Farmacéuticas": {"ropa": "#ffffff", "cuello": "#5fb7b0", "detalle": "estetoscopio"},
-    "Ventas": {"ropa": "#8B5A9E", "cuello": "#ffffff", "detalle": "cruz"},
+    "Farmacéuticas": {"ropa": "#8fd8cf", "cuello": "#ffffff", "detalle": "estetoscopio"},  # verde agua (Edu, 4/12/2026)
+    "Ventas": {"ropa": "#ffffff", "cuello": "#8B5A9E", "detalle": "cruz"},  # uniforme blanco de mostrador (Edu, 4/12/2026)
     "Caja": {"ropa": "#3f7cc0", "cuello": "#ffffff", "detalle": "caja_registradora"},
     "Perfumería": {"ropa": "#d9679b", "cuello": "#ffffff", "detalle": "perfume"},
     "Repo/Carga": {"ropa": "#6b8e3d", "cuello": "#ffffff", "detalle": "caja"},
@@ -33,7 +33,10 @@ PERSONAS = {
     "fernanda": ("Farmacéuticas", "clara", "colorado", "largo", False, False, None, None),
     "yessi": ("Ventas", "clara", "negro", "largo", True, False, None, None),
     "maxi": ("Ventas", "clara", "negro", "varon", True, True, None, None),
-    "blanca": ("Caja", "clara", "castano", "largo", False, False, None, None),
+    # Silvia y Omar tenían emoji; ahora dibujo como el resto (rasgos tomados de su emoji, a confirmar con Edu).
+    "silvia": ("Ventas", "media_clara", "castano_claro", "largo", False, False, None, None),
+    "omar": ("Ventas", "media", "castano", "varon", False, False, None, None),
+    "blanca": ("Caja", "clara", "castano", "largo", False, False, BLANCO, VERDE),  # uniforme blanco como las otras cajeras (Edu, 4/12/2026)
     "sabri": ("Caja", "clara", "rubio", "largo", False, False, BLANCO, VERDE),
     "majo": ("Caja", "clara", "castano", "largo", True, False, BLANCO, VERDE),
     "johana": ("Perfumería", "clara", "castano", "largo", True, False, NEGRO, VIOLETA),

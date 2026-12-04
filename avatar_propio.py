@@ -127,20 +127,30 @@ def _miniatura(receta: dict) -> str:
 
 
 def editor(nombre: str, u: dict, donde: str = "") -> None:
-    """El ✏️ Cambiar mi dibujo: galería arriba y "Armar el mío" abajo."""
+    """El lapicito ✏️ al lado de "Sos …" (pedido de Edu, 2/12/2026). 4/12/2026: abre una ventana (antes era un
+    menú que en el celular quedaba cortado abajo y no se podía llegar a "Mi apodo" ni a "Armar el mío")."""
+    if aviso := st.session_state.pop("_avatar_guardado", None):
+        st.toast(aviso)
+    st.session_state.pop("_avatar_cerrar", None)  # la ventana ya se cerró: que no se cierre sola la próxima vez
+    # Sin "help": en el celular el primer toque abría el cartelito de ayuda en vez del botón.
+    if st.button("✏️", key=f"lapiz_pop_{nombre}{donde}"):
+        _ventana(nombre, u, donde)
+
+
+@st.dialog("✏️ Mi dibujo y apodo")
+def _ventana(nombre: str, u: dict, donde: str = "") -> None:
+    if st.session_state.pop("_avatar_cerrar", False):
+        st.rerun()  # ya se guardó: se cierra la ventana y se ve el dibujo nuevo
     try:
         hechos = registro.cambios_de_hoy(nombre)
     except Exception:
         hechos = 0
     quedan = registro.CAMBIOS_POR_DIA - hechos
-    # Un lapicito al lado de "Sos …" (pedido de Edu, 2/12/2026): no agrega otra línea a la página.
-    with st.popover("✏️", help="Mi dibujo y apodo", key=f"lapiz_pop_{nombre}{donde}"):
+    if True:
         # En el celular, los 3 dibujos de cada fila quedan uno al lado del otro (si no, la lista sería larguísima).
-        st.markdown("<style>[data-testid='stPopoverBody'] [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .4rem; }"
-                    "[data-testid='stPopoverBody'] [data-testid='stColumn'] { min-width: 0 !important; width: 33% !important;"
+        st.markdown("<style>[role='dialog'] [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .4rem; }"
+                    "[role='dialog'] [data-testid='stColumn'] { min-width: 0 !important; width: 33% !important;"
                     " flex: 1 1 0 !important; text-align: center; }</style>", unsafe_allow_html=True)
-        if aviso := st.session_state.pop("_avatar_guardado", None):
-            st.success(aviso)
         if quedan <= 0:
             st.info(f"Ya cambiaste tu dibujo {registro.CAMBIOS_POR_DIA} veces hoy. Mañana podés de nuevo. 🙂")
             return
@@ -182,8 +192,13 @@ def editor(nombre: str, u: dict, donde: str = "") -> None:
 
 
 def _elegir(nombre: str, receta: dict) -> None:
-    ok = guardar(nombre, receta)
-    st.session_state["_avatar_guardado"] = "¡Listo! Ya tenés tu dibujo nuevo. 🎉" if ok else None
+    try:
+        ok = guardar(nombre, receta)
+    except Exception:  # sin conexión con la planilla
+        ok = False
+    st.session_state["_avatar_guardado"] = ("¡Listo! Ya tenés tu dibujo nuevo. 🎉" if ok
+                                            else "No se pudo guardar el dibujo. Probá de nuevo en un rato.")
+    st.session_state["_avatar_cerrar"] = True
 
 
 def _poner_apodo(nombre: str, donde: str = "") -> None:
@@ -191,9 +206,14 @@ def _poner_apodo(nombre: str, donde: str = "") -> None:
     apodo = st.session_state.get(f"av_apodo_{nombre}{donde}", "")
     actual = {k: v for k, v in (elegidos().get(nombre) or {}).items() if k != "apodo"}
     limpio = " ".join(str(apodo or "").replace('"', "").replace("\\", "").replace("`", "").split())[:15]
-    ok = registro.guardar_avatar(nombre, {**actual, "apodo": limpio})
+    try:
+        ok = registro.guardar_avatar(nombre, {**actual, "apodo": limpio})
+    except Exception:  # sin conexión con la planilla
+        ok = False
     _elegidos_cache.clear()
-    st.session_state["_avatar_guardado"] = (f"¡Listo! Ahora te decimos {limpio}. 🎉" if limpio else "Listo, sin apodo.") if ok else None
+    st.session_state["_avatar_guardado"] = ((f"¡Listo! Ahora te decimos {limpio}. 🎉" if limpio else "Listo, sin apodo.")
+                                            if ok else "No se pudo guardar el apodo. Probá de nuevo en un rato.")
+    st.session_state["_avatar_cerrar"] = True
 
 
 def apodo(nombre: str) -> str:
