@@ -73,7 +73,7 @@ const f = document.createElement('iframe');
 f.style.cssText = 'position:fixed;width:0;height:0;border:0;';
 (document.body || document.documentElement).appendChild(f);
 f.onload = () => setTimeout(() => {{ f.contentWindow.focus(); f.contentWindow.print(); }}, 200);
-f.srcdoc = {json.dumps(pagina)};
+f.srcdoc = {json.dumps(pagina).replace("</", "<\\/")};
 </script>""", height=0)
 
 

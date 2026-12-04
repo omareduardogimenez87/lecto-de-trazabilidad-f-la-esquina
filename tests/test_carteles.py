@@ -115,6 +115,10 @@ def test_pagina_para_imprimir_directo():
     assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "Impact" in pagina
     assert "window.print()" not in pagina and "window.print()" in carteles.html(lista, imprimir_al_abrir=True)
     # En la térmica: todo negro y el renglón del precio en uno solo, achicándose si no entra (Omar, 4/12/2026)
+    # Con un solo cartel, la hoja no queda apaisada (salía girada a lo largo del rollo, Omar 4/12/2026)
+    import re
+    ancho, alto = map(float, re.search(r"size: ([\d.]+)mm ([\d.]+)mm", carteles.html(lista[:1])).groups())
+    assert alto > ancho
     assert "2F2D2B" not in pagina and 'class="grande"' in pagina and "scrollWidth" in pagina
 
 

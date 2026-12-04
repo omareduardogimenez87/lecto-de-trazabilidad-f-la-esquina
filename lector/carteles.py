@@ -389,7 +389,7 @@ def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_
     for i, grupo in enumerate(tandas):
         for c in grupo:  # tablas pegadas: Word las muestra como una sola columna de carteles
             cuerpo.append(_tabla(modelo_tbl, c))
-        alto = sum(c.alto() for c in grupo) + HOLGURA_GRUPO
+        alto = max(sum(c.alto() for c in grupo) + HOLGURA_GRUPO, ANCHO_HOJA + 10)  # nunca apaisada (sale girada)
         sep = _separador()
         if i == len(tandas) - 1:
             cuerpo.append(sep)
@@ -449,7 +449,9 @@ def html(carteles: list[Cartel], por_grupo: int = POR_GRUPO, imprimir_al_abrir: 
     margen = MARGEN_LATERAL * _MM_POR_DXA
     paginas, hojas = [], []
     for i, grupo in enumerate(grupos(carteles, por_grupo)):
-        alto = (sum(c.alto() for c in grupo) + HOLGURA_GRUPO) * _MM_POR_DXA
+        # La hoja nunca más baja que ancha: si no, el navegador la toma como apaisada y el cartel sale girado
+        # a lo largo del rollo (le pasó a Omar con 1 cartel, 4/12/2026).
+        alto = max(sum(c.alto() for c in grupo) + HOLGURA_GRUPO, ANCHO_HOJA + 10) * _MM_POR_DXA
         paginas.append(f"@page g{i} {{ size: {ANCHO_HOJA * _MM_POR_DXA:.1f}mm {alto:.1f}mm; margin: 0 {margen:.1f}mm; }}")
         cuerpo = "".join(f'<div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div>' for c in grupo)
         hojas.append(f'<section class="hoja" style="page: g{i}">{cuerpo}</section>')
@@ -551,7 +553,7 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
             lineas = [l for p in _parrafos(c)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
             alto = sum(a * 1.18 for _, _, a in lineas) + 2 * aire + borde
             armados.append((lineas, alto))
-        alto_hoja = sum(a for _, a in armados) + borde + 2 * mm
+        alto_hoja = max(sum(a for _, a in armados) + borde + 2 * mm, ancho_hoja + 2 * mm)  # nunca apaisada
         hoja.setPageSize((ancho_hoja, alto_hoja))
         y = alto_hoja - 1 * mm
         for lineas, alto in armados:
