@@ -1,7 +1,7 @@
 """Arma consultas/padron_osdop.json con los Excel de OSDOP del mes (sin datos personales).
 
 Uso:  python herramientas/armar_padron.py CLAVE osdop.xlsx osdop_monotrib.xlsx cob_especiales.xlsx MES
-      python herramientas/armar_padron.py isspse CLAVE isspse.xlsx MES   (hoja "isspse", columna Documento)
+      python herramientas/armar_padron.py isspse CLAVE isspse.xlsx vigente   (hoja "isspse"; fijo hasta nuevo aviso)
 Guarda solo un código de cada DNI (ver lector/padron.py) y un código de control de la clave,
 para que la app avise si la clave de Secrets es otra. Los Excel NO se suben al repo.
 """
