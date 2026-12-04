@@ -565,7 +565,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     # Eligió "Yessi" arriba: ya queda elegida también acá (pedido de Edu, 4/12/2026).
     assert at.session_state["pedido_de"] == "Yessi"
     # El mensaje se activa recién al elegir qué es (pedido de Edu, 4/12/2026).
-    assert at.text_area(key="pedido_texto").disabled and at.button(key="btn_enviar_fila").disabled
+    assert at.text_area(key="pedido_texto").disabled
     at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
     assert not at.text_area(key="pedido_texto").disabled
     at.text_area(key="pedido_texto").input("No hay Ibupirac 600").run()
@@ -586,22 +586,23 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     id_ = registro.leer_pedidos().loc[0, "id"]
     assert any("🟢" in m.value for m in at.markdown)  # recién mandado: verde
     assert at.segmented_control(key="sector_bandeja").options[1].startswith("Ventas")
-    # Una sola opción arriba: 🔧 En proceso (pedido de Edu, 2/12/2026). Al tocarla se abre el área y quién lo procesa.
-    assert [o.endswith("En proceso") for o in at.segmented_control(key=f"estado_{id_}").options] == [True]
+    # 🔧 Procesar (pedido de Edu, 4/12/2026): el área y quién lo procesa recién aparecen al tocarlo.
     assert f"area_{id_}" not in [s.key for s in at.selectbox]
-    at.segmented_control(key=f"estado_{id_}").set_value(registro.EN_PROCESO).run()
-    # Solo abre el área y quién lo procesa: sigue en 🆕 Nuevos hasta Guardar sin finalizar (pedido de Edu, 2/12/2026).
+    assert f"guardar_proceso_{id_}" not in [b.key for b in at.button]
+    at.button(key=f"procesar_{id_}").click().run()
+    # Solo abre el área y quién lo procesa: sigue en 🆕 Nuevos hasta 💾 Guardar proceso.
     assert registro.leer_pedidos().loc[0, "estado"] == registro.NUEVO
+    assert f"procesar_{id_}" not in [b.key for b in at.button]
     at.selectbox(key=f"area_{id_}").set_value("Compras Medicamentos")
     at.text_input(key=f"procesa_{id_}").input("María")
-    at.button(key=f"guardar_proceso_{id_}").click().run()  # 💾 Guardar sin finalizar
+    at.button(key=f"guardar_proceso_{id_}").click().run()  # 💾 Guardar proceso
     fila = registro.leer_pedidos().loc[0]
     assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
     assert fila["estado"] == registro.EN_PROCESO
     # La bandeja queda limpia: el reporte salió de 🆕 Nuevos y está en 🔧 En proceso.
     assert not any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     assert [o.split(" (")[0].split()[-1] for o in at.segmented_control(key="lista_bandeja").options] == [
-        "finalizar", "Nuevos", "proceso", "Finalizados"]  # 🚨 Urgentes sin finalizar primero (4/12)
+        "finalizar", "proceso", "Finalizados"]  # sin el botón Nuevos: se ven solos de entrada (Edu, 4/12)
     at.segmented_control(key="lista_bandeja").set_value("proceso").run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
@@ -771,8 +772,11 @@ def test_mandar_a_german_con_la_flecha_al_lado_del_mensaje():
     at.button(key="btn_pedido").click().run()  # nunca está apagado: si falta algo, avisa qué
     assert any("Todavía no se mandó" in w.value for w in at.warning)
     at.pills(key="pedido_tipo").set_value("💡 Sugerencia").run()
+    # Ya elegido, el tipo queda en un desplegable y no hay ➤ en la caja (pedido de Edu, 4/12/2026).
+    assert any("Sugerencia" in e.label and "cambiar" in e.label for e in at.expander)
+    assert not [b for b in at.button if b.key == "btn_enviar_fila"]
     at.text_area(key="pedido_texto").input("Poner otro cesto en la vereda").run()
-    at.button(key="btn_enviar_fila").click().run()
+    at.button(key="btn_pedido").click().run()
     assert not at.exception
     assert registro.leer_pedidos().iloc[0]["mensaje"] == "Poner otro cesto en la vereda"
 

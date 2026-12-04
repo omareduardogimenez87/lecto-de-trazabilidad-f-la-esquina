@@ -163,7 +163,6 @@ def mostrar(donde: str) -> None:
                 f" .st-key-seguimiento_{donde} .st-key-rubros_{donde} details details summary p {{ font-size: 1rem !important;"
                 f" font-weight: 600; color: #374151; }}</style>", unsafe_allow_html=True)
     with st.expander("📈 Seguimientos de Precios", key=f"seguimiento_{donde}"):
-        st.caption("Quién usó Gestión de Precios y qué carteles faltan imprimir.")
         k = f"inf_periodo_{donde}"
         if not st.session_state.get(k):
             st.session_state[k] = "hoy"
@@ -175,7 +174,8 @@ def mostrar(donde: str) -> None:
             usuarios = quien_sos.de_precios(quien_sos.cargar_usuarios())
         except Exception:
             usuarios = {}
-        st.markdown("**👥 Quién usó Gestión de Precios**")
+        st.markdown("**👥 Quién usó Gestión de Precios**",
+                    help="📟 códigos escaneados · 🔎 búsquedas · 🖨️ carteles bajados para imprimir")
         if not personas:
             st.caption("Nadie usó Gestión de Precios en este período.")
         for r in personas:
@@ -194,7 +194,6 @@ def mostrar(donde: str) -> None:
                     detalle = detalle if len(detalle) <= 110 else detalle[:110] + "…"  # el resto, en el Excel
                     lineas.append(f"{_cuando(f.cuando)} · {f.accion}{cant}: {_txt(detalle)}")
                 st.markdown("<small>" + "<br>".join(lineas) + "</small>", unsafe_allow_html=True)
-        st.caption("📟 códigos escaneados · 🔎 búsquedas · 🖨️ carteles bajados para imprimir")
 
         dia = seccion_precios.hoy()
         rubros = _sin_imprimir_cache(seccion_precios._mtime(ofertas.ARCHIVO_MES), dia, len(_impresos()))
