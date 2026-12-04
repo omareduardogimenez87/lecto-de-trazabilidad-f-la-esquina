@@ -814,6 +814,9 @@ def bandeja(clave: str) -> None:
     aviso = st.session_state.pop("aviso_german", None)
     if aviso:
         st.info(aviso)
+    import informe_precios
+
+    informe_precios.mostrar("german")  # 📊 quién usó Precios y qué falta imprimir (pedido de Edu, 2/12/2026)
     # 2/12/2026 (pedido de Edu): sin pestaña Archivados. Todo queda en la bandeja: arriba lo que falta finalizar y
     # abajo los finalizados, cerrados y por día. Los que se habían archivado antes vuelven a verse como finalizados.
     activos = registro.leer_pedidos()

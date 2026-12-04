@@ -220,7 +220,9 @@ def al_escanear() -> None:
         return
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
-    n = agregar(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()), codigo)
+    o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
+    n = agregar(o, codigo)
+    _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
     if n > 1:
         st.toast(f"🏷️ Otro cartel del código {codigo}: van {n}.")
 
@@ -397,7 +399,8 @@ def _archivos_del_mes(_mt: float, dia: date, filtros: tuple[tuple[str, tuple[str
                       buscar: str) -> tuple[int, bytes | None, int, bytes | None]:
     lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), _mt) if o.rubro]
     con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros={c: list(g) for c, g in filtros})
-    return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None)
+    return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None,
+            [carteles.clave_cartel(c) for c in con], [carteles.clave_cartel(c) for c in sin])
 
 
 def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
@@ -407,7 +410,7 @@ def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
 
 
 # Íconos de cada rubro de los Descuentos comerciales OTC (pedido de Edu, 2/12/2026). Se busca por palabra.
-ICONOS_RUBRO = [("leche", "🍼"), ("aliment", "🥣"), ("nutric", "🥣"), ("bebe", "🧸"), ("niño", "🧸"), ("pañal", "👶"),
+ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nutric", "🥣"), ("bebe", "🧸"), ("niño", "🧸"),
                 ("capilar", "💇"), ("colora", "🎨"), ("hogar", "🏠"), ("intim", "🌸"), ("dental", "🦷"),
                 ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
                 ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐")]
@@ -439,7 +442,8 @@ def _del_mes(del_excel: list[Oferta]) -> None:
     p = carteles.periodo(lista)
     titulo = f"🖨️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
     with _caja(titulo):
-        buscar = st.text_input("🔎 Buscar por nombre", key="mes_buscar", placeholder="Ej. leche, nutrilon, shampoo")
+        buscar = st.text_input("🔎 Buscar por nombre", key="mes_buscar", placeholder="Ej. leche, nutrilon, shampoo",
+                               on_change=_al_buscar)
         filtros = []
         for criterio, etiqueta in FILTROS_MES:
             clave = carteles.GRUPOS_MES[criterio]
@@ -455,7 +459,8 @@ def _del_mes(del_excel: list[Oferta]) -> None:
             if elegidos:
                 filtros.append((criterio, tuple(elegidos)))
         elegidos_todos = [g for _, gs in filtros for g in gs]
-        n_con, con, n_sin, sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia, tuple(filtros), buscar.strip())
+        n_con, con, n_sin, sin, claves_con, claves_sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia,
+                                                                         tuple(filtros), buscar.strip())
         if not (n_con or n_sin):
             parecidas = carteles.sugerencias_del_mes(lista, buscar) if buscar.strip() else []
             if parecidas:
@@ -472,11 +477,13 @@ def _del_mes(del_excel: list[Oferta]) -> None:
         if con:
             c1.download_button(f"💲 Con precio ({n_con})", con, type="primary",
                                file_name=f"{carteles.NOMBRE_MES} - con precio {_nombre_eleccion(elegidos_todos, buscar)}{dia:%d-%m}.docx", mime=mime,
-                               use_container_width=True, key="mes_con_precio")
+                               use_container_width=True, key="mes_con_precio",
+                               on_click=_anotar_impresos, args=([(c, n, 1) for c, n in claves_con],))
         if sin:
             c2.download_button(f"％ Solo % ({n_sin})", sin,
                                file_name=f"{carteles.NOMBRE_MES} - solo porcentaje {_nombre_eleccion(elegidos_todos, buscar)}{dia:%d-%m}.docx", mime=mime,
-                               use_container_width=True, key="mes_solo_pct")
+                               use_container_width=True, key="mes_solo_pct",
+                               on_click=_anotar_impresos, args=([(c, n, 1) for c, n in claves_sin],))
 
 
 def _descarga() -> None:
@@ -531,13 +538,37 @@ def _juntar_repetidos() -> None:
     st.session_state["tanda"] = nueva
 
 
-def _anotar_impresos(lista: list[tuple[str, str, int]]) -> None:
-    """Al descargar: anota en la planilla qué carteles se imprimieron (solo fecha y hora, sin usuario)."""
+def _quien() -> str:
+    """Quién está usando Gestión de Precios (lo que tocó en 👤 ¿Quién sos?)."""
+    return str(st.session_state.get("quien_precios") or "")
+
+
+def _uso(accion: str, detalle: str = "", cantidad: int = 1) -> None:
+    """Anota quién hizo qué, para el 📊 Informe de Precios (pedido de Edu, 2/12/2026)."""
     try:
-        registro.anotar_impresos(lista)
+        registro.anotar_uso(_quien(), accion, detalle, cantidad)
+        import informe_precios
+
+        informe_precios.olvidar()
+    except Exception:
+        pass  # si la planilla no responde, la app sigue igual
+
+
+def _al_buscar() -> None:
+    texto = str(st.session_state.get("mes_buscar") or "").strip()
+    if texto:
+        _uso(registro.BUSQUEDA, texto, 0)
+
+
+def _anotar_impresos(lista: list[tuple[str, str, int]]) -> None:
+    """Al descargar: anota en la planilla qué carteles se imprimieron y quién los bajó (desde 4/12/2026)."""
+    try:
+        registro.anotar_impresos(lista, _quien())
         _impresos.clear()
     except Exception:
         pass  # si la planilla no responde, la descarga sigue igual
+    nombres = ", ".join(n for _, n, _ in lista[:30]) + (f" y {len(lista) - 30} más" if len(lista) > 30 else "")
+    _uso(registro.IMPRESION, nombres, sum(int(c or 1) for _, _, c in lista))
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -744,6 +775,10 @@ def validar_en_trazabilidad(clave: str) -> None:
     """✅ Para Omar, en su pestaña de Trazabilidad (pedido de Edu, 2/12/2026)."""
     del_word, del_excel = listas()
     _validar(clave, del_word, del_excel)
+    if st.session_state.get("validar_ok"):
+        import informe_precios
+
+        informe_precios.mostrar("omar")
 
 
 def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:

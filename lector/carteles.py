@@ -621,6 +621,14 @@ GRUPOS_MES = {
 }
 
 
+def clave_cartel(c: Cartel) -> tuple[str, str]:
+    """(código, nombre) con que se anota un cartel impreso. Los de toda una línea no tienen código:
+    llevan la variedad en el nombre ("NUTRILON · TODAS LAS VARIEDADES")."""
+    if c.linea2 and c.linea2.isdigit():
+        return c.linea2, c.nombre
+    return "", f"{c.nombre} · {c.linea2}" if c.linea2 else c.nombre
+
+
 def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None,
                      criterio: str = "", grupos: list[str] | None = None,
                      buscar: str = "", filtros: dict[str, list[str]] | None = None) -> tuple[list[Cartel], list[Cartel]]:
