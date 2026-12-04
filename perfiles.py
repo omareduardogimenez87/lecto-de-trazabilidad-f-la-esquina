@@ -46,8 +46,8 @@ PERFILES = {
                "personas": {"precios": ["Germán"]}},
     # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.
     "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None},
-    # Pedido de Edu (4/12/2026): perfumeras, caja y el resto del personal. Primero Precios (Perfumería, Caja y
-    # Ventas), después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
+    # Pedido de Edu (4/12/2026): perfumeras, caja y el resto del personal. Primero Precios (solo Perfumería y
+    # Caja), después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     "Perfumería, Caja y resto": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
                                  "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
                                  "personas": {"precios": PERFUMERIA_Y_CAJA,  # solo ellas (Edu, 4/12)
