@@ -13,17 +13,19 @@ agregan o se sacan palabras de su lista "ve":
   bandeja       la bandeja de Germán
 
 "abre": qué sección queda abierta al entrar (trazabilidad, precios o bandeja; None = ninguna).
-"orden": en qué orden van las secciones en la pantalla (si no está, el de siempre).
+"orden": en qué orden van las secciones en la pantalla (si no está, el de siempre). "ti" pone ahí
+         "Reportar incidencia a Equipo TI" como botón grande (si no está, va chico al final).
 "personas": los únicos dibujos que aparecen para elegir (si no está, todos). Puede ser una lista para toda la
             app, o una por sección: {"precios": [...], "reportes": [...], "trazabilidad": [...]}.
             Si en una sección queda una sola persona, ya queda elegida (no hay que tocar el dibujo).
 "solo_bandeja": en Reportes a Germán ve directo la bandeja (sin "Hacer un reporte").
+"yo": quién es el dueño del perfil: en todas las secciones ya queda elegido él (pedido de Edu, 4/12/2026).
 """
 
 MOSTRADOR = ["asistente", "trazabilidad", "precios", "reportes"]
 TODO = MOSTRADOR + ["registros", "validar", "bandeja"]
 ORDEN_DE_SIEMPRE = ["asistente", "trazabilidad", "precios", "reportes"]
-VENTAS = ["Silvia", "Yessi", "Maxi", "Omar"]
+VENTAS = ["Silvia", "Yessi", "Maxi"]  # Omar entra con su propio perfil (Edu, 4/12/2026)
 FARMACEUTICAS = ["Claudia", "Fernanda"]
 PERFUMERIA_Y_CAJA = ["Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo"]
 
@@ -37,15 +39,19 @@ PERFILES = {
     # Pedido de Edu (4/12/2026): las dos entran con la misma contraseña y adentro no se les pide otra.
     # Orden: Trazabilidad, Asistente, Reportes a Germán y al final Precios. Solo aparecen ellas dos.
     "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad",
-                      "orden": ["trazabilidad", "asistente", "reportes", "precios"],  # cambiado por Edu, 4/12
+                      # 4/12 (Edu): debajo de Reportes a Germán, Equipo TI grande ("ti") y al final Precios.
+                      "orden": ["trazabilidad", "asistente", "reportes", "ti", "precios"],
                       "personas": FARMACEUTICAS},
     # Pedido de Edu (4/12/2026): primero su bandeja, después Precios (ya como Germán, sin elegir dibujo) y
     # tercero el Asistente. No se le pide ninguna otra clave.
-    "Germán": {"clave": "clave_german", "ve": ["bandeja", "precios", "asistente"], "abre": "bandeja",
+    "Germán": {"clave": "clave_german", "yo": "Germán", "ve": ["bandeja", "precios", "asistente"], "abre": "bandeja",
                "orden": ["reportes", "precios", "asistente", "trazabilidad"], "solo_bandeja": True,
-               "personas": {"precios": ["Germán"]}},
+               # Entra como Germán en todo, sin elegir dibujo (Edu, 4/12/2026).
+               "personas": {"precios": ["Germán"]}},  # en Reportes ve directo su bandeja
     # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.
-    "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None},
+    # Y entra como Omar en todas las secciones, sin elegir dibujo (Edu, 4/12/2026).
+    # Igual puede elegir a otra persona con 👥 (por ejemplo, para ver lo de las farmacéuticas).
+    "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None, "yo": "Omar"},
     # Pedido de Edu (4/12/2026): perfumeras, caja y el resto del personal. Primero Precios (solo Perfumería y
     # Caja), después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     "Perfumería, Caja y resto": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
@@ -101,6 +107,11 @@ def personas(nombre: str | None, seccion: str = "") -> list[str] | None:
     """Los únicos nombres que se muestran para elegir en esa sección (None = todos)."""
     p = (PERFILES.get(nombre or "") or {}).get("personas")
     return p.get(seccion) if isinstance(p, dict) else p
+
+
+def yo(nombre: str | None) -> str | None:
+    """El dueño del perfil (Omar, Germán): ya queda elegido en todas las secciones."""
+    return (PERFILES.get(nombre or "") or {}).get("yo")
 
 
 def solo_bandeja(nombre: str | None) -> bool | None:

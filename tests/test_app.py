@@ -208,7 +208,7 @@ def test_primero_la_persona_y_despues_los_botones_de_foto():
     elegir(at, "Omar").run()
     claves = [u.key for u in at.get("file_uploader") if (u.key or "").startswith(("camara", "galeria"))]
     assert claves == ["galeria_0", "camara_0"]  # primero Galería, después Sacar foto
-    assert any(e.label == "👤 Sos Omar G. · tocá para cambiar" for e in at.expander)
+    assert at.button(key="av_usuario_Omar").label.endswith("Omar G.")  # su dibujo y nombre (Edu, 4/12/2026)
 
 
 def test_mostrador_ve_lo_que_grabo(tmp_path, monkeypatch):
@@ -745,7 +745,7 @@ def test_mandar_a_german_reclamo_de_haberes_y_menu_como_el_asistente():
     tocar(at, "pedido_de", "Omar").run()
     claves = [u.key for u in at.get("file_uploader") if "german" in u.key]
     assert claves == ["foto_german_0"]  # una sola 📷 al lado del mensaje, como en el Asistente
-    assert any(e.label == "👤 Reporta: Omar G. · tocá para cambiar" for e in at.expander)
+    assert at.button(key="av_pedido_de_reportes_Omar").label.endswith("Omar G.")
     at.pills(key="pedido_tipo").set_value("💰 Reclamo diferencias en haberes/hs extras").run()
     at.text_area(key="pedido_texto").input("Faltan 4 hs extras de noviembre").run()
     _boton(at, "Enviar el reporte a Germán").click().run()
@@ -1075,16 +1075,19 @@ def test_cada_uno_cambia_su_dibujo_y_apodo_hasta_2_veces_por_dia(tmp_path, monke
 
     at = AppTest.from_file(APP, default_timeout=60).run()
     elegir(at, "Yessi").run()
+    at.button(key="lapiz_pop_Yessi").click().run()  # el ✏️ abre una ventana (Edu, 4/12/2026)
     claves = [b.key for b in at.button]
     assert any(k and k.startswith("av_g_Yessi_") for k in claves)
     next(b for b in at.button if b.key and b.key.startswith("av_g_Yessi_")).click().run()
     assert not at.exception and registro.cambios_de_hoy("Yessi") == 1
     assert "svg_propio" in avatar_propio.con_propios(usuarios)["Yessi"]
+    at.button(key="lapiz_pop_Yessi").click().run()
     at.text_input(key="av_apodo_Yessi").input("Yesi")
     at.button(key="av_guardar_apodo_Yessi").click().run()
     assert registro.cambios_de_hoy("Yessi") == 2
-    assert any(e.label == "👤 Sos Yesica G. (Yesi) · tocá para cambiar" for e in at.expander), [e.label for e in at.expander][:6]
+    assert at.button(key="av_usuario_Yessi").label == "Yesica G. (Yesi)"
     assert avatar_propio.con_propios(usuarios)["Yessi"]["boton"] == "Yesica G."  # el nombre no cambia
+    at.button(key="lapiz_pop_Yessi").click().run()
     assert not any(b.key and b.key.startswith("av_g_Yessi_") for b in at.button)  # ya hizo los 2 del día
     assert any("2 veces hoy" in i.value for i in at.info)
     assert not registro.guardar_avatar("Yessi", {"emoji": "😎"})
@@ -1143,7 +1146,7 @@ def test_perfil_german_abre_su_bandeja():
 def test_perfil_omar_ve_validar_sin_otra_clave():
     at = _entrar(_con_perfiles(), "omar1")
     at.button(key="btn_modo_trazabilidad").click().run()
-    elegir(at, "Omar").run()
+    assert at.session_state["usuario"] == "Omar"  # ya queda elegido él (Edu, 4/12/2026)
     assert not at.exception and "✅ Validar" in [t.label for t in at.tabs]
     assert "clave_validar_txt" not in [t.key for t in at.text_input]
 
@@ -1151,9 +1154,14 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_mostrador_no_ve_validar_y_salir_pide_la_clave():
     at = _entrar(_con_perfiles(), "mostra")
     at.button(key="btn_modo_trazabilidad").click().run()
-    elegir(at, "Omar").run()
+    elegir(at, "Yessi").run()  # Omar ya no está en el perfil Mostrador (Edu, 4/12/2026)
     assert "✅ Validar" not in [t.label for t in at.tabs]
     at.button(key="salir_perfil").click().run()
+    assert "clave_ingresada" not in [t.key for t in at.text_input]  # primero pregunta si está seguro
+    at.button(key="salir_no").click().run()
+    assert at.session_state["entro"]
+    at.button(key="salir_perfil").click().run()
+    at.button(key="salir_si").click().run()
     assert "clave_ingresada" in [t.key for t in at.text_input]
 
 
@@ -1182,7 +1190,8 @@ def test_perfil_omar_ve_todo_sin_otras_claves():
     """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
     at = _entrar(_con_perfiles(), "omar1")
     at.button(key="btn_modo_trazabilidad").click().run()
-    elegir(at, "Claudia").run()
+    quien_sos_otro = next(p for p in at.pills if (p.key or "").startswith("usuario_otro") and "Claudia S." in p.options)
+    quien_sos_otro.set_value("Claudia").run()  # con 👥 puede elegir a otra persona
     assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
     at.button(key="btn_modo_german").click().run()
     etiquetas = [t.label for t in at.tabs]
@@ -1217,7 +1226,7 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
     at = _entrar(_con_perfiles(), "mostra")
     assert at.session_state["modo_trazabilidad"]
     assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "precios"]
-    assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "precios"]
+    assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "ti", "precios"]
 
 
 def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeypatch):
@@ -1239,3 +1248,17 @@ def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeyp
     assert any(b.label == "⬇️ Descargar trazabilidad Excel" for b in at.get("download_button"))
     at.text_input(key="buscar_pend").input("S5").run()
     assert any("1 registro(s) para revisar" in m.value for m in at.markdown)
+
+
+def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
+    """Pedido de Edu (4/12/2026): con su contraseña, Omar ya queda elegido en todas las secciones."""
+    at = _entrar(_con_perfiles(), "omar1")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    assert not at.exception and at.session_state["usuario"] == "Omar"
+    assert at.button(key="av_usuario_Omar")
+    at = _entrar(_con_perfiles(), "farma")
+    assert any("Equipo" in m.value and "TI" in m.value for m in at.markdown)
+    elegir(at, "Claudia").run()
+    assert at.button(key="av_usuario_Fernanda").label == "\u200b"  # la otra, solo su dibujo en blanco y negro
+    at.button(key="av_usuario_Fernanda").click().run()
+    assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_usuario_Fernanda").label == "Fernanda C."

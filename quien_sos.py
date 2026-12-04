@@ -89,6 +89,13 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
 
     reglas = f".st-key-quien_{prefijo} [data-testid='stWidgetLabel'] p {{ font-size: .8rem; color: #8B5A9E; font-weight: 600; }}"
     # Que el nombre no se corte en el celular ("Germán ROC", "Maximiliano F."): si no entra, baja a dos líneas.
+    # Separados, uno en cada punta con espacio en el medio (pedido de Edu, 4/12/2026).
+    reglas += (f".st-key-quien_{prefijo} [data-testid='stElementContainer']:has([data-testid='stButtonGroup']),"
+               f".st-key-quien_{prefijo} [data-testid='stButtonGroup'] {{ width: 100% !important; }}"
+               f".st-key-quien_{prefijo} [data-testid='stButtonGroup'] > div:last-child {{ display: flex !important;"
+               f" flex-wrap: wrap; width: 100% !important; max-width: none !important; justify-content: space-between; }}"
+               f".st-key-quien_{prefijo} [data-testid='stButtonGroup'] > div:last-child > button {{ width: auto !important;"
+               f" flex: 0 0 auto !important; }}")
     reglas += (f".st-key-quien_{prefijo} button {{ padding-left: .6rem !important; padding-right: .6rem !important; }}"
                f".st-key-quien_{prefijo} button p, .st-key-quien_{prefijo} button div {{ white-space: nowrap !important;"
                f" overflow: visible !important; text-overflow: clip !important; }}"
@@ -288,3 +295,66 @@ def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
 def fila(donde: str = ""):
     """La línea "Sos …" con el lapicito a la derecha, en la misma fila (pedido de Edu, 2/12/2026)."""
     return st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small", key=f"fila_sos{donde}")
+
+
+def _poner(usuarios: dict[str, dict], prefijo: str, nombre: str) -> None:
+    """Elige a `nombre` (como si lo hubiera tocado en los botones de ¿Quién sos?)."""
+    sectores: list[str] = []
+    for u in usuarios.values():
+        s = u.get("sector") or u.get("rol", "")
+        if s not in sectores:
+            sectores.append(s)
+    mio = usuarios[nombre].get("sector") or usuarios[nombre].get("rol", "")
+    for i, s in enumerate(sectores):
+        st.session_state[f"{prefijo}_{i}"] = nombre if s == mio else None
+    st.session_state[prefijo] = nombre
+
+
+def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "") -> None:
+    """Los de mi sector, uno al lado del otro (pedido de Edu, 4/12/2026): el que está activo con su dibujo, su
+    nombre y en color; los otros en blanco y negro. Se toca otro para cambiar. Al lado, el ✏️ y, si hay gente de
+    otros sectores, 👥 para elegirlos."""
+    import avatar_propio
+
+    propios = avatar_propio.con_propios(usuarios)
+    sector = usuarios[elegido].get("sector") or usuarios[elegido].get("rol", "")
+    del_sector = [n for n, u in usuarios.items() if (u.get("sector") or u.get("rol", "")) == sector]
+    dibujos = _dibujos(propios)
+    reglas = (f".st-key-fila_av{donde} {{ align-items: center; }}"
+              f"[class*='st-key-av_{prefijo}{donde}_'] button {{ border-radius: 2rem; padding: .25rem .8rem .25rem .3rem;"
+              f" min-height: 3rem; }}"
+              f"[class*='st-key-av_{prefijo}{donde}_'] button p {{ font-weight: 800; font-size: 1rem; white-space: nowrap; }}")
+    for n in del_sector:
+        k = f".st-key-av_{prefijo}{donde}_{n} button"
+        if n in dibujos:
+            reglas += (f'{k} p::before {{ content: ""; display: inline-block; width: 2.3em; height: 2.3em;'
+                       f' margin-right: .35em; vertical-align: middle; border-radius: 50%;'
+                       f' background: url("data:image/svg+xml;base64,{dibujos[n]}") center / contain no-repeat; }}')
+        if n != elegido:  # el que no está activo: en blanco y negro y sin el nombre (así entran todos en una línea)
+            fondo = (f'url("data:image/svg+xml;base64,{dibujos[n]}") center / 2.4rem no-repeat'
+                     if n in dibujos else "transparent")
+            reglas += (f"{k} {{ filter: grayscale(1); opacity: .5; width: 2.8rem; min-width: 2.8rem; height: 2.8rem;"
+                       f" padding: 0 !important; border-radius: 50% !important; border: 1px dashed #b9b9b9 !important;"
+                       f" background: {fondo} !important; }}"
+                       f"{k} p::before {{ display: none !important; }}")
+        else:
+            reglas += f"{k} {{ border: 2px solid #2E9E6B !important; background: #E6F6EE !important; }}"
+    st.markdown(f"<style>{reglas}</style>", unsafe_allow_html=True)
+
+    def texto(n: str) -> str:
+        emoji = "" if n in dibujos else f"{propios[n].get('avatar', '👤')} "
+        if n != elegido:
+            return emoji.strip() or "\u200b"  # solo el dibujo (un espacio invisible, si no el botón queda vacío)
+        return f"{emoji}{sos(n, usuarios)}"
+
+    # Separados: uno en cada punta, con espacio en el medio (pedido de Edu, 4/12/2026).
+    with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
+                      horizontal_alignment="distribute"):
+        for n in [elegido] + [x for x in del_sector if x != elegido]:
+            st.button(texto(n), key=f"av_{prefijo}{donde}_{n}", on_click=_poner, args=(usuarios, prefijo, n))
+        lapiz(elegido, usuarios, donde)
+        if len(del_sector) < len(usuarios):
+            with st.popover("👥"):
+                # Con otras claves: si fueran las mismas de arriba, el celular a veces volvía a la persona anterior.
+                botones(usuarios, f"{prefijo}_otro{donde}", titulo="",
+                        al_elegir=lambda n: _poner(usuarios, prefijo, n) if n else None)

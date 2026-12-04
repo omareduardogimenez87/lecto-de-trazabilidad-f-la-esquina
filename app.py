@@ -627,11 +627,27 @@ def ve(que: str) -> bool:
     return perfiles.ve(PERFIL, que)
 
 
+@st.dialog("🚪 ¿Seguro que querés salir?")
+def _seguro_de_salir() -> None:
+    st.markdown("Para volver a entrar vas a tener que poner la contraseña de nuevo.")
+    c1, c2 = st.columns(2)
+    if c1.button("✅ Sí, salir", key="salir_si", type="primary", use_container_width=True,
+                 on_click=_salir_del_perfil):
+        st.rerun()
+    if c2.button("✖️ No, me quedo", key="salir_no", use_container_width=True):
+        st.rerun()
+
+
 if PERFIL:
     with st.container(key="fila_perfil", horizontal=True, vertical_alignment="center", gap="small"):
         st.caption(f"🔑 Entraste como: **{PERFIL}**")
-        st.button("🚪 Salir", key="salir_perfil", on_click=_salir_del_perfil, type="tertiary",
-                  help="Vuelve a pedir la contraseña (para entrar con otro perfil)")
+        # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
+        if st.button("🚪 Salir", key="salir_perfil"):
+            _seguro_de_salir()
+    st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
+                " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
+                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; }</style>",
+                unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
@@ -683,8 +699,11 @@ st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas 
 _zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
 zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas["trazabilidad"]
 zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
+zona_ti = _zonas.get("ti")  # Equipo TI como sección grande (perfil Farmacéuticas, pedido de Edu, 4/12/2026)
 
 ESTILO_DESPLEGABLES = """<style>
+/* Un poco de aire entre una sección y otra (pedido de Edu, 4/12/2026). */
+[class*="st-key-desplegable_"], .st-key-ti_grande { margin-top: .9rem; }
 [class*="st-key-desplegable_"] button { min-height: 3.4rem; border-radius: 14px; justify-content: flex-start;
   padding: .5rem 1rem; border: 1px solid #e2d4e8; border-left: 6px solid #8B5A9E;
   background: linear-gradient(90deg, #f3ecf6, #faf7fb); color: #5d3a6b; }
@@ -852,8 +871,19 @@ with cuerpo_trazabilidad:
         _de_traz = {n: u for n, u in _de_traz.items() if not u.get("rol", "").lower().startswith("farmac")}
     if not _de_traz:  # por si un perfil se queda sin nadie: mejor todos que ninguno
         _de_traz = quien_sos.de_trazabilidad(USUARIOS)
+    # El perfil es de una persona (Omar): ya queda elegida, sin tocar el dibujo (pedido de Edu, 4/12/2026).
+    if len(_de_traz) == 1:
+        st.session_state["usuario"] = next(iter(_de_traz))
+    elif perfiles.yo(PERFIL) in _de_traz and not st.session_state.get("usuario"):
+        quien_sos._poner(_de_traz, "usuario", perfiles.yo(PERFIL))
     _elegido = st.session_state.get("usuario")
-    if _elegido in _de_traz:
+    _farma_sin_clave = bool(_elegido in _de_traz and _de_traz[_elegido].get("rol", "").lower().startswith("farmac")
+                            and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"))
+    if _elegido in _de_traz and not _farma_sin_clave:
+        # El activo con su dibujo y nombre; los otros de su sector en blanco y negro (pedido de Edu, 4/12/2026).
+        quien_sos.fila_de_avatares(_elegido, _de_traz)
+        nombre = st.session_state.get("usuario")
+    elif _elegido in _de_traz:
         with quien_sos.fila():
             with st.expander(f"👤 Sos {quien_sos.sos(_elegido, _de_traz)} · tocá para cambiar"):
                 nombre = quien_sos.botones(_de_traz, "usuario", titulo="", al_elegir=_al_elegir_traz)
@@ -3033,7 +3063,21 @@ if consultas.ARCHIVO.exists():
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"
 URL_TICKETS = "https://area-t-i-tickets.vercel.app/"
-if LOGO_TI.exists():
+if zona_ti is not None:
+    # Del mismo tamaño que Reportes a Germán, con los colores de Área TI (pedido de Edu, 4/12/2026).
+    logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:2.2rem; width:2.2rem;'
+            f' border-radius:50%; box-shadow: 0 0 0 2px #22C55E;">' if LOGO_TI.exists() else "🛠️")
+    with zona_ti, st.container(key="ti_grande"):
+        st.markdown(
+            f"""<a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:.9rem;
+            min-height:3.4rem; padding:.5rem 1rem; border-radius:14px; text-decoration:none; border:1px solid #d9cdf5;
+            border-left:6px solid #7C3AED; background: linear-gradient(90deg, #f1ebfe, #eefaf2);">{logo}
+            <span style="font-size:1.1rem; font-weight:700; color:#4b2a86; line-height:1.2;">Reportar incidencia a
+            <span style="color:#7C3AED">Equipo</span> <span style="color:#16A34A">TI</span></span>
+            <span style="margin-left:auto; font-size:1.6rem; color:#7C3AED;">↗</span></a>""",
+            unsafe_allow_html=True,
+        )
+elif LOGO_TI.exists():
     st.markdown(
         # Colores de Área TI, pero discreto (pedido de Edu): botón chico y centrado, fondo claro,
         # borde fino degradé violeta → verde y el logo redondo con aro verde.
