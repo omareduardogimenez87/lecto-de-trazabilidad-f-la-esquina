@@ -886,6 +886,11 @@ def _quien_sos(claves: dict | None = None) -> bool:
         if n in claves and not st.session_state.get(claves[n][1]):
             st.session_state["_pedir_clave_precios"] = True
 
+    if len(usuarios) == 1:  # el perfil tiene una sola persona (Germán): ya queda elegida, sin tocar el dibujo
+        unico = next(iter(usuarios))
+        st.session_state["quien_precios"] = unico
+        st.markdown(f"👤 **Sos {quien_sos.sos(unico, usuarios)}**")
+        return not (unico in claves and not st.session_state.get(claves[unico][1]))
     elegido = st.session_state.get("quien_precios")
     falta_clave = elegido in claves and not st.session_state.get(claves[elegido][1])
     texto = quien_sos.sos(elegido, usuarios) if elegido in usuarios and not falta_clave else ""

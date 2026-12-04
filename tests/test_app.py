@@ -1172,3 +1172,39 @@ def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
     at.button(key="btn_modo_precios").click().run()
     precios = [o for p in at.pills if (p.key or "").startswith("quien_precios") for o in p.options]
     assert precios and not any(n in o for o in precios for n in ("Claudia", "Fernanda", "Johana", "Blanca", "Germán"))
+
+
+def _personas(at, prefijo):
+    return [o for p in at.pills if (p.key or "").startswith(prefijo) for o in p.options]
+
+
+def test_perfil_omar_ve_todo_sin_otras_claves():
+    """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
+    at = _entrar(_con_perfiles(), "omar1")
+    at.button(key="btn_modo_trazabilidad").click().run()
+    elegir(at, "Claudia").run()
+    assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
+    at.button(key="btn_modo_german").click().run()
+    etiquetas = [t.label for t in at.tabs]
+    assert "📢 Hacer un reporte" in etiquetas and "clave_german_txt" not in [t.key for t in at.text_input]
+
+
+def test_perfil_german_precios_ya_elegido_y_sin_trazabilidad():
+    at = _entrar(_con_perfiles(), "roc")
+    at.button(key="btn_modo_precios").click().run()
+    assert not at.exception and not _personas(at, "quien_precios")  # no elige dibujo
+    assert any("Sos" in m.value and "Germán" in m.value for m in at.markdown)
+    assert "btn_modo_trazabilidad" not in [b.key for b in at.button] or not at.session_state["modo_trazabilidad"]
+
+
+def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
+    at = _entrar(_con_perfiles(), "perfu")
+    assert at.session_state["modo_precios"]
+    precios = _personas(at, "quien_precios")
+    assert any("Johana" in o for o in precios) and any("Omar" in o for o in precios)
+    assert not any(n in o for o in precios for n in ("Claudia", "Germán"))
+    assert [t for t in at.text_input if t.key == "consulta_txt"]  # también el Asistente
+    at.button(key="btn_modo_german").click().run()
+    reportes = _personas(at, "pedido_de")
+    assert any("Gastón" in o for o in reportes)
+    assert not any(n in o for o in reportes for n in ("Omar", "Claudia", "Silvia", "Maxi"))

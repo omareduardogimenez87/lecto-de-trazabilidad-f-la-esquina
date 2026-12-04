@@ -913,14 +913,18 @@ def _salir_de_la_bandeja() -> None:
 
 
 def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False, con_bandeja: bool = True,
-            con_reporte: bool = True) -> None:
-    """con_bandeja / con_reporte: según el perfil con que se entró (perfiles.py, pedido de Edu, 4/12/2026)."""
-    if con_bandeja and (not con_reporte or (clave and st.session_state.get("german_ok"))):
+            con_reporte: bool = True, solo_bandeja: bool | None = None) -> None:
+    """con_bandeja / con_reporte / solo_bandeja: según el perfil con que se entró (perfiles.py, 4/12/2026).
+    solo_bandeja None = sin perfil: como antes (con la clave de Germán puesta, solo la bandeja)."""
+    if solo_bandeja is None:
+        solo_bandeja = bool(clave and st.session_state.get("german_ok"))
+    if con_bandeja and (not con_reporte or solo_bandeja):
         # Germán ya puso su clave: ve solo su bandeja, sin "Hacer un reporte" (pedido de Edu, 2/12/2026).
         c1, c2 = st.columns([3, 2], vertical_alignment="center")
         c1.markdown("### 👋 Hola, Germán")
-        c2.button("🚪 Salir", key="salir_bandeja", use_container_width=True, on_click=_salir_de_la_bandeja,
-                  help="Vuelve a pedir la clave y muestra otra vez Hacer un reporte")
+        if not st.session_state.get("perfil"):  # con perfil, el Salir es el de arriba de todo
+            c2.button("🚪 Salir", key="salir_bandeja", use_container_width=True, on_click=_salir_de_la_bandeja,
+                      help="Vuelve a pedir la clave y muestra otra vez Hacer un reporte")
         with st.container(key="bandeja_german"):
             bandeja(clave)
         return

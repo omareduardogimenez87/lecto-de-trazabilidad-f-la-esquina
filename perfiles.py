@@ -14,25 +14,42 @@ agregan o se sacan palabras de su lista "ve":
 
 "abre": qué sección queda abierta al entrar (trazabilidad, precios o bandeja; None = ninguna).
 "orden": en qué orden van las secciones en la pantalla (si no está, el de siempre).
-"personas": los únicos dibujos que aparecen en "¿Quién sos?" y "¿Quién reporta?" (si no está, todos).
+"personas": los únicos dibujos que aparecen para elegir (si no está, todos). Puede ser una lista para toda la
+            app, o una por sección: {"precios": [...], "reportes": [...], "trazabilidad": [...]}.
+            Si en una sección queda una sola persona, ya queda elegida (no hay que tocar el dibujo).
+"solo_bandeja": en Reportes a Germán ve directo la bandeja (sin "Hacer un reporte").
 """
 
 MOSTRADOR = ["asistente", "trazabilidad", "precios", "reportes"]
+TODO = MOSTRADOR + ["registros", "validar", "bandeja"]
 ORDEN_DE_SIEMPRE = ["asistente", "trazabilidad", "precios", "reportes"]
+VENTAS = ["Silvia", "Yessi", "Maxi", "Omar"]
+FARMACEUTICAS = ["Claudia", "Fernanda"]
+PERFUMERIA_Y_CAJA = ["Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo"]
 
 PERFILES = {
     # Pedido de Edu (4/12/2026): los chicos de mostrador no ven lo de las farmacéuticas, y en cada opción
     # solo aparecen sus dibujos. El resto queda como siempre.
     "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": None,
-                  "personas": ["Silvia", "Yessi", "Maxi", "Omar"]},
+                  "personas": VENTAS},
     # Pedido de Edu (4/12/2026): las dos entran con la misma contraseña y adentro no se les pide otra.
     # Orden: Trazabilidad, Reportes a Germán, Asistente y al final Precios. Solo aparecen ellas dos.
     "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad",
                       "orden": ["trazabilidad", "reportes", "asistente", "precios"],
-                      "personas": ["Claudia", "Fernanda"]},
-    "Germán": {"clave": "clave_german", "ve": MOSTRADOR + ["bandeja"], "abre": "bandeja"},
-    "Omar": {"clave": "clave_omar", "ve": MOSTRADOR + ["validar"], "abre": None},
-    "Perfumería y Caja": {"clave": "clave_precios", "ve": ["precios", "reportes"], "abre": "precios"},
+                      "personas": FARMACEUTICAS},
+    # Pedido de Edu (4/12/2026): primero su bandeja, después Precios (ya como Germán, sin elegir dibujo) y
+    # tercero el Asistente. No se le pide ninguna otra clave.
+    "Germán": {"clave": "clave_german", "ve": ["bandeja", "precios", "asistente"], "abre": "bandeja",
+               "orden": ["reportes", "precios", "asistente", "trazabilidad"], "solo_bandeja": True,
+               "personas": {"precios": ["Germán"]}},
+    # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.
+    "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None},
+    # Pedido de Edu (4/12/2026): perfumeras, caja y el resto del personal. Primero Precios (Perfumería, Caja y
+    # Ventas), después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
+    "Perfumería, Caja y resto": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
+                                 "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
+                                 "personas": {"precios": PERFUMERIA_Y_CAJA + VENTAS,
+                                              "reportes": PERFUMERIA_Y_CAJA + ["Gastón", "Analía"]}},
 }
 
 # Lo que ya queda desbloqueado al entrar con el perfil (así adentro no se vuelve a pedir otra clave).
@@ -63,8 +80,6 @@ def al_entrar(nombre: str) -> dict:
     p = PERFILES[nombre]
     estado = {"entro": True, "perfil": nombre, "precios_ok": True}
     estado.update({llave: True for que, llave in _LLAVES.items() if que in p["ve"]})
-    if p["ve"] == ["precios", "reportes"]:
-        estado["solo_precios"] = True  # la pantalla corta de siempre para Perfumería y Caja
     abre = p.get("abre")
     if abre == "trazabilidad":
         estado["modo_trazabilidad"] = True
@@ -80,9 +95,15 @@ def orden(nombre: str | None) -> list[str]:
     return list((PERFILES.get(nombre or "") or {}).get("orden") or ORDEN_DE_SIEMPRE)
 
 
-def personas(nombre: str | None) -> list[str] | None:
-    """Los únicos nombres que se muestran para elegir (None = todos)."""
-    return (PERFILES.get(nombre or "") or {}).get("personas")
+def personas(nombre: str | None, seccion: str = "") -> list[str] | None:
+    """Los únicos nombres que se muestran para elegir en esa sección (None = todos)."""
+    p = (PERFILES.get(nombre or "") or {}).get("personas")
+    return p.get(seccion) if isinstance(p, dict) else p
+
+
+def solo_bandeja(nombre: str | None) -> bool | None:
+    """Si en Reportes ve directo la bandeja (None = sin perfil: como antes)."""
+    return bool(PERFILES[nombre].get("solo_bandeja")) if nombre in PERFILES else None
 
 
 def ve(nombre: str | None, que: str) -> bool:

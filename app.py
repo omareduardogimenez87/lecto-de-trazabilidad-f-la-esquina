@@ -582,7 +582,7 @@ const buscar = setInterval(() => {  // la caja puede aparecer un poquito despué
 # clave_precios (Perfumería y Caja). Con la de un perfil, adentro no se vuelve a pedir otra clave.
 CLAVES_PERFILES = perfiles.claves_cargadas(secretos())
 # Como antes: la contraseña de entrada se pide si está la general (clave_app) o la de Precios.
-if not ({"Mostrador", "Perfumería y Caja"} & set(CLAVES_PERFILES)):
+if not ({"Mostrador", "Perfumería, Caja y resto"} & set(CLAVES_PERFILES)):
     CLAVES_PERFILES = {}
 
 
@@ -802,7 +802,8 @@ def seccion_reportes() -> None:
         with st.container(key="cuerpo_german"):
             seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
                                    abrir_bandeja=st.session_state.pop("abrir_bandeja", False),
-                                   con_bandeja=ve("bandeja"), con_reporte=ve("reportes"))
+                                   con_bandeja=ve("bandeja"), con_reporte=ve("reportes"),
+                                   solo_bandeja=perfiles.solo_bandeja(PERFIL))
 
 
 if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo ve esa sección
