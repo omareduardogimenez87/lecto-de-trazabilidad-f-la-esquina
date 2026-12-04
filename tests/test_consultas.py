@@ -51,7 +51,7 @@ def test_consultas_de_salud_van_a_la_farmaceutica():
 def test_quien_trabaja_hoy():
     r = consultas.buscar(BASE, "quién trabaja hoy", EN_PERIODO)
     columna, gente = r["hoy"]
-    assert columna == f"Mar {EN_PERIODO.day:02d}" or columna == f"Mar {EN_PERIODO.day}"
+    assert columna.startswith((f"Mar {EN_PERIODO.day:02d}", f"Mar {EN_PERIODO.day}"))  # puede decir "(feriado)"
     assert gente
     assert all(h != "—" for _, _, h in gente)  # solo los que figuran ese día
     assert all(p != "Germán Ibarra" for p, _, _ in gente)  # no figura en el horario
