@@ -135,13 +135,24 @@ def tabla_pdf(df, titulo: str) -> bytes:
     return salida.getvalue()
 
 
-def botones(df, titulo: str, archivo: str, clave: str) -> None:
-    """🖨️ Imprimir y PDF de una tabla, uno al lado del otro, con sus íconos."""
+def _estilo_grande(clave: str, color: str, fondo: str) -> str:
+    """El mismo tamaño y forma que el botón verde de "Descargar trazabilidad a Excel" (pedido de Omar, 4/12/2026)."""
+    return (f".st-key-{clave} button {{ min-height: 3.4rem; border-radius: 14px; border: 2px solid {color} !important;"
+            f" background: linear-gradient(90deg, {fondo}, #ffffff) !important; box-shadow: 0 3px 10px {color}2e; }}"
+            f" .st-key-{clave} button p {{ font-size: 1.2rem !important; font-weight: 800; color: {color}; }}")
+
+
+def botones(df, titulo: str, archivo: str, clave: str, grande: bool = False) -> None:
+    """"Descargar en PDF" e "Imprimir" de una tabla, uno abajo del otro (en ese orden, debajo del Excel), con
+    sus íconos. Con grande=True, del mismo tamaño que el botón verde de Excel de Trazabilidad."""
     k_imp, k_pdf = f"imprimir_{clave}", f"pdf_{clave}"
-    st.markdown(estilo_iconos({ICONO_IMPRIMIR: [k_imp], ICONO_PDF: [k_pdf]}), unsafe_allow_html=True)
-    c1, c2 = st.columns(2)
-    c1.button("Imprimir", key=k_imp, use_container_width=True, on_click=pedir_impresion,
-              args=(k_imp, tabla_html(df, titulo)), help="Abre la ventana de imprimir con esta tabla")
-    c2.download_button("PDF", tabla_pdf(df, titulo), f"{archivo}.pdf", "application/pdf", key=k_pdf,
+    estilo = estilo_iconos({ICONO_IMPRIMIR: [k_imp], ICONO_PDF: [k_pdf]})
+    if grande:
+        estilo = estilo.replace("</style>", _estilo_grande(k_pdf, "#C62828", "#FDECEC")
+                                + _estilo_grande(k_imp, "#37474F", "#ECEFF1") + "</style>")
+    st.markdown(estilo, unsafe_allow_html=True)
+    st.download_button("Descargar en PDF", tabla_pdf(df, titulo), f"{archivo}.pdf", "application/pdf", key=k_pdf,
                        use_container_width=True, help="Baja la tabla en PDF (para el celular: abrir e imprimir o compartir)")
+    st.button("Imprimir", key=k_imp, use_container_width=True, on_click=pedir_impresion,
+              args=(k_imp, tabla_html(df, titulo)), help="Abre la ventana de imprimir con esta tabla")
     lanzar_impresion(k_imp)
