@@ -386,7 +386,7 @@ def test_dni_solo_el_numero_va_al_padron():
     at.text_input(key="consulta_txt").input("25333620")
     at.button(key="btn_buscar").click().run()
     assert not at.exception
-    assert any("padrones" in i.value for i in at.info)
+    assert any("Falta la clave del padrón" in e.value for e in at.error)
 
 
 def test_medicamento_con_resumen_de_todo_lo_cargado():
@@ -1340,3 +1340,12 @@ def test_accesos_rapidos_explica_medicos_y_padrones():
     at = AppTest.from_file(APP, default_timeout=60).run()
     textos = " ".join(m.value for e in at.expander if "Accesos" in str(e.label) for m in e.markdown)
     assert "Médicos, ISSPSE y OSDOP" in textos and "matricula 2911" in textos
+
+
+def test_clave_del_padron_dentro_de_una_seccion():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["algo"] = {"padron_clave": "no-es-la-clave"}
+    at.run()
+    at.text_input(key="consulta_txt").input("24198413")
+    at.button(key="btn_buscar").click().run()
+    assert any("no coincide" in e.value for e in at.error)
