@@ -1,0 +1,103 @@
+# RESUMEN de la app (leer esto primero)
+
+Este archivo es el punto de partida para cualquier hilo nuevo: qué hace la app, cómo está armada, las reglas fijas de Edu y qué se cambió. El detalle largo está en [README.md](README.md) y [PUBLICAR_EN_LA_NUBE.md](PUBLICAR_EN_LA_NUBE.md).
+
+Actualizado: 4/12/2026 (hasta el PR 100).
+
+## Qué es
+
+**App Compa IA F La Esquina**: app interna de Farmacia La Esquina, Sucursal Mitre (Santiago del Estero). Empezó como lector de trazabilidad y hoy junta varias herramientas del día a día.
+
+- Link: https://trazabilidad-mitre.streamlit.app
+- En la farmacia a Edu lo conocen como **Omar**: en los textos de la app siempre "Omar", nunca "Edu".
+
+## Secciones
+
+| Sección | Qué hace | Archivos principales |
+|---|---|---|
+| 📷 Control de trazabilidad | Lee el DataMatrix (o el texto impreso) de la foto del envase y guarda GTIN, serie, lote, vencimiento, fecha de la foto y quién la subió. No guarda fotos. Avisa duplicados. Las farmacéuticas tienen **A Registrar** (siempre primera), Leer fotos y Archivados; "Revisado" = archivar. | `app.py`, `lector/gs1.py`, `lector/imagen.py`, `lector/registro.py`, `quien_sos.py` |
+| 🔎 Asistente La Esquina | Buscador sin IA (voz 🎤, foto 📷): obras sociales y cobertura (cartel SÍ/NO), padrones por DNI, cajones, catálogo, ofertas, precios web, horarios, instructivos y accesos rápidos. | `lector/consultas.py`, `lector/respuesta.py` y demás de `lector/` |
+| 📨 Reportes a Germán (ROC) | El personal manda pedidos/reclamos (primero quién reporta, después el tipo en desplegable). Germán tiene su **bandeja**: reportes por día, urgentes, Nuevos / En proceso / Finalizados, 🔧 Procesar, Excel. | `seccion_german.py` |
+| 🏷️ Gestión de Precios | Carteles de ofertas para la impresora 3nStar (6 por hoja, PDF, imprimir directo), escáner de códigos, Descuentos comerciales OTC por grupo, borradores que valida Omar y 📈 Seguimientos de Precios. | `seccion_precios.py`, `informe_precios.py`, `lector/carteles.py`, `lector/ofertas.py` |
+| 🛠️ Equipo TI | Botón grande para reportar incidencias, en todos los perfiles. | `app.py` |
+
+## Perfiles y contraseñas
+
+Al abrir la app se pide una contraseña; cada una abre un perfil (`perfiles.py`). Las claves están **solo en Streamlit Secrets**, nunca en el código ni acá.
+
+| Perfil | Secret | Qué ve |
+|---|---|---|
+| Mostrador (Silvia, Yessi, Maxi) | `clave_app` | Trazabilidad, Asistente, Reportes, Precios |
+| Farmacéuticas (Claudia, Fernanda) | `clave_farmaceuticas` | Lo de mostrador + A Registrar/Archivados + TI grande |
+| Germán | `clave_german` | Su bandeja, Precios y Asistente (entra como él) |
+| Omar | `clave_omar` | Todo (entra como él) |
+| Perfu, Caja, Repo y Mantenimiento | `clave_precios` | Precios (solo Perfumería y Caja), Asistente, Reportes |
+
+Otros secrets: `planilla_url`, `cuenta_google` (el .json de la cuenta de servicio), `padron_clave` (padrones ISSPSE/OSDOP), `clave_validar` (opcional, si no usa `clave_app`), `clave_acceso`, `escaneo_activo`, `fotos_tienda`, `correo_destino`, `whatsapp_destino`.
+
+Quién aparece en cada "¿Quién sos?": `usuarios.json`, `personal.json` y `perfiles.py`. La persona elegida queda activa en todas las secciones hasta Salir o "🔄 Cambiar de usuario".
+
+## Tecnología
+
+- **Python + Streamlit**, publicada en **Streamlit Community Cloud** (se actualiza sola al fusionar en `main`).
+- Registros y reportes en **Google Sheets** ("Registros trazabilidad - Mitre") con `gspread`.
+- Lectura: `zxing-cpp` (DataMatrix / código de barras) y `pytesseract` (texto). PDFs de carteles con `reportlab`.
+- Pruebas en `tests/` (`pytest`).
+
+## Archivos de datos (carpeta `consultas/`) y cada cuánto se cambian
+
+| Archivo | Qué es | Frecuencia |
+|---|---|---|
+| `Base_Consultas_Mostrador_Mitre.md` | Horarios (sección 2.1), promos, obras sociales | **Semanal** (horario cada viernes) |
+| `padron_osdop.json` | Padrón OSDOP (cifrado con `padron_clave`) | **Mensual**; después borrar los Excel con datos personales del proyecto |
+| `padron_isspse.json`, `Matriculas_Medicos.xlsx` | ISSPSE y médicos/matrículas | **Fijo** hasta nuevo aviso |
+| `Ofertas_Mes_Sucursales.xlsx` | Ofertas de sucursales (vigencia en fila 1; vencidas se ocultan) | **Mensual** |
+| `Acciones_Proveedores_Mes.xlsx` | Acciones de proveedores | **Mensual** |
+| `Precios_Quincena.docx` | Lista de precios | **Quincenal** |
+| `Ofertas_OTC_completo.xlsx` | Descuentos comerciales OTC | Cuando cambian |
+| `Instructivos_Zafiro.md` | Instructivos de obras sociales, Zafiro, bonos | Con cada manual nuevo que manda Edu |
+| `CAJONES_corregido.xlsx`, `Ventas_Producto_Categoria_Marcas.xlsx`, `Vademecum_Vale_Salud.csv`, `Obras_Sociales_por_Sucursal.csv`, `alfabeta_marcas.csv`, `Referencia_Productos.csv`, `Accion_Terapeutica.csv` | Cajones, catálogo, vademécum, obras por sucursal, AlfaBeta, referencias | Cuando cambian |
+
+Para reemplazar uno: subirlo con **el mismo nombre** a `consultas/`.
+
+## Reglas fijas de Edu
+
+- **"Omar"** en todos los textos visibles, nunca "Edu".
+- **Preguntar** lo que esté en duda y proponer opciones. Armar los cambios, pero abrir el PR **solo cuando Edu escriba "pr"**; ahí se abre **y se fusiona**.
+- Antes de pedir que reinicie la app: prueba completa (todos los perfiles y secciones). Avisar antes de algo pesado. Reinicio: Administrar aplicación → ⋮ → **Reboot app**.
+- **Un hilo por tema** (Reportes de Germán, Precios/Carteles, Horarios, Trazabilidad, Asistente, Avatares/perfiles).
+- Precio web, ID y datos de la web **solo con coincidencia exacta** de código/presentación.
+- Carteles del **50%**: mostrar -50% y precio de oferta, **no 2x1** (hasta nuevo aviso).
+- Carteles: descripción **en un renglón**; se pueden abreviar palabras descriptivas (acción → acc), **nunca el nombre del producto**.
+- Textos de ayuda e instructivos **escondidos detrás de un ❓**.
+- Trazabilidad: se ve N° de serie (con copiar), GTIN, quién + fecha; el resto en "Más detalles".
+- Botones con texto largo: en 2 renglones. Íconos que representen cada opción.
+- Manuales/circulares que manda Edu: leer, comparar con lo cargado y cargarlos como instructivo.
+- No cargar en la app pública datos de salud de afiliados sin cifrar.
+
+## Problemas resueltos (para no repetirlos)
+
+- **PicklingError / UnserializableReturnValueError** después de un merge (bandeja de Germán, Precios, Asistente): las cachés que devuelven objetos propios (Oferta, Base, Item…) van con `cache_objetos` de `cache_seguro.py`, **no** con `st.cache_data`. Salida rápida si pasa: **Reboot app**. (PR 95, 96)
+- Si la app se borra en Streamlit Cloud: volver a desplegar con la misma URL y recargar Secrets (`planilla_url`, `cuenta_google`, `clave_app` y las demás claves).
+- `.gitignore` dejaba afuera íconos y el vademécum (PR 24).
+- Tesseract en Windows (PR 2). Precio web de otra presentación (PR 41).
+
+## PRs importantes
+
+- 1–12: lector, cámara/galería, Registros de farmacéuticas, versión en la nube con Google Sheets, guardado automático y archivo por mes.
+- 14–40: Asistente (consultas, catálogo, voz, precios, vademécum, AlfaBeta, fotos y precio web).
+- 42–54, 76–77, 98: Gestión de Precios y carteles para la 3nStar.
+- 55–61, 69, 80, 87, 94, 100: Reportes a Germán y su bandeja.
+- 63–67, 83, 87, 92–94: personas, dibujos, "¿Quién sos?", cambiar de usuario.
+- 71, 81, 89, 99: padrones ISSPSE / OSDOP y accesos rápidos.
+- 79: Asistente arriba y secciones desplegables. 86: respuesta principal grande (SÍ/NO cubre).
+- 90: contraseña por perfil.
+- 95–96: arreglo de caché (PicklingError).
+- 32, 97: horarios semanales.
+
+## Cómo mantener este archivo
+
+Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y por qué). Si cambia una regla, un perfil, un secret o un archivo de datos, se corrige también la sección de arriba.
+
+- PR 100 (4/12): Reportes a Germán más limpios: tipo en desplegable, 🔧 Procesar y sin botón Nuevos.
+- PR (este) (4/12): se crea RESUMEN.md para que cada hilo nuevo arranque leyéndolo.
