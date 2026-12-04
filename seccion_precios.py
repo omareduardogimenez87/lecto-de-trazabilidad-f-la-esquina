@@ -484,7 +484,8 @@ def _archivos(fuente: str, mt: float, dia: date, filtros: tuple[tuple[str, tuple
                                          grupos_def=definicion)
     return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None,
             [carteles.clave_cartel(c) for c in con], [carteles.clave_cartel(c) for c in sin],
-            carteles.html(con) if con else "", carteles.html(sin) if sin else "")
+            carteles.html(con) if con else "", carteles.html(sin) if sin else "",
+            carteles.pdf(con) if con else None, carteles.pdf(sin) if sin else None)
 
 
 def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
@@ -567,8 +568,8 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
             if elegidos:
                 filtros.append((criterio, tuple(elegidos)))
         elegidos_todos = [g for _, gs in filtros for g in gs]
-        n_con, con, n_sin, sin, claves_con, claves_sin, html_con, html_sin = _archivos(fuente, mt, dia, tuple(filtros),
-                                                                                     buscar.strip())
+        n_con, con, n_sin, sin, claves_con, claves_sin, html_con, html_sin, pdf_con, pdf_sin = _archivos(
+            fuente, mt, dia, tuple(filtros), buscar.strip())
         if not (n_con or n_sin):
             parecidas = carteles.sugerencias_del_mes(lista, buscar) if buscar.strip() else []
             if parecidas:
@@ -583,19 +584,26 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
                    "a la impresora; **⬇️** baja el Word.")
         mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         eleccion = _nombre_eleccion(elegidos_todos, buscar)
-        partes = [p for p in (("con", "con precio", n_con, con, html_con, claves_con),
-                              ("sin", "solo %", n_sin, sin, html_sin, claves_sin)) if p[3]]
+        partes = [p for p in (("con", "con precio", n_con, con, html_con, claves_con, pdf_con),
+                              ("sin", "solo %", n_sin, sin, html_sin, claves_sin, pdf_sin)) if p[3]]
         if partes:
             # 🖨️ Imprimir directo, sin Word (pedido de Omar, 4/12/2026); abajo, el Word por si hace falta.
             cols = st.columns(2)
-            for col, (k, texto, n, _, pagina, claves) in zip(cols, partes):
+            for col, (k, texto, n, _, pagina, claves, _pdf) in zip(cols, partes):
                 col.button(f"🖨️ Imprimir {texto} ({n})", key=f"{fuente}_imprimir_{k}", type="primary",
                            use_container_width=True, on_click=_pedir_impresion,
                            args=(f"{fuente}_imprimir_{k}", pagina, [(c, nom, 1) for c, nom in claves]))
             for k, *_ in partes:
                 _lanzar_impresion(f"{fuente}_imprimir_{k}")
             cols = st.columns(2)
-            for col, (k, texto, n, archivo, _, claves) in zip(cols, partes):
+            for col, (k, texto, n, _, _, claves, archivo_pdf) in zip(cols, partes):
+                # 📄 PDF: para el celular (Omar, 4/12/2026), se abre y se imprime o se comparte.
+                col.download_button(f"📄 PDF {texto} ({n})", archivo_pdf, mime="application/pdf",
+                                    file_name=f"{nombre} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.pdf",
+                                    use_container_width=True, key=f"{fuente}_pdf_{k}",
+                                    on_click=_anotar_impresos, args=([(c, nom, 1) for c, nom in claves],))
+            cols = st.columns(2)
+            for col, (k, texto, n, archivo, _, claves, _pdf) in zip(cols, partes):
                 col.download_button(f"⬇️ Word {texto} ({n})", archivo,
                                     file_name=f"{nombre} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.docx",
                                     mime=mime, use_container_width=True,
@@ -615,7 +623,8 @@ def _descarga() -> None:
         if n:
             partes.append(f"{n} {texto}")
     st.markdown(" · ".join(partes))
-    c0, c1, c2 = st.columns([2, 2, 1])
+    c0, c3 = st.columns(2)
+    c1, c2 = st.columns([3, 1])
     if listos:
         # Los del mismo artículo, seguidos (uno por cada copia).
         lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
@@ -625,6 +634,10 @@ def _descarga() -> None:
         # 🖨️ Imprimir directo, sin Word (pedido de Omar, 4/12/2026).
         c0.button(f"🖨️ Imprimir {total} cartel(es)", key="imprimir_carteles", type="primary", use_container_width=True,
                   on_click=_pedir_impresion, args=("imprimir_carteles", carteles.html(lista), anotar))
+        # 📄 PDF para el celular (Omar, 4/12/2026): se abre con el visor y se imprime o se comparte.
+        c3.download_button("📄 PDF (celular)", carteles.pdf(lista), mime="application/pdf",
+                           file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf", use_container_width=True,
+                           key="pdf_carteles", on_click=_anotar_impresos, args=(anotar,))
         c1.download_button("⬇️ Descargar en Word (.docx)", carteles.generar(lista),
                            file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.docx",
                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1137,7 +1150,9 @@ def _como_imprimir() -> None:
             "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
             "2. Tocá **🖨️ Imprimir**: se abre la ventana de imprimir con los carteles. Elegí la **3nStar** y tocá "
             "Imprimir. Salen uno abajo del otro, de a 6 por corte.\n"
-            "3. Si preferís Word, tocá **⬇️ Descargar en Word**, abrilo y Archivo → Imprimir → **3nStar**.\n\n"
+            "3. Si preferís Word, tocá **⬇️ Descargar en Word**, abrilo y Archivo → Imprimir → **3nStar**.\n"
+            "4. **Desde el celular:** tocá **📄 PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
+            "con el ancho de la 3nStar).\n\n"
             "**Para que imprima directo, sin la ventana (solo en la PC de la farmacia):**\n"
             "1. Poné la **3nStar** como impresora predeterminada de Windows (Configuración → Impresoras).\n"
             "2. En el escritorio, clic derecho en el acceso directo de **Google Chrome** → Copiar y Pegar. "

@@ -35,7 +35,10 @@ def test_moneda_del_cartel_con_dos_decimales():
 
 
 def test_nombre_en_mayusculas_y_abreviado():
-    assert carteles.nombre_del_cartel("Tafirol Duo", "comp.blister x 10") == "TAFIROL DUO COMP.BLISTER X 10"
+    # No entra en un renglón con Arial 11: se abrevia la descripción (Omar, 4/12/2026)
+    assert carteles.nombre_del_cartel("Tafirol Duo", "comp.blister x 10") == "TAFIROL DUO COMP.BL. X 10"
+    # El nombre del producto (la primera palabra) nunca se abrevia
+    assert carteles.nombre_del_cartel("CREMA", "rapida accion hidratante protector x 200 ml").startswith("CREMA ")
     # pasa de 34: se abrevia en orden hasta que entre
     assert carteles.nombre_del_cartel("TAFIROL PLUS RAPIDA ACCION", "caps.bl. x 16") == "TAFIROL PLUS RAP ACC CAPS.BL. X 16"
     corto = "IBUPIRAC RAPIDA ACCION X 10"  # entra: no se toca
@@ -111,6 +114,11 @@ def test_pagina_para_imprimir_directo():
     assert pagina.count('class="cartel"') == 7 and pagina.count('class="hoja"') == 2  # 6 + 1, un corte cada 6
     assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "Impact" in pagina
     assert "window.print" not in pagina and "window.print" in carteles.html(lista, imprimir_al_abrir=True)
+
+
+def test_pdf_para_el_celular():
+    pdf = carteles.pdf([carteles.cartel_de(oferta())] * 7)
+    assert pdf.startswith(b"%PDF") and pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") >= 2
 
 
 def test_genera_el_docx_de_a_6_carteles_por_hoja():
@@ -193,6 +201,7 @@ def test_seccion_precios_con_la_pistola():
     assert pistola(at).value == "" and len(tanda) == 3
     assert tanda[-1]["codigo"] == "7798140257998" and tanda[-1]["copias"] == 3
     assert at.number_input(key=f"copias_{tanda[-1]['id']}").value == 3
+    assert any(b.label == "📄 PDF (celular)" for b in at.get("download_button"))
     at.button(key="imprimir_carteles").click().run()  # 🖨️ Imprimir directo (Omar, 4/12/2026)
     assert not at.exception and not at.session_state["_para_imprimir"]
     assert any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
@@ -518,3 +527,12 @@ def test_precios_tipo_autogestion_una_pantalla_por_vez():
     assert at.button(key="ir_a_lista")  # desde otra pantalla se vuelve a la lista con un toque
     at.button(key="ir_a_lista").click().run()
     assert hay_pistola(at) and not at.exception
+
+
+def test_nombre_en_un_solo_renglon():
+    # Pedido de Omar (4/12/2026): la descripción entra en una línea; si es larga, la letra se achica.
+    assert carteles.tamano_nombre("IBUPIRAC") == 11
+    assert 7 <= carteles.tamano_nombre("GENIOL PLUS RAP ACC CAPS.BL. X 12") < 11
+    c = carteles.Cartel("GENIOL PLUS RAP ACC CAPS.BL. X 12", "7796285289362", "A", None, None, regular=7320.10)
+    xml = texto_del_docx(carteles.generar([c]))
+    assert f'w:val="{int(carteles.tamano_nombre(c.nombre) * 2)}"' in xml and ">7796285289362<" in xml

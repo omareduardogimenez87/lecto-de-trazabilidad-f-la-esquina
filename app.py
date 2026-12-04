@@ -2259,6 +2259,27 @@ def busquedas_guardadas():
     return registro.leer_busquedas()
 
 
+def mostrar_medicos_y_padrones() -> None:
+    """Dentro de Accesos rápidos (pedido de Edu, 4/12/2026): cómo consultar médicos, ISSPSE y OSDOP, y qué mes está cargado."""
+    try:
+        meses = padron.leer().get("meses", {})
+    except Exception:
+        meses = {}
+    medicos = len(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime)) if matriculas.ARCHIVO.exists() else 0
+    st.divider()
+    st.markdown("**👨‍⚕️ Médicos, ISSPSE y OSDOP**")
+    lineas = []
+    if medicos:
+        lineas.append(f"- **Matrícula o nombre del médico** ({medicos} cargados): escribí *matricula 2911* o *dr abalos*.")
+    if meses.get("ISSPSE"):
+        # ISSPSE es fijo hasta nuevo aviso (Edu, 4/12/2026); OSDOP cambia mes a mes.
+        lineas.append("- **Convenio ISSPSE** (médicos, descuento extra), vigente hasta nuevo aviso: escribí el **DNI del médico** "
+                      "solo o con *issp* delante.")
+    if meses.get("OSDOP"):
+        lineas.append(f"- **Padrón OSDOP**, {meses['OSDOP']} (se actualiza mes a mes): escribí el **DNI del afiliado**.")
+    st.markdown("\n".join(lineas) or "Todavía no hay listados de médicos ni padrones cargados.")
+
+
 def mostrar_mas_buscados(lugar) -> None:
     """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró.
     Va adentro del desplegable de Accesos rápidos (pedido de Edu, 4/12/2026)."""
@@ -2832,6 +2853,7 @@ if consultas.ARCHIVO.exists():
             with st.container(key="categorias"):
                 categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
                                      on_change=olvidar_busqueda)
+            mostrar_medicos_y_padrones()
             lugar_mas_buscados = st.container()
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
