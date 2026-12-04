@@ -1082,11 +1082,11 @@ def test_cada_uno_cambia_su_dibujo_y_apodo_hasta_2_veces_por_dia(tmp_path, monke
     assert not at.exception and registro.cambios_de_hoy("Yessi") == 1
     assert "svg_propio" in avatar_propio.con_propios(usuarios)["Yessi"]
     at.button(key="lapiz_pop_Yessi").click().run()
-    at.text_input(key="av_apodo_Yessi").input("Yesi")
+    at.text_input(key="av_apodo_Yessi").input("Yesita")
     at.button(key="av_guardar_apodo_Yessi").click().run()
     assert registro.cambios_de_hoy("Yessi") == 2
-    assert at.button(key="av_usuario_Yessi").label == "Yesica G. (Yesi)"
-    assert avatar_propio.con_propios(usuarios)["Yessi"]["boton"] == "Yesica G."  # el nombre no cambia
+    assert at.button(key="av_usuario_Yessi").label == "Yesi (Yesita)"
+    assert avatar_propio.con_propios(usuarios)["Yessi"]["boton"] == "Yesi"  # el nombre no cambia
     at.button(key="lapiz_pop_Yessi").click().run()
     assert not any(b.key and b.key.startswith("av_g_Yessi_") for b in at.button)  # ya hizo los 2 del día
     assert any("2 veces hoy" in i.value for i in at.info)
@@ -1099,7 +1099,9 @@ def test_filtro_que_es_agrupa_en_4():
     import seccion_german as g
 
     assert list(g.GRUPOS) == ["🚫 Faltantes / diferencia de stock", "📦 Pedido de reposición",
-                              "💰 Diferencias en haberes / hs extras", "📝 Otros tipos de reclamos"]
+                              "💰 Diferencias en haberes / hs extras", "🧾 Datos clientes Zafiro",
+                              "📝 Otros tipos de reclamos"]
+    assert g.grupo_de("🧾 Datos clientes Zafiro") == "🧾 Datos clientes Zafiro"  # Edu, 4/12/2026
     assert g.grupo_de("🚫 Faltante") == "🚫 Faltantes / diferencia de stock"
     assert g.grupo_de("⚠️ Incidencia") == g.grupo_de("💡 Sugerencia") == "📝 Otros tipos de reclamos"
 
@@ -1124,7 +1126,7 @@ def _personas_traz(at):
 def test_perfil_mostrador_no_ve_farmaceuticas_ni_bandeja():
     """Pedido de Edu (4/12/2026): cada contraseña abre la app con lo de su perfil."""
     at = _entrar(_con_perfiles(), "mostra")
-    assert any("Mostrador" in c.value for c in at.caption)
+    assert any("Entraste como" in m.value and "Mostrador" in m.value for m in at.markdown)  # con su ícono (4/12)
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # Asistente
     assert not any("Claudia" in o or "Fernanda" in o for o in _personas_traz(at))
     at.button(key="btn_modo_german").click().run()
@@ -1190,8 +1192,7 @@ def test_perfil_omar_ve_todo_sin_otras_claves():
     """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
     at = _entrar(_con_perfiles(), "omar1")
     at.button(key="btn_modo_trazabilidad").click().run()
-    quien_sos_otro = next(p for p in at.pills if (p.key or "").startswith("usuario_otro") and "Claudia S." in p.options)
-    quien_sos_otro.set_value("Claudia").run()  # con 👥 puede elegir a otra persona
+    at.button(key="cambio_usuario_Claudia").click().run()  # con 🔄 Cambiar de usuario elige a otra persona
     assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
     at.button(key="btn_modo_german").click().run()
     etiquetas = [t.label for t in at.tabs]
@@ -1259,6 +1260,6 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     at = _entrar(_con_perfiles(), "farma")
     assert any("Equipo" in m.value and "TI" in m.value for m in at.markdown)
     elegir(at, "Claudia").run()
-    assert at.button(key="av_usuario_Fernanda").label == "\u200b"  # la otra, solo su dibujo en blanco y negro
-    at.button(key="av_usuario_Fernanda").click().run()
+    assert at.button(key="cambio_usuario_Fernanda").label == "Fernanda C."  # la otra, en 🔄 Cambiar de usuario
+    at.button(key="cambio_usuario_Fernanda").click().run()
     assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_usuario_Fernanda").label == "Fernanda C."

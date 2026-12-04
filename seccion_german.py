@@ -242,14 +242,15 @@ def _leer_codigo(foto, avisar: bool = True) -> None:
 
 # "Reclamo diferencias en haberes/hs extras" (pedido de Edu, 30/11/2026).
 TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia",
-         "💰 Reclamo diferencias en haberes/hs extras", "📝 Otro"]
+         "💰 Reclamo diferencias en haberes/hs extras", "🧾 Datos clientes Zafiro", "📝 Otro"]  # Zafiro: Edu, 4/12/2026
 
-# El filtro "Qué es" de la bandeja agrupa los tipos en 4 (pedido de Edu, 2/12/2026). Los reportes viejos
+# El filtro "Qué es" de la bandeja agrupa los tipos en 5 (pedido de Edu, 2/12 y 4/12/2026). Los reportes viejos
 # (Sugerencia, Incidencia, Otro) entran en "Otros tipos de reclamos".
 GRUPOS = {
     "🚫 Faltantes / diferencia de stock": ["🚫 Faltante"],
     "📦 Pedido de reposición": ["📦 Pedido de reposición"],
     "💰 Diferencias en haberes / hs extras": ["💰 Reclamo diferencias en haberes/hs extras"],
+    "🧾 Datos clientes Zafiro": ["🧾 Datos clientes Zafiro"],
     "📝 Otros tipos de reclamos": [],  # todo lo demás
 }
 
@@ -337,7 +338,7 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
         quien_sos._poner(usuarios, key, yo)
     elegido = st.session_state.get(key)
     if elegido in usuarios:
-        # Ya eligió: su dibujo y nombre, y los otros de su sector en blanco y negro para cambiar (Edu, 4/12/2026).
+        # Ya eligió: su dibujo y nombre, y abajo 🔄 Cambiar de usuario (Edu, 4/12/2026).
         quien_sos.fila_de_avatares(elegido, usuarios, key, "_reportes")
         nombre = st.session_state.get(key)
     else:

@@ -347,22 +347,52 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
             c_txt.markdown(f"{icono} **{carteles.por_que_no(o)}** No se imprime por ahora.")
 
 
+ESTILO_AVISOS = """<style>
+.st-key-avisos_precios { border: 2px solid #F59E0B; border-left: 8px solid #F59E0B; border-radius: 1rem;
+  background: #FFFBEB; padding: .8rem 1rem !important; gap: .35rem; margin-top: 1rem; }
+.st-key-avisos_precios .aviso { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem;
+  border-radius: .7rem; font-size: 1rem; line-height: 1.35; }
+.st-key-avisos_precios .aviso.urgente { background: #FEE2E2; color: #991B1B; }
+.st-key-avisos_precios .aviso.pronto { background: #FEF3C7; color: #92400E; }
+.st-key-avisos_precios .aviso.ok { color: #4B5563; }
+.st-key-avisos_precios .chip { flex: 0 0 auto; font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+  padding: .15rem .5rem; border-radius: 1rem; margin-top: .15rem; }
+.st-key-avisos_precios .urgente .chip { background: #DC2626; color: #fff; }
+.st-key-avisos_precios .pronto .chip { background: #F59E0B; color: #fff; }
+.st-key-avisos_precios .ok .chip { background: #D1FAE5; color: #065F46; }
+</style>"""
+
+
 def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """⚠️ Para revisar: la vigencia de cada lista, abajo de "¿Qué querés hacer?" (pedido de Edu, 4/12/2026). Lo
+    vencido sale como URGENTE en rojo, lo que vence pronto en naranja y lo vigente en gris."""
+    import html
+
     dia = hoy()
+    avisos = []
     for nombre, lista in (("Lista de precios (Word de Germán)", del_word),
                           ("Ofertas OTC (Excel)", [o for o in del_excel if not o.rubro]),
                           (carteles.NOMBRE_MES, [o for o in del_excel if o.rubro])):
         p = carteles.periodo(lista)
         if not p:
             continue
-        texto = f"**{nombre}:** ofertas del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}"
+        texto = f"<b>{html.escape(nombre)}:</b> del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}"
         faltan = (p[1] - dia).days
         if faltan < 0:
-            st.error(f"⛔ {texto}: **ya venció**. Hay que subir la lista nueva.")
+            avisos.append(("urgente", "URGENTE", f"{texto}. <b>Ya venció</b>: hay que subir la lista nueva."))
         elif faltan <= AVISO_DIAS:
-            st.warning(f"⏳ {texto}: vence {'hoy' if faltan == 0 else f'en {faltan} día(s)'}.")
+            avisos.append(("pronto", "VENCE PRONTO", f"{texto}. Vence {'hoy' if faltan == 0 else f'en {faltan} día(s)'}."))
         else:
-            st.caption("🗓️ " + texto)
+            avisos.append(("ok", "VIGENTE", texto))
+    if not avisos:
+        return
+    st.markdown(ESTILO_AVISOS, unsafe_allow_html=True)
+    hay = sum(1 for a in avisos if a[0] != "ok")
+    with st.container(key="avisos_precios"):
+        st.markdown(f"**⚠️ Para revisar{f' ({hay})' if hay else ''}**" if hay else "**🗓️ Vigencia de las listas**")
+        st.markdown("".join(f'<div class="aviso {c}"><span class="chip">{chip}</span><span>{t}</span></div>'
+                            for c, chip, t in sorted(avisos, key=lambda a: ["urgente", "pronto", "ok"].index(a[0]))),
+                    unsafe_allow_html=True)
 
 
 def _caja(titulo: str):
@@ -923,13 +953,12 @@ def _quien_sos(claves: dict | None = None) -> bool:
     elegido = st.session_state.get("quien_precios")
     falta_clave = elegido in claves and not st.session_state.get(claves[elegido][1])
     texto = quien_sos.sos(elegido, usuarios) if elegido in usuarios and not falta_clave else ""
-    antes = elegido
-    with quien_sos.fila("_precios"):
-        with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
-                         expanded=not texto):
-            elegido = quien_sos.botones(usuarios, "quien_precios", titulo="", al_elegir=al_elegir)
-        if elegido and texto and elegido == antes:  # el lapicito, en la misma línea
-            quien_sos.lapiz(elegido, usuarios, "_precios")
+    if texto:  # ya eligió: su dibujo y nombre, y abajo 🔄 Cambiar de usuario (pedido de Edu, 4/12/2026)
+        quien_sos.fila_de_avatares(elegido, usuarios, "quien_precios", "_precios", al_elegir=al_elegir)
+        return True
+    # Todavía no eligió (o falta su clave): los dibujos a la vista, sin desplegable, igual que en Reportes a Germán
+    # (pedido de Edu, 4/12/2026).
+    elegido = quien_sos.botones(usuarios, "quien_precios", al_elegir=al_elegir)
     if elegido in claves and not st.session_state.get(claves[elegido][1]):
         correcta, marca = claves[elegido]
         nombre = usuarios[elegido].get("boton", elegido)
@@ -954,8 +983,8 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
     abierta = st.session_state.get("herramienta_precios")
     if abierta not in {c for c, *_ in HERRAMIENTAS}:
+        _inicio()  # primero ¿Qué querés hacer?, y abajo los avisos (pedido de Edu, 4/12/2026)
         _periodo(del_word, del_excel)
-        _inicio()
         return
     st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
     st.button("◀ Volver al menú", key="volver_precios", on_click=_ir_a, args=(None,), use_container_width=True)

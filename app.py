@@ -11,6 +11,7 @@ foto y la fecha. Se puede descargar en Excel. Las fotos NO se guardan.
 
 from __future__ import annotations
 
+import html
 import base64
 import contextlib
 import hashlib
@@ -641,13 +642,21 @@ def _seguro_de_salir() -> None:
 
 if PERFIL:
     with st.container(key="fila_perfil", horizontal=True, vertical_alignment="center", gap="small"):
-        st.caption(f"🔑 Entraste como: **{PERFIL}**")
+        # Más grande y con el ícono del perfil, más amigable (pedido de Edu, 4/12/2026).
+        st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{perfiles.icono(PERFIL)}</span><span>'
+                    f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b></span></div>', unsafe_allow_html=True)
         # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
         if st.button("🚪 Salir", key="salir_perfil"):
             _seguro_de_salir()
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
                 " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
-                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; }</style>",
+                " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; }"
+                ".sesion-perfil { display: flex; align-items: center; gap: .6rem; padding: .35rem .9rem .35rem .4rem;"
+                " border-radius: 2rem; background: #F1F8E9; border: 2px solid #8BC34A; }"
+                ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"
+                " width: 2.5rem; height: 2.5rem; display: flex; align-items: center; justify-content: center; }"
+                ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
+                ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
 
 
@@ -700,11 +709,24 @@ st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas 
 _zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
 zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas["trazabilidad"]
 zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
-zona_ti = _zonas.get("ti")  # Equipo TI como sección grande (perfil Farmacéuticas, pedido de Edu, 4/12/2026)
+# Equipo TI como sección grande, del mismo tamaño que las otras y en todos los perfiles (pedido de Edu, 4/12/2026):
+# donde el perfil no lo ubica, va debajo de la última sección.
+zona_ti = _zonas.get("ti") or st.container()
 
 ESTILO_DESPLEGABLES = """<style>
 /* Un poco de aire entre una sección y otra (pedido de Edu, 4/12/2026). */
-[class*="st-key-desplegable_"], .st-key-ti_grande { margin-top: .9rem; }
+[class*="st-key-desplegable_"], .st-key-ti_grande { margin-top: 1.1rem; }
+/* Botones con texto largo: se lee completo, en dos renglones si hace falta, en vez de cortarse con "…"
+   (pedido de Edu, 4/12/2026; ej. "Reclamo diferencias en haberes/hs extras"). Vale para toda la app. */
+[data-testid="stButtonGroup"] button { height: auto; min-height: 2.5rem; padding-left: .8rem; padding-right: .8rem; }
+[data-testid="stButtonGroup"] button > div > span { display: block; text-align: center; }
+[data-testid="stButtonGroup"] button > div > span > span { display: inline !important; }
+[data-testid="stButtonGroup"] button [data-testid="stIconEmoji"] { margin-right: .3em; }
+[data-testid="stButtonGroup"] button[data-variant="pills"] { border-radius: 1.4rem; }
+[data-testid="stButtonGroup"] button [data-testid="stMarkdownContainer"],
+[data-testid="stButtonGroup"] button [data-testid="stMarkdownContainer"] p { display: inline; }
+[data-testid="stButtonGroup"] button div, [data-testid="stButtonGroup"] button p {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
 [class*="st-key-desplegable_"] button { min-height: 3.4rem; border-radius: 14px; justify-content: flex-start;
   padding: .5rem 1rem; border: 1px solid #e2d4e8; border-left: 6px solid #8B5A9E;
   background: linear-gradient(90deg, #f3ecf6, #faf7fb); color: #5d3a6b; }
@@ -883,17 +905,12 @@ with cuerpo_trazabilidad:
     if not ve("trazabilidad"):  # perfil sin Trazabilidad: ni siquiera se arma la lista de personas
         nombre = None
     elif _elegido in _de_traz and not _farma_sin_clave:
-        # El activo con su dibujo y nombre; los otros de su sector en blanco y negro (pedido de Edu, 4/12/2026).
-        quien_sos.fila_de_avatares(_elegido, _de_traz)
+        # El activo con su dibujo y nombre, y abajo 🔄 Cambiar de usuario (pedido de Edu, 4/12/2026).
+        quien_sos.fila_de_avatares(_elegido, _de_traz, al_elegir=_al_elegir_traz)
         nombre = st.session_state.get("usuario")
     elif _elegido in _de_traz:
-        with quien_sos.fila():
-            with st.expander(f"👤 Sos {quien_sos.sos(_elegido, _de_traz)} · tocá para cambiar"):
-                nombre = quien_sos.botones(_de_traz, "usuario", titulo="", al_elegir=_al_elegir_traz)
-            _farma_sin_clave = (_de_traz[_elegido].get("rol", "").lower().startswith("farmac") and CLAVE_FARMACEUTICAS
-                                and not st.session_state.get("farmaceutica_ok"))
-            if nombre == _elegido and not _farma_sin_clave:
-                quien_sos.lapiz(_elegido, _de_traz)
+        # Eligió a una farmacéutica y falta su clave: los dibujos siguen a la vista para cambiar (Edu, 4/12/2026).
+        nombre = quien_sos.botones(_de_traz, "usuario", al_elegir=_al_elegir_traz)
     else:
         nombre = quien_sos.botones(_de_traz, "usuario", al_elegir=_al_elegir_traz)
 usuario = USUARIOS.get(nombre)
@@ -3066,35 +3083,20 @@ if consultas.ARCHIVO.exists():
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"
 URL_TICKETS = "https://area-t-i-tickets.vercel.app/"
-if zona_ti is not None:
-    # Del mismo tamaño que Reportes a Germán, con los colores de Área TI (pedido de Edu, 4/12/2026).
-    logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:2.2rem; width:2.2rem;'
-            f' border-radius:50%; box-shadow: 0 0 0 2px #22C55E;">' if LOGO_TI.exists() else "🛠️")
-    with zona_ti, st.container(key="ti_grande"):
-        st.markdown(
-            f"""<a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:.9rem;
-            min-height:3.4rem; padding:.5rem 1rem; border-radius:14px; text-decoration:none; border:1px solid #d9cdf5;
-            border-left:6px solid #7C3AED; background: linear-gradient(90deg, #f1ebfe, #eefaf2);">{logo}
-            <span style="font-size:1.1rem; font-weight:700; color:#4b2a86; line-height:1.2;">Reportar incidencia a
-            <span style="color:#7C3AED">Equipo</span> <span style="color:#16A34A">TI</span></span>
-            <span style="margin-left:auto; font-size:1.6rem; color:#7C3AED;">↗</span></a>""",
-            unsafe_allow_html=True,
-        )
-elif LOGO_TI.exists():
+# Del mismo tamaño que Reportes a Germán, con los colores de Área TI (pedido de Edu, 4/12/2026).
+logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:2.1rem; width:2.1rem; flex:none;'
+        f' border-radius:50%; box-shadow: 0 0 0 2px #22C55E;">' if LOGO_TI.exists() else "🛠️")
+with zona_ti, st.container(key="ti_grande"):
     st.markdown(
-        # Colores de Área TI, pero discreto (pedido de Edu): botón chico y centrado, fondo claro,
-        # borde fino degradé violeta → verde y el logo redondo con aro verde.
-        f"""<div style="text-align:center;"><a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:inline-flex;
-        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid transparent; border-radius:999px;
-        text-decoration:none; color:#31333f; font-size:1.05rem; font-weight:500;
-        background: linear-gradient(#ffffff, #ffffff) padding-box, linear-gradient(90deg, #8B5CF6, #22C55E) border-box;">
-        <img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:1.6rem; width:1.6rem; border-radius:50%;
-        box-shadow: 0 0 0 1px #22C55E;">
-        <span>Reportar incidencia a <span style="color:#7C3AED">Equipo</span> <span style="color:#16A34A">TI</span></span></a></div>""",
+        f"""<a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:.6rem;
+        min-height:3.6rem; padding:.5rem .8rem; border-radius:14px; text-decoration:none; border:1px solid #d9cdf5;
+        border-left:6px solid #7C3AED; background: linear-gradient(90deg, #f1ebfe, #eefaf2);">{logo}
+        <span style="font-size:clamp(.95rem, 4.3vw, 1.2rem); font-weight:700; color:#4b2a86; line-height:1.2;
+        white-space:nowrap;">Reportar incidencia a
+        <span style="color:#7C3AED">Equipo</span> <span style="color:#16A34A">TI</span></span>
+        <span style="margin-left:auto; font-size:1.6rem; line-height:1; color:#7C3AED;">↗</span></a>""",
         unsafe_allow_html=True,
     )
-else:
-    st.link_button("Reportar incidencia a Equipo TI", URL_TICKETS, use_container_width=True)
 
 # Contactos: página oficial, WhatsApp y correo de la sucursal y de Ventas Online, juntos en un desplegable
 # cerrado (pedido de Edu, 30/11/2026). Germán ROC y Equipo TI quedan afuera.
