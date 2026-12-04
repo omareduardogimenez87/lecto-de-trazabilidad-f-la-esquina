@@ -201,7 +201,7 @@ def test_seccion_precios_con_la_pistola():
     assert pistola(at).value == "" and len(tanda) == 3
     assert tanda[-1]["codigo"] == "7798140257998" and tanda[-1]["copias"] == 3
     assert at.number_input(key=f"copias_{tanda[-1]['id']}").value == 3
-    assert any(b.label == "📄 PDF (celular)" for b in at.get("download_button"))
+    assert any(b.label == "PDF (celular)" for b in at.get("download_button"))
     at.button(key="imprimir_carteles").click().run()  # 🖨️ Imprimir directo (Omar, 4/12/2026)
     assert not at.exception and not at.session_state["_para_imprimir"]
     assert any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
