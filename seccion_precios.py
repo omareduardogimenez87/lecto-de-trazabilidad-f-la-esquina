@@ -1076,37 +1076,14 @@ def _quien_sos(claves: dict | None = None) -> bool:
 
 
 # Íconos clásicos en los botones de imprimir, PDF y Word (pedido de Omar, 4/12/2026), en vez de emojis.
-def _svg_url(svg: str) -> str:
-    from urllib.parse import quote
-    return "url(\"data:image/svg+xml," + quote(svg) + "\")"
+from exportar import ICONO_IMPRIMIR, ICONO_PDF, ICONO_WORD, estilo_iconos  # noqa: E402
 
-
-ICONO_IMPRIMIR = _svg_url(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="6" rx="1" fill="#fff"'
-    ' stroke="#455A64" stroke-width="1.4"/><rect x="2" y="8" width="20" height="9" rx="2.2" fill="#546E7A"/>'
-    '<circle cx="18.2" cy="11" r="1" fill="#A5D6A7"/><rect x="6" y="14" width="12" height="7.5" rx="1" fill="#fff"'
-    ' stroke="#455A64" stroke-width="1.4"/><path d="M8.5 17h7M8.5 19.3h5" stroke="#90A4AE" stroke-width="1.2"/></svg>')
-ICONO_PDF = _svg_url(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 1.5h10l5 5v16H5z" fill="#fff" stroke="#C62828"'
-    ' stroke-width="1.3"/><path d="M15 1.5v5h5" fill="#FFCDD2" stroke="#C62828" stroke-width="1.3"/>'
-    '<rect x="2" y="11" width="15.5" height="8" rx="1.5" fill="#D32F2F"/><text x="9.75" y="17.4" font-family="Arial,Helvetica'
-    ',sans-serif" font-weight="700" font-size="6.2" fill="#fff" text-anchor="middle">PDF</text></svg>')
-ICONO_WORD = _svg_url(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8 2h11.5A1.5 1.5 0 0 1 21 3.5v17a1.5 1.5 0 0 1-1.5'
-    ' 1.5H8z" fill="#fff" stroke="#1E5BB8" stroke-width="1.2"/><path d="M12 7h6.5M12 10h6.5M12 13h6.5M12 16h6.5"'
-    ' stroke="#2B7CD3" stroke-width="1.3"/><rect x="2" y="5.5" width="12.5" height="13" rx="1.6" fill="#185ABD"/>'
-    '<text x="8.25" y="15.6" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="9" fill="#fff"'
-    ' text-anchor="middle">W</text></svg>')
 _BOTONES_CON_ICONO = {
     ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "prov") for k in ("con", "sin")],
     ICONO_PDF: ["pdf_carteles"] + [f"{f}_pdf_{k}" for f in ("mes", "prov") for k in ("con", "sin")],
     ICONO_WORD: ["descargar_carteles"] + [f"{f}_{k}" for f in ("mes", "prov") for k in ("con_precio", "solo_pct")],
 }
-ESTILO_ICONOS = "<style>" + "\n".join(
-    ", ".join(f".st-key-{k} button p::before" for k in claves)
-    + f" {{ content: ''; display: inline-block; width: 1.35em; height: 1.35em; background: {icono} center / contain"
-      " no-repeat; vertical-align: -0.3em; margin-right: .45em; }"
-    for icono, claves in _BOTONES_CON_ICONO.items()) + "</style>"
+ESTILO_ICONOS = estilo_iconos(_BOTONES_CON_ICONO)
 
 
 def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None = None) -> None:

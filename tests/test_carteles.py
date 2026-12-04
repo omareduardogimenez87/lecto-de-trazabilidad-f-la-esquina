@@ -536,3 +536,13 @@ def test_nombre_en_un_solo_renglon():
     c = carteles.Cartel("GENIOL PLUS RAP ACC CAPS.BL. X 12", "7796285289362", "A", None, None, regular=7320.10)
     xml = texto_del_docx(carteles.generar([c]))
     assert f'w:val="{int(carteles.tamano_nombre(c.nombre) * 2)}"' in xml and ">7796285289362<" in xml
+
+
+def test_tabla_en_pdf_e_impresion():
+    import pandas as pd
+
+    import exportar
+    df = pd.DataFrame({"Guardado el": ["04/12/2026 10:00"], "Producto": ["IBUPIRAC <400>"], "Lote": [None]})
+    assert exportar.tabla_pdf(df, "Listado").startswith(b"%PDF")
+    pagina = exportar.tabla_html(df, "Listado")
+    assert "A4 landscape" in pagina and "IBUPIRAC &lt;400&gt;" in pagina and ">None<" not in pagina
