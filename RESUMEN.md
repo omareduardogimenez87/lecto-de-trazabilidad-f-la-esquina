@@ -108,3 +108,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR 104 (4/12): bandeja de Germán con cada reporte plegado en una línea (tipo · quién · fecha · espera) y en acordeón.
 
 - PR 105 (4/12): Imprimir anda también la segunda vez, el cartel sale derecho como el de Word, todo en negro y "50%DTO" sin encimarse con el precio.
+- PR 106 (4/12): el cartel "✅ Entraste como" mide lo justo para el texto (ya no ocupa todo el ancho), en todos los perfiles.
