@@ -124,7 +124,14 @@ def pistola(at):
     return next(t for t in at.text_input if t.key.startswith("pistola_"))
 
 
+def hay_pistola(at):
+    return any((t.key or "").startswith("pistola_") for t in at.text_input)
+
+
 def escanear(at, codigo):
+    """La pistola está en 📟 Escanear y armar carteles (menú tipo autogestión, pedido de Edu, 2/12/2026)."""
+    if not hay_pistola(at):
+        herramienta(at, "escanear")
     pistola(at).input(codigo).run()
 
 
@@ -136,6 +143,8 @@ def elegir_quien(at, nombre="Johana"):
 
 def herramienta(at, clave):
     """Gestión de Precios: los desplegables pasaron a botones con ícono (pedido de Edu, 2/12/2026)."""
+    if any(b.key == "volver_precios" for b in at.button):
+        at.button(key="volver_precios").click().run()
     at.button(key=f"herr_{clave}").click().run()
 
 
@@ -180,7 +189,7 @@ def test_clave_de_precios_entra_solo_a_precios():
     at.button[0].click().run()
     assert not at.exception and not any(p.key.startswith("usuario_") for p in at.pills)
     elegir_quien(at)
-    assert pistola(at) is not None
+    assert at.button(key="herr_escanear")  # el menú ¿Qué querés hacer?
     assert not any(b.label == "⬅️ Volver a la app" for b in at.button)
 
 
@@ -193,7 +202,7 @@ def test_clave_de_precios_sin_clave_general():
     at.text_input(key="clave_precios_txt").input("perfumeria")
     next(b for b in at.button if b.label == "Entrar").click().run()
     elegir_quien(at)
-    assert any(t.key.startswith("pistola_") for t in at.text_input)
+    assert any(b.key == "herr_escanear" for b in at.button)
 
 
 def test_junta_tarjetas_repetidas_de_antes():
@@ -335,6 +344,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     # Ahora el código sale con el precio validado
     at.button(key="btn_modo_precios").click().run()
     elegir_quien(at)
+    herramienta(at, "escanear")
     at.button(key="vaciar_tanda").click().run()
     escanear(at, "7790000000003")
     o = at.session_state["tanda"][-1]["oferta"]
@@ -454,8 +464,34 @@ def test_imprimir_por_marca_desde_gestion_de_precios():
     at.session_state["quien_precios"] = "Johana"
     at.run()
     herramienta(at, "mes")
-    at.selectbox(key="mes_criterio").set_value("Marca").run()
-    at.multiselect(key="mes_grupos_Marca").set_value(["NUTRILON"]).run()
-    assert not at.exception
-    etiquetas = [b.proto.label for b in at.get("download_button")]
-    assert "💲 Con precio (6)" in etiquetas
+    # Desplegables con botones: 🗂️ Por rubro, 🏷️ Por marca, 🏭 Por proveedor y ％ Por descuento (pedido de Edu, 2/12/2026)
+    assert [e.label for e in at.expander if " Por " in e.label][:4] == [
+        "🗂️ Por rubro", "🏷️ Por marca", "🏭 Por proveedor o laboratorio", "％ Por descuento"]
+    assert any(o.content.startswith("NUTRILON (") for o in at.button_group(key="mes_pills_Marca").proto.options)
+    from seccion_precios import hoy
+
+    lista = [o for o in ofertas.leer_mes() if o.rubro]
+    assert len(carteles.carteles_del_mes(lista, hoy(), filtros={"Marca": ["NUTRILON"]})[0]) == 6
+    # Mal escrito: sugiere palabras parecidas, y al tocar una se busca esa
+    at.text_input(key="mes_buscar").input("nutrilom").run()
+    sug = [b for b in at.button if (b.key or "").startswith("mes_sug_")]
+    assert sug and any("nutrilon" in b.label for b in sug)
+    next(b for b in sug if "nutrilon" in b.label).click().run()
+    assert at.text_input(key="mes_buscar").value == "nutrilon" and at.get("download_button")
+
+
+def test_precios_tipo_autogestion_una_pantalla_por_vez():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.button(key="btn_modo_precios").click().run()
+    elegir_quien(at)
+    assert any("¿Qué querés hacer?" in m.value for m in at.markdown) and not hay_pistola(at)
+    escanear(at, "7798140257998")
+    assert not any(b.key == "herr_mes" for b in at.button)  # solo se ve la pantalla elegida
+    at.button(key="volver_precios").click().run()
+    assert "1 cartel(es) en la lista" in at.button(key="herr_escanear").label
+    herramienta(at, "notas")
+    assert at.button(key="ir_a_lista")  # desde otra pantalla se vuelve a la lista con un toque
+    at.button(key="ir_a_lista").click().run()
+    assert hay_pistola(at) and not at.exception

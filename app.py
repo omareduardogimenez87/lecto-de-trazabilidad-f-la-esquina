@@ -113,9 +113,9 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v7')) {
+if (!doc.getElementById('script-cargando-v8')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v7';
+  s.id = 'script-cargando-v8';
   s.textContent = `(() => {
     const SALUDOS = __SALUDOS__, FRASES = __FRASES__;
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
@@ -261,8 +261,20 @@ if (!doc.getElementById('script-cargando-v7')) {
       const r = regla('foto', t);
       if (r) mostrar(r.textos, r.espera || 2500, t);
     }, true);
+    // Cualquier otro botón de la app también muestra el cartel (pedido de Edu, 2/12/2026): botones, opciones
+    // tipo píldora y los de los formularios. No: copiar, descargas, menús que solo se abren, ni la barra de arriba.
+    const GENERICO = {textos: ['⏳ Un momento…', '⚙️ Preparando todo…'], espera: 1500};
+    function botonDeLaApp(t) {
+      const b = t && t.closest && t.closest('button');
+      if (!b || b.disabled) return false;
+      if (!b.closest('[data-testid="stMain"], [data-testid="stDialog"], [data-testid="stPopoverBody"]')) return false;
+      if (b.closest('[data-testid="stCode"], [data-testid="stDownloadButton"], [data-testid="stPopover"], '
+                    + '[data-testid="stExpander"] summary, [data-testid="stFileUploader"], [role="tab"]')) return false;
+      return !!b.closest('[data-testid="stButton"], [data-testid="stFormSubmitButton"], [data-testid="stButtonGroup"]');
+    }
     document.addEventListener('click', e => {
-      const r = regla('clic', e.target);
+      let r = regla('clic', e.target);
+      if (!r && botonDeLaApp(e.target)) r = GENERICO;
       if (!r) return;
       if (r.caja) { const c = document.querySelector(r.caja); if (!c || !c.value.trim()) return; }
       mostrar(r.textos, r.espera || 2500, e.target);

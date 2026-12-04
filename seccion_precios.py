@@ -220,7 +220,9 @@ def al_escanear() -> None:
         return
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
-    n = agregar(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()), codigo)
+    o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
+    n = agregar(o, codigo)
+    _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
     if n > 1:
         st.toast(f"🏷️ Otro cartel del código {codigo}: van {n}.")
 
@@ -393,11 +395,12 @@ def _por_linea(del_word: list[Oferta]) -> None:
 
 
 @st.cache_data(show_spinner="Armando los carteles…")
-def _archivos_del_mes(_mt: float, dia: date, criterio: str, grupos: tuple[str, ...],
+def _archivos_del_mes(_mt: float, dia: date, filtros: tuple[tuple[str, tuple[str, ...]], ...],
                       buscar: str) -> tuple[int, bytes | None, int, bytes | None]:
     lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), _mt) if o.rubro]
-    con, sin = carteles.carteles_del_mes(lista, dia, criterio=criterio, grupos=list(grupos), buscar=buscar)
-    return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None)
+    con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros={c: list(g) for c, g in filtros})
+    return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None,
+            [carteles.clave_cartel(c) for c in con], [carteles.clave_cartel(c) for c in sin])
 
 
 def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
@@ -406,9 +409,32 @@ def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
     return f"({texto}) " if texto else ""
 
 
+# Íconos de cada rubro de los Descuentos comerciales OTC (pedido de Edu, 2/12/2026). Se busca por palabra.
+ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nutric", "🥣"), ("bebe", "🧸"), ("niño", "🧸"),
+                ("capilar", "💇"), ("colora", "🎨"), ("hogar", "🏠"), ("intim", "🌸"), ("dental", "🦷"),
+                ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
+                ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐")]
+FILTROS_MES = [("Rubro (leches, pañales, capilares…)", "🗂️ Por rubro"), ("Marca", "🏷️ Por marca"),
+               ("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("% de descuento", "％ Por descuento")]
+
+
+def _icono_rubro(rubro: str) -> str:
+    r = ofertas.normalizar(rubro)
+    for palabra, icono in ICONOS_RUBRO:
+        if ofertas.normalizar(palabra) in r:
+            return icono
+    return "🛍️"
+
+
+def _poner_busqueda(texto: str) -> None:
+    st.session_state["mes_buscar"] = texto
+
+
 def _del_mes(del_excel: list[Oferta]) -> None:
     """🖨️ Descuentos comerciales OTC: todos los carteles de una, en dos archivos (Omar, 1/12/2026):
-    los que tienen importe en $ y aparte los que son solo % (toda la línea, todas las referencias)."""
+    los que tienen importe en $ y aparte los que son solo % (toda la línea, todas las referencias).
+    2/12/2026 (pedido de Edu): arriba Buscar por nombre (con sugerencias si está mal escrito) y abajo un
+    desplegable por rubro, marca, proveedor y %, con botones e íconos, que no estiran la página."""
     dia = hoy()
     lista = [o for o in del_excel if o.rubro and o.vigencia(dia) == "vigente"]
     if not lista:
@@ -416,31 +442,48 @@ def _del_mes(del_excel: list[Oferta]) -> None:
     p = carteles.periodo(lista)
     titulo = f"🖨️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
     with _caja(titulo):
-        c1, c2 = st.columns(2)
-        criterio = c1.selectbox("Elegir por", list(carteles.GRUPOS_MES), key="mes_criterio")
-        buscar = c2.text_input("Buscar por nombre", key="mes_buscar", placeholder="Ej. leche, nutrilon, shampoo")
-        clave = carteles.GRUPOS_MES[criterio]
-        conteo: dict[str, int] = {}
-        for o in lista:
-            conteo[clave(o)] = conteo.get(clave(o), 0) + 1
-        elegidos = st.multiselect(f"{criterio.split(' (')[0]} (vacío = todos)", sorted(conteo),
-                                  format_func=lambda g: f"{g} ({conteo[g]})", key=f"mes_grupos_{criterio}",
-                                  placeholder="Todos")
-        n_con, con, n_sin, sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia, criterio, tuple(elegidos),
-                                                   buscar.strip())
+        buscar = st.text_input("🔎 Buscar por nombre", key="mes_buscar", placeholder="Ej. leche, nutrilon, shampoo",
+                               on_change=_al_buscar)
+        filtros = []
+        for criterio, etiqueta in FILTROS_MES:
+            clave = carteles.GRUPOS_MES[criterio]
+            conteo: dict[str, int] = {}
+            for o in lista:
+                conteo[clave(o)] = conteo.get(clave(o), 0) + 1
+            k = f"mes_pills_{criterio}"
+            ya = st.session_state.get(k) or []
+            with st.expander(etiqueta + (f" · {len(ya)} elegido(s)" if ya else "")):
+                es_rubro = criterio.startswith("Rubro")
+                elegidos = st.pills(etiqueta, sorted(conteo), selection_mode="multi", key=k, label_visibility="collapsed",
+                                    format_func=lambda g, r=es_rubro: (f"{_icono_rubro(g)} " if r else "") + f"{g} ({conteo[g]})")
+            if elegidos:
+                filtros.append((criterio, tuple(elegidos)))
+        elegidos_todos = [g for _, gs in filtros for g in gs]
+        n_con, con, n_sin, sin, claves_con, claves_sin = _archivos_del_mes(_mtime(ofertas.ARCHIVO_MES), dia,
+                                                                         tuple(filtros), buscar.strip())
         if not (n_con or n_sin):
-            st.info("No hay carteles con esa elección.")
-        st.caption("Salen de a 6 por corte, ordenados por rubro. Abrilos con Word e imprimí en la 3nStar.")
+            parecidas = carteles.sugerencias_del_mes(lista, buscar) if buscar.strip() else []
+            if parecidas:
+                st.warning(f"No encontré **{buscar.strip()}**. ¿Quisiste decir…?")
+                cols = st.columns(min(len(parecidas), 3))
+                for i, palabra in enumerate(parecidas):
+                    cols[i % len(cols)].button(palabra, key=f"mes_sug_{palabra}", on_click=_poner_busqueda,
+                                               args=(palabra,), use_container_width=True)
+            else:
+                st.info("No hay carteles con esa elección.")
+        st.caption("Salen de a 6 por corte, primero los de mayor descuento en $. Abrilos con Word e imprimí en la 3nStar.")
         mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         c1, c2 = st.columns(2)
         if con:
             c1.download_button(f"💲 Con precio ({n_con})", con, type="primary",
-                               file_name=f"{carteles.NOMBRE_MES} - con precio {_nombre_eleccion(elegidos, buscar)}{dia:%d-%m}.docx", mime=mime,
-                               use_container_width=True, key="mes_con_precio")
+                               file_name=f"{carteles.NOMBRE_MES} - con precio {_nombre_eleccion(elegidos_todos, buscar)}{dia:%d-%m}.docx", mime=mime,
+                               use_container_width=True, key="mes_con_precio",
+                               on_click=_anotar_impresos, args=([(c, n, 1) for c, n in claves_con],))
         if sin:
             c2.download_button(f"％ Solo % ({n_sin})", sin,
-                               file_name=f"{carteles.NOMBRE_MES} - solo porcentaje {_nombre_eleccion(elegidos, buscar)}{dia:%d-%m}.docx", mime=mime,
-                               use_container_width=True, key="mes_solo_pct")
+                               file_name=f"{carteles.NOMBRE_MES} - solo porcentaje {_nombre_eleccion(elegidos_todos, buscar)}{dia:%d-%m}.docx", mime=mime,
+                               use_container_width=True, key="mes_solo_pct",
+                               on_click=_anotar_impresos, args=([(c, n, 1) for c, n in claves_sin],))
 
 
 def _descarga() -> None:
@@ -495,13 +538,37 @@ def _juntar_repetidos() -> None:
     st.session_state["tanda"] = nueva
 
 
-def _anotar_impresos(lista: list[tuple[str, str, int]]) -> None:
-    """Al descargar: anota en la planilla qué carteles se imprimieron (solo fecha y hora, sin usuario)."""
+def _quien() -> str:
+    """Quién está usando Gestión de Precios (lo que tocó en 👤 ¿Quién sos?)."""
+    return str(st.session_state.get("quien_precios") or "")
+
+
+def _uso(accion: str, detalle: str = "", cantidad: int = 1) -> None:
+    """Anota quién hizo qué, para el 📊 Informe de Precios (pedido de Edu, 2/12/2026)."""
     try:
-        registro.anotar_impresos(lista)
+        registro.anotar_uso(_quien(), accion, detalle, cantidad)
+        import informe_precios
+
+        informe_precios.olvidar()
+    except Exception:
+        pass  # si la planilla no responde, la app sigue igual
+
+
+def _al_buscar() -> None:
+    texto = str(st.session_state.get("mes_buscar") or "").strip()
+    if texto:
+        _uso(registro.BUSQUEDA, texto, 0)
+
+
+def _anotar_impresos(lista: list[tuple[str, str, int]]) -> None:
+    """Al descargar: anota en la planilla qué carteles se imprimieron y quién los bajó (desde 4/12/2026)."""
+    try:
+        registro.anotar_impresos(lista, _quien())
         _impresos.clear()
     except Exception:
         pass  # si la planilla no responde, la descarga sigue igual
+    nombres = ", ".join(n for _, n, _ in lista[:30]) + (f" y {len(lista) - 30} más" if len(lista) > 30 else "")
+    _uso(registro.IMPRESION, nombres, sum(int(c or 1) for _, _, c in lista))
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -708,6 +775,10 @@ def validar_en_trazabilidad(clave: str) -> None:
     """✅ Para Omar, en su pestaña de Trazabilidad (pedido de Edu, 2/12/2026)."""
     del_word, del_excel = listas()
     _validar(clave, del_word, del_excel)
+    if st.session_state.get("validar_ok"):
+        import informe_precios
+
+        informe_precios.mostrar("omar")
 
 
 def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
@@ -800,6 +871,7 @@ def olvidar_persona() -> None:
     """Al abrir Gestión de Precios no queda nadie elegido: se vuelven a ver los dibujos (como en Reportes)."""
     for k in [k for k in st.session_state if k == "quien_precios" or str(k).startswith("quien_precios_")]:
         st.session_state[k] = None
+    st.session_state["herramienta_precios"] = None  # se vuelve a ver el menú ¿Qué querés hacer?
 
 
 def _quien_sos(claves: dict | None = None) -> bool:
@@ -844,7 +916,26 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
         return
     _juntar_repetidos()
     del_word, del_excel = listas()
-    _periodo(del_word, del_excel)
+    # Como las pantallas de autogestión (pedido de Edu, 2/12/2026): primero "¿Qué querés hacer?" con botones grandes
+    # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
+    abierta = st.session_state.get("herramienta_precios")
+    if abierta not in {c for c, *_ in HERRAMIENTAS}:
+        _periodo(del_word, del_excel)
+        _inicio()
+        return
+    st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
+    st.button("◀ Volver al menú", key="volver_precios", on_click=_ir_a, args=(None,), use_container_width=True)
+    if abierta == "escanear":
+        _escanear(con_fotos)
+        return
+    if _tanda():
+        st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
+                  on_click=_ir_a, args=("escanear",), use_container_width=True)
+    _herramientas(clave_validar, del_word, del_excel, abierta)
+
+
+def _escanear(con_fotos: bool) -> None:
+    """📟 La pistola, la lista de carteles y el botón para imprimir."""
     with st.container(key="pistola"):
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
@@ -853,7 +944,6 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba
         _tarjeta(it, con_fotos)
-    _herramientas(clave_validar, del_word, del_excel)
 
 
 def _como_imprimir() -> None:
@@ -866,45 +956,73 @@ def _como_imprimir() -> None:
             "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
 
 
-# Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Se toca uno y abajo se
-# abre esa herramienta; tocarlo otra vez la cierra. De a una por vez, así la pantalla queda corta.
+# Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Tipo autogestión: cada uno
+# con su color y una línea que dice para qué sirve. Se toca uno y se ve solo esa pantalla.
 HERRAMIENTAS = [
-    ("mes", "🖨️", "Descuentos OTC"), ("linea", "📋", "Ofertas por línea"),
-    ("agrupadas", "📊", "Ofertas agrupadas"), ("proponer", "✏️", "Crear o editar artículo"),
-    ("retirar", "⚠️", "Carteles a retirar"), ("notas", "📝", "Notas para mejorar la app"),
-    ("imprimir", "❓", "Cómo imprimir"),
+    ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
+    ("mes", "🖨️", "Descuentos OTC", "Todos los del mes, por rubro", "#E07A1F"),
+    ("linea", "📋", "Ofertas por línea", "Toda una marca junta", "#7A5AC8"),
+    ("agrupadas", "📊", "Ofertas agrupadas", "Por vencimiento, marca o tipo", "#2E86DE"),
+    ("proponer", "✏️", "Crear o editar artículo", "Un precio nuevo o corregido", "#2F9E5B"),
+    ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
+    ("notas", "📝", "Notas para mejorar la app", "Contale a Omar qué cambiar", "#8B5A9E"),
+    ("imprimir", "❓", "Cómo imprimir", "Paso a paso con la 3nStar", "#6B7A8F"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
-ESTILO_HERRAMIENTAS = """<style>
-.st-key-herramientas_precios [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .6rem !important; }
-.st-key-herramientas_precios [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
-.st-key-herramientas_precios button { min-height: 4.6rem; border-radius: 1rem; flex-direction: column;
-  box-shadow: 0 2px 8px rgba(30, 154, 168, .15); border: 1.5px solid #bfe6ea; background: #f4fbfc; }
-.st-key-herramientas_precios button[kind="primary"] { background: #1E9AA8 !important; border-color: #1E9AA8 !important; }
-.st-key-herramientas_precios button p { font-size: 1rem !important; font-weight: 700; line-height: 1.2; white-space: normal; }
+
+
+def _estilo_herramientas() -> str:
+    colores = "\n".join(
+        f".st-key-herr_{c} button {{ background: {color} !important; border-color: {color} !important; }}"
+        for c, _, _, _, color in HERRAMIENTAS)
+    return f"""<style>
+.st-key-herramientas_precios [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: .6rem !important; }}
+.st-key-herramientas_precios [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+.st-key-herramientas_precios button {{ min-height: 6.2rem; border-radius: 1.1rem; flex-direction: column;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .14); border: none; }}
+.st-key-herramientas_precios button:active {{ transform: scale(.97); }}
+.st-key-herramientas_precios button p {{ color: #fff !important; font-size: 1.05rem !important; font-weight: 800;
+  line-height: 1.2; white-space: normal; }}
+.st-key-herramientas_precios button p em {{ display: block; font-style: normal; font-weight: 500; font-size: .8rem;
+  opacity: .92; margin-top: .25rem; }}
+.st-key-herr_escanear button {{ min-height: 5.2rem; }}
+.st-key-volver_precios button {{ min-height: 3.4rem; border-radius: 1rem; font-weight: 800; background: #f1f3f6;
+  border: 2px solid #c9d1db; }}
+.st-key-volver_precios button p {{ font-size: 1.15rem !important; font-weight: 800; }}
+.st-key-ir_a_lista button {{ border-radius: .9rem; background: #e4f5f7; border: 1.5px solid #1E9AA8; }}
+{colores}
 </style>"""
 
 
-def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+def _ir_a(clave: str | None) -> None:
+    st.session_state["herramienta_precios"] = clave
+
+
+def _inicio() -> None:
+    """La pantalla de entrada: ¿Qué querés hacer? El de escanear, solo y ancho; los demás, de a dos."""
+    st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
+    st.markdown("### ¿Qué querés hacer?")
+    with st.container(key="herramientas_precios"):
+        clave, icono, nombre, ayuda, _ = HERRAMIENTAS[0]
+        if _tanda():
+            ayuda = f"Tenés {_cuantos()} cartel(es) en la lista"
+        st.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
+                  on_click=_ir_a, args=(clave,))
+        resto = HERRAMIENTAS[1:]
+        for fila in range(0, len(resto), 2):
+            columnas = st.columns(2)
+            for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
+                col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
+                           on_click=_ir_a, args=(clave,))
+
+
+def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "linea": lambda: _por_linea(del_word),
         "retirar": lambda: _retirar(del_word, del_excel), "agrupadas": lambda: _agrupadas(del_word, del_excel),
         "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
         "imprimir": _como_imprimir,
     }
-    abierta = st.session_state.get("herramienta_precios")
-
-    def tocar(clave: str) -> None:
-        st.session_state["herramienta_precios"] = None if st.session_state.get("herramienta_precios") == clave else clave
-
-    st.markdown(ESTILO_HERRAMIENTAS, unsafe_allow_html=True)
-    st.markdown("**🧰 Herramientas**")
-    with st.container(key="herramientas_precios"):
-        for fila in range(0, len(HERRAMIENTAS), 2):
-            columnas = st.columns(2)
-            for col, (clave, icono, nombre) in zip(columnas, HERRAMIENTAS[fila:fila + 2]):
-                col.button(f"{icono} {nombre}", key=f"herr_{clave}", use_container_width=True, on_click=tocar,
-                           args=(clave,), type="primary" if abierta == clave else "secondary")
     if abierta in dibujar:
         st.session_state["_panel_dibujado"] = False
         dibujar[abierta]()

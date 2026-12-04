@@ -621,9 +621,17 @@ GRUPOS_MES = {
 }
 
 
+def clave_cartel(c: Cartel) -> tuple[str, str]:
+    """(código, nombre) con que se anota un cartel impreso. Los de toda una línea no tienen código:
+    llevan la variedad en el nombre ("NUTRILON · TODAS LAS VARIEDADES")."""
+    if c.linea2 and c.linea2.isdigit():
+        return c.linea2, c.nombre
+    return "", f"{c.nombre} · {c.linea2}" if c.linea2 else c.nombre
+
+
 def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None,
                      criterio: str = "", grupos: list[str] | None = None,
-                     buscar: str = "") -> tuple[list[Cartel], list[Cartel]]:
+                     buscar: str = "", filtros: dict[str, list[str]] | None = None) -> tuple[list[Cartel], list[Cartel]]:
     """Los carteles de los Descuentos comerciales OTC vigentes, por rubro y nombre.
     Devuelve (con importe en $, solo %), como los pidió Omar (1/12): dos archivos aparte.
     Si una fila del Excel trae varios códigos, sale un solo cartel ("TODAS LAS VARIEDADES")."""
@@ -635,6 +643,9 @@ def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = 
             continue
         if criterio and grupos and GRUPOS_MES[criterio](o) not in grupos:
             continue
+        # Varios filtros juntos (rubro, marca, proveedor y %): tiene que cumplir todos los que se eligieron.
+        if filtros and any(elegidos and GRUPOS_MES[c](o) not in elegidos for c, elegidos in filtros.items()):
+            continue
         if buscar.strip():
             from .ofertas import normalizar
             texto = normalizar(f"{o.producto} {o.laboratorio} {o.rubro}")
@@ -643,7 +654,13 @@ def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = 
         k = (o.rubro, o.producto, o.precio, o.precio_oferta, o.descuento)
         filas[k] = replace(filas[k], codigo="") if k in filas else o
     con, sin = [], []
-    for o in sorted(filas.values(), key=lambda o: (o.rubro, o.producto)):
+    # Primero lo de mayor descuento en importe ($ que se ahorra), lo más urgente de imprimir (pedido de Edu, 2/12/2026).
+    def ahorro(o):
+        if o.precio and o.precio_oferta:
+            return o.precio - o.precio_oferta
+        return (o.precio or 0) * (o.descuento or 0)
+
+    for o in sorted(filas.values(), key=lambda o: (-ahorro(o), -(o.descuento or 0), o.rubro, o.producto)):
         leyenda = ""
         if not o.codigo:
             primera = o.nota.split(" · ")[0] if o.nota else ""
@@ -651,3 +668,23 @@ def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = 
         c = cartel_de(o, leyenda=leyenda)
         (sin if c.formato == "linea" or c.oferta is None else con).append(c)
     return con, sin
+
+
+def sugerencias_del_mes(lista: list[Oferta], buscar: str, cuantas: int = 5) -> list[str]:
+    """Si lo buscado no aparece (mal escrito), palabras parecidas de los nombres, marcas y rubros (pedido de Edu, 2/12)."""
+    import difflib
+
+    from .ofertas import normalizar
+
+    palabras = set()
+    for o in lista:
+        for w in normalizar(f"{o.producto} {o.laboratorio} {o.rubro} {marca_del_mes(o)}").split():
+            w = w.strip("-.,;:()/+*%")
+            if len(w) >= 3 and w.isalpha():
+                palabras.add(w)
+    salida = []
+    for w in normalizar(buscar).split():
+        for p in difflib.get_close_matches(w, sorted(palabras), n=cuantas, cutoff=0.6):
+            if p not in salida:
+                salida.append(p)
+    return salida[:cuantas]
