@@ -88,7 +88,7 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
         sectores.setdefault(u.get("sector") or u.get("rol", ""), []).append(n)
 
     reglas = f".st-key-quien_{prefijo} [data-testid='stWidgetLabel'] p {{ font-size: .8rem; color: #8B5A9E; font-weight: 600; }}"
-    # Que el nombre no se corte en el celular ("Germán ROC", "Maximiliano F."): si no entra, baja a dos líneas.
+    # Que el nombre no se corte en el celular ("Germán ROC", "Claudia S."): si no entra, baja a dos líneas.
     # Separados, uno en cada punta con espacio en el medio (pedido de Edu, 4/12/2026).
     reglas += (f".st-key-quien_{prefijo} [data-testid='stElementContainer']:has([data-testid='stButtonGroup']),"
                f".st-key-quien_{prefijo} [data-testid='stButtonGroup'] {{ width: 100% !important; }}"
@@ -281,7 +281,7 @@ def sos(nombre: str, usuarios: dict[str, dict]) -> str:
 
     texto = usuarios.get(nombre, {}).get("boton", nombre)
     apodo = avatar_propio.apodo(nombre)
-    return f"{texto} ({apodo})" if apodo else texto
+    return f"{texto} ({apodo})" if apodo and apodo.strip().lower() != texto.strip().lower() else texto
 
 
 def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
@@ -310,51 +310,65 @@ def _poner(usuarios: dict[str, dict], prefijo: str, nombre: str) -> None:
     st.session_state[prefijo] = nombre
 
 
-def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "") -> None:
-    """Los de mi sector, uno al lado del otro (pedido de Edu, 4/12/2026): el que está activo con su dibujo, su
-    nombre y en color; los otros en blanco y negro. Se toca otro para cambiar. Al lado, el ✏️ y, si hay gente de
-    otros sectores, 👥 para elegirlos."""
+def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "",
+                     al_elegir=None) -> None:
+    """Quién está activo y cómo cambiar (pedido de Edu, 4/12/2026, igual en todas las secciones): arriba su dibujo y
+    su nombre con el ✏️; debajo el desplegable "🔄 Cambiar de usuario" con los dibujos de todos, el activo en color
+    y los otros en blanco y negro. Al tocar otro, queda elegido y el desplegable se cierra."""
     import avatar_propio
 
     propios = avatar_propio.con_propios(usuarios)
-    sector = usuarios[elegido].get("sector") or usuarios[elegido].get("rol", "")
-    del_sector = [n for n, u in usuarios.items() if (u.get("sector") or u.get("rol", "")) == sector]
     dibujos = _dibujos(propios)
+    sectores: dict[str, list[str]] = {}
+    for n, u in usuarios.items():
+        sectores.setdefault(u.get("sector") or u.get("rol", ""), []).append(n)
+    activo = f".st-key-av_{prefijo}{donde}_{elegido} button"
     reglas = (f".st-key-fila_av{donde} {{ align-items: center; }}"
-              f"[class*='st-key-av_{prefijo}{donde}_'] button {{ border-radius: 2rem; padding: .25rem .8rem .25rem .3rem;"
-              f" min-height: 3rem; }}"
-              f"[class*='st-key-av_{prefijo}{donde}_'] button p {{ font-weight: 800; font-size: 1rem; white-space: nowrap; }}")
-    for n in del_sector:
-        k = f".st-key-av_{prefijo}{donde}_{n} button"
-        if n in dibujos:
-            reglas += (f'{k} p::before {{ content: ""; display: inline-block; width: 2.3em; height: 2.3em;'
-                       f' margin-right: .35em; vertical-align: middle; border-radius: 50%;'
-                       f' background: url("data:image/svg+xml;base64,{dibujos[n]}") center / contain no-repeat; }}')
-        if n != elegido:  # el que no está activo: en blanco y negro y sin el nombre (así entran todos en una línea)
-            fondo = (f'url("data:image/svg+xml;base64,{dibujos[n]}") center / 2.4rem no-repeat'
-                     if n in dibujos else "transparent")
-            reglas += (f"{k} {{ filter: grayscale(1); opacity: .5; width: 2.8rem; min-width: 2.8rem; height: 2.8rem;"
-                       f" padding: 0 !important; border-radius: 50% !important; border: 1px dashed #b9b9b9 !important;"
-                       f" background: {fondo} !important; }}"
-                       f"{k} p::before {{ display: none !important; }}")
-        else:
+              f"{activo} {{ border-radius: 2rem; padding: .25rem .9rem .25rem .3rem; min-height: 3rem;"
+              f" border: 2px solid #2E9E6B !important; background: #E6F6EE !important; cursor: default; }}"
+              f"{activo} p {{ font-weight: 800; font-size: 1.05rem; white-space: nowrap; }}"
+              f"[class*='st-key-cambio_{prefijo}{donde}_'] button {{ border-radius: 2rem; padding: .2rem .7rem .2rem .25rem;"
+              f" min-height: 2.8rem; }}"
+              f"[class*='st-key-cambio_{prefijo}{donde}_'] button p {{ font-weight: 700; white-space: nowrap; }}"
+              f"[class*='st-key-cambiar_{prefijo}{donde}'] summary p {{ font-weight: 700; }}")
+    for n in usuarios:
+        for k in (activo if n == elegido else None, f".st-key-cambio_{prefijo}{donde}_{n} button"):
+            if k and n in dibujos:
+                reglas += (f'{k} p::before {{ content: ""; display: inline-block; width: 2.2em; height: 2.2em;'
+                           f' margin-right: .35em; vertical-align: middle; border-radius: 50%;'
+                           f' background: url("data:image/svg+xml;base64,{dibujos[n]}") center / contain no-repeat; }}')
+        k = f".st-key-cambio_{prefijo}{donde}_{n} button"
+        if n == elegido:
             reglas += f"{k} {{ border: 2px solid #2E9E6B !important; background: #E6F6EE !important; }}"
+        else:  # los que no están activos: en blanco y negro
+            reglas += f"{k} {{ filter: grayscale(1); opacity: .6; }}"
     st.markdown(f"<style>{reglas}</style>", unsafe_allow_html=True)
 
-    def texto(n: str) -> str:
-        emoji = "" if n in dibujos else f"{propios[n].get('avatar', '👤')} "
-        if n != elegido:
-            return emoji.strip() or "\u200b"  # solo el dibujo (un espacio invisible, si no el botón queda vacío)
-        return f"{emoji}{sos(n, usuarios)}"
+    def emoji(n: str) -> str:
+        return "" if n in dibujos else f"{propios[n].get('avatar', '👤')} "
 
-    # Separados: uno en cada punta, con espacio en el medio (pedido de Edu, 4/12/2026).
+    ronda = f"_ronda_cambio_{prefijo}{donde}"
+
+    def cambiar(n: str) -> None:
+        _poner(usuarios, prefijo, n)
+        st.session_state[ronda] = st.session_state.get(ronda, 0) + 1  # otra clave: el desplegable se cierra
+        if al_elegir:
+            al_elegir(n)
+
     with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
                       horizontal_alignment="distribute"):
-        for n in [elegido] + [x for x in del_sector if x != elegido]:
-            st.button(texto(n), key=f"av_{prefijo}{donde}_{n}", on_click=_poner, args=(usuarios, prefijo, n))
+        st.button(f"{emoji(elegido)}{sos(elegido, usuarios)}", key=f"av_{prefijo}{donde}_{elegido}")
         lapiz(elegido, usuarios, donde)
-        if len(del_sector) < len(usuarios):
-            with st.popover("👥"):
-                # Con otras claves: si fueran las mismas de arriba, el celular a veces volvía a la persona anterior.
-                botones(usuarios, f"{prefijo}_otro{donde}", titulo="",
-                        al_elegir=lambda n: _poner(usuarios, prefijo, n) if n else None)
+    if len(usuarios) < 2:
+        return
+    with st.expander("🔄 Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}"):
+        for sector, nombres in sectores.items():
+            if len(sectores) > 1:
+                st.caption(f"{ICONOS_SECTOR.get(sector, '')} {sector}".strip())
+            with st.container(horizontal=True, wrap=True, gap="small"):
+                for n in nombres:
+                    texto = f"{emoji(n)}{propios[n].get('boton') or n}"
+                    if n == elegido:
+                        st.button(f"{texto} ✓", key=f"cambio_{prefijo}{donde}_{n}")
+                    else:
+                        st.button(texto, key=f"cambio_{prefijo}{donde}_{n}", on_click=cambiar, args=(n,))

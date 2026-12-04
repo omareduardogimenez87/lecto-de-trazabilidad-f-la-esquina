@@ -12,6 +12,8 @@ vale solo para la tanda de esa pestaña: no se guarda.
 
 from __future__ import annotations
 
+import re
+
 import hmac
 import uuid
 from datetime import date, datetime
@@ -50,6 +52,13 @@ function enfocar() {
   if (!caja) return;
   caja.setAttribute('autocomplete', 'off');
   caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números (solo en esta caja)
+  // Recién aparece (se entró a 📟 Escanear o se cargó un código): el cursor va directo ahí, también en el
+  // celular, listo para escanear (pedido de Edu, 4/12/2026).
+  if (w.__caja_pistola !== caja) {
+    w.__caja_pistola = caja;
+    caja.focus({preventScroll: true});
+    return;
+  }
   if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000) return;
   const activo = doc.activeElement;
   // Solo si no hay nada elegido (el cursor "en el aire"). Si tocaron otra cosa (un desplegable,
@@ -338,29 +347,74 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
             c_txt.markdown(f"{icono} **{carteles.por_que_no(o)}** No se imprime por ahora.")
 
 
+ESTILO_AVISOS = """<style>
+.st-key-avisos_precios { border: 2px solid #F59E0B; border-left: 8px solid #F59E0B; border-radius: 1rem;
+  background: #FFFBEB; padding: .8rem 1rem !important; gap: .35rem; margin-top: 1rem; }
+.st-key-avisos_precios .aviso { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem;
+  border-radius: .7rem; font-size: 1rem; line-height: 1.35; }
+.st-key-avisos_precios .aviso.urgente { background: #FEE2E2; color: #991B1B; }
+.st-key-avisos_precios .aviso.pronto { background: #FEF3C7; color: #92400E; }
+.st-key-avisos_precios .aviso.ok { color: #4B5563; }
+.st-key-avisos_precios .chip { flex: 0 0 auto; font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+  padding: .15rem .5rem; border-radius: 1rem; margin-top: .15rem; }
+.st-key-avisos_precios .urgente .chip { background: #DC2626; color: #fff; }
+.st-key-avisos_precios .pronto .chip { background: #F59E0B; color: #fff; }
+.st-key-avisos_precios .ok .chip { background: #D1FAE5; color: #065F46; }
+</style>"""
+
+
 def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """⚠️ Para revisar: la vigencia de cada lista, abajo de "¿Qué querés hacer?" (pedido de Edu, 4/12/2026). Lo
+    vencido sale como URGENTE en rojo, lo que vence pronto en naranja y lo vigente en gris."""
+    import html
+
     dia = hoy()
+    avisos = []
     for nombre, lista in (("Lista de precios (Word de Germán)", del_word),
                           ("Ofertas OTC (Excel)", [o for o in del_excel if not o.rubro]),
                           (carteles.NOMBRE_MES, [o for o in del_excel if o.rubro])):
         p = carteles.periodo(lista)
         if not p:
             continue
-        texto = f"**{nombre}:** ofertas del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}"
+        texto = f"<b>{html.escape(nombre)}:</b> del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}"
         faltan = (p[1] - dia).days
         if faltan < 0:
-            st.error(f"⛔ {texto}: **ya venció**. Hay que subir la lista nueva.")
+            avisos.append(("urgente", "URGENTE", f"{texto}. <b>Ya venció</b>: hay que subir la lista nueva."))
         elif faltan <= AVISO_DIAS:
-            st.warning(f"⏳ {texto}: vence {'hoy' if faltan == 0 else f'en {faltan} día(s)'}.")
+            avisos.append(("pronto", "VENCE PRONTO", f"{texto}. Vence {'hoy' if faltan == 0 else f'en {faltan} día(s)'}."))
         else:
-            st.caption("🗓️ " + texto)
+            avisos.append(("ok", "VIGENTE", texto))
+    if not avisos:
+        return
+    st.markdown(ESTILO_AVISOS, unsafe_allow_html=True)
+    hay = sum(1 for a in avisos if a[0] != "ok")
+    with st.container(key="avisos_precios"):
+        st.markdown(f"**⚠️ Para revisar{f' ({hay})' if hay else ''}**" if hay else "**🗓️ Vigencia de las listas**")
+        st.markdown("".join(f'<div class="aviso {c}"><span class="chip">{chip}</span><span>{t}</span></div>'
+                            for c, chip, t in sorted(avisos, key=lambda a: ["urgente", "pronto", "ok"].index(a[0]))),
+                    unsafe_allow_html=True)
 
 
 def _caja(titulo: str):
     """El recuadro de la herramienta elegida con los botones de arriba (antes era un desplegable)."""
     st.session_state["_panel_dibujado"] = True
     st.markdown(f"#### {titulo}")
-    return st.container(border=True)
+    st.markdown(ESTILO_CAJA, unsafe_allow_html=True)
+    clave = re.sub(r"[^a-z0-9]+", "_", ofertas.normalizar(titulo))[:30].strip("_")
+    return st.container(border=True, key=f"caja_precios_{clave}")
+
+
+# Letras más grandes en todas las herramientas de Gestión de Precios (pedido de Edu, 4/12/2026): los
+# desplegables (Por rubro, Por marca…), los botones, las cajas para escribir y las aclaraciones.
+ESTILO_CAJA = """<style>
+[class*="st-key-caja_precios"] summary p { font-size: 1.2rem !important; font-weight: 700; }
+[class*="st-key-caja_precios"] summary { min-height: 3.2rem; }
+[class*="st-key-caja_precios"] [data-testid="stWidgetLabel"] p { font-size: 1.15rem !important; font-weight: 600; }
+[class*="st-key-caja_precios"] input, [class*="st-key-caja_precios"] textarea { font-size: 1.15rem !important; }
+[class*="st-key-caja_precios"] button p { font-size: 1.12rem !important; }
+[class*="st-key-caja_precios"] [data-testid="stCaptionContainer"] p { font-size: 1.02rem !important; }
+[class*="st-key-caja_precios"] [data-testid="stMarkdownContainer"] p { font-size: 1.08rem; }
+</style>"""
 
 
 def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
@@ -899,13 +953,12 @@ def _quien_sos(claves: dict | None = None) -> bool:
     elegido = st.session_state.get("quien_precios")
     falta_clave = elegido in claves and not st.session_state.get(claves[elegido][1])
     texto = quien_sos.sos(elegido, usuarios) if elegido in usuarios and not falta_clave else ""
-    antes = elegido
-    with quien_sos.fila("_precios"):
-        with st.expander(f"👤 Sos {texto} · tocá para cambiar" if texto else "👤 ¿Quién sos? Tocá tu nombre",
-                         expanded=not texto):
-            elegido = quien_sos.botones(usuarios, "quien_precios", titulo="", al_elegir=al_elegir)
-        if elegido and texto and elegido == antes:  # el lapicito, en la misma línea
-            quien_sos.lapiz(elegido, usuarios, "_precios")
+    if texto:  # ya eligió: su dibujo y nombre, y abajo 🔄 Cambiar de usuario (pedido de Edu, 4/12/2026)
+        quien_sos.fila_de_avatares(elegido, usuarios, "quien_precios", "_precios", al_elegir=al_elegir)
+        return True
+    # Todavía no eligió (o falta su clave): los dibujos a la vista, sin desplegable, igual que en Reportes a Germán
+    # (pedido de Edu, 4/12/2026).
+    elegido = quien_sos.botones(usuarios, "quien_precios", al_elegir=al_elegir)
     if elegido in claves and not st.session_state.get(claves[elegido][1]):
         correcta, marca = claves[elegido]
         nombre = usuarios[elegido].get("boton", elegido)
@@ -930,8 +983,8 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
     abierta = st.session_state.get("herramienta_precios")
     if abierta not in {c for c, *_ in HERRAMIENTAS}:
+        _inicio()  # primero ¿Qué querés hacer?, y abajo los avisos (pedido de Edu, 4/12/2026)
         _periodo(del_word, del_excel)
-        _inicio()
         return
     st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
     st.button("◀ Volver al menú", key="volver_precios", on_click=_ir_a, args=(None,), use_container_width=True)
@@ -944,12 +997,42 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     _herramientas(clave_validar, del_word, del_excel, abierta)
 
 
+# Una pistola lectora de códigos de barras con su rayo rojo (dibujo propio).
+ICONO_PISTOLA = """<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+<rect x="2" y="10" width="34" height="20" rx="6" fill="#1E9AA8"/>
+<path d="M14 28h14l-4 26a4 4 0 0 1-4 3.4h-4a3 3 0 0 1-3-3.6z" fill="#156c76"/>
+<rect x="22" y="31" width="6" height="8" rx="2" fill="#FBBF24"/>
+<rect x="6" y="14" width="18" height="8" rx="2" fill="#e4f5f7"/>
+<g stroke="#156c76" stroke-width="1.6"><line x1="9" y1="15.5" x2="9" y2="20.5"/><line x1="12" y1="15.5" x2="12" y2="20.5"/>
+<line x1="14" y1="15.5" x2="14" y2="20.5"/><line x1="17" y1="15.5" x2="17" y2="20.5"/><line x1="20" y1="15.5" x2="20" y2="20.5"/></g>
+<path d="M36 14 L62 6 M36 20 L62 20 M36 26 L62 34" stroke="#EF4444" stroke-width="2.4" stroke-linecap="round" class="rayo"/>
+</svg>"""
+ESTILO_PISTOLA = """<style>
+.st-key-pistola { border: 3px solid #1E9AA8; border-radius: 1.2rem; padding: .9rem 1rem 1rem !important;
+  background: linear-gradient(135deg, #e4f5f7, #ffffff); box-shadow: 0 4px 14px rgba(30, 154, 168, .25); gap: .6rem; }
+.st-key-pistola .cabeza-pistola { display: flex; align-items: center; gap: .8rem; }
+.st-key-pistola .cabeza-pistola b { display: block; font-size: 1.35rem; color: #156c76; line-height: 1.15; }
+.st-key-pistola .cabeza-pistola span { display: block; font-size: .9rem; color: #4b6b70; }
+.st-key-pistola .rayo { animation: rayo 1.4s ease-in-out infinite; }
+@keyframes rayo { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.st-key-pistola input { font-size: 1.6rem !important; font-weight: 700; letter-spacing: .08em; min-height: 3.6rem;
+  text-align: center; }
+.st-key-pistola input::placeholder { font-size: 1.1rem; font-weight: 500; letter-spacing: 0; }
+.st-key-pistola [data-baseweb="input"] { border: 2px solid #1E9AA8 !important; border-radius: .9rem !important; }
+.st-key-pistola [data-baseweb="input"]:focus-within { box-shadow: 0 0 0 4px rgba(30, 154, 168, .3); }
+</style>"""
+
+
 def _escanear(con_fotos: bool) -> None:
     """📟 La pistola, la lista de carteles y el botón para imprimir."""
+    # La caja de escanear, grande y con su ícono, que se note que es lo principal (pedido de Edu, 4/12/2026).
+    st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     with st.container(key="pistola"):
+        st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
+                    '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
-                      placeholder="▮▮▮ esperando código…")
+                      placeholder="▮▮▮ esperando código", label_visibility="collapsed")
     components.html(SCRIPT_FOCO, height=0)
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba

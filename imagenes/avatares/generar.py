@@ -33,7 +33,7 @@ PERSONAS = {
     "fernanda": ("Farmacéuticas", "clara", "colorado", "largo", False, False, None, None),
     "yessi": ("Ventas", "clara", "negro", "largo", True, False, None, None),
     "maxi": ("Ventas", "clara", "negro", "varon", True, True, None, None),
-    "blanca": ("Caja", "clara", "castano", "largo", False, False, None, None),
+    "blanca": ("Caja", "clara", "castano", "largo", False, False, BLANCO, VERDE),  # uniforme blanco como las otras cajeras (Edu, 4/12/2026)
     "sabri": ("Caja", "clara", "rubio", "largo", False, False, BLANCO, VERDE),
     "majo": ("Caja", "clara", "castano", "largo", True, False, BLANCO, VERDE),
     "johana": ("Perfumería", "clara", "castano", "largo", True, False, NEGRO, VIOLETA),

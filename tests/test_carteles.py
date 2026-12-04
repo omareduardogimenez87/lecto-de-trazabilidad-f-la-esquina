@@ -310,7 +310,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.session_state["quien_precios"] = "Johana"
     at.run()
     # Una perfumera propone un artículo nuevo
-    next(p for p in at.pills if p.key.startswith("quien_precios_") and "Johana G." in p.options).set_value("Johana").run()
+    assert at.button(key="av_quien_precios_precios_Johana")  # ya elegida: su dibujo y 🔄 Cambiar de usuario
     herramienta(at, "proponer")
     at.text_input(key="borr_codigo_0").input("7790000000003").run()
     assert not any(t.key == "b_prod_7790000000003_0" for t in at.text_input)  # no abre el formulario solo

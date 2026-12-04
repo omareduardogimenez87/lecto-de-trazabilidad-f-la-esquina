@@ -98,6 +98,15 @@ def al_entrar(nombre: str) -> dict:
     return estado
 
 
+# Un ícono por perfil para "Entraste como" (pedido de Edu, 4/12/2026).
+ICONOS = {"Mostrador": "🛍️", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "🧑‍💻",
+          "Perfumería, Caja y resto": "🌸"}
+
+
+def icono(nombre: str | None) -> str:
+    return ICONOS.get(nombre or "", "👤")
+
+
 def orden(nombre: str | None) -> list[str]:
     """En qué orden van las secciones para ese perfil."""
     return list((PERFILES.get(nombre or "") or {}).get("orden") or ORDEN_DE_SIEMPRE)
