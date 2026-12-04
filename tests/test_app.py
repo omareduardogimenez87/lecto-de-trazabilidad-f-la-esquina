@@ -572,12 +572,12 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert (pedido["mensaje"], pedido["usuario"], pedido["puesto"]) == ("No hay Ibupirac 600", "Yesica Guzmán", "Ventas")
 
     # Bandeja: sin la clave no se ve nada; con mayúsculas (como a veces escribe el celular) entra.
-    assert not any("de **Yesica Guzmán**" in m.value for m in at.markdown)
+    assert not any("Yesica Guzmán (Ventas)" in m.value for m in at.markdown)
     at.text_input(key="clave_german_txt").input("nada")
     at.button(key="entrar_clave_german_txt").click().run()
     assert at.error
     at.text_input(key="clave_german_txt").input("Clave-De-Prueba").run()  # entra sola, sin Entrar
-    assert not at.exception and any("de **Yesica Guzmán** (Ventas)" in m.value for m in at.markdown)
+    assert not at.exception and any("👤 Yesica Guzmán (Ventas)" in m.value for m in at.markdown)
     assert any(c.value == "No hay Ibupirac 600" for c in at.code)  # el mensaje, con botón copiar
 
     id_ = registro.leer_pedidos().loc[0, "id"]
@@ -598,7 +598,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     # La bandeja queda limpia: el reporte salió de 🆕 Nuevos y está en 🔧 En proceso.
     assert not any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     assert [o.split(" (")[0].split()[-1] for o in at.segmented_control(key="lista_bandeja").options] == [
-        "Nuevos", "proceso", "Finalizados"]
+        "finalizar", "Nuevos", "proceso", "Finalizados"]  # 🚨 Urgentes sin finalizar primero (4/12)
     at.segmented_control(key="lista_bandeja").set_value("proceso").run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
@@ -1283,3 +1283,22 @@ def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
     at.button(key="btn_modo_german").click().run()
     assert at.session_state["pedido_de"] == "Maxi"
     assert any("💊" in m.value and "Mostrador" in m.value for m in at.markdown)  # ícono medicinal
+
+
+def test_german_tilda_urgente_y_lo_ve_en_urgentes_sin_finalizar(tmp_path, monkeypatch):
+    """Pedido de Edu (4/12/2026): en cada reporte Germán puede tildar 🚨 Urgente, y hay un botón para verlos."""
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    p = registro.guardar_pedido("Yessi", "🚫 Faltante", "No hay Tafirol", "Ventas")
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_german"] = "roc"
+    at.session_state["german_ok"] = True
+    at.session_state["modo_german"] = True
+    at.run()
+    assert any("reporte(s) para resolver" in m.value for m in at.markdown)
+    at.checkbox(key=f"urgente_{p['id']}").check().run()
+    assert registro.leer_pedidos().loc[0, "urgente"] == "si"
+    at.segmented_control(key="lista_bandeja").set_value("urgentes").run()
+    assert not at.exception and any("🚨 URGENTE" in m.value for m in at.markdown)
+    assert any("Seguimientos de Precios" in e.label for e in at.expander)

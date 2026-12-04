@@ -729,7 +729,8 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None)
 # (visto, en proceso, procesado, finalizado), lo archiva o lo elimina.
 # En la PC: registros/pedidos_german.csv · En la nube: pestaña "Pedidos Germán" de la planilla.
 COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "cambio_el", "finalizado_el",
-                    "archivado_el", "area", "procesa", "foto"]
+                    "archivado_el", "area", "procesa", "foto", "urgente"]
+# "urgente": "si" cuando Germán lo tilda 🚨 Urgente (pedido de Edu, 4/12/2026).
 # "area" y "procesa": a qué área de la empresa lo derivó Germán y quién lo está procesando o una observación
 # (pedido de Edu, 30/11/2026: se cargan al ponerlo 🔧 En proceso).
 # "foto": la foto adjunta, achicada (como una miniatura) y guardada como texto en la misma fila (elección de Edu,
@@ -857,6 +858,17 @@ def anotar_proceso(id_pedido: str, area: str, procesa: str) -> bool:
         return False
     df.loc[fila, "area"] = (area or "").strip()
     df.loc[fila, "procesa"] = (procesa or "").strip()
+    _escribir_pedidos(df)
+    return True
+
+
+def marcar_urgente(id_pedido: str, urgente: bool) -> bool:
+    """🚨 Germán tilda (o destilda) un reporte como urgente."""
+    df = leer_pedidos()
+    fila = df["id"] == id_pedido
+    if not fila.any():
+        return False
+    df.loc[fila, "urgente"] = "si" if urgente else ""
     _escribir_pedidos(df)
     return True
 
