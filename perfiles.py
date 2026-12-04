@@ -99,7 +99,8 @@ def al_entrar(nombre: str) -> dict:
 
 
 # Un ícono por perfil para "Entraste como" (pedido de Edu, 4/12/2026).
-ICONOS = {"Mostrador": "💊", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "🧑‍💻",
+# Íconos de un solo dibujo: 🧑‍💻 en algunas PCs salía como dos dibujos encimados (4/12/2026).
+ICONOS = {"Mostrador": "💊", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
           "Perfu, Caja, Repo y Mantenimiento": "🌸"}
 
 

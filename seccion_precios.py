@@ -23,6 +23,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import animacion
+from cache_seguro import cache_objetos
 
 from lector import carteles, miniaturas, ofertas, personal, precios, referencias, registro
 from lector.ofertas import Oferta
@@ -111,34 +112,34 @@ def _mtime(ruta) -> float:
     return ruta.stat().st_mtime if ruta.exists() else 0
 
 
-# Las listas de Oferta se guardan con cache_resource (sin pickle) y se entregan copiadas: después de un merge,
+# Las listas de Oferta se guardan sin pickle (cache_objetos) y se entregan copiadas: después de un merge,
 # Streamlit Cloud puede quedar con dos versiones de la clase Oferta y cache_data no la podía guardar
-# (PicklingError en la bandeja de Germán, 4/12/2026).
-@st.cache_resource(show_spinner=False)
-def _del_word(_mt: float) -> list[Oferta]:
+# (PicklingError en la bandeja de Germán y en Gestión de Precios, 4/12/2026). Si cambia el archivo
+# (mt = cuándo se modificó), se vuelve a leer.
+@cache_objetos()
+def _del_word(mt: float) -> list[Oferta]:
     try:
         return precios.leer() if precios.ARCHIVO.exists() else []
     except Exception:
         return []  # si el Word viene con otro formato, que no se caiga la app
 
 
-@st.cache_resource(show_spinner=False)
-def _del_excel(_mt: float, _mt_mes: float = 0) -> list[Oferta]:
+@cache_objetos()
+def _del_excel(mt: float, mt_mes: float = 0, dia: date | None = None) -> list[Oferta]:
     lista = ofertas.leer() if ofertas.ARCHIVO.exists() else []
     if ofertas.ARCHIVO_MES.exists():
         try:
-            lista += ofertas.leer_mes(hoy=hoy())  # ofertas del mes de sucursales (Edu, 1/12)
+            lista += ofertas.leer_mes(hoy=dia or hoy())  # ofertas del mes de sucursales (Edu, 1/12)
         except Exception:
             pass
     return lista
 
 
 def listas() -> tuple[list[Oferta], list[Oferta]]:
-    return (copy.deepcopy(_del_word(_mtime(precios.ARCHIVO))),
-            copy.deepcopy(_del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES))))
+    return _del_word(_mtime(precios.ARCHIVO)), _del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), hoy())
 
 
-@st.cache_resource(ttl=30, show_spinner=False)
+@cache_objetos(ttl=30)
 def _aprobados_cache() -> list[Oferta]:
     try:
         return carteles.aprobados(registro.leer_borradores().to_dict("records"))
@@ -148,7 +149,7 @@ def _aprobados_cache() -> list[Oferta]:
 
 def aprobados() -> list[Oferta]:
     """Los precios que Edu validó (lista final). Mandan sobre el Word y el Excel."""
-    return copy.deepcopy(_aprobados_cache())
+    return _aprobados_cache()
 
 
 def _borradores() -> list[dict]:
@@ -454,9 +455,9 @@ def _por_linea(del_word: list[Oferta]) -> None:
 
 
 @st.cache_data(show_spinner="Armando los carteles…")
-def _archivos_del_mes(_mt: float, dia: date, filtros: tuple[tuple[str, tuple[str, ...]], ...],
+def _archivos_del_mes(mt_mes: float, dia: date, filtros: tuple[tuple[str, tuple[str, ...]], ...],
                       buscar: str) -> tuple[int, bytes | None, int, bytes | None]:
-    lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), _mt) if o.rubro]
+    lista = [o for o in _del_excel(_mtime(ofertas.ARCHIVO), mt_mes, dia) if o.rubro]
     con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros={c: list(g) for c, g in filtros})
     return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None,
             [carteles.clave_cartel(c) for c in con], [carteles.clave_cartel(c) for c in sin])
@@ -640,7 +641,7 @@ def _impresos() -> set[str]:
 
 
 @st.cache_data(show_spinner=False)
-def _tabla_referencias(_mt: float):
+def _tabla_referencias(mt: float):
     try:
         return referencias.leer()
     except Exception:

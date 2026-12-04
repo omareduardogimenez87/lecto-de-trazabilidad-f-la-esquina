@@ -107,7 +107,7 @@ def sin_imprimir(lista: list[ofertas.Oferta], dia: date, impresos: pd.DataFrame)
 
 
 @st.cache_data(ttl=60, show_spinner=False)
-def _sin_imprimir_cache(_mt: float, dia: date, _n_impresos: int) -> list[dict]:
+def _sin_imprimir_cache(mt: float, dia: date, n_impresos: int) -> list[dict]:
     import seccion_precios
 
     _, del_excel = seccion_precios.listas()
