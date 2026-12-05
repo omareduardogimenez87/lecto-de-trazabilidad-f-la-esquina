@@ -76,3 +76,65 @@ def test_acciones_de_proveedores_en_gestion_de_precios(monkeypatch):
     assert at.button(key="prov_imprimir_sin")  # 🖨️ Imprimir solo % (el Excel no trae precios)
     at.button(key="prov_imprimir_sin").click().run()
     assert not at.exception
+
+
+def test_precio_temporal_de_laboratorio(monkeypatch):
+    """Omar, 5/12/2026: se carga el precio regular, sale enseguida en el cartel y Omar lo confirma o corrige."""
+    from datetime import date as _date
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    import seccion_precios
+    from lector import registro
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 15))
+    seccion_precios._aprobados_cache.clear()
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    at.button(key="herr_prov").click().run()
+    assert not at.exception
+    sel = at.selectbox(key="lab_articulo_0")
+    effaclar = next(o for o in sel.options if "3337872411083" in o)
+    at.selectbox(key="lab_articulo_0").select(effaclar).run()
+    at.number_input(key="lab_precio_0").set_value(30000.0).run()
+    at.button(key="lab_guardar_0").click().run()
+    assert not at.exception
+    filas = registro.leer_borradores()
+    assert filas["estado"].tolist() == [registro.TEMPORAL] and filas["precio"].tolist() == ["30000.00"]
+    # Ya se usa en los carteles con precio.
+    con = [o for o in carteles.con_precios_cargados(seccion_precios._de_proveedores(seccion_precios._mtime(
+        proveedores.ARCHIVO), _date(2026, 12, 15)), dict(seccion_precios._precios_cargados())) if o.precio]
+    assert [o.codigo for o in con] == ["3337872411083"] and con[0].precio == 30000.0
+    assert carteles.cartel_de(con[0]).oferta < 30000
+    # Omar lo corrige y lo aprueba.
+    b = filas.to_dict("records")[0]
+    seccion_precios._decidir(b, registro.APROBADO, 32000.0, None)
+    filas = registro.leer_borradores()
+    assert filas["estado"].tolist() == [registro.APROBADO] and filas["precio"].tolist() == ["32000.00"]
+    assert dict(seccion_precios._precios_cargados())["3337872411083"] == 32000.0
+
+
+def test_temporal_en_la_bandeja_de_omar_sin_rechazar():
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    from lector import registro
+    b = registro.guardar_borrador({"propuso": "Johana Gallo (Perfumería)", "codigo": "3337872411083",
+                                   "producto": "EFFACLAR", "laboratorio": "La Roche Posay", "oferta": "Descuento",
+                                   "descuento": "0.30", "precio": "30000.00"}, estado=registro.TEMPORAL)
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.secrets["clave_app"] = "clave-general"
+    at.session_state["entro"] = True
+    at.session_state["modo_trazabilidad"] = True
+    at.session_state["usuario"] = "Omar"
+    at.session_state["validar_ok"] = True
+    at.run()
+    assert not at.exception
+    assert any("Precio temporal de laboratorio" in m.value for m in at.markdown)
+    assert at.button(key=f"aprobar_{b['id']}")
+    assert not any(x.key == f"rechazar_{b['id']}" for x in at.button)

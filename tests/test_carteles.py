@@ -554,3 +554,38 @@ def test_tabla_en_pdf_e_impresion():
     assert exportar.tabla_pdf(df, "Listado").startswith(b"%PDF")
     pagina = exportar.tabla_html(df, "Listado")
     assert "A4 landscape" in pagina and "IBUPIRAC &lt;400&gt;" in pagina and ">None<" not in pagina
+
+
+def test_elegir_uno_por_uno_por_rubro_marca_y_descuento(monkeypatch):
+    """Omar, 5/12/2026: cada grupo se despliega con sus artículos y se tildan los que se imprimen."""
+    from datetime import date as _date
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 2))
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    assert not any(b.key == "herr_linea" for b in at.button)  # "Ofertas por línea" se sacó (5/12)
+    at.button(key="herr_mes").click().run()
+    assert not at.exception
+    tildes = [c for c in at.checkbox if c.key.startswith("mes_el_") and not c.key.endswith("_todos")]
+    assert len(tildes) > 10
+    tildes[0].check().run()
+    tildes = [c for c in at.checkbox if c.key.startswith("mes_el_") and not c.key.endswith("_todos")]
+    tildes[1].check().run()
+    assert at.button(key="mes_imprimir_elegidos").label == "Imprimir elegidos (2)"
+    at.button(key="mes_imprimir_elegidos").click().run()
+    assert not at.exception
+    at.button(key="mes_destildar").click().run()
+    assert not any(b.key == "mes_imprimir_elegidos" for b in at.button)
+    # Por marca y por descuento, igual.
+    for criterio in ("Marca", "% de descuento"):
+        at.session_state["mes_elegir_por"] = criterio
+        at.run()
+        assert not at.exception
+        assert [c for c in at.checkbox if c.key.startswith("mes_el_") and criterio[:6] in c.key]
