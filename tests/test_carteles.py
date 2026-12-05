@@ -112,7 +112,7 @@ def test_pagina_para_imprimir_directo():
     lista = [carteles.cartel_de(oferta())] * 7
     pagina = carteles.html(lista)
     assert pagina.count('class="cartel"') == 7 and pagina.count('class="hoja"') == 2  # 6 + 1, un corte cada 6
-    assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "Impact" in pagina
+    assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "letter-spacing" in pagina and "Impact" not in pagina
     assert "window.print()" not in pagina and "window.print()" in carteles.html(lista, imprimir_al_abrir=True)
     # En la térmica: todo negro y el renglón del precio en uno solo, achicándose si no entra (Omar, 4/12/2026)
     # Con un solo cartel, la hoja no queda apaisada (salía girada a lo largo del rollo, Omar 4/12/2026)
@@ -715,3 +715,16 @@ def test_boton_2x1_y_no_en_los_otros():
         at.session_state[e.key] = True
     at.run()
     assert not any("2X1" in c.label for c in at.checkbox)
+
+
+def test_2x1_oferta_pagas_cada_uno_y_precio_grande_legible():
+    """Omar, 5/12/2026: en el 2x1, arriba "OFERTA PAGÁS C/U" con la mitad (sin tachar) y abajo "2X1 PAGÁS $X".
+    El precio grande va en Arial negrita con aire entre números (la letra angosta empastaba el 5 y el 6)."""
+    from lector.carteles import Cartel, _parrafos, html
+    from lxml import etree
+    c = Cartel("GENIOL PLUS", "7796285289362", "A", None, None, regular=7320.10)
+    xml = "".join(etree.tostring(p, encoding="unicode") for p in _parrafos(c))
+    assert ">OFERTA PAGÁS C/U <" in xml and ">$3.660,05<" in xml and "strike" not in xml
+    assert "PRECIO REGULAR" not in xml and "$7.320,10" in xml
+    assert "Impact" not in xml and "spacing ns0:val=" in xml
+    assert "letter-spacing" in html([c])

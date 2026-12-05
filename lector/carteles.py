@@ -203,7 +203,7 @@ def _q(tag: str) -> str:
 
 
 def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subrayado: bool = False,
-         color: str = "000000", tachado: bool = False):
+         color: str = "000000", tachado: bool = False, espaciado: int = 0):
     r = etree.Element(_q("r"))
     rpr = etree.SubElement(r, _q("rPr"))
     f = etree.SubElement(rpr, _q("rFonts"))
@@ -213,6 +213,8 @@ def _run(texto: str, fuente: str, tamano: int | None, negrita: bool = True, subr
         etree.SubElement(rpr, _q("b"))
         etree.SubElement(rpr, _q("bCs"))
     etree.SubElement(rpr, _q("color")).set(_q("val"), color)
+    if espaciado:  # aire entre letras, en veinteavos de punto (como Word)
+        etree.SubElement(rpr, _q("spacing")).set(_q("val"), str(espaciado))
     if tamano:
         etree.SubElement(rpr, _q("sz")).set(_q("val"), str(tamano))
         etree.SubElement(rpr, _q("szCs")).set(_q("val"), str(tamano))
@@ -246,22 +248,33 @@ _ANCHO_NARROW = {**{d: 0.46 for d in "0123456789"}, "%": 0.73, "D": 0.59, "T": 0
 ANCHO_UTIL_PT = (4082 - 160) / 20 - 6  # celda de 7,2 cm menos márgenes, con un poco de aire
 
 
+# Omar, 5/12/2026: en la térmica la letra angosta (Impact) empastaba el 5, el 6 y el 9. El precio grande va
+# en Arial negrita de ancho normal y con un poco de aire entre números (eligió la muestra "C").
+PRECIO_PT, ARRIBA_PT, CHICO_PT = 24, 18, 13
+AIRE_PRECIO = 24  # 1,2 pt entre números (veinteavos de punto)
+
+
+def _ancho_arial(texto: str) -> float:
+    return sum(_ANCHO_ARIAL_NEGRITA.get(c, 0.556) for c in texto.upper())
+
+
 def _grande(arriba: str, chico: str, precio: str, antes: str = "") -> list:
-    """El renglón grande: "50%" (25 pt) + "DTO" (20 pt) subrayados y el precio en Impact 30 pt.
+    """El renglón grande: "50%" + "DTO" subrayados y el precio en Arial negrita con aire entre números.
     Si no entra en 7,2 cm, se achica todo junto (precios largos)."""
-    ancho = (sum(_ANCHO_NARROW.get(c, 0.6) for c in arriba) * 25 + sum(_ANCHO_NARROW.get(c, 0.6) for c in chico) * 20
-             + sum(_ANCHO_IMPACT.get(c, 0.56) for c in precio) * 30 + sum(_ANCHO_NARROW.get(c, 0.5) for c in antes) * 16)
+    ancho = (_ancho_arial(arriba) * ARRIBA_PT + _ancho_arial(chico) * CHICO_PT + _ancho_arial(antes) * 14
+             + _ancho_arial(precio) * PRECIO_PT + len(precio) * AIRE_PRECIO / 20 + (4 if precio and (arriba or chico) else 0))
     k = min(1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
     t = lambda pt: int(round(pt * 2 * k))  # tamaño en medios puntos
     runs = []
     if antes:  # "Ahora " (acciones de proveedores)
-        runs.append(_run(antes, "Arial Narrow", t(16)))
+        runs.append(_run(antes, "Arial", t(14)))
     if arriba:
-        runs.append(_run(arriba, "Arial Narrow", t(25), subrayado=True))
+        runs.append(_run(arriba, "Arial", t(ARRIBA_PT), subrayado=True))
     if chico:
-        runs.append(_run(chico, "Arial Narrow", t(20), subrayado=True))
+        runs.append(_run(chico, "Arial", t(CHICO_PT), subrayado=True))
     if precio:
-        runs.append(_run(precio, "Impact", t(30)))
+        runs.append(_run((" " if arriba or chico else "") + precio, "Arial", t(PRECIO_PT),
+                         espaciado=int(round(AIRE_PRECIO * k))))
     return runs
 
 
@@ -292,7 +305,10 @@ def _parrafos(c: Cartel) -> list:
     # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
     # "Ahora 30%DTO $Y" y abajo "Exclusivo Programa Adheridos a MI ESQUINA".
     ahora = "Ahora " if c.proveedor else ""
-    if c.regular is not None and c.formato != "linea":
+    if c.formato == "A" and c.regular is not None:
+        # 2x1 (Omar, 5/12/2026): arriba "OFERTA PAGÁS C/U" con la mitad, sin tachar (se destaca la oferta).
+        ps.append(_parrafo(_run("OFERTA PAGÁS C/U ", narrow, 28), _run(plata(round(c.regular / 2, 2)), narrow, 28)))
+    elif c.regular is not None and c.formato != "linea":
         runs = [_run("Antes ", narrow, 28)] if c.proveedor else []
         runs += [_run("PRECIO REGULAR ", narrow, 28),
                  _run(plata(c.regular), narrow, 28, tachado=True)]
@@ -442,6 +458,9 @@ def _html_parrafo(p) -> str:
                   f"font-size:{int(sz.get(_q('val'))) / 2 if sz is not None else 11}pt"]
         if fuente == "Arial Narrow":
             estilo.append("font-stretch:condensed")
+        aire = rpr.find("w:spacing", NS) if rpr is not None else None
+        if aire is not None:
+            estilo.append(f"letter-spacing:{int(aire.get(_q('val'))) / 20}pt;white-space:pre")
         if rpr is not None and rpr.find("w:b", NS) is not None:
             estilo.append("font-weight:bold")
         color = rpr.find("w:color", NS) if rpr is not None else None
@@ -453,9 +472,7 @@ def _html_parrafo(p) -> str:
             estilo.append("text-decoration:" + " ".join(deco))
         partes.append(f'<span style="{";".join(estilo)}">{escape(texto)}</span>')
     # Los renglones de precios ("PRECIO REGULAR $X" y "50%DTO $Y"): en uno solo y sin encimarse.
-    grande = any("Impact" in x or "Arial Narrow" in x for x in partes)
-    if any("Impact" in x for x in partes[-1:]) and len(partes) > 1:
-        partes[-1] = partes[-1].replace('<span style="', '<span style="margin-left:0.12em;', 1)
+    grande = any("Impact" in x or "Arial Narrow" in x or "letter-spacing" in x for x in partes)
     return f"<p{' class=\"grande\"' if grande else ''}>{''.join(partes) or '&nbsp;'}</p>"
 
 
@@ -517,7 +534,9 @@ def _runs(p) -> list[dict]:
                        "pt": int(sz.get(_q("val"))) / 2 if sz is not None else 11,
                        "negrita": rpr is not None and rpr.find("w:b", NS) is not None,
                        "sub": rpr is not None and rpr.find("w:u", NS) is not None,
-                       "tachado": rpr is not None and rpr.find("w:strike", NS) is not None})
+                       "tachado": rpr is not None and rpr.find("w:strike", NS) is not None,
+                       "aire": (int(rpr.find("w:spacing", NS).get(_q("val"))) / 20
+                                if rpr is not None and rpr.find("w:spacing", NS) is not None else 0)})
     return salida
 
 
@@ -538,7 +557,8 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
 
     def medir(run, pt):
         letra = "Helvetica-Bold" if run["negrita"] else "Helvetica"
-        return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100
+        aire = run.get("aire", 0) * pt / run["pt"] if run.get("pt") else 0
+        return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100 + aire * len(run["texto"])
 
     def renglones(p):
         """Cada párrafo en renglones [(runs, escala)]: los chicos se cortan por palabras; los grandes se achican."""
@@ -590,6 +610,7 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
                     t = hoja.beginText(x, base)
                     t.setFont(letra, pt)
                     t.setHorizScale(_ANGOSTA.get(r["fuente"], 100))
+                    t.setCharSpace(r.get("aire", 0) * escala)  # siempre: si no, el aire sigue en los otros renglones
                     t.textOut(r["texto"])
                     hoja.drawText(t)
                     hoja.setLineWidth(max(0.6, pt / 18))
