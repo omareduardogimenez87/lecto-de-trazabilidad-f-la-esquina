@@ -652,6 +652,9 @@ COLUMNAS_BORRADORES = ["id", "fecha", "propuso", "codigo", "producto", "presenta
 PESTANA_BORRADORES = "Precios borradores"
 ARCHIVO_BORRADORES = CARPETA / "precios_borradores.csv"
 BORRADOR, APROBADO, RECHAZADO = "borrador", "aprobado", "rechazado"
+# Precio regular de una acción de laboratorio cargado por el equipo (Omar, 5/12/2026): se usa enseguida en los
+# carteles, todo el tiempo que haga falta, y le llega a Omar para confirmarlo (o corregirlo y aprobarlo).
+TEMPORAL = "temporal"
 
 
 def _lugar_borradores(crear: bool = False):
@@ -679,12 +682,12 @@ def leer_borradores() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_BORRADORES, fill_value="").reset_index(drop=True)
 
 
-def guardar_borrador(datos: dict) -> dict:
-    """Guarda una propuesta nueva (estado "borrador") y la devuelve con su id y fecha."""
+def guardar_borrador(datos: dict, estado: str = BORRADOR) -> dict:
+    """Guarda una propuesta nueva (estado "borrador", o "temporal") y la devuelve con su id y fecha."""
     import uuid
 
     fila = {c: str(datos.get(c, "") if datos.get(c) is not None else "") for c in COLUMNAS_BORRADORES}
-    fila.update(id=uuid.uuid4().hex[:10], fecha=ahora().strftime(FORMATO_FECHA), estado=BORRADOR, validado_el="")
+    fila.update(id=uuid.uuid4().hex[:10], fecha=ahora().strftime(FORMATO_FECHA), estado=estado, validado_el="")
     lugar = _lugar_borradores(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)

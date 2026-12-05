@@ -132,6 +132,11 @@ class Cartel:
         return alto
 
 
+# Omar, 5/12/2026: los carteles de laboratorio salen con el mismo formato que Ofertas Perfu/Salón
+# (PRECIO REGULAR $X / N%DTO $Y). El de "Antes / Ahora / MI ESQUINA" (1/12) queda guardado: True lo vuelve a usar.
+CARTEL_MI_ESQUINA = False
+
+
 def _pct(d: float) -> str:
     return f"{round(d * 100):g}%"
 
@@ -162,7 +167,7 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     regular = precio if precio is not None else o.precio
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
                 descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
-                proveedor=o.origen == "proveedores")
+                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores")
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:
@@ -820,33 +825,49 @@ def oferta_de_borrador(fila: dict) -> Oferta:
                   laboratorio=str(fila.get("laboratorio", "")).strip(), oferta=str(fila.get("oferta", "")).strip(),
                   descuento=_numero(fila.get("descuento")), precio=_numero(fila.get("precio")),
                   desde=_fecha(fila.get("desde")), hasta=_fecha(fila.get("hasta")),
-                  nota=f"Aprobado por Omar el {fila.get('validado_el', '')} (propuso {fila.get('propuso', '')})".strip())
+                  nota=(f"Precio temporal de {fila.get('propuso', '')} ({fila.get('fecha', '')}), falta que Omar lo confirme"
+                        if fila.get("estado") == "temporal" else
+                        f"Aprobado por Omar el {fila.get('validado_el', '')} (propuso {fila.get('propuso', '')})").strip())
 
 
 def aprobados(filas: list[dict]) -> list[Oferta]:
-    """Los borradores que Edu aprobó. Si hay dos del mismo código, vale el último aprobado."""
+    """Los borradores que Edu aprobó y los precios temporales de laboratorio (Omar, 5/12/2026: se usan
+    mientras él no los confirma). Si hay dos del mismo código, vale el último (aprobado o cargado)."""
     from .ofertas import solo_digitos
 
     from datetime import datetime
 
     def cuando(f):
         try:
-            return datetime.strptime(str(f.get("validado_el", "")), "%d/%m/%Y %H:%M:%S")
+            return datetime.strptime(str(f.get("validado_el") or f.get("fecha") or ""), "%d/%m/%Y %H:%M:%S")
         except ValueError:
             return datetime.min
 
     ultimos: dict[str, dict] = {}
     for f in sorted(filas, key=cuando):
-        if f.get("estado") == "aprobado" and solo_digitos(str(f.get("codigo", ""))):
+        if f.get("estado") in ("aprobado", "temporal") and solo_digitos(str(f.get("codigo", ""))):
             ultimos[solo_digitos(str(f["codigo"])).lstrip("0")] = f
     return [oferta_de_borrador(f) for f in ultimos.values()]
+
+
+def con_precios_cargados(lista: list[Oferta], precios: dict[str, float]) -> list[Oferta]:
+    """Las acciones de laboratorio con el precio regular cargado por el equipo o validado por Omar
+    (código exacto, sin los ceros de adelante). El Excel de proveedores no trae precios."""
+    from dataclasses import replace
+    from .ofertas import solo_digitos
+
+    salida = []
+    for o in lista:
+        precio = precios.get(solo_digitos(o.codigo).lstrip("0")) if o.codigo else None
+        salida.append(replace(o, precio=precio) if precio and o.precio is None and o.precio_oferta is None else o)
+    return salida
 
 
 LEYENDA_MI_ESQUINA = "Exclusivo Programa Adheridos a MI ESQUINA"  # Omar, 1/12/2026 (carteles de proveedores)
 
 
 # ------------------------------------------------------------ Descuentos comerciales OTC (mes)
-NOMBRE_MES = "Descuentos comerciales OTC"  # así los llama Omar (1/12/2026): el Excel mensual de sucursales
+NOMBRE_MES = "Ofertas Perfu/Salón"  # Omar, 5/12/2026 (antes "Descuentos comerciales OTC", 1/12): el Excel mensual de sucursales
 
 
 _NO_ES_MARCA = {"PL", "PANAL", "PAÑAL", "PAÑALES", "LINEA", "LA", "CREMA", "CEPILLO", "CEPILLOS", "TP", "ACF", "BW",
