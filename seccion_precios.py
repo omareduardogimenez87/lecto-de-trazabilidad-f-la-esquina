@@ -451,24 +451,6 @@ def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         st.markdown("\n".join(renglones))
 
 
-def _por_linea(del_word: list[Oferta]) -> None:
-    dia = hoy()
-    lista = [o for o in carteles.por_linea(del_word) if o.vigencia(dia) == "vigente" and not carteles.por_que_no(o)]
-    if not lista:
-        return
-    with _caja(f"📋 Ofertas por línea o marca, sin código ({len(lista)})"):
-        st.caption("No se escanean: tildá las que quieras y tocá Agregar.")
-        nombres = {f"{o.producto} – {o.presentacion or 'sin detalle'} – {o.texto_oferta()} ({o.rubro})": o for o in lista}
-        ronda = st.session_state.setdefault("ronda_por_linea", 0)
-        elegidas = st.multiselect("Elegí las ofertas", list(nombres), key=f"por_linea_{ronda}",
-                                  placeholder="Tocá para elegir")
-        if st.button("➕ Agregar a la tanda", key="agregar_por_linea", disabled=not elegidas):
-            for n in elegidas:
-                agregar(nombres[n])
-            st.session_state["ronda_por_linea"] = ronda + 1  # la lista queda vacía para la próxima
-            st.rerun()
-
-
 @st.cache_data(show_spinner="Armando los carteles…")
 def _archivos(fuente: str, mt: float, dia: date, filtros: tuple[tuple[str, tuple[str, ...]], ...],
               buscar: str) -> tuple:
@@ -1173,7 +1155,7 @@ HERRAMIENTAS = [
     ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
     ("mes", "🖨️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
     ("prov", "🧴", "Acciones de proveedores", "Por laboratorio, marca o %", "#C2185B"),
-    ("linea", "📋", "Ofertas por línea", "Toda una marca junta", "#7A5AC8"),
+    # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
     ("agrupadas", "📊", "Ofertas agrupadas", "Por vencimiento, marca o tipo", "#2E86DE"),
     ("proponer", "✏️", "Crear o editar artículo", "Un precio nuevo o corregido", "#2F9E5B"),
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
@@ -1231,7 +1213,6 @@ def _inicio() -> None:
 def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
-        "linea": lambda: _por_linea(del_word),
         "retirar": lambda: _retirar(del_word, del_excel), "agrupadas": lambda: _agrupadas(del_word, del_excel),
         "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
         "imprimir": _como_imprimir,

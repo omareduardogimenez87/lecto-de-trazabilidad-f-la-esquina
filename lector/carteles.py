@@ -132,6 +132,11 @@ class Cartel:
         return alto
 
 
+# Omar, 5/12/2026: los carteles de laboratorio salen con el mismo formato que Ofertas Perfu/Salón
+# (PRECIO REGULAR $X / N%DTO $Y). El de "Antes / Ahora / MI ESQUINA" (1/12) queda guardado: True lo vuelve a usar.
+CARTEL_MI_ESQUINA = False
+
+
 def _pct(d: float) -> str:
     return f"{round(d * 100):g}%"
 
@@ -162,7 +167,7 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     regular = precio if precio is not None else o.precio
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
                 descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
-                proveedor=o.origen == "proveedores")
+                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores")
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:

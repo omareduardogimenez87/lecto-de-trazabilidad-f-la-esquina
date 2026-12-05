@@ -39,14 +39,20 @@ def test_vigentes_y_carteles_solo_porcentaje():
     assert proveedores.vigentes(LECTURA.ofertas, date(2027, 1, 2)) == []
 
 
-def test_cartel_de_proveedor_antes_ahora_y_mi_esquina():
+def test_cartel_de_proveedor_con_formato_perfu_salon(monkeypatch):
+    """Omar, 5/12/2026: mismo formato que Ofertas Perfu/Salón. El de MI ESQUINA queda con CARTEL_MI_ESQUINA."""
     import io, zipfile
-    o = next(o for o in LECTURA.ofertas if o.codigo == "3499320007986")  # Cetaphil 25 %
     from dataclasses import replace
+    o = next(o for o in LECTURA.ofertas if o.codigo == "3499320007986")  # Cetaphil 25 %
+    leer = lambda cs: zipfile.ZipFile(io.BytesIO(carteles.generar(cs))).read("word/document.xml").decode()
     con_precio = carteles.cartel_de(replace(o, precio=20000.0))
-    assert con_precio.proveedor and con_precio.formato == "B" and con_precio.oferta == 15000
-    xml = zipfile.ZipFile(io.BytesIO(carteles.generar([con_precio, carteles.cartel_de(o)]))).read("word/document.xml").decode()
-    assert ">Antes <" in xml and "<w:strike/>" in xml and ">Ahora <" in xml and ">25%<" in xml
+    assert not con_precio.proveedor and con_precio.formato == "B" and con_precio.oferta == 15000
+    xml = leer([con_precio, carteles.cartel_de(o)])
+    assert "PRECIO REGULAR" in xml and ">25%<" in xml
+    assert ">Antes <" not in xml and ">Ahora <" not in xml and carteles.LEYENDA_MI_ESQUINA not in xml
+    monkeypatch.setattr(carteles, "CARTEL_MI_ESQUINA", True)
+    xml = leer([carteles.cartel_de(replace(o, precio=20000.0)), carteles.cartel_de(o)])
+    assert ">Antes <" in xml and "<w:strike/>" in xml and ">Ahora <" in xml
     assert xml.count(carteles.LEYENDA_MI_ESQUINA) == 2
 
 
