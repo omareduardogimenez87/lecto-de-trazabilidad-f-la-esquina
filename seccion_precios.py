@@ -647,7 +647,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         etiquetas.pop("Cómo se aplica (Sistema o Valida)", None)
     # Omar, 5/12/2026: "📦 Toda la línea" se sacó; en su lugar va "2️⃣ 2x1" con los 2x1 de esta sección,
     # que no aparecen en los otros grupos. Los de toda la línea vuelven a sus grupos de siempre.
-    hay_2x1 = fuente != "dosx1" and any(carteles.va_en_2x1(o) and not carteles.por_que_no(o) for o in lista)
+    hay_2x1 = fuente != "dosx1" and any(carteles.va_en_2x1(o) for o in lista)
     if hay_2x1:
         etiquetas[DOS_X_UNO] = "2️⃣ 2x1"
     if st.session_state.get(f"{fuente}_elegir_por") not in etiquetas:
@@ -657,6 +657,9 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     definicion = {**definicion, DOS_X_UNO: carteles.GRUPOS_2X1["Proveedor o laboratorio"]}
     if fuente != "dosx1":
         lista = [o for o in lista if carteles.va_en_2x1(o) == (criterio == DOS_X_UNO)]
+    if criterio == DOS_X_UNO and not any(not carteles.por_que_no(o) for o in lista):
+        st.info("Los 2x1 de esta sección todavía no tienen precio regular: cargalo en ✏️ Cargar o editar precio, "
+                "más abajo, y aparecen acá.")
     clave = definicion[criterio]
     grupos = _ordenar_grupos(criterio, {clave(o) for o in lista if o.vigencia(dia) == "vigente"})
     if filtros.get(criterio):
