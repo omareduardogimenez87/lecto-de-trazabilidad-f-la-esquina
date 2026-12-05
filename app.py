@@ -2067,6 +2067,11 @@ ESTILO_BUSCADOR = """
   min-width: 1px !important; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 /* 🧹 Limpiar búsqueda: escondido, lo toca la ✕ de la caja (como en Google). */
 .st-key-btn_limpiar_busqueda { display: none !important; }
+/* Fila "Resultados de: …" con el botón de limpiar a la derecha, también en el celular. */
+.st-key-fila_resultados [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; align-items: center; gap: .5rem; }
+.st-key-fila_resultados [data-testid="stColumn"]:first-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+.st-key-fila_resultados [data-testid="stColumn"]:last-child { flex: 0 0 auto !important; min-width: 0 !important; width: auto !important; }
+.st-key-fila_resultados [data-testid="stCaptionContainer"] { margin: 0; }
 .st-key-buscador input::-webkit-calendar-picker-indicator { display: none !important; }
 /* En el Asistente la 🔎 va adentro de la barra (antes del 🎤, como en Google): el botón del formulario queda escondido. */
 .st-key-buscador [data-testid="stForm"] [data-testid="stColumn"]:has([data-testid="stFormSubmitButton"]) { position: absolute !important;
@@ -2099,6 +2104,17 @@ poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 </script>
 """
+import os as _os
+VARIANTE_LIMPIAR = _os.environ.get("VARIANTE_LIMPIAR", "A")
+ETIQUETA_LIMPIAR = {"A": "🧹 Limpiar", "B": "✕ Borrar", "C": "🧹"}[VARIANTE_LIMPIAR]
+ESTILO_LIMPIAR = {
+    "A": ".st-key-btn_limpiar_visible button { border-radius: 999px; border: 1px solid #8B5A9E; color: #8B5A9E; "
+         "background: #f6eefa; min-height: 2rem; padding: .1rem .8rem; font-weight: 600; }",
+    "B": ".st-key-btn_limpiar_visible button { border-radius: 999px; border: none; color: #fff; background: #8B5A9E; "
+         "min-height: 2rem; padding: .1rem .8rem; font-weight: 600; }",
+    "C": ".st-key-btn_limpiar_visible button { border-radius: 50%; border: 1px solid #dfe1e5; background: #fff; "
+         "width: 2.6rem; height: 2.6rem; min-height: 2.6rem; padding: 0; font-size: 1.3rem; box-shadow: 0 1px 4px rgba(0,0,0,.15); }",
+}[VARIANTE_LIMPIAR]
 TITULO_AYUDANTE = "Asistente La Esquina"  # no usa IA: busca en los archivos de la carpeta consultas
 CATALOGO_ETIQUETA = "🛍️ Catálogo"
 CAJONES_ETIQUETA = "🗄️ Cajones"
@@ -2774,6 +2790,7 @@ if consultas.ARCHIVO.exists():
         # Buscador: se escribe y se busca con Enter o con el botón 🔎. El 🎤 (si el navegador lo permite)
         # dicta la búsqueda por voz. Va en un formulario para que busque solo al confirmar.
         st.markdown(ESTILO_BUSCADOR, unsafe_allow_html=True)
+        st.markdown(f"<style>{ESTILO_LIMPIAR}</style>", unsafe_allow_html=True)
         # Lo que se busca se guarda aparte ("consulta_activa"), así la caja se puede vaciar cuando encontró algo
         # y los resultados siguen a la vista. Si no encontró nada, el texto queda en la caja para corregirlo (pedido de Edu).
         if "consulta_sugerida" in st.session_state:  # tocó una sugerencia ("¿Quisiste decir…?")
@@ -3174,7 +3191,12 @@ if consultas.ARCHIVO.exists():
                 col_btn.form_submit_button("🔎", key="btn_buscar", use_container_width=True, help="Buscar",
                                            on_click=nueva_busqueda)
         if desde_caja and borrar_caja:
-            lugar_buscado.caption(f"🔎 Resultados de: **{st.session_state.get('consulta_activa', '').strip()}**")
+            # Pedido de Edu (5/12): un ícono claro al lado de "Resultados de" que borra todo de una.
+            with lugar_buscado.container(key="fila_resultados"):
+                c_res, c_limp = st.columns([5, 2], vertical_alignment="center")
+                c_res.caption(f"🔎 Resultados de: **{st.session_state.get('consulta_activa', '').strip()}**")
+                c_limp.button(ETIQUETA_LIMPIAR, key="btn_limpiar_visible", on_click=limpiar_busqueda,
+                              help="Borrar la búsqueda y los resultados")
 
 # Soporte: abre el sistema de tickets del Área TI en otra pestaña, con el logo de I.T. AREA.
 LOGO_TI = IMAGENES / "logo_ti.png"
