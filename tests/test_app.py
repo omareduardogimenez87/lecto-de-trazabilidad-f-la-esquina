@@ -1384,3 +1384,13 @@ def test_las_ya_cargadas_se_descartan_sin_preguntar(tmp_path, monkeypatch):
     at.run()
     at.button(key="guardar_id4").click().run()
     assert any("Se descartó 1 foto" in i.value for i in at.info)
+
+
+def test_empleado_publico_muestra_instructivo_con_fecha():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("empleados publicos")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    from lector import consultas
+    hay = any("Instructivo: Día del Empleado Público" in m.value for m in at.markdown)
+    assert hay == (consultas.hoy_argentina().isoformat() <= "2026-12-07")

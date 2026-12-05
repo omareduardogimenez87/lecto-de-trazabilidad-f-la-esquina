@@ -27,3 +27,17 @@ def test_swiss_medical_receta_electronica():
 def test_receta_electronica_de_otra_obra_social_no_trae_swiss():
     lista = instructivos.leer()
     assert not any(i.titulo.startswith("Swiss") for i in instructivos.buscar(lista, "receta electronica iosep"))
+
+
+def test_empleado_publico_solo_hasta_el_7_12():
+    from datetime import date
+    lista = instructivos.leer()
+    r = instructivos.buscar(lista, "empleado público", date(2026, 12, 5))
+    assert [i.titulo for i in r] and r[0].titulo.startswith("Día del Empleado Público")
+    assert "220004174" in r[0].texto and "recibo de sueldo" in r[0].texto
+    assert "Rige solo el 07/12/2026" in r[0].aviso(date(2026, 12, 5))
+    assert "Rige hoy" in r[0].aviso(date(2026, 12, 7))
+    assert instructivos.buscar(lista, "empleados publicos", date(2026, 12, 7))
+    assert not instructivos.buscar(lista, "empleados publicos", date(2026, 12, 8))
+    # sin vigencia, los demás siguen apareciendo
+    assert instructivos.buscar(lista, "megalabs", date(2027, 6, 1))
