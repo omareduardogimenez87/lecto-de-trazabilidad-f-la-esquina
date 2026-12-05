@@ -101,7 +101,7 @@ def _hace(visto: float, ahora: float) -> str:
 
 
 CSS = """<style>
-.st-key-en_linea { gap: .4rem !important; align-items: center; }
+.st-key-en_linea { gap: .6rem !important; align-items: flex-start; }
 .el-fila { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .2rem; }
 .el-cara { position: relative; display: inline-flex; flex-direction: column; align-items: center;
   font-size: .72rem; color: #33691E; line-height: 1.05; width: 3.3rem; text-align: center; }
