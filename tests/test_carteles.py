@@ -275,7 +275,7 @@ def test_agrupar_ofertas():
     vig = carteles.agrupar(lista, "Vigencia", hoy)
     assert vig["⏳ Vencen esta semana (7 días)"] == [a] and vig["📅 Ofertas del mes (vencen en 8 a 31 días)"] == [b] and vig["🆕 Empiezan hoy"] == [c]
     assert set(carteles.agrupar(lista, "Laboratorio o marca", hoy)) == {"GENOMMA", "BAYER", "DOVE"}
-    tipos = carteles.agrupar(lista, "Tipo de producto", hoy, referencias={id(a): "Analgésico y antipirético"})
+    tipos = carteles.agrupar(lista, "Rubro", hoy, referencias={id(a): "Analgésico y antipirético"})
     assert tipos["Analgésicos y antiinflamatorios"] == [a] and tipos["Capilares"] == [c]
     assert tipos[carteles.OTROS_OTC] == [b]
     assert list(carteles.agrupar(lista, "Nombre (A-Z)", hoy)) == ["B", "D", "T"]
@@ -356,19 +356,18 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.run()
     # Una perfumera propone un artículo nuevo
     assert at.button(key="av_quien_precios_precios_Johana")  # ya elegida: su dibujo y 🔄 Cambiar de usuario
-    herramienta(at, "proponer")
-    at.text_input(key="borr_codigo_0").input("7790000000003").run()
-    assert not any(t.key == "b_prod_7790000000003_0" for t in at.text_input)  # no abre el formulario solo
-    at.button(key="btn_crear_borr_7790000000003_0").click().run()
-    assert any("Artículo nuevo" in m.value for m in at.markdown)
-    at.text_input(key="b_prod_7790000000003_0").input("Crema prueba")
-    at.number_input(key="b_pct_7790000000003_0").set_value(20)
-    at.number_input(key="b_precio_7790000000003_0").set_value(5000.0)
-    at.button[[b.label for b in at.button].index("📨 Enviar a Omar para validar")].click().run()
+    assert not any(b.key == "herr_proponer" for b in at.button)  # se sacó del menú (5/12/2026)
+    # Escanea un código nuevo: vale para ese cartel y va a Omar como borrador
+    escanear(at, "7790000000003")
+    it = at.session_state["tanda"][-1]["id"]
+    at.text_input(key=f"n_{it}").input("Crema prueba")
+    at.number_input(key=f"pc_{it}").set_value(20)
+    at.number_input(key=f"pr_{it}").set_value(5000.0)
+    at.button[[b.label for b in at.button].index("💾 Usar en este cartel y mandar a Omar")].click().run()
     assert not at.exception, at.exception
-    assert any("quedó como borrador" in s.value for s in at.success)
     assert registro.leer_borradores()["estado"].tolist() == ["borrador"]
-    # Todavía no cuenta para los carteles
+    # Todavía no cuenta para los carteles de los demás
+    at.button(key="vaciar_tanda").click().run()
     escanear(at, "7790000000003")
     assert at.session_state["tanda"][-1]["oferta"] is None
     # Deja una nota
@@ -510,10 +509,11 @@ def test_imprimir_por_marca_desde_gestion_de_precios():
     at.session_state["quien_precios"] = "Johana"
     at.run()
     herramienta(at, "mes")
-    # Desplegables con botones: 🗂️ Por rubro, 🏷️ Por marca, 🏭 Por proveedor y ％ Por descuento (pedido de Edu, 2/12/2026)
-    assert [e.label for e in at.expander if " Por " in e.label][:4] == [
-        "🗂️ Por rubro", "🏷️ Por marca", "🏭 Por proveedor o laboratorio", "％ Por descuento"]
-    assert any(o.content.startswith("NUTRILON (") for o in at.button_group(key="mes_pills_Marca").proto.options)
+    # "Ver por" rubro, marca, proveedor y descuento; la sección "Filtrar e imprimir todo junto" se sacó (5/12/2026)
+    assert not any(" Por " in e.label for e in at.expander)
+    at.session_state["mes_elegir_por"] = "Marca"
+    at.run()
+    assert any(e.label.startswith("NUTRILON (") for e in at.expander)
     from seccion_precios import hoy
 
     lista = [o for o in ofertas.leer_mes() if o.rubro]
@@ -523,7 +523,8 @@ def test_imprimir_por_marca_desde_gestion_de_precios():
     sug = [b for b in at.button if (b.key or "").startswith("mes_sug_")]
     assert sug and any("nutrilon" in b.label for b in sug)
     next(b for b in sug if "nutrilon" in b.label).click().run()
-    assert at.text_input(key="mes_buscar").value == "nutrilon" and at.get("download_button")
+    assert at.text_input(key="mes_buscar").value == "nutrilon"
+    assert any(e.label.startswith("NUTRILON (") for e in at.expander)
 
 
 def test_precios_tipo_autogestion_una_pantalla_por_vez():
@@ -641,8 +642,76 @@ def test_codigo_nuevo_trae_datos_y_se_guarda(monkeypatch):
     assert at.text_input(key=f"l_{it}").value == "Marca Web"
     at.number_input(key=f"pr_{it}").set_value(4321.0)
     at.number_input(key=f"pc_{it}").set_value(20)
-    at.button[[b.label for b in at.button].index("💾 Guardar artículo nuevo")].click().run()
+    at.button[[b.label for b in at.button].index("💾 Usar en este cartel y mandar a Omar")].click().run()
     assert not at.exception
-    filas = registro.leer_borradores()
-    assert filas["estado"].tolist() == [registro.TEMPORAL] and filas["precio"].tolist() == ["4321.00"]
+    filas = registro.leer_borradores()  # un solo uso: va como borrador a Omar, no queda en uso para todos
+    assert filas["estado"].tolist() == [registro.BORRADOR] and filas["precio"].tolist() == ["4321.00"]
     assert at.session_state["tanda"][-1]["oferta"].producto == "CREMA PRUEBA WEB 50 G"
+    assert not seccion_precios.aprobados()
+
+
+def test_precio_regular_tachado_en_todos_los_carteles():
+    """Omar, 5/12/2026: el importe del precio regular sale tachado (no subrayado) en Word, Imprimir y PDF."""
+    from lector.carteles import Cartel, html, pdf, _parrafos
+    from lxml import etree
+    c = Cartel("AXE DEO", "7791293000000", "B", None, None, regular=6850, oferta=5480, descuento=0.2)
+    xml = etree.tostring(_parrafos(c)[2]).decode()
+    assert "strike" in xml and ">$6.850,00<" in xml
+    h = html([c])
+    i = h.find("$6.850,00")
+    assert "line-through" in h[h.rfind("<span", 0, i):i]
+    assert pdf([c])[:4] == b"%PDF"
+
+
+def test_porcentajes_de_mayor_a_menor():
+    """Omar, 5/12/2026: en "Ver por descuento" los % van siempre de mayor a menor, "Sin %" al final."""
+    import seccion_precios
+    assert seccion_precios._ordenar_grupos("% de descuento", {"15%", "50%", "Sin %", "5%"}) == ["50%", "15%", "5%", "Sin %"]
+    assert [f for f, _ in seccion_precios.FILTROS_MES] == ["Rubro (leches, pañales, capilares…)", "Marca", "% de descuento"]
+
+
+def test_toda_la_linea_va_en_su_propio_boton():
+    """Omar, 5/12/2026: lo de "Toda la línea" (sin código ni $) va en "📦 Toda la línea" y no en los otros grupos."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    herramienta(at, "mes")
+    at.session_state["mes_elegir_por"] = "Marca"
+    at.run()
+    assert not any(e.label.startswith("ALGABO") for e in at.expander)
+    at.session_state["mes_elegir_por"] = "Toda la línea"
+    at.run()
+    capilares = [e for e in at.expander if "Capilares (" in e.label]
+    assert capilares
+    at.session_state[capilares[0].key] = True
+    at.run()
+    textos = [c.label for c in at.checkbox if "ALGABO" in c.label]
+    assert textos and "TODA LA LINEA" in textos[0].upper()
+    assert not at.exception
+
+
+def test_boton_2x1_y_no_en_los_otros():
+    """Omar, 5/12/2026: botón 2x1 con todos los 2x1 juntos; esos no aparecen en Perfu/Salón ni en proveedores."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    herramienta(at, "dosx1")
+    assert not at.exception
+    grupos = [e for e in at.expander if (e.key or "").startswith("dosx1_grupo_")]
+    assert grupos
+    for e in grupos:
+        at.session_state[e.key] = True
+    at.run()
+    nombres = " ".join(c.label for c in at.checkbox)
+    assert "TAFIROL DUO" in nombres and "2X1" in nombres
+    herramienta(at, "mes")
+    at.session_state["mes_elegir_por"] = "Marca"
+    at.run()
+    for e in [e for e in at.expander if (e.key or "").startswith("mes_grupo_") and e.label.startswith(("COLGATE", "ELMEX"))]:
+        at.session_state[e.key] = True
+    at.run()
+    assert not any("2X1" in c.label for c in at.checkbox)

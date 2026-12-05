@@ -12,11 +12,13 @@ vale solo para la tanda de esa pestaña: no se guarda.
 
 from __future__ import annotations
 
+import base64
 import copy
 import re
 
 import hmac
 import uuid
+from pathlib import Path
 from datetime import date, datetime
 
 import streamlit as st
@@ -332,35 +334,36 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
             c6, c7 = st.columns(2)
             desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{k}")
             hasta = c7.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"h_{k}")
-        b1, b2 = st.columns(2)
-        guardar = b1.form_submit_button("💾 Guardar artículo nuevo", type="primary", use_container_width=True,
-                                        help="Queda guardado y ya se usa; a Omar le llega para confirmarlo")
-        solo_tanda = b2.form_submit_button("Solo para esta tanda", use_container_width=True)
-        if guardar or solo_tanda:
+        # Un solo uso (Omar, 5/12/2026): vale para este cartel y le llega a Omar para confirmarlo; recién
+        # cuando lo aprueba queda como artículo para todos.
+        if st.form_submit_button("💾 Usar en este cartel y mandar a Omar", type="primary", use_container_width=True):
             if not nombre.strip() or not precio or (tipo == "Descuento" and not pct):
                 st.error("Completá el nombre, el precio regular y el % de la oferta (o elegí 2x1).")
+                return
+            quien = _nombre_activo()
+            if not quien:
+                st.error("Tocá tu nombre arriba para poder mandarlo.")
                 return
             o = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
                        codigo=it["codigo"], laboratorio=laboratorio.strip(), oferta=tipo,
                        descuento=pct / 100 if tipo == "Descuento" else None, precio=float(precio),
-                       desde=desde, hasta=hasta, nota="Cargado a mano en la tanda")
-            if guardar:
-                quien = _nombre_activo()
-                if not quien:
-                    st.error("Tocá tu nombre arriba para poder guardarlo.")
-                    return
-                fila = registro.guardar_borrador({
-                    "propuso": quien, "codigo": it["codigo"], "producto": o.producto, "presentacion": o.presentacion,
-                    "laboratorio": o.laboratorio, "oferta": tipo, "descuento": f"{o.descuento:.2f}" if o.descuento else "",
-                    "precio": f"{float(precio):.2f}", "desde": desde.strftime("%d/%m/%Y"),
-                    "hasta": hasta.strftime("%d/%m/%Y"),
-                    "nota": "Artículo nuevo escaneado. " + (f"Datos de: {', '.join(ficha.fuentes)}." if ficha and ficha.fuentes else "")},
-                    estado=registro.TEMPORAL)
-                _olvidar_borradores()
-                o = carteles.oferta_de_borrador(fila)
-                st.toast(f"💾 {o.producto} guardado. Ya se usa; Omar lo confirma después.")
+                       desde=desde, hasta=hasta, nota="Artículo nuevo: solo para este cartel, Omar lo confirma")
+            registro.guardar_borrador({
+                "propuso": quien, "codigo": it["codigo"], "producto": o.producto, "presentacion": o.presentacion,
+                "laboratorio": o.laboratorio, "oferta": tipo, "descuento": f"{o.descuento:.2f}" if o.descuento else "",
+                "precio": f"{float(precio):.2f}", "desde": desde.strftime("%d/%m/%Y"),
+                "hasta": hasta.strftime("%d/%m/%Y"),
+                "nota": "Artículo nuevo escaneado. " + (f"Datos de: {', '.join(ficha.fuentes)}." if ficha and ficha.fuentes else "")})
+            _olvidar_borradores()
+            st.toast(f"💾 {o.producto}: listo para este cartel. Le llegó a Omar para confirmarlo.")
             it["oferta"] = o
             st.rerun()
+
+
+def _es_omar() -> bool:
+    """El que está usando Gestión de Precios es Omar."""
+    p = personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar())
+    return bool(p) and p["nombre"].split()[0].lower() == "omar"
 
 
 def _nombre_activo() -> str:
@@ -404,7 +407,7 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
         if _lleva_lapiz(o, it["precio"]):
             _lapiz_precio_laboratorio(it, o, c_txt)
         elif _es_de_laboratorio(o):
-            c_txt.markdown("🧴 **Acción de laboratorio**")
+            c_txt.markdown("🏭 **Oferta de laboratorio**")
         if est == carteles.LISTO:
             c_txt.markdown(f"{icono} **Listo para imprimir**")
             st.session_state.setdefault(f"copias_{it['id']}", it.get("copias", 1))
@@ -517,7 +520,10 @@ def _archivos(fuente: str, mt: float, dia: date, filtros: tuple[tuple[str, tuple
               buscar: str, precios: tuple[tuple[str, float], ...] = ()) -> tuple:
     """Los dos archivos (con $ y solo %) de los Descuentos comerciales OTC ("mes") o de las acciones
     de proveedores ("prov"), con lo elegido."""
-    if fuente == "mes":
+    if fuente == "dosx1":
+        lista = carteles.con_precios_cargados([o for o in listas()[1] if carteles.va_en_2x1(o)], dict(precios))
+        definicion = carteles.GRUPOS_2X1
+    elif fuente == "mes":
         lista = carteles.con_precios_cargados([o for o in _del_excel(_mtime(ofertas.ARCHIVO), mt, dia)
                                                if o.origen == "mes"], dict(precios))
         definicion = carteles.GRUPOS_MES
@@ -525,6 +531,8 @@ def _archivos(fuente: str, mt: float, dia: date, filtros: tuple[tuple[str, tuple
         # Con los precios regulares que cargó el equipo (temporales) o que validó Omar (5/12/2026).
         lista = carteles.con_precios_cargados(_de_proveedores(mt, dia), dict(precios))
         definicion = carteles.GRUPOS_PROVEEDORES
+    if fuente != "dosx1":  # los 2x1 van solo en su botón (Omar, 5/12/2026)
+        lista = [o for o in lista if not carteles.va_en_2x1(o)]
     con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros={c: list(g) for c, g in filtros},
                                          grupos_def=definicion)
     return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None,
@@ -544,10 +552,26 @@ ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nu
                 ("capilar", "💇"), ("colora", "🎨"), ("hogar", "🏠"), ("intim", "🌸"), ("dental", "🦷"),
                 ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
                 ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐")]
+# Omar, 5/12/2026: en Ofertas Perfu/Salón se sacó "Por proveedor o laboratorio" (queda en Acciones de proveedores).
+TODA_LA_LINEA = "Toda la línea"
+FILTROS_2X1 = [("Proveedor o laboratorio", "🏭 Por laboratorio")]
 FILTROS_MES = [("Rubro (leches, pañales, capilares…)", "🗂️ Por rubro"), ("Marca", "🏷️ Por marca"),
-               ("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("% de descuento", "％ Por descuento")]
+               ("% de descuento", "％ Por descuento")]
 FILTROS_PROVEEDORES = [("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("Marca o línea", "🏷️ Por marca o línea"),
                        ("% de descuento", "％ Por descuento"), ("Cómo se aplica (Sistema o Valida)", "🔑 Sistema o Valida")]
+
+
+def _ordenar_grupos(criterio: str, grupos) -> list[str]:
+    """Por nombre; los % siempre de mayor a menor (Omar, 5/12/2026), con "Sin %" al final."""
+    if not criterio.startswith("% de descuento"):
+        return sorted(grupos)
+
+    def pct(g: str) -> float:
+        try:
+            return -float(g.rstrip("%").replace(",", "."))
+        except ValueError:
+            return float("inf")
+    return sorted(grupos, key=lambda g: (pct(g), g))
 
 
 def _icono_rubro(rubro: str) -> str:
@@ -568,21 +592,35 @@ def _del_mes(del_excel: list[Oferta]) -> None:
     2/12/2026 (pedido de Edu): arriba Buscar por nombre (con sugerencias si está mal escrito) y abajo un
     desplegable por rubro, marca, proveedor y %, con botones e íconos, que no estiran la página."""
     dia = hoy()
-    lista = [o for o in del_excel if o.origen == "mes" and o.vigencia(dia) == "vigente"]
+    lista = [o for o in del_excel if o.origen == "mes" and o.vigencia(dia) == "vigente" and not carteles.va_en_2x1(o)]
     if not lista:
         return
     p = carteles.periodo(lista)
-    titulo = f"🖨️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
+    titulo = f"🛍️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
     _imprimir_por_grupo("mes", lista, titulo, carteles.NOMBRE_MES, carteles.GRUPOS_MES, FILTROS_MES,
                         _mtime(ofertas.ARCHIVO_MES), "Ej. leche, nutrilon, shampoo")
 
 
-def _de_proveedores_seccion(del_excel: list[Oferta]) -> None:
-    """🧴 Acciones de proveedores del mes (Omar, 1/12/2026), con los mismos filtros que los Descuentos OTC."""
-    lista = [o for o in del_excel if o.origen == "proveedores"]
+def _dosx1(del_excel: list[Oferta]) -> None:
+    """2️⃣ Todos los 2x1 juntos (Omar, 5/12/2026): de la lista de la quincena, del mes y de proveedores.
+    No aparecen en los otros botones."""
+    dia = hoy()
+    lista = [o for o in del_excel if carteles.va_en_2x1(o) and o.vigencia(dia) == "vigente"]
     if not lista:
         return
-    _imprimir_por_grupo("prov", lista, f"🧴 {proveedores.NOMBRE} ({len({o.laboratorio for o in lista})} proveedores)",
+    _imprimir_por_grupo("dosx1", lista, "2️⃣ 2x1", "2x1", carteles.GRUPOS_2X1, FILTROS_2X1,
+                        _mtime(ofertas.ARCHIVO), "Ej. tafirol, geniol",
+                        "Los que dicen \"2x1 / 50%\" no están acá: salen como -50% en sus secciones. "
+                        "Si a un 2x1 le falta el precio regular, no sale hasta que se cargue en ✏️.",
+                        extra=lambda: _cargar_precio_laboratorio([o for o in lista if o.precio is None]))
+
+
+def _de_proveedores_seccion(del_excel: list[Oferta]) -> None:
+    """🧴 Acciones de proveedores del mes (Omar, 1/12/2026), con los mismos filtros que los Descuentos OTC."""
+    lista = [o for o in del_excel if o.origen == "proveedores" and not carteles.va_en_2x1(o)]
+    if not lista:
+        return
+    _imprimir_por_grupo("prov", lista, f"💄💅 {proveedores.NOMBRE} ({len({o.laboratorio for o in lista})} proveedores)",
                         proveedores.NOMBRE, carteles.GRUPOS_PROVEEDORES, FILTROS_PROVEEDORES,
                         _mtime(proveedores.ARCHIVO), "Ej. cerave, solar, effaclar",
                         "El Excel de proveedores no trae precios: los carteles salen con el % y el código. "
@@ -598,12 +636,26 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     con_precio_propio = {ofertas.solo_digitos(o.codigo).lstrip("0") for o in lista
                          if o.codigo and (o.precio is not None or o.precio_oferta is not None)}
     lista = carteles.con_precios_cargados(lista, dict(_precios_cargados()))
-    st.markdown("**☑️ Elegir uno por uno**: tocá un grupo, se despliega con sus artículos y tildás los que quieras.")
+    c_tit, c_ayuda = st.columns([6, 1], vertical_alignment="center")
+    c_tit.markdown("**☑️ Elegir uno por uno**")
+    with c_ayuda:
+        _ayuda("Tocá un grupo: se despliega con sus artículos y tildás los que quieras. Salen de a 6 por corte. "
+               "**Imprimir** los manda directo a la impresora; **PDF** es para el celular.")
     etiquetas = dict(filtros_def)
+    # "🔑 Sistema o Valida" lo ve solo Omar (pedido de Omar, 5/12/2026).
+    if not _es_omar():
+        etiquetas.pop("Cómo se aplica (Sistema o Valida)", None)
+    # Omar, 5/12/2026: lo de "Toda la línea" (sin código y sin $) va en su propio botón y no se mezcla con los otros grupos.
+    if any(carteles.es_toda_la_linea(o) for o in lista):
+        etiquetas[TODA_LA_LINEA] = "📦 Toda la línea"
+    if st.session_state.get(f"{fuente}_elegir_por") not in etiquetas:
+        st.session_state.pop(f"{fuente}_elegir_por", None)
     criterio = st.segmented_control("Ver por", list(etiquetas), format_func=lambda c: etiquetas[c],
                                     key=f"{fuente}_elegir_por", default=filtros_def[0][0]) or filtros_def[0][0]
+    definicion = {**definicion, TODA_LA_LINEA: lambda o: o.rubro or o.laboratorio or "—"}
+    lista = [o for o in lista if carteles.es_toda_la_linea(o) == (criterio == TODA_LA_LINEA)]
     clave = definicion[criterio]
-    grupos = sorted({clave(o) for o in lista if o.vigencia(dia) == "vigente"})
+    grupos = _ordenar_grupos(criterio, {clave(o) for o in lista if o.vigencia(dia) == "vigente"})
     if filtros.get(criterio):
         grupos = [g for g in grupos if g in filtros[criterio]]
     elegidos: list = []
@@ -620,7 +672,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
             continue
         ids = [_id_cartel(c) for c in todos]
         elegidos += [c for c, cid in zip(todos, ids) if cid in tildados]
-        icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
+        icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") or criterio == TODA_LA_LINEA else ""
         # El título del desplegable no cambia al tildar: si cambiara, Streamlit lo arma de nuevo y en el
         # celular se cerraba y dejaba de responder (Omar, 5/12/2026). Se dibuja por dentro solo si está abierto.
         caja = st.expander(f"{icono}{g} ({len(todos)})", key=f"{fuente}_grupo_{ronda}_{g}", on_change="rerun")
@@ -637,7 +689,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 precio = (f"PRECIO REGULAR {carteles.plata(c.regular)} · " if c.regular is not None else "")
                 oferta = (f"{carteles.plata(c.oferta)}" if c.oferta is not None else "solo %")
                 pct = f"{round(c.descuento * 100)}%DTO " if c.descuento else (c.texto_oferta or "")
-                texto = f"**{c.nombre}** · {c.linea2}  \n{precio}{pct}{oferta}".replace("$", "\\$")
+                abajo = c.linea2 or c.leyenda  # "toda la línea": sin código, va la leyenda (TODA LA LINEA)
+                texto = f"**{c.nombre}** · {abajo}  \n{precio}{pct}{oferta}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
                 k_c = f"{fuente}_el_{ronda}_{g}_{i}"
                 # Foto en miniatura al lado (Omar, 5/12/2026), solo por el código exacto. Fila que no se parte en el celular.
@@ -677,6 +730,12 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
               on_click=_destildar, args=(fuente,))
     _lanzar_impresion(k_imp)
     st.divider()
+
+
+def _ayuda(texto: str) -> None:
+    """❓ chico y discreto: los textos de ayuda van escondidos (regla de Omar, 4/12; reforzada el 5/12/2026)."""
+    from textos_ayuda import ayuda_oculta as ayuda
+    ayuda(texto)
 
 
 def _id_cartel(c) -> str:
@@ -734,6 +793,10 @@ def _miniatura(col, codigo: str) -> None:
 
 
 ESTILO_FILAS = """<style>
+/* "Ver por": el botón elegido, marcado con color (Omar, 5/12/2026). */
+[class*="_elegir_por"] [data-testid="stBaseButton-segmented_controlActive"] { background: #7A5AC8 !important;
+  border-color: #7A5AC8 !important; color: #fff !important; }
+[class*="_elegir_por"] [data-testid="stBaseButton-segmented_controlActive"] p { color: #fff !important; font-weight: 800; }
 [class*="st-key-fila_precios_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .4rem !important; }
 [class*="st-key-fila_precios_"] [data-testid="stColumn"] { min-width: 0 !important; }
 [class*="st-key-fila_precios_"] [data-testid="stColumn"]:first-child { flex: 0 0 48px !important; }
@@ -784,7 +847,7 @@ def _lapiz_precio_laboratorio(it: dict, o: Oferta, col) -> None:
     """🧴 Al escanear un artículo de laboratorio: queda marcado y con ✏️ para cargarle el precio regular
     ahí mismo (pedido de Omar, 5/12/2026). Se graba como temporal, igual que en Acciones de proveedores."""
     if _es_de_laboratorio(o):
-        col.markdown("🧴 **Acción de laboratorio**" + ("" if o.precio else " · sin precio regular (sale solo con el %)"))
+        col.markdown("🏭 **Oferta de laboratorio**" + ("" if o.precio else " · sin precio regular (sale solo con el %)"))
     elif o.precio is None:
         col.markdown("✏️ **Sin precio regular**")
     k = f"lapiz_lab_{it['id']}"
@@ -876,53 +939,11 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
             else:
                 st.info("No hay carteles con esa elección.")
         _elegir_uno_por_uno(fuente, lista, definicion, filtros_def, dict(filtros), buscar.strip(), dia)
-        st.markdown("**🧰 Filtrar e imprimir todo junto**")
-        for criterio, etiqueta in filtros_def:
-            clave = definicion[criterio]
-            conteo: dict[str, int] = {}
-            for o in lista:
-                conteo[clave(o)] = conteo.get(clave(o), 0) + 1
-            k = f"{fuente}_pills_{criterio}"
-            # Título fijo (si cambia al elegir, Streamlit rearma el desplegable y en el celular dejaba de responder).
-            with st.expander(etiqueta, key=f"{fuente}_filtro_{criterio[:12]}"):
-                es_rubro = criterio.startswith("Rubro")
-                elegidos = st.pills(etiqueta, sorted(conteo), selection_mode="multi", key=k, label_visibility="collapsed",
-                                    format_func=lambda g, r=es_rubro, n=conteo: (f"{_icono_rubro(g)} " if r else "") + f"{g} ({n[g]})")
-            if elegidos:
-                st.caption(f"✔️ {etiqueta.split(' ', 1)[0]} " + ", ".join(elegidos))
+        # "🧰 Filtrar e imprimir todo junto" se sacó (Omar, 5/12/2026): se imprime desde ☑️ Elegir uno por uno.
         if aclaracion:
-            st.caption(aclaracion)
+            _ayuda(aclaracion)
         if extra:
             extra()
-        st.caption("Salen de a 6 por corte, primero los de mayor descuento en $. **Imprimir** los manda directo "
-                   "a la impresora; **PDF** es para el celular y **Word** baja el archivo.")
-        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        eleccion = _nombre_eleccion(elegidos_todos, buscar)
-        partes = [p for p in (("con", "con precio", n_con, con, html_con, claves_con, pdf_con),
-                              ("sin", "solo %", n_sin, sin, html_sin, claves_sin, pdf_sin)) if p[3]]
-        if partes:
-            # 🖨️ Imprimir directo, sin Word (pedido de Omar, 4/12/2026); abajo, el Word por si hace falta.
-            cols = st.columns(2)
-            for col, (k, texto, n, _, pagina, claves, _pdf) in zip(cols, partes):
-                col.button(f"Imprimir {texto} ({n})", key=f"{fuente}_imprimir_{k}", type="primary",
-                           use_container_width=True, on_click=_pedir_impresion,
-                           args=(f"{fuente}_imprimir_{k}", pagina, [(c, nom, 1) for c, nom in claves]))
-            for k, *_ in partes:
-                _lanzar_impresion(f"{fuente}_imprimir_{k}")
-            cols = st.columns(2)
-            for col, (k, texto, n, _, _, claves, archivo_pdf) in zip(cols, partes):
-                # 📄 PDF: para el celular (Omar, 4/12/2026), se abre y se imprime o se comparte.
-                col.download_button(f"PDF {texto} ({n})", archivo_pdf, mime="application/pdf",
-                                    file_name=f"{nombre.replace('/', '-')} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.pdf",
-                                    use_container_width=True, key=f"{fuente}_pdf_{k}",
-                                    on_click=_anotar_impresos, args=([(c, nom, 1) for c, nom in claves],))
-            cols = st.columns(2)
-            for col, (k, texto, n, archivo, _, claves, _pdf) in zip(cols, partes):
-                col.download_button(f"Word {texto} ({n})", archivo,
-                                    file_name=f"{nombre.replace('/', '-')} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.docx",
-                                    mime=mime, use_container_width=True,
-                                    key=f"{fuente}_{'con_precio' if k == 'con' else 'solo_pct'}",
-                                    on_click=_anotar_impresos, args=([(c, nom, 1) for c, nom in claves],))
 
 
 def _descarga() -> None:
@@ -938,7 +959,7 @@ def _descarga() -> None:
             partes.append(f"{n} {texto}")
     st.markdown(" · ".join(partes))
     c0, c3 = st.columns(2)
-    c1, c2 = st.columns([3, 1])
+    c2 = st.container()
     if listos:
         # Los del mismo artículo, seguidos (uno por cada copia).
         lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
@@ -952,11 +973,7 @@ def _descarga() -> None:
         c3.download_button("PDF (celular)", carteles.pdf(lista), mime="application/pdf",
                            file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf", use_container_width=True,
                            key="pdf_carteles", on_click=_anotar_impresos, args=(anotar,))
-        c1.download_button("Word (.docx)", carteles.generar(lista),
-                           file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.docx",
-                           mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                           use_container_width=True, key="descargar_carteles",
-                           on_click=_anotar_impresos, args=(anotar,))
+        # El Word se sacó (Omar, 5/12/2026): quedan Imprimir y PDF.
     if _tanda() and c2.button("🧹 Limpiar lista", key="vaciar_tanda", use_container_width=True,
                               help="Borra todos los artículos escaneados y empieza una lista nueva"):
         limpiar()
@@ -1062,7 +1079,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         validados = aprobados()
         lista = validados + del_word + del_excel
         origen = {id(o): "📄 Word de Germán (lista de la quincena)" for o in del_word}
-        origen.update({id(o): {"mes": f"📊 {carteles.NOMBRE_MES}", "proveedores": f"🧴 {proveedores.NOMBRE}"}.get(
+        origen.update({id(o): {"mes": f"🛍️ {carteles.NOMBRE_MES}", "proveedores": f"💄💅 {proveedores.NOMBRE}"}.get(
             o.origen, "📊 Ofertas OTC (Excel)") for o in del_excel})
         origen.update({id(o): "⏳ Precios temporales (sin confirmar por Omar)" if o.nota.startswith("Precio temporal")
                        else "✅ Validados por Omar (borradores aprobados)" for o in validados})
@@ -1074,7 +1091,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             lista = [o for o in lista if o.vigencia(dia) != "vencida"]
         tabla = _tabla_referencias(_mtime(referencias.ARCHIVO))
         refs = {}
-        if criterio == "Tipo de producto" and tabla:
+        if criterio == "Rubro" and tabla:
             for o in lista:
                 if not o.rubro:
                     r = referencias.buscar(tabla, f"{o.producto} {o.presentacion}")
@@ -1085,19 +1102,18 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             st.info("No hay ofertas con ese filtro.")
             return
         st.caption(" · ".join(f"{g} ({len(v)})" for g, v in grupos.items()))
-        if criterio == "Tipo de producto":
-            st.caption("Los productos del Word salen con el rubro de Germán. Los del Excel OTC no traen rubro: "
-                       "se ordenan por su referencia (a revisar).")
+        if criterio == "Rubro":
+            _ayuda("Los productos del Word salen con el rubro de Germán. Los del Excel OTC no traen rubro: "
+                   "se ordenan por su referencia (a revisar).")
         if criterio == "Impresos / falta imprimir":
-            st.caption("Se anota cada vez que se toca 🖨️ Descargar (fecha y hora, en la planilla).")
+            _ayuda("Se anota cada vez que se toca 🖨️ Imprimir o PDF (fecha y hora, en la planilla).")
         if criterio == carteles.A_REVISAR:
-            st.caption("La app no cambia ningún precio: solo marca los que conviene mirar. Se revisan en el Excel "
-                       "o el Word y se suben de nuevo.")
+            _ayuda("La app no cambia ningún precio: solo marca los que conviene mirar. Se revisan en el Excel "
+                   "o el Word y se suben de nuevo. ☑️ Tildá a la izquierda los que quieras imprimir.")
         elegido = st.selectbox("Elegí el grupo", list(grupos), key=f"agrupar_grupo_{criterio}",
                                format_func=lambda g: f"{g} ({len(grupos[g])})")
         filas = grupos[elegido]
         # Se tildan las filas para imprimir o pasar a PDF solo esas (pedido de Omar, 5/12/2026).
-        st.caption("☑️ Tildá a la izquierda los que quieras imprimir.")
         tabla_grupo = st.dataframe([{
             "Producto": f"{o.producto} {o.presentacion}".strip(),
             "Oferta": o.texto_oferta(),
@@ -1238,8 +1254,8 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
 def _notas() -> None:
     """📝 Para pedirle a Edu correcciones, cambios u opciones nuevas para la app."""
     with _caja("📝 Notas para mejorar la app"):
-        st.caption("¿Algo para corregir, cambiar o agregar a la app o a los carteles? Escribilo acá: "
-                   "queda guardado con tu nombre y la fecha.")
+        _ayuda("¿Algo para corregir, cambiar o agregar a la app o a los carteles? Escribilo acá: "
+               "queda guardado con tu nombre y la fecha.")
         if st.session_state.pop("nota_precios_enviada", False):
             st.success("¡Gracias! La nota le llega a Omar.")
         nombre = _nombre("nota_nombre")
@@ -1423,15 +1439,14 @@ def _quien_sos(claves: dict | None = None) -> bool:
     return bool(elegido)
 
 
-# Íconos clásicos en los botones de imprimir, PDF y Word (pedido de Omar, 4/12/2026), en vez de emojis.
-from exportar import ICONO_IMPRIMIR, ICONO_PDF, ICONO_WORD, estilo_iconos  # noqa: E402
+# Íconos clásicos en los botones de imprimir, PDF (pedido de Omar, 4/12/2026), en vez de emojis.
+from exportar import ICONO_IMPRIMIR, ICONO_PDF, estilo_iconos  # noqa: E402
 
 _BOTONES_CON_ICONO = {
     ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "prov") for k in ("con", "sin", "elegidos")]
     + ["agrupadas_imprimir_elegidos"],
     ICONO_PDF: ["pdf_carteles", "agrupadas_pdf_elegidos"]
     + [f"{f}_pdf_{k}" for f in ("mes", "prov") for k in ("con", "sin", "elegidos")],
-    ICONO_WORD: ["descargar_carteles"] + [f"{f}_{k}" for f in ("mes", "prov") for k in ("con_precio", "solo_pct")],
 }
 ESTILO_ICONOS = estilo_iconos(_BOTONES_CON_ICONO)
 
@@ -1542,8 +1557,7 @@ def _pasos_imprimir() -> None:
         "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
         "2. Tocá **🖨️ Imprimir**: se abre la ventana de imprimir con los carteles. Elegí la **3nStar** y tocá "
         "Imprimir. Salen uno abajo del otro, de a 6 por corte.\n"
-        "3. Si preferís Word, tocá **Word (.docx)**, abrilo y Archivo → Imprimir → **3nStar**.\n"
-        "4. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
+        "3. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
         "con el ancho de la 3nStar).\n\n"
         "**Para que imprima directo, sin la ventana (solo en la PC de la farmacia):**\n"
         "1. Poné la **3nStar** como impresora predeterminada de Windows (Configuración → Impresoras).\n"
@@ -1553,24 +1567,31 @@ def _pasos_imprimir() -> None:
         "y agregá `--kiosk-printing`. Aceptar.\n"
         "4. Cerrá **todas** las ventanas de Chrome y abrí la app desde *Chrome para carteles*. Desde ahí, "
         "🖨️ Imprimir sale directo por la 3nStar.\n\n"
-        "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
-        "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
+        "Un artículo nuevo (código que no está en las listas) vale solo para ese cartel y le llega a Omar: "
+        "cuando lo aprueba, queda para todos.")
 
 
 # Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Tipo autogestión: cada uno
 # con su color y una línea que dice para qué sirve. Se toca uno y se ve solo esa pantalla.
 HERRAMIENTAS = [
     ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
-    ("mes", "🖨️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
-    ("prov", "🧴", "Acciones de proveedores", "Por laboratorio, marca o %", "#C2185B"),
+    ("mes", "🛍️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
+    ("prov", "💄💅", "Ofertas Proveedores/\u200bLaboratorio", "Por laboratorio, marca o %", "#C2185B"),
+    ("dosx1", "2️⃣", "2x1", "Todos los 2x1 juntos", "#2E7D32"),  # Omar, 5/12/2026
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
     # Omar, 5/12/2026: se sacó "📊 Ofertas agrupadas"; "Cómo imprimir" pasó a un ❓ chico y "Notas" a un
     # botoncito abajo, para que no ocupen tanto lugar. Se sumó "Precios que faltan".
     ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),
-    ("proponer", "✏️", "Crear o editar artículo", "Un precio nuevo o corregido", "#2F9E5B"),
+    # "✏️ Crear o editar artículo" se sacó (Omar, 5/12/2026): el alta es al escanear un código nuevo.
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
+
+
+# Frasco de perfume propio (Omar, 5/12/2026: labial, esmalte y un perfume para Ofertas Proveedores/Laboratorio).
+_SVG_PERFUME = Path(__file__).parent / "imagenes" / "iconos" / "perfume.svg"
+ICONO_PERFUME = ("data:image/svg+xml;base64," + base64.b64encode(_SVG_PERFUME.read_bytes()).decode()
+                 if _SVG_PERFUME.exists() else "")
 
 
 def _estilo_herramientas() -> str:
@@ -1593,6 +1614,9 @@ def _estilo_herramientas() -> str:
 .st-key-volver_precios button p {{ font-size: 1.15rem !important; font-weight: 800; }}
 .st-key-ir_a_lista button {{ border-radius: .9rem; background: #e4f5f7; border: 1.5px solid #1E9AA8; }}
 {colores}
+.st-key-herr_prov button p::before {{ content: ""; display: inline-block; width: 1.35em; height: 1.35em;
+  vertical-align: -.25em; margin-right: .05em; background: url("{ICONO_PERFUME}") center / contain no-repeat;
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }}
 </style>"""
 
 
@@ -1628,8 +1652,9 @@ def _inicio() -> None:
 def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
+        "dosx1": lambda: _dosx1(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
-        "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
+        "notas": _notas,
         "imprimir": _como_imprimir,
     }
     if abierta in dibujar:

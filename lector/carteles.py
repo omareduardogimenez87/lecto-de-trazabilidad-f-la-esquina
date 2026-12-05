@@ -155,6 +155,18 @@ def por_que_no(o: Oferta, precio: float | None = None) -> str:
     return ""
 
 
+def es_toda_la_linea(o: Oferta) -> bool:
+    """Ofertas de "Toda la línea / Todas las referencias": sin código y sin $ (Omar, 5/12/2026: van en un botón aparte)."""
+    return not o.codigo and o.precio is None and o.precio_oferta is None
+
+
+def va_en_2x1(o: Oferta) -> bool:
+    """Los 2x1 (y los packs que dicen "2X1" en el nombre) van solo en el botón 2x1 (Omar, 5/12/2026).
+    Los "2x1 / 50%" no: siguen saliendo como -50% (regla del 1/12)."""
+    import re
+    return o.es_2x1() or bool(re.search(r"\b2\s*x\s*1\b", o.producto, re.I))
+
+
 def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cartel:
     """El cartel de una oferta. `precio` es el regular cargado a mano (tiene prioridad)."""
     motivo = por_que_no(o, precio)
@@ -276,13 +288,14 @@ def _parrafos(c: Cartel) -> list:
     ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
     ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
     narrow = "Arial Narrow"
+    # Omar, 5/12/2026: el importe del precio regular sale TACHADO en todos los carteles (antes, subrayado).
     # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
     # "Ahora 30%DTO $Y" y abajo "Exclusivo Programa Adheridos a MI ESQUINA".
     ahora = "Ahora " if c.proveedor else ""
     if c.regular is not None and c.formato != "linea":
         runs = [_run("Antes ", narrow, 28)] if c.proveedor else []
         runs += [_run("PRECIO REGULAR ", narrow, 28),
-                 _run(plata(c.regular), narrow, 28, subrayado=not c.proveedor, tachado=c.proveedor)]
+                 _run(plata(c.regular), narrow, 28, tachado=True)]
         ps.append(_parrafo(*runs))
     if c.formato == "A":  # 2x1 de verdad: pagás el regular y te llevás 2
         ps.append(_parrafo(*_grande("2X1", "PAGÁS", plata(c.regular), ahora)))
@@ -656,7 +669,7 @@ def por_linea(lista: list[Oferta]) -> list[Oferta]:
 
 # ------------------------------------------------------------ ver las ofertas agrupadas (opción extra)
 A_REVISAR = "🔎 Precios a revisar"
-AGRUPAR = ["Tipo de oferta", "Vigencia", "Laboratorio o marca", "Tipo de producto", "Nombre (A-Z)",
+AGRUPAR = ["Tipo de oferta", "Vigencia", "Laboratorio o marca", "Rubro", "Nombre (A-Z)",
            "Lista de origen", "Estado del cartel", "Impresos / falta imprimir", A_REVISAR]
 
 # Tipo de producto para el Excel OTC (que no trae rubro): sale de la referencia del producto
@@ -776,7 +789,7 @@ def agrupar(lista: list[Oferta], criterio: str, hoy: date, origen: dict[int, str
             return _vigencia(o, hoy)
         if criterio == "Laboratorio o marca":
             return _marca(o)
-        if criterio == "Tipo de producto":
+        if criterio == "Rubro":
             return tipo_de_producto(o, referencias.get(id(o), ""))
         if criterio == "Nombre (A-Z)":
             letra = _sin_tildes(o.producto[:1]).upper()
@@ -904,6 +917,12 @@ GRUPOS_MES = {
     "Marca": marca_del_mes,
     "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
     "% de descuento": pct_del_mes,
+}
+
+
+# 2x1 (Omar, 5/12/2026): todos juntos, de la lista de la quincena, del mes y de proveedores.
+GRUPOS_2X1 = {
+    "Proveedor o laboratorio": lambda o: (o.laboratorio or marca_del_mes(o) or "—").strip().title(),
 }
 
 
