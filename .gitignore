@@ -19,6 +19,7 @@ __pycache__/
 !consultas/Accion_Terapeutica.csv
 !consultas/Referencia_Productos.csv
 !consultas/Obras_Sociales_por_Sucursal.csv
+!consultas/Rubros_Proveedores.csv
 
 # Padrones de afiliados: nunca al repo (solo va padron_osdop.json con códigos)
 *osdop*.xlsx

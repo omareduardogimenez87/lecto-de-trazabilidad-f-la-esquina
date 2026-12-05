@@ -7,9 +7,24 @@ por ejemplo con la búsqueda web por código de barras exacto).
 
 from __future__ import annotations
 
+import csv
 import re
+from functools import lru_cache
+from pathlib import Path
 
-from .ofertas import Oferta, normalizar
+from .ofertas import Oferta, normalizar, solo_digitos
+
+# Rubros revisados (deducción + web por código exacto, 5/12/2026). Mandan sobre la deducción por palabras.
+ARCHIVO = Path(__file__).resolve().parent.parent / "consultas" / "Rubros_Proveedores.csv"
+
+
+@lru_cache(maxsize=2)
+def _revisados(mtime: float) -> dict[str, str]:
+    try:
+        with ARCHIVO.open(encoding="utf-8") as f:
+            return {r["codigo"]: r["rubro"] for r in csv.DictReader(f) if r.get("codigo") and r.get("rubro")}
+    except OSError:
+        return {}
 
 OTROS = "Otros"
 
@@ -37,7 +52,14 @@ _PALABRAS = [(r, normalizar(p).split()) for r, p in REGLAS]
 
 
 def rubro(o: Oferta) -> str:
-    """El rubro por el nombre; si no queda firme, "Otros"."""
+    """El rubro revisado por código; si no está, por el nombre; si no queda firme, "Otros"."""
+    if o.codigo:
+        try:
+            hecho = _revisados(ARCHIVO.stat().st_mtime).get(solo_digitos(o.codigo).lstrip("0"))
+        except OSError:
+            hecho = None
+        if hecho:
+            return hecho
     palabras = [w for w in re.split(r"[^a-z0-9+]+", normalizar(f"{o.producto} {o.presentacion} {o.rubro}")) if w]
     for nombre, claves in _PALABRAS:
         if any(w.startswith(c) for w in palabras for c in claves):
