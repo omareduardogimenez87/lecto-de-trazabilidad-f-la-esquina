@@ -65,7 +65,7 @@ def test_registros_sin_columna_estado(tmp_path, monkeypatch):
     assert "Leído del DataMatrix" not in textos
     assert any("Subió: **Omar**" in c.value for c in at.tabs[0].caption)
     assert [e.label for e in at.tabs[0].expander if e.label.startswith("📅")] == ["📅 Hoy (1)"]  # agrupado por día
-    assert len(at.tabs[0].get("popover")) == 1  # "Más detalles"
+    assert len(at.tabs[0].get("popover")) == 2  # "Más detalles" y el ❓ de ayuda (5/12/2026)
 
 
 def _item(n, estado, gtin="07795312020770", serie=None):

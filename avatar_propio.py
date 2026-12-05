@@ -167,7 +167,8 @@ def _ventana(nombre: str, u: dict, donde: str = "") -> None:
         if emoji:
             st.button(f"Usar {emoji}", key=f"av_usar_emoji_{nombre}{donde}", on_click=_elegir, args=(nombre, {"emoji": emoji}))
         with st.expander("🏷️ Mi apodo"):
-            st.caption("Sale en los carteles y arriba, al lado de tu nombre. Tu nombre no cambia.")
+            from textos_ayuda import ayuda_oculta as ayuda
+            ayuda("Sale en los carteles y arriba, al lado de tu nombre. Tu nombre no cambia.")
             st.text_input("Apodo", (elegidos().get(nombre) or {}).get("apodo", ""), max_chars=15,
                                   key=f"av_apodo_{nombre}{donde}", placeholder="Ej. Yesi, Silvita, Omarcito")
             st.button("💾 Guardar apodo", key=f"av_guardar_apodo_{nombre}{donde}", on_click=_poner_apodo, args=(nombre, donde))
