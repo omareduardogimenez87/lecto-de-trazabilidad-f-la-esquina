@@ -1358,3 +1358,29 @@ def test_clave_del_padron_dentro_de_una_seccion():
     at.text_input(key="consulta_txt").input("24198413")
     at.button(key="btn_buscar").click().run()
     assert any("no coincide" in e.value for e in at.error)
+
+
+def test_las_ya_cargadas_se_descartan_sin_preguntar(tmp_path, monkeypatch):
+    """Pedido de Edu (5/12/2026): lo que ya está en el sistema no se graba ni se pregunta, solo se avisa."""
+    from lector import registro
+    from lector.calidad import ESTADO_OK
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([dict(gtin="07795312020770", serie="S1", usuario="Claudia", lote="VIEJO")])
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["items"] = [_item(1, ESTADO_OK), _item(2, ESTADO_OK), _item(3, ESTADO_OK)]
+    at.run()
+    elegir(at, "Omar").run()
+    at.button(key="guardar_todas").click().run()
+    assert not at.exception
+    df = registro.leer()
+    assert sorted(df["serie"]) == ["S1", "S2", "S3"]
+    assert df[df["serie"] == "S1"].iloc[0]["lote"] == "VIEJO"  # el anterior quedó como estaba
+    assert at.session_state["items"] == []  # nada queda esperando una respuesta
+    assert any("Se descartó 1 foto porque ya estaba cargada en el sistema." in i.value for i in at.info)
+    assert not [b for b in at.button if (b.key or "").startswith(("reemplazar_", "descartar_"))]
+    # Una sola: también se descarta al tocar Guardar, sin preguntar.
+    at.session_state["items"] = [_item(4, ESTADO_OK, serie="S2"), _item(5, ESTADO_OK, serie="S3")]
+    at.run()
+    at.button(key="guardar_id4").click().run()
+    assert any("Se descartó 1 foto" in i.value for i in at.info)

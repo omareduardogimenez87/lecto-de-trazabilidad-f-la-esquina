@@ -1024,19 +1024,19 @@ def faltantes(datos: dict) -> list[str]:
 
 
 def se_puede_guardar_junto(it: dict) -> bool:
-    """Entra en "Guardar X fotos": se leyó bien (✅ o ⚠️), tiene GTIN y serie y no es un duplicado pendiente."""
-    return it["estado"] != ESTADO_OTRA_FOTO and not faltantes(datos_de(it)) and not it.get("duplicado")
+    """Entra en "Guardar X fotos": se leyó bien (✅ o ⚠️) y tiene GTIN y serie."""
+    return it["estado"] != ESTADO_OTRA_FOTO and not faltantes(datos_de(it))
 
 
 def guardar_varios(lista: list[dict]) -> None:
-    """Guarda de una vez todas las lecturas buenas. Las que ya estaban cargadas quedan
-    en pantalla con el aviso de duplicado, para elegir qué hacer con cada una."""
-    guardadas = 0
+    """Guarda de una vez todas las lecturas buenas. Las que ya estaban cargadas se descartan
+    sin preguntar (pedido de Edu, 5/12/2026): solo se avisa cuántas fueron."""
+    guardadas = descartadas = 0
     for it in lista:
         fila = fila_de(it)
-        previo = registro.buscar(fila["gtin"], fila["serie"])
-        if previo:
-            it["duplicado"] = previo
+        if registro.buscar(fila["gtin"], fila["serie"]):
+            cerrar_tarjeta(it, None)
+            descartadas += 1
             continue
         registro.guardar([fila])
         cerrar_tarjeta(it, None)
@@ -1044,11 +1044,41 @@ def guardar_varios(lista: list[dict]) -> None:
     if guardadas:
         st.session_state["avisos"].append(("success", f"✅ Se guardaron correctamente {guardadas} foto(s)."))
         animacion.listo(se_grabaron(guardadas))
-    duplicadas = len(lista) - guardadas
-    if duplicadas:
-        st.session_state["avisos"].append(
-            ("warning", f"⚠️ {duplicadas} ya estaba(n) cargada(s): quedaron abajo para que elijas si reemplazar o descartar.")
-        )
+    avisar_descartadas(descartadas)
+
+
+def se_descartaron(n: int) -> str:
+    """Aviso de las fotos que no se grabaron porque ya estaban cargadas (pedido de Edu, 5/12/2026)."""
+    if n == 1:
+        return "Se descartó 1 foto porque ya estaba cargada en el sistema."
+    return f"Se descartaron {n} fotos porque ya estaban cargadas en el sistema."
+
+
+def avisar_descartadas(n: int) -> None:
+    if n:
+        st.session_state["avisos"].append(("info", "♻️ " + se_descartaron(n)))
+
+
+def descartar_ya_cargadas(nuevos: list[dict]) -> int:
+    """Saca de la pantalla, sin grabar ni preguntar, los envases que ya están en el sistema
+    (mismo GTIN + serie en la planilla o en los meses archivados) o repetidos en la misma carga."""
+    vistos = {
+        (d["gtin"], d["serie"])
+        for d in (datos_de(x) for x in st.session_state["items"] if x not in nuevos)
+        if d["gtin"] and d["serie"]
+    }
+    descartadas = 0
+    for it in nuevos:
+        d = datos_de(it)
+        clave = (d["gtin"], d["serie"])
+        if not (d["gtin"] and d["serie"] and gtin_es_valido(d["gtin"])):
+            continue
+        if clave in vistos or registro.buscar(*clave):
+            cerrar_tarjeta(it, None)
+            descartadas += 1
+        else:
+            vistos.add(clave)
+    return descartadas
 
 
 def se_grabaron(n: int) -> str:
@@ -1094,11 +1124,11 @@ def cerrar_tarjeta(it: dict, aviso: tuple[str, str]) -> None:
 
 
 def guardar_item(it: dict) -> None:
-    """Guarda un envase. Si ya estaba cargado, no guarda y pregunta qué hacer."""
+    """Guarda un envase. Si ya estaba cargado, no lo graba ni pregunta: lo descarta y avisa."""
     fila = fila_de(it)
-    previo = registro.buscar(fila["gtin"], fila["serie"])
-    if previo:
-        it["duplicado"] = previo  # la tarjeta muestra el aviso con las opciones
+    if registro.buscar(fila["gtin"], fila["serie"]):
+        cerrar_tarjeta(it, None)
+        avisar_descartadas(1)
         return
     registro.guardar([fila])
     animacion.listo(se_grabaron(1))
@@ -1338,6 +1368,10 @@ with tab_leer:
             nuevos = [it for it in st.session_state["items"] if it.get("auto") is None]
             for it in nuevos:
                 it["auto"] = True
+            # Las que ya estaban cargadas se descartan sin preguntar (pedido de Edu, 5/12/2026).
+            descartadas = descartar_ya_cargadas(nuevos)
+            avisar_descartadas(descartadas)
+            nuevos = [it for it in nuevos if it in st.session_state["items"]]
             listas = [it for it in nuevos if it["estado"] == ESTADO_OK and se_puede_guardar_junto(it)]
             malas = [it for it in nuevos if it["estado"] == ESTADO_OTRA_FOTO or faltantes(datos_de(it))]
             if listas:
@@ -1349,7 +1383,7 @@ with tab_leer:
                 )
                 animacion.error("hubo un error en " + ("la foto cargada" if len(malas) == 1 else f"{len(malas)} fotos cargadas")
                                 + ". Sacá otra, está abajo con ❌")
-            if listas or malas:
+            if listas or malas or descartadas:
                 st.rerun()
 
     items = st.session_state["items"] if usuario else []
@@ -1380,32 +1414,12 @@ with tab_leer:
             st.markdown(f"### {it['estado']}")
             datos = datos_de(it)
             faltan = faltantes(datos)
-            previo = it.get("duplicado")
-            if previo and (previo.get("gtin"), previo.get("serie")) != (datos["gtin"], datos["serie"]):
-                it.pop("duplicado")  # se corrigió el GTIN o la serie: ya no es el mismo envase
-                previo = None
-            if previo:
-                st.warning(
-                    f"⚠️ **Este envase ya fue cargado.** Lo registró **{previo.get('usuario') or 'alguien'}** "
-                    f"el {previo.get('fecha_registro') or '(fecha desconocida)'} "
-                    f"(lote {previo.get('lote') or '-'}, vence {previo.get('vencimiento') or '-'}). ¿Qué querés hacer?"
-                )
-                b1, b2 = st.columns(2)
-                if b1.button("🔁 Reemplazar con estos datos", key=f"reemplazar_{it['id']}", use_container_width=True):
-                    registro.reemplazar(fila_de(it))
-                    animacion.listo('Registro reemplazado')
-                    cerrar_tarjeta(it, ("success", "🔁 Se reemplazó el registro anterior con los datos nuevos. Ya podés cargar la próxima foto."))
-                    st.rerun()
-                if b2.button("🗑️ Descartar y dejar el anterior", key=f"descartar_{it['id']}", use_container_width=True):
-                    cerrar_tarjeta(it, ("info", "Se descartó esta lectura. El registro anterior quedó como estaba."))
-                    st.rerun()
-            else:
-                etiqueta = "💾 Guardar" if it["estado"] == ESTADO_OK else "💾 Coincide con el envase: guardar"
-                if st.button(etiqueta, type="primary", key=f"guardar_{it['id']}", disabled=bool(faltan), use_container_width=True):
-                    guardar_item(it)
-                    st.rerun()
-                if faltan:
-                    st.caption("Para guardar: " + " y ".join(faltan) + ". Corregilo abajo o sacá otra foto.")
+            etiqueta = "💾 Guardar" if it["estado"] == ESTADO_OK else "💾 Coincide con el envase: guardar"
+            if st.button(etiqueta, type="primary", key=f"guardar_{it['id']}", disabled=bool(faltan), use_container_width=True):
+                guardar_item(it)
+                st.rerun()
+            if faltan:
+                st.caption("Para guardar: " + " y ".join(faltan) + ". Corregilo abajo o sacá otra foto.")
 
             if it["estado"] == ESTADO_OTRA_FOTO:
                 st.error(
