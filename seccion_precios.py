@@ -1171,7 +1171,7 @@ def _como_imprimir() -> None:
 # con su color y una línea que dice para qué sirve. Se toca uno y se ve solo esa pantalla.
 HERRAMIENTAS = [
     ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
-    ("mes", "🖨️", "Descuentos OTC", "Todos los del mes, por rubro", "#E07A1F"),
+    ("mes", "🖨️", "Descuentos Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
     ("prov", "🧴", "Acciones de proveedores", "Por laboratorio, marca o %", "#C2185B"),
     ("linea", "📋", "Ofertas por línea", "Toda una marca junta", "#7A5AC8"),
     ("agrupadas", "📊", "Ofertas agrupadas", "Por vencimiento, marca o tipo", "#2E86DE"),
