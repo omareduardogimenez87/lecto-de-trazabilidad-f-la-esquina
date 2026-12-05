@@ -199,7 +199,7 @@ def mostrar(donde: str) -> None:
         rubros = _sin_imprimir_cache(seccion_precios._mtime(ofertas.ARCHIVO_MES), dia, len(_impresos()))
         st.markdown(f"**💸 {carteles.NOMBRE_MES}: carteles que faltan imprimir**")
         if not rubros:
-            st.caption("No hay una lista de Descuentos OTC vigente.")
+            st.caption("No hay una lista de Ofertas Perfu/Salón vigente.")
         else:
             total = sum(len(r["faltan"]) + len(r["hechos"]) for r in rubros)
             faltan = sum(len(r["faltan"]) for r in rubros)

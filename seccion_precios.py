@@ -599,13 +599,13 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
             for col, (k, texto, n, _, _, claves, archivo_pdf) in zip(cols, partes):
                 # 📄 PDF: para el celular (Omar, 4/12/2026), se abre y se imprime o se comparte.
                 col.download_button(f"PDF {texto} ({n})", archivo_pdf, mime="application/pdf",
-                                    file_name=f"{nombre} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.pdf",
+                                    file_name=f"{nombre.replace('/', '-')} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.pdf",
                                     use_container_width=True, key=f"{fuente}_pdf_{k}",
                                     on_click=_anotar_impresos, args=([(c, nom, 1) for c, nom in claves],))
             cols = st.columns(2)
             for col, (k, texto, n, archivo, _, claves, _pdf) in zip(cols, partes):
                 col.download_button(f"Word {texto} ({n})", archivo,
-                                    file_name=f"{nombre} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.docx",
+                                    file_name=f"{nombre.replace('/', '-')} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.docx",
                                     mime=mime, use_container_width=True,
                                     key=f"{fuente}_{'con_precio' if k == 'con' else 'solo_pct'}",
                                     on_click=_anotar_impresos, args=([(c, nom, 1) for c, nom in claves],))
@@ -1171,7 +1171,7 @@ def _como_imprimir() -> None:
 # con su color y una línea que dice para qué sirve. Se toca uno y se ve solo esa pantalla.
 HERRAMIENTAS = [
     ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
-    ("mes", "🖨️", "Descuentos Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
+    ("mes", "🖨️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
     ("prov", "🧴", "Acciones de proveedores", "Por laboratorio, marca o %", "#C2185B"),
     ("linea", "📋", "Ofertas por línea", "Toda una marca junta", "#7A5AC8"),
     ("agrupadas", "📊", "Ofertas agrupadas", "Por vencimiento, marca o tipo", "#2E86DE"),

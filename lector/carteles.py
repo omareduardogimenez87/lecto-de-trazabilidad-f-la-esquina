@@ -846,7 +846,7 @@ LEYENDA_MI_ESQUINA = "Exclusivo Programa Adheridos a MI ESQUINA"  # Omar, 1/12/2
 
 
 # ------------------------------------------------------------ Descuentos comerciales OTC (mes)
-NOMBRE_MES = "Descuentos comerciales OTC"  # así los llama Omar (1/12/2026): el Excel mensual de sucursales
+NOMBRE_MES = "Ofertas Perfu/Salón"  # Omar, 5/12/2026 (antes "Descuentos comerciales OTC", 1/12): el Excel mensual de sucursales
 
 
 _NO_ES_MARCA = {"PL", "PANAL", "PAÑAL", "PAÑALES", "LINEA", "LA", "CREMA", "CEPILLO", "CEPILLOS", "TP", "ACF", "BW",

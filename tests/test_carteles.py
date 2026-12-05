@@ -492,9 +492,9 @@ def test_descuentos_comerciales_otc_en_gestion_de_precios(monkeypatch):
     at.session_state["quien_precios"] = "Johana"
     at.run()
     assert not at.exception
-    assert any("Descuentos Perfu/Salón" in b.label for b in at.button)
+    assert any("Ofertas Perfu/Salón" in b.label for b in at.button)
     herramienta(at, "mes")
-    assert any("Descuentos comerciales OTC" in m.value for m in at.markdown)
+    assert any("Ofertas Perfu/Salón" in m.value for m in at.markdown)
 
 
 def test_imprimir_por_marca_desde_gestion_de_precios():
