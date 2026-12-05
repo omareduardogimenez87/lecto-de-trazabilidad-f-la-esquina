@@ -29,6 +29,7 @@ import streamlit.components.v1 as components
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum
 import frases_carga
 import animacion
+import en_linea
 import informe_precios
 import seccion_german
 import perfiles
@@ -621,6 +622,7 @@ def _probar_clave(con_aviso: bool) -> None:
 
 
 def _salir_del_perfil() -> None:
+    en_linea.salir()  # deja de figurar en línea enseguida
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
               "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
               "persona_activa", "pedido_de", "quien_precios"):
@@ -686,6 +688,8 @@ if PERFIL:
                 ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
                 ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
+    # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
+    en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
