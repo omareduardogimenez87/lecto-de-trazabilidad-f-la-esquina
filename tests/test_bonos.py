@@ -38,3 +38,11 @@ def test_promo_con_codigo_solo_mientras_esta_vigente():
         if p.hasta:
             assert p not in bonos.promos_vigentes(a, date(p.hasta.year + 1, 1, 1))
             assert p in bonos.promos_vigentes(a, p.hasta)
+
+
+def test_laboratorios_sin_porcentaje_aplican_descuento():
+    """Omar, 5/12/2026: Domínguez, Panalab, Casasco, Eucerin, Codina, Eximia y Pierre Fabre aplican descuento (el % se ve en Zafiro)."""
+    from lector import bonos
+    marcados = {b.laboratorio for b in bonos.leer() if b.sin_porcentaje_cargado}
+    assert {"Domínguez", "Panalab", "Casasco", "Eucerin", "Pierre Fabre"} <= marcados
+    assert "Andrómaco" not in marcados

@@ -2234,6 +2234,8 @@ def mostrar_bonos(pregunta: str, hoy) -> list:
                 st.code(b.codigo, language=None)
             else:
                 st.markdown(f"**🎟️ Descuento {b.laboratorio}:** {b.codigo}{marcas}", unsafe_allow_html=True)
+            if b.sin_porcentaje_cargado:
+                st.markdown("✅ **Aplica descuento.** El % se ve en Zafiro al escanear el código (no está cargado en la app).")
             for pr in bonos.promos_vigentes(b, hoy):
                 vence = ("vence **hoy**" if pr.hasta == hoy else f"hasta el {pr.hasta:%d/%m/%Y}") if pr.hasta else "sin fecha de fin"
                 st.markdown(f"➕ Además, promo vigente **{pr.nombre}** ({pr.descuento}), {vence}. Código:")
