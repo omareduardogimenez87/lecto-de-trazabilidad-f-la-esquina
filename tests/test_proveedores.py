@@ -71,7 +71,7 @@ def test_acciones_de_proveedores_en_gestion_de_precios(monkeypatch):
     at.run()
     at.button(key="herr_prov").click().run()
     assert not at.exception
-    assert any("Acciones de proveedores" in m.value for m in at.markdown)
+    assert any("Ofertas Proveedores/Laboratorio" in m.value for m in at.markdown)
     from test_carteles import abrir_grupo
     abrir_grupo(at, "prov")
     at.checkbox(key=next(c.key for c in at.checkbox if c.key.endswith("_todos"))).check().run()
@@ -164,7 +164,7 @@ def test_escanear_de_laboratorio_con_lapiz_para_el_precio(monkeypatch):
     at.run()
     escanear(at, o.codigo)
     assert not at.exception
-    assert any("Acción de laboratorio" in m.value for m in at.markdown)
+    assert any("Oferta de laboratorio" in m.value for m in at.markdown)
     it = at.session_state["tanda"][-1]["id"]
     at.button(key=f"btn_lapiz_lab_{it}").click().run()
     at.number_input(key=f"precio_lab_{it}").set_value(20000.0).run()
@@ -232,3 +232,20 @@ def test_lapiz_en_articulo_sin_precio_del_excel_otc():
     at.button(key=f"guardar_lapiz_lab_{it}").click().run()
     assert not at.exception and registro.leer_borradores()["estado"].tolist() == [registro.TEMPORAL]
     assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
+
+
+def test_sistema_o_valida_solo_lo_ve_omar():
+    """Omar, 5/12/2026: el "🔑 Sistema o Valida" de Ver por lo ve solo él."""
+    from streamlit.testing.v1 import AppTest
+    from tests.test_carteles import APP, herramienta
+    for quien, lo_ve in (("Johana", False), ("Omar", True)):
+        at = AppTest.from_file(APP, default_timeout=90)
+        at.secrets["fotos_tienda"] = False
+        at.session_state["modo_precios"] = True
+        at.session_state["quien_precios"] = quien
+        at.run()
+        herramienta(at, "prov")
+        assert not at.exception
+        opciones = [o for b in at.get("button_group") for o in b.proto.options]
+        textos = " ".join(getattr(o, "content", str(o)) for o in opciones)
+        assert ("Sistema o Valida" in textos) == lo_ve, (quien, textos[:200])

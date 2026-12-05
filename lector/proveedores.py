@@ -26,7 +26,7 @@ from .consultas import normalizar
 from .ofertas import Oferta
 
 ARCHIVO = Path(__file__).resolve().parent.parent / "consultas" / "Acciones_Proveedores_Mes.xlsx"
-NOMBRE = "Acciones de proveedores"
+NOMBRE = "Ofertas Proveedores/Laboratorio"  # Omar, 5/12/2026 (antes "Acciones de proveedores")
 
 _PERIODO = re.compile(r"(\d{1,2})(?:\s*/\s*(\d{1,2}))?\s*al\s*(\d{1,2})(?:\s*/\s*(\d{1,2}))?", re.I)
 _CODIGO = re.compile(r"^\d{8,14}$")

@@ -275,7 +275,7 @@ def test_agrupar_ofertas():
     vig = carteles.agrupar(lista, "Vigencia", hoy)
     assert vig["⏳ Vencen esta semana (7 días)"] == [a] and vig["📅 Ofertas del mes (vencen en 8 a 31 días)"] == [b] and vig["🆕 Empiezan hoy"] == [c]
     assert set(carteles.agrupar(lista, "Laboratorio o marca", hoy)) == {"GENOMMA", "BAYER", "DOVE"}
-    tipos = carteles.agrupar(lista, "Tipo de producto", hoy, referencias={id(a): "Analgésico y antipirético"})
+    tipos = carteles.agrupar(lista, "Rubro", hoy, referencias={id(a): "Analgésico y antipirético"})
     assert tipos["Analgésicos y antiinflamatorios"] == [a] and tipos["Capilares"] == [c]
     assert tipos[carteles.OTROS_OTC] == [b]
     assert list(carteles.agrupar(lista, "Nombre (A-Z)", hoy)) == ["B", "D", "T"]
@@ -668,3 +668,50 @@ def test_porcentajes_de_mayor_a_menor():
     import seccion_precios
     assert seccion_precios._ordenar_grupos("% de descuento", {"15%", "50%", "Sin %", "5%"}) == ["50%", "15%", "5%", "Sin %"]
     assert [f for f, _ in seccion_precios.FILTROS_MES] == ["Rubro (leches, pañales, capilares…)", "Marca", "% de descuento"]
+
+
+def test_toda_la_linea_va_en_su_propio_boton():
+    """Omar, 5/12/2026: lo de "Toda la línea" (sin código ni $) va en "📦 Toda la línea" y no en los otros grupos."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    herramienta(at, "mes")
+    at.session_state["mes_elegir_por"] = "Marca"
+    at.run()
+    assert not any(e.label.startswith("ALGABO") for e in at.expander)
+    at.session_state["mes_elegir_por"] = "Toda la línea"
+    at.run()
+    capilares = [e for e in at.expander if "Capilares (" in e.label]
+    assert capilares
+    at.session_state[capilares[0].key] = True
+    at.run()
+    textos = [c.label for c in at.checkbox if "ALGABO" in c.label]
+    assert textos and "TODA LA LINEA" in textos[0].upper()
+    assert not at.exception
+
+
+def test_boton_2x1_y_no_en_los_otros():
+    """Omar, 5/12/2026: botón 2x1 con todos los 2x1 juntos; esos no aparecen en Perfu/Salón ni en proveedores."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    herramienta(at, "dosx1")
+    assert not at.exception
+    grupos = [e for e in at.expander if (e.key or "").startswith("dosx1_grupo_")]
+    assert grupos
+    for e in grupos:
+        at.session_state[e.key] = True
+    at.run()
+    nombres = " ".join(c.label for c in at.checkbox)
+    assert "TAFIROL DUO" in nombres and "2X1" in nombres
+    herramienta(at, "mes")
+    at.session_state["mes_elegir_por"] = "Marca"
+    at.run()
+    for e in [e for e in at.expander if (e.key or "").startswith("mes_grupo_") and e.label.startswith(("COLGATE", "ELMEX"))]:
+        at.session_state[e.key] = True
+    at.run()
+    assert not any("2X1" in c.label for c in at.checkbox)

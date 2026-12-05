@@ -35,6 +35,7 @@ import perfiles
 import quien_sos
 import seccion_precios
 import exportar
+from textos_ayuda import ayuda_oculta
 from cache_seguro import cache_objetos
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
@@ -1659,8 +1660,8 @@ if tab_mios is not None:
             st.info("Todavía no grabaste nada. Cuando guardes una foto, aparece acá." if solo_mio
                     else "Todavía no hay nada grabado.")
         else:
-            st.caption(("Lo que grabaste vos" if solo_mio else "Lo que grabó todo el equipo")
-                       + " y todavía no se archivó. Lo más nuevo arriba.")
+            ayuda_oculta(("Lo que grabaste vos" if solo_mio else "Lo que grabó todo el equipo")
+                  + " y todavía no se archivó. Lo más nuevo arriba.")
             buscar_mio = st.text_input("Buscar (GTIN, serie o lote)", key="buscar_mios")
             vista_mia = mios.iloc[::-1]
             if buscar_mio.strip():
@@ -1689,8 +1690,8 @@ if puede_ver_registros:
                 st.markdown(f"### 📝 {len(vista)} registro(s) para revisar"
                             + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
                 tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
-                st.caption(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
-                           "Pasan a 📦 Archivados. Lo más nuevo arriba.")
+                ayuda_oculta(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
+                      "Pasan a 📦 Archivados. Lo más nuevo arriba.")
                 # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
                 tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
@@ -1719,7 +1720,7 @@ if puede_ver_registros:
         if not meses:
             st.info("Todavía no hay nada archivado. Cuando marques registros como revisados, aparecen acá.")
         if meses:
-            st.caption("Lo que una farmacéutica ya revisó, separado por mes. Lo más nuevo arriba.")
+            ayuda_oculta("Lo que una farmacéutica ya revisó, separado por mes. Lo más nuevo arriba.")
             cerrados = [registro.nombre_del_mes(m) for m in meses if registro.mes_cerrado(m)]
             if cerrados:
                 st.info(
@@ -1761,7 +1762,7 @@ if puede_ver_registros:
                         f"eliminar_mes_{mes}", f"🗑️ Eliminar {registro.nombre_del_mes(mes)}", eliminar_este_mes
                     )
             else:
-                st.caption("Este mes todavía no terminó. Cuando empiece el mes siguiente, vas a poder eliminar su archivo.")
+                ayuda_oculta("Este mes todavía no terminó. Cuando empiece el mes siguiente, vas a poder eliminar su archivo.")
 
 # ------------------------------------------------------------ consultas rápidas del mostrador (sin IA)
 # Busca en consultas/Base_Consultas_Mostrador_Mitre.md. Solo muestra lo que está escrito ahí;
@@ -2162,8 +2163,8 @@ def mostrar_alfabeta(medicamento: str, con_cartel: bool = False) -> bool:
             st.markdown("💊 " + alfabeta.resumen(pagina, medicamento if es_droga else ""))
             st.link_button(f"Ver {pagina.marca.title()} en AlfaBeta", pagina.url, use_container_width=True)
     if mostro:
-        st.caption("PAMI AF = lo que paga el afiliado de PAMI con el descuento. Precios de alfabeta.net, "
-                   "confirmá en el sistema antes de cobrar.")
+        ayuda_oculta("PAMI AF = lo que paga el afiliado de PAMI con el descuento. Precios de alfabeta.net, "
+              "confirmá en el sistema antes de cobrar.")
     elif es_droga or marcas:
         st.caption(f"AlfaBeta no tiene una página para **{medicamento}**"
                    + (f" (probé: {', '.join(marcas)})" if es_droga else "")
@@ -2314,7 +2315,7 @@ def mostrar_mas_buscados(lugar) -> None:
         if datos["sin_resultado"]:
             st.markdown("**🔍 Buscados que no se encontraron** (conviene cargarlos o revisar cómo se escriben)")
             st.markdown("  \n".join(f"- {t} · {n} {'vez' if n == 1 else 'veces'}" for t, n in datos["sin_resultado"]))
-        st.caption("Últimos 7 días. No se anotan números (DNI, matrículas ni códigos).")
+        ayuda_oculta("Últimos 7 días. No se anotan números (DNI, matrículas ni códigos).")
 
 
 def nueva_busqueda() -> None:
@@ -3107,7 +3108,7 @@ if consultas.ARCHIVO.exists():
             for cajon, contenido in cajones.mapa(items_cajones).items():
                 st.markdown(f"**🗄️ {cajon}**  \n" + " · ".join(
                     it.nombre + (" ⚠️" if it.a_confirmar else "") for it in contenido))
-            st.caption("⚠️ = nombre a confirmar (revisar la caja).")
+            ayuda_oculta("⚠️ = nombre a confirmar (revisar la caja).")
         elif categoria == OFERTAS_ETIQUETA:
             # Todas las ofertas juntas: promos de la semana (tarjetas, bancos, laboratorios) y productos.
             # Una tarjeta por promo (se lee mejor en el celular que la tabla). Las vencidas no se muestran.
