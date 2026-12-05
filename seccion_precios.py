@@ -291,7 +291,8 @@ def _descripcion(o: Oferta, precio: float | None) -> str:
     elif o.precio_oferta is not None:
         lineas.append(f"💲 Precio de oferta {plata_md(o.precio_oferta)}")
     if o.id.startswith("borrador-"):
-        lineas.append(f"✅ _Precio validado por Omar_")
+        lineas.append("⏳ _Precio temporal, falta que Omar lo confirme_" if o.nota.startswith("Precio temporal")
+                      else "✅ _Precio validado por Omar_")
     return "  \n".join(l for l in lineas if l)
 
 
@@ -349,6 +350,8 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
                              args=(f"crear_{it['id']}",))
             return
         c_txt.markdown(_descripcion(o, it["precio"]))
+        if _es_de_laboratorio(o):
+            _lapiz_precio_laboratorio(it, o, c_txt)
         if est == carteles.LISTO:
             c_txt.markdown(f"{icono} **Listo para imprimir**")
             st.session_state.setdefault(f"copias_{it['id']}", it.get("copias", 1))
@@ -524,7 +527,7 @@ def _de_proveedores_seccion(del_excel: list[Oferta]) -> None:
                         proveedores.NOMBRE, carteles.GRUPOS_PROVEEDORES, FILTROS_PROVEEDORES,
                         _mtime(proveedores.ARCHIVO), "Ej. cerave, solar, effaclar",
                         "El Excel de proveedores no trae precios: los carteles salen con el % y el código. "
-                        "Para que salgan con precio, cargale el precio regular en ✏️ Cargar precio regular.",
+                        "Para que salgan con precio, tocá ✏️ Cargar o editar precio.",
                         extra=lambda: _cargar_precio_laboratorio(lista))
 
 
@@ -556,12 +559,26 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
             k_todos = f"{fuente}_el_{ronda}_{g}_todos"
             st.checkbox("Tildar todos", key=k_todos, on_change=_tildar_todos,
                         args=(k_todos, [f"{fuente}_el_{ronda}_{g}_{i}" for i in range(len(todos))]))
+            por_codigo = {ofertas.solo_digitos(o.codigo).lstrip("0"): o for o in lista if o.codigo}
             for i, c in enumerate(todos):
                 precio = (f"PRECIO REGULAR {carteles.plata(c.regular)} · " if c.regular is not None else "")
                 oferta = (f"{carteles.plata(c.oferta)}" if c.oferta is not None else "solo %")
                 pct = f"{round(c.descuento * 100)}%DTO " if c.descuento else (c.texto_oferta or "")
-                st.checkbox(f"**{c.nombre}** · {c.linea2}  \n{precio}{pct}{oferta}".replace("$", "\\$"),
-                            key=f"{fuente}_el_{ronda}_{g}_{i}")
+                texto = f"**{c.nombre}** · {c.linea2}  \n{precio}{pct}{oferta}".replace("$", "\\$")
+                o = por_codigo.get(c.linea2.lstrip("0")) if fuente == "prov" and c.linea2.isdigit() else None
+                if o is None:
+                    st.checkbox(texto, key=f"{fuente}_el_{ronda}_{g}_{i}")
+                    continue
+                # ✏️ Cargar o editar precio en cada artículo de laboratorio (pedido de Omar, 5/12/2026).
+                c_tilde, c_lapiz = st.columns([3, 2], vertical_alignment="center")
+                c_tilde.checkbox(texto, key=f"{fuente}_el_{ronda}_{g}_{i}")
+                k_ab = f"{fuente}_lapiz_abierto"
+                abierto = st.session_state.get(k_ab) == o.codigo
+                c_lapiz.button("✖️ Cerrar" if abierto else "✏️ Cargar o editar precio", key=f"{fuente}_lapiz_{g}_{i}",
+                               use_container_width=True, on_click=_abrir_lapiz, args=(k_ab, None if abierto else o.codigo))
+                if abierto:  # solo el que se tocó dibuja el precio (si no, la lista se pone lenta)
+                    with st.container(border=True):
+                        _editar_precio_laboratorio(o, f"{g}_{i}")
         elegidos += marcados
     if not elegidos:
         return
@@ -589,6 +606,65 @@ def _destildar(fuente: str) -> None:
     st.session_state[k] = st.session_state.get(k, 0) + 1
 
 
+def _guardar_precio_temporal(o: Oferta, precio: float, nombre: str) -> dict:
+    """Graba el precio regular de una acción de laboratorio como temporal (Omar lo confirma después)."""
+    fila = registro.guardar_borrador({
+        "propuso": nombre, "codigo": o.codigo, "producto": o.producto, "presentacion": o.presentacion,
+        "laboratorio": o.laboratorio, "oferta": o.oferta or "Descuento",
+        "descuento": f"{o.descuento:.2f}" if o.descuento else "", "precio": f"{float(precio):.2f}",
+        "desde": o.desde.strftime("%d/%m/%Y") if o.desde else "",
+        "hasta": o.hasta.strftime("%d/%m/%Y") if o.hasta else "",
+        "nota": "Precio regular de acción de laboratorio."}, estado=registro.TEMPORAL)
+    _olvidar_borradores()
+    animacion.listo("Precio guardado")
+    return fila
+
+
+def _abrir_lapiz(k: str, codigo: str | None) -> None:
+    st.session_state[k] = codigo
+
+
+def _editar_precio_laboratorio(o: Oferta, k: str) -> None:
+    """Lo de adentro del ✏️ de cada artículo de laboratorio en ☑️ Elegir uno por uno."""
+    st.markdown(f"**{o.producto}** · {o.codigo}")
+    nombre = (personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar()) or {})
+    nombre = f"{nombre['nombre']} ({nombre['puesto']})" if nombre.get("puesto") else nombre.get("nombre", "")
+    precio = st.number_input("Precio regular $", 0.0, value=o.precio, step=100.0, format="%.2f",
+                             key=f"lab_pop_precio_{k}", placeholder="Ej. 25000")
+    if not nombre:
+        st.caption("☝️ Tocá tu nombre arriba, en 👤 ¿Quién sos?")
+    if st.button("💾 Guardar precio (temporal)", key=f"lab_pop_guardar_{k}", type="primary",
+                 disabled=not (precio and nombre)):
+        _guardar_precio_temporal(o, precio, nombre)
+        st.session_state["prov_lapiz_abierto"] = None
+        st.toast(f"💾 {o.producto}: {carteles.plata(precio)}. Ya sale en el cartel; Omar lo confirma después.")
+        st.rerun()
+
+
+def _es_de_laboratorio(o: Oferta) -> bool:
+    """Acción de laboratorio o proveedor, o su precio temporal ya cargado."""
+    return o.origen == "proveedores" or o.nota.startswith("Precio temporal")
+
+
+def _lapiz_precio_laboratorio(it: dict, o: Oferta, col) -> None:
+    """🧴 Al escanear un artículo de laboratorio: queda marcado y con ✏️ para cargarle el precio regular
+    ahí mismo (pedido de Omar, 5/12/2026). Se graba como temporal, igual que en Acciones de proveedores."""
+    col.markdown("🧴 **Acción de laboratorio**" + ("" if o.precio else " · sin precio regular (sale solo con el %)"))
+    k = f"lapiz_lab_{it['id']}"
+    if not st.session_state.get(k):
+        col.button("✏️ Cargar o editar precio", key=f"btn_{k}", on_click=_abrir_crear, args=(k,))
+        return
+    nombre = _nombre("lab_tarjeta")
+    precio = col.number_input("Precio regular $", 0.0, value=o.precio, step=100.0, format="%.2f",
+                              key=f"precio_lab_{it['id']}", placeholder="Ej. 25000")
+    if col.button("💾 Guardar precio (temporal)", key=f"guardar_{k}", type="primary", disabled=not (precio and nombre)):
+        fila = _guardar_precio_temporal(o, precio, nombre)
+        it["oferta"], it["precio"] = carteles.oferta_de_borrador(fila), None
+        st.session_state[k] = False
+        st.toast(f"💾 {o.producto}: {carteles.plata(precio)}. Ya sale en el cartel; Omar lo confirma después.")
+        st.rerun()
+
+
 def _precios_cargados() -> tuple[tuple[str, float], ...]:
     """(código sin ceros adelante, precio regular) de los validados por Omar y los temporales."""
     return tuple(sorted((ofertas.solo_digitos(o.codigo).lstrip("0"), float(o.precio))
@@ -601,7 +677,7 @@ def _cargar_precio_laboratorio(lista: list[Oferta]) -> None:
     (si está mal, lo corrige ahí mismo y lo aprueba)."""
     cargados = {c: p for c, p in _precios_cargados()}
     temporales = [b for b in _borradores() if b.get("estado") == registro.TEMPORAL]
-    with st.expander("✏️ Cargar precio regular" + (f" · {len(temporales)} temporal(es) sin confirmar" if temporales else "")):
+    with st.expander("✏️ Cargar o editar precio" + (f" · {len(temporales)} temporal(es) sin confirmar" if temporales else "")):
         if aviso := st.session_state.pop("precio_lab_ok", None):
             st.success(aviso)
         nombre = _nombre("lab_nombre")
@@ -629,15 +705,7 @@ def _cargar_precio_laboratorio(lista: list[Oferta]) -> None:
                        f"{round(o.descuento * 100)}%DTO {carteles.plata(precio * (1 - o.descuento))}")
         if st.button("💾 Guardar precio (temporal)", key=f"lab_guardar_{ronda}", type="primary",
                      disabled=not (precio and nombre), use_container_width=True):
-            registro.guardar_borrador({
-                "propuso": nombre, "codigo": o.codigo, "producto": o.producto, "presentacion": o.presentacion,
-                "laboratorio": o.laboratorio, "oferta": o.oferta or "Descuento",
-                "descuento": f"{o.descuento:.2f}" if o.descuento else "", "precio": f"{float(precio):.2f}",
-                "desde": o.desde.strftime("%d/%m/%Y") if o.desde else "",
-                "hasta": o.hasta.strftime("%d/%m/%Y") if o.hasta else "",
-                "nota": "Precio regular de acción de laboratorio."}, estado=registro.TEMPORAL)
-            _olvidar_borradores()
-            animacion.listo("Precio guardado")
+            _guardar_precio_temporal(o, precio, nombre)
             st.session_state["precio_lab_ok"] = (f"Listo: {o.producto} queda con {carteles.plata(precio)}. Ya sale en "
                                                  "los carteles; Omar lo confirma después.")
             st.session_state["ronda_precio_lab"] = ronda + 1
