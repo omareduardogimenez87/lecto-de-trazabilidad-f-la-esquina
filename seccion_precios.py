@@ -551,20 +551,25 @@ def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
 ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nutric", "🥣"), ("bebe", "🧸"), ("niño", "🧸"),
                 ("capilar", "💇"), ("colora", "🎨"), ("hogar", "🏠"), ("intim", "🌸"), ("dental", "🦷"),
                 ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
-                ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐")]
+                ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐"),
+                # Rubros de Ofertas Proveedores/Laboratorio (5/12/2026)
+                ("labio", "💄"), ("uñas", "💅"), ("ojos", "👁️"), ("rostro", "🎨"), ("limpieza", "🫧"),
+                ("facial", "🧴"), ("corporal", "🧴"), ("fragan", "💐"), ("accesorio", "🪞"), ("repelen", "🦟"),
+                ("otros", "📦")]
 # Omar, 5/12/2026: en Ofertas Perfu/Salón se sacó "Por proveedor o laboratorio" (queda en Acciones de proveedores).
-TODA_LA_LINEA = "Toda la línea"
+DOS_X_UNO = "2x1"
 FILTROS_2X1 = [("Proveedor o laboratorio", "🏭 Por laboratorio")]
 FILTROS_MES = [("Rubro (leches, pañales, capilares…)", "🗂️ Por rubro"), ("Marca", "🏷️ Por marca"),
                ("% de descuento", "％ Por descuento")]
-FILTROS_PROVEEDORES = [("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("Marca o línea", "🏷️ Por marca o línea"),
+# Omar, 5/12/2026: mismos nombres y mismo orden que en Perfu/Salón (el laboratorio va donde allá está el rubro).
+FILTROS_PROVEEDORES = [("Rubro", "🗂️ Por rubro"), ("Proveedor o laboratorio", "🏭 Por laboratorio"), ("Marca o línea", "🏷️ Por marca"),
                        ("% de descuento", "％ Por descuento"), ("Cómo se aplica (Sistema o Valida)", "🔑 Sistema o Valida")]
 
 
 def _ordenar_grupos(criterio: str, grupos) -> list[str]:
     """Por nombre; los % siempre de mayor a menor (Omar, 5/12/2026), con "Sin %" al final."""
     if not criterio.startswith("% de descuento"):
-        return sorted(grupos)
+        return sorted(grupos, key=lambda g: (g == "Otros", g))  # "Otros", al final (Omar, 5/12/2026)
 
     def pct(g: str) -> float:
         try:
@@ -592,7 +597,7 @@ def _del_mes(del_excel: list[Oferta]) -> None:
     2/12/2026 (pedido de Edu): arriba Buscar por nombre (con sugerencias si está mal escrito) y abajo un
     desplegable por rubro, marca, proveedor y %, con botones e íconos, que no estiran la página."""
     dia = hoy()
-    lista = [o for o in del_excel if o.origen == "mes" and o.vigencia(dia) == "vigente" and not carteles.va_en_2x1(o)]
+    lista = [o for o in del_excel if o.origen == "mes" and o.vigencia(dia) == "vigente"]  # los 2x1, en su botón de "Ver por"
     if not lista:
         return
     p = carteles.periodo(lista)
@@ -617,7 +622,7 @@ def _dosx1(del_excel: list[Oferta]) -> None:
 
 def _de_proveedores_seccion(del_excel: list[Oferta]) -> None:
     """🧴 Acciones de proveedores del mes (Omar, 1/12/2026), con los mismos filtros que los Descuentos OTC."""
-    lista = [o for o in del_excel if o.origen == "proveedores" and not carteles.va_en_2x1(o)]
+    lista = [o for o in del_excel if o.origen == "proveedores"]  # los 2x1, en su botón de "Ver por"
     if not lista:
         return
     _imprimir_por_grupo("prov", lista, f"💄💅 {proveedores.NOMBRE} ({len({o.laboratorio for o in lista})} proveedores)",
@@ -645,15 +650,21 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     # "🔑 Sistema o Valida" lo ve solo Omar (pedido de Omar, 5/12/2026).
     if not _es_omar():
         etiquetas.pop("Cómo se aplica (Sistema o Valida)", None)
-    # Omar, 5/12/2026: lo de "Toda la línea" (sin código y sin $) va en su propio botón y no se mezcla con los otros grupos.
-    if any(carteles.es_toda_la_linea(o) for o in lista):
-        etiquetas[TODA_LA_LINEA] = "📦 Toda la línea"
+    # Omar, 5/12/2026: "📦 Toda la línea" se sacó; en su lugar va "2️⃣ 2x1" con los 2x1 de esta sección,
+    # que no aparecen en los otros grupos. Los de toda la línea vuelven a sus grupos de siempre.
+    hay_2x1 = fuente != "dosx1" and any(carteles.va_en_2x1(o) for o in lista)
+    if hay_2x1:
+        etiquetas[DOS_X_UNO] = "2️⃣ 2x1"
     if st.session_state.get(f"{fuente}_elegir_por") not in etiquetas:
         st.session_state.pop(f"{fuente}_elegir_por", None)
     criterio = st.segmented_control("Ver por", list(etiquetas), format_func=lambda c: etiquetas[c],
                                     key=f"{fuente}_elegir_por", default=filtros_def[0][0]) or filtros_def[0][0]
-    definicion = {**definicion, TODA_LA_LINEA: lambda o: o.rubro or o.laboratorio or "—"}
-    lista = [o for o in lista if carteles.es_toda_la_linea(o) == (criterio == TODA_LA_LINEA)]
+    definicion = {**definicion, DOS_X_UNO: carteles.GRUPOS_2X1["Proveedor o laboratorio"]}
+    if fuente != "dosx1":
+        lista = [o for o in lista if carteles.va_en_2x1(o) == (criterio == DOS_X_UNO)]
+    if criterio == DOS_X_UNO and not any(not carteles.por_que_no(o) for o in lista):
+        st.info("Los 2x1 de esta sección todavía no tienen precio regular: cargalo en ✏️ Cargar o editar precio, "
+                "más abajo, y aparecen acá.")
     clave = definicion[criterio]
     grupos = _ordenar_grupos(criterio, {clave(o) for o in lista if o.vigencia(dia) == "vigente"})
     if filtros.get(criterio):
@@ -667,18 +678,25 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     for g in grupos:
         f = {**filtros, criterio: [g]}
         con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros=f, grupos_def=definicion)
-        todos = con + sin
+        # Los de "toda la línea" (sin código) van al final del grupo (Omar, 5/12/2026).
+        todos = sorted(con + sin, key=lambda c: not c.linea2.isdigit())
         if not todos:
             continue
         ids = [_id_cartel(c) for c in todos]
         elegidos += [c for c, cid in zip(todos, ids) if cid in tildados]
-        icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") or criterio == TODA_LA_LINEA else ""
+        icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
         # El título del desplegable no cambia al tildar: si cambiara, Streamlit lo arma de nuevo y en el
         # celular se cerraba y dejaba de responder (Omar, 5/12/2026). Se dibuja por dentro solo si está abierto.
-        caja = st.expander(f"{icono}{g} ({len(todos)})", key=f"{fuente}_grupo_{ronda}_{g}", on_change="rerun")
+        # Uno abierto por vez: al abrir otro, el anterior se cierra solo (Omar, 5/12/2026). Lo tildado no se pierde.
+        k_g = f"{fuente}_grupo_{ronda}_{g}"
+        caja = st.expander(f"{icono}{g} ({len(todos)})", key=k_g, on_change=_uno_por_vez,
+                           args=(k_g, f"{fuente}_grupo_{ronda}_"))
         if not caja.open:
             continue
         with caja:
+            # Las fotos del grupo se piden juntas y se esperan un poco, así se ven la primera vez (Omar, 5/12/2026).
+            if st.session_state.get("_precios_con_fotos", True):
+                miniaturas.esperar_fotos([c.linea2 for c in todos if c.linea2.isdigit()])
             n = sum(cid in tildados for cid in ids)
             if n:
                 st.caption(f"☑️ {n} tildado(s) en este grupo")
@@ -689,7 +707,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 precio = (f"PRECIO REGULAR {carteles.plata(c.regular)} · " if c.regular is not None else "")
                 oferta = (f"{carteles.plata(c.oferta)}" if c.oferta is not None else "solo %")
                 pct = f"{round(c.descuento * 100)}%DTO " if c.descuento else (c.texto_oferta or "")
-                abajo = c.linea2 or c.leyenda  # "toda la línea": sin código, va la leyenda (TODA LA LINEA)
+                abajo = c.linea2 if c.linea2.isdigit() else "📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
                 texto = f"**{c.nombre}** · {abajo}  \n{precio}{pct}{oferta}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
                 k_c = f"{fuente}_el_{ronda}_{g}_{i}"
@@ -781,13 +799,31 @@ def _guardar_precio_temporal(o: Oferta, precio: float, nombre: str) -> dict:
     return fila
 
 
+def _uno_por_vez(k: str, prefijo: str) -> None:
+    """Al abrir un grupo, se cierran los demás de la misma lista (acordeón)."""
+    if st.session_state.get(k):
+        for otra in [c for c in st.session_state if isinstance(c, str) and c.startswith(prefijo) and c != k]:
+            if st.session_state.get(otra) is True:
+                st.session_state[otra] = False
+
+
+CARGANDO_FOTO = """<div class="foto-cargando" title="Cargando foto"></div>
+<style>.foto-cargando { width: 44px; height: 44px; border-radius: 10px; background: #f3eefc; position: relative; }
+.foto-cargando::after { content: ""; position: absolute; inset: 11px; border-radius: 50%;
+  border: 3px solid #d9cdf3; border-top-color: #7A5AC8; animation: girar-foto .8s linear infinite; }
+@keyframes girar-foto { to { transform: rotate(360deg); } }</style>"""
+
+
 def _miniatura(col, codigo: str) -> None:
-    """La foto chiquita del artículo (la misma del Asistente), solo con el código de barras exacto."""
-    foto = None
+    """La foto chiquita del artículo (la misma del Asistente), solo con el código de barras exacto.
+    Mientras se busca, una ruedita de "cargando foto"; 💊 solo si no hay foto (Omar, 5/12/2026)."""
+    foto, listo = None, True
     if codigo and st.session_state.get("_precios_con_fotos", True):
-        foto, _ = miniaturas.foto_sin_esperar(codigo)
+        foto, listo = miniaturas.foto_sin_esperar(codigo)
     if foto:
         col.image(foto, width=44)
+    elif not listo:
+        col.markdown(CARGANDO_FOTO, unsafe_allow_html=True)
     else:
         col.markdown(SIN_FOTO.replace("64px", "44px").replace("1.8rem", "1.3rem"), unsafe_allow_html=True)
 
@@ -1646,6 +1682,11 @@ def _inicio() -> None:
                       key="extras_precios"):
         with st.popover("❓ Cómo imprimir", type="tertiary"):
             _pasos_imprimir()
+        # 🎟️ Resumen de descuentos por laboratorio, chico y desplegable (Omar, 5/12/2026).
+        with st.popover("🎟️ Descuentos por laboratorio", type="tertiary"):
+            import resumen_descuentos
+            st.markdown(resumen_descuentos.texto(hoy(), resumen_descuentos._mtime(resumen_descuentos.consultas.ARCHIVO),
+                                                 _mtime(proveedores.ARCHIVO), _mtime(ofertas.ARCHIVO_MES)))
         st.button("📝 Notas para Omar", key="herr_notas", type="tertiary", on_click=_ir_a, args=("notas",))
 
 

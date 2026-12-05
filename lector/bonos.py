@@ -29,6 +29,10 @@ class Promo:
     hasta: date | None
 
 
+# Omar, 5/12/2026: estos laboratorios también aplican descuento, aunque el % no esté cargado en la app.
+SIN_PORCENTAJE = ("dominguez", "panalab", "casasco", "eucerin", "carolina codina", "eximia", "pierre fabre")
+
+
 @dataclass
 class Bono:
     laboratorio: str  # "Andrómaco"
@@ -36,6 +40,11 @@ class Bono:
     codigo: str  # "5050100100420246" o el texto que haya ("Todos sus productos (sin código)")
     claves: list[str] = field(default_factory=list)
     promos: list[Promo] = field(default_factory=list)
+
+    @property
+    def sin_porcentaje_cargado(self) -> bool:
+        """Laboratorios que aplican descuento pero sin el % cargado este mes (Omar, 5/12/2026): se confirma en Zafiro."""
+        return any(_plano(self.laboratorio).startswith(x) for x in SIN_PORCENTAJE)
 
     @property
     def tiene_codigo(self) -> bool:

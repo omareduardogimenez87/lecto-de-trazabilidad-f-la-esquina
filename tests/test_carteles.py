@@ -112,7 +112,7 @@ def test_pagina_para_imprimir_directo():
     lista = [carteles.cartel_de(oferta())] * 7
     pagina = carteles.html(lista)
     assert pagina.count('class="cartel"') == 7 and pagina.count('class="hoja"') == 2  # 6 + 1, un corte cada 6
-    assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "Impact" in pagina
+    assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "letter-spacing" in pagina and "Impact" not in pagina
     assert "window.print()" not in pagina and "window.print()" in carteles.html(lista, imprimir_al_abrir=True)
     # En la térmica: todo negro y el renglón del precio en uno solo, achicándose si no entra (Omar, 4/12/2026)
     # Con un solo cartel, la hoja no queda apaisada (salía girada a lo largo del rollo, Omar 4/12/2026)
@@ -670,26 +670,29 @@ def test_porcentajes_de_mayor_a_menor():
     assert [f for f, _ in seccion_precios.FILTROS_MES] == ["Rubro (leches, pañales, capilares…)", "Marca", "% de descuento"]
 
 
-def test_toda_la_linea_va_en_su_propio_boton():
-    """Omar, 5/12/2026: lo de "Toda la línea" (sin código ni $) va en "📦 Toda la línea" y no en los otros grupos."""
+def test_ver_por_2x1_en_lugar_de_toda_la_linea():
+    """Omar, 5/12/2026: en "Ver por" se sacó "📦 Toda la línea" y va "2️⃣ 2x1"; los 2x1 no están en los otros grupos."""
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
     at.session_state["quien_precios"] = "Johana"
     at.run()
     herramienta(at, "mes")
+    textos = " ".join(getattr(o, "content", str(o)) for b in at.get("button_group") for o in b.proto.options)
+    assert "2x1" in textos and "Toda la l" not in textos
     at.session_state["mes_elegir_por"] = "Marca"
     at.run()
-    assert not any(e.label.startswith("ALGABO") for e in at.expander)
-    at.session_state["mes_elegir_por"] = "Toda la línea"
+    for e in [e for e in at.expander if (e.key or "").startswith("mes_grupo_") and e.label.startswith(("COLGATE", "ELMEX"))]:
+        at.session_state[e.key] = True
     at.run()
-    capilares = [e for e in at.expander if "Capilares (" in e.label]
-    assert capilares
-    at.session_state[capilares[0].key] = True
+    assert not any("2X1" in c.label for c in at.checkbox)
+    at.session_state["mes_elegir_por"] = "2x1"
     at.run()
-    textos = [c.label for c in at.checkbox if "ALGABO" in c.label]
-    assert textos and "TODA LA LINEA" in textos[0].upper()
-    assert not at.exception
+    grupos = [e for e in at.expander if (e.key or "").startswith("mes_grupo_")]
+    for e in grupos:
+        at.session_state[e.key] = True
+    at.run()
+    assert not at.exception and any("2X1" in c.label for c in at.checkbox)
 
 
 def test_boton_2x1_y_no_en_los_otros():
@@ -715,3 +718,27 @@ def test_boton_2x1_y_no_en_los_otros():
         at.session_state[e.key] = True
     at.run()
     assert not any("2X1" in c.label for c in at.checkbox)
+
+
+def test_2x1_oferta_pagas_cada_uno_y_precio_grande_legible():
+    """Omar, 5/12/2026: en el 2x1, arriba "OFERTA PAGÁS C/U" con la mitad (sin tachar) y abajo "2X1 PAGÁS $X".
+    El precio grande va en Arial negrita con aire entre números (la letra angosta empastaba el 5 y el 6)."""
+    from lector.carteles import Cartel, _parrafos, html
+    from lxml import etree
+    c = Cartel("GENIOL PLUS", "7796285289362", "A", None, None, regular=7320.10)
+    xml = "".join(etree.tostring(p, encoding="unicode") for p in _parrafos(c))
+    assert ">OFERTA PAGÁS C/U <" in xml and ">$3.660,05<" in xml and "strike" not in xml
+    assert "PRECIO REGULAR" not in xml and "$7.320,10" in xml
+    assert "Impact" not in xml and "spacing ns0:val=" in xml
+    assert "letter-spacing" in html([c])
+
+
+def test_grupos_uno_abierto_por_vez(monkeypatch):
+    """Omar, 5/12/2026: al abrir un grupo se cierra el anterior de la misma lista; lo tildado no se toca."""
+    import seccion_precios
+    estado = {"mes_grupo_0_Rubr_A": True, "mes_grupo_0_Rubr_B": True, "prov_grupo_0_X": True,
+              "mes_tildados_0_Rubr": {"x"}}
+    monkeypatch.setattr(seccion_precios.st, "session_state", estado)
+    seccion_precios._uno_por_vez("mes_grupo_0_Rubr_B", "mes_grupo_0_Rubr_")
+    assert estado["mes_grupo_0_Rubr_A"] is False and estado["mes_grupo_0_Rubr_B"] is True
+    assert estado["prov_grupo_0_X"] is True and estado["mes_tildados_0_Rubr"] == {"x"}

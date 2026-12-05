@@ -249,3 +249,17 @@ def test_sistema_o_valida_solo_lo_ve_omar():
         opciones = [o for b in at.get("button_group") for o in b.proto.options]
         textos = " ".join(getattr(o, "content", str(o)) for o in opciones)
         assert ("Sistema o Valida" in textos) == lo_ve, (quien, textos[:200])
+
+
+def test_rubro_deducido_y_otros_al_final():
+    """Omar, 5/12/2026: Por rubro en Proveedores/Laboratorio, deducido del nombre; lo dudoso va a "Otros"."""
+    from lector import rubros
+    from lector.ofertas import Oferta
+    o = lambda nombre, linea="": Oferta("x", nombre, "", "1", "Lab", "", 0.3, None, None, None, "", rubro=linea)
+    assert rubros.rubro(o("V LAB COLORISS 4G LYCHEE")) == "Labios"
+    assert rubros.rubro(o("RIMMEL-DELINEADOR LIQ GLAM EYE")) == "Ojos"
+    assert rubros.rubro(o("V ESM EFECTO GEL TRIUNFO 14ML")) == "Uñas"
+    assert rubros.rubro(o("Anti-Arrugas c/Vit CyRetinol", "Siscom")) in ("Cuidado facial", "Otros")
+    assert rubros.rubro(o("XYZ 123", "Isdinceutics")) == "Otros"
+    import seccion_precios
+    assert seccion_precios._ordenar_grupos("Rubro", {"Otros", "Uñas", "Labios"}) == ["Labios", "Uñas", "Otros"]
