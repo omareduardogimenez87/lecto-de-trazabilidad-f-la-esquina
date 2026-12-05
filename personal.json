@@ -15,7 +15,7 @@
     {"nombre": "Daiana Garnica", "sobrenombres": ["Daia", "Da"], "puesto": "Perfumería"},
     {"nombre": "Solana Orellana", "sobrenombres": ["Sol"], "puesto": "Perfumería"},
     {"nombre": "Gastón Colucci", "sobrenombres": ["Gasti", "Gasto", "Gas"], "puesto": "Repo/Carga"},
-    {"nombre": "Germán Francavilla", "sobrenombres": ["Ger", "Franca"], "puesto": "Repo/Carga"},
+    {"nombre": "Germán Francavilla", "sobrenombres": ["Ger", "Franca"], "puesto": "ROC"},
     {"nombre": "Analía Vásquez", "sobrenombres": ["Ana"], "puesto": "Mantenimiento"}
   ]
 }

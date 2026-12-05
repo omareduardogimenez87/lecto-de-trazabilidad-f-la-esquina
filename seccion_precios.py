@@ -302,28 +302,72 @@ def _quitar(id_: str) -> None:
     st.session_state["tanda"] = [it for it in _tanda() if it["id"] != id_]
 
 
-def _formulario_nuevo(it: dict) -> None:
-    """❓ El código no está en las listas: se carga a mano (solo para esta tanda)."""
-    with st.form(f"nuevo_{it['id']}", border=False):
+@cache_objetos(ttl=600)
+def _ficha_cache(codigo: str, con_web: bool, n_borradores: int):
+    from lector import ficha_codigo
+
+    ficha = ficha_codigo.de_la_app(codigo, _borradores())
+    return ficha_codigo.de_la_web(ficha) if con_web else ficha
+
+
+def _ficha(codigo: str, con_fotos: bool):
+    return _ficha_cache(codigo, bool(con_fotos), len(_borradores()))
+
+
+def _formulario_nuevo(it: dict, ficha=None) -> None:
+    """❓ El código no está en las listas: viene completo con lo que se encontró; se corrige lo que haga falta
+    (Omar, 5/12/2026: "editar o guardar nuevo artículo") y solo se carga el precio regular de Zafiro."""
+    k = it["id"]
+    with st.form(f"nuevo_{k}", border=False):
         c1, c2 = st.columns(2)
-        nombre = c1.text_input("Nombre", key=f"n_{it['id']}")
-        presentacion = c2.text_input("Presentación", key=f"p_{it['id']}")
-        c3, c4, c5 = st.columns(3)
-        tipo = c3.selectbox("Oferta", ["Descuento", "2x1"], key=f"t_{it['id']}")
-        pct = c4.number_input("% (si es descuento)", 0, 90, 0, 5, key=f"pc_{it['id']}")
-        precio = c5.number_input("Precio regular $", 0.0, step=100.0, format="%.2f", key=f"pr_{it['id']}")
-        c6, c7 = st.columns(2)
-        desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{it['id']}")
-        hasta = c7.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"h_{it['id']}")
-        if st.form_submit_button("Cargar en la tanda", type="primary"):
+        nombre = c1.text_input("Nombre", (ficha.producto if ficha else "").upper(), key=f"n_{k}")
+        presentacion = c2.text_input("Presentación", ficha.presentacion if ficha else "", key=f"p_{k}")
+        laboratorio = st.text_input("Laboratorio o marca", ficha.laboratorio if ficha else "", key=f"l_{k}")
+        precio = st.number_input("💲 Precio regular de Zafiro $", 0.0, value=None, step=100.0, format="%.2f",
+                                 key=f"pr_{k}", placeholder="Ej. 6850")
+        with st.expander("Oferta y fechas (si tiene)"):
+            c3, c4 = st.columns(2)
+            tipo = c3.selectbox("Oferta", ["Descuento", "2x1"], key=f"t_{k}")
+            pct = c4.number_input("% (si es descuento)", 0, 90, 0, 5, key=f"pc_{k}")
+            c6, c7 = st.columns(2)
+            desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{k}")
+            hasta = c7.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"h_{k}")
+        b1, b2 = st.columns(2)
+        guardar = b1.form_submit_button("💾 Guardar artículo nuevo", type="primary", use_container_width=True,
+                                        help="Queda guardado y ya se usa; a Omar le llega para confirmarlo")
+        solo_tanda = b2.form_submit_button("Solo para esta tanda", use_container_width=True)
+        if guardar or solo_tanda:
             if not nombre.strip() or not precio or (tipo == "Descuento" and not pct):
-                st.error("Completá el nombre, el precio y el % (si es descuento).")
-            else:
-                it["oferta"] = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
-                                      codigo=it["codigo"], laboratorio="", oferta=tipo,
-                                      descuento=pct / 100 if tipo == "Descuento" else None, precio=float(precio),
-                                      desde=desde, hasta=hasta, nota="Cargado a mano en la tanda")
-                st.rerun()
+                st.error("Completá el nombre, el precio regular y el % de la oferta (o elegí 2x1).")
+                return
+            o = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
+                       codigo=it["codigo"], laboratorio=laboratorio.strip(), oferta=tipo,
+                       descuento=pct / 100 if tipo == "Descuento" else None, precio=float(precio),
+                       desde=desde, hasta=hasta, nota="Cargado a mano en la tanda")
+            if guardar:
+                quien = _nombre_activo()
+                if not quien:
+                    st.error("Tocá tu nombre arriba para poder guardarlo.")
+                    return
+                fila = registro.guardar_borrador({
+                    "propuso": quien, "codigo": it["codigo"], "producto": o.producto, "presentacion": o.presentacion,
+                    "laboratorio": o.laboratorio, "oferta": tipo, "descuento": f"{o.descuento:.2f}" if o.descuento else "",
+                    "precio": f"{float(precio):.2f}", "desde": desde.strftime("%d/%m/%Y"),
+                    "hasta": hasta.strftime("%d/%m/%Y"),
+                    "nota": "Artículo nuevo escaneado. " + (f"Datos de: {', '.join(ficha.fuentes)}." if ficha and ficha.fuentes else "")},
+                    estado=registro.TEMPORAL)
+                _olvidar_borradores()
+                o = carteles.oferta_de_borrador(fila)
+                st.toast(f"💾 {o.producto} guardado. Ya se usa; Omar lo confirma después.")
+            it["oferta"] = o
+            st.rerun()
+
+
+def _nombre_activo() -> str:
+    p = personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar())
+    if not p:
+        return ""
+    return f"{p['nombre']} ({p['puesto']})" if p.get("puesto") else p["nombre"]
 
 
 def _abrir_crear(clave: str) -> None:
@@ -344,12 +388,17 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
         c_x.button("🗑️", key=f"quitar_{it['id']}", help="Sacar de la tanda", on_click=_quitar, args=(it["id"],))
         icono = carteles.ICONOS[est]
         if o is None:
+            # Código nuevo (Omar, 5/12/2026): se trae lo que haya en la app y en la web (mismo código exacto)
+            # y solo hay que cargar el precio regular de Zafiro.
+            ficha = _ficha(it["codigo"], con_fotos)
             c_txt.markdown(f"{icono} **Código {it['codigo']}: no está en las listas.**")
-            if st.session_state.get(f"crear_{it['id']}"):
-                _formulario_nuevo(it)
+            if ficha.producto:
+                c_txt.markdown(f"🔎 **{ficha.producto}** {ficha.presentacion}".rstrip()
+                               + (f" · {ficha.laboratorio}" if ficha.laboratorio else "")
+                               + f"  \n_Encontrado en: {', '.join(ficha.fuentes)}_")
             else:
-                c_txt.button("🆕 Crear artículo nuevo", key=f"btn_crear_{it['id']}", on_click=_abrir_crear,
-                             args=(f"crear_{it['id']}",))
+                c_txt.caption("No encontré datos de este código ni en la app ni en la web: completalos a mano.")
+            _formulario_nuevo(it, ficha)
             return
         c_txt.markdown(_descripcion(o, it["precio"]))
         if _lleva_lapiz(o, it["precio"]):
@@ -702,8 +751,7 @@ def _abrir_lapiz(k: str, codigo: str | None) -> None:
 def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_abierto") -> None:
     """Lo de adentro del ✏️ Cargar o editar precio (Elegir uno por uno, Ofertas agrupadas)."""
     st.markdown(f"**{o.producto}** · {o.codigo}")
-    nombre = (personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar()) or {})
-    nombre = f"{nombre['nombre']} ({nombre['puesto']})" if nombre.get("puesto") else nombre.get("nombre", "")
+    nombre = _nombre_activo()
     precio = st.number_input("Precio regular $", 0.0, value=o.precio, step=100.0, format="%.2f",
                              key=f"lab_pop_precio_{k}", placeholder="Ej. 25000")
     if not nombre:
@@ -1106,7 +1154,10 @@ def _nombre(key: str) -> str:
     if not p:
         st.caption("☝️ Tocá tu nombre arriba, en **👤 ¿Quién sos?**")
         return ""
-    st.caption(f"👤 Lo manda **{personal.etiqueta(p)}** (cambialo arriba, en 👤)")
+    import quien_sos
+
+    solo_uno = len(quien_sos.de_precios(quien_sos.cargar_usuarios())) == 1  # perfil de una persona: no hay a quién cambiar
+    st.caption(f"👤 Lo manda **{personal.etiqueta(p)}**" + ("" if solo_uno else " (cambialo arriba, en Cambiar de usuario)"))
     return f"{p['nombre']} ({p['puesto']})" if p["puesto"] else p["nombre"]
 
 
@@ -1345,7 +1396,7 @@ def _quien_sos(claves: dict | None = None) -> bool:
     if len(usuarios) == 1:  # el perfil tiene una sola persona (Germán): ya queda elegida, sin tocar el dibujo
         unico = next(iter(usuarios))
         st.session_state["quien_precios"] = unico
-        st.markdown(f"👤 **Sos {quien_sos.sos(unico, usuarios)}**")
+        quien_sos.fila_de_avatares(unico, usuarios, "quien_precios", "_precios")  # con su dibujo (5/12/2026)
         return not (unico in claves and not st.session_state.get(claves[unico][1]))
     import perfiles
 

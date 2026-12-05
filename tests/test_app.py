@@ -1224,7 +1224,7 @@ def test_perfil_german_precios_ya_elegido_y_sin_trazabilidad():
     at = _entrar(_con_perfiles(), "roc")
     at.button(key="btn_modo_precios").click().run()
     assert not at.exception and not _personas(at, "quien_precios")  # no elige dibujo
-    assert any("Sos" in m.value and "Germán" in m.value for m in at.markdown)
+    assert at.button(key="av_quien_precios_precios_Germán")  # con su dibujo, sin Cambiar de usuario (5/12/2026)
     assert "btn_modo_trazabilidad" not in [b.key for b in at.button] or not at.session_state["modo_trazabilidad"]
 
 

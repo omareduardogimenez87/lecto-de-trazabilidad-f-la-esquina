@@ -204,12 +204,10 @@ def test_seccion_precios_con_la_pistola():
     escanear(at, "7798140257998")  # repetido: se suma en la misma tarjeta, sin preguntar
     assert not any("ya está en la tanda" in w.value for w in at.warning)
     assert any("2 cartel(es) listo(s)" in m.value for m in at.markdown)
-    escanear(at, "1234567890123")  # no está: solo el aviso y el botón para crearlo
+    escanear(at, "1234567890123")  # no está: el formulario ya abierto, solo falta el precio de Zafiro (5/12/2026)
     assert any("no está en las listas" in m.value for m in at.markdown)
     nuevo = at.session_state["tanda"][-1]["id"]
-    assert not any(t.key == f"n_{nuevo}" for t in at.text_input)
-    at.button(key=f"btn_crear_{nuevo}").click().run()
-    assert any(t.key == f"n_{nuevo}" for t in at.text_input)
+    assert any(t.key == f"n_{nuevo}" for t in at.text_input) and at.number_input(key=f"pr_{nuevo}")
     escanear(at, "7798032935096")  # varios seguidos: se van sumando
     escanear(at, "7798140257998")  # otra vez el primero (con otros en el medio): se junta con los suyos
     tanda = at.session_state["tanda"]
@@ -621,3 +619,30 @@ def test_lapiz_solo_en_los_que_no_tienen_precio(monkeypatch):
     assert not at.exception
     con_precio = [c for c in at.checkbox if (c.key or "").startswith("mes_el_") and "PRECIO REGULAR" in c.label]
     assert con_precio and not any((b.key or "").startswith("mes_lapiz_") for b in at.button)
+
+
+def test_codigo_nuevo_trae_datos_y_se_guarda(monkeypatch):
+    """Omar, 5/12/2026: código que no está en las listas → datos de la app/web y solo se carga el precio."""
+    from lector import ficha_codigo, registro
+    import seccion_precios
+    monkeypatch.setattr(ficha_codigo, "_vtex_por_codigo", lambda base, c: {
+        "productName": "Crema Prueba Web 50 g", "brand": "Marca Web",
+        "items": [{"ean": c, "images": [{"imageUrl": "https://x/y.jpg"}]}]} if "farmacity" in base else None)
+    seccion_precios._ficha_cache.clear()
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = True
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    escanear(at, "7790000000997")
+    it = at.session_state["tanda"][-1]["id"]
+    assert any("Crema Prueba Web" in m.value and "Farmacity" in m.value for m in at.markdown)
+    assert at.text_input(key=f"n_{it}").value == "CREMA PRUEBA WEB 50 G"
+    assert at.text_input(key=f"l_{it}").value == "Marca Web"
+    at.number_input(key=f"pr_{it}").set_value(4321.0)
+    at.number_input(key=f"pc_{it}").set_value(20)
+    at.button[[b.label for b in at.button].index("💾 Guardar artículo nuevo")].click().run()
+    assert not at.exception
+    filas = registro.leer_borradores()
+    assert filas["estado"].tolist() == [registro.TEMPORAL] and filas["precio"].tolist() == ["4321.00"]
+    assert at.session_state["tanda"][-1]["oferta"].producto == "CREMA PRUEBA WEB 50 G"
