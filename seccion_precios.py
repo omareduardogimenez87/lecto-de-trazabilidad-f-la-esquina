@@ -679,6 +679,9 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         if not caja.open:
             continue
         with caja:
+            # Las fotos del grupo se piden juntas y se esperan un poco, así se ven la primera vez (Omar, 5/12/2026).
+            if st.session_state.get("_precios_con_fotos", True):
+                miniaturas.esperar_fotos([c.linea2 for c in todos if c.linea2.isdigit()])
             n = sum(cid in tildados for cid in ids)
             if n:
                 st.caption(f"☑️ {n} tildado(s) en este grupo")
