@@ -551,21 +551,25 @@ def _nombre_eleccion(grupos: list[str], buscar: str) -> str:
 ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nutric", "🥣"), ("bebe", "🧸"), ("niño", "🧸"),
                 ("capilar", "💇"), ("colora", "🎨"), ("hogar", "🏠"), ("intim", "🌸"), ("dental", "🦷"),
                 ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
-                ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐")]
+                ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐"),
+                # Rubros de Ofertas Proveedores/Laboratorio (5/12/2026)
+                ("labio", "💄"), ("uñas", "💅"), ("ojos", "👁️"), ("rostro", "🎨"), ("limpieza", "🫧"),
+                ("facial", "🧴"), ("corporal", "🧴"), ("fragan", "💐"), ("accesorio", "🪞"), ("repelen", "🦟"),
+                ("otros", "📦")]
 # Omar, 5/12/2026: en Ofertas Perfu/Salón se sacó "Por proveedor o laboratorio" (queda en Acciones de proveedores).
 DOS_X_UNO = "2x1"
 FILTROS_2X1 = [("Proveedor o laboratorio", "🏭 Por laboratorio")]
 FILTROS_MES = [("Rubro (leches, pañales, capilares…)", "🗂️ Por rubro"), ("Marca", "🏷️ Por marca"),
                ("% de descuento", "％ Por descuento")]
 # Omar, 5/12/2026: mismos nombres y mismo orden que en Perfu/Salón (el laboratorio va donde allá está el rubro).
-FILTROS_PROVEEDORES = [("Proveedor o laboratorio", "🏭 Por laboratorio"), ("Marca o línea", "🏷️ Por marca"),
+FILTROS_PROVEEDORES = [("Rubro", "🗂️ Por rubro"), ("Proveedor o laboratorio", "🏭 Por laboratorio"), ("Marca o línea", "🏷️ Por marca"),
                        ("% de descuento", "％ Por descuento"), ("Cómo se aplica (Sistema o Valida)", "🔑 Sistema o Valida")]
 
 
 def _ordenar_grupos(criterio: str, grupos) -> list[str]:
     """Por nombre; los % siempre de mayor a menor (Omar, 5/12/2026), con "Sin %" al final."""
     if not criterio.startswith("% de descuento"):
-        return sorted(grupos)
+        return sorted(grupos, key=lambda g: (g == "Otros", g))  # "Otros", al final (Omar, 5/12/2026)
 
     def pct(g: str) -> float:
         try:

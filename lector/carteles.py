@@ -932,6 +932,8 @@ def pct_del_mes(o: Oferta) -> str:
     return f"{round(c.descuento * 100)}%" if c and c.descuento else "Sin %"
 
 
+from . import rubros as _rubros  # noqa: E402
+
 # Cómo se pueden elegir los carteles para imprimir (Omar, 1/12: "por grupo, ej. todas leches, perfumes, por marca").
 GRUPOS_MES = {
     "Rubro (leches, pañales, capilares…)": lambda o: o.rubro or "—",
@@ -961,6 +963,7 @@ def _como_se_aplica(o: Oferta) -> str:
 
 # Acciones de proveedores (Omar, 1/12/2026): misma idea, con sus propios grupos.
 GRUPOS_PROVEEDORES = {
+    "Rubro": lambda o: _rubros.rubro(o),  # deducido del nombre (Omar, 5/12/2026)
     "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
     "Marca o línea": lambda o: o.rubro or "—",
     "% de descuento": pct_del_mes,
