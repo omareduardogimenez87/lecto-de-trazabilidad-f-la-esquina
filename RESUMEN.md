@@ -95,6 +95,10 @@ Para reemplazar uno: subirlo con **el mismo nombre** a `consultas/`.
 - 95–96: arreglo de caché (PicklingError).
 - 32, 97: horarios semanales.
 
+## Versión
+
+La app es la **versión 1.0** (5/12/2026); el número se ve chico abajo de todo (`VERSION` en `app.py`). Formato mayor.menor.arreglo: **1.0.1** arreglos, **1.1** funciones nuevas, **2.0** cambio grande. Cada PR que cambie algo visible sube el número.
+
 ## Cómo mantener este archivo
 
 Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y por qué). Si cambia una regla, un perfil, un secret o un archivo de datos, se corrige también la sección de arriba.
@@ -118,3 +122,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR 113 (5/12): Gestión de Precios. Un código nuevo se usa una sola vez y va a Validar de Omar. Se sacaron "Crear o editar artículo", "Filtrar e imprimir todo junto" y Word (quedan Imprimir y PDF). El precio regular sale tachado en todos los carteles. "Ver por" activo en violeta; % de mayor a menor; Perfu/Salón sin "Por proveedor". Botón "📦 Toda la línea" (sin código ni $, carteles.es_toda_la_linea) y botón de menú "2️⃣ 2x1" (carteles.va_en_2x1): esos artículos no aparecen en los otros grupos. "Tipo de producto" pasa a "Rubro". "Acciones de proveedores" pasa a "Ofertas Proveedores/Laboratorio" (ícono propio imagenes/iconos/perfume.svg + 💄💅); Perfu/Salón con 🛍️. "🔑 Sistema o Valida" lo ve solo Omar. Textos de ayuda de toda la app detrás de un ❓ chico (textos_ayuda.ayuda_oculta; ojo: no va dentro de otro popover).
 - PR 114 (5/12): Trazabilidad descarta sin preguntar los envases ya cargados (mismo GTIN + serie, o repetidos en la misma carga) y solo avisa "Se descartaron X fotos porque ya estaban cargadas en el sistema". Se sacaron Reemplazar/Descartar.
 - PR 115 (5/12): Gestión de Precios. Precio grande de todos los carteles en Arial negrita con aire entre números (la letra angosta empastaba el 5 y el 6 en la 3nStar). 2x1: arriba "OFERTA PAGÁS C/U $mitad" (sin tachar) y abajo "2X1 PAGÁS $X". Grupos: uno abierto por vez, fotos pedidas al abrir y ruedita mientras cargan. "Ver por" igual en Perfu/Salón y Proveedores/Laboratorio, con "2️⃣ 2x1" (los 2x1 no aparecen en otros grupos); "Toda la línea" se sacó y esos artículos van al final de cada grupo. Proveedores/Laboratorio con "Por rubro": consultas/Rubros_Proveedores.csv (revisado con la web por EAN y aprobado por Omar) y, si no está, lector/rubros.py por palabras; lo dudoso va a "Otros". "🎟️ Descuentos por laboratorio" (resumen_descuentos.py) en Precios y en Accesos rápidos; los labs sin % cargado dicen "aplica descuento, el % se ve en Zafiro".
+- PR 116 (5/12): "🟢 En línea" debajo de "Entraste como": dibujos con nombre de quienes usan la app ahora (en_linea.py, memoria del servidor, se actualiza sola cada 30 s, sale a los 2 min o al tocar Salir) y 👀 Ver quiénes con la lista. "Versión 1.0" chica en el pie (VERSION en app.py).
