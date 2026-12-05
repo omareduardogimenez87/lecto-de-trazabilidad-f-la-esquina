@@ -539,10 +539,24 @@ ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nu
                 ("capilar", "💇"), ("colora", "🎨"), ("hogar", "🏠"), ("intim", "🌸"), ("dental", "🦷"),
                 ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
                 ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐")]
+# Omar, 5/12/2026: en Ofertas Perfu/Salón se sacó "Por proveedor o laboratorio" (queda en Acciones de proveedores).
 FILTROS_MES = [("Rubro (leches, pañales, capilares…)", "🗂️ Por rubro"), ("Marca", "🏷️ Por marca"),
-               ("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("% de descuento", "％ Por descuento")]
+               ("% de descuento", "％ Por descuento")]
 FILTROS_PROVEEDORES = [("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("Marca o línea", "🏷️ Por marca o línea"),
                        ("% de descuento", "％ Por descuento"), ("Cómo se aplica (Sistema o Valida)", "🔑 Sistema o Valida")]
+
+
+def _ordenar_grupos(criterio: str, grupos) -> list[str]:
+    """Por nombre; los % siempre de mayor a menor (Omar, 5/12/2026), con "Sin %" al final."""
+    if not criterio.startswith("% de descuento"):
+        return sorted(grupos)
+
+    def pct(g: str) -> float:
+        try:
+            return -float(g.rstrip("%").replace(",", "."))
+        except ValueError:
+            return float("inf")
+    return sorted(grupos, key=lambda g: (pct(g), g))
 
 
 def _icono_rubro(rubro: str) -> str:
@@ -598,7 +612,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     criterio = st.segmented_control("Ver por", list(etiquetas), format_func=lambda c: etiquetas[c],
                                     key=f"{fuente}_elegir_por", default=filtros_def[0][0]) or filtros_def[0][0]
     clave = definicion[criterio]
-    grupos = sorted({clave(o) for o in lista if o.vigencia(dia) == "vigente"})
+    grupos = _ordenar_grupos(criterio, {clave(o) for o in lista if o.vigencia(dia) == "vigente"})
     if filtros.get(criterio):
         grupos = [g for g in grupos if g in filtros[criterio]]
     elegidos: list = []

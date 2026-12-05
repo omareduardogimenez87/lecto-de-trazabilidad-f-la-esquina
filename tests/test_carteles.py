@@ -661,3 +661,10 @@ def test_precio_regular_tachado_en_todos_los_carteles():
     i = h.find("$6.850,00")
     assert "line-through" in h[h.rfind("<span", 0, i):i]
     assert pdf([c])[:4] == b"%PDF"
+
+
+def test_porcentajes_de_mayor_a_menor():
+    """Omar, 5/12/2026: en "Ver por descuento" los % van siempre de mayor a menor, "Sin %" al final."""
+    import seccion_precios
+    assert seccion_precios._ordenar_grupos("% de descuento", {"15%", "50%", "Sin %", "5%"}) == ["50%", "15%", "5%", "Sin %"]
+    assert [f for f, _ in seccion_precios.FILTROS_MES] == ["Rubro (leches, pañales, capilares…)", "Marca", "% de descuento"]
