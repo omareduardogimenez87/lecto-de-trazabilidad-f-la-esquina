@@ -803,14 +803,14 @@ def test_asistente_arriba_y_secciones_desplegables():
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # Precios cerrado
     at.button(key="btn_modo_precios").click().run()
     tocar(at, "quien_precios", "Johana").run()
-    assert [b for b in at.button if b.key == "herr_escanear"]  # el menú ¿Qué querés hacer?
+    assert [b for b in at.button if b.key == "herr_mes"]  # el menú ¿Qué querés hacer?
     at.button(key="btn_modo_german").click().run()
     assert not at.session_state["modo_precios"]  # al abrir uno se cierra el otro (pedido de Edu, 2/12/2026)
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.button(key="btn_modo_german").label == "📢📬 Reportes a Germán ROC"
     assert at.session_state["pedido_de"] == "Johana"  # la que se eligió en Precios sigue elegida (Edu, 4/12/2026)
     at.button(key="btn_modo_precios").click().run()
-    assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
+    assert [b for b in at.button if b.key == "herr_mes"]  # el menú de Precios (con el lector arriba, 5/12)
     assert at.text_input(key="consulta_txt")  # el buscador del Asistente sigue arriba
 
 
@@ -914,7 +914,7 @@ def test_clave_apenas_tocan_el_dibujo(tmp_path, monkeypatch):
     assert any("Clave incorrecta" in e.value for e in at.error)
     at.text_input(key="clave_precios_german_ok").input("roc").run()  # entra sola
     assert not at.exception and at.session_state["german_ok"]
-    assert [b for b in at.button if b.key == "herr_escanear"]
+    assert [b for b in at.button if b.key == "herr_mes"]
 
 
 def test_volver_a_registrar_desde_archivados(tmp_path, monkeypatch):

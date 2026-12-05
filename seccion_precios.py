@@ -248,6 +248,8 @@ def al_escanear() -> None:
     st.session_state["pistola_n"] = n + 1
     if not codigo:
         return
+    if not st.session_state.get("herramienta_precios"):  # escaneado desde el menú: se abre la lista
+        st.session_state["herramienta_precios"] = "escanear"
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
     o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
@@ -377,6 +379,7 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
 
 
 ESTILO_AVISOS = """<style>
+.st-key-avisos_precios details { border: none !important; background: transparent !important; }
 .st-key-avisos_precios { border: 2px solid #F59E0B; border-left: 8px solid #F59E0B; border-radius: 1rem;
   background: #FFFBEB; padding: .8rem 1rem !important; gap: .35rem; margin-top: 1rem; }
 .st-key-avisos_precios .aviso { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem;
@@ -417,8 +420,9 @@ def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         return
     st.markdown(ESTILO_AVISOS, unsafe_allow_html=True)
     hay = sum(1 for a in avisos if a[0] != "ok")
-    with st.container(key="avisos_precios"):
-        st.markdown(f"**⚠️ Para revisar{f' ({hay})' if hay else ''}**" if hay else "**🗓️ Vigencia de las listas**")
+    # En un desplegable cerrado de entrada (Omar, 5/12/2026); el título dice si hay algo urgente.
+    titulo = f"⚠️ Para revisar ({hay})" if hay else "🗓️ Vigencia de las listas"
+    with st.container(key="avisos_precios"), st.expander(titulo, key="desplegable_avisos"):
         st.markdown("".join(f'<div class="aviso {c}"><span class="chip">{chip}</span><span>{t}</span></div>'
                             for c, chip, t in sorted(avisos, key=lambda a: ["urgente", "pronto", "ok"].index(a[0]))),
                     unsafe_allow_html=True)
@@ -1396,7 +1400,7 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     # Como las pantallas de autogestión (pedido de Edu, 2/12/2026): primero "¿Qué querés hacer?" con botones grandes
     # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
     abierta = st.session_state.get("herramienta_precios")
-    if abierta not in {c for c, *_ in HERRAMIENTAS}:
+    if abierta not in {c for c, *_ in HERRAMIENTAS} | {"notas", "imprimir"}:
         _inicio()  # primero ¿Qué querés hacer?, y abajo los avisos (pedido de Edu, 4/12/2026)
         _periodo(del_word, del_excel)
         return
@@ -1470,23 +1474,36 @@ def _escanear(con_fotos: bool) -> None:
 
 def _como_imprimir() -> None:
     with _caja("❓ Cómo imprimir"):
-        st.markdown(
-            "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
-            "2. Tocá **🖨️ Imprimir**: se abre la ventana de imprimir con los carteles. Elegí la **3nStar** y tocá "
-            "Imprimir. Salen uno abajo del otro, de a 6 por corte.\n"
-            "3. Si preferís Word, tocá **Word (.docx)**, abrilo y Archivo → Imprimir → **3nStar**.\n"
-            "4. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
-            "con el ancho de la 3nStar).\n\n"
-            "**Para que imprima directo, sin la ventana (solo en la PC de la farmacia):**\n"
-            "1. Poné la **3nStar** como impresora predeterminada de Windows (Configuración → Impresoras).\n"
-            "2. En el escritorio, clic derecho en el acceso directo de **Google Chrome** → Copiar y Pegar. "
-            "Al nuevo, clic derecho → Cambiar nombre: **Chrome para carteles**.\n"
-            "3. Clic derecho en *Chrome para carteles* → **Propiedades**. En **Destino**, al final, dejá un espacio "
-            "y agregá `--kiosk-printing`. Aceptar.\n"
-            "4. Cerrá **todas** las ventanas de Chrome y abrí la app desde *Chrome para carteles*. Desde ahí, "
-            "🖨️ Imprimir sale directo por la 3nStar.\n\n"
-            "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
-            "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
+        _pasos_imprimir()
+
+
+def _faltan() -> None:
+    """📋 Precios que faltan (Omar, 5/12/2026): los carteles del mes que nadie imprimió, por rubro, y lo que
+    hizo cada persona con su dibujo. Es lo mismo del Seguimiento de Precios de Omar y Germán."""
+    import informe_precios
+
+    with _caja("📋 Precios que faltan"):
+        informe_precios.cuerpo("precios")
+
+
+def _pasos_imprimir() -> None:
+    st.markdown(
+        "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
+        "2. Tocá **🖨️ Imprimir**: se abre la ventana de imprimir con los carteles. Elegí la **3nStar** y tocá "
+        "Imprimir. Salen uno abajo del otro, de a 6 por corte.\n"
+        "3. Si preferís Word, tocá **Word (.docx)**, abrilo y Archivo → Imprimir → **3nStar**.\n"
+        "4. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
+        "con el ancho de la 3nStar).\n\n"
+        "**Para que imprima directo, sin la ventana (solo en la PC de la farmacia):**\n"
+        "1. Poné la **3nStar** como impresora predeterminada de Windows (Configuración → Impresoras).\n"
+        "2. En el escritorio, clic derecho en el acceso directo de **Google Chrome** → Copiar y Pegar. "
+        "Al nuevo, clic derecho → Cambiar nombre: **Chrome para carteles**.\n"
+        "3. Clic derecho en *Chrome para carteles* → **Propiedades**. En **Destino**, al final, dejá un espacio "
+        "y agregá `--kiosk-printing`. Aceptar.\n"
+        "4. Cerrá **todas** las ventanas de Chrome y abrí la app desde *Chrome para carteles*. Desde ahí, "
+        "🖨️ Imprimir sale directo por la 3nStar.\n\n"
+        "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
+        "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
 
 
 # Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Tipo autogestión: cada uno
@@ -1496,11 +1513,11 @@ HERRAMIENTAS = [
     ("mes", "🖨️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
     ("prov", "🧴", "Acciones de proveedores", "Por laboratorio, marca o %", "#C2185B"),
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
-    ("agrupadas", "📊", "Ofertas agrupadas", "Por vencimiento, marca o tipo", "#2E86DE"),
+    # Omar, 5/12/2026: se sacó "📊 Ofertas agrupadas"; "Cómo imprimir" pasó a un ❓ chico y "Notas" a un
+    # botoncito abajo, para que no ocupen tanto lugar. Se sumó "Precios que faltan".
+    ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),
     ("proponer", "✏️", "Crear o editar artículo", "Un precio nuevo o corregido", "#2F9E5B"),
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
-    ("notas", "📝", "Notas para mejorar la app", "Contale a Omar qué cambiar", "#8B5A9E"),
-    ("imprimir", "❓", "Cómo imprimir", "Paso a paso con la 3nStar", "#6B7A8F"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
 
@@ -1536,24 +1553,31 @@ def _inicio() -> None:
     """La pantalla de entrada: ¿Qué querés hacer? El de escanear, solo y ancho; los demás, de a dos."""
     st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
     st.markdown("### ¿Qué querés hacer?")
+    # El lector de códigos va directo acá, en lugar del botón "Escanear y armar carteles" (Omar, 5/12/2026):
+    # al escanear se abre la lista de carteles.
+    _caja_pistola()
+    if _tanda():
+        st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key="ir_lista_menu",
+                  use_container_width=True, on_click=_ir_a, args=("escanear",))
     with st.container(key="herramientas_precios"):
-        clave, icono, nombre, ayuda, _ = HERRAMIENTAS[0]
-        if _tanda():
-            ayuda = f"Tenés {_cuantos()} cartel(es) en la lista"
-        st.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
-                  on_click=_ir_a, args=(clave,))
         resto = HERRAMIENTAS[1:]
         for fila in range(0, len(resto), 2):
             columnas = st.columns(2)
             for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
                 col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
                            on_click=_ir_a, args=(clave,))
+    # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
+                      key="extras_precios"):
+        with st.popover("❓ Cómo imprimir", type="tertiary"):
+            _pasos_imprimir()
+        st.button("📝 Notas para Omar", key="herr_notas", type="tertiary", on_click=_ir_a, args=("notas",))
 
 
 def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
-        "retirar": lambda: _retirar(del_word, del_excel), "agrupadas": lambda: _agrupadas(del_word, del_excel),
+        "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
         "imprimir": _como_imprimir,
     }
