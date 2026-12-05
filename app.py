@@ -3054,11 +3054,13 @@ if consultas.ARCHIVO.exists():
             else:
                 # Instructivos paso a paso (consultas/Instructivos_Zafiro.md): "megalabs" -> cómo se carga el bono.
                 de_instructivos = instructivos.buscar(instructivos_cargados(
-                    instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0), pregunta)
+                    instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0), pregunta, hoy)
                 for ins in de_instructivos:
                     with st.container(border=True):
                         st.markdown(f"**📋 Instructivo: {ins.titulo}**" + (f"  \n<small>{ins.estado}</small>" if ins.estado else ""),
                                     unsafe_allow_html=True)
+                        if ins.aviso(hoy):
+                            st.markdown(ins.aviso(hoy))
                         st.markdown(ins.texto)
                 encontradas = ofertas.buscar(lista_ofertas, pregunta)
                 en_cajon = cajones.buscar(items_cajones, pregunta)
