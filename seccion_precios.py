@@ -1678,6 +1678,11 @@ def _inicio() -> None:
                       key="extras_precios"):
         with st.popover("❓ Cómo imprimir", type="tertiary"):
             _pasos_imprimir()
+        # 🎟️ Resumen de descuentos por laboratorio, chico y desplegable (Omar, 5/12/2026).
+        with st.popover("🎟️ Descuentos por laboratorio", type="tertiary"):
+            import resumen_descuentos
+            st.markdown(resumen_descuentos.texto(hoy(), resumen_descuentos._mtime(resumen_descuentos.consultas.ARCHIVO),
+                                                 _mtime(proveedores.ARCHIVO), _mtime(ofertas.ARCHIVO_MES)))
         st.button("📝 Notas para Omar", key="herr_notas", type="tertiary", on_click=_ir_a, args=("notas",))
 
 

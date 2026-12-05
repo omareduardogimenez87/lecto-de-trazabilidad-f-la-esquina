@@ -46,3 +46,11 @@ def test_laboratorios_sin_porcentaje_aplican_descuento():
     marcados = {b.laboratorio for b in bonos.leer() if b.sin_porcentaje_cargado}
     assert {"Domínguez", "Panalab", "Casasco", "Eucerin", "Pierre Fabre"} <= marcados
     assert "Andrómaco" not in marcados
+
+
+def test_resumen_de_descuentos_se_arma_de_lo_cargado():
+    """Omar, 5/12/2026: 🎟️ Descuentos por laboratorio (Precios y Accesos rápidos), armado de los archivos cargados."""
+    from datetime import date
+    import resumen_descuentos
+    t = resumen_descuentos.texto(date(2026, 12, 5), 0, 0, 0)
+    assert "Panalab" in t and "aplica descuento" in t and "Domínguez" in t
