@@ -851,7 +851,7 @@ def aprobados(filas: list[dict]) -> list[Oferta]:
 
 
 def con_precios_cargados(lista: list[Oferta], precios: dict[str, float]) -> list[Oferta]:
-    """Las acciones de laboratorio con el precio regular cargado por el equipo o validado por Omar
+    """Las ofertas con el precio regular cargado por el equipo (temporal) o validado por Omar
     (código exacto, sin los ceros de adelante). El Excel de proveedores no trae precios."""
     from dataclasses import replace
     from .ofertas import solo_digitos
@@ -859,7 +859,10 @@ def con_precios_cargados(lista: list[Oferta], precios: dict[str, float]) -> list
     salida = []
     for o in lista:
         precio = precios.get(solo_digitos(o.codigo).lstrip("0")) if o.codigo else None
-        salida.append(replace(o, precio=precio) if precio and o.precio is None and o.precio_oferta is None else o)
+        if precio and precio != o.precio:
+            # El precio cargado o validado manda sobre el del Excel (Omar, 5/12/2026). Con % se recalcula la oferta.
+            o = replace(o, precio=precio, precio_oferta=None if o.descuento else o.precio_oferta)
+        salida.append(o)
     return salida
 
 

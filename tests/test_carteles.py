@@ -589,3 +589,28 @@ def test_elegir_uno_por_uno_por_rubro_marca_y_descuento(monkeypatch):
         at.run()
         assert not at.exception
         assert [c for c in at.checkbox if c.key.startswith("mes_el_") and criterio[:6] in c.key]
+
+
+def test_lapiz_en_ofertas_perfu_salon(monkeypatch):
+    """Omar, 5/12/2026: en Ofertas Perfu/Salón también se carga o edita el precio, y manda en el cartel."""
+    from lector import registro
+    from datetime import date as _date
+
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 2))
+    seccion_precios._aprobados_cache.clear()
+    at = AppTest.from_file(APP, default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    at.button(key="herr_mes").click().run()
+    lapices = [b for b in at.button if (b.key or "").startswith("mes_lapiz_")]
+    assert lapices and all(b.label == "✏️ Cargar o editar precio" for b in lapices)
+    lapices[0].click().run()
+    k = next(n.key for n in at.number_input if (n.key or "").startswith("lab_pop_precio_"))
+    at.number_input(key=k).set_value(77777.0).run()
+    at.button(key=k.replace("precio", "guardar")).click().run()
+    assert not at.exception
+    assert registro.leer_borradores()["precio"].tolist() == ["77777.00"]
+    assert any("77.777,00" in c.label for c in at.checkbox)  # ya sale con el precio nuevo
