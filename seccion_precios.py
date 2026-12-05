@@ -675,7 +675,10 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") or criterio == TODA_LA_LINEA else ""
         # El título del desplegable no cambia al tildar: si cambiara, Streamlit lo arma de nuevo y en el
         # celular se cerraba y dejaba de responder (Omar, 5/12/2026). Se dibuja por dentro solo si está abierto.
-        caja = st.expander(f"{icono}{g} ({len(todos)})", key=f"{fuente}_grupo_{ronda}_{g}", on_change="rerun")
+        # Uno abierto por vez: al abrir otro, el anterior se cierra solo (Omar, 5/12/2026). Lo tildado no se pierde.
+        k_g = f"{fuente}_grupo_{ronda}_{g}"
+        caja = st.expander(f"{icono}{g} ({len(todos)})", key=k_g, on_change=_uno_por_vez,
+                           args=(k_g, f"{fuente}_grupo_{ronda}_"))
         if not caja.open:
             continue
         with caja:
@@ -784,13 +787,31 @@ def _guardar_precio_temporal(o: Oferta, precio: float, nombre: str) -> dict:
     return fila
 
 
+def _uno_por_vez(k: str, prefijo: str) -> None:
+    """Al abrir un grupo, se cierran los demás de la misma lista (acordeón)."""
+    if st.session_state.get(k):
+        for otra in [c for c in st.session_state if isinstance(c, str) and c.startswith(prefijo) and c != k]:
+            if st.session_state.get(otra) is True:
+                st.session_state[otra] = False
+
+
+CARGANDO_FOTO = """<div class="foto-cargando" title="Cargando foto"></div>
+<style>.foto-cargando { width: 44px; height: 44px; border-radius: 10px; background: #f3eefc; position: relative; }
+.foto-cargando::after { content: ""; position: absolute; inset: 11px; border-radius: 50%;
+  border: 3px solid #d9cdf3; border-top-color: #7A5AC8; animation: girar-foto .8s linear infinite; }
+@keyframes girar-foto { to { transform: rotate(360deg); } }</style>"""
+
+
 def _miniatura(col, codigo: str) -> None:
-    """La foto chiquita del artículo (la misma del Asistente), solo con el código de barras exacto."""
-    foto = None
+    """La foto chiquita del artículo (la misma del Asistente), solo con el código de barras exacto.
+    Mientras se busca, una ruedita de "cargando foto"; 💊 solo si no hay foto (Omar, 5/12/2026)."""
+    foto, listo = None, True
     if codigo and st.session_state.get("_precios_con_fotos", True):
-        foto, _ = miniaturas.foto_sin_esperar(codigo)
+        foto, listo = miniaturas.foto_sin_esperar(codigo)
     if foto:
         col.image(foto, width=44)
+    elif not listo:
+        col.markdown(CARGANDO_FOTO, unsafe_allow_html=True)
     else:
         col.markdown(SIN_FOTO.replace("64px", "44px").replace("1.8rem", "1.3rem"), unsafe_allow_html=True)
 

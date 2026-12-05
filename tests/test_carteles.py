@@ -728,3 +728,14 @@ def test_2x1_oferta_pagas_cada_uno_y_precio_grande_legible():
     assert "PRECIO REGULAR" not in xml and "$7.320,10" in xml
     assert "Impact" not in xml and "spacing ns0:val=" in xml
     assert "letter-spacing" in html([c])
+
+
+def test_grupos_uno_abierto_por_vez(monkeypatch):
+    """Omar, 5/12/2026: al abrir un grupo se cierra el anterior de la misma lista; lo tildado no se toca."""
+    import seccion_precios
+    estado = {"mes_grupo_0_Rubr_A": True, "mes_grupo_0_Rubr_B": True, "prov_grupo_0_X": True,
+              "mes_tildados_0_Rubr": {"x"}}
+    monkeypatch.setattr(seccion_precios.st, "session_state", estado)
+    seccion_precios._uno_por_vez("mes_grupo_0_Rubr_B", "mes_grupo_0_Rubr_")
+    assert estado["mes_grupo_0_Rubr_A"] is False and estado["mes_grupo_0_Rubr_B"] is True
+    assert estado["prov_grupo_0_X"] is True and estado["mes_tildados_0_Rubr"] == {"x"}
