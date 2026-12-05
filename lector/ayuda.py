@@ -21,8 +21,8 @@ Tocá tu nombre arriba. Después tocá **Sacar foto** (abre la cámara) o **Gale
 **📸 La foto no se lee, ¿qué hago?**
 Sacá otra: un solo envase, de cerca, con buena luz, sin reflejos y **sin marcar ni tapar** el cuadradito.
 
-**🔁 Me avisa que ya estaba cargado.**
-Ese envase (mismo código y serie) ya se había registrado. Elegí **Reemplazar** (si querés dejar los datos nuevos) o **Descartar** (si dejás el anterior).
+**♻️ "Se descartaron X fotos porque ya estaban cargadas".**
+Ese envase (mismo código y serie) ya estaba en el sistema, o la foto vino repetida en la misma carga. La app no lo graba de nuevo ni pregunta nada: queda el registro anterior como estaba.
 
 **👀 ¿Dónde veo lo cargado? (solo farmacéuticas)**
 En **Registros** está lo que cargó el equipo y falta revisar. **Seleccionar todo** tilda todos, y **Pasar a Revisados** mueve los tildados a la pestaña **Revisados**.
