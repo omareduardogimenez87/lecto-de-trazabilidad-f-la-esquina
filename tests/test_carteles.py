@@ -648,3 +648,16 @@ def test_codigo_nuevo_trae_datos_y_se_guarda(monkeypatch):
     assert filas["estado"].tolist() == [registro.BORRADOR] and filas["precio"].tolist() == ["4321.00"]
     assert at.session_state["tanda"][-1]["oferta"].producto == "CREMA PRUEBA WEB 50 G"
     assert not seccion_precios.aprobados()
+
+
+def test_precio_regular_tachado_en_todos_los_carteles():
+    """Omar, 5/12/2026: el importe del precio regular sale tachado (no subrayado) en Word, Imprimir y PDF."""
+    from lector.carteles import Cartel, html, pdf, _parrafos
+    from lxml import etree
+    c = Cartel("AXE DEO", "7791293000000", "B", None, None, regular=6850, oferta=5480, descuento=0.2)
+    xml = etree.tostring(_parrafos(c)[2]).decode()
+    assert "strike" in xml and ">$6.850,00<" in xml
+    h = html([c])
+    i = h.find("$6.850,00")
+    assert "line-through" in h[h.rfind("<span", 0, i):i]
+    assert pdf([c])[:4] == b"%PDF"

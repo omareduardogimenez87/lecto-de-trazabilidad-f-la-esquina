@@ -276,13 +276,14 @@ def _parrafos(c: Cartel) -> list:
     ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
     ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
     narrow = "Arial Narrow"
+    # Omar, 5/12/2026: el importe del precio regular sale TACHADO en todos los carteles (antes, subrayado).
     # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
     # "Ahora 30%DTO $Y" y abajo "Exclusivo Programa Adheridos a MI ESQUINA".
     ahora = "Ahora " if c.proveedor else ""
     if c.regular is not None and c.formato != "linea":
         runs = [_run("Antes ", narrow, 28)] if c.proveedor else []
         runs += [_run("PRECIO REGULAR ", narrow, 28),
-                 _run(plata(c.regular), narrow, 28, subrayado=not c.proveedor, tachado=c.proveedor)]
+                 _run(plata(c.regular), narrow, 28, tachado=True)]
         ps.append(_parrafo(*runs))
     if c.formato == "A":  # 2x1 de verdad: pagás el regular y te llevás 2
         ps.append(_parrafo(*_grande("2X1", "PAGÁS", plata(c.regular), ahora)))
