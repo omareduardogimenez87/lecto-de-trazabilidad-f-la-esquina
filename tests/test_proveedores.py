@@ -190,6 +190,8 @@ def test_lapiz_cargar_o_editar_precio_en_elegir_uno_por_uno(monkeypatch):
     at.session_state["quien_precios"] = "Johana"
     at.run()
     at.button(key="herr_prov").click().run()
+    from test_carteles import abrir_grupo
+    abrir_grupo(at, "prov")
     lapices = [b for b in at.button if (b.key or "").startswith("prov_lapiz_")]
     assert lapices and all(b.label == "✏️ Cargar o editar precio" for b in lapices)
     lapices[0].click().run()

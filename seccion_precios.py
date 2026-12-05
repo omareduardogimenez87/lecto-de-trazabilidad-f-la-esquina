@@ -352,6 +352,8 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
         c_txt.markdown(_descripcion(o, it["precio"]))
         if _lleva_lapiz(o, it["precio"]):
             _lapiz_precio_laboratorio(it, o, c_txt)
+        elif _es_de_laboratorio(o):
+            c_txt.markdown("🧴 **Acción de laboratorio**")
         if est == carteles.LISTO:
             c_txt.markdown(f"{icono} **Listo para imprimir**")
             st.session_state.setdefault(f"copias_{it['id']}", it.get("copias", 1))
@@ -539,6 +541,9 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                         filtros: dict, buscar: str, dia: date) -> None:
     """☑️ Cada grupo (rubro o proveedor) se despliega con sus artículos y se tildan los que se quieren
     imprimir o pasar a PDF (pedido de Omar, 5/12/2026). Respeta lo elegido arriba y lo buscado."""
+    # ✏️ solo en los que no traen precio en el Excel (Omar, 5/12/2026); sigue si ya tienen uno temporal, para corregirlo.
+    con_precio_propio = {ofertas.solo_digitos(o.codigo).lstrip("0") for o in lista
+                         if o.codigo and (o.precio is not None or o.precio_oferta is not None)}
     lista = carteles.con_precios_cargados(lista, dict(_precios_cargados()))
     st.markdown("**☑️ Elegir uno por uno**: tocá un grupo, se despliega con sus artículos y tildás los que quieras.")
     etiquetas = dict(filtros_def)
@@ -550,39 +555,61 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         grupos = [g for g in grupos if g in filtros[criterio]]
     elegidos: list = []
     ronda = f"{st.session_state.setdefault(f'{fuente}_ronda_elegir', 0)}_{criterio[:6]}"
+    # Lo tildado se guarda aparte: así no se pierde al cerrar un grupo (sus casillas dejan de dibujarse).
+    tildados = st.session_state.setdefault(f"{fuente}_tildados_{ronda}", set())
+    por_codigo = {ofertas.solo_digitos(o.codigo).lstrip("0"): o for o in lista if o.codigo}
+    k_ab = f"{fuente}_lapiz_abierto"
     for g in grupos:
         f = {**filtros, criterio: [g]}
         con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros=f, grupos_def=definicion)
         todos = con + sin
         if not todos:
             continue
-        marcados = [c for i, c in enumerate(todos) if st.session_state.get(f"{fuente}_el_{ronda}_{g}_{i}")]
+        ids = [_id_cartel(c) for c in todos]
+        elegidos += [c for c, cid in zip(todos, ids) if cid in tildados]
         icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
-        with st.expander(f"{icono}{g} ({len(todos)})" + (f" · ☑️ {len(marcados)}" if marcados else "")):
+        # El título del desplegable no cambia al tildar: si cambiara, Streamlit lo arma de nuevo y en el
+        # celular se cerraba y dejaba de responder (Omar, 5/12/2026). Se dibuja por dentro solo si está abierto.
+        caja = st.expander(f"{icono}{g} ({len(todos)})", key=f"{fuente}_grupo_{ronda}_{g}", on_change="rerun")
+        if not caja.open:
+            continue
+        with caja:
+            n = sum(cid in tildados for cid in ids)
+            if n:
+                st.caption(f"☑️ {n} tildado(s) en este grupo")
             k_todos = f"{fuente}_el_{ronda}_{g}_todos"
-            st.checkbox("Tildar todos", key=k_todos, on_change=_tildar_todos,
-                        args=(k_todos, [f"{fuente}_el_{ronda}_{g}_{i}" for i in range(len(todos))]))
-            por_codigo = {ofertas.solo_digitos(o.codigo).lstrip("0"): o for o in lista if o.codigo}
-            for i, c in enumerate(todos):
+            st.checkbox("Tildar todos", value=n == len(ids), key=k_todos, on_change=_tildar_todos,
+                        args=(k_todos, f"{fuente}_tildados_{ronda}", ids))
+            for i, (c, cid) in enumerate(zip(todos, ids)):
                 precio = (f"PRECIO REGULAR {carteles.plata(c.regular)} · " if c.regular is not None else "")
                 oferta = (f"{carteles.plata(c.oferta)}" if c.oferta is not None else "solo %")
                 pct = f"{round(c.descuento * 100)}%DTO " if c.descuento else (c.texto_oferta or "")
                 texto = f"**{c.nombre}** · {c.linea2}  \n{precio}{pct}{oferta}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
-                if o is None:
-                    st.checkbox(texto, key=f"{fuente}_el_{ronda}_{g}_{i}")
-                    continue
-                # ✏️ Cargar o editar precio en cada artículo de laboratorio (pedido de Omar, 5/12/2026).
-                c_tilde, c_lapiz = st.columns([3, 2], vertical_alignment="center")
-                c_tilde.checkbox(texto, key=f"{fuente}_el_{ronda}_{g}_{i}")
-                k_ab = f"{fuente}_lapiz_abierto"
-                abierto = st.session_state.get(k_ab) == o.codigo
-                c_lapiz.button("✖️ Cerrar" if abierto else "✏️ Cargar o editar precio", key=f"{fuente}_lapiz_{g}_{i}",
-                               use_container_width=True, on_click=_abrir_lapiz, args=(k_ab, None if abierto else o.codigo))
+                k_c = f"{fuente}_el_{ronda}_{g}_{i}"
+                # Foto en miniatura al lado (Omar, 5/12/2026), solo por el código exacto. Fila que no se parte en el celular.
+                with st.container(key=f"fila_precios_{fuente}_{re.sub(r'[^a-zA-Z0-9]+', '_', g)}_{i}"):
+                    c_foto, c_tilde = st.columns([1, 6], vertical_alignment="center")
+                    c_lapiz = c_tilde  # el ✏️ va abajo del nombre: así el nombre entra entero en el celular
+                    _miniatura(c_foto, c.linea2 if c.linea2.isdigit() else "")
+                    c_tilde.checkbox(texto, value=cid in tildados, key=k_c, on_change=_tildar,
+                                     args=(k_c, f"{fuente}_tildados_{ronda}", cid))
+                    if o is None:
+                        continue
+                    abierto = st.session_state.get(k_ab) == o.codigo
+                    if c.linea2.lstrip("0") not in con_precio_propio:
+                        # Sin precio en el Excel: ✏️ a la vista (Omar, 5/12/2026).
+                        c_lapiz.button("✖️ Cerrar" if abierto else "✏️ Cargar o editar precio",
+                                       key=f"{fuente}_lapiz_{g}_{i}",
+                                       on_click=_abrir_lapiz, args=(k_ab, None if abierto else o.codigo))
+                    else:
+                        # Ya tiene precio: la opción queda escondida en un desplegable chico (Omar, 5/12/2026).
+                        with c_lapiz.popover("⋯", type="tertiary"):
+                            st.button("✏️ Editar precio", key=f"{fuente}_editar_{g}_{i}",
+                                      on_click=_abrir_lapiz, args=(k_ab, o.codigo))
                 if abierto:  # solo el que se tocó dibuja el precio (si no, la lista se pone lenta)
                     with st.container(border=True):
                         _editar_precio_laboratorio(o, f"{g}_{i}", k_ab)
-        elegidos += marcados
     if not elegidos:
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in elegidos]
@@ -599,9 +626,24 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     st.divider()
 
 
-def _tildar_todos(k_todos: str, claves: list[str]) -> None:
-    for k in claves:
-        st.session_state[k] = st.session_state[k_todos]
+def _id_cartel(c) -> str:
+    codigo, nombre = carteles.clave_cartel(c)
+    return f"{codigo}|{nombre}|{c.regular}|{c.oferta}|{c.descuento}"
+
+
+def _tildar(k: str, k_set: str, cid: str) -> None:
+    conjunto = st.session_state.setdefault(k_set, set())
+    (conjunto.add if st.session_state.get(k) else conjunto.discard)(cid)
+
+
+def _tildar_todos(k_todos: str, k_set: str, ids: list[str]) -> None:
+    conjunto = st.session_state.setdefault(k_set, set())
+    for cid in ids:
+        (conjunto.add if st.session_state.get(k_todos) else conjunto.discard)(cid)
+    # Las casillas de cada artículo toman el valor nuevo
+    for k in [k for k in st.session_state if str(k).startswith(k_todos.removesuffix("_todos") + "_")]:
+        if k != k_todos and not str(k).endswith("_todos"):
+            del st.session_state[k]
 
 
 def _destildar(fuente: str) -> None:
@@ -627,6 +669,28 @@ def _guardar_precio_temporal(o: Oferta, precio: float, nombre: str) -> dict:
     return fila
 
 
+def _miniatura(col, codigo: str) -> None:
+    """La foto chiquita del artículo (la misma del Asistente), solo con el código de barras exacto."""
+    foto = None
+    if codigo and st.session_state.get("_precios_con_fotos", True):
+        foto, _ = miniaturas.foto_sin_esperar(codigo)
+    if foto:
+        col.image(foto, width=44)
+    else:
+        col.markdown(SIN_FOTO.replace("64px", "44px").replace("1.8rem", "1.3rem"), unsafe_allow_html=True)
+
+
+ESTILO_FILAS = """<style>
+[class*="st-key-fila_precios_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .4rem !important; }
+[class*="st-key-fila_precios_"] [data-testid="stColumn"] { min-width: 0 !important; }
+[class*="st-key-fila_precios_"] [data-testid="stColumn"]:first-child { flex: 0 0 48px !important; }
+[class*="st-key-fila_precios_"] [data-testid="stCheckbox"] label,
+[class*="st-key-fila_precios_"] [data-testid="stCheckbox"] p,
+[class*="st-key-fila_precios_"] [data-testid="stCheckbox"] div { white-space: normal !important; overflow: visible !important;
+  text-overflow: clip !important; }
+</style>"""
+
+
 def _abrir_lapiz(k: str, codigo: str | None) -> None:
     st.session_state[k] = codigo
 
@@ -650,11 +714,13 @@ def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_a
 
 
 def _lleva_lapiz(o: Oferta, precio_a_mano: float | None = None) -> bool:
-    """✏️ Cargar o editar precio (Omar, 5/12/2026): los de laboratorio y todo artículo con código que no
-    tiene precio regular (solo el %), además de los que ya tienen un precio temporal."""
+    """✏️ Cargar o editar precio (Omar, 5/12/2026): solo los artículos con código que no tienen precio
+    regular (solo el %), y los que tienen un precio temporal todavía sin confirmar."""
     if not o.codigo:
         return False  # toda una línea o marca: un solo precio no sirve para todos
-    return _es_de_laboratorio(o) or (o.precio is None and o.precio_oferta is None and precio_a_mano is None)
+    if o.nota.startswith("Precio temporal"):
+        return True  # se puede corregir mientras Omar no lo confirma
+    return o.precio is None and o.precio_oferta is None and precio_a_mano is None
 
 
 def _es_de_laboratorio(o: Oferta) -> bool:
@@ -736,27 +802,14 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
                         extra=None) -> None:
     dia = hoy()
     with _caja(titulo):
-        if aclaracion:
-            st.caption(aclaracion)
-        if extra:
-            extra()
+        # Orden pedido por Omar (5/12/2026), igual en todas las secciones: búsqueda, código de barras y "Ver por".
         k_buscar = f"{fuente}_buscar"
         buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder=ejemplo,
                                on_change=_al_buscar, args=(k_buscar,))
-        filtros = []
-        for criterio, etiqueta in filtros_def:
-            clave = definicion[criterio]
-            conteo: dict[str, int] = {}
-            for o in lista:
-                conteo[clave(o)] = conteo.get(clave(o), 0) + 1
-            k = f"{fuente}_pills_{criterio}"
-            ya = st.session_state.get(k) or []
-            with st.expander(etiqueta + (f" · {len(ya)} elegido(s)" if ya else "")):
-                es_rubro = criterio.startswith("Rubro")
-                elegidos = st.pills(etiqueta, sorted(conteo), selection_mode="multi", key=k, label_visibility="collapsed",
-                                    format_func=lambda g, r=es_rubro, n=conteo: (f"{_icono_rubro(g)} " if r else "") + f"{g} ({n[g]})")
-            if elegidos:
-                filtros.append((criterio, tuple(elegidos)))
+        _pistola_compacta(fuente)
+        # Los filtros se leen ya (se dibujan más abajo): así "Ver por" queda arriba y igual los respeta.
+        filtros = [(c, tuple(st.session_state.get(f"{fuente}_pills_{c}") or ())) for c, _ in filtros_def]
+        filtros = [(c, g) for c, g in filtros if g]
         elegidos_todos = [g for _, gs in filtros for g in gs]
         n_con, con, n_sin, sin, claves_con, claves_sin, html_con, html_sin, pdf_con, pdf_sin = _archivos(
             fuente, mt, dia, tuple(filtros), buscar.strip(), _precios_cargados())
@@ -771,6 +824,24 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
             else:
                 st.info("No hay carteles con esa elección.")
         _elegir_uno_por_uno(fuente, lista, definicion, filtros_def, dict(filtros), buscar.strip(), dia)
+        st.markdown("**🧰 Filtrar e imprimir todo junto**")
+        for criterio, etiqueta in filtros_def:
+            clave = definicion[criterio]
+            conteo: dict[str, int] = {}
+            for o in lista:
+                conteo[clave(o)] = conteo.get(clave(o), 0) + 1
+            k = f"{fuente}_pills_{criterio}"
+            # Título fijo (si cambia al elegir, Streamlit rearma el desplegable y en el celular dejaba de responder).
+            with st.expander(etiqueta, key=f"{fuente}_filtro_{criterio[:12]}"):
+                es_rubro = criterio.startswith("Rubro")
+                elegidos = st.pills(etiqueta, sorted(conteo), selection_mode="multi", key=k, label_visibility="collapsed",
+                                    format_func=lambda g, r=es_rubro, n=conteo: (f"{_icono_rubro(g)} " if r else "") + f"{g} ({n[g]})")
+            if elegidos:
+                st.caption(f"✔️ {etiqueta.split(' ', 1)[0]} " + ", ".join(elegidos))
+        if aclaracion:
+            st.caption(aclaracion)
+        if extra:
+            extra()
         st.caption("Salen de a 6 por corte, primero los de mayor descuento en $. **Imprimir** los manda directo "
                    "a la impresora; **PDF** es para el celular y **Word** baja el archivo.")
         mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -930,9 +1001,10 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     """📊 Opción extra, abajo de todo (pedido de Edu, 30/11): ver las ofertas agrupadas."""
     dia = hoy()
     with _caja("📊 Ver ofertas agrupadas"):
-        c1, c2 = st.columns(2)
-        criterio = c1.selectbox("Agrupar por", carteles.AGRUPAR, key="agrupar_por")
-        buscar = c2.text_input("Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
+        # Mismo orden que las otras secciones (Omar, 5/12/2026): búsqueda, código de barras y "Ver por".
+        buscar = st.text_input("🔎 Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
+        _pistola_compacta("agrupadas")
+        criterio = st.selectbox("Ver por", carteles.AGRUPAR, key="agrupar_por")
         con_vencidas = st.toggle("Mostrar también las vencidas", key="agrupar_vencidas",
                                  value=criterio == "Estado del cartel")  # Edu, 1/12: las vencidas no se muestran
         validados = aprobados()
@@ -1311,6 +1383,8 @@ ESTILO_ICONOS = estilo_iconos(_BOTONES_CON_ICONO)
 
 def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None = None) -> None:
     st.subheader("🏷️ Gestión de Precios")
+    st.session_state["_precios_con_fotos"] = con_fotos
+    st.markdown(ESTILO_FILAS, unsafe_allow_html=True)
     if not _quien_sos(claves):
         # Primero el dibujo de quien usa Precios; recién al elegirlo aparecen las opciones (pedido de Edu, 2/12/2026).
         if not st.session_state.get("quien_precios"):
@@ -1363,9 +1437,7 @@ ESTILO_PISTOLA = """<style>
 </style>"""
 
 
-def _escanear(con_fotos: bool) -> None:
-    """📟 La pistola, la lista de carteles y el botón para imprimir."""
-    # La caja de escanear, grande y con su ícono, que se note que es lo principal (pedido de Edu, 4/12/2026).
+def _caja_pistola() -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     with st.container(key="pistola"):
         st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
@@ -1374,6 +1446,23 @@ def _escanear(con_fotos: bool) -> None:
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
                       placeholder="▮▮▮ esperando código", label_visibility="collapsed")
     components.html(SCRIPT_FOCO, height=0)
+
+
+def _pistola_compacta(lugar: str) -> None:
+    """📟 El mismo código de barras de "Escanear y armar carteles", en cada sección de Gestión de Precios
+    (Omar, 5/12/2026). Lo escaneado va a la misma lista; acá se ve el último, con su ✏️ si le falta el precio."""
+    _caja_pistola()
+    if not _tanda():
+        return
+    _tarjeta(_tanda()[-1], False)
+    st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key=f"ir_lista_{lugar}",
+              use_container_width=True, on_click=_ir_a, args=("escanear",))
+
+
+def _escanear(con_fotos: bool) -> None:
+    """📟 La pistola, la lista de carteles y el botón para imprimir."""
+    # La caja de escanear, grande y con su ícono, que se note que es lo principal (pedido de Edu, 4/12/2026).
+    _caja_pistola()
     _descarga()
     for it in reversed(_tanda()):  # el último escaneado, arriba
         _tarjeta(it, con_fotos)
