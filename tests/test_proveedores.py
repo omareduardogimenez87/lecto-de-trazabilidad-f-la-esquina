@@ -138,3 +138,94 @@ def test_temporal_en_la_bandeja_de_omar_sin_rechazar():
     assert any("Precio temporal de laboratorio" in m.value for m in at.markdown)
     assert at.button(key=f"aprobar_{b['id']}")
     assert not any(x.key == f"rechazar_{b['id']}" for x in at.button)
+
+
+def test_escanear_de_laboratorio_con_lapiz_para_el_precio(monkeypatch):
+    """Omar, 5/12/2026: al escanear un artículo de laboratorio queda marcado y con ✏️ para cargar el precio."""
+    from datetime import date as _date
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    import seccion_precios
+    from lector import registro
+    from test_carteles import escanear
+    seccion_precios._aprobados_cache.clear()
+    import pytest
+    hoy = [o for o in proveedores.vigentes(LECTURA.ofertas, _date.today()) if len(o.codigo) == 13 and o.descuento]
+    if not hoy:
+        pytest.skip("No hay acciones de proveedores vigentes hoy")
+    o = hoy[0]
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    escanear(at, o.codigo)
+    assert not at.exception
+    assert any("Acción de laboratorio" in m.value for m in at.markdown)
+    it = at.session_state["tanda"][-1]["id"]
+    at.button(key=f"btn_lapiz_lab_{it}").click().run()
+    at.number_input(key=f"precio_lab_{it}").set_value(20000.0).run()
+    at.button(key=f"guardar_lapiz_lab_{it}").click().run()
+    assert not at.exception
+    assert registro.leer_borradores()["estado"].tolist() == [registro.TEMPORAL]
+    assert any("Precio temporal, falta que Omar lo confirme" in m.value for m in at.markdown)
+    assert at.session_state["tanda"][-1]["oferta"].precio == 20000.0
+
+
+def test_lapiz_cargar_o_editar_precio_en_elegir_uno_por_uno(monkeypatch):
+    from datetime import date as _date
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    import seccion_precios
+    from lector import registro
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 15))
+    seccion_precios._aprobados_cache.clear()
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    at.button(key="herr_prov").click().run()
+    lapices = [b for b in at.button if (b.key or "").startswith("prov_lapiz_")]
+    assert lapices and all(b.label == "✏️ Cargar o editar precio" for b in lapices)
+    lapices[0].click().run()
+    k = next(n.key for n in at.number_input if (n.key or "").startswith("lab_pop_precio_"))
+    at.number_input(key=k).set_value(12345.0).run()
+    at.button(key=k.replace("precio", "guardar")).click().run()
+    assert not at.exception
+    assert registro.leer_borradores()["precio"].tolist() == ["12345.00"]
+
+
+def test_lapiz_en_articulo_sin_precio_del_excel_otc():
+    """Omar, 5/12/2026: todo artículo con código y solo % lleva ✏️ Cargar o editar precio, y el precio queda."""
+    from datetime import date as _date
+    from pathlib import Path
+
+    import pytest
+    from streamlit.testing.v1 import AppTest
+
+    import seccion_precios
+    from lector import ofertas, registro
+    from test_carteles import escanear
+    sin = [o for o in ofertas.leer() if o.codigo and o.precio is None and o.precio_oferta is None
+           and o.vigencia(_date.today()) == "vigente" and o.descuento]
+    if not sin:
+        pytest.skip("No hay ofertas OTC vigentes sin precio")
+    seccion_precios._aprobados_cache.clear()
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    escanear(at, sin[0].codigo)
+    it = at.session_state["tanda"][-1]["id"]
+    assert at.button(key=f"btn_lapiz_lab_{it}").label == "✏️ Cargar o editar precio"
+    at.button(key=f"btn_lapiz_lab_{it}").click().run()
+    at.number_input(key=f"precio_lab_{it}").set_value(9999.0).run()
+    at.button(key=f"guardar_lapiz_lab_{it}").click().run()
+    assert not at.exception and registro.leer_borradores()["estado"].tolist() == [registro.TEMPORAL]
+    assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
