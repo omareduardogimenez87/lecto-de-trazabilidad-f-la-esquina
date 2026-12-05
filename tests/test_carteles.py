@@ -670,26 +670,29 @@ def test_porcentajes_de_mayor_a_menor():
     assert [f for f, _ in seccion_precios.FILTROS_MES] == ["Rubro (leches, pañales, capilares…)", "Marca", "% de descuento"]
 
 
-def test_toda_la_linea_va_en_su_propio_boton():
-    """Omar, 5/12/2026: lo de "Toda la línea" (sin código ni $) va en "📦 Toda la línea" y no en los otros grupos."""
+def test_ver_por_2x1_en_lugar_de_toda_la_linea():
+    """Omar, 5/12/2026: en "Ver por" se sacó "📦 Toda la línea" y va "2️⃣ 2x1"; los 2x1 no están en los otros grupos."""
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
     at.session_state["quien_precios"] = "Johana"
     at.run()
     herramienta(at, "mes")
+    textos = " ".join(getattr(o, "content", str(o)) for b in at.get("button_group") for o in b.proto.options)
+    assert "2x1" in textos and "Toda la l" not in textos
     at.session_state["mes_elegir_por"] = "Marca"
     at.run()
-    assert not any(e.label.startswith("ALGABO") for e in at.expander)
-    at.session_state["mes_elegir_por"] = "Toda la línea"
+    for e in [e for e in at.expander if (e.key or "").startswith("mes_grupo_") and e.label.startswith(("COLGATE", "ELMEX"))]:
+        at.session_state[e.key] = True
     at.run()
-    capilares = [e for e in at.expander if "Capilares (" in e.label]
-    assert capilares
-    at.session_state[capilares[0].key] = True
+    assert not any("2X1" in c.label for c in at.checkbox)
+    at.session_state["mes_elegir_por"] = "2x1"
     at.run()
-    textos = [c.label for c in at.checkbox if "ALGABO" in c.label]
-    assert textos and "TODA LA LINEA" in textos[0].upper()
-    assert not at.exception
+    grupos = [e for e in at.expander if (e.key or "").startswith("mes_grupo_")]
+    for e in grupos:
+        at.session_state[e.key] = True
+    at.run()
+    assert not at.exception and any("2X1" in c.label for c in at.checkbox)
 
 
 def test_boton_2x1_y_no_en_los_otros():
