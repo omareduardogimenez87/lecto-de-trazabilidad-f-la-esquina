@@ -332,33 +332,28 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
             c6, c7 = st.columns(2)
             desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{k}")
             hasta = c7.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"h_{k}")
-        b1, b2 = st.columns(2)
-        guardar = b1.form_submit_button("💾 Guardar artículo nuevo", type="primary", use_container_width=True,
-                                        help="Queda guardado y ya se usa; a Omar le llega para confirmarlo")
-        solo_tanda = b2.form_submit_button("Solo para esta tanda", use_container_width=True)
-        if guardar or solo_tanda:
+        # Un solo uso (Omar, 5/12/2026): vale para este cartel y le llega a Omar para confirmarlo; recién
+        # cuando lo aprueba queda como artículo para todos.
+        if st.form_submit_button("💾 Usar en este cartel y mandar a Omar", type="primary", use_container_width=True):
             if not nombre.strip() or not precio or (tipo == "Descuento" and not pct):
                 st.error("Completá el nombre, el precio regular y el % de la oferta (o elegí 2x1).")
+                return
+            quien = _nombre_activo()
+            if not quien:
+                st.error("Tocá tu nombre arriba para poder mandarlo.")
                 return
             o = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
                        codigo=it["codigo"], laboratorio=laboratorio.strip(), oferta=tipo,
                        descuento=pct / 100 if tipo == "Descuento" else None, precio=float(precio),
-                       desde=desde, hasta=hasta, nota="Cargado a mano en la tanda")
-            if guardar:
-                quien = _nombre_activo()
-                if not quien:
-                    st.error("Tocá tu nombre arriba para poder guardarlo.")
-                    return
-                fila = registro.guardar_borrador({
-                    "propuso": quien, "codigo": it["codigo"], "producto": o.producto, "presentacion": o.presentacion,
-                    "laboratorio": o.laboratorio, "oferta": tipo, "descuento": f"{o.descuento:.2f}" if o.descuento else "",
-                    "precio": f"{float(precio):.2f}", "desde": desde.strftime("%d/%m/%Y"),
-                    "hasta": hasta.strftime("%d/%m/%Y"),
-                    "nota": "Artículo nuevo escaneado. " + (f"Datos de: {', '.join(ficha.fuentes)}." if ficha and ficha.fuentes else "")},
-                    estado=registro.TEMPORAL)
-                _olvidar_borradores()
-                o = carteles.oferta_de_borrador(fila)
-                st.toast(f"💾 {o.producto} guardado. Ya se usa; Omar lo confirma después.")
+                       desde=desde, hasta=hasta, nota="Artículo nuevo: solo para este cartel, Omar lo confirma")
+            registro.guardar_borrador({
+                "propuso": quien, "codigo": it["codigo"], "producto": o.producto, "presentacion": o.presentacion,
+                "laboratorio": o.laboratorio, "oferta": tipo, "descuento": f"{o.descuento:.2f}" if o.descuento else "",
+                "precio": f"{float(precio):.2f}", "desde": desde.strftime("%d/%m/%Y"),
+                "hasta": hasta.strftime("%d/%m/%Y"),
+                "nota": "Artículo nuevo escaneado. " + (f"Datos de: {', '.join(ficha.fuentes)}." if ficha and ficha.fuentes else "")})
+            _olvidar_borradores()
+            st.toast(f"💾 {o.producto}: listo para este cartel. Le llegó a Omar para confirmarlo.")
             it["oferta"] = o
             st.rerun()
 

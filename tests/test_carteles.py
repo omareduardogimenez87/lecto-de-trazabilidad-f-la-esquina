@@ -641,8 +641,9 @@ def test_codigo_nuevo_trae_datos_y_se_guarda(monkeypatch):
     assert at.text_input(key=f"l_{it}").value == "Marca Web"
     at.number_input(key=f"pr_{it}").set_value(4321.0)
     at.number_input(key=f"pc_{it}").set_value(20)
-    at.button[[b.label for b in at.button].index("💾 Guardar artículo nuevo")].click().run()
+    at.button[[b.label for b in at.button].index("💾 Usar en este cartel y mandar a Omar")].click().run()
     assert not at.exception
-    filas = registro.leer_borradores()
-    assert filas["estado"].tolist() == [registro.TEMPORAL] and filas["precio"].tolist() == ["4321.00"]
+    filas = registro.leer_borradores()  # un solo uso: va como borrador a Omar, no queda en uso para todos
+    assert filas["estado"].tolist() == [registro.BORRADOR] and filas["precio"].tolist() == ["4321.00"]
     assert at.session_state["tanda"][-1]["oferta"].producto == "CREMA PRUEBA WEB 50 G"
+    assert not seccion_precios.aprobados()
