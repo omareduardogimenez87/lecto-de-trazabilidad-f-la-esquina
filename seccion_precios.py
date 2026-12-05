@@ -557,7 +557,8 @@ DOS_X_UNO = "2x1"
 FILTROS_2X1 = [("Proveedor o laboratorio", "🏭 Por laboratorio")]
 FILTROS_MES = [("Rubro (leches, pañales, capilares…)", "🗂️ Por rubro"), ("Marca", "🏷️ Por marca"),
                ("% de descuento", "％ Por descuento")]
-FILTROS_PROVEEDORES = [("Proveedor o laboratorio", "🏭 Por proveedor o laboratorio"), ("Marca o línea", "🏷️ Por marca o línea"),
+# Omar, 5/12/2026: mismos nombres y mismo orden que en Perfu/Salón (el laboratorio va donde allá está el rubro).
+FILTROS_PROVEEDORES = [("Proveedor o laboratorio", "🏭 Por laboratorio"), ("Marca o línea", "🏷️ Por marca"),
                        ("% de descuento", "％ Por descuento"), ("Cómo se aplica (Sistema o Valida)", "🔑 Sistema o Valida")]
 
 
