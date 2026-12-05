@@ -729,6 +729,10 @@ def _miniatura(col, codigo: str) -> None:
 
 
 ESTILO_FILAS = """<style>
+/* "Ver por": el botón elegido, marcado con color (Omar, 5/12/2026). */
+[class*="_elegir_por"] [data-testid="stBaseButton-segmented_controlActive"] { background: #7A5AC8 !important;
+  border-color: #7A5AC8 !important; color: #fff !important; }
+[class*="_elegir_por"] [data-testid="stBaseButton-segmented_controlActive"] p { color: #fff !important; font-weight: 800; }
 [class*="st-key-fila_precios_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .4rem !important; }
 [class*="st-key-fila_precios_"] [data-testid="stColumn"] { min-width: 0 !important; }
 [class*="st-key-fila_precios_"] [data-testid="stColumn"]:first-child { flex: 0 0 48px !important; }
@@ -871,53 +875,11 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
             else:
                 st.info("No hay carteles con esa elección.")
         _elegir_uno_por_uno(fuente, lista, definicion, filtros_def, dict(filtros), buscar.strip(), dia)
-        st.markdown("**🧰 Filtrar e imprimir todo junto**")
-        for criterio, etiqueta in filtros_def:
-            clave = definicion[criterio]
-            conteo: dict[str, int] = {}
-            for o in lista:
-                conteo[clave(o)] = conteo.get(clave(o), 0) + 1
-            k = f"{fuente}_pills_{criterio}"
-            # Título fijo (si cambia al elegir, Streamlit rearma el desplegable y en el celular dejaba de responder).
-            with st.expander(etiqueta, key=f"{fuente}_filtro_{criterio[:12]}"):
-                es_rubro = criterio.startswith("Rubro")
-                elegidos = st.pills(etiqueta, sorted(conteo), selection_mode="multi", key=k, label_visibility="collapsed",
-                                    format_func=lambda g, r=es_rubro, n=conteo: (f"{_icono_rubro(g)} " if r else "") + f"{g} ({n[g]})")
-            if elegidos:
-                st.caption(f"✔️ {etiqueta.split(' ', 1)[0]} " + ", ".join(elegidos))
+        # "🧰 Filtrar e imprimir todo junto" se sacó (Omar, 5/12/2026): se imprime desde ☑️ Elegir uno por uno.
         if aclaracion:
             st.caption(aclaracion)
         if extra:
             extra()
-        st.caption("Salen de a 6 por corte, primero los de mayor descuento en $. **Imprimir** los manda directo "
-                   "a la impresora; **PDF** es para el celular y **Word** baja el archivo.")
-        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        eleccion = _nombre_eleccion(elegidos_todos, buscar)
-        partes = [p for p in (("con", "con precio", n_con, con, html_con, claves_con, pdf_con),
-                              ("sin", "solo %", n_sin, sin, html_sin, claves_sin, pdf_sin)) if p[3]]
-        if partes:
-            # 🖨️ Imprimir directo, sin Word (pedido de Omar, 4/12/2026); abajo, el Word por si hace falta.
-            cols = st.columns(2)
-            for col, (k, texto, n, _, pagina, claves, _pdf) in zip(cols, partes):
-                col.button(f"Imprimir {texto} ({n})", key=f"{fuente}_imprimir_{k}", type="primary",
-                           use_container_width=True, on_click=_pedir_impresion,
-                           args=(f"{fuente}_imprimir_{k}", pagina, [(c, nom, 1) for c, nom in claves]))
-            for k, *_ in partes:
-                _lanzar_impresion(f"{fuente}_imprimir_{k}")
-            cols = st.columns(2)
-            for col, (k, texto, n, _, _, claves, archivo_pdf) in zip(cols, partes):
-                # 📄 PDF: para el celular (Omar, 4/12/2026), se abre y se imprime o se comparte.
-                col.download_button(f"PDF {texto} ({n})", archivo_pdf, mime="application/pdf",
-                                    file_name=f"{nombre.replace('/', '-')} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.pdf",
-                                    use_container_width=True, key=f"{fuente}_pdf_{k}",
-                                    on_click=_anotar_impresos, args=([(c, nom, 1) for c, nom in claves],))
-            cols = st.columns(2)
-            for col, (k, texto, n, archivo, _, claves, _pdf) in zip(cols, partes):
-                col.download_button(f"Word {texto} ({n})", archivo,
-                                    file_name=f"{nombre.replace('/', '-')} - {'con precio' if k == 'con' else 'solo porcentaje'} {eleccion}{dia:%d-%m}.docx",
-                                    mime=mime, use_container_width=True,
-                                    key=f"{fuente}_{'con_precio' if k == 'con' else 'solo_pct'}",
-                                    on_click=_anotar_impresos, args=([(c, nom, 1) for c, nom in claves],))
 
 
 def _descarga() -> None:
@@ -933,7 +895,7 @@ def _descarga() -> None:
             partes.append(f"{n} {texto}")
     st.markdown(" · ".join(partes))
     c0, c3 = st.columns(2)
-    c1, c2 = st.columns([3, 1])
+    c2 = st.container()
     if listos:
         # Los del mismo artículo, seguidos (uno por cada copia).
         lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
@@ -947,11 +909,7 @@ def _descarga() -> None:
         c3.download_button("PDF (celular)", carteles.pdf(lista), mime="application/pdf",
                            file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf", use_container_width=True,
                            key="pdf_carteles", on_click=_anotar_impresos, args=(anotar,))
-        c1.download_button("Word (.docx)", carteles.generar(lista),
-                           file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.docx",
-                           mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                           use_container_width=True, key="descargar_carteles",
-                           on_click=_anotar_impresos, args=(anotar,))
+        # El Word se sacó (Omar, 5/12/2026): quedan Imprimir y PDF.
     if _tanda() and c2.button("🧹 Limpiar lista", key="vaciar_tanda", use_container_width=True,
                               help="Borra todos los artículos escaneados y empieza una lista nueva"):
         limpiar()
@@ -1418,15 +1376,14 @@ def _quien_sos(claves: dict | None = None) -> bool:
     return bool(elegido)
 
 
-# Íconos clásicos en los botones de imprimir, PDF y Word (pedido de Omar, 4/12/2026), en vez de emojis.
-from exportar import ICONO_IMPRIMIR, ICONO_PDF, ICONO_WORD, estilo_iconos  # noqa: E402
+# Íconos clásicos en los botones de imprimir, PDF (pedido de Omar, 4/12/2026), en vez de emojis.
+from exportar import ICONO_IMPRIMIR, ICONO_PDF, estilo_iconos  # noqa: E402
 
 _BOTONES_CON_ICONO = {
     ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "prov") for k in ("con", "sin", "elegidos")]
     + ["agrupadas_imprimir_elegidos"],
     ICONO_PDF: ["pdf_carteles", "agrupadas_pdf_elegidos"]
     + [f"{f}_pdf_{k}" for f in ("mes", "prov") for k in ("con", "sin", "elegidos")],
-    ICONO_WORD: ["descargar_carteles"] + [f"{f}_{k}" for f in ("mes", "prov") for k in ("con_precio", "solo_pct")],
 }
 ESTILO_ICONOS = estilo_iconos(_BOTONES_CON_ICONO)
 
@@ -1537,8 +1494,7 @@ def _pasos_imprimir() -> None:
         "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
         "2. Tocá **🖨️ Imprimir**: se abre la ventana de imprimir con los carteles. Elegí la **3nStar** y tocá "
         "Imprimir. Salen uno abajo del otro, de a 6 por corte.\n"
-        "3. Si preferís Word, tocá **Word (.docx)**, abrilo y Archivo → Imprimir → **3nStar**.\n"
-        "4. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
+        "3. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
         "con el ancho de la 3nStar).\n\n"
         "**Para que imprima directo, sin la ventana (solo en la PC de la farmacia):**\n"
         "1. Poné la **3nStar** como impresora predeterminada de Windows (Configuración → Impresoras).\n"
@@ -1548,8 +1504,8 @@ def _pasos_imprimir() -> None:
         "y agregá `--kiosk-printing`. Aceptar.\n"
         "4. Cerrá **todas** las ventanas de Chrome y abrí la app desde *Chrome para carteles*. Desde ahí, "
         "🖨️ Imprimir sale directo por la 3nStar.\n\n"
-        "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
-        "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
+        "Un artículo nuevo (código que no está en las listas) vale solo para ese cartel y le llega a Omar: "
+        "cuando lo aprueba, queda para todos.")
 
 
 # Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Tipo autogestión: cada uno
@@ -1562,7 +1518,7 @@ HERRAMIENTAS = [
     # Omar, 5/12/2026: se sacó "📊 Ofertas agrupadas"; "Cómo imprimir" pasó a un ❓ chico y "Notas" a un
     # botoncito abajo, para que no ocupen tanto lugar. Se sumó "Precios que faltan".
     ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),
-    ("proponer", "✏️", "Crear o editar artículo", "Un precio nuevo o corregido", "#2F9E5B"),
+    # "✏️ Crear o editar artículo" se sacó (Omar, 5/12/2026): el alta es al escanear un código nuevo.
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
@@ -1624,7 +1580,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
-        "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
+        "notas": _notas,
         "imprimir": _como_imprimir,
     }
     if abierta in dibujar:

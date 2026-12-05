@@ -356,19 +356,18 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.run()
     # Una perfumera propone un artículo nuevo
     assert at.button(key="av_quien_precios_precios_Johana")  # ya elegida: su dibujo y 🔄 Cambiar de usuario
-    herramienta(at, "proponer")
-    at.text_input(key="borr_codigo_0").input("7790000000003").run()
-    assert not any(t.key == "b_prod_7790000000003_0" for t in at.text_input)  # no abre el formulario solo
-    at.button(key="btn_crear_borr_7790000000003_0").click().run()
-    assert any("Artículo nuevo" in m.value for m in at.markdown)
-    at.text_input(key="b_prod_7790000000003_0").input("Crema prueba")
-    at.number_input(key="b_pct_7790000000003_0").set_value(20)
-    at.number_input(key="b_precio_7790000000003_0").set_value(5000.0)
-    at.button[[b.label for b in at.button].index("📨 Enviar a Omar para validar")].click().run()
+    assert not any(b.key == "herr_proponer" for b in at.button)  # se sacó del menú (5/12/2026)
+    # Escanea un código nuevo: vale para ese cartel y va a Omar como borrador
+    escanear(at, "7790000000003")
+    it = at.session_state["tanda"][-1]["id"]
+    at.text_input(key=f"n_{it}").input("Crema prueba")
+    at.number_input(key=f"pc_{it}").set_value(20)
+    at.number_input(key=f"pr_{it}").set_value(5000.0)
+    at.button[[b.label for b in at.button].index("💾 Usar en este cartel y mandar a Omar")].click().run()
     assert not at.exception, at.exception
-    assert any("quedó como borrador" in s.value for s in at.success)
     assert registro.leer_borradores()["estado"].tolist() == ["borrador"]
-    # Todavía no cuenta para los carteles
+    # Todavía no cuenta para los carteles de los demás
+    at.button(key="vaciar_tanda").click().run()
     escanear(at, "7790000000003")
     assert at.session_state["tanda"][-1]["oferta"] is None
     # Deja una nota
@@ -510,10 +509,11 @@ def test_imprimir_por_marca_desde_gestion_de_precios():
     at.session_state["quien_precios"] = "Johana"
     at.run()
     herramienta(at, "mes")
-    # Desplegables con botones: 🗂️ Por rubro, 🏷️ Por marca, 🏭 Por proveedor y ％ Por descuento (pedido de Edu, 2/12/2026)
-    assert [e.label for e in at.expander if " Por " in e.label][:4] == [
-        "🗂️ Por rubro", "🏷️ Por marca", "🏭 Por proveedor o laboratorio", "％ Por descuento"]
-    assert any(o.content.startswith("NUTRILON (") for o in at.button_group(key="mes_pills_Marca").proto.options)
+    # "Ver por" rubro, marca, proveedor y descuento; la sección "Filtrar e imprimir todo junto" se sacó (5/12/2026)
+    assert not any(" Por " in e.label for e in at.expander)
+    at.session_state["mes_elegir_por"] = "Marca"
+    at.run()
+    assert any(e.label.startswith("NUTRILON (") for e in at.expander)
     from seccion_precios import hoy
 
     lista = [o for o in ofertas.leer_mes() if o.rubro]
@@ -523,7 +523,8 @@ def test_imprimir_por_marca_desde_gestion_de_precios():
     sug = [b for b in at.button if (b.key or "").startswith("mes_sug_")]
     assert sug and any("nutrilon" in b.label for b in sug)
     next(b for b in sug if "nutrilon" in b.label).click().run()
-    assert at.text_input(key="mes_buscar").value == "nutrilon" and at.get("download_button")
+    assert at.text_input(key="mes_buscar").value == "nutrilon"
+    assert any(e.label.startswith("NUTRILON (") for e in at.expander)
 
 
 def test_precios_tipo_autogestion_una_pantalla_por_vez():

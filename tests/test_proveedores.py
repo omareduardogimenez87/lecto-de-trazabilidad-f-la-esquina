@@ -72,9 +72,10 @@ def test_acciones_de_proveedores_en_gestion_de_precios(monkeypatch):
     at.button(key="herr_prov").click().run()
     assert not at.exception
     assert any("Acciones de proveedores" in m.value for m in at.markdown)
-    assert at.button_group(key="prov_pills_Proveedor o laboratorio")
-    assert at.button(key="prov_imprimir_sin")  # 🖨️ Imprimir solo % (el Excel no trae precios)
-    at.button(key="prov_imprimir_sin").click().run()
+    from test_carteles import abrir_grupo
+    abrir_grupo(at, "prov")
+    at.checkbox(key=next(c.key for c in at.checkbox if c.key.endswith("_todos"))).check().run()
+    at.button(key="prov_imprimir_elegidos").click().run()  # se imprime desde ☑️ Elegir uno por uno (5/12/2026)
     assert not at.exception
 
 
