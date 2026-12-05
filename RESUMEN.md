@@ -95,6 +95,10 @@ Para reemplazar uno: subirlo con **el mismo nombre** a `consultas/`.
 - 95–96: arreglo de caché (PicklingError).
 - 32, 97: horarios semanales.
 
+## Versión
+
+La app es la **versión 1.0** (5/12/2026); el número se ve chico abajo de todo (`VERSION` en `app.py`). Formato mayor.menor.arreglo: **1.0.1** arreglos, **1.1** funciones nuevas, **2.0** cambio grande. Cada PR que cambie algo visible sube el número.
+
 ## Cómo mantener este archivo
 
 Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y por qué). Si cambia una regla, un perfil, un secret o un archivo de datos, se corrige también la sección de arriba.
