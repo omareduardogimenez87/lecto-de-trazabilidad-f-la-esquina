@@ -248,6 +248,8 @@ def al_escanear() -> None:
     st.session_state["pistola_n"] = n + 1
     if not codigo:
         return
+    if not st.session_state.get("herramienta_precios"):  # escaneado desde el menú: se abre la lista
+        st.session_state["herramienta_precios"] = "escanear"
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
     o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
@@ -300,28 +302,72 @@ def _quitar(id_: str) -> None:
     st.session_state["tanda"] = [it for it in _tanda() if it["id"] != id_]
 
 
-def _formulario_nuevo(it: dict) -> None:
-    """❓ El código no está en las listas: se carga a mano (solo para esta tanda)."""
-    with st.form(f"nuevo_{it['id']}", border=False):
+@cache_objetos(ttl=600)
+def _ficha_cache(codigo: str, con_web: bool, n_borradores: int):
+    from lector import ficha_codigo
+
+    ficha = ficha_codigo.de_la_app(codigo, _borradores())
+    return ficha_codigo.de_la_web(ficha) if con_web else ficha
+
+
+def _ficha(codigo: str, con_fotos: bool):
+    return _ficha_cache(codigo, bool(con_fotos), len(_borradores()))
+
+
+def _formulario_nuevo(it: dict, ficha=None) -> None:
+    """❓ El código no está en las listas: viene completo con lo que se encontró; se corrige lo que haga falta
+    (Omar, 5/12/2026: "editar o guardar nuevo artículo") y solo se carga el precio regular de Zafiro."""
+    k = it["id"]
+    with st.form(f"nuevo_{k}", border=False):
         c1, c2 = st.columns(2)
-        nombre = c1.text_input("Nombre", key=f"n_{it['id']}")
-        presentacion = c2.text_input("Presentación", key=f"p_{it['id']}")
-        c3, c4, c5 = st.columns(3)
-        tipo = c3.selectbox("Oferta", ["Descuento", "2x1"], key=f"t_{it['id']}")
-        pct = c4.number_input("% (si es descuento)", 0, 90, 0, 5, key=f"pc_{it['id']}")
-        precio = c5.number_input("Precio regular $", 0.0, step=100.0, format="%.2f", key=f"pr_{it['id']}")
-        c6, c7 = st.columns(2)
-        desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{it['id']}")
-        hasta = c7.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"h_{it['id']}")
-        if st.form_submit_button("Cargar en la tanda", type="primary"):
+        nombre = c1.text_input("Nombre", (ficha.producto if ficha else "").upper(), key=f"n_{k}")
+        presentacion = c2.text_input("Presentación", ficha.presentacion if ficha else "", key=f"p_{k}")
+        laboratorio = st.text_input("Laboratorio o marca", ficha.laboratorio if ficha else "", key=f"l_{k}")
+        precio = st.number_input("💲 Precio regular de Zafiro $", 0.0, value=None, step=100.0, format="%.2f",
+                                 key=f"pr_{k}", placeholder="Ej. 6850")
+        with st.expander("Oferta y fechas (si tiene)"):
+            c3, c4 = st.columns(2)
+            tipo = c3.selectbox("Oferta", ["Descuento", "2x1"], key=f"t_{k}")
+            pct = c4.number_input("% (si es descuento)", 0, 90, 0, 5, key=f"pc_{k}")
+            c6, c7 = st.columns(2)
+            desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{k}")
+            hasta = c7.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"h_{k}")
+        b1, b2 = st.columns(2)
+        guardar = b1.form_submit_button("💾 Guardar artículo nuevo", type="primary", use_container_width=True,
+                                        help="Queda guardado y ya se usa; a Omar le llega para confirmarlo")
+        solo_tanda = b2.form_submit_button("Solo para esta tanda", use_container_width=True)
+        if guardar or solo_tanda:
             if not nombre.strip() or not precio or (tipo == "Descuento" and not pct):
-                st.error("Completá el nombre, el precio y el % (si es descuento).")
-            else:
-                it["oferta"] = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
-                                      codigo=it["codigo"], laboratorio="", oferta=tipo,
-                                      descuento=pct / 100 if tipo == "Descuento" else None, precio=float(precio),
-                                      desde=desde, hasta=hasta, nota="Cargado a mano en la tanda")
-                st.rerun()
+                st.error("Completá el nombre, el precio regular y el % de la oferta (o elegí 2x1).")
+                return
+            o = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
+                       codigo=it["codigo"], laboratorio=laboratorio.strip(), oferta=tipo,
+                       descuento=pct / 100 if tipo == "Descuento" else None, precio=float(precio),
+                       desde=desde, hasta=hasta, nota="Cargado a mano en la tanda")
+            if guardar:
+                quien = _nombre_activo()
+                if not quien:
+                    st.error("Tocá tu nombre arriba para poder guardarlo.")
+                    return
+                fila = registro.guardar_borrador({
+                    "propuso": quien, "codigo": it["codigo"], "producto": o.producto, "presentacion": o.presentacion,
+                    "laboratorio": o.laboratorio, "oferta": tipo, "descuento": f"{o.descuento:.2f}" if o.descuento else "",
+                    "precio": f"{float(precio):.2f}", "desde": desde.strftime("%d/%m/%Y"),
+                    "hasta": hasta.strftime("%d/%m/%Y"),
+                    "nota": "Artículo nuevo escaneado. " + (f"Datos de: {', '.join(ficha.fuentes)}." if ficha and ficha.fuentes else "")},
+                    estado=registro.TEMPORAL)
+                _olvidar_borradores()
+                o = carteles.oferta_de_borrador(fila)
+                st.toast(f"💾 {o.producto} guardado. Ya se usa; Omar lo confirma después.")
+            it["oferta"] = o
+            st.rerun()
+
+
+def _nombre_activo() -> str:
+    p = personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar())
+    if not p:
+        return ""
+    return f"{p['nombre']} ({p['puesto']})" if p.get("puesto") else p["nombre"]
 
 
 def _abrir_crear(clave: str) -> None:
@@ -342,12 +388,17 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
         c_x.button("🗑️", key=f"quitar_{it['id']}", help="Sacar de la tanda", on_click=_quitar, args=(it["id"],))
         icono = carteles.ICONOS[est]
         if o is None:
+            # Código nuevo (Omar, 5/12/2026): se trae lo que haya en la app y en la web (mismo código exacto)
+            # y solo hay que cargar el precio regular de Zafiro.
+            ficha = _ficha(it["codigo"], con_fotos)
             c_txt.markdown(f"{icono} **Código {it['codigo']}: no está en las listas.**")
-            if st.session_state.get(f"crear_{it['id']}"):
-                _formulario_nuevo(it)
+            if ficha.producto:
+                c_txt.markdown(f"🔎 **{ficha.producto}** {ficha.presentacion}".rstrip()
+                               + (f" · {ficha.laboratorio}" if ficha.laboratorio else "")
+                               + f"  \n_Encontrado en: {', '.join(ficha.fuentes)}_")
             else:
-                c_txt.button("🆕 Crear artículo nuevo", key=f"btn_crear_{it['id']}", on_click=_abrir_crear,
-                             args=(f"crear_{it['id']}",))
+                c_txt.caption("No encontré datos de este código ni en la app ni en la web: completalos a mano.")
+            _formulario_nuevo(it, ficha)
             return
         c_txt.markdown(_descripcion(o, it["precio"]))
         if _lleva_lapiz(o, it["precio"]):
@@ -377,6 +428,7 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
 
 
 ESTILO_AVISOS = """<style>
+.st-key-avisos_precios details { border: none !important; background: transparent !important; }
 .st-key-avisos_precios { border: 2px solid #F59E0B; border-left: 8px solid #F59E0B; border-radius: 1rem;
   background: #FFFBEB; padding: .8rem 1rem !important; gap: .35rem; margin-top: 1rem; }
 .st-key-avisos_precios .aviso { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem;
@@ -417,8 +469,9 @@ def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         return
     st.markdown(ESTILO_AVISOS, unsafe_allow_html=True)
     hay = sum(1 for a in avisos if a[0] != "ok")
-    with st.container(key="avisos_precios"):
-        st.markdown(f"**⚠️ Para revisar{f' ({hay})' if hay else ''}**" if hay else "**🗓️ Vigencia de las listas**")
+    # En un desplegable cerrado de entrada (Omar, 5/12/2026); el título dice si hay algo urgente.
+    titulo = f"⚠️ Para revisar ({hay})" if hay else "🗓️ Vigencia de las listas"
+    with st.container(key="avisos_precios"), st.expander(titulo, key="desplegable_avisos"):
         st.markdown("".join(f'<div class="aviso {c}"><span class="chip">{chip}</span><span>{t}</span></div>'
                             for c, chip, t in sorted(avisos, key=lambda a: ["urgente", "pronto", "ok"].index(a[0]))),
                     unsafe_allow_html=True)
@@ -698,8 +751,7 @@ def _abrir_lapiz(k: str, codigo: str | None) -> None:
 def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_abierto") -> None:
     """Lo de adentro del ✏️ Cargar o editar precio (Elegir uno por uno, Ofertas agrupadas)."""
     st.markdown(f"**{o.producto}** · {o.codigo}")
-    nombre = (personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar()) or {})
-    nombre = f"{nombre['nombre']} ({nombre['puesto']})" if nombre.get("puesto") else nombre.get("nombre", "")
+    nombre = _nombre_activo()
     precio = st.number_input("Precio regular $", 0.0, value=o.precio, step=100.0, format="%.2f",
                              key=f"lab_pop_precio_{k}", placeholder="Ej. 25000")
     if not nombre:
@@ -1102,7 +1154,10 @@ def _nombre(key: str) -> str:
     if not p:
         st.caption("☝️ Tocá tu nombre arriba, en **👤 ¿Quién sos?**")
         return ""
-    st.caption(f"👤 Lo manda **{personal.etiqueta(p)}** (cambialo arriba, en 👤)")
+    import quien_sos
+
+    solo_uno = len(quien_sos.de_precios(quien_sos.cargar_usuarios())) == 1  # perfil de una persona: no hay a quién cambiar
+    st.caption(f"👤 Lo manda **{personal.etiqueta(p)}**" + ("" if solo_uno else " (cambialo arriba, en Cambiar de usuario)"))
     return f"{p['nombre']} ({p['puesto']})" if p["puesto"] else p["nombre"]
 
 
@@ -1341,7 +1396,7 @@ def _quien_sos(claves: dict | None = None) -> bool:
     if len(usuarios) == 1:  # el perfil tiene una sola persona (Germán): ya queda elegida, sin tocar el dibujo
         unico = next(iter(usuarios))
         st.session_state["quien_precios"] = unico
-        st.markdown(f"👤 **Sos {quien_sos.sos(unico, usuarios)}**")
+        quien_sos.fila_de_avatares(unico, usuarios, "quien_precios", "_precios")  # con su dibujo (5/12/2026)
         return not (unico in claves and not st.session_state.get(claves[unico][1]))
     import perfiles
 
@@ -1396,7 +1451,7 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     # Como las pantallas de autogestión (pedido de Edu, 2/12/2026): primero "¿Qué querés hacer?" con botones grandes
     # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
     abierta = st.session_state.get("herramienta_precios")
-    if abierta not in {c for c, *_ in HERRAMIENTAS}:
+    if abierta not in {c for c, *_ in HERRAMIENTAS} | {"notas", "imprimir"}:
         _inicio()  # primero ¿Qué querés hacer?, y abajo los avisos (pedido de Edu, 4/12/2026)
         _periodo(del_word, del_excel)
         return
@@ -1470,23 +1525,36 @@ def _escanear(con_fotos: bool) -> None:
 
 def _como_imprimir() -> None:
     with _caja("❓ Cómo imprimir"):
-        st.markdown(
-            "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
-            "2. Tocá **🖨️ Imprimir**: se abre la ventana de imprimir con los carteles. Elegí la **3nStar** y tocá "
-            "Imprimir. Salen uno abajo del otro, de a 6 por corte.\n"
-            "3. Si preferís Word, tocá **Word (.docx)**, abrilo y Archivo → Imprimir → **3nStar**.\n"
-            "4. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
-            "con el ancho de la 3nStar).\n\n"
-            "**Para que imprima directo, sin la ventana (solo en la PC de la farmacia):**\n"
-            "1. Poné la **3nStar** como impresora predeterminada de Windows (Configuración → Impresoras).\n"
-            "2. En el escritorio, clic derecho en el acceso directo de **Google Chrome** → Copiar y Pegar. "
-            "Al nuevo, clic derecho → Cambiar nombre: **Chrome para carteles**.\n"
-            "3. Clic derecho en *Chrome para carteles* → **Propiedades**. En **Destino**, al final, dejá un espacio "
-            "y agregá `--kiosk-printing`. Aceptar.\n"
-            "4. Cerrá **todas** las ventanas de Chrome y abrí la app desde *Chrome para carteles*. Desde ahí, "
-            "🖨️ Imprimir sale directo por la 3nStar.\n\n"
-            "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
-            "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
+        _pasos_imprimir()
+
+
+def _faltan() -> None:
+    """📋 Precios que faltan (Omar, 5/12/2026): los carteles del mes que nadie imprimió, por rubro, y lo que
+    hizo cada persona con su dibujo. Es lo mismo del Seguimiento de Precios de Omar y Germán."""
+    import informe_precios
+
+    with _caja("📋 Precios que faltan"):
+        informe_precios.cuerpo("precios")
+
+
+def _pasos_imprimir() -> None:
+    st.markdown(
+        "1. Escaneá los artículos. Los ✅ entran en el archivo; los ⚠️ necesitan el precio y los ❓ que los cargues.\n"
+        "2. Tocá **🖨️ Imprimir**: se abre la ventana de imprimir con los carteles. Elegí la **3nStar** y tocá "
+        "Imprimir. Salen uno abajo del otro, de a 6 por corte.\n"
+        "3. Si preferís Word, tocá **Word (.docx)**, abrilo y Archivo → Imprimir → **3nStar**.\n"
+        "4. **Desde el celular:** tocá **PDF**, abrilo y desde ahí imprimilo o compartilo (ya viene armado "
+        "con el ancho de la 3nStar).\n\n"
+        "**Para que imprima directo, sin la ventana (solo en la PC de la farmacia):**\n"
+        "1. Poné la **3nStar** como impresora predeterminada de Windows (Configuración → Impresoras).\n"
+        "2. En el escritorio, clic derecho en el acceso directo de **Google Chrome** → Copiar y Pegar. "
+        "Al nuevo, clic derecho → Cambiar nombre: **Chrome para carteles**.\n"
+        "3. Clic derecho en *Chrome para carteles* → **Propiedades**. En **Destino**, al final, dejá un espacio "
+        "y agregá `--kiosk-printing`. Aceptar.\n"
+        "4. Cerrá **todas** las ventanas de Chrome y abrí la app desde *Chrome para carteles*. Desde ahí, "
+        "🖨️ Imprimir sale directo por la 3nStar.\n\n"
+        "Lo que cargás a mano (un precio, un artículo nuevo) vale solo para esta tanda: no se guarda. "
+        "Para que quede guardado, proponelo en **✏️ Crear o editar artículo**: Omar lo valida y pasa a la lista final.")
 
 
 # Botones grandes con ícono en vez de la lista de desplegables (pedido de Edu, 2/12/2026). Tipo autogestión: cada uno
@@ -1496,11 +1564,11 @@ HERRAMIENTAS = [
     ("mes", "🖨️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
     ("prov", "🧴", "Acciones de proveedores", "Por laboratorio, marca o %", "#C2185B"),
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
-    ("agrupadas", "📊", "Ofertas agrupadas", "Por vencimiento, marca o tipo", "#2E86DE"),
+    # Omar, 5/12/2026: se sacó "📊 Ofertas agrupadas"; "Cómo imprimir" pasó a un ❓ chico y "Notas" a un
+    # botoncito abajo, para que no ocupen tanto lugar. Se sumó "Precios que faltan".
+    ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),
     ("proponer", "✏️", "Crear o editar artículo", "Un precio nuevo o corregido", "#2F9E5B"),
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
-    ("notas", "📝", "Notas para mejorar la app", "Contale a Omar qué cambiar", "#8B5A9E"),
-    ("imprimir", "❓", "Cómo imprimir", "Paso a paso con la 3nStar", "#6B7A8F"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
 
@@ -1536,24 +1604,31 @@ def _inicio() -> None:
     """La pantalla de entrada: ¿Qué querés hacer? El de escanear, solo y ancho; los demás, de a dos."""
     st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
     st.markdown("### ¿Qué querés hacer?")
+    # El lector de códigos va directo acá, en lugar del botón "Escanear y armar carteles" (Omar, 5/12/2026):
+    # al escanear se abre la lista de carteles.
+    _caja_pistola()
+    if _tanda():
+        st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key="ir_lista_menu",
+                  use_container_width=True, on_click=_ir_a, args=("escanear",))
     with st.container(key="herramientas_precios"):
-        clave, icono, nombre, ayuda, _ = HERRAMIENTAS[0]
-        if _tanda():
-            ayuda = f"Tenés {_cuantos()} cartel(es) en la lista"
-        st.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
-                  on_click=_ir_a, args=(clave,))
         resto = HERRAMIENTAS[1:]
         for fila in range(0, len(resto), 2):
             columnas = st.columns(2)
             for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
                 col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
                            on_click=_ir_a, args=(clave,))
+    # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
+                      key="extras_precios"):
+        with st.popover("❓ Cómo imprimir", type="tertiary"):
+            _pasos_imprimir()
+        st.button("📝 Notas para Omar", key="herr_notas", type="tertiary", on_click=_ir_a, args=("notas",))
 
 
 def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
-        "retirar": lambda: _retirar(del_word, del_excel), "agrupadas": lambda: _agrupadas(del_word, del_excel),
+        "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "proponer": lambda: _proponer(del_word, del_excel), "notas": _notas,
         "imprimir": _como_imprimir,
     }

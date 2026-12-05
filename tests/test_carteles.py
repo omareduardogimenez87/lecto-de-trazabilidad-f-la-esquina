@@ -181,10 +181,12 @@ def abrir_grupo(at, fuente, n=0):
 
 
 def herramienta(at, clave):
-    """Gestión de Precios: los desplegables pasaron a botones con ícono (pedido de Edu, 2/12/2026)."""
+    """Gestión de Precios: los desplegables pasaron a botones con ícono (pedido de Edu, 2/12/2026).
+    El lector de códigos está directo en el menú (5/12/2026): "escanear" es volver al menú."""
     if any(b.key == "volver_precios" for b in at.button):
         at.button(key="volver_precios").click().run()
-    at.button(key=f"herr_{clave}").click().run()
+    if clave != "escanear":
+        at.button(key=f"herr_{clave}").click().run()
 
 
 def test_seccion_precios_con_la_pistola():
@@ -202,12 +204,10 @@ def test_seccion_precios_con_la_pistola():
     escanear(at, "7798140257998")  # repetido: se suma en la misma tarjeta, sin preguntar
     assert not any("ya está en la tanda" in w.value for w in at.warning)
     assert any("2 cartel(es) listo(s)" in m.value for m in at.markdown)
-    escanear(at, "1234567890123")  # no está: solo el aviso y el botón para crearlo
+    escanear(at, "1234567890123")  # no está: el formulario ya abierto, solo falta el precio de Zafiro (5/12/2026)
     assert any("no está en las listas" in m.value for m in at.markdown)
     nuevo = at.session_state["tanda"][-1]["id"]
-    assert not any(t.key == f"n_{nuevo}" for t in at.text_input)
-    at.button(key=f"btn_crear_{nuevo}").click().run()
-    assert any(t.key == f"n_{nuevo}" for t in at.text_input)
+    assert any(t.key == f"n_{nuevo}" for t in at.text_input) and at.number_input(key=f"pr_{nuevo}")
     escanear(at, "7798032935096")  # varios seguidos: se van sumando
     escanear(at, "7798140257998")  # otra vez el primero (con otros en el medio): se junta con los suyos
     tanda = at.session_state["tanda"]
@@ -236,7 +236,7 @@ def test_clave_de_precios_entra_solo_a_precios():
     at.button[0].click().run()
     assert not at.exception and not any(p.key.startswith("usuario_") for p in at.pills)
     elegir_quien(at)
-    assert at.button(key="herr_escanear")  # el menú ¿Qué querés hacer?
+    assert at.button(key="herr_mes")  # el menú ¿Qué querés hacer?
     assert not any(b.label == "⬅️ Volver a la app" for b in at.button)
 
 
@@ -249,7 +249,7 @@ def test_clave_de_precios_sin_clave_general():
     at.text_input(key="clave_precios_txt").input("perfumeria")
     next(b for b in at.button if b.label == "Entrar").click().run()
     elegir_quien(at)
-    assert any(b.key == "herr_escanear" for b in at.button)
+    assert any(b.key == "herr_mes" for b in at.button)
 
 
 def test_junta_tarjetas_repetidas_de_antes():
@@ -294,21 +294,19 @@ def test_anota_los_carteles_impresos():
     assert list(df["codigo"]) == ["7798140257998"] and list(df["cantidad"]) == ["3"]
 
 
-def test_ver_ofertas_agrupadas_en_la_app():
+def test_menu_de_precios_5_12():
+    """Omar, 5/12/2026: sin Ofertas agrupadas, con Precios que faltan; Cómo imprimir y Notas chicos abajo."""
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
     at.session_state["quien_precios"] = "Johana"
     at.run()
-    herramienta(at, "agrupadas")
-    for criterio in carteles.AGRUPAR:
-        at.selectbox(key="agrupar_por").set_value(criterio).run()
-        assert not at.exception, criterio
-    at.selectbox(key="agrupar_por").set_value("Tipo de oferta").run()
-    at.selectbox(key="agrupar_grupo_Tipo de oferta").set_value("50% de descuento").run()
-    at.button(key="agregar_grupo").click().run()
-    assert not at.exception and len(at.session_state["tanda"]) > 5
-
+    claves = [b.key for b in at.button]
+    assert "herr_agrupadas" not in claves and "herr_imprimir" not in claves and "herr_faltan" in claves
+    assert at.button(key="herr_notas").label == "📝 Notas para Omar"
+    herramienta(at, "faltan")
+    assert not at.exception
+    assert any("Quién usó Gestión de Precios" in m.value for m in at.markdown)
 
 def test_precios_a_revisar():
     hoy = date(2026, 11, 30)
@@ -392,6 +390,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.button(key="btn_modo_precios").click().run()
     elegir_quien(at)
     herramienta(at, "escanear")
+    at.button(key="ir_lista_menu").click().run()  # el lector está en el menú; la lista, con su botón (5/12)
     at.button(key="vaciar_tanda").click().run()
     escanear(at, "7790000000003")
     o = at.session_state["tanda"][-1]["oferta"]
@@ -533,11 +532,11 @@ def test_precios_tipo_autogestion_una_pantalla_por_vez():
     at.run()
     at.button(key="btn_modo_precios").click().run()
     elegir_quien(at)
-    assert any("¿Qué querés hacer?" in m.value for m in at.markdown) and not hay_pistola(at)
+    assert any("¿Qué querés hacer?" in m.value for m in at.markdown) and hay_pistola(at)  # lector en el menú (5/12)
     escanear(at, "7798140257998")
     assert not any(b.key == "herr_mes" for b in at.button)  # solo se ve la pantalla elegida
     at.button(key="volver_precios").click().run()
-    assert "1 cartel(es) en la lista" in at.button(key="herr_escanear").label
+    assert "1 cartel(es)" in at.button(key="ir_lista_menu").label
     herramienta(at, "notas")
     assert at.button(key="ir_a_lista")  # desde otra pantalla se vuelve a la lista con un toque
     at.button(key="ir_a_lista").click().run()
@@ -620,3 +619,30 @@ def test_lapiz_solo_en_los_que_no_tienen_precio(monkeypatch):
     assert not at.exception
     con_precio = [c for c in at.checkbox if (c.key or "").startswith("mes_el_") and "PRECIO REGULAR" in c.label]
     assert con_precio and not any((b.key or "").startswith("mes_lapiz_") for b in at.button)
+
+
+def test_codigo_nuevo_trae_datos_y_se_guarda(monkeypatch):
+    """Omar, 5/12/2026: código que no está en las listas → datos de la app/web y solo se carga el precio."""
+    from lector import ficha_codigo, registro
+    import seccion_precios
+    monkeypatch.setattr(ficha_codigo, "_vtex_por_codigo", lambda base, c: {
+        "productName": "Crema Prueba Web 50 g", "brand": "Marca Web",
+        "items": [{"ean": c, "images": [{"imageUrl": "https://x/y.jpg"}]}]} if "farmacity" in base else None)
+    seccion_precios._ficha_cache.clear()
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = True
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    escanear(at, "7790000000997")
+    it = at.session_state["tanda"][-1]["id"]
+    assert any("Crema Prueba Web" in m.value and "Farmacity" in m.value for m in at.markdown)
+    assert at.text_input(key=f"n_{it}").value == "CREMA PRUEBA WEB 50 G"
+    assert at.text_input(key=f"l_{it}").value == "Marca Web"
+    at.number_input(key=f"pr_{it}").set_value(4321.0)
+    at.number_input(key=f"pc_{it}").set_value(20)
+    at.button[[b.label for b in at.button].index("💾 Guardar artículo nuevo")].click().run()
+    assert not at.exception
+    filas = registro.leer_borradores()
+    assert filas["estado"].tolist() == [registro.TEMPORAL] and filas["precio"].tolist() == ["4321.00"]
+    assert at.session_state["tanda"][-1]["oferta"].producto == "CREMA PRUEBA WEB 50 G"

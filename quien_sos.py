@@ -324,6 +324,18 @@ def _poner(usuarios: dict[str, dict], prefijo: str, nombre: str) -> None:
     st.session_state[ACTIVA] = nombre
 
 
+_SVG_CAMBIO = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+    '<circle cx="24" cy="24" r="23" fill="#E6F6EE" stroke="#2E9E6B" stroke-width="2"/>'
+    '<circle cx="16" cy="19" r="5" fill="#F4C7A1"/><path d="M8 33c0-5 4-8 8-8s8 3 8 8z" fill="#7A5AC8"/>'
+    '<circle cx="32" cy="19" r="5" fill="#E9B48A"/><path d="M24 33c0-5 4-8 8-8s8 3 8 8z" fill="#1E9AA8"/>'
+    '<path d="M15 11a11 11 0 0 1 18 0" fill="none" stroke="#2E9E6B" stroke-width="2.6" stroke-linecap="round"/>'
+    '<path d="M33 11l-4.5-1M33 11l.6-4.5" stroke="#2E9E6B" stroke-width="2.6" stroke-linecap="round"/>'
+    '<path d="M33 38a11 11 0 0 1-18 0" fill="none" stroke="#2E9E6B" stroke-width="2.6" stroke-linecap="round"/>'
+    '<path d="M15 38l4.5 1M15 38l-.6 4.5" stroke="#2E9E6B" stroke-width="2.6" stroke-linecap="round"/></svg>')
+ICONO_CAMBIO = __import__("base64").b64encode(_SVG_CAMBIO.encode()).decode()
+
+
 def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "",
                      al_elegir=None) -> None:
     """Quién está activo y cómo cambiar (pedido de Edu, 4/12/2026, igual en todas las secciones): arriba su dibujo y
@@ -344,7 +356,14 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
               f"[class*='st-key-cambio_{prefijo}{donde}_'] button {{ border-radius: 2rem; padding: .2rem .7rem .2rem .25rem;"
               f" min-height: 2.8rem; }}"
               f"[class*='st-key-cambio_{prefijo}{donde}_'] button p {{ font-weight: 700; white-space: nowrap; }}"
-              f"[class*='st-key-cambiar_{prefijo}{donde}'] summary p {{ font-weight: 700; }}")
+              f"[class*='st-key-cambiar_{prefijo}{donde}'] summary p {{ font-weight: 700; }}"
+              # Ícono propio (Omar, 5/12/2026): dos personas con las flechas de cambio.
+              f"[class*='st-key-cambiar_{prefijo}{donde}'] summary p::before {{ content: ''; display: inline-block;"
+              f" width: 1.9em; height: 1.9em; margin-right: .45em; vertical-align: -.55em;"
+              f" background: url(\"data:image/svg+xml;base64,{ICONO_CAMBIO}\") center / contain no-repeat; }}"
+              f"[class*='st-key-cambiar_{prefijo}{donde}'] details {{ border: 2px solid #2E9E6B !important;"
+              f" border-radius: 14px !important; background: linear-gradient(90deg, #E6F6EE, #ffffff) !important; }}"
+              f"[class*='st-key-cambiar_{prefijo}{donde}'] summary p {{ color: #1d6b48; font-size: 1.05rem !important; }}")
     for n in usuarios:
         for k in (activo if n == elegido else None, f".st-key-cambio_{prefijo}{donde}_{n} button"):
             if k and n in dibujos:
@@ -375,7 +394,7 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
         lapiz(elegido, usuarios, donde)
     if len(usuarios) < 2:
         return
-    with st.expander("🔄 Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}"):
+    with st.expander("Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}"):
         for sector, nombres in sectores.items():
             if len(sectores) > 1:
                 st.caption(f"{ICONOS_SECTOR.get(sector, '')} {sector}".strip())

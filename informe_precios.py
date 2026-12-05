@@ -163,64 +163,72 @@ def mostrar(donde: str) -> None:
                 f" .st-key-seguimiento_{donde} .st-key-rubros_{donde} details details summary p {{ font-size: 1rem !important;"
                 f" font-weight: 600; color: #374151; }}</style>", unsafe_allow_html=True)
     with st.expander("📈 Seguimientos de Precios", key=f"seguimiento_{donde}"):
-        k = f"inf_periodo_{donde}"
-        if not st.session_state.get(k):
-            st.session_state[k] = "hoy"
-        st.segmented_control("Período", list(PERIODOS), key=k, format_func=PERIODOS.get,
-                             label_visibility="collapsed", width="stretch")
-        periodo = st.session_state.get(k) or "hoy"
-        personas = resumen_por_persona(_uso(), desde_cuando(periodo, registro.ahora()))
-        try:
-            usuarios = quien_sos.de_precios(quien_sos.cargar_usuarios())
-        except Exception:
-            usuarios = {}
-        st.markdown("**👥 Quién usó Gestión de Precios**",
-                    help="📟 códigos escaneados · 🔎 búsquedas · 🖨️ carteles bajados para imprimir")
-        if not personas:
-            st.caption("Nadie usó Gestión de Precios en este período.")
-        for r in personas:
-            try:
-                dibujo = quien_sos.dibujo_en_linea(r["usuario"], usuarios)
-            except Exception:
-                dibujo = ""
-            partes = [f"📟 {r['escaneos']}", f"🔎 {r['busquedas']}", f"🖨️ {r['impresos']}"]
-            with st.expander(f"{r['usuario']} · " + " · ".join(partes)):
-                if dibujo:
-                    st.markdown(f"{dibujo} **{r['usuario']}**", unsafe_allow_html=True)
-                lineas = []
-                for f in r["filas"].head(40).itertuples():
-                    cant = f" ({f.cantidad})" if f.accion == registro.IMPRESION and f.cantidad else ""
-                    detalle = str(f.detalle or "")
-                    detalle = detalle if len(detalle) <= 110 else detalle[:110] + "…"  # el resto, en el Excel
-                    lineas.append(f"{_cuando(f.cuando)} · {f.accion}{cant}: {_txt(detalle)}")
-                st.markdown("<small>" + "<br>".join(lineas) + "</small>", unsafe_allow_html=True)
+        cuerpo(donde)
 
-        dia = seccion_precios.hoy()
-        rubros = _sin_imprimir_cache(seccion_precios._mtime(ofertas.ARCHIVO_MES), dia, len(_impresos()))
-        st.markdown(f"**💸 {carteles.NOMBRE_MES}: carteles que faltan imprimir**")
-        if not rubros:
-            st.caption("No hay una lista de Ofertas Perfu/Salón vigente.")
+
+def cuerpo(donde: str) -> None:
+    """Lo de adentro del Seguimiento (también es "📋 Precios que faltan" en Gestión de Precios, 5/12/2026)."""
+    import quien_sos
+    import seccion_precios
+
+    k = f"inf_periodo_{donde}"
+    if not st.session_state.get(k):
+        st.session_state[k] = "hoy"
+    st.segmented_control("Período", list(PERIODOS), key=k, format_func=PERIODOS.get,
+                         label_visibility="collapsed", width="stretch")
+    periodo = st.session_state.get(k) or "hoy"
+    personas = resumen_por_persona(_uso(), desde_cuando(periodo, registro.ahora()))
+    try:
+        usuarios = quien_sos.de_precios(quien_sos.cargar_usuarios())
+    except Exception:
+        usuarios = {}
+    st.markdown("**👥 Quién usó Gestión de Precios**",
+                help="📟 códigos escaneados · 🔎 búsquedas · 🖨️ carteles bajados para imprimir")
+    if not personas:
+        st.caption("Nadie usó Gestión de Precios en este período.")
+    for r in personas:
+        try:
+            dibujo = quien_sos.dibujo_en_linea(r["usuario"], usuarios)
+        except Exception:
+            dibujo = ""
+        partes = [f"📟 {r['escaneos']}", f"🔎 {r['busquedas']}", f"🖨️ {r['impresos']}"]
+        with st.expander(f"{r['usuario']} · " + " · ".join(partes)):
+            if dibujo:
+                st.markdown(f"{dibujo} **{r['usuario']}**", unsafe_allow_html=True)
+            lineas = []
+            for f in r["filas"].head(40).itertuples():
+                cant = f" ({f.cantidad})" if f.accion == registro.IMPRESION and f.cantidad else ""
+                detalle = str(f.detalle or "")
+                detalle = detalle if len(detalle) <= 110 else detalle[:110] + "…"  # el resto, en el Excel
+                lineas.append(f"{_cuando(f.cuando)} · {f.accion}{cant}: {_txt(detalle)}")
+            st.markdown("<small>" + "<br>".join(lineas) + "</small>", unsafe_allow_html=True)
+
+    dia = seccion_precios.hoy()
+    rubros = _sin_imprimir_cache(seccion_precios._mtime(ofertas.ARCHIVO_MES), dia, len(_impresos()))
+    st.markdown(f"**💸 {carteles.NOMBRE_MES}: carteles que faltan imprimir**")
+    if not rubros:
+        st.caption("No hay una lista de Ofertas Perfu/Salón vigente.")
+    else:
+        total = sum(len(r["faltan"]) + len(r["hechos"]) for r in rubros)
+        faltan = sum(len(r["faltan"]) for r in rubros)
+        if faltan:
+            st.warning(f"Faltan **{faltan}** de {total} carteles. Primero, los de mayor descuento en $.")
         else:
-            total = sum(len(r["faltan"]) + len(r["hechos"]) for r in rubros)
-            faltan = sum(len(r["faltan"]) for r in rubros)
-            if faltan:
-                st.warning(f"Faltan **{faltan}** de {total} carteles. Primero, los de mayor descuento en $.")
-            else:
-                st.success(f"🎉 Están impresos los {total} carteles.")
-            # Los rubros, guardados en un solo desplegable: se entiende de un vistazo (pedido de Edu, 4/12/2026).
-            with st.expander(f"📋 Ver el detalle por rubro ({len(rubros)} rubros)", key=f"rubros_{donde}"):
-                for r in rubros:
-                    icono = seccion_precios._icono_rubro(r["rubro"])
-                    estado = f"faltan {len(r['faltan'])}" if r["faltan"] else "✅ completo"
-                    with st.expander(f"{icono} {r['rubro']} · {estado} de {len(r['faltan']) + len(r['hechos'])}"):
-                        # Todo en un solo bloque, renglones juntos, para no estirar la página.
-                        lineas = [f"❌ {_txt(n)}" for n in r["faltan"]]
-                        lineas += [f"✅ {_txt(n)} · {_txt(quien)} {_cuando(cuando)}" for n, quien, cuando in r["hechos"]]
-                        st.markdown("<small>" + "<br>".join(lineas) + "</small>", unsafe_allow_html=True)
-        tabla = _tabla_excel(personas, rubros)
-        if not tabla.empty:
-            titulo = f"Seguimientos de Precios ({PERIODOS[periodo][2:].strip()})"
-            st.download_button("📥 Bajar el informe en Excel", registro.a_excel(tabla, titulo),
-                               f"Seguimientos de Precios - {registro.ahora():%d-%m-%Y}.xlsx",
-                               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                               key=f"inf_excel_{donde}", use_container_width=True)
+            st.success(f"🎉 Están impresos los {total} carteles.")
+        # Los rubros, guardados en un solo desplegable: se entiende de un vistazo (pedido de Edu, 4/12/2026).
+        with st.expander(f"📋 Ver el detalle por rubro ({len(rubros)} rubros)", key=f"rubros_{donde}"):
+            for r in rubros:
+                icono = seccion_precios._icono_rubro(r["rubro"])
+                estado = f"faltan {len(r['faltan'])}" if r["faltan"] else "✅ completo"
+                with st.expander(f"{icono} {r['rubro']} · {estado} de {len(r['faltan']) + len(r['hechos'])}"):
+                    # Todo en un solo bloque, renglones juntos, para no estirar la página.
+                    lineas = [f"❌ {_txt(n)}" for n in r["faltan"]]
+                    lineas += [f"✅ {_txt(n)} · {_txt(quien)} {_cuando(cuando)}" for n, quien, cuando in r["hechos"]]
+                    st.markdown("<small>" + "<br>".join(lineas) + "</small>", unsafe_allow_html=True)
+    tabla = _tabla_excel(personas, rubros)
+    if not tabla.empty:
+        titulo = f"Seguimientos de Precios ({PERIODOS[periodo][2:].strip()})"
+        st.download_button("📥 Bajar el informe en Excel", registro.a_excel(tabla, titulo),
+                           f"Seguimientos de Precios - {registro.ahora():%d-%m-%Y}.xlsx",
+                           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           key=f"inf_excel_{donde}", use_container_width=True)

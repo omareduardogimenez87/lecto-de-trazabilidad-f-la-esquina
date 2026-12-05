@@ -107,7 +107,8 @@ st.markdown(
     """<style>
     [data-testid="stApp"] { background: linear-gradient(180deg, #F8FBEA 0%, #FBF8EE 45%, #F4EEFA 100%) !important;
                             background-attachment: fixed !important; }
-    [data-testid="stHeader"] { background: transparent !important; }
+    /* La barra de arriba con fondo: al bajar, ya no se encima con los títulos (Omar, 5/12/2026). */
+    [data-testid="stHeader"] { background: rgba(248, 251, 234, .94) !important; backdrop-filter: blur(4px); }
     </style>""",
     unsafe_allow_html=True,
 )
