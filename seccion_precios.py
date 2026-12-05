@@ -674,7 +674,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     for g in grupos:
         f = {**filtros, criterio: [g]}
         con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros=f, grupos_def=definicion)
-        todos = con + sin
+        # Los de "toda la línea" (sin código) van al final del grupo (Omar, 5/12/2026).
+        todos = sorted(con + sin, key=lambda c: not c.linea2.isdigit())
         if not todos:
             continue
         ids = [_id_cartel(c) for c in todos]
@@ -702,7 +703,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 precio = (f"PRECIO REGULAR {carteles.plata(c.regular)} · " if c.regular is not None else "")
                 oferta = (f"{carteles.plata(c.oferta)}" if c.oferta is not None else "solo %")
                 pct = f"{round(c.descuento * 100)}%DTO " if c.descuento else (c.texto_oferta or "")
-                abajo = c.linea2 or c.leyenda  # "toda la línea": sin código, va la leyenda (TODA LA LINEA)
+                abajo = c.linea2 if c.linea2.isdigit() else "📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
                 texto = f"**{c.nombre}** · {abajo}  \n{precio}{pct}{oferta}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
                 k_c = f"{fuente}_el_{ronda}_{g}_{i}"
