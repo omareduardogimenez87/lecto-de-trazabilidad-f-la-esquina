@@ -173,6 +173,13 @@ def elegir_quien(at, nombre="Johana"):
         at.button(key=f"cambio_quien_precios_precios_{nombre}").click().run()
 
 
+def abrir_grupo(at, fuente, n=0):
+    """Los grupos de ☑️ Elegir uno por uno dibujan sus artículos solo abiertos (5/12/2026)."""
+    claves = [e.key for e in at.expander if (e.key or "").startswith(f"{fuente}_grupo_")]
+    at.session_state[claves[n]] = True
+    at.run()
+
+
 def herramienta(at, clave):
     """Gestión de Precios: los desplegables pasaron a botones con ícono (pedido de Edu, 2/12/2026)."""
     if any(b.key == "volver_precios" for b in at.button):
@@ -573,6 +580,7 @@ def test_elegir_uno_por_uno_por_rubro_marca_y_descuento(monkeypatch):
     assert not any(b.key == "herr_linea" for b in at.button)  # "Ofertas por línea" se sacó (5/12)
     at.button(key="herr_mes").click().run()
     assert not at.exception
+    abrir_grupo(at, "mes")
     tildes = [c for c in at.checkbox if c.key.startswith("mes_el_") and not c.key.endswith("_todos")]
     assert len(tildes) > 10
     tildes[0].check().run()
@@ -588,12 +596,12 @@ def test_elegir_uno_por_uno_por_rubro_marca_y_descuento(monkeypatch):
         at.session_state["mes_elegir_por"] = criterio
         at.run()
         assert not at.exception
+        abrir_grupo(at, "mes")
         assert [c for c in at.checkbox if c.key.startswith("mes_el_") and criterio[:6] in c.key]
 
 
-def test_lapiz_en_ofertas_perfu_salon(monkeypatch):
-    """Omar, 5/12/2026: en Ofertas Perfu/Salón también se carga o edita el precio, y manda en el cartel."""
-    from lector import registro
+def test_lapiz_solo_en_los_que_no_tienen_precio(monkeypatch):
+    """Omar, 5/12/2026: ✏️ Cargar o editar precio solo donde no hay precio cargado (en Perfu/Salón todos lo traen)."""
     from datetime import date as _date
 
     import seccion_precios
@@ -605,12 +613,10 @@ def test_lapiz_en_ofertas_perfu_salon(monkeypatch):
     at.session_state["quien_precios"] = "Johana"
     at.run()
     at.button(key="herr_mes").click().run()
-    lapices = [b for b in at.button if (b.key or "").startswith("mes_lapiz_")]
-    assert lapices and all(b.label == "✏️ Cargar o editar precio" for b in lapices)
-    lapices[0].click().run()
-    k = next(n.key for n in at.number_input if (n.key or "").startswith("lab_pop_precio_"))
-    at.number_input(key=k).set_value(77777.0).run()
-    at.button(key=k.replace("precio", "guardar")).click().run()
+    claves = [e.key for e in at.expander if (e.key or "").startswith("mes_grupo_")]
+    for k in claves[:4]:
+        at.session_state[k] = True
+    at.run()
     assert not at.exception
-    assert registro.leer_borradores()["precio"].tolist() == ["77777.00"]
-    assert any("77.777,00" in c.label for c in at.checkbox)  # ya sale con el precio nuevo
+    con_precio = [c for c in at.checkbox if (c.key or "").startswith("mes_el_") and "PRECIO REGULAR" in c.label]
+    assert con_precio and not any((b.key or "").startswith("mes_lapiz_") for b in at.button)
