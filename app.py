@@ -34,6 +34,7 @@ import seccion_german
 import perfiles
 import quien_sos
 import seccion_precios
+import resumen_descuentos
 import exportar
 from textos_ayuda import ayuda_oculta
 from cache_seguro import cache_objetos
@@ -2234,6 +2235,8 @@ def mostrar_bonos(pregunta: str, hoy) -> list:
                 st.code(b.codigo, language=None)
             else:
                 st.markdown(f"**🎟️ Descuento {b.laboratorio}:** {b.codigo}{marcas}", unsafe_allow_html=True)
+            if b.sin_porcentaje_cargado:
+                st.markdown("✅ **Aplica descuento.** El % se ve en Zafiro al escanear el código (no está cargado en la app).")
             for pr in bonos.promos_vigentes(b, hoy):
                 vence = ("vence **hoy**" if pr.hasta == hoy else f"hasta el {pr.hasta:%d/%m/%Y}") if pr.hasta else "sin fecha de fin"
                 st.markdown(f"➕ Además, promo vigente **{pr.nombre}** ({pr.descuento}), {vence}. Código:")
@@ -2886,6 +2889,7 @@ if consultas.ARCHIVO.exists():
                 categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
                                      on_change=olvidar_busqueda)
             mostrar_medicos_y_padrones()
+            resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
             lugar_mas_buscados = st.container()
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
