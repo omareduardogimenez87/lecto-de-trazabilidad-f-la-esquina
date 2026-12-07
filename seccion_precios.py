@@ -784,10 +784,14 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     hay_2x1 = fuente != "dosx1" and any(carteles.va_en_2x1(o) for o in lista)
     if hay_2x1:
         etiquetas[DOS_X_UNO] = "2️⃣ 2x1"
+    etiquetas[VISTA_GENERAL] = "📋 Vista general"  # todo de un vistazo, como la bandeja de Germán (Omar, 7/12/2026)
     if st.session_state.get(f"{fuente}_elegir_por") not in etiquetas:
         st.session_state.pop(f"{fuente}_elegir_por", None)
     criterio = st.segmented_control("Ver por", list(etiquetas), format_func=lambda c: etiquetas[c],
                                     key=f"{fuente}_elegir_por", default=filtros_def[0][0]) or filtros_def[0][0]
+    if criterio == VISTA_GENERAL:
+        _vista_general(lista, definicion, filtros_def[0][0], filtros, buscar, dia)
+        return
     definicion = {**definicion, DOS_X_UNO: carteles.GRUPOS_2X1["Proveedor o laboratorio"]}
     if fuente != "dosx1":
         lista = [o for o in lista if carteles.va_en_2x1(o) == (criterio == DOS_X_UNO)]
@@ -877,6 +881,63 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
               on_click=_destildar, args=(fuente,))
     _lanzar_impresion(k_imp)
     st.divider()
+
+
+VISTA_GENERAL = "vista_general"
+ESTILO_VISTA = """<style>
+.vista-precios { font-size: 1rem; line-height: 1.35; }
+.vista-precios .vp-grupo { font-weight: 800; font-size: 1.08rem; margin: .7rem 0 .2rem; padding: .2rem .5rem;
+  border-left: 6px solid #7A5AC8; border-radius: 6px; background: #F3EEFC; color: #4C2F96; }
+.vista-precios .vp-art { border-bottom: 1px solid #E5E7EB; padding: .28rem .5rem; overflow-wrap: anywhere; }
+.vista-precios .vp-nom { font-weight: 700; }
+.vista-precios .vp-det { color: #4B5563; font-size: .9rem; }
+.vista-precios .vp-pct { color: #C2185B; font-weight: 800; }
+.vista-precios .vp-falta { color: #B45309; font-weight: 700; }
+</style>"""
+
+
+def _vista_general(lista: list[Oferta], definicion: dict, criterio: str, filtros: dict, buscar: str, dia: date) -> None:
+    """📋 Vista general (pedido de Omar, 7/12/2026): todos los artículos de la sección en lista compacta, un renglón
+    por artículo, agrupados como la primera opción de "Ver por" (rubro o proveedor). Es solo para mirar:
+    para imprimir se elige otra opción de Ver por y se tildan."""
+    import html as _html
+
+    clave = definicion[criterio]
+    vigentes = [o for o in lista if o.vigencia(dia) == "vigente"]
+    grupos = _ordenar_grupos(criterio, {clave(o) for o in vigentes})
+    if filtros.get(criterio):
+        grupos = [g for g in grupos if g in filtros[criterio]]
+    filas, total = [], 0
+    for g in grupos:
+        f = {**filtros, criterio: [g]}
+        con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros=f, grupos_def=definicion)
+        if not (con or sin):
+            continue
+        todos = sorted(con + sin, key=lambda c: not c.linea2.isdigit())
+        total += len(todos)
+        icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
+        filas.append(f'<div class="vp-grupo">{icono}{_html.escape(g)} ({len(todos)})</div>')
+        for c in todos:
+            precio = ""
+            pct = (f"{round(c.descuento * 100)}%" if c.descuento else (c.texto_oferta or "")).strip()
+            if c.formato == "A":
+                pct, precio = "2x1", f"paga {carteles.plata(c.regular)} llevando 2" if c.regular is not None else ""
+            precio = precio if c.formato == "A" else (f"{carteles.plata(c.regular)} → {carteles.plata(c.oferta)}" if c.regular is not None and c.oferta
+                      else carteles.plata(c.regular) if c.regular is not None
+                      else carteles.plata(c.oferta) if c.oferta is not None else "")
+            abajo = c.linea2 if c.linea2.isdigit() else "📦 toda la línea"
+            hasta = f" · hasta {c.hasta:%d/%m}" if c.hasta else ""
+            falta = "" if precio else ' · <span class="vp-falta">solo %</span>'
+            filas.append(f'<div class="vp-art"><span class="vp-nom">{_html.escape(c.nombre)}</span> · '
+                         f'<span class="vp-pct">{_html.escape(pct)}</span>'
+                         f'<div class="vp-det">{_html.escape(abajo)}' + (f" · {_html.escape(precio)}" if precio else "")
+                         + f"{hasta}{falta}</div></div>")
+    if not filas:
+        st.info("No hay artículos con esa elección.")
+        return
+    st.markdown(f"**📋 Vista general: {total} artículo(s)**", help="Todo de un vistazo, un renglón por artículo. "
+                "Para imprimir, tocá otra opción de Ver por y tildá los que quieras.")
+    st.markdown(ESTILO_VISTA + '<div class="vista-precios">' + "".join(filas) + "</div>", unsafe_allow_html=True)
 
 
 def _ayuda(texto: str) -> None:

@@ -1443,3 +1443,20 @@ def test_imprimir_cartel_desde_reportes_a_german():
     assert not at.exception
     assert any(b.key == "imp_german_7798140257998_imp" for b in at.button)
     assert any(b.key and b.key.startswith("tanda_german_") for b in at.button)
+
+
+def test_vista_general_en_gestion_de_precios():
+    """📋 Vista general al lado de las opciones de Ver por: todo de un vistazo, un renglón por artículo (Omar, 7/12/2026)."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.session_state["modo_precios"] = True
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    next(p for p in at.pills if p.key and p.key.startswith("quien_precios_") and "Johana G." in p.options).set_value("Johana").run()
+    at.session_state["herramienta_precios"] = "prov"
+    at.run()
+    assert not at.exception
+    ver = at.segmented_control(key="prov_elegir_por")
+    assert ver.options[-1] == "Vista general"
+    ver.set_value("vista_general").run()
+    assert not at.exception
+    assert any('class="vista-precios"' in m.value and "vp-art" in m.value for m in at.markdown)
