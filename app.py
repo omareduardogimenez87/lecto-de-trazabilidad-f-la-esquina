@@ -3005,6 +3005,9 @@ if consultas.ARCHIVO.exists():
                                      on_change=olvidar_busqueda)
             mostrar_medicos_y_padrones()
             resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
+            c_ped, c_ayuda = st.columns([6, 1], vertical_alignment="center")
+            c_ped.markdown("🗣️ **Pedile al Asistente informes o abrir un botón**")
+            ayuda_oculta(pedidos_asistente.texto_de_ayuda(ve), c_ayuda)  # frases que entiende este perfil (7/12/2026)
             lugar_mas_buscados = st.container()
         aviso_de_atajo()
         if pregunta.strip() and responder_pedido(pregunta):

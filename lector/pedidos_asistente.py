@@ -503,3 +503,15 @@ def atajo(texto: str) -> Atajo | None:
 
 def atajos_del_perfil(ve) -> list[Atajo]:
     return [a for a in ATAJOS if puede(a, ve)]
+
+
+def texto_de_ayuda(ve) -> str:
+    """Lo que se le puede pedir al Asistente con este perfil (va detrás de un ❓)."""
+    informes = ", ".join(f'"{o.frases[0]}"' for o in opciones_del_perfil(ve))
+    botones = ", ".join(f'"{"abrir " if a.con_verbo else ""}{a.frases[0]}"' for a in atajos_del_perfil(ve))
+    ejemplo = next((o.frases[0] for o in opciones_del_perfil(ve) if o.clave != "novedades"), "novedades")
+    return ("**Pedile al Asistente con una frase:**\n\n"
+            f"📊 **Informes**: {informes}. Sumale el día: hoy, ayer, el lunes, 5/12 o esta semana "
+            f"(por ejemplo \"{ejemplo} de ayer\").\n\n"
+            f"👉 **Abrir un botón**: {botones}. "
+            "Guardar, imprimir o mandar lo seguís tocando vos.")
