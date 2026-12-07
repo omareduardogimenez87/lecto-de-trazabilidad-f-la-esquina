@@ -32,13 +32,15 @@ class Opcion:
     frases: tuple[str, ...]  # formas de pedirla (ya normalizadas)
 
 
+# Edu, 7/12/2026: la información de trazabilidad (A Registrar, Archivados, Lo grabado) solo la ven las farmacéuticas
+# en su sesión: permiso "farmaceuticas" (app.py lo da solo a ese perfil). Los atajos que abren la sección no cambian.
 # El orden importa: primero las frases más largas (para que "pedido de reposición" no caiga en otra).
 OPCIONES = [
     Opcion("novedades", "📰 Novedades", "", ("novedades", "novedad", "resumen", "que hay de nuevo")),
-    Opcion("a_registrar", "📝 A Registrar", "registros", ("a registrar", "para registrar", "sin registrar",
+    Opcion("a_registrar", "📝 A Registrar", "farmaceuticas", ("a registrar", "para registrar", "sin registrar",
                                                            "pendientes de registrar")),
-    Opcion("archivados", "📦 Archivados", "registros", ("archivados", "archivado", "revisados")),
-    Opcion("lo_grabado", "📄 Lo grabado", "trazabilidad", ("lo grabado", "lo que grabe", "grabados",
+    Opcion("archivados", "📦 Archivados", "farmaceuticas", ("archivados", "archivado", "revisados")),
+    Opcion("lo_grabado", "📄 Lo grabado", "farmaceuticas", ("lo grabado", "lo que grabe", "grabados",
                                                            "trazabilidad", "control de trazabilidad")),
     Opcion("reposicion", "📦 Pedido de reposición", "bandeja", ("pedido de reposicion", "pedidos de reposicion",
                                                                "reposicion", "reposiciones")),

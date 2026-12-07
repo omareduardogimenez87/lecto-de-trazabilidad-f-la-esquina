@@ -130,9 +130,17 @@ def test_vistas_generales_del_asistente():
     # Cada listado se arma sin errores y los padrones solo muestran cantidades.
     at.session_state["vistas_asistente"] = True
     for cual in ["🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "🏥 Obras sociales en la Mitre",
-                 "🗺️ Obras sociales por sucursal", "📘 Instructivos", "🪪 Padrones OSDOP e ISSPSE", "📰 Novedades de hoy"]:
+                 "🗺️ Obras sociales por sucursal", "📘 Instructivos", "🪪 Padrones OSDOP e ISSPSE", "📰 Novedades de hoy", "💊 Psicotrópicos", "👥 Quién entró hoy",
+                 "🗓️ Mi semana"]:
         at.session_state["vista_asistente_cual"] = cual
         at.run()
         assert not at.exception, cual
-        if not cual.startswith("📰"):
+        if not cual.startswith(("📰", "🗓️", "👥")):
             assert len(at.dataframe[-1].value) > 0, cual
+
+
+def test_trazabilidad_solo_farmaceuticas():
+    mostrador = {"asistente", "trazabilidad", "precios", "reportes", "registros", "validar", "bandeja"}  # como Omar
+    for clave in ("a_registrar", "archivados", "lo_grabado"):
+        assert not pa.puede(pa.POR_CLAVE[clave], mostrador)
+        assert pa.puede(pa.POR_CLAVE[clave], mostrador | {"farmaceuticas"})

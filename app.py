@@ -654,6 +654,8 @@ _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"
 
 def ve(que: str) -> bool:
     """Si el perfil con que se entró ve esa parte de la app."""
+    if que == "farmaceuticas":  # info de trazabilidad: solo la sesión de las farmacéuticas (Edu, 7/12/2026)
+        return PERFIL in (None, "Farmacéuticas")  # sin contraseñas cargadas (None) se ve todo, como siempre
     if que in _DUENO and _DUENO[que] not in CLAVES_PERFILES:
         return True
     return perfiles.ve(PERFIL, que)
@@ -2441,9 +2443,11 @@ def mostrar_medicos_y_padrones() -> None:
 # en una tabla compacta con el buscador común (vista_general.buscador). Se arma solo al abrirlo y al elegir uno.
 # Padrones (OSDOP, ISSPSE): solo el mes y cuántos hay. Son códigos de DNI, no se listan (datos sensibles).
 # 7/12/2026 (Edu eligió "todas"): también instructivos, más buscados, horarios y el tablero de novedades.
-VISTAS_ASISTENTE = ["📰 Novedades de hoy", "🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums",
-                    "🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal", "📘 Instructivos",
-                    "🔎 Más buscados (7 días)", "🪪 Padrones OSDOP e ISSPSE"]
+# 7/12/2026 (más tarde): quién entró hoy, Psicotrópicos y Mi semana.
+VISTAS_ASISTENTE = ["📰 Novedades de hoy", "🗓️ Mi semana", "👥 Quién entró hoy", "🕒 Horarios de la semana",
+                    "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "💊 Psicotrópicos", "🏥 Obras sociales en la Mitre",
+                    "🗺️ Obras sociales por sucursal", "📘 Instructivos", "🔎 Más buscados (7 días)",
+                    "🪪 Padrones OSDOP e ISSPSE"]
 
 
 def _texto_sucursales(o) -> str:
@@ -2462,7 +2466,7 @@ def tabla_de_vista(cual: str):
         return pd.DataFrame([{"Médico": m.nombre, "Matrícula": str(m.matricula),
                               "Convenio ISSPSE": {"Sí": "✅ Sí", "Probable": "🟡 Probable"}.get(m.isspse, "")}
                              for m in medicos])
-    if cual.startswith("💊"):
+    if cual == "💊 Vademécums":
         filas = [{"Obra social": obra, "Producto": c.producto, "Laboratorio": c.laboratorio, "Droga": c.droga,
                   "Cobertura": f"{c.porcentaje} %" if c.porcentaje else "", "Código": c.codigo}
                  for obra, c in todos_los_vademecum()]
@@ -2476,6 +2480,15 @@ def tabla_de_vista(cual: str):
         obras = obras_por_sucursal(respuesta.SUCURSALES_CSV.stat().st_mtime if respuesta.SUCURSALES_CSV.exists() else 0)
         return pd.DataFrame([{"Obra social": o.obra, "Sucursales": _texto_sucursales(o), "Nota": o.nota,
                               "Fuente": o.fuente} for o in obras]) if obras else None
+    if cual == "💊 Psicotrópicos":
+        return pd.DataFrame([{"Medicamento": m, "Droga": d, "Laboratorio": lab} for m, d, lab in CONTROLADOS])
+    if cual.startswith("👥"):
+        hoy_entraron = en_linea.entradas_de_hoy()
+        return pd.DataFrame([{"Quién": e["persona"] or f"(perfil {e['perfil']})", "Perfil": e["perfil"],
+                              "Entró": en_linea.hora(e["primera"]), "Última vez": en_linea.hora(e["ultima"])}
+                             for e in hoy_entraron]) if hoy_entraron else None
+    if cual.startswith("🗓️"):
+        return mi_semana()
     if cual.startswith("🕒"):
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime) if consultas.ARCHIVO.exists() else None
         if not base or not base.tabla_horario:
@@ -2513,6 +2526,44 @@ def tabla_de_vista(cual: str):
     return None
 
 
+def mi_semana():
+    """🗓️ Lo que hizo cada persona del perfil en la app en los últimos 7 días (Edu, 7/12/2026). Las fotos de
+    trazabilidad solo las ve la sesión de las farmacéuticas."""
+    import pandas as pd
+
+    desde = registro.ahora() - pd.Timedelta(days=7)
+
+    def recientes(df, columna="fecha"):
+        if df is None or df.empty or columna not in df.columns:
+            return pd.DataFrame(columns=["usuario"])
+        f = pd.to_datetime(df[columna].astype(str), format=registro.FORMATO_FECHA, errors="coerce")
+        return df[f >= desde]
+
+    def por_persona(df, columna="usuario", suma=None):
+        if df.empty or columna not in df.columns:
+            return {}
+        nombres = df[columna].astype(str).str.split(" (").str[0].str.strip()
+        if suma:
+            return pd.to_numeric(df[suma], errors="coerce").fillna(1).groupby(nombres).sum().astype(int).to_dict()
+        return nombres.value_counts().to_dict()
+
+    columnas = {"📢 Reportes a Germán": por_persona(recientes(registro.leer_pedidos())),
+                "🖨️ Carteles impresos": por_persona(recientes(registro.leer_impresos()), suma="cantidad"),
+                "🔎 Búsquedas en el Asistente": por_persona(recientes(busquedas_guardadas()))}
+    uso = recientes(registro.leer_uso())
+    if not uso.empty:
+        columnas["📟 Códigos escaneados (Precios)"] = por_persona(uso[uso["accion"].astype(str) == registro.ESCANEO])
+    if ve("farmaceuticas"):
+        columnas["📷 Fotos de trazabilidad grabadas"] = por_persona(recientes(registro.leer(), "fecha_registro"))
+    gente = perfiles.personas(PERFIL, "reportes") or perfiles.personas(PERFIL, "precios")
+    if gente is None:
+        gente = sorted({n for c in columnas.values() for n in c if n})
+    if perfiles.yo(PERFIL):
+        gente = [perfiles.yo(PERFIL)]
+    filas = [{"Quién": n, **{t: int(c.get(n, 0)) for t, c in columnas.items()}} for n in gente]
+    return pd.DataFrame(filas) if filas else None
+
+
 def mostrar_vistas_generales() -> None:
     st.divider()
     with st.expander("📋 Vista general de los listados", key="vistas_asistente", on_change="rerun") as caja:
@@ -2537,8 +2588,13 @@ def mostrar_vistas_generales() -> None:
         with st.spinner("Cargando el listado…"):
             tabla = tabla_de_vista(cual)
         if tabla is None or tabla.empty:
-            st.info("Este listado todavía no está cargado.")
+            st.info({"👥": "Todavía no hay entradas anotadas hoy.",
+                     "🗓️": "No hay movimientos en los últimos 7 días."}.get(cual[:2].strip(), "")
+                    or "Este listado todavía no está cargado.")
             return
+        if cual.startswith("👥"):
+            ayuda_oculta("Se anota la primera y la última vez que cada uno usó la app hoy. Se guarda en la memoria de "
+                         "la app: si se reinicia (Reboot), empieza de nuevo.")
         if cual.startswith("🪪"):
             st.dataframe(tabla, hide_index=True, width="stretch")
             ayuda_oculta("Los padrones guardan solo un código de cada DNI, sin nombres ni datos de salud: por eso no "
