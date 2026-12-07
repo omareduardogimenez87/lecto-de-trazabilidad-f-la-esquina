@@ -3645,11 +3645,13 @@ def accesos_rapidos_abajo() -> None:
                               f"{b} p {{ font-size: 1.05rem !important; font-weight: 800; color: {texto};"
                               f" white-space: normal; line-height: 1.2; }}")
     with st.container(key="ir_menu", horizontal=True, horizontal_alignment="center"):
-        st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,))
+        st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,), width="stretch")
     st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size: .85rem; font-weight: 700; color: #6b6b6b; }"
                 ".st-key-ir_a_cuadros > div { flex: 1 1 0 !important; min-width: 0 !important; }"
-                                ".st-key-ir_menu button { border-radius: 2rem; min-height: 2.2rem; padding: .1rem 1rem; }"
-                ".st-key-ir_menu button p { font-size: .9rem !important; }" + "".join(reglas) + "</style>",
+                                ".st-key-ir_menu button { border-radius: 14px; min-height: 3.6rem; padding: .3rem 1.6rem; width: 100%;"
+                " border: 2px solid #8B5A9E66; background: linear-gradient(180deg, #f3ecf6, #ffffff); }"
+                ".st-key-ir_menu > div { flex: 1 1 auto !important; }"  # grande, del ancho de los cuadros (Edu, 7/12/2026)
+                ".st-key-ir_menu button p { font-size: 1.2rem !important; font-weight: 800; color: #5d3a6b; }" + "".join(reglas) + "</style>",
                 unsafe_allow_html=True)
 
 
