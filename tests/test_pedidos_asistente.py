@@ -200,3 +200,17 @@ def test_cada_perfil_ve_sus_vistas_y_la_trazabilidad_solo_farma_y_omar():
     assert "no está en tu perfil" in txt
     _, txt = vistas("omar1")
     assert "Faltan registrar" in txt
+
+
+def test_accesos_rapidos_en_orden_y_acordeon():
+    at = _app()
+    titulos = [e.label for e in at.expander]
+    i_vista = next(i for i, t in enumerate(titulos) if "Vista general de los listados" in t)
+    i_caj = next(i for i, t in enumerate(titulos) if t == "🗄️ Cajones")
+    assert i_vista < i_caj
+    assert list(at.pills(key="consulta_cat").options)[0].startswith("💊 Psicotrópicos")
+    at.session_state["cajones_asistente"] = True
+    at.run()
+    at.text_input(key="buscar_vg_cajones").input("zzzz").run()
+    assert not at.exception and any("No hay nada" in w.value for w in at.warning)
+    # Al abrir la Vista general se cierra Cajones (acordeón).

@@ -2656,9 +2656,41 @@ def mi_semana():
     return pd.DataFrame(filas) if filas else None
 
 
+# Acordeón (Edu, 7/12/2026): en Accesos rápidos, al abrir un desplegable se cierra el que estaba abierto.
+DESPLEGABLES_ACCESOS = ("vistas_asistente", "cajones_asistente")
+
+
+def _uno_abierto_en_accesos(abierto: str | None = None) -> None:
+    if abierto is not None and not st.session_state.get(abierto):
+        return  # se cerró: no hay que cerrar nada más
+    for k in DESPLEGABLES_ACCESOS:
+        if k != abierto and st.session_state.get(k) is True:
+            st.session_state[k] = False
+
+
+def _al_elegir_categoria() -> None:
+    _uno_abierto_en_accesos()  # Psicotrópicos u Ofertas: se cierran los desplegables de arriba
+    olvidar_busqueda()
+
+
+def mostrar_cajones_con_buscador(items) -> None:
+    """🗄️ Cajones con el mismo buscador de la Vista general (Edu, 7/12/2026)."""
+    import pandas as pd
+
+    with st.expander(CAJONES_ETIQUETA, key="cajones_asistente", on_change=_uno_abierto_en_accesos,
+                     args=("cajones_asistente",)) as caja:
+        if not caja.open:
+            return
+        tabla = pd.DataFrame([{"Cajón": it.cajon, "Producto": it.nombre + (" ⚠️" if it.a_confirmar else "")}
+                              for it in items])
+        vista = vista_general.buscador(tabla, ["Cajón", "Producto"], "cajones", ejemplo="ibuprofeno")
+        st.dataframe(vista, hide_index=True, width="stretch", height=min(420, 38 + 35 * max(len(vista), 1)))
+        ayuda_oculta("⚠️ = nombre a confirmar (revisar la caja).")
+
+
 def mostrar_vistas_generales() -> None:
-    st.divider()
-    with st.expander("📋 Vista general de los listados", key="vistas_asistente", on_change="rerun") as caja:
+    with st.expander("📋 Vista general de los listados", key="vistas_asistente", on_change=_uno_abierto_en_accesos,
+                     args=("vistas_asistente",)) as caja:
         if not caja.open:
             return
         cual = st.pills("Listado", vistas_del_perfil(), key="vista_asistente_cual", label_visibility="collapsed")
@@ -3265,23 +3297,25 @@ if consultas.ARCHIVO.exists():
         )
         # Botones de categoría (pedido de Edu: solo estos). El resto se encuentra escribiendo en el buscador.
         etiquetas = [s.etiqueta for s in base.secciones if s.numero in SECCIONES_CON_BOTON]
+        # Orden de Edu (7/12/2026): Vista general, Descuentos, Cajones (con buscador), Psicotrópicos y Ofertas.
+        # Cajones pasó a su propio desplegable con buscador; Psicotrópicos y Ofertas siguen como botones.
+        etiquetas.append(CONTROLADOS_ETIQUETA)
         if lista_ofertas:
             etiquetas.append(OFERTAS_ETIQUETA)
-        if items_cajones:
-            etiquetas.append(CAJONES_ETIQUETA)
-        etiquetas.append(CONTROLADOS_ETIQUETA)
         # Pedido de Edu (2/12/2026): Ofertas, Cajones y Psicotrópicos van juntos en el desplegable "📌 Accesos rápidos".
         # Al elegir uno, el título muestra cuál está abierto (y el desplegable se cierra para dejar ver la respuesta).
         elegida = st.session_state.get("consulta_cat")
         # 4/12/2026 (Edu): Accesos rápidos y Más buscados de la semana, juntos en un solo desplegable.
         with st.expander("📌 Accesos rápidos y más buscados" + (f" · {elegida}" if elegida in etiquetas else ""),
                          key="accesos_y_buscados"):
-            with st.container(key="categorias"):
+            mostrar_vistas_generales()  # 1) 📋 cada listado completo, con buscador (Edu, 7/12/2026)
+            resumen_descuentos.mostrar(hoy)  # 2) 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
+            if items_cajones:
+                mostrar_cajones_con_buscador(items_cajones)  # 3) 🗄️ Cajones, con el buscador de la Vista general
+            with st.container(key="categorias"):  # 4) Psicotrópicos y 5) Ofertas
                 categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
-                                     on_change=olvidar_busqueda)
+                                     on_change=_al_elegir_categoria)
             mostrar_medicos_y_padrones()
-            mostrar_vistas_generales()  # 📋 cada listado completo, con buscador (Edu, 7/12/2026)
-            resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
             titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
             lugar_mas_buscados = st.container()

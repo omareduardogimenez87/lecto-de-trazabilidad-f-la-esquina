@@ -551,7 +551,7 @@ def test_caja_se_vacia_si_encuentra_y_queda_si_no():
     at.button(key="btn_buscar").click().run()
     assert at.text_input(key="consulta_txt").value == "zzzqqq"  # no encontró: queda para corregirlo
     assert any("Artículo no encontrado" in i.value for i in at.info)
-    at.pills(key="consulta_cat").set_value("🗄️ Cajones").run()  # tocar una categoría no rompe
+    at.pills(key="consulta_cat").set_value("💊 Psicotrópicos y estupefacientes (ANMAT)").run()  # tocar una categoría no rompe
     assert not at.exception
 
 
