@@ -46,11 +46,23 @@ const w = window.parent;
 // En el celular no se pone el cursor solo en la pistola: si no, al tocar una nota aparecía el teclado de números
 // (pedido de Edu, 2/12/2026). Y en la PC, tampoco si recién se tocó algo (otra caja, un botón).
 const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
-if (!w.__toques_pistola) {
-  w.__toques_pistola = true;
-  doc.addEventListener('pointerdown', () => { w.__ultimo_toque = Date.now(); }, true);
-  doc.addEventListener('focusin', e => { if (!e.target.closest('.st-key-pistola')) w.__ultimo_toque = Date.now(); }, true);
+// Los "escuchadores" se ponen de nuevo en cada recarga (sacando los de antes): si quedaban los de un cuadro viejo
+// de Streamlit, dejaban de andar y el escáner le robaba el cursor al precio (Omar, 7/12/2026: "no me deja poner
+// el precio").
+function al_tocar() { w.__ultimo_toque = Date.now(); }
+function al_enfocar(e) {
+  if (e.target.closest && e.target.closest('.st-key-pistola')) return;
+  w.__ultimo_toque = Date.now();
+  // Se escribió en otra caja (Asistente, Buscar en esta lista, un precio): un rato no se le roba el cursor (7/12/2026).
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) w.__ultima_caja = Date.now();
 }
+if (w.__toques_pistola) {
+  doc.removeEventListener('pointerdown', w.__toques_pistola[0], true);
+  doc.removeEventListener('focusin', w.__toques_pistola[1], true);
+}
+w.__toques_pistola = [al_tocar, al_enfocar];
+doc.addEventListener('pointerdown', al_tocar, true);
+doc.addEventListener('focusin', al_enfocar, true);
 function enfocar() {
   const caja = doc.querySelector('.st-key-pistola input');
   if (!caja) return;
@@ -58,12 +70,18 @@ function enfocar() {
   caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números (solo en esta caja)
   // Recién aparece (se entró a 📟 Escanear o se cargó un código): el cursor va directo ahí, también en el
   // celular, listo para escanear (pedido de Edu, 4/12/2026).
+  const activo0 = doc.activeElement;
+  // Si la persona está escribiendo en otra caja (por ejemplo "🔎 Buscar en esta lista" del Asistente) o recién
+  // tocó algo, no se le roba el cursor (Edu, 7/12/2026: al buscar en Médicos e ISSPSE lo llevaba al escáner).
+  const escribiendo = activo0 && activo0 !== doc.body && !activo0.closest('.st-key-pistola')
+                      && /^(INPUT|TEXTAREA|SELECT)$/.test(activo0.tagName);
   if (w.__caja_pistola !== caja) {
     w.__caja_pistola = caja;
+    if (escribiendo || Date.now() - (w.__ultima_caja || 0) < 15000) return;
     caja.focus({preventScroll: true});
     return;
   }
-  if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000) return;
+  if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000 || Date.now() - (w.__ultima_caja || 0) < 15000) return;
   const activo = doc.activeElement;
   // Solo si no hay nada elegido (el cursor "en el aire"). Si tocaron otra cosa (un desplegable,
   // un botón, otro campo), se respeta. Y sin mover la pantalla: en la PC, al abrir
@@ -561,6 +579,7 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
 
 ESTILO_AVISOS = """<style>
 .st-key-avisos_precios details { border: none !important; background: transparent !important; }
+.st-key-avisos_precios summary p { font-size: 1.2rem !important; font-weight: 800 !important; }  /* Omar, 7/12/2026 */
 .st-key-avisos_precios { border: 2px solid #F59E0B; border-left: 8px solid #F59E0B; border-radius: 1rem;
   background: #FFFBEB; padding: .8rem 1rem !important; gap: .35rem; margin-top: 1rem; }
 .st-key-avisos_precios .aviso { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem;
@@ -853,6 +872,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                                      args=(k_c, f"{fuente}_tildados_{ronda}", cid))
                     if o is None:
                         continue
+                    _copiar_codigos(c_tilde, o, f"{fuente}_{g}_{i}")
                     abierto = st.session_state.get(k_ab) == o.codigo
                     if c.linea2.lstrip("0") not in con_precio_propio:
                         # Sin precio en el Excel: ✏️ a la vista (Omar, 5/12/2026).
@@ -1100,6 +1120,25 @@ def _vistas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     _lista_compacta(filas, f"precios_{elegida}", ejemplo, f"No hay nada en {titulo} por ahora.")
 
 
+ESTILO_COPIAR = """<style>
+[class*="st-key-copiar_"] { gap: .3rem !important; }
+[class*="st-key-copiar_"] [data-testid="stCode"] pre { padding: .15rem .5rem !important; font-size: .85rem !important;
+  border-radius: .5rem; background: #F3EEFC !important; }
+[class*="st-key-copiar_"] [data-testid="stCode"] pre code { font-size: .85rem !important; }
+</style>"""
+
+
+def _copiar_codigos(col, o: Oferta, k: str) -> None:
+    """📋 Código de barras e ID a la vista: con un toque quedan copiados para pegarlos en Zafiro (Omar, 7/12/2026).
+    Usa el "copiar con un toque" de toda la app (los recuadros de st.code, ver SCRIPT_COPIAR en app.py)."""
+    st.markdown(ESTILO_COPIAR, unsafe_allow_html=True)
+    datos = [("🔢", o.codigo)] + ([("🆔", str(o.id).strip())] if str(o.id or "").strip() else [])
+    with col.container(horizontal=True, key=f"copiar_{re.sub(r'[^a-zA-Z0-9]+', '_', k)}", vertical_alignment="center"):
+        for icono, valor in datos:
+            st.markdown(icono)
+            st.code(valor, language=None, width="content")
+
+
 def _ayuda(texto: str) -> None:
     """❓ chico y discreto: los textos de ayuda van escondidos (regla de Omar, 4/12; reforzada el 5/12/2026)."""
     from textos_ayuda import ayuda_oculta as ayuda
@@ -1199,7 +1238,8 @@ def _abrir_lapiz(k: str, codigo: str | None) -> None:
 
 def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_abierto") -> None:
     """Lo de adentro del ✏️ Cargar o editar precio (Elegir uno por uno, Ofertas agrupadas)."""
-    st.markdown(f"**{o.producto}** · {o.codigo}")
+    st.markdown(f"**{o.producto}**")
+    _copiar_codigos(st, o, f"lapiz_{k}")
     nombre = _nombre_activo()
     if not nombre and k.startswith("imp_"):
         # Desde el Asistente o Reportes (fuera de Gestión de Precios) no hay 👤 ¿Quién sos?: se elige acá.
@@ -1866,11 +1906,33 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     st.button("◀ Volver al menú", key="volver_precios", on_click=_ir_a, args=(None,), use_container_width=True)
     if abierta == "escanear":
         _escanear(con_fotos)
-        return
-    if _tanda():
-        st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
-                  on_click=_ir_a, args=("escanear",), use_container_width=True)
-    _herramientas(clave_validar, del_word, del_excel, abierta)
+    else:
+        if _tanda():
+            st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
+                      on_click=_ir_a, args=("escanear",), use_container_width=True)
+        _herramientas(clave_validar, del_word, del_excel, abierta)
+    _atajos(abierta)
+
+
+ESTILO_ATAJOS = """<style>
+.st-key-atajos_precios details { border: 2px solid #7A5AC8 !important; border-radius: 1rem !important; background: #F7F3FD; }
+.st-key-atajos_precios summary p { font-size: 1.15rem !important; font-weight: 800 !important; color: #4C2F96; }
+.st-key-atajos_precios button p { font-size: 1.05rem !important; font-weight: 700 !important; }
+</style>"""
+
+
+def _atajos(abierta: str) -> None:
+    """🔀 Al final de cada pantalla de Precios, un desplegable con las otras opciones del menú, para pasar
+    directo de una a otra sin volver a ¿Qué querés hacer? (pedido de Omar, 7/12/2026)."""
+    otras = [h for h in HERRAMIENTAS if h[0] != abierta]
+    st.markdown(ESTILO_ATAJOS, unsafe_allow_html=True)
+    with st.container(key="atajos_precios"), st.expander("🔀 Ir a otra opción de Precios", key="atajos_abierto"):
+        for fila in range(0, len(otras), 2):
+            columnas = st.columns(2)
+            for col, (clave, icono, nombre, _, color) in zip(columnas, otras[fila:fila + 2]):
+                col.button(f"{icono} {nombre.replace(chr(0x200b), '')}", key=f"atajo_{clave}",
+                           use_container_width=True, on_click=_ir_a, args=(clave,))
+        st.button("🏠 Volver al menú de Precios", key="atajo_menu", use_container_width=True, on_click=_ir_a, args=(None,))
 
 
 # Una pistola lectora de códigos de barras con su rayo rojo (dibujo propio).
@@ -2037,6 +2099,9 @@ def _inicio() -> None:
     # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
     _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
+    # Los nombres, más grandes (Omar, 7/12/2026): se leían muy chicos.
+    st.markdown("<style>.st-key-extras_precios button p { font-size: 1.15rem !important; font-weight: 700 !important; }"
+                "</style>", unsafe_allow_html=True)
     with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
                       key="extras_precios"):
         with st.popover("❓ Cómo imprimir", type="tertiary"):
