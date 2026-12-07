@@ -18,6 +18,12 @@ def abrir(at, clave):
 
 
 
+def _elegir_acceso(at, etiqueta):
+    """Toca un botón de Accesos rápidos (van por grupo desde el 7/12/2026)."""
+    at.session_state["consulta_cat"] = etiqueta
+    return at.run()
+
+
 def tocar(at, prefijo, nombre):
     """Toca un nombre en una lista de botones de personas (prefijo: "pedido_de", "quien_precios"...)."""
     grupos = [p for p in at.pills if p.key and p.key.startswith(prefijo + "_")]
@@ -373,7 +379,7 @@ def test_ofertas_muestra_promos_de_la_semana_y_sin_carteles_por_defecto():
     textos = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
     assert "No tengo ese dato cargado" not in " ".join(i.value for i in at.info)
     assert "Lo marcado con" not in textos
-    at.pills(key="consulta_cat").set_value("🏷️ Ofertas").run()
+    _elegir_acceso(at, "🏷️ Ofertas")
     # Una promo que todavía vale se ve; las vencidas no (Naranja X terminó el 29/11/2026: regla de Edu del 1/12).
     from datetime import date
 
@@ -476,11 +482,11 @@ def test_regla_de_laboratorio_dominguez():
 
 def test_boton_psicotropicos_y_estupefacientes():
     at = AppTest.from_file(APP, default_timeout=60).run()
-    at.pills(key="consulta_cat").set_value("💊 Psicotrópicos y estupefacientes (ANMAT)").run()
+    _elegir_acceso(at, "💊 Psicotrópicos y estupefacientes (ANMAT)")
     assert any("No se traen de otra sucursal" in e.value for e in at.error)
     assert any("droguería" in w.value for w in at.warning)
-    texto = " ".join(m.value for m in at.markdown)
-    assert all(f"**{m}**" in texto for m in ("Lotoquis", "Consiv", "Dolofrix", "Codelasa"))
+    tabla = " ".join(at.dataframe[-1].value["Medicamento"])  # en tabla con buscador desde el 7/12/2026
+    assert all(m in tabla for m in ("Lotoquis", "Consiv", "Dolofrix", "Codelasa"))
 
 
 def test_pastilla_del_dia_despues_es_segurite():
@@ -562,20 +568,18 @@ def test_caja_se_vacia_si_encuentra_y_queda_si_no():
     at.button(key="btn_buscar").click().run()
     assert at.text_input(key="consulta_txt").value == "zzzqqq"  # no encontró: queda para corregirlo
     assert any("Artículo no encontrado" in i.value for i in at.info)
-    at.pills(key="consulta_cat").set_value("🗄️ Cajones").run()  # tocar una categoría no rompe
+    _elegir_acceso(at, "💊 Psicotrópicos y estupefacientes (ANMAT)")  # tocar una categoría no rompe
     assert not at.exception
 
 
-def test_mas_buscados_de_la_semana():
+def test_ya_no_hay_mas_buscados_en_accesos():
+    """Edu (7/12/2026): se borraron Más buscados y Buscados que no se encontraron de Accesos rápidos."""
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.text_input(key="consulta_txt").input("tafirol")
     at.button(key="btn_buscar").click().run()
-    at.text_input(key="consulta_txt").input("zzzqqq")
-    at.button(key="btn_buscar").click().run()
     assert not at.exception
-    caja = next(e for e in at.expander if "más buscados" in e.label.lower())  # junto con Accesos rápidos (4/12)
-    textos = " ".join(m.value for m in caja.markdown)
-    assert "tafirol" in textos and "zzzqqq" in textos
+    assert not any("más buscados" in e.label.lower() for e in at.expander)
+    assert not any("Buscados que no se encontraron" in m.value for m in at.markdown)
 
 
 def test_megalabs_muestra_instructivo():
@@ -1488,9 +1492,11 @@ def test_precios_no_se_cae_si_quedan_dos_versiones_de_oferta():
 
 
 def test_accesos_rapidos_explica_medicos_y_padrones():
+    """Desde el 7/12/2026 (Edu): la explicación va detrás del ❓ de 👨‍⚕️ Médicos e ISSPSE."""
     at = AppTest.from_file(APP, default_timeout=60).run()
-    textos = " ".join(m.value for e in at.expander if "Accesos" in str(e.label) for m in e.markdown)
-    assert "Médicos, ISSPSE y OSDOP" in textos and "matricula 2911" in textos
+    _elegir_acceso(at, "👨‍⚕️ Médicos e ISSPSE")
+    textos = " ".join(m.value for m in at.markdown)
+    assert "matricula 2911" in textos and "OSDOP" in textos
 
 
 def test_clave_del_padron_dentro_de_una_seccion():

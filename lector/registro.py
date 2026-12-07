@@ -919,6 +919,35 @@ def marcar_urgente(id_pedido: str, urgente: bool) -> bool:
     return True
 
 
+def aplicar_cambios_pedidos(cambios: dict[str, dict[str, str]]) -> int:
+    """📊 Trabajar con Excel (7/12/2026): varios cambios de una vez, con una sola lectura y escritura de la planilla.
+    cambios = {id: {"estado": ..., "urgente": "si"/"", "area": ..., "procesa": ...}}. Hace lo mismo que los botones
+    de la bandeja (cambio_el y finalizado_el incluidos). Devuelve cuántos reportes cambió."""
+    df = leer_pedidos()
+    cuando = ahora().strftime(FORMATO_FECHA)
+    tocados = 0
+    for id_pedido, campos in cambios.items():
+        fila = df["id"] == id_pedido
+        if not fila.any():
+            continue
+        tocados += 1
+        estado = campos.get("estado")
+        if estado:
+            if estado not in ESTADOS_PEDIDO:
+                raise ValueError(f"Estado desconocido: {estado}")
+            df.loc[fila, "estado"] = estado
+            df.loc[fila, "cambio_el"] = cuando if estado != NUEVO else ""
+            df.loc[fila, "finalizado_el"] = cuando if estado == FINALIZADO else ""
+        if "urgente" in campos:
+            df.loc[fila, "urgente"] = "si" if campos["urgente"] else ""
+        for col in ("area", "procesa"):
+            if col in campos:
+                df.loc[fila, col] = (campos[col] or "").strip()
+    if tocados:
+        _escribir_pedidos(df)
+    return tocados
+
+
 def archivar_pedidos(ids: list[str], archivar: bool = True) -> int:
     """Pasa pedidos a Archivados (o los devuelve a la bandeja, con el estado que tenían)."""
     df = leer_pedidos()

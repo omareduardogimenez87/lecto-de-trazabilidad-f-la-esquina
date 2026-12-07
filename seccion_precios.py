@@ -2034,6 +2034,8 @@ def _inicio() -> None:
             for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
                 col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
                            on_click=_ir_a, args=(clave,))
+    # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
+    _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
     with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
                       key="extras_precios"):
@@ -2045,6 +2047,23 @@ def _inicio() -> None:
             st.markdown(resumen_descuentos.texto(hoy(), resumen_descuentos._mtime(resumen_descuentos.consultas.ARCHIVO),
                                                  _mtime(proveedores.ARCHIVO), _mtime(ofertas.ARCHIVO_MES)))
         st.button("📝 Notas para Omar", key="herr_notas", type="tertiary", on_click=_ir_a, args=("notas",))
+
+
+def _trabajar_con_excel() -> None:
+    import informe_precios
+    import trabajar_excel
+
+    def hojas():
+        _, del_excel = listas()
+        rubros = informe_precios.sin_imprimir(del_excel, hoy(), registro.leer_impresos())
+        return trabajar_excel.hojas_precios(rubros, registro.leer_borradores() if _es_omar() else None)
+
+    def al_aplicar():
+        _impresos.clear()
+        _olvidar_borradores()
+        informe_precios.olvidar()
+
+    trabajar_excel.boton(trabajar_excel.PRECIOS, "Gestión de Precios", hojas, _quien(), "precios", al_aplicar)
 
 
 def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:

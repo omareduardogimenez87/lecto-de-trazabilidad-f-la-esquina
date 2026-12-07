@@ -1084,6 +1084,12 @@ def bandeja(clave: str) -> None:
     if atrasados:
         st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
     urgentes = sin_finalizar[sin_finalizar["urgente"] == "si"]
+    # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): los reportes sin finalizar con Estado, Urgente, Área y Quién
+    # lo procesa para completar; al subirlo se aplica igual que con los botones de la bandeja.
+    import trabajar_excel
+
+    trabajar_excel.boton(trabajar_excel.GERMAN, "Bandeja de Germán",
+                         lambda: trabajar_excel.hojas_german(registro.leer_pedidos(), areas()), "Germán", "german")
     # Tres botones grandes de colores (pedido de Edu, 4/12/2026): sin el botón Nuevos. Si no se toca ninguno,
     # se ven los reportes nuevos; tocar el elegido otra vez vuelve a los nuevos.
     listas = {"urgentes": urgentes, "nuevos": sin_procesar, "proceso": en_proceso, "finalizados": finalizados}
