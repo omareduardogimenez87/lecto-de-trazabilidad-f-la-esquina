@@ -1867,11 +1867,33 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     st.button("◀ Volver al menú", key="volver_precios", on_click=_ir_a, args=(None,), use_container_width=True)
     if abierta == "escanear":
         _escanear(con_fotos)
-        return
-    if _tanda():
-        st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
-                  on_click=_ir_a, args=("escanear",), use_container_width=True)
-    _herramientas(clave_validar, del_word, del_excel, abierta)
+    else:
+        if _tanda():
+            st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
+                      on_click=_ir_a, args=("escanear",), use_container_width=True)
+        _herramientas(clave_validar, del_word, del_excel, abierta)
+    _atajos(abierta)
+
+
+ESTILO_ATAJOS = """<style>
+.st-key-atajos_precios details { border: 2px solid #7A5AC8 !important; border-radius: 1rem !important; background: #F7F3FD; }
+.st-key-atajos_precios summary p { font-size: 1.15rem !important; font-weight: 800 !important; color: #4C2F96; }
+.st-key-atajos_precios button p { font-size: 1.05rem !important; font-weight: 700 !important; }
+</style>"""
+
+
+def _atajos(abierta: str) -> None:
+    """🔀 Al final de cada pantalla de Precios, un desplegable con las otras opciones del menú, para pasar
+    directo de una a otra sin volver a ¿Qué querés hacer? (pedido de Omar, 7/12/2026)."""
+    otras = [h for h in HERRAMIENTAS if h[0] != abierta]
+    st.markdown(ESTILO_ATAJOS, unsafe_allow_html=True)
+    with st.container(key="atajos_precios"), st.expander("🔀 Ir a otra opción de Precios", key="atajos_abierto"):
+        for fila in range(0, len(otras), 2):
+            columnas = st.columns(2)
+            for col, (clave, icono, nombre, _, color) in zip(columnas, otras[fila:fila + 2]):
+                col.button(f"{icono} {nombre.replace(chr(0x200b), '')}", key=f"atajo_{clave}",
+                           use_container_width=True, on_click=_ir_a, args=(clave,))
+        st.button("🏠 Volver al menú de Precios", key="atajo_menu", use_container_width=True, on_click=_ir_a, args=(None,))
 
 
 # Una pistola lectora de códigos de barras con su rayo rojo (dibujo propio).

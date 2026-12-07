@@ -1605,3 +1605,20 @@ def test_vistas_generales_de_precios(tmp_path, monkeypatch):
     assert any("vp-art" in m.value for m in at.markdown)
     at.text_input(key="buscar_vg_precios_descuentos").input("zzzz").run()
     assert any("No hay nada" in w.value for w in at.warning)
+
+
+def test_atajos_al_final_de_cada_pantalla_de_precios():
+    """🔀 Al final de cada pantalla de Precios se pasa directo a otra opción (Omar, 7/12/2026)."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.session_state["modo_precios"] = True
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    next(p for p in at.pills if p.key and p.key.startswith("quien_precios_") and "Johana G." in p.options).set_value("Johana").run()
+    at.session_state["herramienta_precios"] = "mes"
+    at.run()
+    assert not at.exception
+    assert not any(b.key == "atajo_mes" for b in at.button)
+    at.button(key="atajo_dosx1").click().run()
+    assert not at.exception and at.session_state["herramienta_precios"] == "dosx1"
+    at.button(key="atajo_escanear").click().run()
+    assert not at.exception and any(b.key == "atajo_mes" for b in at.button)
