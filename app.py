@@ -26,6 +26,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
+from lector import pedidos_asistente
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum
 import frases_carga
 import animacion
@@ -2278,6 +2279,66 @@ def nombres_para_autocompletar(_lista_ofertas, _items_cajones, _productos, _vade
     return salida
 
 
+# Pedidos de informes con frases (pedido de Edu, 7/12/2026): "A Registrar de ayer", "faltantes de hoy", "novedades".
+# Sin IA: el Asistente entiende los títulos de las opciones que ve el perfil (lector/pedidos_asistente.py).
+def _tablas_del_pedido(p, ve_fn) -> dict:
+    import datetime as dt
+
+    import pandas as pd
+
+    datos = {}
+    necesita = pedidos_asistente.tablas_para(p, ve_fn)
+    if "registros" in necesita:
+        datos["registros"] = registro.leer()
+    if "archivados" in necesita:
+        meses, d = set(), p.desde.replace(day=1)
+        while d <= p.hasta:
+            meses.add(d.strftime("%Y-%m"))
+            d = (d.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+        partes = [registro.leer_mes(m) for m in sorted(meses) if m in set(registro.meses_archivados())]
+        datos["archivados"] = pd.concat(partes, ignore_index=True) if partes else None
+    for tabla, leer in (("pedidos", registro.leer_pedidos), ("impresos", registro.leer_impresos),
+                        ("borradores", registro.leer_borradores), ("notas", registro.leer_notas)):
+        if tabla in necesita:
+            datos[tabla] = leer()
+    return datos
+
+
+def responder_pedido(texto: str) -> bool:
+    """Si la frase pide un informe ("faltantes de ayer"), lo muestra y devuelve True. Si no, sigue la búsqueda."""
+    p = pedidos_asistente.entender(texto, pedidos_asistente.hoy_argentina())
+    if p is None:
+        return False
+    if not pedidos_asistente.puede(p.opcion, ve):
+        st.markdown(respuesta.cartel("no", f"🔒 {respuesta.esc(p.opcion.titulo)} no está en tu perfil",
+                                     "Probá con: " + ", ".join(o.titulo for o in pedidos_asistente.opciones_del_perfil(ve)
+                                                               if o.clave != "novedades")), unsafe_allow_html=True)
+        return True
+    if p.opcion.clave == "precios_faltan":
+        st.markdown(respuesta.cartel("si", "📋 Precios que faltan"), unsafe_allow_html=True)
+        informe_precios.cuerpo("asistente")
+        return True
+    seccion = "trazabilidad" if p.opcion.clave == "lo_grabado" else "reportes"
+    try:
+        with st.spinner("Buscando en la planilla…"):
+            inf = pedidos_asistente.informe(p, _tablas_del_pedido(p, ve), perfiles.personas(PERFIL, seccion), ve)
+    except Exception:  # noqa: BLE001 - Google ocupado o sin planilla: que no se caiga el Asistente
+        st.markdown(respuesta.cartel("no", "⏳ La planilla no respondió", "Probá de nuevo en un ratito."),
+                    unsafe_allow_html=True)
+        return True
+    st.markdown(respuesta.cartel("si" if inf.hay else "info", respuesta.esc(inf.titulo),
+                                 respuesta.esc(inf.detalle)), unsafe_allow_html=True)
+    if inf.lineas:
+        st.markdown("\n".join(f"- {l.replace('$', chr(92) + '$')}" for l in inf.lineas))
+        if inf.tabla is not None and len(inf.tabla) > pedidos_asistente.TOPE_LINEAS:
+            st.caption(f"Se ven los últimos {pedidos_asistente.TOPE_LINEAS}. Todos están en el Excel.")
+    if inf.tabla is not None and not inf.tabla.empty:
+        st.download_button("📥 Bajar en Excel", registro.a_excel(inf.tabla.drop(columns=["foto"], errors="ignore"),
+                                                                 inf.titulo),
+                           file_name=f"{p.opcion.clave}_{p.desde:%Y-%m-%d}.xlsx", key="bajar_pedido_asistente")
+    return True
+
+
 def anotar_busqueda(texto: str, quien: str, encontro: bool) -> None:
     """Anota la búsqueda para "Más buscados". En la nube va aparte (en segundo plano) para no demorar la respuesta."""
     def anotar():
@@ -2895,6 +2956,8 @@ if consultas.ARCHIVO.exists():
             mostrar_medicos_y_padrones()
             resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
             lugar_mas_buscados = st.container()
+        if pregunta.strip() and responder_pedido(pregunta):
+            pregunta, borrar_caja = "", True  # era un pedido de informe: no se busca como producto
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
