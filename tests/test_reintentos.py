@@ -57,3 +57,19 @@ def test_un_error_que_no_es_de_esperar_no_se_reintenta(monkeypatch):
     with pytest.raises(Exception) as e:
         leer()
     assert not isinstance(e.value, registro.PlanillaOcupada) and len(intentos) == 1
+
+
+def test_borradores_reintentan_con_google(monkeypatch):
+    """7/12/2026: guardar un precio temporal se caía con APIError al leer la fila 1 de la hoja de borradores."""
+    monkeypatch.setattr(registro, "ESPERAS_REINTENTO", (0, 0))
+    intentos = []
+
+    class Hoja:
+        def row_values(self, n):
+            intentos.append(1)
+            raise _error(503)
+
+    monkeypatch.setattr(registro, "_lugar_borradores", lambda crear=False: Hoja())
+    with pytest.raises(registro.PlanillaOcupada):
+        registro.guardar_borrador({"propuso": "Yessi", "producto": "Crema"}, estado=registro.TEMPORAL)
+    assert len(intentos) == 3

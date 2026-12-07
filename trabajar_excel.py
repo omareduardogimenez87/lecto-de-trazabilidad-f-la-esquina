@@ -549,7 +549,7 @@ def boton(seccion: str, titulo: str, armar_hojas: Callable[[], list[Hoja]], pers
             validar_precios(final)
             with st.spinner("Guardando los cambios…"):
                 texto = aplicar(seccion, final.cambios, persona, list(actuales.values())) if final.cambios else ""
-        except registro.PlanillaOcupada:
+        except Exception:  # Google no respondió (ya se reintentó): no se cae la app
             st.error("⏳ La planilla de Google está ocupada y no se guardó. Probá Confirmar otra vez en unos segundos.")
             return
         if al_aplicar:

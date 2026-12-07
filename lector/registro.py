@@ -643,6 +643,46 @@ def leer_impresos() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_IMPRESOS, fill_value="")
 
 
+# Google a veces contesta "probá de nuevo" (límite de lecturas por minuto o un corte momentáneo). En vez de que se
+# caiga la app, se reintenta unas veces esperando un poco más cada vez (pedido de Edu, 7/12/2026).
+ESPERAS_REINTENTO = (1.5, 4, 8)
+_CODIGOS_REINTENTO = {408, 429, 500, 502, 503, 504}
+
+
+class PlanillaOcupada(RuntimeError):
+    """La planilla de Google no respondió después de reintentar: lo cargado no se guardó."""
+
+
+def _se_puede_reintentar(error: Exception) -> bool:
+    try:
+        from gspread.exceptions import APIError
+    except Exception:  # sin gspread (versión local): nada que reintentar
+        return False
+    if isinstance(error, APIError):
+        codigo = getattr(getattr(error, "response", None), "status_code", None)
+        return codigo is None or codigo in _CODIGOS_REINTENTO
+    return isinstance(error, (ConnectionError, TimeoutError))
+
+
+def con_reintentos(funcion):
+    """Decorador: si Google falla por un rato, espera y vuelve a probar; si sigue, avisa con PlanillaOcupada."""
+    import functools
+
+    @functools.wraps(funcion)
+    def envoltura(*args, **kwargs):
+        for espera in (*ESPERAS_REINTENTO, None):
+            try:
+                return funcion(*args, **kwargs)
+            except Exception as error:
+                if not _se_puede_reintentar(error):
+                    raise
+                if espera is None:
+                    raise PlanillaOcupada(str(error)) from error
+                time.sleep(espera)
+
+    return envoltura
+
+
 # ------------------------------------------------------------ borradores de precios (🏷️ Gestión de Precios)
 # Pedido de Edu (30/11/2026): cualquiera del equipo propone crear o corregir un artículo y su precio.
 # Queda como "borrador" hasta que Edu lo valida: recién ahí pasa a la lista final (los carteles lo usan).
@@ -667,6 +707,7 @@ def _lugar_borradores(crear: bool = False):
     return libro.add_worksheet(title=PESTANA_BORRADORES, rows=500, cols=len(COLUMNAS_BORRADORES)) if crear else None
 
 
+@con_reintentos
 def leer_borradores() -> pd.DataFrame:
     """Todos los borradores (en el orden en que se cargaron)."""
     lugar = _lugar_borradores()
@@ -682,6 +723,7 @@ def leer_borradores() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_BORRADORES, fill_value="").reset_index(drop=True)
 
 
+@con_reintentos
 def guardar_borrador(datos: dict, estado: str = BORRADOR) -> dict:
     """Guarda una propuesta nueva (estado "borrador", o "temporal") y la devuelve con su id y fecha."""
     import uuid
@@ -704,6 +746,7 @@ def guardar_borrador(datos: dict, estado: str = BORRADOR) -> dict:
     return fila
 
 
+@con_reintentos
 def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None) -> None:
     """Edu aprueba, rechaza o vuelve a borrador una propuesta (y puede corregirle el precio antes)."""
     lugar = _lugar_borradores()
@@ -744,46 +787,6 @@ ARCHIVO_PEDIDOS = CARPETA / "pedidos_german.csv"
 NUEVO, VISTO, EN_PROCESO, PROCESADO, FINALIZADO = "nuevo", "visto", "en proceso", "procesado", "finalizado"
 ESTADOS_PEDIDO = [NUEVO, VISTO, EN_PROCESO, PROCESADO, FINALIZADO]
 # Archivar no es un estado: el pedido guarda el suyo (casi siempre "finalizado") y se anota archivado_el.
-
-
-# Google a veces contesta "probá de nuevo" (límite de lecturas por minuto o un corte momentáneo). En vez de que se
-# caiga la app, se reintenta unas veces esperando un poco más cada vez (pedido de Edu, 7/12/2026).
-ESPERAS_REINTENTO = (1.5, 4, 8)
-_CODIGOS_REINTENTO = {408, 429, 500, 502, 503, 504}
-
-
-class PlanillaOcupada(RuntimeError):
-    """La planilla de Google no respondió después de reintentar: lo cargado no se guardó."""
-
-
-def _se_puede_reintentar(error: Exception) -> bool:
-    try:
-        from gspread.exceptions import APIError
-    except Exception:  # sin gspread (versión local): nada que reintentar
-        return False
-    if isinstance(error, APIError):
-        codigo = getattr(getattr(error, "response", None), "status_code", None)
-        return codigo is None or codigo in _CODIGOS_REINTENTO
-    return isinstance(error, (ConnectionError, TimeoutError))
-
-
-def con_reintentos(funcion):
-    """Decorador: si Google falla por un rato, espera y vuelve a probar; si sigue, avisa con PlanillaOcupada."""
-    import functools
-
-    @functools.wraps(funcion)
-    def envoltura(*args, **kwargs):
-        for espera in (*ESPERAS_REINTENTO, None):
-            try:
-                return funcion(*args, **kwargs)
-            except Exception as error:
-                if not _se_puede_reintentar(error):
-                    raise
-                if espera is None:
-                    raise PlanillaOcupada(str(error)) from error
-                time.sleep(espera)
-
-    return envoltura
 
 
 def _lugar_pedidos(crear: bool = False):

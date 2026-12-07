@@ -495,7 +495,7 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
                        codigo=it["codigo"], laboratorio=laboratorio.strip(), oferta=tipo,
                        descuento=pct / 100 if tipo == "Descuento" else None, precio=float(precio),
                        desde=desde, hasta=hasta, nota="Artículo nuevo: solo para este cartel, Omar lo confirma")
-            registro.guardar_borrador({
+            _guardar_en_planilla(registro.guardar_borrador, {
                 "propuso": quien, "codigo": it["codigo"], "producto": o.producto, "presentacion": o.presentacion,
                 "laboratorio": o.laboratorio, "oferta": tipo, "descuento": f"{o.descuento:.2f}" if o.descuento else "",
                 "precio": f"{float(precio):.2f}", "desde": desde.strftime("%d/%m/%Y"),
@@ -1170,13 +1170,24 @@ def _destildar(fuente: str) -> None:
     st.session_state[k] = st.session_state.get(k, 0) + 1
 
 
+def _guardar_en_planilla(funcion, *args, **kwargs):
+    """Guarda en la planilla de Google sin que se caiga la app (Edu, 7/12/2026: APIError al cargar un precio).
+    registro ya reintenta solo; si Google sigue sin responder, avisa y corta acá, sin perder lo escrito."""
+    try:
+        return funcion(*args, **kwargs)
+    except Exception:
+        st.error("⏳ La planilla de Google no respondió y no se guardó. Esperá unos segundos y tocá Guardar otra vez. "
+                 "Lo que escribiste sigue ahí.")
+        st.stop()
+
+
 def _guardar_precio_temporal(o: Oferta, precio: float, nombre: str) -> dict:
     """Graba el precio regular como temporal (Omar lo confirma después). Si la oferta era a precio fijo,
     se guarda el % que da ese precio fijo contra el regular nuevo."""
     descuento = o.descuento
     if not descuento and o.precio_oferta and precio and o.precio_oferta < precio:
         descuento = round(1 - o.precio_oferta / precio, 2)
-    fila = registro.guardar_borrador({
+    fila = _guardar_en_planilla(registro.guardar_borrador, {
         "propuso": nombre, "codigo": o.codigo, "producto": o.producto, "presentacion": o.presentacion,
         "laboratorio": o.laboratorio, "oferta": o.oferta or "Descuento",
         "descuento": f"{descuento:.2f}" if descuento else "", "precio": f"{float(precio):.2f}",
@@ -1670,13 +1681,13 @@ def _proponer(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                 elif hasta < desde:
                     st.error("La fecha «Hasta» es anterior a «Desde».")
                 else:
-                    animacion.listo('Enviado para validar')
-                    registro.guardar_borrador({
+                    _guardar_en_planilla(registro.guardar_borrador, {
                         "propuso": nombre, "codigo": codigo, "producto": producto.strip().upper(),
                         "presentacion": presentacion.strip(), "laboratorio": laboratorio.strip(), "oferta": tipo,
                         "descuento": "" if tipo == "2x1" else f"{pct / 100:.2f}", "precio": f"{float(precio):.2f}",
                         "desde": desde.strftime("%d/%m/%Y"), "hasta": hasta.strftime("%d/%m/%Y"),
                         "nota": ("Corrección. " if o else "Artículo nuevo. ") + nota.strip()})
+                    animacion.listo('Enviado para validar')
                     st.session_state["borrador_enviado"] = (f"Listo: {producto.strip().upper()} quedó como borrador. "
                                                             "Omar lo valida y recién ahí pasa a la lista final.")
                     st.session_state["ronda_borrador"] = ronda + 1
@@ -1713,7 +1724,11 @@ def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> Non
         cambios["precio"] = f"{float(precio):.2f}"
     if pct is not None and b.get("oferta") != "2x1":
         cambios["descuento"] = f"{pct / 100:.2f}"
-    registro.cambiar_borrador(b["id"], estado, cambios)
+    try:  # botón con on_click: acá no se puede cortar la pantalla, se avisa con un cartelito
+        registro.cambiar_borrador(b["id"], estado, cambios)
+    except Exception:
+        st.toast("⏳ La planilla de Google no respondió y no se guardó. Probá otra vez en unos segundos.")
+        return
     animacion.listo('Aprobado' if estado == registro.APROBADO else 'Guardado')
     _olvidar_borradores()
 
