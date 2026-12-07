@@ -244,6 +244,16 @@ def _leer_codigo(foto, avisar: bool = True) -> None:
     st.session_state["escaneado"] = {"codigo": codigo, "nombre": nombre, "id": id_}
 
 
+def _imprimir_precio(codigo: str) -> None:
+    """🖨️ Si el código escaneado tiene oferta, el botón para imprimir su cartel de precio (Omar, 7/12/2026)."""
+    try:
+        import seccion_precios
+
+        seccion_precios.boton_imprimir(codigo, "german", con_agregar=True)
+    except Exception:
+        pass  # si las listas de precios no cargan, el reporte sigue igual
+
+
 # "Reclamo diferencias en haberes/hs extras" (pedido de Edu, 30/11/2026).
 TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia",
          "💰 Reclamo diferencias en haberes/hs extras", "🧾 Datos clientes Zafiro", "📝 Otro"]  # Zafiro: Edu, 4/12/2026
@@ -460,6 +470,7 @@ def _productos_reposicion(tipo: str) -> None:
         c3.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003")
         c4.number_input("Cantidad (stock actual)", min_value=0, step=1, value=None, key=f"repo_cantidad_{r}", placeholder="Ej.: 0")
         st.text_input("Otros", key=f"repo_otros_{r}", placeholder="Ej.: urgente, la de 20 ml, pedir 6")
+        _imprimir_precio(st.session_state.get(f"repo_codigo_{r}") or "")
         if st.button("➕ Agregar otro producto", key="repo_agregar", use_container_width=True):
             item = _producto_en_carga()
             if item:
@@ -507,6 +518,7 @@ def mandar(usuarios: dict | None = None) -> None:
         else:
             st.session_state["pedido_producto"] = (f"{esc['nombre']} (código {esc['codigo']})" if esc["nombre"]
                                                    else f"Código {esc['codigo']}")
+            st.session_state["pedido_codigo"] = esc["codigo"]
     if es_repo:
         _productos_reposicion(tipo)
     if st.session_state.pop("foto_mal", False):
@@ -519,12 +531,15 @@ def mandar(usuarios: dict | None = None) -> None:
         c1.info(f"📦 **Producto:** {producto}")
         if c2.button("🧹", key="sacar_producto", help="Sacar el producto"):
             st.session_state.pop("pedido_producto", None)
+            st.session_state.pop("pedido_codigo", None)
             st.rerun()
+        _imprimir_precio(st.session_state.get("pedido_codigo") or "")
     _fila_mensaje(es_repo, desactivado=not tipo)
 
     def enviar():
         texto = st.session_state.get("pedido_texto", "").strip()
         producto = st.session_state.pop("pedido_producto", "")
+        st.session_state.pop("pedido_codigo", None)
         if producto:
             texto = f"{texto}\n📦 Producto: {producto}".strip()
         if st.session_state.get("pedido_tipo") in TIPOS_CON_PRODUCTOS:
