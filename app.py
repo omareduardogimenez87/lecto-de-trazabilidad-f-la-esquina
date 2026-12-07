@@ -3746,7 +3746,7 @@ with st.container(key="contactos"), st.expander("📇 Contactos"):
 
 # ------------------------------------------------------------ pie de página (marca de agua)
 # Número de versión (Edu, 5/12/2026): mayor.menor.arreglo. 1.0.1 = arreglos, 1.1 = funciones nuevas, 2.0 = cambio grande.
-VERSION = "1.0"
+VERSION = "1.1"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
 st.markdown(
     """<div style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; border-top:1px solid rgba(49,51,63,0.1);">
