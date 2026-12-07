@@ -1460,3 +1460,5 @@ def test_vista_general_en_gestion_de_precios():
     ver.set_value("vista_general").run()
     assert not at.exception
     assert any('class="vista-precios"' in m.value and "vp-art" in m.value for m in at.markdown)
+    at.text_input(key="buscar_vg_precios_Rubro").input("zzzz nada").run()
+    assert not at.exception and any("No hay nada" in w.value for w in at.warning)

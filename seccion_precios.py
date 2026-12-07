@@ -898,46 +898,56 @@ ESTILO_VISTA = """<style>
 
 def _vista_general(lista: list[Oferta], definicion: dict, criterio: str, filtros: dict, buscar: str, dia: date) -> None:
     """📋 Vista general (pedido de Omar, 7/12/2026): todos los artículos de la sección en lista compacta, un renglón
-    por artículo, agrupados como la primera opción de "Ver por" (rubro o proveedor). Es solo para mirar:
-    para imprimir se elige otra opción de Ver por y se tildan."""
+    por artículo, agrupados como la primera opción de "Ver por" (rubro o proveedor), con su propio 🔎 buscador
+    (vista_general.buscador, el mismo de toda la app). Es solo para mirar: para imprimir se elige otra opción."""
     import html as _html
+
+    import pandas as pd
+
+    import vista_general
 
     clave = definicion[criterio]
     vigentes = [o for o in lista if o.vigencia(dia) == "vigente"]
     grupos = _ordenar_grupos(criterio, {clave(o) for o in vigentes})
     if filtros.get(criterio):
         grupos = [g for g in grupos if g in filtros[criterio]]
-    filas, total = [], 0
+    filas = []
     for g in grupos:
         f = {**filtros, criterio: [g]}
         con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros=f, grupos_def=definicion)
-        if not (con or sin):
-            continue
-        todos = sorted(con + sin, key=lambda c: not c.linea2.isdigit())
-        total += len(todos)
-        icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
-        filas.append(f'<div class="vp-grupo">{icono}{_html.escape(g)} ({len(todos)})</div>')
-        for c in todos:
+        for c in sorted(con + sin, key=lambda c: not c.linea2.isdigit()):
             precio = ""
             pct = (f"{round(c.descuento * 100)}%" if c.descuento else (c.texto_oferta or "")).strip()
             if c.formato == "A":
-                pct, precio = "2x1", f"paga {carteles.plata(c.regular)} llevando 2" if c.regular is not None else ""
-            precio = precio if c.formato == "A" else (f"{carteles.plata(c.regular)} → {carteles.plata(c.oferta)}" if c.regular is not None and c.oferta
-                      else carteles.plata(c.regular) if c.regular is not None
-                      else carteles.plata(c.oferta) if c.oferta is not None else "")
-            abajo = c.linea2 if c.linea2.isdigit() else "📦 toda la línea"
-            hasta = f" · hasta {c.hasta:%d/%m}" if c.hasta else ""
-            falta = "" if precio else ' · <span class="vp-falta">solo %</span>'
-            filas.append(f'<div class="vp-art"><span class="vp-nom">{_html.escape(c.nombre)}</span> · '
-                         f'<span class="vp-pct">{_html.escape(pct)}</span>'
-                         f'<div class="vp-det">{_html.escape(abajo)}' + (f" · {_html.escape(precio)}" if precio else "")
-                         + f"{hasta}{falta}</div></div>")
+                pct = "2x1"
+                precio = f"paga {carteles.plata(c.regular)} llevando 2" if c.regular is not None else ""
+            elif c.regular is not None and c.oferta:
+                precio = f"{carteles.plata(c.regular)} → {carteles.plata(c.oferta)}"
+            elif c.regular is not None or c.oferta is not None:
+                precio = carteles.plata(c.regular if c.regular is not None else c.oferta)
+            filas.append({"grupo": g, "nombre": c.nombre, "pct": pct, "precio": precio,
+                          "codigo": c.linea2 if c.linea2.isdigit() else "📦 toda la línea",
+                          "hasta": f"{c.hasta:%d/%m}" if c.hasta else ""})
     if not filas:
         st.info("No hay artículos con esa elección.")
         return
-    st.markdown(f"**📋 Vista general: {total} artículo(s)**", help="Todo de un vistazo, un renglón por artículo. "
+    tabla = pd.DataFrame(filas)
+    st.markdown(f"**📋 Vista general: {len(tabla)} artículo(s)**", help="Todo de un vistazo, un renglón por artículo. "
                 "Para imprimir, tocá otra opción de Ver por y tildá los que quieras.")
-    st.markdown(ESTILO_VISTA + '<div class="vista-precios">' + "".join(filas) + "</div>", unsafe_allow_html=True)
+    tabla = vista_general.buscador(tabla, ["grupo", "nombre", "pct", "precio", "codigo"], f"precios_{criterio[:12]}",
+                                   "aveno, 25%, 779...")
+    html_filas = []
+    for g, del_grupo in tabla.groupby("grupo", sort=False):
+        icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
+        html_filas.append(f'<div class="vp-grupo">{icono}{_html.escape(g)} ({len(del_grupo)})</div>')
+        for r in del_grupo.itertuples():
+            falta = "" if r.precio else ' · <span class="vp-falta">solo %</span>'
+            html_filas.append(f'<div class="vp-art"><span class="vp-nom">{_html.escape(r.nombre)}</span> · '
+                              f'<span class="vp-pct">{_html.escape(r.pct)}</span><div class="vp-det">{_html.escape(r.codigo)}'
+                              + (f" · {_html.escape(r.precio)}" if r.precio else "")
+                              + (f" · hasta {r.hasta}" if r.hasta else "") + f"{falta}</div></div>")
+    if html_filas:
+        st.markdown(ESTILO_VISTA + '<div class="vista-precios">' + "".join(html_filas) + "</div>", unsafe_allow_html=True)
 
 
 def _ayuda(texto: str) -> None:
