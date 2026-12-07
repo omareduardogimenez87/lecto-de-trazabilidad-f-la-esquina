@@ -714,6 +714,18 @@ if PERFIL:
     if _de_entrada and st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
         with st.container(border=True, key="quien_entrada"):
             quien_sos.botones(_de_entrada, "activa_entrada", titulo="👋 ¿Quién sos? Tocá tu nombre")
+        # Centrados y con los dibujos más grandes, en todos los perfiles (pedido de Edu, 7/12/2026).
+        _q = ".st-key-quien_entrada"
+        st.markdown(f"<style>{_q} [data-testid='stButtonGroup'] > div:last-child {{ justify-content: center !important;"
+                    f" gap: 1rem 1.4rem !important; }}"
+                    f"{_q} [data-testid='stWidgetLabel'] {{ justify-content: center; text-align: center; }}"
+                    f"{_q} [data-testid='stWidgetLabel'] p {{ font-size: 1rem !important; }}"
+                    f"{_q} [data-testid='stMarkdownContainer'] > p {{ text-align: center; font-size: 1.35rem; }}"
+                    f"{_q} button {{ min-height: 4.4rem; border-radius: 2.4rem; padding: .35rem 1.2rem .35rem .4rem !important; }}"
+                    f"{_q} button p {{ font-size: 1.25rem !important; font-weight: 700; }}"
+                    f"{_q} button p::before {{ width: 3.4em !important; height: 3.4em !important; }}"
+                    f"{_q} button [data-testid='stIconEmoji'] {{ font-size: 2.4em !important; }}</style>",
+                    unsafe_allow_html=True)
         if st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
             st.stop()
     _arriba = _de_entrada or {n: _GENTE[n] for n in [perfiles.yo(PERFIL)] if n in _GENTE}
