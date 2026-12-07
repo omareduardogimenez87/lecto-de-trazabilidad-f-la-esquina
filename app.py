@@ -39,7 +39,7 @@ import seccion_precios
 import resumen_descuentos
 import exportar
 import vista_general
-from textos_ayuda import ayuda_oculta
+from textos_ayuda import ayuda_oculta, titulo_con_ayuda
 import vista_general
 
 from cache_seguro import cache_objetos
@@ -2497,7 +2497,6 @@ def mostrar_medicos_y_padrones() -> None:
         meses = {}
     medicos = len(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime)) if matriculas.ARCHIVO.exists() else 0
     st.divider()
-    st.markdown("**👨‍⚕️ Médicos, ISSPSE y OSDOP**")
     lineas = []
     if medicos:
         lineas.append(f"- **Matrícula o nombre del médico** ({medicos} cargados): escribí *matricula 2911* o *dr abalos*.")
@@ -2507,7 +2506,9 @@ def mostrar_medicos_y_padrones() -> None:
                       "solo o con *issp* delante.")
     if meses.get("OSDOP"):
         lineas.append(f"- **Padrón OSDOP**, {meses['OSDOP']} (se actualiza mes a mes): escribí el **DNI del afiliado**.")
-    st.markdown("\n".join(lineas) or "Todavía no hay listados de médicos ni padrones cargados.")
+    # La explicación va detrás del ❓, como toda la ayuda de la app (Edu, 7/12/2026).
+    titulo_con_ayuda("**👨‍⚕️ Médicos, ISSPSE y OSDOP**",
+                     "\n".join(lineas) or "Todavía no hay listados de médicos ni padrones cargados.", "medicos")
 
 
 # 📋 Vista general de lo que tarda en cargar en Accesos rápidos (pedido de Edu, 7/12/2026): cada listado completo,
@@ -2662,7 +2663,7 @@ def mostrar_vistas_generales() -> None:
             return
         cual = st.pills("Listado", vistas_del_perfil(), key="vista_asistente_cual", label_visibility="collapsed")
         if not cual:
-            st.caption("Elegí un listado para verlo completo, con su buscador.")
+            ayuda_oculta("Elegí un listado para verlo completo, con su buscador y para bajarlo en Excel.")
             return
         if cual.startswith("📰"):  # tablero: un renglón por opción del perfil, con sus números de hoy
             hoy_ar = pedidos_asistente.hoy_argentina()
@@ -2719,7 +2720,8 @@ def mostrar_mas_buscados(lugar) -> None:
         st.markdown("  \n".join(f"{i}. **{t}** · {n} {'vez' if n == 1 else 'veces'}"
                                 for i, (t, n) in enumerate(datos["todas"], 1)))
         if datos["sin_resultado"]:
-            st.markdown("**🔍 Buscados que no se encontraron** (conviene cargarlos o revisar cómo se escriben)")
+            titulo_con_ayuda("**🔍 Buscados que no se encontraron**", "Conviene cargarlos o revisar cómo se escriben.",
+                             "no_encontrados")
             st.markdown("  \n".join(f"- {t} · {n} {'vez' if n == 1 else 'veces'}" for t, n in datos["sin_resultado"]))
         ayuda_oculta("Últimos 7 días. No se anotan números (DNI, matrículas ni códigos).")
 
@@ -3280,9 +3282,8 @@ if consultas.ARCHIVO.exists():
             mostrar_medicos_y_padrones()
             mostrar_vistas_generales()  # 📋 cada listado completo, con buscador (Edu, 7/12/2026)
             resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
-            c_ped, c_ayuda = st.columns([6, 1], vertical_alignment="center")
-            c_ped.markdown("🗣️ **Pedile al Asistente informes o abrir un botón**")
-            ayuda_oculta(pedidos_asistente.texto_de_ayuda(ve), c_ayuda)  # frases que entiende este perfil (7/12/2026)
+            titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
+                             pedidos_asistente.texto_de_ayuda(ve), "pedidos")
             lugar_mas_buscados = st.container()
         aviso_de_atajo()
         if pregunta.strip() and responder_pedido(pregunta):
