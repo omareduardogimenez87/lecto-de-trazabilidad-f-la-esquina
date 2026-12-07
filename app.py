@@ -655,7 +655,7 @@ _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"
 def ve(que: str) -> bool:
     """Si el perfil con que se entró ve esa parte de la app."""
     if que == "farmaceuticas":  # info de trazabilidad: solo la sesión de las farmacéuticas (Edu, 7/12/2026)
-        return PERFIL in (None, "Farmacéuticas")  # sin contraseñas cargadas (None) se ve todo, como siempre
+        return PERFIL in (None, "Farmacéuticas", "Omar")  # Omar ve todo (Edu, 7/12); sin contraseñas (None), todo
     if que in _DUENO and _DUENO[que] not in CLAVES_PERFILES:
         return True
     return perfiles.ve(PERFIL, que)
