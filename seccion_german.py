@@ -16,6 +16,8 @@ import hmac
 
 import html
 
+import vista_general
+
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -1146,6 +1148,10 @@ def _vista_general(df) -> None:
         df = df[df["estado"] != registro.FINALIZADO]
     if df.empty:
         st.info("🎉 No hay reportes sin finalizar.")
+        return
+    df = vista_general.buscador(df, ["tipo", "usuario", "mensaje", "area", "procesa", "estado", "fecha"], "german",
+                                "Ibupirac, Yesi o Compras")
+    if df.empty:
         return
     filas = []
     for p in df.iloc[::-1].itertuples():

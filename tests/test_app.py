@@ -168,6 +168,9 @@ def test_a_registrar_vista_general(tmp_path, monkeypatch):
     assert "A1" in lista and "A2" in lista and "GTIN 07795312020770" in lista and "👤 Yesi" in lista
     assert "📅 Hoy (2)" in lista
     assert not [c for c in at.checkbox if c.key == "todos_pend"]  # tildar sigue en 🗂️ Por día
+    at.text_input(key="buscar_vg_pend").input("a2").run()
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert "A2" in lista and "A1" not in lista
 
 
 def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
@@ -632,6 +635,12 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.segmented_control(key="lista_bandeja").set_value("general").run()
     general = [m.value for m in at.markdown if '<div class="vista-general">' in m.value]
     assert not at.exception and general and "No hay Ibupirac 600" in general[0] and "🏢 Compras Medicamentos" in general[0]
+    at.text_input(key="buscar_vg_german").input("compras maria").run()  # 🔎 sin acentos ni mayúsculas
+    assert any('<div class="vista-general">' in m.value for m in at.markdown)
+    at.text_input(key="buscar_vg_german").input("zzz").run()
+    assert not any('<div class="vista-general">' in m.value for m in at.markdown)
+    assert any("No hay nada con «zzz»" in w.value for w in at.warning)
+    at.text_input(key="buscar_vg_german").input("").run()
     at.segmented_control(key="lista_bandeja").set_value("proceso").run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()

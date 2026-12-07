@@ -39,6 +39,7 @@ import seccion_precios
 import resumen_descuentos
 import exportar
 from textos_ayuda import ayuda_oculta
+import vista_general
 
 from cache_seguro import cache_objetos
 
@@ -1668,6 +1669,8 @@ ESTILO_VISTA_REGISTROS = """<style>
 
 
 def vista_general_registros(vista) -> None:
+    vista = vista_general.buscador(vista, ["serie", "gtin", "usuario", "lote", "fecha_registro"], "pend",
+                                   "una serie, un GTIN o Yesi")
     filas = []
     for dia, del_dia in registro.por_dia(vista):
         dias = dias_de_atraso(del_dia)
