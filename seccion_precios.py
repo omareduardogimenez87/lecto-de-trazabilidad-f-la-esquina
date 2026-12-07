@@ -561,6 +561,7 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
 
 ESTILO_AVISOS = """<style>
 .st-key-avisos_precios details { border: none !important; background: transparent !important; }
+.st-key-avisos_precios summary p { font-size: 1.2rem !important; font-weight: 800 !important; }  /* Omar, 7/12/2026 */
 .st-key-avisos_precios { border: 2px solid #F59E0B; border-left: 8px solid #F59E0B; border-radius: 1rem;
   background: #FFFBEB; padding: .8rem 1rem !important; gap: .35rem; margin-top: 1rem; }
 .st-key-avisos_precios .aviso { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem;
@@ -2037,6 +2038,9 @@ def _inicio() -> None:
     # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
     _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
+    # Los nombres, más grandes (Omar, 7/12/2026): se leían muy chicos.
+    st.markdown("<style>.st-key-extras_precios button p { font-size: 1.15rem !important; font-weight: 700 !important; }"
+                "</style>", unsafe_allow_html=True)
     with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
                       key="extras_precios"):
         with st.popover("❓ Cómo imprimir", type="tertiary"):
