@@ -105,3 +105,13 @@ def test_nombre_corto():
     assert tx.nombre_corto("Omar Giménez") == "Omar G."
     assert tx.nombre_corto("Silvia Beltrán") == "Silvia B."
     assert tx.nombre_corto("Yessi") == "Yessi"
+
+
+def test_orden_de_columnas_por_persona():
+    assert registro.leer_orden("Claudia", "trazabilidad_a_registrar") == []
+    registro.guardar_orden("Claudia", "trazabilidad_a_registrar", ["GTIN", "N° de serie"])
+    registro.guardar_orden("Fernanda", "trazabilidad_a_registrar", ["Lote"])
+    assert registro.leer_orden("Claudia", "trazabilidad_a_registrar") == ["GTIN", "N° de serie"]
+    registro.guardar_orden("Claudia", "trazabilidad_a_registrar", [])
+    assert registro.leer_orden("Claudia", "trazabilidad_a_registrar") == []
+    assert tx.orden_final(["GTIN", "Vieja"], ["✔ Revisado", "N° de serie", "GTIN"]) == ["GTIN", "✔ Revisado", "N° de serie"]

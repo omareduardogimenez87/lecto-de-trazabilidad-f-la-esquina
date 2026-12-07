@@ -354,22 +354,81 @@ ESTILO = """<style>
 </style>"""
 
 
-def _config(hoja: Hoja) -> dict:
+def _config(hoja: Hoja, orden: list[str] | None = None) -> dict:
+    """Cómo se ve cada columna. Quedan fijas a la izquierda las primeras del orden (de entrada "Reporte"/"N° de serie"
+    y Estado/Revisado; si la persona eligió otro orden con ⚙️, las primeras que eligió), angostas para que Streamlit
+    las fije también en el celular (deja de fijarlas si ocupan más del 60% de la tabla)."""
     import streamlit as st
 
     config = {c: st.column_config.TextColumn(c, disabled=True, width="large" if c == "Mensaje" else None)
               for c in hoja.columnas}
-    if hoja.columnas:
-        config[hoja.columnas[0]] = st.column_config.TextColumn(hoja.columnas[0], disabled=True, pinned=True, width=105)
     for c in hoja.campos:
         if c.tipo == "tilde":
-            config[c.columna] = st.column_config.CheckboxColumn(c.columna, width=c.ancho, pinned=c.fija or None)
+            config[c.columna] = st.column_config.CheckboxColumn(c.columna, width=c.ancho)
         elif c.tipo == "lista":
-            config[c.columna] = st.column_config.SelectboxColumn(FLECHA + c.columna, options=([] if c.obligatorio else [ELEGIR]) + c.opciones,
-                                                                 width=c.ancho, pinned=c.fija or None)
+            config[c.columna] = st.column_config.SelectboxColumn(
+                FLECHA + c.columna, options=([] if c.obligatorio else [ELEGIR]) + c.opciones, width=c.ancho)
         else:
-            config[c.columna] = st.column_config.TextColumn(c.columna, width=c.ancho, pinned=c.fija or None)
+            config[c.columna] = st.column_config.TextColumn(c.columna, width=c.ancho)
+    fijas = hoja.columnas[:1] + [c.columna for c in hoja.campos if c.fija]
+    anchos = {hoja.columnas[0]: 105} if hoja.columnas else {}
+    anchos.update({c.columna: c.ancho for c in hoja.campos if c.fija and isinstance(c.ancho, int)})
+    if orden:
+        fijas = orden[:len(fijas)]
+    for col in fijas:
+        config[col] = dict(config[col], pinned=True, width=anchos.get(col, 95))
     return config
+
+
+def orden_final(guardado: list[str], columnas: list[str]) -> list[str]:
+    """Las columnas elegidas primero (en ese orden) y después las demás como siempre. Las que ya no existen se ignoran."""
+    primero = [c for c in guardado if c in columnas]
+    return primero + [c for c in columnas if c not in primero]
+
+
+def _ordenar(hoja: Hoja, columnas: list[str], persona: str, tabla: str) -> list[str]:
+    """⚙️ Ordenar columnas (pedido de Edu, 7/12/2026): cada persona acomoda las columnas y queda guardado en la
+    planilla (pestaña "Orden columnas"). La tabla no le cuenta a la app si se arrastran las columnas, por eso va acá."""
+    import streamlit as st
+
+    from lector import registro
+
+    cache = f"tx_orden_{tabla}_{persona}"
+    if cache not in st.session_state:
+        try:
+            st.session_state[cache] = registro.leer_orden(persona, tabla) if persona else []
+        except Exception:
+            st.session_state[cache] = []
+    orden = orden_final(st.session_state[cache], columnas)
+    with st.popover("⚙️ Ordenar columnas", type="tertiary"):
+        st.markdown("Tocá las columnas **en el orden en que las querés ver**. Las que no elijas van después. "
+                    "Queda guardado para vos.")
+        elegidas = st.multiselect("Orden", columnas, default=None, key=f"txorden_{tabla}", label_visibility="collapsed",
+                                  placeholder="Primero, segunda, tercera…")
+        c1, c2 = st.columns(2)
+        if c1.button("💾 Guardar este orden", key=f"txordenok_{tabla}", type="primary", disabled=not (elegidas and persona),
+                     use_container_width=True):
+            _guardar_orden(persona, tabla, elegidas, cache)
+        if c2.button("↩️ Orden de siempre", key=f"txordenno_{tabla}", use_container_width=True,
+                     disabled=not st.session_state[cache]):
+            _guardar_orden(persona, tabla, [], cache)
+        st.caption("Ahora: " + " · ".join(orden))
+    return orden
+
+
+def _guardar_orden(persona: str, tabla: str, columnas: list[str], cache: str) -> None:
+    import streamlit as st
+
+    from lector import registro
+
+    try:
+        registro.guardar_orden(persona, tabla, columnas)
+    except Exception:
+        st.error("⏳ La planilla de Google no respondió y el orden no se guardó. Probá de nuevo en unos segundos.")
+        return
+    st.session_state[cache] = list(columnas)
+    st.session_state.pop(f"txorden_{tabla}", None)
+    st.rerun()
 
 
 def _copiar(hoja: Hoja, clave: str) -> None:
@@ -438,7 +497,8 @@ def boton(seccion: str, titulo: str, armar_hojas: Callable[[], list[Hoja]], pers
                     st.info("🎉 No hay nada pendiente acá.")
                     editadas.append(df)
                     continue
-                editadas.append(st.data_editor(df, column_config=_config(hoja), hide_index=True,
+                orden = _ordenar(hoja, list(df.columns), persona, f"{seccion}_{hoja.clave}")
+                editadas.append(st.data_editor(df, column_config=_config(hoja, orden), hide_index=True, column_order=orden,
                                                use_container_width=True, num_rows="fixed",
                                                key=f"txtabla_{clave}_{hoja.clave}_{ronda}"))
                 if hoja.copiar:
