@@ -38,6 +38,7 @@ import seccion_precios
 import resumen_descuentos
 import exportar
 from textos_ayuda import ayuda_oculta
+
 from cache_seguro import cache_objetos
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
@@ -56,6 +57,7 @@ for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, cat
 # registro no se recarga siempre (las pruebas lo cambian por dentro); solo si quedó la versión de antes de Pedidos.
 if not hasattr(registro, "guardar_pedido"):
     importlib.reload(registro)
+seccion_precios.nueva_pasada()  # "🧾 Imprimir la lista" una sola vez por pantalla
 from lector.calidad import ESTADO_OK, ESTADO_OTRA_FOTO, estado, medir
 from lector.gs1 import gtin_es_valido
 from lector.imagen import abrir, analizar, fecha_de_la_foto, leer_codigos_de_producto, ocr_disponible
@@ -1878,6 +1880,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         oferta_sku = oferta_por_sku.get(sku)
         if oferta_sku:
             seccion_precios.boton_agregar(oferta_sku, "catalogo")
+            seccion_precios.boton_imprimir(oferta_sku.codigo, "catalogo", oferta=oferta_sku)
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
     st.divider()
@@ -2126,12 +2129,16 @@ def mostrar_ofertas(lista, hoy) -> None:
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
         seccion_precios.boton_agregar(o, "ofertas")
+        # 🖨️ Imprimir el cartel de precio ahí mismo (pedido de Omar, 7/12/2026).
+        seccion_precios.boton_imprimir(o.codigo, "ofertas", oferta=o)
         st.divider()
 
 
 def responder_codigo(codigo: str, base, lista, hoy) -> None:
     """Qué hay cargado para un código de barras: oferta OTC o dato de la base (ej. PICC)."""
     encontradas = ofertas.por_codigo(lista, codigo)
+    if not encontradas and (o := seccion_precios.oferta_del_codigo(codigo)) and o.vigencia(hoy) == "vigente":
+        encontradas = [o]  # precio aprobado o temporal de Gestión de Precios (mismo código exacto)
     if encontradas:
         mostrar_ofertas(encontradas, hoy)
         primera = encontradas[0].producto.split()[0]
