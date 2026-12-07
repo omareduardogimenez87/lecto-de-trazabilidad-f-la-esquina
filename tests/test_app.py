@@ -1412,3 +1412,33 @@ def test_las_ya_cargadas_se_descartan_sin_preguntar(tmp_path, monkeypatch):
     at.run()
     at.button(key="guardar_id4").click().run()
     assert any("Se descartó 1 foto" in i.value for i in at.info)
+
+
+def test_imprimir_cartel_desde_el_asistente_de_a_uno_o_varios():
+    """🖨️ En el Asistente, cada artículo con oferta se imprime ahí mismo, o se van sumando con ➕ y se
+    imprime la lista junta (pedido de Omar, 7/12/2026)."""
+    at = AppTest.from_file(APP, default_timeout=90).run()
+    next(t for t in at.text_input if t.key == "consulta_txt").input("7798140257998")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    imp = [b for b in at.button if b.key and b.key.startswith("imp_")]
+    assert [b.label for b in imp] == ["Imprimir cartel de precio"]
+    imp[0].click().run()
+    assert any("print()" in str(h.proto) for h in at.get("iframe"))
+    at.button(key="tanda_ofertas_7798140257998_0000044505").click().run()
+    lista = at.button(key="lista_suelta_imp_ofertas")
+    assert lista.label == "Imprimir la lista (1)" and not lista.disabled
+    lista.click().run()
+    assert not at.exception and any("print()" in str(h.proto) for h in at.get("iframe"))
+
+
+def test_imprimir_cartel_desde_reportes_a_german():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    tocar(at, "pedido_de", "Omar").run()
+    at.pills(key="pedido_tipo").set_value("🚫 Faltante").run()
+    at.text_input(key="repo_codigo_0").input("7798140257998").run()
+    assert not at.exception
+    assert any(b.key == "imp_german_7798140257998_imp" for b in at.button)
+    assert any(b.key and b.key.startswith("tanda_german_") for b in at.button)

@@ -224,21 +224,150 @@ def _cuantos() -> int:
     return sum(copias(it) for it in _tanda())
 
 
-_n_botones = [0]  # para que cada botón ➕ tenga una clave distinta en cada recarga
+
+
+_n_imprimir: dict[str, int] = {}  # cuántas veces salió cada código en esta pantalla (para las claves)
 
 
 def boton_agregar(o: Oferta, lugar: str) -> None:
     """Botón "➕ Agregar a la tanda de carteles" (para el Asistente, Ofertas y Catálogo)."""
+    if o.codigo:  # la misma que usa 🖨️: con el precio aprobado o temporal si lo hay (7/12/2026)
+        o = oferta_del_codigo(o.codigo) or o
     if o.vigencia(hoy()) != "vigente":
         return
-    _n_botones[0] += 1
+    base = f"tanda_{lugar}_{o.codigo}_{o.id}"
+    _n_imprimir[base] = _n_imprimir.get(base, 0) + 1  # clave fija entre recargas (7/12/2026)
 
     def sumar():
         agregar(o)
-        st.toast(f"🏷️ Agregado a la tanda: {o.producto} ({_cuantos()} en la tanda)")
+        st.toast(f"🏷️ Agregado a la lista de carteles: {o.producto} ({_cuantos()} en la lista)")
 
-    st.button("➕ Agregar a la tanda de carteles", key=f"tanda_{lugar}_{o.codigo}_{o.id}_{_n_botones[0]}",
+    st.button("➕ Agregar a la lista para imprimir varios", key=base if _n_imprimir[base] == 1 else f"{base}_{_n_imprimir[base]}",
               on_click=sumar)
+
+
+
+
+def oferta_del_codigo(codigo: str) -> Oferta | None:
+    """La oferta de ese código de barras, con el código exacto (aprobados y temporales primero)."""
+    if not ofertas.solo_digitos(codigo):
+        return None
+    try:
+        del_word, del_excel = listas()
+        return carteles.buscar_oferta(codigo, del_word, del_excel, aprobados(), hoy=hoy())
+    except Exception:
+        return None
+
+
+def _imprimir_uno(clave: str, o: Oferta) -> None:
+    """Al tocar 🖨️: arma el cartel recién ahí (no en cada recarga) y lo deja listo para la impresora."""
+    try:
+        c = carteles.cartel_de(o)
+    except ValueError:
+        return
+    nombre = carteles.nombre_del_cartel(o.producto, o.presentacion)
+    _pedir_impresion(clave, carteles.html([c]), [(o.codigo, nombre, 1)])
+
+
+def _pdf_uno(o: Oferta):
+    def armar() -> bytes:
+        return carteles.pdf([carteles.cartel_de(o)])
+    return armar
+
+
+_lista_ya_mostrada = [False]  # "Imprimir la lista" va una sola vez por pantalla
+
+
+def nueva_pasada() -> None:
+    """Al empezar a dibujar la pantalla (app.py)."""
+    _lista_ya_mostrada[0] = False
+    _n_imprimir.clear()
+
+
+def _listos_de_la_tanda() -> tuple[list, list[tuple[str, str, int]], int]:
+    """(carteles, para anotar, cuántos) de lo que está listo en la lista de carteles."""
+    dia = hoy()
+    listos = [it for it in _tanda() if carteles.estado(it["oferta"], dia, it["precio"]) == carteles.LISTO]
+    lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
+             for it in listos for _ in range(copias(it))]
+    anotar = [(it["codigo"], carteles.nombre_del_cartel(it["oferta"].producto, it["oferta"].presentacion), copias(it))
+              for it in listos]
+    return lista, anotar, len(lista)
+
+
+def _imprimir_lista() -> None:
+    lista, anotar, n = _listos_de_la_tanda()
+    if n:
+        _pedir_impresion("imprimir_lista_suelta", carteles.html(lista), anotar)
+
+
+def _pdf_lista() -> bytes:
+    return carteles.pdf(_listos_de_la_tanda()[0])
+
+
+def lista_para_imprimir(lugar: str) -> None:
+    """🧾 Los que se fueron agregando con ➕: imprimirlos todos juntos sin ir a Gestión de Precios (Omar, 7/12/2026)."""
+    _lanzar_impresion("imprimir_lista_suelta")
+    if _lista_ya_mostrada[0] or not _tanda():
+        return
+    _lista_ya_mostrada[0] = True
+    _, anotar, n = _listos_de_la_tanda()
+    with st.container(border=True, key=f"lista_suelta_{lugar}"):
+        st.markdown(f"🧾 **Lista de carteles: {n} listo(s) para imprimir**"
+                    + (f" · {_cuantos() - len(anotar)} sin precio o sin terminar" if _cuantos() > len(anotar) else ""))
+        c1, c2, c3 = st.columns(3)
+        c1.button(f"Imprimir la lista ({n})", key=f"lista_suelta_imp_{lugar}", type="primary", use_container_width=True,
+                  disabled=not n, on_click=_imprimir_lista)
+        c2.download_button("PDF de la lista", _pdf_lista, mime="application/pdf", use_container_width=True,
+                           disabled=not n, file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf",
+                           key=f"lista_suelta_pdf_{lugar}", on_click=_anotar_impresos, args=(anotar,))
+        c3.button("🧹 Vaciar lista", key=f"lista_suelta_vaciar_{lugar}", use_container_width=True, on_click=limpiar)
+        st.markdown(_estilo_botones_sueltos(f"lista_suelta_imp_{lugar}", f"lista_suelta_pdf_{lugar}"),
+                    unsafe_allow_html=True)
+
+
+def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = None, lugar_st=None,
+                   con_agregar: bool = False) -> None:
+    """🖨️ Imprimir el cartel de precio en cualquier lugar de la app donde se escanea o busca un código de barras
+    (pedido de Omar, 7/12/2026). Mismas reglas que Gestión de Precios: solo con el código exacto, precio regular
+    tachado, 2x1 con "OFERTA PAGÁS C/U". Sin precio regular: ✏️ para cargar el de Zafiro (queda temporal)."""
+    o = oferta_del_codigo(codigo) if codigo else None
+    o = o or oferta
+    if o is None:
+        return
+    dia, sitio = hoy(), lugar_st or st
+    est = carteles.estado(o, dia)
+    # Clave fija entre recargas (si no, el ✏️ perdía lo elegido); si el mismo código sale dos veces, _2, _3…
+    base = f"imp_{lugar}_{ofertas.solo_digitos(o.codigo) or re.sub(r'[^0-9A-Za-z]', '', o.id or o.producto)[:30]}"
+    _n_imprimir[base] = _n_imprimir.get(base, 0) + 1
+    k = base if _n_imprimir[base] == 1 else f"{base}_{_n_imprimir[base]}"
+    if est == carteles.LISTO:
+        c1, c2 = sitio.columns(2)
+        c1.button("Imprimir cartel de precio", key=f"{k}_imp", type="primary", use_container_width=True,
+                  on_click=_imprimir_uno, args=("imprimir_suelto", o))
+        c2.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
+                           file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
+                           on_click=_anotar_impresos,
+                           args=([(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)],))
+        st.markdown(_estilo_botones_sueltos(f"{k}_imp", f"{k}_pdf"), unsafe_allow_html=True)
+        _lanzar_impresion("imprimir_suelto")
+    elif est == carteles.VENCIDA:
+        sitio.caption("⛔ Oferta vencida: no lleva cartel.")
+    elif est == carteles.FALTA_PRECIO and o.codigo:
+        sitio.caption("⚠️ Para imprimir el cartel falta el precio regular: cargalo con ✏️ (el de Zafiro).")
+    elif est != carteles.LISTO:
+        sitio.caption(f"🏷️ {carteles.por_que_no(o)} No se imprime por ahora.")
+    if o.codigo and _lleva_lapiz(o):
+        with sitio.popover("✏️ Cargar o editar precio", use_container_width=True):
+            _editar_precio_laboratorio(o, k, k_abierto=f"{k}_abierto")
+    if con_agregar:
+        boton_agregar(o, lugar)
+    lista_para_imprimir(lugar)
+
+
+def _estilo_botones_sueltos(k_imp: str, k_pdf: str) -> str:
+    from exportar import estilo_iconos
+    return estilo_iconos({ICONO_IMPRIMIR: [k_imp], ICONO_PDF: [k_pdf]})
 
 
 def al_escanear() -> None:
@@ -851,9 +980,15 @@ def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_a
     """Lo de adentro del ✏️ Cargar o editar precio (Elegir uno por uno, Ofertas agrupadas)."""
     st.markdown(f"**{o.producto}** · {o.codigo}")
     nombre = _nombre_activo()
+    if not nombre and k.startswith("imp_"):
+        # Desde el Asistente o Reportes (fuera de Gestión de Precios) no hay 👤 ¿Quién sos?: se elige acá.
+        gente = personal.cargar()
+        nombre = st.selectbox("¿Quién lo carga?", [f"{p['nombre']} ({p['puesto']})" if p.get("puesto") else p["nombre"]
+                                                   for p in gente], index=None, key=f"lab_pop_quien_{k}",
+                              placeholder="Tocá tu nombre") or ""
     precio = st.number_input("Precio regular $", 0.0, value=o.precio, step=100.0, format="%.2f",
                              key=f"lab_pop_precio_{k}", placeholder="Ej. 25000")
-    if not nombre:
+    if not nombre and not k.startswith("imp_"):
         st.caption("☝️ Tocá tu nombre arriba, en 👤 ¿Quién sos?")
     if st.button("💾 Guardar precio (temporal)", key=f"lab_pop_guardar_{k}", type="primary",
                  disabled=not (precio and nombre)):
