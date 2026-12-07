@@ -738,6 +738,34 @@ def test_pedido_de_reposicion_con_productos():
         "📦 Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente\n📦 Tafirol Duo x 10")
 
 
+def test_si_la_planilla_no_responde_el_reporte_no_se_pierde(monkeypatch):
+    """Planilla de Google ocupada al mandar (Edu, 7/12/2026): aviso amable, no se borra nada y al reintentar sale."""
+    from lector import registro
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["modo_german"] = True
+    at.run()
+    tocar(at, "pedido_de", "Omar").run()
+    at.pills(key="pedido_tipo").set_value("📦 Pedido de reposición").run()
+    at.text_input(key="repo_nombre_0").input("Ácido bórico")
+    at.button(key="repo_agregar").click().run()
+    at.text_input(key="repo_nombre_1").input("Tafirol Duo x 10")
+    verdadero = registro.guardar_pedido
+
+    def ocupada(*a, **k):
+        raise registro.PlanillaOcupada("cuota")
+
+    monkeypatch.setattr(registro, "guardar_pedido", ocupada)
+    _boton(at, "Enviar el reporte a Germán").click().run()
+    assert not at.exception and any("planilla de Google está ocupada" in e.value for e in at.error)
+    assert at.session_state["pedido_tipo"] == "📦 Pedido de reposición"
+    assert len(at.session_state["repo_lista"]) == 1 and at.text_input(key="repo_nombre_1").value == "Tafirol Duo x 10"
+    monkeypatch.setattr(registro, "guardar_pedido", verdadero)
+    _boton(at, "Enviar el reporte a Germán").click().run()
+    assert not at.exception and any("Reporte enviado" in s.value for s in at.success)
+    assert registro.leer_pedidos().iloc[-1]["mensaje"].count("📦") == 2
+
+
 def test_codigo_escaneado_llena_los_campos_de_reposicion():
     at = AppTest.from_file(APP, default_timeout=60)
     at.session_state["modo_german"] = True

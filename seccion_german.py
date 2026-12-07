@@ -524,18 +524,28 @@ def mandar(usuarios: dict | None = None) -> None:
 
     def enviar():
         texto = st.session_state.get("pedido_texto", "").strip()
-        producto = st.session_state.pop("pedido_producto", "")
+        producto = st.session_state.get("pedido_producto", "")
         if producto:
             texto = f"{texto}\n📦 Producto: {producto}".strip()
-        if st.session_state.get("pedido_tipo") in TIPOS_CON_PRODUCTOS:
+        es_repo_ = st.session_state.get("pedido_tipo") in TIPOS_CON_PRODUCTOS
+        if es_repo_:
             productos = list(st.session_state.get("repo_lista", [])) + ([_producto_en_carga()] if _producto_en_carga() else [])
             if productos:
                 texto = "\n".join(f"📦 {linea_de_producto(i)}" for i in productos) + (f"\n{texto}" if texto else "")
+        try:
+            registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
+                                    st.session_state.get("pedido_foto", ""))
+        except Exception:
+            # Si la planilla no responde, no se pierde nada: todo queda cargado para volver a tocar 🚀 (Edu, 7/12/2026).
+            st.session_state["pedido_no_salio"] = True
+            return
+        # Recién cuando quedó guardado se limpia lo cargado.
+        animacion.listo('Quedó grabado con éxito el reporte a Germán')
+        st.session_state.pop("pedido_producto", None)
+        st.session_state.pop("pedido_foto", None)
+        if es_repo_:
             st.session_state["repo_lista"] = []
             st.session_state["ronda_repo"] = st.session_state.get("ronda_repo", 0) + 1
-        animacion.listo('Quedó grabado con éxito el reporte a Germán')
-        registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
-                                st.session_state.pop("pedido_foto", ""))
         st.session_state["pedido_texto"] = ""
         st.session_state["pedido_tipo"] = None
         st.session_state["pedido_enviado"] = True
@@ -563,11 +573,17 @@ def mandar(usuarios: dict | None = None) -> None:
         st.warning(f"Todavía no se mandó: {aviso}.")
     elif falta:
         st.caption(f"Para mandarlo: {falta}.")
+    if st.session_state.pop("pedido_no_salio", False):
+        st.error("⏳ No se pudo mandar: la planilla de Google está ocupada en este momento. No se borró nada: "
+                 "esperá unos segundos y tocá otra vez 🚀 Enviar el reporte a Germán.")
     if st.session_state.pop("pedido_enviado", False):
         st.success("✅ Reporte enviado. Germán ya lo tiene en su bandeja.")
 
     if quien:
-        mios = registro.leer_pedidos()
+        try:
+            mios = registro.leer_pedidos()
+        except registro.PlanillaOcupada:
+            return  # "Lo último que mandaste" no es imprescindible: si la planilla no responde, no se muestra
         mios = mios[mios["usuario"] == quien].iloc[::-1].head(10)
         if not mios.empty:
             # Cerrado, para que no ocupe toda la pantalla (pedido de Edu, 2/12/2026).
@@ -1018,7 +1034,14 @@ def bandeja(clave: str) -> None:
     import informe_precios
 
     st.markdown(ESTILO_BANDEJA, unsafe_allow_html=True)
-    activos = registro.leer_pedidos()
+    try:
+        activos = registro.leer_pedidos()
+    except registro.PlanillaOcupada:
+        st.error("⏳ La planilla de Google está ocupada en este momento y no pude traer los reportes. "
+                 "Esperá unos segundos y volvé a abrir la bandeja. No se perdió nada.")
+        if st.button("🔄 Probar otra vez", key="reintentar_bandeja"):
+            st.rerun()
+        return
     sin_procesar = activos[activos["estado"].isin([registro.NUEVO, registro.VISTO])]
     sin_finalizar = activos[activos["estado"] != registro.FINALIZADO]
     finalizados = activos[activos["estado"] == registro.FINALIZADO]
