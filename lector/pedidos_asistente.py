@@ -32,13 +32,15 @@ class Opcion:
     frases: tuple[str, ...]  # formas de pedirla (ya normalizadas)
 
 
+# Edu, 7/12/2026: la información de trazabilidad (A Registrar, Archivados, Lo grabado) solo la ven las farmacéuticas
+# en su sesión: permiso "farmaceuticas" (app.py lo da solo a ese perfil). Los atajos que abren la sección no cambian.
 # El orden importa: primero las frases más largas (para que "pedido de reposición" no caiga en otra).
 OPCIONES = [
     Opcion("novedades", "📰 Novedades", "", ("novedades", "novedad", "resumen", "que hay de nuevo")),
-    Opcion("a_registrar", "📝 A Registrar", "registros", ("a registrar", "para registrar", "sin registrar",
+    Opcion("a_registrar", "📝 A Registrar", "farmaceuticas", ("a registrar", "para registrar", "sin registrar",
                                                            "pendientes de registrar")),
-    Opcion("archivados", "📦 Archivados", "registros", ("archivados", "archivado", "revisados")),
-    Opcion("lo_grabado", "📄 Lo grabado", "trazabilidad", ("lo grabado", "lo que grabe", "grabados",
+    Opcion("archivados", "📦 Archivados", "farmaceuticas", ("archivados", "archivado", "revisados")),
+    Opcion("lo_grabado", "📄 Lo grabado", "farmaceuticas", ("lo grabado", "lo que grabe", "grabados",
                                                            "trazabilidad", "control de trazabilidad")),
     Opcion("reposicion", "📦 Pedido de reposición", "bandeja", ("pedido de reposicion", "pedidos de reposicion",
                                                                "reposicion", "reposiciones")),
@@ -175,6 +177,7 @@ class Informe:
     lineas: list[str] | None = None  # lista corta debajo
     tabla: pd.DataFrame | None = None  # para bajar en Excel
     hay: bool = True  # False = el cartel sale en gris ("no hay")
+    opciones: list[str] | None = None  # en Novedades: la opción de cada renglón (para los accesos del tablero)
 
 
 # Qué tablas necesita cada opción (app.py las lee de la planilla solo si hacen falta).
@@ -375,7 +378,7 @@ def _i_notas(p, datos, personas, ve):
 
 def _i_novedades(p, datos, personas, ve):
     """Un resumen con lo del perfil: un renglón por opción (el título de cada informe)."""
-    lineas = []
+    lineas, claves = [], []
     for o in opciones_del_perfil(ve if ve is not None else set()):
         if o.clave in ("novedades", "precios_faltan"):
             continue
@@ -388,8 +391,9 @@ def _i_novedades(p, datos, personas, ve):
         except Exception:  # noqa: BLE001 - una tabla rota no tapa el resto
             continue
         lineas.append(("" if i.hay else "▫️ ") + i.titulo)
+        claves.append(o.clave)
     return Informe(f"📰 Novedades de {_cuando(p)}", "Escribí cualquiera de estos títulos para ver el detalle.",
-                   lineas, None)
+                   lineas, None, opciones=claves)
 
 
 # ---------------------------------------------------------------------------------------------------------------
