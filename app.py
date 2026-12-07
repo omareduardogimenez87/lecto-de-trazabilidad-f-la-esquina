@@ -2516,10 +2516,10 @@ def mostrar_medicos_y_padrones() -> None:
 # Padrones (OSDOP, ISSPSE): solo el mes y cuántos hay. Son códigos de DNI, no se listan (datos sensibles).
 # 7/12/2026 (Edu eligió "todas"): también instructivos, más buscados, horarios y el tablero de novedades.
 # 7/12/2026 (más tarde): quién entró hoy, Psicotrópicos y Mi semana.
-VISTAS_ASISTENTE = ["📰 Novedades de hoy", "🗓️ Mi semana", "👥 Quién entró hoy", "🕒 Horarios de la semana",
-                    "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "💊 Psicotrópicos", "🏥 Obras sociales en la Mitre",
-                    "🗺️ Obras sociales por sucursal", "📘 Instructivos", "🔎 Más buscados (7 días)",
-                    "🪪 Padrones OSDOP e ISSPSE"]
+# 7/12/2026 (Edu, con captura): de la lista general salen Novedades, Mi semana, Quién entró hoy, Más buscados y
+# Padrones. Siguen armados (tabla_de_vista) para las listas por perfil de VISTAS_POR_PERFIL.
+VISTAS_ASISTENTE = ["🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "💊 Psicotrópicos",
+                    "🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal", "📘 Instructivos"]
 
 
 # Edu (7/12/2026): a las farmacéuticas y a Germán, primero (y solo) lo que les sirve.
@@ -2693,9 +2693,21 @@ def mostrar_vistas_generales() -> None:
                      args=("vistas_asistente",)) as caja:
         if not caja.open:
             return
-        cual = st.pills("Listado", vistas_del_perfil(), key="vista_asistente_cual", label_visibility="collapsed")
-        if not cual:
+        # Al elegir uno, los botones se pliegan en "🔄 Ver otro listado" y se ve solo el elegido (Edu, 7/12/2026).
+        # El título del desplegable es fijo (si cambiara, en el celular dejaba de responder).
+        opciones = vistas_del_perfil()
+        if st.session_state.get("vista_asistente_cual") not in opciones:
+            st.session_state["vista_asistente_cual"] = None
+        if st.session_state.get("vista_asistente_cual"):
+            st.markdown(f"#### {st.session_state['vista_asistente_cual']}")
+            with st.expander("🔄 Ver otro listado", key="vista_asistente_otro"):
+                st.pills("Listado", opciones, key="vista_asistente_cual", label_visibility="collapsed")
+        else:
+            st.pills("Listado", opciones, key="vista_asistente_cual", label_visibility="collapsed")
             ayuda_oculta("Elegí un listado para verlo completo, con su buscador y para bajarlo en Excel.")
+            return
+        cual = st.session_state.get("vista_asistente_cual")
+        if not cual:
             return
         if cual.startswith("📰"):  # tablero: un renglón por opción del perfil, con sus números de hoy
             hoy_ar = pedidos_asistente.hoy_argentina()

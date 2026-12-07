@@ -130,8 +130,7 @@ def test_vistas_generales_del_asistente():
     # Cada listado se arma sin errores y los padrones solo muestran cantidades.
     at.session_state["vistas_asistente"] = True
     for cual in ["🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "🏥 Obras sociales en la Mitre",
-                 "🗺️ Obras sociales por sucursal", "📘 Instructivos", "🪪 Padrones OSDOP e ISSPSE", "📰 Novedades de hoy", "💊 Psicotrópicos", "👥 Quién entró hoy",
-                 "🗓️ Mi semana"]:
+                 "🗺️ Obras sociales por sucursal", "📘 Instructivos", "💊 Psicotrópicos"]:
         at.session_state["vista_asistente_cual"] = cual
         at.run()
         assert not at.exception, cual
@@ -146,12 +145,22 @@ def test_trazabilidad_solo_farmaceuticas():
         assert pa.puede(pa.POR_CLAVE[clave], mostrador | {"farmaceuticas"})
 
 
+def _como_german():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_app import _con_perfiles, _entrar
+
+    return _entrar(_con_perfiles(), "roc")
+
+
 def test_mi_semana_cuenta_por_persona():
     from lector import registro
 
     registro.guardar_pedido("Maxi", "🚫 Faltante", "ibu 600", "Ventas")
     registro.anotar_impresos([("779", "Algo", 3)], usuario="Maxi")
-    at = _app()
+    at = _como_german()
     at.session_state["vistas_asistente"] = True
     at.session_state["vista_asistente_cual"] = "🗓️ Mi semana"
     at.run()
@@ -159,14 +168,14 @@ def test_mi_semana_cuenta_por_persona():
     tabla = at.dataframe[-1].value
     fila = tabla[tabla["Quién"] == "Maxi"].iloc[0]
     assert fila["📢 Reportes a Germán"] == 1 and fila["🖨️ Carteles impresos"] == 3
-    assert "📷 Fotos de trazabilidad grabadas" in tabla.columns  # sin perfiles cargados se ve todo
+    assert "📷 Fotos de trazabilidad grabadas" not in tabla.columns  # Germán no ve trazabilidad
 
 
 def test_tablero_de_novedades_con_accesos():
     from lector import registro
 
     registro.guardar_pedido("Maxi", "🚫 Faltante", "ibu 600", "Ventas")
-    at = _app()
+    at = _como_german()
     at.session_state["vistas_asistente"] = True
     at.session_state["vista_asistente_cual"] = "📰 Novedades de hoy"
     at.run()
@@ -214,3 +223,15 @@ def test_accesos_rapidos_en_orden_y_acordeon():
     at.text_input(key="buscar_vg_cajones").input("zzzz").run()
     assert not at.exception and any("No hay nada" in w.value for w in at.warning)
     # Al abrir la Vista general se cierra Cajones (acordeón).
+
+
+def test_vista_general_se_pliega_al_elegir():
+    at = _app()
+    at.session_state["vistas_asistente"] = True
+    at.run()
+    opciones = at.pills(key="vista_asistente_cual").options
+    assert "📰 Novedades de hoy" not in opciones and "🪪 Padrones OSDOP e ISSPSE" not in opciones
+    at.pills(key="vista_asistente_cual").set_value("📘 Instructivos").run()
+    assert not at.exception
+    assert any(e.label == "🔄 Ver otro listado" for e in at.expander)
+    assert any(m.value == "#### 📘 Instructivos" for m in at.markdown)
