@@ -1733,8 +1733,13 @@ pendientes = datos[datos["revisado_por"] == ""]
 if tab_mios is not None:
     with tab_mios:
         todos_los_registros = registro.leer()
-        de_quien = st.segmented_control("Ver", ["👤 Lo mío", "👥 Todo el equipo"], default="👤 Lo mío",
-                                        key="ver_grabado", label_visibility="collapsed")
+        # Trazabilidad la ven solo las farmacéuticas (regla de Edu, 7/12/2026): el mostrador ve solo lo que subió
+        # cada uno. "👥 Todo el equipo" queda solo para el perfil de Omar (acceso total).
+        if perfiles.yo(PERFIL) == "Omar" or not CLAVES_PERFILES:
+            de_quien = st.segmented_control("Ver", ["👤 Lo mío", "👥 Todo el equipo"], default="👤 Lo mío",
+                                            key="ver_grabado", label_visibility="collapsed")
+        else:
+            de_quien = "👤 Lo mío"
         solo_mio = de_quien != "👥 Todo el equipo"
         mios = todos_los_registros[todos_los_registros["usuario"] == usuario["nombre"]] if solo_mio else todos_los_registros
         if mios.empty:

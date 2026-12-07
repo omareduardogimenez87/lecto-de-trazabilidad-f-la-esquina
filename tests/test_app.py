@@ -1285,6 +1285,21 @@ def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
     assert precios and not any(n in o for o in precios for n in ("Claudia", "Fernanda", "Johana", "Blanca", "Germán"))
 
 
+
+def test_perfil_mostrador_ve_solo_lo_suyo_en_lo_grabado(tmp_path, monkeypatch):
+    """Regla de Edu (7/12/2026): trazabilidad la ven solo las farmacéuticas; el mostrador, solo lo que subió."""
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([dict(gtin="07795312020770", serie="DE_MAXI", usuario="Maxi"),
+                      dict(gtin="07795312020770", serie="DE_SILVIA", usuario="Silvia")])
+    at = _entrar(_con_perfiles(), "mostra")
+    elegir(at, "Maxi").run()
+    assert not at.exception and not [s for s in at.segmented_control if s.key == "ver_grabado"]
+    codigos = [c.value for t in at.tabs for c in t.code]
+    assert "DE_MAXI" in codigos and "DE_SILVIA" not in codigos
+
+
 def _personas(at, prefijo):
     return [o for p in at.pills if (p.key or "").startswith(prefijo) for o in p.options]
 
