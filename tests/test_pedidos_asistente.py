@@ -144,3 +144,19 @@ def test_trazabilidad_solo_farmaceuticas():
     for clave in ("a_registrar", "archivados", "lo_grabado"):
         assert not pa.puede(pa.POR_CLAVE[clave], mostrador)
         assert pa.puede(pa.POR_CLAVE[clave], mostrador | {"farmaceuticas"})
+
+
+def test_mi_semana_cuenta_por_persona():
+    from lector import registro
+
+    registro.guardar_pedido("Maxi", "🚫 Faltante", "ibu 600", "Ventas")
+    registro.anotar_impresos([("779", "Algo", 3)], usuario="Maxi")
+    at = _app()
+    at.session_state["vistas_asistente"] = True
+    at.session_state["vista_asistente_cual"] = "🗓️ Mi semana"
+    at.run()
+    assert not at.exception
+    tabla = at.dataframe[-1].value
+    fila = tabla[tabla["Quién"] == "Maxi"].iloc[0]
+    assert fila["📢 Reportes a Germán"] == 1 and fila["🖨️ Carteles impresos"] == 3
+    assert "📷 Fotos de trazabilidad grabadas" in tabla.columns  # sin perfiles cargados se ve todo

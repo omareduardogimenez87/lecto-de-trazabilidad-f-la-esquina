@@ -2542,7 +2542,7 @@ def mi_semana():
     def por_persona(df, columna="usuario", suma=None):
         if df.empty or columna not in df.columns:
             return {}
-        nombres = df[columna].astype(str).str.split(" (").str[0].str.strip()
+        nombres = df[columna].astype(str).str.split(" (", regex=False).str[0].str.strip()
         if suma:
             return pd.to_numeric(df[suma], errors="coerce").fillna(1).groupby(nombres).sum().astype(int).to_dict()
         return nombres.value_counts().to_dict()
