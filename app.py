@@ -29,6 +29,7 @@ import streamlit.components.v1 as components
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum
 import frases_carga
 import animacion
+import en_linea
 import informe_precios
 import seccion_german
 import perfiles
@@ -624,6 +625,7 @@ def _probar_clave(con_aviso: bool) -> None:
 
 
 def _salir_del_perfil() -> None:
+    en_linea.salir()  # deja de figurar en línea enseguida
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
               "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
               "persona_activa", "pedido_de", "quien_precios"):
@@ -689,6 +691,8 @@ if PERFIL:
                 ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
                 ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
+    # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
+    en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
@@ -3279,11 +3283,14 @@ with st.expander("📇 Contactos"):
 
 
 # ------------------------------------------------------------ pie de página (marca de agua)
+# Número de versión (Edu, 5/12/2026): mayor.menor.arreglo. 1.0.1 = arreglos, 1.1 = funciones nuevas, 2.0 = cambio grande.
+VERSION = "1.0"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
 st.markdown(
     """<div style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; border-top:1px solid rgba(49,51,63,0.1);">
-    Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code
-    </div>""",
+    Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code<br>
+    <span style="font-size:0.72rem">Versión {VERSION}</span>
+    </div>""".replace("{VERSION}", VERSION),
     unsafe_allow_html=True,
 )
 
