@@ -12,3 +12,4 @@ def busquedas_en_carpeta_temporal(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO_USO", tmp_path / "uso_precios.csv")
     monkeypatch.setattr(registro, "ARCHIVO_BORRADORES", tmp_path / "precios_borradores.csv")
     monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos_german.csv")
+    monkeypatch.setattr(registro, "ARCHIVO_ORDEN", tmp_path / "orden_columnas.csv")

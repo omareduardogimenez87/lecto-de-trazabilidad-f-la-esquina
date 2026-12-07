@@ -1088,3 +1088,63 @@ def leer_uso() -> pd.DataFrame:
             return pd.DataFrame(columns=COLUMNAS_USO)
         df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
     return df.reindex(columns=COLUMNAS_USO, fill_value="").fillna("").reset_index(drop=True)
+
+
+# ------------------------------------------------------------ orden de columnas de "📊 Trabajar con Excel" (Edu, 7/12/2026)
+# Cada persona acomoda las columnas de cada tabla a su gusto (⚙️ Ordenar columnas) y queda guardado.
+# Una fila por cambio (fecha, usuario, tabla, columnas en JSON); vale la última de cada persona y tabla.
+# Columnas vacías = volvió al orden de siempre.
+PESTANA_ORDEN = "Orden columnas"
+ARCHIVO_ORDEN = CARPETA / "orden_columnas.csv"
+COLUMNAS_ORDEN = ["fecha", "usuario", "tabla", "columnas"]
+
+
+def _lugar_orden(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_ORDEN
+    libro = _planilla.spreadsheet
+    for hoja in libro.worksheets():
+        if hoja.title == PESTANA_ORDEN:
+            return hoja
+    if not crear:
+        return None
+    hoja = libro.add_worksheet(title=PESTANA_ORDEN, rows=200, cols=len(COLUMNAS_ORDEN))
+    hoja.update([COLUMNAS_ORDEN], "A1", value_input_option="RAW")
+    return hoja
+
+
+@con_reintentos
+def leer_orden(usuario: str, tabla: str) -> list[str]:
+    """El orden de columnas que guardó esta persona para esta tabla ([] = el de siempre)."""
+    lugar = _lugar_orden()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return []
+    if isinstance(lugar, Path):
+        filas = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False).values.tolist()
+    else:
+        filas = lugar.get_all_values()[1:]
+    elegido = []
+    for f in filas:
+        f = list(f) + [""] * 4
+        if f[1] == usuario and f[2] == tabla:
+            try:
+                elegido = [str(c) for c in json.loads(f[3] or "[]")]
+            except (ValueError, TypeError):
+                elegido = []
+    return elegido
+
+
+@con_reintentos
+def guardar_orden(usuario: str, tabla: str, columnas: list[str]) -> None:
+    fila = [ahora().strftime(FORMATO_FECHA), usuario, tabla, json.dumps(list(columnas), ensure_ascii=False)]
+    lugar = _lugar_orden(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_ORDEN)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
