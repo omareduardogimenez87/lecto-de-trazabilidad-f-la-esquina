@@ -714,6 +714,18 @@ if PERFIL:
     if _de_entrada and st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
         with st.container(border=True, key="quien_entrada"):
             quien_sos.botones(_de_entrada, "activa_entrada", titulo="👋 ¿Quién sos? Tocá tu nombre")
+        # Centrados y con los dibujos más grandes, en todos los perfiles (pedido de Edu, 7/12/2026).
+        _q = ".st-key-quien_entrada"
+        st.markdown(f"<style>{_q} [data-testid='stButtonGroup'] > div:last-child {{ justify-content: center !important;"
+                    f" gap: 1rem 1.4rem !important; }}"
+                    f"{_q} [data-testid='stWidgetLabel'] {{ justify-content: center; text-align: center; }}"
+                    f"{_q} [data-testid='stWidgetLabel'] p {{ font-size: 1rem !important; }}"
+                    f"{_q} [data-testid='stMarkdownContainer'] > p {{ text-align: center; font-size: 1.35rem; }}"
+                    f"{_q} button {{ min-height: 4.4rem; border-radius: 2.4rem; padding: .35rem 1.2rem .35rem .4rem !important; }}"
+                    f"{_q} button p {{ font-size: 1.25rem !important; font-weight: 700; }}"
+                    f"{_q} button p::before {{ width: 3.4em !important; height: 3.4em !important; }}"
+                    f"{_q} button [data-testid='stIconEmoji'] {{ font-size: 2.4em !important; }}</style>",
+                    unsafe_allow_html=True)
         if st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
             st.stop()
     _arriba = _de_entrada or {n: _GENTE[n] for n in [perfiles.yo(PERFIL)] if n in _GENTE}
@@ -3649,11 +3661,13 @@ def accesos_rapidos_abajo() -> None:
                               f"{b} p {{ font-size: 1.05rem !important; font-weight: 800; color: {texto};"
                               f" white-space: normal; line-height: 1.2; }}")
     with st.container(key="ir_menu", horizontal=True, horizontal_alignment="center"):
-        st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,))
+        st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,), width="stretch")
     st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size: .85rem; font-weight: 700; color: #6b6b6b; }"
                 ".st-key-ir_a_cuadros > div { flex: 1 1 0 !important; min-width: 0 !important; }"
-                                ".st-key-ir_menu button { border-radius: 2rem; min-height: 2.2rem; padding: .1rem 1rem; }"
-                ".st-key-ir_menu button p { font-size: .9rem !important; }" + "".join(reglas) + "</style>",
+                                ".st-key-ir_menu button { border-radius: 14px; min-height: 3.6rem; padding: .3rem 1.6rem; width: 100%;"
+                " border: 2px solid #8B5A9E66; background: linear-gradient(180deg, #f3ecf6, #ffffff); }"
+                ".st-key-ir_menu > div { flex: 1 1 auto !important; }"  # grande, del ancho de los cuadros (Edu, 7/12/2026)
+                ".st-key-ir_menu button p { font-size: 1.2rem !important; font-weight: 800; color: #5d3a6b; }" + "".join(reglas) + "</style>",
                 unsafe_allow_html=True)
 
 
@@ -3750,7 +3764,7 @@ with st.container(key="contactos"), st.expander("📇 Contactos"):
 
 # ------------------------------------------------------------ pie de página (marca de agua)
 # Número de versión (Edu, 5/12/2026): mayor.menor.arreglo. 1.0.1 = arreglos, 1.1 = funciones nuevas, 2.0 = cambio grande.
-VERSION = "1.1"
+VERSION = "1.1.1"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
 st.markdown(
     """<div style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; border-top:1px solid rgba(49,51,63,0.1);">
