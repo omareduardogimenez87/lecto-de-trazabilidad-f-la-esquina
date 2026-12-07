@@ -136,3 +136,27 @@ def ve(nombre: str | None, que: str) -> bool:
     if not nombre or nombre not in PERFILES:
         return True
     return que in PERFILES[nombre]["ve"]
+
+
+def quienes(nombre: str | None) -> list[str]:
+    """Las personas que se eligen en "¿Quién sos?" apenas se pone la contraseña (pedido de Edu, 7/12/2026).
+    Vacío = el perfil es de una persona ("yo") o no tiene lista: no se pregunta."""
+    p = PERFILES.get(nombre or "") or {}
+    if p.get("yo"):
+        return []
+    gente = p.get("personas") or []
+    if isinstance(gente, dict):
+        juntos: list[str] = []
+        for lista in gente.values():
+            juntos += [n for n in lista if n not in juntos]
+        gente = juntos
+    return list(gente)
+
+
+def ve_seccion_la_persona(nombre: str | None, seccion: str, persona: str | None) -> bool:
+    """Si la persona elegida al entrar puede usar esa sección: en Perfu, Gastón y Analía no ven Precios
+    (Edu, 4/12/2026: Precios solo para Perfumería y Caja)."""
+    if not persona:
+        return True
+    lista = personas(nombre, seccion)
+    return not lista or persona in lista
