@@ -1523,7 +1523,7 @@ def test_vista_general_en_gestion_de_precios():
     at.run()
     assert not at.exception
     ver = at.segmented_control(key="prov_elegir_por")
-    assert ver.options[-1] == "Vista general"
+    assert ver.options[-1] == "📋 Vista general"
     ver.set_value("vista_general").run()
     assert not at.exception
     assert any('class="vista-precios"' in m.value and "vp-art" in m.value for m in at.markdown)
