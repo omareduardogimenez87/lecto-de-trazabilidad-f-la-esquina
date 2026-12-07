@@ -21,6 +21,10 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 SI = "Sí"
+# En las columnas con opciones (Estado, Área) el título lleva ▼ y lo vacío dice "▼ Elegir", así se nota que se
+# toca y se elige (pedido de Edu, 7/12/2026). También evita que lo vacío se vea como "None".
+FLECHA = "▼ "
+ELEGIR = "▼ Elegir"
 
 
 @dataclass
@@ -31,6 +35,8 @@ class Campo:
     tipo: str = "texto"
     opciones: list[str] = field(default_factory=list)
     ancho: str = "small"
+    obligatorio: bool = False  # siempre tiene un valor (Estado): sin "▼ Elegir"
+    fija: bool = False  # queda a la vista aunque se corra la tabla al costado (pedido de Edu, 7/12/2026)
 
 
 @dataclass
@@ -43,6 +49,8 @@ class Hoja:
     campos: list[Campo]
     filas: list[dict]
     describir: Callable[[dict], str] | None = None  # cómo nombrar el renglón en el resumen
+    copiar: list[str] = field(default_factory=list)
+    campos_primero: bool = False  # las columnas para completar antes que todo (A Registrar: ✔ Revisado primero)  # columnas que se copian con un toque abajo de la tabla
 
 
 @dataclass
@@ -95,10 +103,16 @@ def tabla(hoja: Hoja):
         fila = {c: _texto(f.get(c)) for c in hoja.columnas}
         for c in hoja.campos:
             valor = _texto(f.get(c.clave))
+            if c.tipo == "lista" and not valor:
+                valor = ELEGIR
             fila[c.columna] = (valor == SI) if c.tipo == "tilde" else valor
         filas.append(fila)
-    # La primera columna (qué es) queda fija y al lado van las de completar: en el celular se ven sin correr la tabla.
-    df = pd.DataFrame(filas, columns=hoja.columnas[:1] + [c.columna for c in hoja.campos] + hoja.columnas[1:],
+    # Las columnas fijas (Reporte y Estado) se angostan: Streamlit deja de fijarlas si ocupan más del 60% de la tabla
+    # (en el celular). La primera columna (qué es) queda fija y al lado van las de completar: en el celular se ven sin correr la tabla.
+    completar = [c.columna for c in hoja.campos]
+    orden = (completar + hoja.columnas if hoja.campos_primero
+             else hoja.columnas[:1] + completar + hoja.columnas[1:])
+    df = pd.DataFrame(filas, columns=orden,
                       index=[f["id"] for f in hoja.filas])
     df.index.name = "id"
     return df
@@ -117,6 +131,10 @@ def comparar(hoja: Hoja, originales: dict[tuple[str, str], str], editada, actual
                 continue
             antes = originales[(id_fila, c.clave)]
             despues = _texto(valores.get(c.columna))
+            if despues == ELEGIR:
+                despues = ""
+            if c.obligatorio and not despues:
+                continue
             if c.tipo == "lista" and despues and c.opciones and despues not in c.opciones:
                 despues = antes  # en la tabla solo se puede elegir de la lista
             if despues == antes:
@@ -158,10 +176,19 @@ def hojas_trazabilidad(pendientes) -> list[Hoja]:
         filas.append({"id": f"{r.get('gtin', '')}|{r.get('serie', '')}", "N° de serie": r.get("serie", ""),
                       "GTIN": r.get("gtin", ""), "Lote": r.get("lote", ""), "Vencimiento": r.get("vencimiento", ""),
                       "Subió": r.get("usuario", ""), "Guardado el": r.get("fecha_registro", ""),
-                      "Avisos": r.get("avisos", ""), "revisado": ""})
+                      "revisado": ""})
     return [Hoja("a_registrar", "A Registrar",
-                 ["N° de serie", "GTIN", "Lote", "Vencimiento", "Subió", "Guardado el", "Avisos"],
-                 [Campo("revisado", "✔ Revisado", "tilde")], filas)]
+                 ["N° de serie", "GTIN", "Lote", "Vencimiento", "Subió", "Guardado el"],  # sin Avisos (Edu, 7/12)
+                 [Campo("revisado", "✔ Revisado", "tilde", fija=True)], filas, copiar=["N° de serie", "GTIN", "Lote"],
+                 campos_primero=True)]  # Edu (7/12/2026): Revisado como primera columna
+
+
+def nombre_corto(nombre: str) -> str:
+    """"Omar Giménez" → "Omar G." (pedido de Edu, 7/12/2026: en la tabla de Germán, el apellido solo con la inicial)."""
+    partes = str(nombre or "").split()
+    if len(partes) < 2:
+        return " ".join(partes)
+    return f"{partes[0]} {partes[-1][0].upper()}."
 
 
 def _opciones_area(areas: list[str], filas: list[dict]) -> list[str]:
@@ -179,18 +206,18 @@ def hojas_german(pedidos, areas: list[str]) -> list[Hoja]:
     for p in pedidos.to_dict("records"):
         if p.get("estado") == "finalizado" or p.get("archivado_el"):
             continue
-        filas.append({"id": p["id"], "Reporte": f"{p.get('tipo', '')} · {p.get('usuario', '')} · {p.get('fecha', '')[:5]}",
-                      "Fecha": p.get("fecha", ""), "Quién lo manda": p.get("usuario", ""),
-                      "Puesto": p.get("puesto", ""), "Tipo": p.get("tipo", ""), "Mensaje": p.get("mensaje", ""),
+        filas.append({"id": p["id"], "Reporte": f"{nombre_corto(p.get('usuario', ''))} {p.get('fecha', '')[:5]} · {p.get('tipo', '')}",
+                      "Mensaje": p.get("mensaje", ""),
                       "estado": NOMBRE_ESTADO.get(p.get("estado", ""), "Nuevo"),
                       "urgente": SI if p.get("urgente") == "si" else "",
                       "area": p.get("area", ""), "procesa": p.get("procesa", "")})
-    campos = [Campo("estado", "Estado", "lista", list(NOMBRE_ESTADO.values())),
+    campos = [Campo("estado", "Estado", "lista", list(NOMBRE_ESTADO.values()), 85, obligatorio=True, fija=True),
               Campo("urgente", "🚨 Urgente", "tilde"),
               Campo("area", "Área", "lista", _opciones_area(areas, filas), "medium"),
-              Campo("procesa", "Quién lo procesa / Observaciones", "texto", ancho="large")]
-    return [Hoja("bandeja", "Bandeja", ["Reporte", "Mensaje", "Fecha", "Quién lo manda", "Puesto", "Tipo"], campos, filas,
-                 describir=lambda f: f"{f.get('Tipo', '')} de {f.get('Quién lo manda', '')}, {f.get('Fecha', '')[:5]}")]
+              Campo("procesa", "Quién lo procesa / Observaciones", "texto", ancho="medium")]
+    # Edu (7/12/2026): sin las columnas Fecha, Quién lo manda, Puesto y Tipo (ya están en "Reporte").
+    return [Hoja("bandeja", "Bandeja", ["Reporte", "Mensaje"], campos, filas,
+                 describir=lambda f: f.get("Reporte", ""), copiar=["Mensaje", "area", "procesa"])]
 
 
 def hojas_precios(rubros: list[dict], borradores=None) -> list[Hoja]:
@@ -314,25 +341,55 @@ Si otra persona cambió algo mientras tanto, ese renglón no se toca y te avisa.
 Para destildar algo ya guardado, usá las tarjetas."""
 
 ESTILO = """<style>
-[class*="st-key-tx_"] summary p { font-weight: 800 !important; color: #1D6F42; }
+/* 📊 Trabajar con Excel grande y verde planilla (pedido de Edu, 7/12/2026), como "Descargar trazabilidad a Excel". */
+[class*="st-key-tx_"] > .stExpander > details { border: 2px solid #1D6F42 !important; border-radius: 14px !important;
+  box-shadow: 0 3px 10px rgba(29, 111, 66, .18); }
+[class*="st-key-tx_"] > .stExpander > details > summary { min-height: 3.6rem; padding: .8rem 1rem !important;
+  background: linear-gradient(90deg, #E8F5EC, #ffffff); border-radius: 12px; }
+[class*="st-key-tx_"] > .stExpander > details > summary p { font-size: 1.3rem !important; font-weight: 800 !important; color: #1D6F42; }
 [class*="st-key-txguardar_"] button { min-height: 3rem; }
+[class*="st-key-txcopiar_"] summary p { font-weight: 700; }
+/* "Bajar esta tabla a Excel" más grande (pedido de Edu, 7/12/2026). */
+[class*="st-key-txbajar_"] button p { font-size: 1.15rem !important; font-weight: 700; color: #1D6F42; }
 </style>"""
 
 
 def _config(hoja: Hoja) -> dict:
     import streamlit as st
 
-    config = {c: st.column_config.TextColumn(c, disabled=True) for c in hoja.columnas}
+    config = {c: st.column_config.TextColumn(c, disabled=True, width="large" if c == "Mensaje" else None)
+              for c in hoja.columnas}
     if hoja.columnas:
-        config[hoja.columnas[0]] = st.column_config.TextColumn(hoja.columnas[0], disabled=True, pinned=True)
+        config[hoja.columnas[0]] = st.column_config.TextColumn(hoja.columnas[0], disabled=True, pinned=True, width=105)
     for c in hoja.campos:
         if c.tipo == "tilde":
-            config[c.columna] = st.column_config.CheckboxColumn(c.columna, width=c.ancho)
+            config[c.columna] = st.column_config.CheckboxColumn(c.columna, width=c.ancho, pinned=c.fija or None)
         elif c.tipo == "lista":
-            config[c.columna] = st.column_config.SelectboxColumn(c.columna, options=c.opciones, width=c.ancho)
+            config[c.columna] = st.column_config.SelectboxColumn(FLECHA + c.columna, options=([] if c.obligatorio else [ELEGIR]) + c.opciones,
+                                                                 width=c.ancho, pinned=c.fija or None)
         else:
-            config[c.columna] = st.column_config.TextColumn(c.columna, width=c.ancho)
+            config[c.columna] = st.column_config.TextColumn(c.columna, width=c.ancho, pinned=c.fija or None)
     return config
+
+
+def _copiar(hoja: Hoja, clave: str) -> None:
+    """📋 Copiar con un toque (pedido de Edu, 7/12/2026): la tabla no copia al tocar en el celular, así que se elige el
+    renglón y abajo aparecen sus datos (N° de serie, GTIN, mensaje…): al tocar uno se copia, como en toda la app."""
+    import streamlit as st
+
+    nombres = {c.clave: c.columna for c in hoja.campos}
+    with st.expander("📋 Copiar datos (y leer el mensaje completo)" if "Mensaje" in hoja.copiar else "📋 Copiar datos",
+                     key=f"txcopiar_{clave}"):
+        por_id = {f["id"]: f for f in hoja.filas}
+        elegido = st.selectbox("¿De cuál renglón?", list(por_id), index=None, key=f"txcual_{clave}",
+                               format_func=lambda i: _describir(hoja, por_id[i]), placeholder="Tocá y elegí (o escribí para buscar)")
+        if not elegido:
+            return
+        for col in hoja.copiar:
+            valor = _texto(por_id[elegido].get(col))
+            if valor:
+                st.caption(nombres.get(col, col))
+                st.code(valor, language=None, wrap_lines=True)
 
 
 def boton(seccion: str, titulo: str, armar_hojas: Callable[[], list[Hoja]], persona: str, clave: str,
@@ -384,6 +441,8 @@ def boton(seccion: str, titulo: str, armar_hojas: Callable[[], list[Hoja]], pers
                 editadas.append(st.data_editor(df, column_config=_config(hoja), hide_index=True,
                                                use_container_width=True, num_rows="fixed",
                                                key=f"txtabla_{clave}_{hoja.clave}_{ronda}"))
+                if hoja.copiar:
+                    _copiar(hoja, f"{clave}_{hoja.clave}_{ronda}")
                 st.download_button("⬇️ Bajar esta tabla a Excel", registro.a_excel(df.reset_index(drop=True), hoja.titulo),
                                    f"{titulo} - {hoja.titulo}.xlsx",
                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
