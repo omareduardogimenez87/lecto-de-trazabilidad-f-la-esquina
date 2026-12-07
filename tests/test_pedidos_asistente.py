@@ -121,3 +121,18 @@ def test_atajo_abre_reporte_con_tipo():
     at = _app()
     _buscar(at, "mandar faltante")
     assert at.session_state["modo_german"] and at.session_state["pedido_tipo"] == "🚫 Faltante"
+
+
+def test_vistas_generales_del_asistente():
+    at = _app()
+    exp = next(e for e in at.expander if "Vista general de los listados" in e.label)
+    assert exp is not None
+    # Cada listado se arma sin errores y los padrones solo muestran cantidades.
+    at.session_state["vistas_asistente"] = True
+    for cual in ["🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "🏥 Obras sociales en la Mitre",
+                 "🗺️ Obras sociales por sucursal", "📘 Instructivos", "🪪 Padrones OSDOP e ISSPSE", "📰 Novedades de hoy"]:
+        at.session_state["vista_asistente_cual"] = cual
+        at.run()
+        assert not at.exception, cual
+        if not cual.startswith("📰"):
+            assert len(at.dataframe[-1].value) > 0, cual

@@ -38,6 +38,7 @@ import quien_sos
 import seccion_precios
 import resumen_descuentos
 import exportar
+import vista_general
 from textos_ayuda import ayuda_oculta
 
 from cache_seguro import cache_objetos
@@ -2436,6 +2437,121 @@ def mostrar_medicos_y_padrones() -> None:
     st.markdown("\n".join(lineas) or "Todavía no hay listados de médicos ni padrones cargados.")
 
 
+# 📋 Vista general de lo que tarda en cargar en Accesos rápidos (pedido de Edu, 7/12/2026): cada listado completo,
+# en una tabla compacta con el buscador común (vista_general.buscador). Se arma solo al abrirlo y al elegir uno.
+# Padrones (OSDOP, ISSPSE): solo el mes y cuántos hay. Son códigos de DNI, no se listan (datos sensibles).
+# 7/12/2026 (Edu eligió "todas"): también instructivos, más buscados, horarios y el tablero de novedades.
+VISTAS_ASISTENTE = ["📰 Novedades de hoy", "🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums",
+                    "🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal", "📘 Instructivos",
+                    "🔎 Más buscados (7 días)", "🪪 Padrones OSDOP e ISSPSE"]
+
+
+def _texto_sucursales(o) -> str:
+    lista = ", ".join(o.sucursales)
+    return {"todas": "Todas", "todas_cartel": "Todas", "todas_menos": f"Todas menos {lista}"}.get(o.regla, lista)
+
+
+def tabla_de_vista(cual: str):
+    """La tabla de la vista general elegida (o None si no hay nada cargado)."""
+    import pandas as pd
+
+    if cual.startswith("👨‍⚕️"):
+        if not matriculas.ARCHIVO.exists():
+            return None
+        medicos = lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime)
+        return pd.DataFrame([{"Médico": m.nombre, "Matrícula": str(m.matricula),
+                              "Convenio ISSPSE": {"Sí": "✅ Sí", "Probable": "🟡 Probable"}.get(m.isspse, "")}
+                             for m in medicos])
+    if cual.startswith("💊"):
+        filas = [{"Obra social": obra, "Producto": c.producto, "Laboratorio": c.laboratorio, "Droga": c.droga,
+                  "Cobertura": f"{c.porcentaje} %" if c.porcentaje else "", "Código": c.codigo}
+                 for obra, c in todos_los_vademecum()]
+        return pd.DataFrame(filas) if filas else None
+    if cual.startswith("🏥"):
+        obras = obras_de_la_mitre(respuesta.BASE.stat().st_mtime if respuesta.BASE.exists() else 0)
+        return pd.DataFrame([{"Obra social": o.nombre, "¿Mitre?": o.mitre, "Convenio": o.convenio, "Forma": o.forma,
+                              "Dónde se carga": o.pagina, "Nota": o.nota}
+                             for o in obras]) if obras else None
+    if cual.startswith("🗺️"):
+        obras = obras_por_sucursal(respuesta.SUCURSALES_CSV.stat().st_mtime if respuesta.SUCURSALES_CSV.exists() else 0)
+        return pd.DataFrame([{"Obra social": o.obra, "Sucursales": _texto_sucursales(o), "Nota": o.nota,
+                              "Fuente": o.fuente} for o in obras]) if obras else None
+    if cual.startswith("🕒"):
+        base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime) if consultas.ARCHIVO.exists() else None
+        if not base or not base.tabla_horario:
+            return None
+        encabezado, filas = base.tabla_horario
+        filas = [list(f) + [""] * (len(encabezado) - len(f)) for f in filas]
+        return pd.DataFrame([f[:len(encabezado)] for f in filas], columns=encabezado)
+    if cual.startswith("📘"):
+        lista = instructivos_cargados(instructivos.ARCHIVO.stat().st_mtime) if instructivos.ARCHIVO.exists() else []
+        return pd.DataFrame([{"Instructivo": i.titulo, "Estado": i.estado, "Se busca con": ", ".join(i.claves[:6])}
+                             for i in lista]) if lista else None
+    if cual.startswith("🔎"):
+        df = busquedas_guardadas()
+        if df is None or df.empty:
+            return None
+        fechas = pd.to_datetime(df["fecha"], format=registro.FORMATO_FECHA, errors="coerce")
+        df = df[fechas >= registro.ahora() - pd.Timedelta(days=7)]
+        if df.empty:
+            return None
+        cuenta = df.groupby("busqueda").agg(Veces=("busqueda", "size"),
+                                             Sin_resultado=("encontro", lambda e: int((e == "No").sum())))
+        cuenta = cuenta.sort_values("Veces", ascending=False).reset_index()
+        return cuenta.rename(columns={"busqueda": "Búsqueda", "Sin_resultado": "Sin resultado"})
+    if cual.startswith("🪪"):
+        filas = []
+        for archivo in sorted(padron.ARCHIVO.parent.glob("padron_*.json")):
+            try:
+                datos = json.loads(archivo.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            for lista, codigos in (datos.get("listas") or {}).items():
+                filas.append({"Padrón": lista, "Mes cargado": datos.get("mes") or "fijo hasta nuevo aviso",
+                              "Cantidad": len(codigos)})
+        return pd.DataFrame(filas) if filas else None
+    return None
+
+
+def mostrar_vistas_generales() -> None:
+    st.divider()
+    with st.expander("📋 Vista general de los listados", key="vistas_asistente", on_change="rerun") as caja:
+        if not caja.open:
+            return
+        cual = st.pills("Listado", VISTAS_ASISTENTE, key="vista_asistente_cual", label_visibility="collapsed")
+        if not cual:
+            st.caption("Elegí un listado para verlo completo, con su buscador.")
+            return
+        if cual.startswith("📰"):  # tablero: un renglón por opción del perfil, con sus números de hoy
+            hoy_ar = pedidos_asistente.hoy_argentina()
+            p = pedidos_asistente.Pedido(pedidos_asistente.POR_CLAVE["novedades"], hoy_ar, hoy_ar, "hoy", True)
+            try:
+                with st.spinner("Buscando en la planilla…"):
+                    inf = pedidos_asistente.informe(p, _tablas_del_pedido(p, ve), None, ve)
+            except Exception:  # noqa: BLE001
+                st.info("⏳ La planilla no respondió. Probá de nuevo en un ratito.")
+                return
+            st.markdown("\n".join(f"- {l}" for l in inf.lineas or []) or "Sin novedades.")
+            st.caption("Escribí cualquiera de estos títulos en el Asistente para ver el detalle.")
+            return
+        with st.spinner("Cargando el listado…"):
+            tabla = tabla_de_vista(cual)
+        if tabla is None or tabla.empty:
+            st.info("Este listado todavía no está cargado.")
+            return
+        if cual.startswith("🪪"):
+            st.dataframe(tabla, hide_index=True, width="stretch")
+            ayuda_oculta("Los padrones guardan solo un código de cada DNI, sin nombres ni datos de salud: por eso no "
+                         "se listan. Para consultar uno, escribí el DNI en el Asistente.")
+            return
+        clave = re.sub(r"[^a-z]+", "_", consultas.normalizar(cual)).strip("_")[:20]
+        vista = vista_general.buscador(tabla, list(tabla.columns), clave)
+        st.caption(f"{len(vista)} renglones")
+        st.dataframe(vista, hide_index=True, width="stretch", height=min(420, 38 + 35 * max(len(vista), 1)))
+        st.download_button("📥 Bajar en Excel", registro.a_excel(vista, cual), file_name=f"{clave}.xlsx",
+                           key=f"bajar_vista_{clave}")
+
+
 def mostrar_mas_buscados(lugar) -> None:
     """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró.
     Va adentro del desplegable de Accesos rápidos (pedido de Edu, 4/12/2026)."""
@@ -3010,6 +3126,7 @@ if consultas.ARCHIVO.exists():
                 categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
                                      on_change=olvidar_busqueda)
             mostrar_medicos_y_padrones()
+            mostrar_vistas_generales()  # 📋 cada listado completo, con buscador (Edu, 7/12/2026)
             resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
             c_ped, c_ayuda = st.columns([6, 1], vertical_alignment="center")
             c_ped.markdown("🗣️ **Pedile al Asistente informes o abrir un botón**")
