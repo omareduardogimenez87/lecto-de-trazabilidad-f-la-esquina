@@ -390,3 +390,116 @@ def _i_novedades(p, datos, personas, ve):
         lineas.append(("" if i.hay else "▫️ ") + i.titulo)
     return Informe(f"📰 Novedades de {_cuando(p)}", "Escribí cualquiera de estos títulos para ver el detalle.",
                    lineas, None)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Atajos a cada botón (Edu, 7/12/2026: "que el Asistente trabaje con cada botón de todas las opciones").
+# Se escribe el nombre del botón y el Asistente abre esa opción ya elegida. Guardar, archivar, imprimir o
+# mandar lo sigue tocando la persona: el atajo solo lleva hasta ahí.
+
+TAB_TRAZ = "tab_trazabilidad"  # key de las pestañas de Control de trazabilidad
+TAB_PEDIDA = TAB_TRAZ + "_pedida"  # la pestaña que pidió el atajo (app.py la elige al dibujarlas)
+
+
+@dataclass(frozen=True)
+class Atajo:
+    clave: str
+    titulo: str  # "🏷️ Gestión de Precios → 2️⃣ 2x1"
+    permiso: str  # palabra de perfiles.py
+    frases: tuple[str, ...]
+    seccion: str  # "modo_trazabilidad", "modo_precios" o "modo_german" ("" = no abre una sección)
+    estado: tuple = ()  # (clave de session_state, valor) que se ponen antes de abrir
+    con_verbo: bool = False  # True: solo si la frase trae "mandar", "hacer", "cargar"... (si no, es un informe)
+    link: str = ""  # para lo que abre otra página (Equipo TI)
+
+
+_REP = "📢📬 Reportes a Germán ROC → "
+_PRE = "🏷️ Gestión de Precios → "
+_TRA = "💊 Control de trazabilidad → "
+ATAJOS = [
+    # Reportes a Germán: "mandar faltante" abre el reporte con el tipo ya elegido.
+    Atajo("rep_faltante", _REP + "🚫 Faltante", "reportes", ("faltante", "faltantes", "falta stock",
+          "diferencia de stock"), "modo_german", (("pedido_tipo", "🚫 Faltante"),), True),
+    Atajo("rep_reposicion", _REP + "📦 Pedido de reposición", "reportes", ("pedido de reposicion", "reposicion"),
+          "modo_german", (("pedido_tipo", "📦 Pedido de reposición"),), True),
+    Atajo("rep_sugerencia", _REP + "💡 Sugerencia", "reportes", ("sugerencia",), "modo_german",
+          (("pedido_tipo", "💡 Sugerencia"),), True),
+    Atajo("rep_incidencia", _REP + "⚠️ Incidencia", "reportes", ("incidencia",), "modo_german",
+          (("pedido_tipo", "⚠️ Incidencia"),), True),
+    Atajo("rep_haberes", _REP + "💰 Reclamo diferencias en haberes/hs extras", "reportes",
+          ("reclamo diferencias en haberes", "reclamo de haberes", "haberes", "horas extras", "hs extras"),
+          "modo_german", (("pedido_tipo", "💰 Reclamo diferencias en haberes/hs extras"),), True),
+    Atajo("rep_zafiro", _REP + "🧾 Datos clientes Zafiro", "reportes", ("datos clientes zafiro", "datos clientes"),
+          "modo_german", (("pedido_tipo", "🧾 Datos clientes Zafiro"),), True),
+    Atajo("rep_otro", _REP + "📝 Otro", "reportes", ("otro reporte",), "modo_german", (("pedido_tipo", "📝 Otro"),)),
+    Atajo("rep_hacer", _REP + "📢 Hacer un reporte", "reportes", ("hacer un reporte", "reporte a german",
+          "reportes a german", "reportes a german roc", "reportar a german", "mandar a german"), "modo_german"),
+    Atajo("rep_bandeja", _REP + "Bandeja de Germán", "bandeja", ("bandeja de german", "bandeja"), "modo_german",
+          (("abrir_bandeja", True),), True),
+    # Gestión de Precios: cada botón del menú ¿Qué querés hacer?
+    Atajo("pre_menu", "🏷️ Gestión de Precios", "precios", ("gestion de precios", "precios"), "modo_precios",
+          (("herramienta_precios", None),)),
+    Atajo("pre_escanear", _PRE + "📟 Escanear y armar carteles", "precios", ("escanear y armar carteles",
+          "armar carteles", "escanear", "hacer carteles", "carteles"), "modo_precios",
+          (("herramienta_precios", "escanear"),)),
+    Atajo("pre_mes", _PRE + "🛍️ Ofertas Perfu/Salón", "precios", ("ofertas perfu salon", "ofertas perfu",
+          "perfu salon", "ofertas salon", "perfu"), "modo_precios", (("herramienta_precios", "mes"),)),
+    Atajo("pre_prov", _PRE + "💄💅 Ofertas Proveedores/Laboratorio", "precios", (
+          "ofertas proveedores laboratorio", "ofertas proveedores", "ofertas laboratorio", "ofertas de laboratorio",
+          "proveedores"), "modo_precios", (("herramienta_precios", "prov"),)),
+    Atajo("pre_2x1", _PRE + "2️⃣ 2x1", "precios", ("2x1", "2 x 1", "dos por uno"), "modo_precios",
+          (("herramienta_precios", "dosx1"),)),
+    Atajo("pre_faltan", _PRE + "📋 Precios que faltan", "precios", ("precios que faltan",), "modo_precios",
+          (("herramienta_precios", "faltan"),), True),
+    Atajo("pre_retirar", _PRE + "⚠️ Carteles a retirar", "precios", ("carteles a retirar", "retirar carteles",
+          "carteles vencidos", "a retirar"), "modo_precios", (("herramienta_precios", "retirar"),)),
+    Atajo("pre_notas", _PRE + "📝 Notas para Omar", "precios", ("notas para omar", "nota para omar"),
+          "modo_precios", (("herramienta_precios", "notas"),)),
+    Atajo("pre_imprimir", _PRE + "❓ Cómo imprimir", "precios", ("como imprimir", "como se imprime"), "modo_precios",
+          (("herramienta_precios", "imprimir"),)),
+    # Control de trazabilidad: cada pestaña.
+    Atajo("tra_leer", _TRA + "📷 Leer fotos", "trazabilidad", ("leer fotos", "cargar fotos", "subir fotos",
+          "cargar trazabilidad", "control de trazabilidad", "trazabilidad", "leer datamatrix"), "modo_trazabilidad",
+          ((TAB_PEDIDA, "📷 Leer fotos"),)),
+    Atajo("tra_grabado", _TRA + "📄 Lo grabado", "trazabilidad", ("lo grabado", "lo que grabe"), "modo_trazabilidad",
+          ((TAB_PEDIDA, "📄 Lo grabado"),), True),
+    Atajo("tra_registrar", _TRA + "📝 A Registrar", "registros", ("a registrar",), "modo_trazabilidad",
+          ((TAB_PEDIDA, "📝 A Registrar"),), True),
+    Atajo("tra_archivados", _TRA + "📦 Archivados", "registros", ("archivados",), "modo_trazabilidad",
+          ((TAB_PEDIDA, "📦 Archivados"),), True),
+    Atajo("tra_validar", _TRA + "✅ Validar", "validar", ("validar",), "modo_trazabilidad",
+          ((TAB_PEDIDA, "✅ Validar"),), True),
+    # Equipo TI: abre la página de tickets.
+    Atajo("ti", "🛠️ Reportar incidencia a Equipo TI", "", ("reportar incidencia a equipo ti", "equipo ti",
+          "soporte ti", "area ti", "ticket ti", "sistemas"), "", link="https://area-t-i-tickets.vercel.app/"),
+]
+
+# Palabras que dicen "quiero ir a hacerlo" (y no "quiero ver el informe").
+VERBOS = set(("abrir abri abrime ir ir a vamos mandar manda mandale enviar envia reportar reporta cargar carga "
+              "cargo hacer hace armar arma nuevo nueva quiero tengo pasar pasa entrar entra registrar "
+              "imprimir anotar").split())
+_FRASES_ATAJO = sorted(((f, a) for a in ATAJOS for f in a.frases), key=lambda par: -len(par[0]))
+_RELLENO_ATAJO = _RELLENO | VERBOS | {"boton", "opcion", "seccion", "menu", "pantalla", "la", "por", "favor", "x1"}
+
+
+def atajo(texto: str) -> Atajo | None:
+    """El botón que nombra la frase ("mandar faltante", "2x1", "carteles a retirar"), o None."""
+    t = normalizar(texto)
+    if not t or len(t.split()) > 8:
+        return None
+    if re.search(r"\b(ayer|hoy|anteayer|semana|mes|\d{1,2}/\d{1,2})\b", t):
+        return None  # "a registrar de ayer" es un informe
+    for frase, a in _FRASES_ATAJO:
+        if not re.search(rf"(?<!\w){re.escape(frase)}(?!\w)", t):
+            continue
+        resto = re.sub(rf"(?<!\w){re.escape(frase)}(?!\w)", " ", t)
+        if a.con_verbo and not set(resto.split()) & VERBOS:
+            continue
+        if any(p not in _RELLENO_ATAJO for p in resto.split()):
+            continue  # "carteles de ibuprofeno" es una búsqueda
+        return a
+    return None
+
+
+def atajos_del_perfil(ve) -> list[Atajo]:
+    return [a for a in ATAJOS if puede(a, ve)]

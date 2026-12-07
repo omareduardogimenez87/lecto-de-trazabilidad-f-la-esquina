@@ -77,3 +77,47 @@ def test_el_asistente_responde_el_pedido():
     assert not at.exception
     textos = " ".join(m.value for m in at.markdown)
     assert "Faltantes de ayer" in textos
+
+
+def test_atajos_a_cada_boton():
+    assert pa.atajo("mandar faltante").clave == "rep_faltante"
+    assert pa.atajo("faltantes de ayer") is None  # eso es un informe
+    assert pa.atajo("2x1").clave == "pre_2x1"
+    assert pa.atajo("carteles a retirar").clave == "pre_retirar"
+    assert pa.atajo("abrir archivados").clave == "tra_archivados"
+    assert pa.atajo("a registrar") is None  # sin verbo es el informe
+    assert pa.atajo("carteles de ibuprofeno") is None
+    assert pa.atajo("ibuprofeno 2x1") is None
+    assert pa.atajo("equipo ti").link
+    mostrador = {"asistente", "trazabilidad", "precios", "reportes"}
+    assert not pa.puede(pa.atajo("abrir bandeja"), mostrador)
+    assert pa.puede(pa.atajo("ir a lo grabado"), mostrador)
+
+
+def _app():
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    return AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=60).run()
+
+
+def _buscar(at, texto):
+    at.text_input(key="consulta_txt").input(texto)
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    return " ".join(m.value for m in at.markdown)
+
+
+def test_atajo_abre_precios_en_2x1():
+    at = _app()
+    textos = _buscar(at, "2x1")
+    assert at.session_state["modo_precios"] and at.session_state["herramienta_precios"] == "dosx1"
+    assert not at.session_state["modo_german"]
+    assert "Te abrí" in textos
+
+
+def test_atajo_abre_reporte_con_tipo():
+    at = _app()
+    _buscar(at, "mandar faltante")
+    assert at.session_state["modo_german"] and at.session_state["pedido_tipo"] == "🚫 Faltante"
