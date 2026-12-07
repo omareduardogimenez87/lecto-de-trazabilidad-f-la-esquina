@@ -132,6 +132,9 @@ def test_revisados_sin_columna_estado(tmp_path, monkeypatch):
     assert [c.value for c in at.tabs[2].code] == ["A1", "07795312020770"]
     textos = " ".join(m.value for m in at.tabs[2].markdown)
     assert "**Revisado por:** Claudia" in textos and "Leído del DataMatrix" not in textos
+    at.segmented_control(key="ver_mes").set_value("📋 Vista general").run()  # 📋 Archivados en lista (7/12)
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert not at.exception and "A1" in lista and "✔ Claudia" in lista
 
 
 def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
@@ -248,6 +251,13 @@ def test_mostrador_ve_lo_que_grabo(tmp_path, monkeypatch):
     assert not at.tabs[1].checkbox  # solo para mirar
     at.segmented_control(key="ver_grabado").set_value("👥 Todo el equipo").run()
     assert [c.value for c in at.tabs[1].code][::2] == ["DE_YESSI", "MIO1"]  # también lo de los demás
+    # 📋 Vista general: lo de la semana en lista compacta, con buscador (pedido de Edu, 7/12/2026).
+    at.segmented_control(key="ver_mios").set_value("📋 Vista general").run()
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert not at.exception and "DE_YESSI" in lista and "MIO1" in lista and "⏰" not in lista
+    at.text_input(key="buscar_vg_mios").input("yessi").run()
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert "DE_YESSI" in lista and "MIO1" not in lista
 
 
 def test_cartel_se_grabaron_x_archivos(tmp_path, monkeypatch):
@@ -663,6 +673,19 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert len(registro.leer_pedidos()) == 1  # primero pregunta dos veces
     _boton(at, "Sí, eliminar para siempre").click().run()
     assert not at.exception and registro.leer_pedidos().empty
+    # 👥 Por persona y 🔁 Faltantes repetidos (pedido de Edu, 7/12/2026).
+    registro.guardar_pedido("Yesica Guzmán", "💡 Sugerencia", "Más bolsas")
+    registro.guardar_pedido("Maxi", "🚫 Faltante", "📦 TAFIROL DUO CPR X 10 · ID 44505")
+    registro.guardar_pedido("Silvia", "🚫 Faltante", "📦 Tafirol Duo cpr x 10 · Stock actual 0")
+    at.run()
+    at.segmented_control(key="lista_bandeja").set_value("general").run()
+    at.segmented_control(key="general_filtro").set_value("persona").run()
+    general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
+    assert not at.exception and "👤 Yesica Guzmán · 1 reporte(s)" in general and "👤 Maxi" in general
+    at.segmented_control(key="general_filtro").set_value("repetidos").run()
+    general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
+    assert not at.exception and "TAFIROL DUO CPR X 10 · 2 veces" in general and "Maxi, Silvia" in general
+    at.segmented_control(key="general_filtro").set_value("sin_finalizar").run()
 
 
 def test_bandeja_de_german_sin_clave_cargada_no_abre():

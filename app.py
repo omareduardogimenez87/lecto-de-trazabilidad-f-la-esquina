@@ -1668,12 +1668,21 @@ ESTILO_VISTA_REGISTROS = """<style>
 </style>"""
 
 
-def vista_general_registros(vista) -> None:
-    vista = vista_general.buscador(vista, ["serie", "gtin", "usuario", "lote", "fecha_registro"], "pend",
-                                   "una serie, un GTIN o Yesi")
+VER_COMO = ["🗂️ Por día", "📋 Vista general"]
+
+
+def ver_como(clave: str) -> bool:
+    """Los dos botones "🗂️ Por día / 📋 Vista general". Devuelve True si se eligió la vista general."""
+    return st.segmented_control("Ver como", VER_COMO, default=VER_COMO[0], key=clave,
+                                label_visibility="collapsed") == VER_COMO[1]
+
+
+def vista_general_registros(vista, clave: str = "pend", con_atraso: bool = True) -> None:
+    vista = vista_general.buscador(vista, ["serie", "gtin", "usuario", "lote", "fecha_registro", "revisado_por"], clave,
+                                   "serie, GTIN o nombre")
     filas = []
     for dia, del_dia in registro.por_dia(vista):
-        dias = dias_de_atraso(del_dia)
+        dias = dias_de_atraso(del_dia) if con_atraso else None
         rojo = rojo_del_dia(dias)
         estilo = f' style="border-color:{rojo[0]};background:{rojo[1]};color:{rojo[0]};"' if rojo else ""
         filas.append(f'<div class="vr-dia"{estilo}>📅 {html.escape(dia)} ({len(del_dia)})'
@@ -1682,7 +1691,9 @@ def vista_general_registros(vista) -> None:
             hora = sin_segundos(str(r.fecha_registro))[11:] or "—"
             filas.append(f'<div class="vr-reg"><span class="vr-serie">{html.escape(r.serie or "—")}</span>'
                          f'<div class="vr-det">GTIN {html.escape(r.gtin or "—")} · 👤 {html.escape(r.usuario or "—")}'
-                         f" · 🕒 {html.escape(hora)}</div></div>")
+                         f" · 🕒 {html.escape(hora)}"
+                         + (f" · ✔ {html.escape(r.revisado_por)}" if getattr(r, "revisado_por", "") else "")
+                         + "</div></div>")
     st.markdown(ESTILO_VISTA_REGISTROS + '<div class="vista-registros">' + "".join(filas) + "</div>",
                 unsafe_allow_html=True)
 
@@ -1739,7 +1750,22 @@ if tab_mios is not None:
                 vista_mia = vista_mia[vista_mia[["gtin", "serie", "lote"]].apply(
                     lambda col: col.str.upper().str.contains(b, regex=False)).any(axis=1)]
             st.write(f"{len(vista_mia)} registro(s).")
-            lista_de_tarjetas(vista_mia, "mios")
+            if ver_como("ver_mios"):
+                # 📋 Vista general de Lo que grabé (pedido de Edu, 7/12/2026): lo de esta semana (últimos 7 días).
+                import pandas as pd
+                from datetime import timedelta
+
+                fechas = pd.to_datetime(vista_mia["fecha_registro"].astype(str).str[:10], format="%d/%m/%Y",
+                                        errors="coerce").dt.date
+                desde = registro.ahora().date() - timedelta(days=6)
+                semana = vista_mia[fechas >= desde]
+                st.markdown(f"**📅 Esta semana: {len(semana)} registro(s)**")
+                if semana.empty:
+                    st.info("Esta semana todavía no hay nada grabado.")
+                else:
+                    vista_general_registros(semana, "mios", con_atraso=False)
+            else:
+                lista_de_tarjetas(vista_mia, "mios")
 
 if puede_ver_registros:
     with tab_pendientes:
@@ -1776,9 +1802,7 @@ if puede_ver_registros:
                     for r in filas:
                         st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
-                como = st.segmented_control("Ver como", ["🗂️ Por día", "📋 Vista general"], default="🗂️ Por día",
-                                            key="ver_pend", label_visibility="collapsed")
-                if como == "📋 Vista general":
+                if ver_como("ver_pend"):
                     vista_general_registros(vista)
                 else:
                     st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
@@ -1808,7 +1832,10 @@ if puede_ver_registros:
             st.write(f"{len(del_mes)} registro(s) en {registro.nombre_del_mes(mes)}.")
             columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
             tabla_mes = del_mes.iloc[::-1][list(columnas)].rename(columns=columnas)
-            lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
+            if ver_como("ver_mes"):  # 📋 Vista general de Archivados (pedido de Edu, 7/12/2026)
+                vista_general_registros(del_mes.iloc[::-1], f"mes_{mes}", con_atraso=False)
+            else:
+                lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
             descargas(tabla_mes, f"Listado de revisados de {registro.nombre_del_mes(mes)}", f"mes_{mes}")
             if not del_mes.empty:
                 with st.expander("↩️ ¿Se archivó uno por error? Volverlo a A Registrar"):

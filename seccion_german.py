@@ -1136,21 +1136,95 @@ def bandeja(clave: str) -> None:
             _por_dias(vista, elegida, atrasos=elegida != "finalizados")
 
 
+FILTROS_GENERAL = {"sin_finalizar": "🔧 Sin finalizar", "todos": "📚 Todos", "persona": "👥 Por persona",
+                   "repetidos": "🔁 Faltantes repetidos"}
+
+
+def _de_la_semana(df):
+    """Los reportes de los últimos 7 días (hoy incluido)."""
+    import pandas as pd
+    from datetime import timedelta
+
+    dias = pd.to_datetime(df["fecha"].astype(str).str[:10], format="%d/%m/%Y", errors="coerce").dt.date
+    return df[dias >= registro.ahora().date() - timedelta(days=6)]
+
+
+def _reportes_por_persona(df) -> None:
+    """👥 Cuántos reportes mandó cada uno en la semana y en qué estado están (pedido de Edu, 7/12/2026)."""
+    semana = _de_la_semana(df)
+    if semana.empty:
+        st.info("En los últimos 7 días no llegaron reportes.")
+        return
+    st.markdown(f"**📅 Últimos 7 días: {len(semana)} reporte(s)**")
+    filas = []
+    for quien, suyos in sorted(semana.groupby(semana["usuario"].replace("", "—")), key=lambda g: -len(g[1])):
+        cuenta = suyos["estado"].value_counts()
+        estados = " · ".join(f"{ESTADOS.get(e, e)} {n}" for e, n in cuenta.items())
+        tipos = " · ".join(f"{t} {n}" for t, n in suyos["tipo"].value_counts().items())
+        filas.append({"quien": quien, "html": f'<div class="vg-rep" style="border-color:#475569;">'
+                      f'<div class="vg-cab">👤 {html.escape(quien)} · {len(suyos)} reporte(s)</div>'
+                      f'<div class="vg-det">{html.escape(estados)}</div><div class="vg-det">{html.escape(tipos)}</div></div>'})
+    import pandas as pd
+
+    tabla = vista_general.buscador(pd.DataFrame(filas), ["quien"], "german_persona", "nombre")
+    st.markdown('<div class="vista-general">' + "".join(tabla["html"]) + "</div>", unsafe_allow_html=True)
+
+
+def _faltantes_repetidos(df) -> None:
+    """🔁 Productos que se reportaron como faltante más de una vez (pedido de Edu, 7/12/2026)."""
+    import pandas as pd
+
+    vistos: dict[str, dict] = {}
+    for p in df[df["tipo"] == "🚫 Faltante"].itertuples():
+        productos, _ = partir_mensaje(p.mensaje)
+        for item in productos:
+            nombre = (item.get("nombre") or "").strip()
+            if not nombre or nombre == "(sin nombre)":
+                continue
+            dato = vistos.setdefault(nombre.upper(), {"nombre": nombre, "veces": 0, "quienes": set(), "ultima": "",
+                                                      "abiertos": 0})
+            dato["veces"] += 1
+            dato["quienes"].add(p.usuario or "—")
+            dato["ultima"] = max(dato["ultima"], str(p.fecha)[6:10] + str(p.fecha)[3:5] + str(p.fecha)[:2] + str(p.fecha)[11:])
+            dato["abiertos"] += p.estado != registro.FINALIZADO
+    repetidos = sorted((d for d in vistos.values() if d["veces"] > 1), key=lambda d: -d["veces"])
+    if not repetidos:
+        st.info("🎉 Ningún producto se reportó como faltante más de una vez.")
+        return
+    st.markdown(f"**🔁 {len(repetidos)} producto(s) reportados como faltante más de una vez**")
+    filas = []
+    for d in repetidos:
+        u = d["ultima"]
+        ultima = f"{u[6:8]}/{u[4:6]} {u[8:13]}".strip()
+        abiertos = f" · 🔧 {d['abiertos']} sin finalizar" if d["abiertos"] else " · 🏁 todos finalizados"
+        filas.append({"nombre": d["nombre"], "quienes": ", ".join(sorted(d["quienes"])),
+                      "html": f'<div class="vg-rep" style="border-color:#DC2626;">'
+                      f'<div class="vg-cab" style="color:#DC2626;">🚫 {html.escape(d["nombre"])} · {d["veces"]} veces</div>'
+                      f'<div class="vg-det">👤 {html.escape(", ".join(sorted(d["quienes"])))} · último {ultima}{abiertos}</div></div>'})
+    tabla = vista_general.buscador(pd.DataFrame(filas), ["nombre", "quienes"], "german_repetidos", "producto o nombre")
+    st.markdown('<div class="vista-general">' + "".join(tabla["html"]) + "</div>", unsafe_allow_html=True)
+
+
 def _vista_general(df) -> None:
     """Lista compacta, como "Lo último que mandaste": tipo · quién · fecha · estado y el detalle debajo."""
     if df.empty:
         st.info("Todavía no hay reportes.")
         return
-    filtro = st.segmented_control("Mostrar", ["sin_finalizar", "todos"], default="sin_finalizar", key="general_filtro",
-                                  format_func={"sin_finalizar": "🔧 Sin finalizar", "todos": "📚 Todos"}.get,
-                                  label_visibility="collapsed")
+    filtro = st.segmented_control("Mostrar", list(FILTROS_GENERAL), default="sin_finalizar", key="general_filtro",
+                                  format_func=FILTROS_GENERAL.get, label_visibility="collapsed")
+    if filtro == "persona":
+        _reportes_por_persona(df)
+        return
+    if filtro == "repetidos":
+        _faltantes_repetidos(df)
+        return
     if filtro != "todos":
         df = df[df["estado"] != registro.FINALIZADO]
     if df.empty:
         st.info("🎉 No hay reportes sin finalizar.")
         return
     df = vista_general.buscador(df, ["tipo", "usuario", "mensaje", "area", "procesa", "estado", "fecha"], "german",
-                                "Ibupirac, Yesi o Compras")
+                                "producto o nombre")
     if df.empty:
         return
     filas = []
