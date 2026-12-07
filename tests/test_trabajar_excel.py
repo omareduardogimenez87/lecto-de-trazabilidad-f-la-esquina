@@ -90,3 +90,18 @@ def test_precio_mal_escrito_no_se_aplica():
 def test_borradores_solo_para_omar():
     rubros = [{"rubro": "Perfumería", "faltan": ["A"], "codigos": [""]}]
     assert [h.clave for h in tx.hojas_precios(rubros)] == ["sin_imprimir"]
+
+
+def test_vacio_dice_elegir_y_estado_no_se_vacia():
+    _pedidos()
+    hoja = tx.hojas_german(registro.leer_pedidos(), ["Compras"])[0]
+    df = tx.tabla(hoja)
+    assert df.iloc[0][ "Área"] == tx.ELEGIR
+    editada = _editar(hoja, {(0, "Estado"): None, (1, "Área"): tx.ELEGIR})
+    assert not tx.comparar(hoja, tx.foto(hoja), editada, hoja).cambios
+
+
+def test_nombre_corto():
+    assert tx.nombre_corto("Omar Giménez") == "Omar G."
+    assert tx.nombre_corto("Silvia Beltrán") == "Silvia B."
+    assert tx.nombre_corto("Yessi") == "Yessi"

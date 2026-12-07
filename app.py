@@ -1879,6 +1879,10 @@ if puede_ver_registros:
                 if ver_como("ver_pend"):
                     vista_general_registros(vista)
                 else:
+                    # Más grande (pedido de Edu, 7/12/2026).
+                    st.markdown("<style>.st-key-todos_pend p { font-size: 1.15rem !important; font-weight: 700; }"
+                                ".st-key-todos_pend label > span:first-child { transform: scale(1.2); }</style>",
+                                unsafe_allow_html=True)
                     st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
                     guardar_todos("_arriba")
                     lista_de_tarjetas(vista, "pend", con_tilde=True)
