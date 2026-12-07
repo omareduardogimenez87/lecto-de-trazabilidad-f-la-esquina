@@ -38,6 +38,7 @@ import quien_sos
 import seccion_precios
 import resumen_descuentos
 import exportar
+import trabajar_excel
 import vista_general
 from textos_ayuda import ayuda_oculta
 import vista_general
@@ -51,14 +52,14 @@ import importlib
 # Si se recarga uno, se recargan también los que vienen después (usan sus clases, como Oferta), para que no
 # queden dos versiones de la misma clase (PicklingError en la bandeja de Germán, 4/12/2026).
 _recargar_resto = False
-for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, informe_precios, seccion_german, quien_sos, animacion):
+for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, informe_precios, seccion_german, quien_sos, animacion, trabajar_excel):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if _recargar_resto or getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
         _modulo._version_cargada = _cambio
         _recargar_resto = _recargar_resto or _modulo in (ofertas, precios, carteles)
 # registro no se recarga siempre (las pruebas lo cambian por dentro); solo si quedó la versión de antes de Pedidos.
-if not hasattr(registro, "guardar_pedido"):
+if not hasattr(registro, "aplicar_cambios_pedidos"):
     importlib.reload(registro)
 seccion_precios.nueva_pasada()  # "🧾 Imprimir la lista" una sola vez por pantalla
 from lector.calidad import ESTADO_OK, ESTADO_OTRA_FOTO, estado, medir
@@ -1797,6 +1798,11 @@ if puede_ver_registros:
                 ayuda_oculta(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
                       "Pasan a 📦 Archivados. Lo más nuevo arriba. **📋 Vista general** muestra todo de un vistazo, "
                       "un renglón por registro (para tildar, volvé a 🗂️ Por día).")
+                # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): baja A Registrar, se tilda y se sube de vuelta.
+                trabajar_excel.boton(trabajar_excel.TRAZABILIDAD, "A Registrar",
+                                     lambda: trabajar_excel.hojas_trazabilidad(
+                                         registro.leer().query("revisado_por == ''")),
+                                     usuario["nombre"], "traza")
                 # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
                 tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
