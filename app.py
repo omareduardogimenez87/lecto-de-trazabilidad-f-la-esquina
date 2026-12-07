@@ -1654,6 +1654,36 @@ def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
                     st.rerun()
 
 
+# 📋 Vista general de A Registrar (pedido de Edu, 7/12/2026: "un vistazo general", como la de Germán): todos los
+# pendientes en lista compacta, un renglón por registro (serie · GTIN · quién · hora), agrupados por día y con el
+# rojo de atraso. Es solo para mirar: tildar y guardar sigue en "🗂️ Por día".
+ESTILO_VISTA_REGISTROS = """<style>
+.vista-registros { font-size: 1rem; line-height: 1.4; }
+.vista-registros .vr-dia { font-weight: 800; font-size: 1.1rem; margin: .7rem 0 .2rem; padding: .2rem .5rem;
+  border-left: 6px solid #0F766E; border-radius: 6px; background: #E6F4F1; color: #0F766E; }
+.vista-registros .vr-reg { border-bottom: 1px solid #E5E7EB; padding: .3rem .5rem; overflow-wrap: anywhere; }
+.vista-registros .vr-serie { font-family: monospace; font-weight: 800; font-size: 1.05rem; }
+.vista-registros .vr-det { color: #4B5563; font-size: .92rem; }
+</style>"""
+
+
+def vista_general_registros(vista) -> None:
+    filas = []
+    for dia, del_dia in registro.por_dia(vista):
+        dias = dias_de_atraso(del_dia)
+        rojo = rojo_del_dia(dias)
+        estilo = f' style="border-color:{rojo[0]};background:{rojo[1]};color:{rojo[0]};"' if rojo else ""
+        filas.append(f'<div class="vr-dia"{estilo}>📅 {html.escape(dia)} ({len(del_dia)})'
+                     + (f" · ⏰ {dias} días" if rojo else "") + "</div>")
+        for r in del_dia.itertuples():
+            hora = sin_segundos(str(r.fecha_registro))[11:] or "—"
+            filas.append(f'<div class="vr-reg"><span class="vr-serie">{html.escape(r.serie or "—")}</span>'
+                         f'<div class="vr-det">GTIN {html.escape(r.gtin or "—")} · 👤 {html.escape(r.usuario or "—")}'
+                         f" · 🕒 {html.escape(hora)}</div></div>")
+    st.markdown(ESTILO_VISTA_REGISTROS + '<div class="vista-registros">' + "".join(filas) + "</div>",
+                unsafe_allow_html=True)
+
+
 def descargas(tabla, nombre: str, clave: str) -> None:
     """Botón para bajar la tabla en Excel. El título y el nombre del archivo llevan
     el rango de fechas de lo que se está mostrando (según "Guardado el")."""
@@ -1728,7 +1758,8 @@ if puede_ver_registros:
                             + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
                 tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
                 ayuda_oculta(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
-                      "Pasan a 📦 Archivados. Lo más nuevo arriba.")
+                      "Pasan a 📦 Archivados. Lo más nuevo arriba. **📋 Vista general** muestra todo de un vistazo, "
+                      "un renglón por registro (para tildar, volvé a 🗂️ Por día).")
                 # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
                 tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
@@ -1742,10 +1773,15 @@ if puede_ver_registros:
                     for r in filas:
                         st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
-                st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
-                guardar_todos("_arriba")
-                lista_de_tarjetas(vista, "pend", con_tilde=True)
-                guardar_todos("")
+                como = st.segmented_control("Ver como", ["🗂️ Por día", "📋 Vista general"], default="🗂️ Por día",
+                                            key="ver_pend", label_visibility="collapsed")
+                if como == "📋 Vista general":
+                    vista_general_registros(vista)
+                else:
+                    st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+                    guardar_todos("_arriba")
+                    lista_de_tarjetas(vista, "pend", con_tilde=True)
+                    guardar_todos("")
                 descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado

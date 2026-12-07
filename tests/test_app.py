@@ -154,6 +154,22 @@ def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
     assert at.tabs[2].label == "📦 Archivados"
 
 
+def test_a_registrar_vista_general(tmp_path, monkeypatch):
+    """Pedido de Edu (7/12/2026): un vistazo general de A Registrar, un renglón por registro."""
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([dict(gtin="07795312020770", serie=s, usuario="Yesi") for s in ("A1", "A2")])
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    elegir(at, "Claudia").run()
+    at.segmented_control(key="ver_pend").set_value("📋 Vista general").run()
+    assert not at.exception
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert "A1" in lista and "A2" in lista and "GTIN 07795312020770" in lista and "👤 Yesi" in lista
+    assert "📅 Hoy (2)" in lista
+    assert not [c for c in at.checkbox if c.key == "todos_pend"]  # tildar sigue en 🗂️ Por día
+
+
 def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
     from lector import registro
 
