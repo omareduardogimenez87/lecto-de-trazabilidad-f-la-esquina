@@ -123,22 +123,6 @@ def test_atajo_abre_reporte_con_tipo():
     assert at.session_state["modo_german"] and at.session_state["pedido_tipo"] == "🚫 Faltante"
 
 
-def test_vistas_generales_del_asistente():
-    at = _app()
-    exp = next(e for e in at.expander if "Vista general de los listados" in e.label)
-    assert exp is not None
-    # Cada listado se arma sin errores y los padrones solo muestran cantidades.
-    at.session_state["vistas_asistente"] = True
-    for cual in ["🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "🏥 Obras sociales en la Mitre",
-                 "🗺️ Obras sociales por sucursal", "📘 Instructivos", "🪪 Padrones OSDOP e ISSPSE", "📰 Novedades de hoy", "💊 Psicotrópicos", "👥 Quién entró hoy",
-                 "🗓️ Mi semana"]:
-        at.session_state["vista_asistente_cual"] = cual
-        at.run()
-        assert not at.exception, cual
-        if not cual.startswith(("📰", "🗓️", "👥")):
-            assert len(at.dataframe[-1].value) > 0, cual
-
-
 def test_trazabilidad_solo_farmaceuticas():
     mostrador = {"asistente", "trazabilidad", "precios", "reportes", "registros", "validar", "bandeja"}  # como Omar
     for clave in ("a_registrar", "archivados", "lo_grabado"):
@@ -146,57 +130,54 @@ def test_trazabilidad_solo_farmaceuticas():
         assert pa.puede(pa.POR_CLAVE[clave], mostrador | {"farmaceuticas"})
 
 
-def test_mi_semana_cuenta_por_persona():
-    from lector import registro
-
-    registro.guardar_pedido("Maxi", "🚫 Faltante", "ibu 600", "Ventas")
-    registro.anotar_impresos([("779", "Algo", 3)], usuario="Maxi")
-    at = _app()
-    at.session_state["vistas_asistente"] = True
-    at.session_state["vista_asistente_cual"] = "🗓️ Mi semana"
-    at.run()
-    assert not at.exception
-    tabla = at.dataframe[-1].value
-    fila = tabla[tabla["Quién"] == "Maxi"].iloc[0]
-    assert fila["📢 Reportes a Germán"] == 1 and fila["🖨️ Carteles impresos"] == 3
-    assert "📷 Fotos de trazabilidad grabadas" in tabla.columns  # sin perfiles cargados se ve todo
-
-
-def test_tablero_de_novedades_con_accesos():
-    from lector import registro
-
-    registro.guardar_pedido("Maxi", "🚫 Faltante", "ibu 600", "Ventas")
-    at = _app()
-    at.session_state["vistas_asistente"] = True
-    at.session_state["vista_asistente_cual"] = "📰 Novedades de hoy"
-    at.run()
-    boton = next(b for b in at.button if b.key == "tablero_faltantes")
-    boton.click().run()
-    assert not at.exception
-    assert "Faltantes de hoy: 1" in " ".join(m.value for m in at.markdown)
-
-
-def test_cada_perfil_ve_sus_vistas_y_la_trazabilidad_solo_farma_y_omar():
+def _como_german():
     import sys
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from test_app import _con_perfiles, _entrar
 
-    def vistas(clave):
-        at = _entrar(_con_perfiles(), clave)
-        at.session_state["vistas_asistente"] = True
-        at.run()
-        opciones = next(p.options for p in at.pills if p.key == "vista_asistente_cual")
-        textos = _buscar(at, "a registrar")
-        return opciones, textos
+    return _entrar(_con_perfiles(), "roc")
 
-    farma, txt = vistas("farma")
-    assert "👨‍⚕️ Médicos e ISSPSE" in farma and "👥 Quién entró hoy" not in farma
-    assert "Faltan registrar" in txt
-    german, _ = vistas("roc")
-    assert "👥 Quién entró hoy" in german and "💊 Vademécums" not in german
-    _, txt = vistas("mostra")
-    assert "no está en tu perfil" in txt
-    _, txt = vistas("omar1")
-    assert "Faltan registrar" in txt
+
+def _acceso(at, etiqueta):
+    at.session_state["consulta_cat"] = etiqueta
+    at.run()
+    assert not at.exception, etiqueta
+    return at
+
+
+def test_accesos_rapidos_por_grupo_y_se_pliegan():
+    at = _app()
+    grupos = [m.value for m in at.markdown if "grupo-accesos" in m.value and "<div" in m.value]
+    assert [g.split(">")[1].split("<")[0] for g in grupos] == [
+        "🏷️ Precios y ofertas", "💊 Medicamentos", "🏥 Obras sociales y médicos", "📘 Personal e instructivos"]
+    for cual in ["🎟️ Descuentos por laboratorio", "🗄️ Cajones", "💊 Psicotrópicos y estupefacientes (ANMAT)",
+                 "🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "🏥 Obras sociales en la Mitre",
+                 "🗺️ Obras sociales por sucursal", "📘 Instructivos"]:
+        _acceso(at, cual)
+        assert any(m.value == f"#### {cual}" for m in at.markdown), cual
+        assert any(e.label == "🔄 Ver otro" for e in at.expander)
+        if cual != "🎟️ Descuentos por laboratorio":
+            assert len(at.dataframe[-1].value) > 0, cual
+
+
+def test_cajones_con_buscador():
+    at = _acceso(_app(), "🗄️ Cajones")
+    at.text_input(key="buscar_vg_cajones").input("zzzz").run()
+    assert not at.exception and any("No hay nada" in w.value for w in at.warning)
+
+
+def test_german_ve_solo_lo_suyo_en_accesos():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_app import _con_perfiles, _entrar
+
+    at = _entrar(_con_perfiles(), "roc")
+    opciones = [o for p in at.pills if (p.key or "").startswith("acc_grupo_") for o in p.options]
+    assert "🗺️ Obras sociales por sucursal" in opciones and "💊 Vademécums" not in opciones
+    textos = _buscar(at, "a registrar")
+    assert "no está en tu perfil" in textos  # trazabilidad: solo farmacéuticas y Omar
+

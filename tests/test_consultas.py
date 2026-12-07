@@ -83,11 +83,12 @@ def test_la_app_muestra_consultas():
     at.text_input(key="consulta_txt").input("zzzqqq"); at.button(key="btn_buscar").click().run()
     assert not at.exception and not any(consultas.SIN_DATO in i.value for i in at.info)
     at.text_input(key="consulta_txt").input(""); at.button(key="btn_buscar").click().run()
-    cat = next(p for p in at.pills if p.key == "consulta_cat")
-    nombres = {o.split(" ", 1)[-1] if not o[0].isalpha() else o for o in cat.options}
-    assert nombres == {"Ofertas", "Cajones", "Psicotrópicos y estupefacientes (ANMAT)"}
-    cat.set_value("🗄️ Cajones").run()
-    assert not at.exception and any("CAJON 2-A" in m.value for m in at.markdown)
+    # Accesos rápidos por grupo (Edu, 7/12/2026): Precios y ofertas, Medicamentos, Obras sociales, Personal.
+    opciones = [o for p in at.pills if (p.key or "").startswith("acc_grupo_") for o in p.options]
+    assert {"🏷️ Ofertas", "🗄️ Cajones", "💊 Psicotrópicos y estupefacientes (ANMAT)"} <= set(opciones)
+    at.session_state["consulta_cat"] = "🗄️ Cajones"
+    at.run()
+    assert not at.exception and any("CAJON 2-A" in str(d.value.values.tolist()) for d in at.dataframe)
     at.text_input(key="consulta_txt").input("alvetide"); at.button(key="btn_buscar").click().run()  # el PICC se sigue encontrando escribiendo
     assert any("Alvetide" in m.value for m in at.markdown)
     at.text_input(key="consulta_txt").input("andromaco"); at.button(key="btn_buscar").click().run()  # las promos se siguen encontrando escribiendo

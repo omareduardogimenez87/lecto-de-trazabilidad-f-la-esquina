@@ -40,7 +40,7 @@ import resumen_descuentos
 import exportar
 import trabajar_excel
 import vista_general
-from textos_ayuda import ayuda_oculta
+from textos_ayuda import ayuda_oculta, titulo_con_ayuda
 import vista_general
 
 from cache_seguro import cache_objetos
@@ -2495,51 +2495,32 @@ def busquedas_guardadas():
     return registro.leer_busquedas()
 
 
-def mostrar_medicos_y_padrones() -> None:
-    """Dentro de Accesos rápidos (pedido de Edu, 4/12/2026): cómo consultar médicos, ISSPSE y OSDOP, y qué mes está cargado."""
-    try:
-        meses = padron.leer().get("meses", {})
-    except Exception:
-        meses = {}
-    medicos = len(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime)) if matriculas.ARCHIVO.exists() else 0
-    st.divider()
-    st.markdown("**👨‍⚕️ Médicos, ISSPSE y OSDOP**")
-    lineas = []
-    if medicos:
-        lineas.append(f"- **Matrícula o nombre del médico** ({medicos} cargados): escribí *matricula 2911* o *dr abalos*.")
-    if meses.get("ISSPSE"):
-        # ISSPSE es fijo hasta nuevo aviso (Edu, 4/12/2026); OSDOP cambia mes a mes.
-        lineas.append("- **Convenio ISSPSE** (médicos, descuento extra), vigente hasta nuevo aviso: escribí el **DNI del médico** "
-                      "solo o con *issp* delante.")
-    if meses.get("OSDOP"):
-        lineas.append(f"- **Padrón OSDOP**, {meses['OSDOP']} (se actualiza mes a mes): escribí el **DNI del afiliado**.")
-    st.markdown("\n".join(lineas) or "Todavía no hay listados de médicos ni padrones cargados.")
-
-
 # 📋 Vista general de lo que tarda en cargar en Accesos rápidos (pedido de Edu, 7/12/2026): cada listado completo,
 # en una tabla compacta con el buscador común (vista_general.buscador). Se arma solo al abrirlo y al elegir uno.
 # Padrones (OSDOP, ISSPSE): solo el mes y cuántos hay. Son códigos de DNI, no se listan (datos sensibles).
 # 7/12/2026 (Edu eligió "todas"): también instructivos, más buscados, horarios y el tablero de novedades.
 # 7/12/2026 (más tarde): quién entró hoy, Psicotrópicos y Mi semana.
-VISTAS_ASISTENTE = ["📰 Novedades de hoy", "🗓️ Mi semana", "👥 Quién entró hoy", "🕒 Horarios de la semana",
-                    "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "💊 Psicotrópicos", "🏥 Obras sociales en la Mitre",
-                    "🗺️ Obras sociales por sucursal", "📘 Instructivos", "🔎 Más buscados (7 días)",
-                    "🪪 Padrones OSDOP e ISSPSE"]
-
-
-# Edu (7/12/2026): a las farmacéuticas y a Germán, primero (y solo) lo que les sirve.
+# 7/12/2026 (Edu, con captura): salen Novedades, Mi semana, Quién entró hoy, Más buscados y Padrones, para todos.
+# Lo mismo para Germán y las farmacéuticas (eligió "Sacarlos para todos"). tabla_de_vista los sigue sabiendo armar.
+VISTAS_ASISTENTE = ["🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums",
+                    "🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal", "📘 Instructivos"]
+# Edu (7/12/2026): a Germán, solo lo que le sirve.
 VISTAS_POR_PERFIL = {
-    "Farmacéuticas": ["📰 Novedades de hoy", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "💊 Psicotrópicos",
-                      "🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal", "📘 Instructivos",
-                      "🪪 Padrones OSDOP e ISSPSE", "🕒 Horarios de la semana", "🗓️ Mi semana"],
-    "Germán": ["📰 Novedades de hoy", "🗓️ Mi semana", "👥 Quién entró hoy", "🕒 Horarios de la semana",
-               "🔎 Más buscados (7 días)", "🗺️ Obras sociales por sucursal", "🏥 Obras sociales en la Mitre",
+    "Germán": ["🕒 Horarios de la semana", "🗺️ Obras sociales por sucursal", "🏥 Obras sociales en la Mitre",
                "📘 Instructivos"],
 }
+DESCUENTOS_ETIQUETA = "🎟️ Descuentos por laboratorio"
 
 
 def vistas_del_perfil() -> list[str]:
     return VISTAS_POR_PERFIL.get(PERFIL or "", VISTAS_ASISTENTE)
+
+
+def herramientas_de_accesos(hay_ofertas: bool, hay_cajones: bool) -> list[str]:
+    """Todas las herramientas de Accesos rápidos en una sola grilla (Edu, 7/12/2026), en su orden: Descuentos,
+    Cajones, Psicotrópicos, Ofertas y después los listados."""
+    lista = [DESCUENTOS_ETIQUETA] + ([CAJONES_ETIQUETA] if hay_cajones else []) + [CONTROLADOS_ETIQUETA]
+    return lista + ([OFERTAS_ETIQUETA] if hay_ofertas else []) + vistas_del_perfil()
 
 
 def _texto_sucursales(o) -> str:
@@ -2618,11 +2599,6 @@ def tabla_de_vista(cual: str):
     return None
 
 
-def _pedir_al_asistente(frase: str) -> None:
-    st.session_state["consulta_activa"] = frase
-    animacion.ir_a("encabezado_asistente")  # la pantalla sube a la respuesta
-
-
 def mi_semana():
     """🗓️ Lo que hizo cada persona del perfil en la app en los últimos 7 días (Edu, 7/12/2026). Las fotos de
     trazabilidad solo las ve la sesión de las farmacéuticas."""
@@ -2661,73 +2637,87 @@ def mi_semana():
     return pd.DataFrame(filas) if filas else None
 
 
-def mostrar_vistas_generales() -> None:
-    st.divider()
-    with st.expander("📋 Vista general de los listados", key="vistas_asistente", on_change="rerun") as caja:
-        if not caja.open:
-            return
-        cual = st.pills("Listado", vistas_del_perfil(), key="vista_asistente_cual", label_visibility="collapsed")
-        if not cual:
-            st.caption("Elegí un listado para verlo completo, con su buscador.")
-            return
-        if cual.startswith("📰"):  # tablero: un renglón por opción del perfil, con sus números de hoy
-            hoy_ar = pedidos_asistente.hoy_argentina()
-            p = pedidos_asistente.Pedido(pedidos_asistente.POR_CLAVE["novedades"], hoy_ar, hoy_ar, "hoy", True)
-            try:
-                with st.spinner("Buscando en la planilla…"):
-                    inf = pedidos_asistente.informe(p, _tablas_del_pedido(p, ve), None, ve)
-            except Exception:  # noqa: BLE001
-                st.info("⏳ La planilla no respondió. Probá de nuevo en un ratito.")
-                return
-            # Cada renglón es un acceso: al tocarlo, el Asistente muestra el detalle (Edu, 7/12/2026).
-            for i, (linea, opcion) in enumerate(zip(inf.lineas or [], inf.opciones or [])):
-                st.button(linea.replace("▫️ ", ""), key=f"tablero_{opcion}", use_container_width=True,
-                          type="secondary" if linea.startswith("▫️") else "primary",
-                          on_click=_pedir_al_asistente, args=(pedidos_asistente.POR_CLAVE[opcion].frases[0] + " de hoy",))
-            if not inf.lineas:
-                st.caption("Sin novedades.")
-            return
-        with st.spinner("Cargando el listado…"):
-            tabla = tabla_de_vista(cual)
-        if tabla is None or tabla.empty:
-            st.info({"👥": "Todavía no hay entradas anotadas hoy.",
-                     "🗓️": "No hay movimientos en los últimos 7 días."}.get(cual[:2].strip(), "")
-                    or "Este listado todavía no está cargado.")
-            return
-        if cual.startswith("👥"):
-            ayuda_oculta("Se anota la primera y la última vez que cada uno usó la app hoy. Se guarda en la memoria de "
-                         "la app: si se reinicia (Reboot), empieza de nuevo.")
-        if cual.startswith("🪪"):
-            st.dataframe(tabla, hide_index=True, width="stretch")
-            ayuda_oculta("Los padrones guardan solo un código de cada DNI, sin nombres ni datos de salud: por eso no "
-                         "se listan. Para consultar uno, escribí el DNI en el Asistente.")
-            return
-        clave = re.sub(r"[^a-z]+", "_", consultas.normalizar(cual)).strip("_")[:20]
-        vista = vista_general.buscador(tabla, list(tabla.columns), clave)
-        st.caption(f"{len(vista)} renglones")
-        st.dataframe(vista, hide_index=True, width="stretch", height=min(420, 38 + 35 * max(len(vista), 1)))
-        st.download_button("📥 Bajar en Excel", registro.a_excel(vista, cual), file_name=f"{clave}.xlsx",
-                           key=f"bajar_vista_{clave}")
+def tabla_con_buscador(tabla, titulo: str, ejemplo: str = "") -> None:
+    """Una tabla con el buscador común de las vistas generales y su Excel."""
+    clave = re.sub(r"[^a-z]+", "_", consultas.normalizar(titulo)).strip("_")[:20]
+    vista = vista_general.buscador(tabla, list(tabla.columns), clave, ejemplo=ejemplo)
+    st.caption(f"{len(vista)} renglones")
+    st.dataframe(vista, hide_index=True, width="stretch", height=min(420, 38 + 35 * max(len(vista), 1)))
+    st.download_button("📥 Bajar en Excel", registro.a_excel(vista, titulo), file_name=f"{clave}.xlsx",
+                       key=f"bajar_vista_{clave}")
 
 
-def mostrar_mas_buscados(lugar) -> None:
-    """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró.
-    Va adentro del desplegable de Accesos rápidos (pedido de Edu, 4/12/2026)."""
+# Grupos de Accesos rápidos (Edu, 7/12/2026: "agrupalos y tené coherencia"), en este orden.
+GRUPOS_ACCESOS = [
+    ("🏷️ Precios y ofertas", [OFERTAS_ETIQUETA, DESCUENTOS_ETIQUETA]),
+    ("💊 Medicamentos", [CAJONES_ETIQUETA, CONTROLADOS_ETIQUETA, "💊 Vademécums"]),
+    ("🏥 Obras sociales y médicos", ["🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal",
+                                    "👨‍⚕️ Médicos e ISSPSE"]),
+    ("📘 Personal e instructivos", ["📘 Instructivos", "🕒 Horarios de la semana"]),
+]
+
+
+def _al_tocar_grupo(k: str) -> None:
+    """Se tocó un botón de un grupo: queda elegido ese (y se suelta el de los otros grupos)."""
+    st.session_state["consulta_cat"] = st.session_state.get(k)
+    for i in range(len(GRUPOS_ACCESOS)):
+        if f"acc_grupo_{i}" != k:
+            st.session_state[f"acc_grupo_{i}"] = None
+    olvidar_busqueda()
+
+
+def _botones_por_grupo(opciones: list[str]) -> None:
+    for i, (grupo, items) in enumerate(GRUPOS_ACCESOS):
+        visibles = [o for o in items if o in opciones]
+        if not visibles:
+            continue
+        k = f"acc_grupo_{i}"
+        if st.session_state.get(k) != st.session_state.get("consulta_cat"):
+            st.session_state[k] = st.session_state.get("consulta_cat") if st.session_state.get("consulta_cat") in visibles else None
+        st.markdown(f"<div class='grupo-accesos'>{grupo}</div>", unsafe_allow_html=True)
+        st.pills(grupo, visibles, key=k, label_visibility="collapsed", on_change=_al_tocar_grupo, args=(k,))
+
+
+def grilla_de_accesos(opciones: list[str]) -> None:
+    """Los botones de Accesos rápidos, por grupo. Al elegir uno, se pliegan en "🔄 Ver otro" y se ve solo el elegido."""
+    st.markdown("<style>.grupo-accesos { font-weight: 700; color: #5b3fa8; margin: .5rem 0 .1rem; }</style>",
+                unsafe_allow_html=True)
+    if st.session_state.get("consulta_cat") not in opciones:
+        st.session_state["consulta_cat"] = None
+    elegida = st.session_state.get("consulta_cat")
+    if elegida:
+        st.markdown(f"#### {elegida}")
+        with st.expander("🔄 Ver otro", key="accesos_ver_otro"):  # título fijo: si cambia, en el celular se traba
+            _botones_por_grupo(opciones)
+    else:
+        with st.container(key="categorias"):
+            _botones_por_grupo(opciones)
+
+
+def ayuda_de_medicos() -> str:
     try:
-        datos = registro.mas_buscados(busquedas_guardadas())
+        meses = padron.leer().get("meses", {})
     except Exception:
+        meses = {}
+    lineas = ["- **Matrícula o nombre del médico**: escribí *matricula 2911* o *dr abalos* en el Asistente."]
+    if meses.get("ISSPSE"):  # ISSPSE es fijo hasta nuevo aviso (Edu, 4/12/2026); OSDOP cambia mes a mes.
+        lineas.append("- **Convenio ISSPSE** (médicos, descuento extra), vigente hasta nuevo aviso: escribí el "
+                      "**DNI del médico** solo o con *issp* delante.")
+    if meses.get("OSDOP"):
+        lineas.append(f"- **Padrón OSDOP**, {meses['OSDOP']} (se actualiza mes a mes): escribí el **DNI del afiliado**.")
+    return "\n".join(lineas)
+
+
+def mostrar_vista(cual: str) -> None:
+    """Un listado de Accesos rápidos, completo y con buscador."""
+    with st.spinner("Cargando el listado…"):
+        tabla = tabla_de_vista(cual)
+    if cual.startswith("👨‍⚕️"):
+        ayuda_oculta(ayuda_de_medicos())  # cómo buscar médicos, ISSPSE y OSDOP, detrás del ❓
+    if tabla is None or tabla.empty:
+        st.info("Este listado todavía no está cargado.")
         return
-    if not datos["total"]:
-        return
-    with lugar:
-        st.divider()
-        st.markdown(f"**📊 Más buscados de la semana** ({datos['total']} búsquedas)")
-        st.markdown("  \n".join(f"{i}. **{t}** · {n} {'vez' if n == 1 else 'veces'}"
-                                for i, (t, n) in enumerate(datos["todas"], 1)))
-        if datos["sin_resultado"]:
-            st.markdown("**🔍 Buscados que no se encontraron** (conviene cargarlos o revisar cómo se escriben)")
-            st.markdown("  \n".join(f"- {t} · {n} {'vez' if n == 1 else 'veces'}" for t, n in datos["sin_resultado"]))
-        ayuda_oculta("Últimos 7 días. No se anotan números (DNI, matrículas ni códigos).")
+    tabla_con_buscador(tabla, cual)
 
 
 def nueva_busqueda() -> None:
@@ -3267,29 +3257,13 @@ if consultas.ARCHIVO.exists():
             ".st-key-categorias [data-testid='stButtonGroup'] [role='radiogroup'] > :last-child { grid-column: 1 / -1; }</style>",
             unsafe_allow_html=True,
         )
-        # Botones de categoría (pedido de Edu: solo estos). El resto se encuentra escribiendo en el buscador.
-        etiquetas = [s.etiqueta for s in base.secciones if s.numero in SECCIONES_CON_BOTON]
-        if lista_ofertas:
-            etiquetas.append(OFERTAS_ETIQUETA)
-        if items_cajones:
-            etiquetas.append(CAJONES_ETIQUETA)
-        etiquetas.append(CONTROLADOS_ETIQUETA)
-        # Pedido de Edu (2/12/2026): Ofertas, Cajones y Psicotrópicos van juntos en el desplegable "📌 Accesos rápidos".
-        # Al elegir uno, el título muestra cuál está abierto (y el desplegable se cierra para dejar ver la respuesta).
-        elegida = st.session_state.get("consulta_cat")
-        # 4/12/2026 (Edu): Accesos rápidos y Más buscados de la semana, juntos en un solo desplegable.
-        with st.expander("📌 Accesos rápidos y más buscados" + (f" · {elegida}" if elegida in etiquetas else ""),
-                         key="accesos_y_buscados"):
-            with st.container(key="categorias"):
-                categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
-                                     on_change=olvidar_busqueda)
-            mostrar_medicos_y_padrones()
-            mostrar_vistas_generales()  # 📋 cada listado completo, con buscador (Edu, 7/12/2026)
-            resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
-            c_ped, c_ayuda = st.columns([6, 1], vertical_alignment="center")
-            c_ped.markdown("🗣️ **Pedile al Asistente informes o abrir un botón**")
-            ayuda_oculta(pedidos_asistente.texto_de_ayuda(ve), c_ayuda)  # frases que entiende este perfil (7/12/2026)
-            lugar_mas_buscados = st.container()
+        # 7/12/2026 (Edu): todas las herramientas en una sola grilla adentro de Accesos rápidos; se sacaron
+        # Más buscados y Buscados que no se encontraron. El título es fijo (si cambia, en el celular se traba).
+        with st.expander("📌 Accesos rápidos", key="accesos_y_buscados"):
+            grilla_de_accesos(herramientas_de_accesos(bool(lista_ofertas), bool(items_cajones)))
+            titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
+                             pedidos_asistente.texto_de_ayuda(ve), "pedidos")
+        categoria = st.session_state.get("consulta_cat")
         aviso_de_atajo()
         if pregunta.strip() and responder_pedido(pregunta):
             pregunta, borrar_caja = "", True  # era un pedido de informe: no se busca como producto
@@ -3518,16 +3492,22 @@ if consultas.ARCHIVO.exists():
             st.error("🚫 **No se traen de otra sucursal** para completar la receta o la venta. Si no hay stock, "
                      "enviá al paciente/cliente a la **sucursal más cercana con stock**.")
             st.warning("💊 **Lotoquis:** además, **no se puede pedir por droguería**.")
-            for m, d, lab in CONTROLADOS:  # una línea por medicamento (se lee mejor en el celular que una tabla)
-                st.markdown(f"**{m}** · Lab. {lab}  \n<small>{d}</small>", unsafe_allow_html=True)
-            st.caption("Ante cualquier duda con la receta, consultá con la farmacéutica.")
+            tabla_con_buscador(tabla_de_vista("💊 Psicotrópicos"), "Psicotropicos")  # con buscador (7/12/2026)
+            ayuda_oculta("Ante cualquier duda con la receta, consultá con la farmacéutica.")
+        elif categoria == DESCUENTOS_ETIQUETA:
+            st.markdown(resumen_descuentos.texto(hoy, resumen_descuentos._mtime(consultas.ARCHIVO),
+                                                 resumen_descuentos._mtime(proveedores.ARCHIVO),
+                                                 resumen_descuentos._mtime(ofertas.ARCHIVO_MES)))
+        elif categoria in VISTAS_ASISTENTE:
+            mostrar_vista(categoria)
         elif categoria == CATALOGO_ETIQUETA:
             st.markdown(f"**{len(productos)} productos** en el catálogo. Buscá por nombre, marca o categoría arriba.")
             st.markdown("\n".join(f"- {c}: {n}" for c, n in catalogo.categorias(productos).most_common()))
-        elif categoria == CAJONES_ETIQUETA:
-            for cajon, contenido in cajones.mapa(items_cajones).items():
-                st.markdown(f"**🗄️ {cajon}**  \n" + " · ".join(
-                    it.nombre + (" ⚠️" if it.a_confirmar else "") for it in contenido))
+        elif categoria == CAJONES_ETIQUETA:  # con el buscador de las vistas generales (Edu, 7/12/2026)
+            import pandas as pd
+
+            tabla_con_buscador(pd.DataFrame([{"Cajón": it.cajon, "Producto": it.nombre + (" ⚠️" if it.a_confirmar else "")}
+                                             for it in items_cajones]), "Cajones", ejemplo="ibuprofeno")
             ayuda_oculta("⚠️ = nombre a confirmar (revisar la caja).")
         elif categoria == OFERTAS_ETIQUETA:
             # Todas las ofertas juntas: promos de la semana (tarjetas, bancos, laboratorios) y productos.
@@ -3568,7 +3548,6 @@ if consultas.ARCHIVO.exists():
 
         if st.session_state.pop("anotar_busqueda", False) and desde_caja:
             anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
-        mostrar_mas_buscados(lugar_mas_buscados)
 
         # La caja de búsqueda (arriba, en su lugar): vacía si encontró algo; con el texto si no encontró, para corregirlo.
         if desde_caja and borrar_caja:
