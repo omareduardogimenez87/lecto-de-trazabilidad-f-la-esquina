@@ -26,6 +26,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
+from lector import pedidos_asistente
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum
 import frases_carga
 import animacion
@@ -1255,6 +1256,16 @@ cuerpo_trazabilidad.markdown(
     ".st-key-cuerpo_trazabilidad [role='tab'][aria-selected='true'] { background: #c9ecd9; }"
     ".st-key-cuerpo_trazabilidad [role='tab'] p { font-size: 1.08rem !important; font-weight: 700; color: #1f6b4a;"
     " white-space: normal; text-align: center; line-height: 1.15; }</style>", unsafe_allow_html=True)
+def _tab_del_atajo(nombres: list[str]) -> None:
+    """Si un atajo del Asistente pidió una pestaña ("abrir archivados"), queda elegida (si este perfil la tiene)."""
+    pedida = st.session_state.pop(pedidos_asistente.TAB_PEDIDA, None)
+    if pedida in nombres:
+        clave = pedidos_asistente.TAB_TRAZ
+        if "📝 A Registrar" not in nombres:
+            clave += "_omar" if "✅ Validar" in nombres else "_mostrador"
+        st.session_state[clave] = pedida
+
+
 if puede_ver_registros:
     # Las farmacéuticas tienen tres secciones, así que van en pestañas.
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
@@ -1262,20 +1273,26 @@ if puede_ver_registros:
     # 2/12/2026: las pestañas dicen "A Registrar" y "Archivados", más grandes (pedido de Edu).
     # 4/12/2026: A Registrar va primera y siempre elegida: es la tarea del día de las farmacéuticas (pedido de Edu).
     nombres_tabs = ["📝 A Registrar", "📷 Leer fotos", "📦 Archivados"]
+    _tab_del_atajo(nombres_tabs)
     try:
-        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
+        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default=None if pedidos_asistente.TAB_TRAZ in st.session_state else "📝 A Registrar",
+                                                                          key=pedidos_asistente.TAB_TRAZ)
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
         tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
     if usuario.get("ve_notas") and ve("validar"):
         # Omar: además, ✅ Validar borradores y ver notas (salió de Gestión de Precios; pedido de Edu, 2/12/2026).
-        tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
+        _tab_del_atajo(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
+        tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"],
+                                                                   key=pedidos_asistente.TAB_TRAZ + "_omar")
         with tab_validar:
             seccion_precios.validar_en_trazabilidad(
                 str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
     else:
-        tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"])
+        _tab_del_atajo(["📷 Leer fotos", "📄 Lo grabado"])
+        tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"],
+                                                      key=pedidos_asistente.TAB_TRAZ + "_mostrador")
     tab_pendientes = tab_revisados = None
 else:
     # Sin nombre elegido: solo la lista de personas.
@@ -2285,6 +2302,100 @@ def nombres_para_autocompletar(_lista_ofertas, _items_cajones, _productos, _vade
     return salida
 
 
+# Pedidos de informes con frases (pedido de Edu, 7/12/2026): "A Registrar de ayer", "faltantes de hoy", "novedades".
+# Sin IA: el Asistente entiende los títulos de las opciones que ve el perfil (lector/pedidos_asistente.py).
+def _tablas_del_pedido(p, ve_fn) -> dict:
+    import datetime as dt
+
+    import pandas as pd
+
+    datos = {}
+    necesita = pedidos_asistente.tablas_para(p, ve_fn)
+    if "registros" in necesita:
+        datos["registros"] = registro.leer()
+    if "archivados" in necesita:
+        meses, d = set(), p.desde.replace(day=1)
+        while d <= p.hasta:
+            meses.add(d.strftime("%Y-%m"))
+            d = (d.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+        partes = [registro.leer_mes(m) for m in sorted(meses) if m in set(registro.meses_archivados())]
+        datos["archivados"] = pd.concat(partes, ignore_index=True) if partes else None
+    for tabla, leer in (("pedidos", registro.leer_pedidos), ("impresos", registro.leer_impresos),
+                        ("borradores", registro.leer_borradores), ("notas", registro.leer_notas)):
+        if tabla in necesita:
+            datos[tabla] = leer()
+    return datos
+
+
+def abrir_atajo(a) -> bool:
+    """Abre la opción que nombró la frase ("mandar faltante", "2x1"), ya elegida. Lo demás lo toca la persona."""
+    if not pedidos_asistente.puede(a, ve):
+        st.markdown(respuesta.cartel("no", f"🔒 {respuesta.esc(a.titulo)} no está en tu perfil"),
+                    unsafe_allow_html=True)
+        return True
+    if a.link:
+        st.markdown(respuesta.cartel("si", respuesta.esc(a.titulo)), unsafe_allow_html=True)
+        st.link_button("Abrir ↗", a.link, use_container_width=True, type="primary")
+        return True
+    for otro in DESPLEGABLES:
+        st.session_state[otro] = otro == a.seccion
+    for clave, valor in a.estado:
+        st.session_state[clave] = valor
+    st.session_state["atajo_abierto"] = a.titulo
+    st.session_state.pop("consulta_activa", None)
+    st.session_state["consulta_txt"] = ""
+    animacion.ir_a(f"desplegable_{a.seccion}")
+    st.rerun()
+    return True
+
+
+def aviso_de_atajo() -> None:
+    """Después de abrir un atajo: un cartel que dice qué se abrió (y que falta tocar su nombre si hace falta)."""
+    titulo = st.session_state.pop("atajo_abierto", None)
+    if titulo:
+        st.markdown(respuesta.cartel("si", f"👇 Te abrí {respuesta.esc(titulo)}",
+                                     "Está más abajo. Si te pide tu nombre, tocalo y seguís desde ahí."),
+                    unsafe_allow_html=True)
+
+
+def responder_pedido(texto: str) -> bool:
+    """Si la frase pide un informe ("faltantes de ayer"), lo muestra y devuelve True. Si no, sigue la búsqueda."""
+    a = pedidos_asistente.atajo(texto)
+    if a is not None:
+        return abrir_atajo(a)
+    p = pedidos_asistente.entender(texto, pedidos_asistente.hoy_argentina())
+    if p is None:
+        return False
+    if not pedidos_asistente.puede(p.opcion, ve):
+        st.markdown(respuesta.cartel("no", f"🔒 {respuesta.esc(p.opcion.titulo)} no está en tu perfil",
+                                     "Probá con: " + ", ".join(o.titulo for o in pedidos_asistente.opciones_del_perfil(ve)
+                                                               if o.clave != "novedades")), unsafe_allow_html=True)
+        return True
+    if p.opcion.clave == "precios_faltan":
+        st.markdown(respuesta.cartel("si", "📋 Precios que faltan"), unsafe_allow_html=True)
+        informe_precios.cuerpo("asistente")
+        return True
+    seccion = "trazabilidad" if p.opcion.clave == "lo_grabado" else "reportes"
+    try:
+        with st.spinner("Buscando en la planilla…"):
+            inf = pedidos_asistente.informe(p, _tablas_del_pedido(p, ve), perfiles.personas(PERFIL, seccion), ve)
+    except Exception:  # noqa: BLE001 - Google ocupado o sin planilla: que no se caiga el Asistente
+        st.markdown(respuesta.cartel("no", "⏳ La planilla no respondió", "Probá de nuevo en un ratito."),
+                    unsafe_allow_html=True)
+        return True
+    st.markdown(respuesta.cartel("si" if inf.hay else "info", respuesta.esc(inf.titulo),
+                                 respuesta.esc(inf.detalle)), unsafe_allow_html=True)
+    if inf.lineas:
+        st.markdown("\n".join(f"- {l.replace('$', chr(92) + '$')}" for l in inf.lineas))
+        if inf.tabla is not None and len(inf.tabla) > pedidos_asistente.TOPE_LINEAS:
+            st.caption(f"Se ven los últimos {pedidos_asistente.TOPE_LINEAS}. Todos están en el Excel.")
+    if inf.tabla is not None and not inf.tabla.empty:
+        st.download_button("📥 Bajar en Excel", registro.a_excel(inf.tabla.drop(columns=["foto"], errors="ignore"),
+                                                                 inf.titulo),
+                           file_name=f"{p.opcion.clave}_{p.desde:%Y-%m-%d}.xlsx", key="bajar_pedido_asistente")
+    return True
+
+
 def anotar_busqueda(texto: str, quien: str, encontro: bool) -> None:
     """Anota la búsqueda para "Más buscados". En la nube va aparte (en segundo plano) para no demorar la respuesta."""
     def anotar():
@@ -2901,7 +3012,13 @@ if consultas.ARCHIVO.exists():
                                      on_change=olvidar_busqueda)
             mostrar_medicos_y_padrones()
             resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
+            c_ped, c_ayuda = st.columns([6, 1], vertical_alignment="center")
+            c_ped.markdown("🗣️ **Pedile al Asistente informes o abrir un botón**")
+            ayuda_oculta(pedidos_asistente.texto_de_ayuda(ve), c_ayuda)  # frases que entiende este perfil (7/12/2026)
             lugar_mas_buscados = st.container()
+        aviso_de_atajo()
+        if pregunta.strip() and responder_pedido(pregunta):
+            pregunta, borrar_caja = "", True  # era un pedido de informe: no se busca como producto
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
