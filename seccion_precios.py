@@ -46,16 +46,23 @@ const w = window.parent;
 // En el celular no se pone el cursor solo en la pistola: si no, al tocar una nota aparecía el teclado de números
 // (pedido de Edu, 2/12/2026). Y en la PC, tampoco si recién se tocó algo (otra caja, un botón).
 const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
-if (!w.__toques_pistola) {
-  w.__toques_pistola = true;
-  doc.addEventListener('pointerdown', () => { w.__ultimo_toque = Date.now(); }, true);
-  doc.addEventListener('focusin', e => {
-    if (e.target.closest('.st-key-pistola')) return;
-    w.__ultimo_toque = Date.now();
-    // Se escribió en otra caja (Asistente, Buscar en esta lista...): un rato no se le roba el cursor (7/12/2026).
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) w.__ultima_caja = Date.now();
-  }, true);
+// Los "escuchadores" se ponen de nuevo en cada recarga (sacando los de antes): si quedaban los de un cuadro viejo
+// de Streamlit, dejaban de andar y el escáner le robaba el cursor al precio (Omar, 7/12/2026: "no me deja poner
+// el precio").
+function al_tocar() { w.__ultimo_toque = Date.now(); }
+function al_enfocar(e) {
+  if (e.target.closest && e.target.closest('.st-key-pistola')) return;
+  w.__ultimo_toque = Date.now();
+  // Se escribió en otra caja (Asistente, Buscar en esta lista, un precio): un rato no se le roba el cursor (7/12/2026).
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) w.__ultima_caja = Date.now();
 }
+if (w.__toques_pistola) {
+  doc.removeEventListener('pointerdown', w.__toques_pistola[0], true);
+  doc.removeEventListener('focusin', w.__toques_pistola[1], true);
+}
+w.__toques_pistola = [al_tocar, al_enfocar];
+doc.addEventListener('pointerdown', al_tocar, true);
+doc.addEventListener('focusin', al_enfocar, true);
 function enfocar() {
   const caja = doc.querySelector('.st-key-pistola input');
   if (!caja) return;
@@ -865,6 +872,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                                      args=(k_c, f"{fuente}_tildados_{ronda}", cid))
                     if o is None:
                         continue
+                    _copiar_codigos(c_tilde, o, f"{fuente}_{g}_{i}")
                     abierto = st.session_state.get(k_ab) == o.codigo
                     if c.linea2.lstrip("0") not in con_precio_propio:
                         # Sin precio en el Excel: ✏️ a la vista (Omar, 5/12/2026).
@@ -1112,6 +1120,25 @@ def _vistas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     _lista_compacta(filas, f"precios_{elegida}", ejemplo, f"No hay nada en {titulo} por ahora.")
 
 
+ESTILO_COPIAR = """<style>
+[class*="st-key-copiar_"] { gap: .3rem !important; }
+[class*="st-key-copiar_"] [data-testid="stCode"] pre { padding: .15rem .5rem !important; font-size: .85rem !important;
+  border-radius: .5rem; background: #F3EEFC !important; }
+[class*="st-key-copiar_"] [data-testid="stCode"] pre code { font-size: .85rem !important; }
+</style>"""
+
+
+def _copiar_codigos(col, o: Oferta, k: str) -> None:
+    """📋 Código de barras e ID a la vista: con un toque quedan copiados para pegarlos en Zafiro (Omar, 7/12/2026).
+    Usa el "copiar con un toque" de toda la app (los recuadros de st.code, ver SCRIPT_COPIAR en app.py)."""
+    st.markdown(ESTILO_COPIAR, unsafe_allow_html=True)
+    datos = [("🔢", o.codigo)] + ([("🆔", str(o.id).strip())] if str(o.id or "").strip() else [])
+    with col.container(horizontal=True, key=f"copiar_{re.sub(r'[^a-zA-Z0-9]+', '_', k)}", vertical_alignment="center"):
+        for icono, valor in datos:
+            st.markdown(icono)
+            st.code(valor, language=None, width="content")
+
+
 def _ayuda(texto: str) -> None:
     """❓ chico y discreto: los textos de ayuda van escondidos (regla de Omar, 4/12; reforzada el 5/12/2026)."""
     from textos_ayuda import ayuda_oculta as ayuda
@@ -1211,7 +1238,8 @@ def _abrir_lapiz(k: str, codigo: str | None) -> None:
 
 def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_abierto") -> None:
     """Lo de adentro del ✏️ Cargar o editar precio (Elegir uno por uno, Ofertas agrupadas)."""
-    st.markdown(f"**{o.producto}** · {o.codigo}")
+    st.markdown(f"**{o.producto}**")
+    _copiar_codigos(st, o, f"lapiz_{k}")
     nombre = _nombre_activo()
     if not nombre and k.startswith("imp_"):
         # Desde el Asistente o Reportes (fuera de Gestión de Precios) no hay 👤 ¿Quién sos?: se elige acá.
