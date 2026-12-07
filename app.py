@@ -618,9 +618,8 @@ def _probar_clave(con_aviso: bool) -> None:
     nombre = perfiles.buscar(st.session_state.get("clave_ingresada"), secretos())
     if nombre:
         st.session_state.update(perfiles.al_entrar(nombre))
-        abre = perfiles.PERFILES[nombre].get("abre")  # la pantalla va a la sección que se abrió
-        if abre:
-            animacion.ir_a("desplegable_modo_" + {"bandeja": "german"}.get(abre, abre))
+        # 7/12/2026 (Edu): el Asistente va primero en todos los perfiles, así que la pantalla ya no baja sola a la
+        # sección que se abre al entrar (queda abierta, debajo del Asistente).
     else:
         st.session_state["clave_mal"] = con_aviso
 

@@ -1271,13 +1271,14 @@ def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
 
 
 def test_perfil_mostrador_abre_trazabilidad_primero():
-    """Pedido de Edu (4/12/2026): Trazabilidad, Asistente, Reportes a Germán y Precios."""
+    """Pedido de Edu (4/12/2026), y desde el 7/12/2026 el Asistente va primero en todos los perfiles."""
     import perfiles
 
     at = _entrar(_con_perfiles(), "mostra")
     assert at.session_state["modo_trazabilidad"]
-    assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "precios"]
-    assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "ti", "precios"]
+    assert perfiles.orden("Mostrador") == ["asistente", "trazabilidad", "reportes", "precios"]
+    assert perfiles.orden("Farmacéuticas") == ["asistente", "trazabilidad", "reportes", "ti", "precios"]
+    assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None])
 
 
 def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeypatch):
