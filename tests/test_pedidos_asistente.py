@@ -160,3 +160,43 @@ def test_mi_semana_cuenta_por_persona():
     fila = tabla[tabla["Quién"] == "Maxi"].iloc[0]
     assert fila["📢 Reportes a Germán"] == 1 and fila["🖨️ Carteles impresos"] == 3
     assert "📷 Fotos de trazabilidad grabadas" in tabla.columns  # sin perfiles cargados se ve todo
+
+
+def test_tablero_de_novedades_con_accesos():
+    from lector import registro
+
+    registro.guardar_pedido("Maxi", "🚫 Faltante", "ibu 600", "Ventas")
+    at = _app()
+    at.session_state["vistas_asistente"] = True
+    at.session_state["vista_asistente_cual"] = "📰 Novedades de hoy"
+    at.run()
+    boton = next(b for b in at.button if b.key == "tablero_faltantes")
+    boton.click().run()
+    assert not at.exception
+    assert "Faltantes de hoy: 1" in " ".join(m.value for m in at.markdown)
+
+
+def test_cada_perfil_ve_sus_vistas_y_la_trazabilidad_solo_farma_y_omar():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_app import _con_perfiles, _entrar
+
+    def vistas(clave):
+        at = _entrar(_con_perfiles(), clave)
+        at.session_state["vistas_asistente"] = True
+        at.run()
+        opciones = next(p.options for p in at.pills if p.key == "vista_asistente_cual")
+        textos = _buscar(at, "a registrar")
+        return opciones, textos
+
+    farma, txt = vistas("farma")
+    assert "👨‍⚕️ Médicos e ISSPSE" in farma and "👥 Quién entró hoy" not in farma
+    assert "Faltan registrar" in txt
+    german, _ = vistas("roc")
+    assert "👥 Quién entró hoy" in german and "💊 Vademécums" not in german
+    _, txt = vistas("mostra")
+    assert "no está en tu perfil" in txt
+    _, txt = vistas("omar1")
+    assert "Faltan registrar" in txt

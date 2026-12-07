@@ -177,6 +177,7 @@ class Informe:
     lineas: list[str] | None = None  # lista corta debajo
     tabla: pd.DataFrame | None = None  # para bajar en Excel
     hay: bool = True  # False = el cartel sale en gris ("no hay")
+    opciones: list[str] | None = None  # en Novedades: la opción de cada renglón (para los accesos del tablero)
 
 
 # Qué tablas necesita cada opción (app.py las lee de la planilla solo si hacen falta).
@@ -377,7 +378,7 @@ def _i_notas(p, datos, personas, ve):
 
 def _i_novedades(p, datos, personas, ve):
     """Un resumen con lo del perfil: un renglón por opción (el título de cada informe)."""
-    lineas = []
+    lineas, claves = [], []
     for o in opciones_del_perfil(ve if ve is not None else set()):
         if o.clave in ("novedades", "precios_faltan"):
             continue
@@ -390,8 +391,9 @@ def _i_novedades(p, datos, personas, ve):
         except Exception:  # noqa: BLE001 - una tabla rota no tapa el resto
             continue
         lineas.append(("" if i.hay else "▫️ ") + i.titulo)
+        claves.append(o.clave)
     return Informe(f"📰 Novedades de {_cuando(p)}", "Escribí cualquiera de estos títulos para ver el detalle.",
-                   lineas, None)
+                   lineas, None, opciones=claves)
 
 
 # ---------------------------------------------------------------------------------------------------------------

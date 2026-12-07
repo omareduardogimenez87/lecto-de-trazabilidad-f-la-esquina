@@ -2450,6 +2450,21 @@ VISTAS_ASISTENTE = ["📰 Novedades de hoy", "🗓️ Mi semana", "👥 Quién e
                     "🪪 Padrones OSDOP e ISSPSE"]
 
 
+# Edu (7/12/2026): a las farmacéuticas y a Germán, primero (y solo) lo que les sirve.
+VISTAS_POR_PERFIL = {
+    "Farmacéuticas": ["📰 Novedades de hoy", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "💊 Psicotrópicos",
+                      "🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal", "📘 Instructivos",
+                      "🪪 Padrones OSDOP e ISSPSE", "🕒 Horarios de la semana", "🗓️ Mi semana"],
+    "Germán": ["📰 Novedades de hoy", "🗓️ Mi semana", "👥 Quién entró hoy", "🕒 Horarios de la semana",
+               "🔎 Más buscados (7 días)", "🗺️ Obras sociales por sucursal", "🏥 Obras sociales en la Mitre",
+               "📘 Instructivos"],
+}
+
+
+def vistas_del_perfil() -> list[str]:
+    return VISTAS_POR_PERFIL.get(PERFIL or "", VISTAS_ASISTENTE)
+
+
 def _texto_sucursales(o) -> str:
     lista = ", ".join(o.sucursales)
     return {"todas": "Todas", "todas_cartel": "Todas", "todas_menos": f"Todas menos {lista}"}.get(o.regla, lista)
@@ -2526,6 +2541,11 @@ def tabla_de_vista(cual: str):
     return None
 
 
+def _pedir_al_asistente(frase: str) -> None:
+    st.session_state["consulta_activa"] = frase
+    animacion.ir_a("encabezado_asistente")  # la pantalla sube a la respuesta
+
+
 def mi_semana():
     """🗓️ Lo que hizo cada persona del perfil en la app en los últimos 7 días (Edu, 7/12/2026). Las fotos de
     trazabilidad solo las ve la sesión de las farmacéuticas."""
@@ -2558,8 +2578,8 @@ def mi_semana():
     gente = perfiles.personas(PERFIL, "reportes") or perfiles.personas(PERFIL, "precios")
     if gente is None:
         gente = sorted({n for c in columnas.values() for n in c if n})
-    if perfiles.yo(PERFIL):
-        gente = [perfiles.yo(PERFIL)]
+    if PERFIL in ("Germán", "Omar"):  # ellos ven a todo el equipo (Edu, 7/12/2026)
+        gente = sorted({n for c in columnas.values() for n in c if n})
     filas = [{"Quién": n, **{t: int(c.get(n, 0)) for t, c in columnas.items()}} for n in gente]
     return pd.DataFrame(filas) if filas else None
 
@@ -2569,7 +2589,7 @@ def mostrar_vistas_generales() -> None:
     with st.expander("📋 Vista general de los listados", key="vistas_asistente", on_change="rerun") as caja:
         if not caja.open:
             return
-        cual = st.pills("Listado", VISTAS_ASISTENTE, key="vista_asistente_cual", label_visibility="collapsed")
+        cual = st.pills("Listado", vistas_del_perfil(), key="vista_asistente_cual", label_visibility="collapsed")
         if not cual:
             st.caption("Elegí un listado para verlo completo, con su buscador.")
             return
@@ -2582,8 +2602,13 @@ def mostrar_vistas_generales() -> None:
             except Exception:  # noqa: BLE001
                 st.info("⏳ La planilla no respondió. Probá de nuevo en un ratito.")
                 return
-            st.markdown("\n".join(f"- {l}" for l in inf.lineas or []) or "Sin novedades.")
-            st.caption("Escribí cualquiera de estos títulos en el Asistente para ver el detalle.")
+            # Cada renglón es un acceso: al tocarlo, el Asistente muestra el detalle (Edu, 7/12/2026).
+            for i, (linea, opcion) in enumerate(zip(inf.lineas or [], inf.opciones or [])):
+                st.button(linea.replace("▫️ ", ""), key=f"tablero_{opcion}", use_container_width=True,
+                          type="secondary" if linea.startswith("▫️") else "primary",
+                          on_click=_pedir_al_asistente, args=(pedidos_asistente.POR_CLAVE[opcion].frases[0] + " de hoy",))
+            if not inf.lineas:
+                st.caption("Sin novedades.")
             return
         with st.spinner("Cargando el listado…"):
             tabla = tabla_de_vista(cual)
