@@ -39,6 +39,7 @@ import seccion_precios
 import resumen_descuentos
 import exportar
 from textos_ayuda import ayuda_oculta
+import vista_general
 
 from cache_seguro import cache_objetos
 
@@ -1654,6 +1655,49 @@ def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
                     st.rerun()
 
 
+# 📋 Vista general de A Registrar (pedido de Edu, 7/12/2026: "un vistazo general", como la de Germán): todos los
+# pendientes en lista compacta, un renglón por registro (serie · GTIN · quién · hora), agrupados por día y con el
+# rojo de atraso. Es solo para mirar: tildar y guardar sigue en "🗂️ Por día".
+ESTILO_VISTA_REGISTROS = """<style>
+.vista-registros { font-size: 1rem; line-height: 1.4; }
+.vista-registros .vr-dia { font-weight: 800; font-size: 1.1rem; margin: .7rem 0 .2rem; padding: .2rem .5rem;
+  border-left: 6px solid #0F766E; border-radius: 6px; background: #E6F4F1; color: #0F766E; }
+.vista-registros .vr-reg { border-bottom: 1px solid #E5E7EB; padding: .3rem .5rem; overflow-wrap: anywhere; }
+.vista-registros .vr-serie { font-family: monospace; font-weight: 800; font-size: 1.05rem; }
+.vista-registros .vr-det { color: #4B5563; font-size: .92rem; }
+</style>"""
+
+
+VER_COMO = ["🗂️ Por día", "📋 Vista general"]
+
+
+def ver_como(clave: str) -> bool:
+    """Los dos botones "🗂️ Por día / 📋 Vista general". Devuelve True si se eligió la vista general."""
+    return st.segmented_control("Ver como", VER_COMO, default=VER_COMO[0], key=clave,
+                                label_visibility="collapsed") == VER_COMO[1]
+
+
+def vista_general_registros(vista, clave: str = "pend", con_atraso: bool = True) -> None:
+    vista = vista_general.buscador(vista, ["serie", "gtin", "usuario", "lote", "fecha_registro", "revisado_por"], clave,
+                                   "serie, GTIN o nombre")
+    filas = []
+    for dia, del_dia in registro.por_dia(vista):
+        dias = dias_de_atraso(del_dia) if con_atraso else None
+        rojo = rojo_del_dia(dias)
+        estilo = f' style="border-color:{rojo[0]};background:{rojo[1]};color:{rojo[0]};"' if rojo else ""
+        filas.append(f'<div class="vr-dia"{estilo}>📅 {html.escape(dia)} ({len(del_dia)})'
+                     + (f" · ⏰ {dias} días" if rojo else "") + "</div>")
+        for r in del_dia.itertuples():
+            hora = sin_segundos(str(r.fecha_registro))[11:] or "—"
+            filas.append(f'<div class="vr-reg"><span class="vr-serie">{html.escape(r.serie or "—")}</span>'
+                         f'<div class="vr-det">GTIN {html.escape(r.gtin or "—")} · 👤 {html.escape(r.usuario or "—")}'
+                         f" · 🕒 {html.escape(hora)}"
+                         + (f" · ✔ {html.escape(r.revisado_por)}" if getattr(r, "revisado_por", "") else "")
+                         + "</div></div>")
+    st.markdown(ESTILO_VISTA_REGISTROS + '<div class="vista-registros">' + "".join(filas) + "</div>",
+                unsafe_allow_html=True)
+
+
 def descargas(tabla, nombre: str, clave: str) -> None:
     """Botón para bajar la tabla en Excel. El título y el nombre del archivo llevan
     el rango de fechas de lo que se está mostrando (según "Guardado el")."""
@@ -1689,8 +1733,13 @@ pendientes = datos[datos["revisado_por"] == ""]
 if tab_mios is not None:
     with tab_mios:
         todos_los_registros = registro.leer()
-        de_quien = st.segmented_control("Ver", ["👤 Lo mío", "👥 Todo el equipo"], default="👤 Lo mío",
-                                        key="ver_grabado", label_visibility="collapsed")
+        # Trazabilidad la ven solo las farmacéuticas (regla de Edu, 7/12/2026): el mostrador ve solo lo que subió
+        # cada uno. "👥 Todo el equipo" queda solo para el perfil de Omar (acceso total).
+        if perfiles.yo(PERFIL) == "Omar" or not CLAVES_PERFILES:
+            de_quien = st.segmented_control("Ver", ["👤 Lo mío", "👥 Todo el equipo"], default="👤 Lo mío",
+                                            key="ver_grabado", label_visibility="collapsed")
+        else:
+            de_quien = "👤 Lo mío"
         solo_mio = de_quien != "👥 Todo el equipo"
         mios = todos_los_registros[todos_los_registros["usuario"] == usuario["nombre"]] if solo_mio else todos_los_registros
         if mios.empty:
@@ -1706,7 +1755,22 @@ if tab_mios is not None:
                 vista_mia = vista_mia[vista_mia[["gtin", "serie", "lote"]].apply(
                     lambda col: col.str.upper().str.contains(b, regex=False)).any(axis=1)]
             st.write(f"{len(vista_mia)} registro(s).")
-            lista_de_tarjetas(vista_mia, "mios")
+            if ver_como("ver_mios"):
+                # 📋 Vista general de Lo que grabé (pedido de Edu, 7/12/2026): lo de esta semana (últimos 7 días).
+                import pandas as pd
+                from datetime import timedelta
+
+                fechas = pd.to_datetime(vista_mia["fecha_registro"].astype(str).str[:10], format="%d/%m/%Y",
+                                        errors="coerce").dt.date
+                desde = registro.ahora().date() - timedelta(days=6)
+                semana = vista_mia[fechas >= desde]
+                st.markdown(f"**📅 Esta semana: {len(semana)} registro(s)**")
+                if semana.empty:
+                    st.info("Esta semana todavía no hay nada grabado.")
+                else:
+                    vista_general_registros(semana, "mios", con_atraso=False)
+            else:
+                lista_de_tarjetas(vista_mia, "mios")
 
 if puede_ver_registros:
     with tab_pendientes:
@@ -1728,7 +1792,8 @@ if puede_ver_registros:
                             + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
                 tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
                 ayuda_oculta(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
-                      "Pasan a 📦 Archivados. Lo más nuevo arriba.")
+                      "Pasan a 📦 Archivados. Lo más nuevo arriba. **📋 Vista general** muestra todo de un vistazo, "
+                      "un renglón por registro (para tildar, volvé a 🗂️ Por día).")
                 # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
                 tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
@@ -1742,10 +1807,13 @@ if puede_ver_registros:
                     for r in filas:
                         st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
-                st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
-                guardar_todos("_arriba")
-                lista_de_tarjetas(vista, "pend", con_tilde=True)
-                guardar_todos("")
+                if ver_como("ver_pend"):
+                    vista_general_registros(vista)
+                else:
+                    st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+                    guardar_todos("_arriba")
+                    lista_de_tarjetas(vista, "pend", con_tilde=True)
+                    guardar_todos("")
                 descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado
@@ -1769,7 +1837,10 @@ if puede_ver_registros:
             st.write(f"{len(del_mes)} registro(s) en {registro.nombre_del_mes(mes)}.")
             columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
             tabla_mes = del_mes.iloc[::-1][list(columnas)].rename(columns=columnas)
-            lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
+            if ver_como("ver_mes"):  # 📋 Vista general de Archivados (pedido de Edu, 7/12/2026)
+                vista_general_registros(del_mes.iloc[::-1], f"mes_{mes}", con_atraso=False)
+            else:
+                lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
             descargas(tabla_mes, f"Listado de revisados de {registro.nombre_del_mes(mes)}", f"mes_{mes}")
             if not del_mes.empty:
                 with st.expander("↩️ ¿Se archivó uno por error? Volverlo a A Registrar"):

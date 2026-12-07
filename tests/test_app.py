@@ -132,6 +132,9 @@ def test_revisados_sin_columna_estado(tmp_path, monkeypatch):
     assert [c.value for c in at.tabs[2].code] == ["A1", "07795312020770"]
     textos = " ".join(m.value for m in at.tabs[2].markdown)
     assert "**Revisado por:** Claudia" in textos and "Leído del DataMatrix" not in textos
+    at.segmented_control(key="ver_mes").set_value("📋 Vista general").run()  # 📋 Archivados en lista (7/12)
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert not at.exception and "A1" in lista and "✔ Claudia" in lista
 
 
 def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
@@ -152,6 +155,25 @@ def test_seleccionar_todo_y_pasar_a_revisados(tmp_path, monkeypatch):
     archivados = registro.leer_mes(registro.meses_archivados()[0])
     assert sorted(archivados["serie"]) == ["A1", "A2", "A3"] and (archivados["revisado_por"] == "Fernanda").all()
     assert at.tabs[2].label == "📦 Archivados"
+
+
+def test_a_registrar_vista_general(tmp_path, monkeypatch):
+    """Pedido de Edu (7/12/2026): un vistazo general de A Registrar, un renglón por registro."""
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([dict(gtin="07795312020770", serie=s, usuario="Yesi") for s in ("A1", "A2")])
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    elegir(at, "Claudia").run()
+    at.segmented_control(key="ver_pend").set_value("📋 Vista general").run()
+    assert not at.exception
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert "A1" in lista and "A2" in lista and "GTIN 07795312020770" in lista and "👤 Yesi" in lista
+    assert "📅 Hoy (2)" in lista
+    assert not [c for c in at.checkbox if c.key == "todos_pend"]  # tildar sigue en 🗂️ Por día
+    at.text_input(key="buscar_vg_pend").input("a2").run()
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert "A2" in lista and "A1" not in lista
 
 
 def test_tildar_uno_solo_y_ver_mas(tmp_path, monkeypatch):
@@ -229,6 +251,13 @@ def test_mostrador_ve_lo_que_grabo(tmp_path, monkeypatch):
     assert not at.tabs[1].checkbox  # solo para mirar
     at.segmented_control(key="ver_grabado").set_value("👥 Todo el equipo").run()
     assert [c.value for c in at.tabs[1].code][::2] == ["DE_YESSI", "MIO1"]  # también lo de los demás
+    # 📋 Vista general: lo de la semana en lista compacta, con buscador (pedido de Edu, 7/12/2026).
+    at.segmented_control(key="ver_mios").set_value("📋 Vista general").run()
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert not at.exception and "DE_YESSI" in lista and "MIO1" in lista and "⏰" not in lista
+    at.text_input(key="buscar_vg_mios").input("yessi").run()
+    lista = next(m.value for m in at.markdown if '<div class="vista-registros">' in m.value)
+    assert "DE_YESSI" in lista and "MIO1" not in lista
 
 
 def test_cartel_se_grabaron_x_archivos(tmp_path, monkeypatch):
@@ -611,7 +640,17 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     # La bandeja queda limpia: el reporte salió de 🆕 Nuevos y está en 🔧 En proceso.
     assert not any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     assert [o.split(" (")[0].split()[-1] for o in at.segmented_control(key="lista_bandeja").options] == [
-        "finalizar", "proceso", "Finalizados"]  # sin el botón Nuevos: se ven solos de entrada (Edu, 4/12)
+        "finalizar", "proceso", "Finalizados", "general"]  # sin el botón Nuevos: se ven solos de entrada (Edu, 4/12)
+    # 📋 Vista general: todo en lista compacta, con quién, estado y el detalle (pedido de Edu, 7/12/2026).
+    at.segmented_control(key="lista_bandeja").set_value("general").run()
+    general = [m.value for m in at.markdown if '<div class="vista-general">' in m.value]
+    assert not at.exception and general and "No hay Ibupirac 600" in general[0] and "🏢 Compras Medicamentos" in general[0]
+    at.text_input(key="buscar_vg_german").input("compras maria").run()  # 🔎 sin acentos ni mayúsculas
+    assert any('<div class="vista-general">' in m.value for m in at.markdown)
+    at.text_input(key="buscar_vg_german").input("zzz").run()
+    assert not any('<div class="vista-general">' in m.value for m in at.markdown)
+    assert any("No hay nada con «zzz»" in w.value for w in at.warning)
+    at.text_input(key="buscar_vg_german").input("").run()
     at.segmented_control(key="lista_bandeja").set_value("proceso").run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
@@ -634,6 +673,19 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert len(registro.leer_pedidos()) == 1  # primero pregunta dos veces
     _boton(at, "Sí, eliminar para siempre").click().run()
     assert not at.exception and registro.leer_pedidos().empty
+    # 👥 Por persona y 🔁 Faltantes repetidos (pedido de Edu, 7/12/2026).
+    registro.guardar_pedido("Yesica Guzmán", "💡 Sugerencia", "Más bolsas")
+    registro.guardar_pedido("Maxi", "🚫 Faltante", "📦 TAFIROL DUO CPR X 10 · ID 44505")
+    registro.guardar_pedido("Silvia", "🚫 Faltante", "📦 Tafirol Duo cpr x 10 · Stock actual 0")
+    at.run()
+    at.segmented_control(key="lista_bandeja").set_value("general").run()
+    at.segmented_control(key="general_filtro").set_value("persona").run()
+    general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
+    assert not at.exception and "👤 Yesica Guzmán · 1 reporte(s)" in general and "👤 Maxi" in general
+    at.segmented_control(key="general_filtro").set_value("repetidos").run()
+    general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
+    assert not at.exception and "TAFIROL DUO CPR X 10 · 2 veces" in general and "Maxi, Silvia" in general
+    at.segmented_control(key="general_filtro").set_value("sin_finalizar").run()
 
 
 def test_bandeja_de_german_sin_clave_cargada_no_abre():
@@ -1231,6 +1283,21 @@ def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
     at.button(key="btn_modo_precios").click().run()
     precios = [o for p in at.pills if (p.key or "").startswith("quien_precios") for o in p.options]
     assert precios and not any(n in o for o in precios for n in ("Claudia", "Fernanda", "Johana", "Blanca", "Germán"))
+
+
+
+def test_perfil_mostrador_ve_solo_lo_suyo_en_lo_grabado(tmp_path, monkeypatch):
+    """Regla de Edu (7/12/2026): trazabilidad la ven solo las farmacéuticas; el mostrador, solo lo que subió."""
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([dict(gtin="07795312020770", serie="DE_MAXI", usuario="Maxi"),
+                      dict(gtin="07795312020770", serie="DE_SILVIA", usuario="Silvia")])
+    at = _entrar(_con_perfiles(), "mostra")
+    elegir(at, "Maxi").run()
+    assert not at.exception and not [s for s in at.segmented_control if s.key == "ver_grabado"]
+    codigos = [c.value for t in at.tabs for c in t.code]
+    assert "DE_MAXI" in codigos and "DE_SILVIA" not in codigos
 
 
 def _personas(at, prefijo):
