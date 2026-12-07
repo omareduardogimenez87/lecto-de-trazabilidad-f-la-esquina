@@ -950,6 +950,156 @@ def _vista_general(lista: list[Oferta], definicion: dict, criterio: str, filtros
         st.markdown(ESTILO_VISTA + '<div class="vista-precios">' + "".join(html_filas) + "</div>", unsafe_allow_html=True)
 
 
+def _lista_compacta(filas: list[dict], clave: str, ejemplo: str, vacio: str) -> None:
+    """Lista de un renglón por ítem, agrupada, con el 🔎 buscador común (vista_general.buscador).
+    Cada fila: {"grupo", "titulo", "detalle"}."""
+    import html as _html
+
+    import pandas as pd
+
+    import vista_general
+
+    if not filas:
+        st.info(vacio)
+        return
+    tabla = pd.DataFrame(filas)
+    st.caption(f"📋 {len(tabla)} en total")
+    tabla = vista_general.buscador(tabla, ["grupo", "titulo", "detalle"], clave, ejemplo)
+    partes = []
+    for g, del_grupo in tabla.groupby("grupo", sort=False):
+        partes.append(f'<div class="vp-grupo">{_html.escape(str(g))} ({len(del_grupo)})</div>')
+        for r in del_grupo.itertuples():
+            partes.append(f'<div class="vp-art"><span class="vp-nom">{_html.escape(str(r.titulo))}</span>'
+                          f'<div class="vp-det">{_html.escape(str(r.detalle))}</div></div>')
+    if partes:
+        st.markdown(ESTILO_VISTA + '<div class="vista-precios">' + "".join(partes) + "</div>", unsafe_allow_html=True)
+
+
+def _vg_impresos() -> list[dict]:
+    """🖨️ Qué se imprimió, cuándo y cuántos (lo que está colgado en el salón)."""
+    try:
+        df = registro.leer_impresos()
+    except Exception:
+        return []
+    filas = []
+    for r in df.iloc[::-1].itertuples():
+        fecha = str(r.fecha or "")
+        filas.append({"grupo": f"📅 {fecha[:10] or 'sin fecha'}", "titulo": f"{r.nombre or r.codigo} · {r.cantidad or 1} cartel(es)",
+                      "detalle": " · ".join(x for x in (str(r.codigo or ""), fecha[11:16], f"👤 {r.usuario}" if r.usuario else "") if x)})
+    return filas
+
+
+def _vg_por_vencer(del_word: list[Oferta], del_excel: list[Oferta], dias: int = 7) -> list[dict]:
+    """⏳ Ofertas que vencen en los próximos 7 días."""
+    dia, vistos, filas = hoy(), set(), []
+    for o in sorted(del_word + del_excel, key=lambda o: (o.hasta or date.max, o.producto)):
+        if not o.hasta or o.vigencia(dia) != "vigente" or (o.hasta - dia).days > dias:
+            continue
+        k = (ofertas.solo_digitos(o.codigo).lstrip("0") or o.producto, o.hasta)
+        if k in vistos:
+            continue
+        vistos.add(k)
+        faltan = (o.hasta - dia).days
+        filas.append({"grupo": f"⏳ Vence el {o.hasta:%d/%m}" + (" (hoy)" if faltan == 0 else f" (en {faltan} día(s))"),
+                      "titulo": f"{o.producto} {o.presentacion}".strip() + f" · {o.texto_oferta()}",
+                      "detalle": " · ".join(x for x in (o.codigo or "📦 toda la línea", o.laboratorio) if x)})
+    return filas
+
+
+def _vg_faltan_precio(del_word: list[Oferta], del_excel: list[Oferta]) -> list[dict]:
+    """💸 Artículos con oferta y código, sin precio regular cargado (ni en el Excel ni temporal ni aprobado)."""
+    dia, vistos, filas = hoy(), set(), []
+    lista = carteles.con_precios_cargados(del_word + del_excel, dict(_precios_cargados()))
+    for o in sorted(lista, key=lambda o: (o.laboratorio or "", o.producto)):
+        c = ofertas.solo_digitos(o.codigo).lstrip("0")
+        if not c or c in vistos or o.vigencia(dia) != "vigente" or o.precio is not None or o.precio_oferta is not None:
+            continue
+        vistos.add(c)
+        origen = proveedores.NOMBRE if o.origen == "proveedores" else carteles.NOMBRE_MES
+        filas.append({"grupo": f"🏭 {o.laboratorio}" if o.laboratorio else f"🛍️ {origen}",
+                      "titulo": f"{o.producto} {o.presentacion}".strip() + f" · {o.texto_oferta()}",
+                      "detalle": o.codigo + (f" · hasta {o.hasta:%d/%m}" if o.hasta else "")})
+    return filas
+
+
+def _vg_descuentos() -> list[dict]:
+    """🎟️ Cada laboratorio con su % (Ofertas Proveedores/Laboratorio) y su código para escanear."""
+    from collections import defaultdict
+
+    from lector import bonos
+
+    dia, filas = hoy(), []
+    try:
+        lista = bonos.leer()
+    except Exception:
+        lista = []
+    for b in lista:
+        codigo = b.codigo if b.tiene_codigo else b.codigo.lower()
+        filas.append({"grupo": "🎟️ Códigos para escanear el descuento", "titulo": b.laboratorio + (f" ({b.marcas})" if b.marcas else ""),
+                      "detalle": codigo + (" · aplica descuento, el % se ve en Zafiro" if b.sin_porcentaje_cargado else "")})
+    por_lab: dict[str, dict] = defaultdict(lambda: {"pct": set(), "n": 0, "hasta": set()})
+    for o in _de_proveedores(_mtime(proveedores.ARCHIVO), dia):
+        d = por_lab[o.laboratorio or "—"]
+        d["n"] += 1
+        if o.descuento:
+            d["pct"].add(round(o.descuento * 100))
+        if o.hasta:
+            d["hasta"].add(o.hasta)
+    for lab, d in sorted(por_lab.items()):
+        pcts = sorted(d["pct"])
+        rango = "sin %" if not pcts else f"{pcts[0]}%" if pcts[0] == pcts[-1] else f"{pcts[0]} a {pcts[-1]}%"
+        filas.append({"grupo": f"💄💅 {proveedores.NOMBRE}", "titulo": f"{lab} · {rango}",
+                      "detalle": f"{d['n']} artículo(s)" + (f" · hasta el {max(d['hasta']):%d/%m}" if d["hasta"] else "")})
+    return filas
+
+
+def _vg_borradores() -> list[dict]:
+    """✏️ Borradores de precios: pendientes, temporales, aprobados y rechazados (solo Omar)."""
+    nombres = {registro.BORRADOR: "📝 Pendientes", registro.TEMPORAL: "⏳ Temporales (ya se usan)",
+               registro.APROBADO: "✅ Aprobados", registro.RECHAZADO: "❌ Rechazados"}
+    filas = []
+    for b in sorted(_borradores(), key=lambda b: list(nombres).index(b.get("estado")) if b.get("estado") in nombres else 9):
+        precio = carteles.plata(float(b["precio"])) if str(b.get("precio") or "").strip() else "sin precio"
+        filas.append({"grupo": nombres.get(b.get("estado"), b.get("estado") or "—"),
+                      "titulo": f"{b.get('producto', '')} {b.get('presentacion', '')}".strip() + f" · {precio}",
+                      "detalle": " · ".join(x for x in (b.get("codigo"), f"👤 {b.get('propuso')}" if b.get("propuso") else "",
+                                                        str(b.get("fecha") or "")[:16]) if x)})
+    return filas
+
+
+def _vg_notas() -> list[dict]:
+    """📝 Todas las notas para Omar, con quién las mandó (solo Omar)."""
+    try:
+        df = registro.leer_notas()
+    except Exception:
+        return []
+    return [{"grupo": f"📅 {str(r.fecha or '')[:10] or 'sin fecha'}", "titulo": str(r.nota or ""),
+             "detalle": f"👤 {r.usuario}" + (f" · {str(r.fecha)[11:16]}" if len(str(r.fecha or "")) > 11 else "")}
+            for r in df.itertuples()]
+
+
+def _vistas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """🗒️ Vistas generales de Gestión de Precios (pedido de Omar, 7/12/2026): cada una en lista compacta y con buscador.
+    Borradores y Notas las ve solo Omar."""
+    st.session_state["_panel_dibujado"] = True
+    vistas = {"impresos": ("🖨️ Carteles impresos", _vg_impresos, "aveno, Johana, 05/12"),
+              "vencer": ("⏳ Por vencer (7 días)", lambda: _vg_por_vencer(del_word, del_excel), "tafirol, 2x1"),
+              "faltan": ("💸 Precios que faltan", lambda: _vg_faltan_precio(del_word, del_excel), "vichy, 779..."),
+              "descuentos": ("🎟️ Descuentos por laboratorio", _vg_descuentos, "panalab, 25%")}
+    if _es_omar():
+        vistas["borradores"] = ("✏️ Borradores de precios", _vg_borradores, "pendientes, Johana")
+        vistas["notas"] = ("📝 Notas para Omar", _vg_notas, "cartel, Yessi")
+    st.markdown("### 🗒️ Vistas generales")
+    if st.session_state.get("vista_precios") not in vistas:
+        st.session_state["vista_precios"] = "impresos"
+    elegida = st.segmented_control("Ver", list(vistas), key="vista_precios", format_func=lambda k: vistas[k][0],
+                                   label_visibility="collapsed", width="stretch") or "impresos"
+    titulo, armar, ejemplo = vistas[elegida]
+    with st.spinner("Armando la lista…"):
+        filas = armar()
+    _lista_compacta(filas, f"precios_{elegida}", ejemplo, f"No hay nada en {titulo} por ahora.")
+
+
 def _ayuda(texto: str) -> None:
     """❓ chico y discreto: los textos de ayuda van escondidos (regla de Omar, 4/12; reforzada el 5/12/2026)."""
     from textos_ayuda import ayuda_oculta as ayuda
@@ -1826,6 +1976,7 @@ HERRAMIENTAS = [
     ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),
     # "✏️ Crear o editar artículo" se sacó (Omar, 5/12/2026): el alta es al escanear un código nuevo.
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
+    ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
 
@@ -1902,6 +2053,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "dosx1": lambda: _dosx1(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "notas": _notas,
+        "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
     }
     if abierta in dibujar:
