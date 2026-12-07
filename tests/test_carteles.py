@@ -11,6 +11,15 @@ from lector import carteles, ofertas, precios
 from lector.ofertas import Oferta
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
+
+
+def abrir(at, clave):
+    """Abre la página de una sección (Edu, 7/12/2026): desde el menú o desde los cuadros de abajo de otra página.
+    Si ya está abierta, no la cierra."""
+    if at.session_state[clave] if clave in at.session_state else False:
+        return at
+    claves = [b.key for b in at.button]
+    return at.button(key=f"btn_{clave}" if f"btn_{clave}" in claves else f"ir_{clave}").click()
 HOY = date(2026, 11, 24)
 EXCEL = ofertas.leer()
 WORD = precios.leer(anio=2026)
@@ -193,7 +202,7 @@ def test_seccion_precios_con_la_pistola():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.run()
-    at.button(key="btn_modo_precios").click().run()
+    abrir(at, "modo_precios").run()
     assert not at.exception and "usuario" not in at.session_state  # sin elegir usuario de Trazabilidad
     assert not any(t.key.startswith("pistola_") for t in at.text_input)  # primero el nombre
     elegir_quien(at)
@@ -235,6 +244,9 @@ def test_clave_de_precios_entra_solo_a_precios():
     at.text_input(key="clave_ingresada").input("perfumeria")
     at.button[0].click().run()
     assert not at.exception and not any(p.key.startswith("usuario_") for p in at.pills)
+    # Primero ¿Quién sos? con las personas del perfil (Edu, 7/12/2026)
+    next(p for p in at.pills if (p.key or "").startswith("activa_entrada_") and "Johana" in p.format_func("Johana")
+         and p.format_func("Johana").endswith(tuple(p.options))).set_value("Johana").run()
     elegir_quien(at)
     assert at.button(key="herr_mes")  # el menú ¿Qué querés hacer?
     assert not any(b.label == "⬅️ Volver a la app" for b in at.button)
@@ -244,7 +256,7 @@ def test_clave_de_precios_sin_clave_general():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["clave_precios"] = "perfumeria"
     at.run()
-    at.button(key="btn_modo_precios").click().run()
+    abrir(at, "modo_precios").run()
     assert not any(t.key.startswith("pistola_") for t in at.text_input)
     at.text_input(key="clave_precios_txt").input("perfumeria")
     next(b for b in at.button if b.label == "Entrar").click().run()
@@ -377,7 +389,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.button(key="enviar_nota_precios").click().run()
     assert registro.leer_notas()["usuario"].tolist() == ["Johana Gallo (Perfumería) (Precios)"]
     # Omar entra con su clave y aprueba, ahora desde su pestaña ✅ Validar de Trazabilidad (pedido de Edu, 2/12/2026)
-    at.button(key="btn_modo_trazabilidad").click().run()
+    abrir(at, "modo_trazabilidad").run()
     next(p for p in at.pills if (p.key or "").startswith("usuario_") and any(o.endswith("Omar G.") for o in p.options)).set_value("Omar").run()
     at.text_input(key="clave_validar_txt").input("clave-de-prueba")
     at.button[[b.label for b in at.button].index("Entrar")].click().run()
@@ -386,7 +398,7 @@ def test_proponer_validar_y_notas_en_la_app(tmp_path, monkeypatch):
     at.button(key=f"aprobar_{id_}").click().run()
     assert not at.exception and registro.leer_borradores()["estado"].tolist() == ["aprobado"]
     # Ahora el código sale con el precio validado
-    at.button(key="btn_modo_precios").click().run()
+    abrir(at, "modo_precios").run()
     elegir_quien(at)
     herramienta(at, "escanear")
     at.button(key="ir_lista_menu").click().run()  # el lector está en el menú; la lista, con su botón (5/12)
@@ -531,7 +543,7 @@ def test_precios_tipo_autogestion_una_pantalla_por_vez():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.run()
-    at.button(key="btn_modo_precios").click().run()
+    abrir(at, "modo_precios").run()
     elegir_quien(at)
     assert any("¿Qué querés hacer?" in m.value for m in at.markdown) and hay_pistola(at)  # lector en el menú (5/12)
     escanear(at, "7798140257998")

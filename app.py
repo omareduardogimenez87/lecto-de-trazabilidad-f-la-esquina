@@ -630,9 +630,9 @@ def _salir_del_perfil() -> None:
     en_linea.salir()  # deja de figurar en línea enseguida
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
               "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
-              "persona_activa", "pedido_de", "quien_precios"):
+              "persona_activa", "pedido_de", "quien_precios", "activa_entrada", "activa"):
         st.session_state.pop(k, None)
-    for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios)_\d+$", str(k))]:
+    for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios|activa_entrada|activa)_\d+$", str(k))]:
         st.session_state.pop(k, None)  # los botones de personas, sin nadie marcado
 
 
@@ -659,6 +659,8 @@ def ve(que: str) -> bool:
         return PERFIL in (None, "Farmacéuticas", "Omar")  # Omar ve todo (Edu, 7/12); sin contraseñas (None), todo
     if que in _DUENO and _DUENO[que] not in CLAVES_PERFILES:
         return True
+    if que == "precios" and not perfiles.ve_seccion_la_persona(PERFIL, "precios", st.session_state.get(quien_sos.ACTIVA)):
+        return False  # Gastón y Analía (Perfu) no ven Precios (Edu, 4/12/2026)
     return perfiles.ve(PERFIL, que)
 
 
@@ -695,6 +697,28 @@ if PERFIL:
                 ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
                 ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
+    # ¿Quién sos? apenas se pone la contraseña (pedido de Edu, 7/12/2026): se elige una vez, con las personas del
+    # perfil, y ese dibujo queda fijo en todas las secciones hasta Salir. Solo se cambia con 🔄 Cambiar de usuario,
+    # que está acá arriba (en las secciones ya no se vuelven a ver los dibujos). Omar y Germán entran como ellos.
+    _GENTE = quien_sos.cargar_usuarios()
+    _de_entrada = {n: _GENTE[n] for n in perfiles.quienes(PERFIL) if n in _GENTE}
+    if perfiles.yo(PERFIL) and not st.session_state.get(quien_sos.ACTIVA):
+        st.session_state[quien_sos.ACTIVA] = perfiles.yo(PERFIL)
+    if perfiles.yo(PERFIL) == "Omar":  # Omar puede pasar a ser otro (por ejemplo, una farmacéutica) para probar
+        _de_entrada = quien_sos.de_trazabilidad(_GENTE)
+    elif perfiles.yo(PERFIL):
+        _de_entrada = {}
+    if len(_de_entrada) == 1 and not st.session_state.get(quien_sos.ACTIVA):
+        st.session_state[quien_sos.ACTIVA] = next(iter(_de_entrada))
+    if _de_entrada and st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
+        with st.container(border=True, key="quien_entrada"):
+            quien_sos.botones(_de_entrada, "activa_entrada", titulo="👋 ¿Quién sos? Tocá tu nombre")
+        if st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
+            st.stop()
+    _arriba = _de_entrada or {n: _GENTE[n] for n in [perfiles.yo(PERFIL)] if n in _GENTE}
+    if st.session_state.get(quien_sos.ACTIVA) in _arriba:
+        quien_sos.fila_de_avatares(st.session_state[quien_sos.ACTIVA], _arriba, "activa", "_arriba",
+                                   en_secciones=False)
     # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
     en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
 
@@ -751,6 +775,8 @@ zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
 # Equipo TI como sección grande, del mismo tamaño que las otras y en todos los perfiles (pedido de Edu, 4/12/2026):
 # donde el perfil no lo ubica, va debajo de la última sección.
 zona_ti = _zonas.get("ti") or st.container()
+# Al final de cada página: los accesos a las otras secciones (pedido de Edu, 7/12/2026).
+zona_accesos = st.container()
 
 ESTILO_DESPLEGABLES = """<style>
 /* Un poco de aire entre una sección y otra (pedido de Edu, 4/12/2026). */
@@ -816,11 +842,33 @@ st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german")
 
+# Cada sección es su propia página (pedido de Edu, 7/12/2026): al tocarla se ve solo ella, con el Asistente
+# siempre arriba, y al final dos cuadros para ir directo a las otras secciones del perfil + 🏠 Menú principal.
+# PAGINA = la sección abierta (None = menú principal, con todos los botones).
+SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad"),
+             "modo_precios": ("precios", "🏷️ Gestión de Precios"),
+             "modo_german": ("reportes", "📢📬 Reportes a Germán ROC")}
+
+
+def secciones_del_perfil() -> list[str]:
+    """Las secciones que ve el perfil, en su orden (perfiles.py)."""
+    def la_ve(clave: str) -> bool:
+        que = SECCIONES[clave][0]
+        return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
+
+    por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
+    return [por_que[q] for q in perfiles.orden(PERFIL) if q in por_que and la_ve(por_que[q])]
+
+
+PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
+
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
     """Botón grande que abre y cierra una sección (la flecha ▾ gira al abrir). Devuelve si está abierta.
     El estado se guarda en st.session_state[clave] (modo_trazabilidad, modo_precios, modo_german)."""
     abierto = bool(st.session_state.get(clave))
+    if PAGINA and clave != PAGINA:  # está abierta otra página: este botón no se ve (va abajo, en los cuadros)
+        return False
 
     def cambiar():
         st.session_state[clave] = not st.session_state.get(clave)
@@ -3582,6 +3630,47 @@ URL_TICKETS = "https://area-t-i-tickets.vercel.app/"
 # Del mismo tamaño que Reportes a Germán, con los colores de Área TI (pedido de Edu, 4/12/2026).
 logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:2.1rem; width:2.1rem; flex:none;'
         f' border-radius:50%; box-shadow: 0 0 0 2px #22C55E;">' if LOGO_TI.exists() else "🛠️")
+
+
+def ir_a_pagina(clave: str | None) -> None:
+    """Abre esa sección como página (o el menú principal con None) y sube la pantalla al Asistente."""
+    for otro in DESPLEGABLES:
+        st.session_state[otro] = otro == clave
+    if clave == "modo_precios":
+        seccion_precios.olvidar_persona()
+    elif clave == "modo_german":
+        seccion_german.olvidar_persona()
+    animacion.ir_a(f"desplegable_{clave}" if clave else "consultas")
+
+
+def accesos_rapidos_abajo() -> None:
+    """Dos cuadros juntos con las otras secciones del perfil y, debajo, 🏠 Menú principal chico."""
+    otras = [c for c in secciones_del_perfil() if c != PAGINA]
+    reglas = []
+    if otras:
+        st.markdown('<div class="ir-a-titulo">Ir a otra sección</div>', unsafe_allow_html=True)
+        with st.container(horizontal=True, gap="small", key="ir_a_cuadros"):
+            for c in otras:
+                st.button(SECCIONES[c][1], key=f"ir_{c}", on_click=ir_a_pagina, args=(c,), width="stretch")
+                fuerte, claro, texto, _ = COLORES_MENUS[c]
+                b = f".st-key-ir_{c} button"
+                reglas.append(f"{b}, {b}:hover, {b}:focus:not(:active) {{ min-height: 4.2rem; border-radius: 14px;"
+                              f" border: 2px solid {fuerte}66; border-top: 6px solid {fuerte};"
+                              f" background: linear-gradient(180deg, {claro}, #ffffff); color: {texto}; }}"
+                              f"{b} p {{ font-size: 1.05rem !important; font-weight: 800; color: {texto};"
+                              f" white-space: normal; line-height: 1.2; }}")
+    with st.container(key="ir_menu", horizontal=True, horizontal_alignment="center"):
+        st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,))
+    st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size: .85rem; font-weight: 700; color: #6b6b6b; }"
+                ".st-key-ir_a_cuadros > div { flex: 1 1 0 !important; min-width: 0 !important; }"
+                                ".st-key-ir_menu button { border-radius: 2rem; min-height: 2.2rem; padding: .1rem 1rem; }"
+                ".st-key-ir_menu button p { font-size: .9rem !important; }" + "".join(reglas) + "</style>",
+                unsafe_allow_html=True)
+
+
+if PAGINA:
+    with zona_accesos:
+        accesos_rapidos_abajo()
 with zona_ti, st.container(key="ti_grande"):
     st.markdown(
         f"""<a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:.6rem;
@@ -3596,7 +3685,10 @@ with zona_ti, st.container(key="ti_grande"):
 
 # Contactos: página oficial, WhatsApp y correo de la sucursal y de Ventas Online, juntos en un desplegable
 # cerrado (pedido de Edu, 30/11/2026). Germán ROC y Equipo TI quedan afuera.
-with st.expander("📇 Contactos"):
+if PAGINA:  # en una página no van Equipo TI ni Contactos: están en el menú principal (Edu, 7/12/2026)
+    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
+                unsafe_allow_html=True)
+with st.container(key="contactos"), st.expander("📇 Contactos"):
     # Acceso a la página oficial, con los colores de la web (verde lima, amarillo y violeta) y la cruz de La Esquina.
     URL_WEB = "https://farmacialaesquina.com.ar/"
     cruz = (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'

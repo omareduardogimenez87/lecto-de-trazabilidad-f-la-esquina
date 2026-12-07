@@ -7,6 +7,15 @@ from streamlit.testing.v1 import AppTest
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
+def abrir(at, clave):
+    """Abre la página de una sección (Edu, 7/12/2026): desde el menú o desde los cuadros de abajo de otra página.
+    Si ya está abierta, no la cierra."""
+    if at.session_state[clave] if clave in at.session_state else False:
+        return at
+    claves = [b.key for b in at.button]
+    return at.button(key=f"btn_{clave}" if f"btn_{clave}" in claves else f"ir_{clave}").click()
+
+
 
 
 def tocar(at, prefijo, nombre):
@@ -511,6 +520,8 @@ def test_contrasena_de_la_app():
     assert at.error and not [t for t in at.text_input if t.key == "consulta_txt"]
     at.text_input(key="clave_ingresada").input("mitre123")
     at.button[0].click().run()
+    assert _personas(at, "activa_entrada")  # primero ¿Quién sos? (Edu, 7/12/2026)
+    tocar(at, "activa_entrada", "Yessi").run()
     assert [t for t in at.text_input if t.key == "consulta_txt"]
 
 
@@ -881,15 +892,15 @@ def test_asistente_arriba_y_secciones_desplegables():
     desplegables = [k for k in claves if k in ("btn_modo_trazabilidad", "btn_modo_precios", "btn_modo_german")]
     assert desplegables == ["btn_modo_trazabilidad", "btn_modo_precios", "btn_modo_german"]
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # Precios cerrado
-    at.button(key="btn_modo_precios").click().run()
+    abrir(at, "modo_precios").run()
     tocar(at, "quien_precios", "Johana").run()
     assert [b for b in at.button if b.key == "herr_mes"]  # el menú ¿Qué querés hacer?
-    at.button(key="btn_modo_german").click().run()
+    abrir(at, "modo_german").run()
     assert not at.session_state["modo_precios"]  # al abrir uno se cierra el otro (pedido de Edu, 2/12/2026)
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]
     assert at.button(key="btn_modo_german").label == "📢📬 Reportes a Germán ROC"
     assert at.session_state["pedido_de"] == "Johana"  # la que se eligió en Precios sigue elegida (Edu, 4/12/2026)
-    at.button(key="btn_modo_precios").click().run()
+    abrir(at, "modo_precios").run()
     assert [b for b in at.button if b.key == "herr_mes"]  # el menú de Precios (con el lector arriba, 5/12)
     assert at.text_input(key="consulta_txt")  # el buscador del Asistente sigue arriba
 
@@ -984,7 +995,7 @@ def test_clave_apenas_tocan_el_dibujo(tmp_path, monkeypatch):
     assert not at.exception and at.session_state["farmaceutica_ok"]
     assert at.tabs[0].label == "📝 A Registrar" and at.tabs[2].label == "📦 Archivados"
 
-    at.button(key="btn_modo_precios").click().run()
+    abrir(at, "modo_precios").run()
     tocar(at, "quien_precios", "Germán").run()
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # sin clave, no entra
     assert "clave_dialogo_german_ok" in [t.key for t in at.text_input]
@@ -1038,7 +1049,7 @@ def test_contrasena_entra_sola_sin_apretar_entrar():
     at.text_input(key="clave_ingresada").input("mitre").run()  # todavía escribiendo
     assert not at.error and not [t for t in at.text_input if t.key == "consulta_txt"]
     at.text_input(key="clave_ingresada").input("mitre123").run()  # sin tocar Entrar
-    assert not at.exception and [t for t in at.text_input if t.key == "consulta_txt"]
+    assert not at.exception and _personas(at, "activa_entrada")  # entró: ¿Quién sos? (Edu, 7/12/2026)
 
 
 def _padron_de_prueba(monkeypatch, clave="prueba", mes=None):
@@ -1214,9 +1225,16 @@ def _con_perfiles():
     return at.run()
 
 
-def _entrar(at, clave):
+PRIMERO = {"mostra": "Yessi", "farma": "Claudia", "perfu": "Johana"}
+
+
+def _entrar(at, clave, quien=None):
+    """Pone la contraseña y, si el perfil pregunta "¿Quién sos?" (Edu, 7/12/2026), elige a `quien`."""
     at.text_input(key="clave_ingresada").input(clave).run()
     assert not at.exception
+    if [p for p in at.pills if (p.key or "").startswith("activa_entrada_")]:
+        tocar(at, "activa_entrada", quien or PRIMERO[clave]).run()
+        assert not at.exception
     return at
 
 
@@ -1230,14 +1248,13 @@ def test_perfil_mostrador_no_ve_farmaceuticas_ni_bandeja():
     assert any("Entraste como" in m.value and "Mostrador" in m.value for m in at.markdown)  # con su ícono (4/12)
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # Asistente
     assert not any("Claudia" in o or "Fernanda" in o for o in _personas_traz(at))
-    at.button(key="btn_modo_german").click().run()
+    abrir(at, "modo_german").run()
     assert not at.exception and not [t for t in at.tabs if "Bandeja" in t.label]
 
 
 def test_perfil_farmaceuticas_abre_trazabilidad_sin_otra_clave():
-    at = _entrar(_con_perfiles(), "farma")
+    at = _entrar(_con_perfiles(), "farma", "Claudia")
     assert at.session_state["modo_trazabilidad"] and at.session_state["farmaceutica_ok"]
-    elegir(at, "Claudia").run()
     assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
 
 
@@ -1248,16 +1265,15 @@ def test_perfil_german_abre_su_bandeja():
 
 def test_perfil_omar_ve_validar_sin_otra_clave():
     at = _entrar(_con_perfiles(), "omar1")
-    at.button(key="btn_modo_trazabilidad").click().run()
+    abrir(at, "modo_trazabilidad").run()
     assert at.session_state["usuario"] == "Omar"  # ya queda elegido él (Edu, 4/12/2026)
     assert not at.exception and "✅ Validar" in [t.label for t in at.tabs]
     assert "clave_validar_txt" not in [t.key for t in at.text_input]
 
 
 def test_perfil_mostrador_no_ve_validar_y_salir_pide_la_clave():
-    at = _entrar(_con_perfiles(), "mostra")
-    at.button(key="btn_modo_trazabilidad").click().run()
-    elegir(at, "Yessi").run()  # Omar ya no está en el perfil Mostrador (Edu, 4/12/2026)
+    at = _entrar(_con_perfiles(), "mostra", "Yessi")  # Omar ya no está en el perfil Mostrador (Edu, 4/12/2026)
+    abrir(at, "modo_trazabilidad").run()
     assert "✅ Validar" not in [t.label for t in at.tabs]
     at.button(key="salir_perfil").click().run()
     assert "clave_ingresada" not in [t.key for t in at.text_input]  # primero pregunta si está seguro
@@ -1266,24 +1282,28 @@ def test_perfil_mostrador_no_ve_validar_y_salir_pide_la_clave():
     at.button(key="salir_perfil").click().run()
     at.button(key="salir_si").click().run()
     assert "clave_ingresada" in [t.key for t in at.text_input]
+    at.text_input(key="clave_ingresada").input("mostra").run()  # al volver a entrar, pregunta de nuevo quién es
+    assert _personas(at, "activa_entrada") and "consulta_txt" not in [t.key for t in at.text_input]
 
 
-def test_perfil_farmaceuticas_orden_y_solo_sus_dibujos():
-    """Pedido de Edu (4/12/2026): Trazabilidad, Reportes, Asistente y Precios; solo Claudia y Fernanda."""
-    at = _entrar(_con_perfiles(), "farma")
-    personas = _personas_traz(at)
-    assert any("Claudia" in o for o in personas) and not any("Omar" in o or "Maxi" in o for o in personas)
-    at.button(key="btn_modo_precios").click().run()
-    precios = [o for p in at.pills if (p.key or "").startswith("quien_precios") for o in p.options]
-    assert precios and all(("Claudia" in o or "Fernanda" in o) for o in precios)
+def test_perfil_farmaceuticas_quien_sos_al_entrar_solo_ellas():
+    """Pedido de Edu (7/12/2026): al poner la contraseña, primero ¿Quién sos? con las personas del perfil."""
+    at = _con_perfiles()
+    at.text_input(key="clave_ingresada").input("farma").run()
+    entrada = _personas(at, "activa_entrada")
+    assert any("Claudia" in o for o in entrada) and not any("Omar" in o or "Maxi" in o for o in entrada)
+    assert "consulta_txt" not in [t.key for t in at.text_input]  # hasta elegir, nada más
+    tocar(at, "activa_entrada", "Fernanda").run()
+    abrir(at, "modo_precios").run()
+    assert not at.exception and at.session_state["quien_precios"] == "Fernanda"
+    assert not _personas(at, "quien_precios")  # en la sección ya no se vuelven a ver los dibujos
 
 
 def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
-    at = _entrar(_con_perfiles(), "mostra")
-    at.button(key="btn_modo_precios").click().run()
-    precios = [o for p in at.pills if (p.key or "").startswith("quien_precios") for o in p.options]
-    assert precios and not any(n in o for o in precios for n in ("Claudia", "Fernanda", "Johana", "Blanca", "Germán"))
-
+    at = _con_perfiles()
+    at.text_input(key="clave_ingresada").input("mostra").run()
+    entrada = _personas(at, "activa_entrada")
+    assert entrada and not any(n in o for o in entrada for n in ("Claudia", "Fernanda", "Johana", "Blanca", "Germán"))
 
 
 def test_perfil_mostrador_ve_solo_lo_suyo_en_lo_grabado(tmp_path, monkeypatch):
@@ -1293,8 +1313,7 @@ def test_perfil_mostrador_ve_solo_lo_suyo_en_lo_grabado(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
     registro.guardar([dict(gtin="07795312020770", serie="DE_MAXI", usuario="Maxi"),
                       dict(gtin="07795312020770", serie="DE_SILVIA", usuario="Silvia")])
-    at = _entrar(_con_perfiles(), "mostra")
-    elegir(at, "Maxi").run()
+    at = _entrar(_con_perfiles(), "mostra", "Maxi")
     assert not at.exception and not [s for s in at.segmented_control if s.key == "ver_grabado"]
     codigos = [c.value for t in at.tabs for c in t.code]
     assert "DE_MAXI" in codigos and "DE_SILVIA" not in codigos
@@ -1307,34 +1326,43 @@ def _personas(at, prefijo):
 def test_perfil_omar_ve_todo_sin_otras_claves():
     """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
     at = _entrar(_con_perfiles(), "omar1")
-    at.button(key="btn_modo_trazabilidad").click().run()
-    at.button(key="cambio_usuario_Claudia").click().run()  # con 🔄 Cambiar de usuario elige a otra persona
+    assert at.session_state["persona_activa"] == "Omar" and not _personas(at, "activa_entrada")
+    at.button(key="cambio_activa_arriba_Claudia").click().run()  # 🔄 Cambiar de usuario, arriba (Edu, 7/12/2026)
+    abrir(at, "modo_trazabilidad").run()
     assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
-    at.button(key="btn_modo_german").click().run()
+    abrir(at, "modo_german").run()
     etiquetas = [t.label for t in at.tabs]
     assert "📢 Hacer un reporte" in etiquetas and "clave_german_txt" not in [t.key for t in at.text_input]
 
 
 def test_perfil_german_precios_ya_elegido_y_sin_trazabilidad():
     at = _entrar(_con_perfiles(), "roc")
-    at.button(key="btn_modo_precios").click().run()
+    abrir(at, "modo_precios").run()
     assert not at.exception and not _personas(at, "quien_precios")  # no elige dibujo
-    assert at.button(key="av_quien_precios_precios_Germán")  # con su dibujo, sin Cambiar de usuario (5/12/2026)
-    assert "btn_modo_trazabilidad" not in [b.key for b in at.button] or not at.session_state["modo_trazabilidad"]
+    assert at.button(key="av_activa_arriba_Germán")  # su dibujo arriba, sin Cambiar de usuario (7/12/2026)
+    assert "btn_modo_trazabilidad" not in [b.key for b in at.button] and "ir_modo_trazabilidad" not in [b.key for b in at.button]
 
 
 def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
-    at = _entrar(_con_perfiles(), "perfu")
-    assert at.session_state["modo_precios"]
-    precios = _personas(at, "quien_precios")
-    assert any("Johana" in o for o in precios) and any("Blanca" in o for o in precios)
-    assert not any(n in o for o in precios for n in ("Claudia", "Germán", "Omar", "Silvia", "Gastón", "Analía"))
+    at = _con_perfiles()
+    at.text_input(key="clave_ingresada").input("perfu").run()
+    entrada = _personas(at, "activa_entrada")
+    assert any("Johana" in o for o in entrada) and any("Blanca" in o for o in entrada) and any("Gastón" in o for o in entrada)
+    assert not any(n in o for o in entrada for n in ("Claudia", "Germán", "Omar", "Silvia", "Maxi"))
+    tocar(at, "activa_entrada", "Johana").run()
+    assert at.session_state["modo_precios"] and at.session_state["quien_precios"] == "Johana"
     assert any("Perfu, Caja, Repo y Mantenimiento" in m.value for m in at.markdown)
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # también el Asistente
-    at.button(key="btn_modo_german").click().run()
-    reportes = _personas(at, "pedido_de")
-    assert any("Gastón" in o for o in reportes)
-    assert not any(n in o for o in reportes for n in ("Omar", "Claudia", "Silvia", "Maxi"))
+    abrir(at, "modo_german").run()
+    assert not at.exception and at.session_state["pedido_de"] == "Johana"
+
+
+def test_perfu_gaston_no_ve_precios():
+    """Edu (4/12/2026): Precios solo para Perfumería y Caja; Gastón y Analía van a Reportes y al Asistente."""
+    at = _entrar(_con_perfiles(), "perfu", "Gastón")
+    assert not at.exception
+    claves = [b.key for b in at.button]
+    assert "btn_modo_precios" not in claves and "ir_modo_precios" not in claves and "btn_modo_german" in claves
 
 
 def test_perfil_mostrador_abre_trazabilidad_primero():
@@ -1376,31 +1404,49 @@ def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeyp
 def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     """Pedido de Edu (4/12/2026): con su contraseña, Omar ya queda elegido en todas las secciones."""
     at = _entrar(_con_perfiles(), "omar1")
-    at.button(key="btn_modo_trazabilidad").click().run()
+    abrir(at, "modo_trazabilidad").run()
     assert not at.exception and at.session_state["usuario"] == "Omar"
-    assert at.button(key="av_usuario_Omar")
-    at = _entrar(_con_perfiles(), "farma")
+    assert at.button(key="av_activa_arriba_Omar")
+    at = _entrar(_con_perfiles(), "farma", "Claudia")
+    abrir(at, "modo_trazabilidad").run()
+    at.button(key="btn_ir_menu").click().run()  # en el menú principal está Equipo TI grande
     assert any("Equipo" in m.value and "TI" in m.value for m in at.markdown)
-    elegir(at, "Claudia").run()
-    assert at.button(key="cambio_usuario_Fernanda").label == "Fernanda C."  # la otra, en 🔄 Cambiar de usuario
-    at.button(key="cambio_usuario_Fernanda").click().run()
-    assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_usuario_Fernanda").label == "Fernanda C."
+    assert at.button(key="cambio_activa_arriba_Fernanda").label == "Fernanda C."  # la otra, en 🔄 Cambiar de usuario
+    at.button(key="cambio_activa_arriba_Fernanda").click().run()
+    abrir(at, "modo_trazabilidad").run()
+    assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_activa_arriba_Fernanda").label == "Fernanda C."
 
 
 def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
-    """Pedido de Edu (4/12/2026): si Yesi se elige en Precios, ya está elegida en Reportes y en Trazabilidad."""
-    at = _entrar(_con_perfiles(), "mostra")
-    at.button(key="btn_modo_precios").click().run()
-    tocar(at, "quien_precios", "Yessi").run()
-    at.button(key="btn_modo_german").click().run()
+    """Pedido de Edu (7/12/2026): la persona se elige al entrar y queda en todas las secciones hasta Salir."""
+    at = _entrar(_con_perfiles(), "mostra", "Yessi")
+    abrir(at, "modo_precios").run()
+    assert at.session_state["quien_precios"] == "Yessi" and not _personas(at, "quien_precios")
+    abrir(at, "modo_german").run()
     assert not at.exception and at.session_state["pedido_de"] == "Yessi"
-    assert at.button(key="av_pedido_de_reportes_Yessi")
-    at.button(key="btn_modo_trazabilidad").click().run()
+    abrir(at, "modo_trazabilidad").run()
     assert at.session_state["usuario"] == "Yessi"
-    at.button(key="cambio_usuario_Maxi").click().run()  # cambia de usuario: cambia en todas
-    at.button(key="btn_modo_german").click().run()
+    at.button(key="cambio_activa_arriba_Maxi").click().run()  # cambia de usuario arriba: cambia en todas
+    abrir(at, "modo_german").run()
     assert at.session_state["pedido_de"] == "Maxi"
     assert any("💊" in m.value and "Mostrador" in m.value for m in at.markdown)  # ícono medicinal
+
+
+def test_cada_seccion_es_su_pagina_con_accesos_abajo():
+    """Pedido de Edu (7/12/2026): al abrir una sección se ve sola, con el Asistente arriba y abajo dos cuadros
+    con las otras secciones del perfil y 🏠 Menú principal."""
+    at = _entrar(_con_perfiles(), "mostra", "Yessi")
+    claves = [b.key for b in at.button]
+    assert at.session_state["modo_trazabilidad"] and "consulta_txt" in [t.key for t in at.text_input]
+    assert "btn_modo_precios" not in claves and "btn_modo_german" not in claves  # las otras no se ven arriba
+    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_german", "ir_modo_precios"]
+    abrir(at, "modo_precios").run()
+    claves = [b.key for b in at.button]
+    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_trazabilidad", "ir_modo_german"]
+    at.button(key="btn_ir_menu").click().run()
+    claves = [b.key for b in at.button]
+    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad", "german", "precios"))
+    assert not [k for k in claves if (k or "").startswith("ir_modo_")] and "btn_ir_menu" not in claves
 
 
 def test_german_tilda_urgente_y_lo_ve_en_urgentes_sin_finalizar(tmp_path, monkeypatch):
@@ -1434,7 +1480,7 @@ def test_precios_no_se_cae_si_quedan_dos_versiones_de_oferta():
     try:
         importlib.reload(mod_ofertas)
         st.cache_data.clear()
-        at.button(key="btn_modo_precios").click().run()
+        abrir(at, "modo_precios").run()
         assert not at.exception
     finally:
         importlib.reload(mod_precios)
