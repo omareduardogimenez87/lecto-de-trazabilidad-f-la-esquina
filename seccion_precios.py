@@ -49,7 +49,12 @@ const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
 if (!w.__toques_pistola) {
   w.__toques_pistola = true;
   doc.addEventListener('pointerdown', () => { w.__ultimo_toque = Date.now(); }, true);
-  doc.addEventListener('focusin', e => { if (!e.target.closest('.st-key-pistola')) w.__ultimo_toque = Date.now(); }, true);
+  doc.addEventListener('focusin', e => {
+    if (e.target.closest('.st-key-pistola')) return;
+    w.__ultimo_toque = Date.now();
+    // Se escribió en otra caja (Asistente, Buscar en esta lista...): un rato no se le roba el cursor (7/12/2026).
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) w.__ultima_caja = Date.now();
+  }, true);
 }
 function enfocar() {
   const caja = doc.querySelector('.st-key-pistola input');
@@ -58,12 +63,18 @@ function enfocar() {
   caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números (solo en esta caja)
   // Recién aparece (se entró a 📟 Escanear o se cargó un código): el cursor va directo ahí, también en el
   // celular, listo para escanear (pedido de Edu, 4/12/2026).
+  const activo0 = doc.activeElement;
+  // Si la persona está escribiendo en otra caja (por ejemplo "🔎 Buscar en esta lista" del Asistente) o recién
+  // tocó algo, no se le roba el cursor (Edu, 7/12/2026: al buscar en Médicos e ISSPSE lo llevaba al escáner).
+  const escribiendo = activo0 && activo0 !== doc.body && !activo0.closest('.st-key-pistola')
+                      && /^(INPUT|TEXTAREA|SELECT)$/.test(activo0.tagName);
   if (w.__caja_pistola !== caja) {
     w.__caja_pistola = caja;
+    if (escribiendo || Date.now() - (w.__ultima_caja || 0) < 15000) return;
     caja.focus({preventScroll: true});
     return;
   }
-  if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000) return;
+  if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000 || Date.now() - (w.__ultima_caja || 0) < 15000) return;
   const activo = doc.activeElement;
   // Solo si no hay nada elegido (el cursor "en el aire"). Si tocaron otra cosa (un desplegable,
   // un botón, otro campo), se respeta. Y sin mover la pantalla: en la PC, al abrir
