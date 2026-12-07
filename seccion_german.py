@@ -959,6 +959,14 @@ ESTILO_BANDEJA = """<style>
 .st-key-lista_bandeja button[aria-checked="true"]:nth-child(1) { background: #DC2626 !important; color: #fff; }
 .st-key-lista_bandeja button[aria-checked="true"]:nth-child(2) { background: #E0773C !important; color: #fff; }
 .st-key-lista_bandeja button[aria-checked="true"]:nth-child(3) { background: #16A34A !important; color: #fff; }
+.st-key-lista_bandeja button:nth-child(4) { border-color: #475569 !important; color: #334155; background: #F1F5F9;
+  grid-column: 1 / -1; }
+.st-key-lista_bandeja button[aria-checked="true"]:nth-child(4) { background: #475569 !important; color: #fff; }
+.vista-general { font-size: 1rem; line-height: 1.45; }
+.vista-general .vg-rep { border-left: 6px solid; border-radius: 8px; padding: .35rem .6rem; margin: .35rem 0;
+  background: #ffffffcc; }
+.vista-general .vg-cab { font-weight: 800; }
+.vista-general .vg-det { color: #374151; font-size: .95rem; }
 .st-key-lista_bandeja button[aria-checked="true"] p { color: #fff !important; }
 .st-key-herramientas_bandeja summary p { font-weight: 700; }
 </style>"""
@@ -1078,7 +1086,9 @@ def bandeja(clave: str) -> None:
     # se ven los reportes nuevos; tocar el elegido otra vez vuelve a los nuevos.
     listas = {"urgentes": urgentes, "nuevos": sin_procesar, "proceso": en_proceso, "finalizados": finalizados}
     nombres = {"urgentes": f"🚨 Urgentes sin finalizar ({len(urgentes)})",
-               "proceso": f"💾 Guardados en proceso ({len(en_proceso)})", "finalizados": f"🏁 Finalizados ({len(finalizados)})"}
+               "proceso": f"💾 Guardados en proceso ({len(en_proceso)})", "finalizados": f"🏁 Finalizados ({len(finalizados)})",
+               # 📋 Vista general: todo de un vistazo, en lista compacta (pedido de Edu, 7/12/2026).
+               "general": f"📋 Vista general ({len(activos)})"}
     if st.session_state.get("lista_bandeja") not in nombres:
         st.session_state["lista_bandeja"] = None
     with st.container(key="elegir_lista"):
@@ -1086,6 +1096,13 @@ def bandeja(clave: str) -> None:
         st.segmented_control("Ver", list(nombres), key="lista_bandeja", format_func=nombres.get,
                              label_visibility="collapsed", width="stretch")
     elegida = st.session_state.get("lista_bandeja") or "nuevos"
+    if elegida == "general":
+        st.markdown(f"#### 📋 Vista general ({len(activos)})",
+                    help="Todos los reportes, del más nuevo al más viejo, en una línea cada uno. Para trabajar uno, "
+                         "tocá Urgentes, Guardados en proceso o Finalizados (o tocá Vista general otra vez para los nuevos).")
+        _vista_general(activos)
+        informe_precios.mostrar("german")
+        return
     lista = listas[elegida]
     titulos = {"nuevos": f"📥 Reportes nuevos ({len(sin_procesar)})", "urgentes": f"🚨 Urgentes sin finalizar ({len(urgentes)})",
                "proceso": f"💾 Guardados en proceso ({len(en_proceso)})", "finalizados": f"🏁 Finalizados ({len(finalizados)})"}
@@ -1115,6 +1132,35 @@ def bandeja(clave: str) -> None:
             st.info("Con esos filtros no queda ningún reporte. Cambialos en 🧰 Más herramientas de la bandeja.")
         else:
             _por_dias(vista, elegida, atrasos=elegida != "finalizados")
+
+
+def _vista_general(df) -> None:
+    """Lista compacta, como "Lo último que mandaste": tipo · quién · fecha · estado y el detalle debajo."""
+    if df.empty:
+        st.info("Todavía no hay reportes.")
+        return
+    filtro = st.segmented_control("Mostrar", ["sin_finalizar", "todos"], default="sin_finalizar", key="general_filtro",
+                                  format_func={"sin_finalizar": "🔧 Sin finalizar", "todos": "📚 Todos"}.get,
+                                  label_visibility="collapsed")
+    if filtro != "todos":
+        df = df[df["estado"] != registro.FINALIZADO]
+    if df.empty:
+        st.info("🎉 No hay reportes sin finalizar.")
+        return
+    filas = []
+    for p in df.iloc[::-1].itertuples():
+        fuerte, _ = color_de_tipo(p.tipo)
+        estado = ESTADOS.get(p.estado, p.estado)
+        extras = (" · 🚨 <b>URGENTE</b>" if getattr(p, "urgente", "") == "si" and p.estado != registro.FINALIZADO else "")
+        extras += " · 📸" if p.foto else ""
+        detalle = "<br>".join(html.escape(l.strip()) for l in str(p.mensaje or "").split("\n") if l.strip())
+        proceso = " · ".join(([f"🏢 {html.escape(p.area)}"] if p.area else []) + ([f"👤 {html.escape(p.procesa)}"] if p.procesa else []))
+        filas.append(f'<div class="vg-rep" style="border-color:{fuerte};">'
+                     f'<div class="vg-cab" style="color:{fuerte};">{html.escape(p.tipo)} · '
+                     f'{html.escape(p.usuario or "")} · {_fecha_corta(p.fecha)} · {html.escape(estado)}{extras}</div>'
+                     f'<div class="vg-det">{detalle}</div>'
+                     + (f'<div class="vg-det">{proceso}</div>' if proceso else "") + "</div>")
+    st.markdown('<div class="vista-general">' + "".join(filas) + "</div>", unsafe_allow_html=True)
 
 
 def olvidar_persona() -> None:

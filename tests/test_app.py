@@ -611,7 +611,11 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     # La bandeja queda limpia: el reporte salió de 🆕 Nuevos y está en 🔧 En proceso.
     assert not any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     assert [o.split(" (")[0].split()[-1] for o in at.segmented_control(key="lista_bandeja").options] == [
-        "finalizar", "proceso", "Finalizados"]  # sin el botón Nuevos: se ven solos de entrada (Edu, 4/12)
+        "finalizar", "proceso", "Finalizados", "general"]  # sin el botón Nuevos: se ven solos de entrada (Edu, 4/12)
+    # 📋 Vista general: todo en lista compacta, con quién, estado y el detalle (pedido de Edu, 7/12/2026).
+    at.segmented_control(key="lista_bandeja").set_value("general").run()
+    general = [m.value for m in at.markdown if '<div class="vista-general">' in m.value]
+    assert not at.exception and general and "No hay Ibupirac 600" in general[0] and "🏢 Compras Medicamentos" in general[0]
     at.segmented_control(key="lista_bandeja").set_value("proceso").run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
