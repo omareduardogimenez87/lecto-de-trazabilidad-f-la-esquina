@@ -2,15 +2,18 @@
 
 Cada instructivo: "## Título", "claves: a, b, c", "estado: ✅ ..." y los pasos.
 Se muestra cuando la búsqueda contiene alguna de sus claves (sin tildes ni mayúsculas).
+Opcional: "vigencia: 07/12/2026" (un día) o "vigencia: 01/12/2026 al 31/12/2026". Pasada la
+última fecha el instructivo ya no aparece; antes de la primera sale con el aviso de cuándo rige.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
-from .consultas import normalizar
+from .consultas import _fecha, normalizar
 
 ARCHIVO = Path(__file__).resolve().parent.parent / "consultas" / "Instructivos_Zafiro.md"
 
@@ -21,6 +24,18 @@ class Instructivo:
     claves: list[str]
     estado: str
     texto: str  # pasos y notas, en markdown
+    desde: date | None = None
+    hasta: date | None = None
+
+    def aviso(self, hoy: date) -> str:
+        """'Rige solo el lunes 07/12/2026' / 'Rige hoy' (vacío si no tiene vigencia)."""
+        if not self.hasta:
+            return ""
+        if self.desde == self.hasta:
+            return "🗓️ **Rige hoy.**" if hoy == self.hasta else f"🗓️ **Rige solo el {self.hasta:%d/%m/%Y}.**"
+        if self.desde and hoy < self.desde:
+            return f"🗓️ **Rige del {self.desde:%d/%m/%Y} al {self.hasta:%d/%m/%Y}.**"
+        return f"🗓️ Vigente hasta el {self.hasta:%d/%m/%Y}."
 
 
 def leer(archivo: Path = ARCHIVO) -> list[Instructivo]:
@@ -29,21 +44,28 @@ def leer(archivo: Path = ARCHIVO) -> list[Instructivo]:
     salida = []
     for parte in re.split(r"(?m)^## ", archivo.read_text(encoding="utf-8"))[1:]:
         titulo, _, cuerpo = parte.partition("\n")
-        claves, estado, resto = [], "", []
+        claves, estado, resto, desde, hasta = [], "", [], None, None
         for r in cuerpo.splitlines():
             if r.lower().startswith("claves:"):
                 claves = [normalizar(c.strip()) for c in r.split(":", 1)[1].split(",") if c.strip()]
             elif r.lower().startswith("estado:"):
                 estado = r.split(":", 1)[1].strip()
+            elif r.lower().startswith("vigencia:"):
+                fechas = re.findall(r"\d{1,2}/\d{1,2}/\d{4}", r)
+                desde, hasta = _fecha(fechas[0]) if fechas else None, _fecha(fechas[-1]) if fechas else None
             else:
                 resto.append(r)
         if claves:
-            salida.append(Instructivo(titulo.strip(), claves, estado, "\n".join(resto).strip()))
+            salida.append(Instructivo(titulo.strip(), claves, estado, "\n".join(resto).strip(), desde, hasta))
     return salida
 
 
-def buscar(lista: list[Instructivo], pregunta: str) -> list[Instructivo]:
-    """Los instructivos cuyas claves aparecen en la pregunta (como palabra o frase entera)."""
+def buscar(lista: list[Instructivo], pregunta: str, hoy: date | None = None) -> list[Instructivo]:
+    """Los instructivos cuyas claves aparecen en la pregunta (como palabra o frase entera).
+
+    Con `hoy`, se dejan afuera los que ya vencieron (vigencia pasada)."""
+    if hoy:
+        lista = [i for i in lista if not i.hasta or i.hasta >= hoy]
     q = " " + re.sub(r"\s+", " ", normalizar(pregunta)).strip() + " "
     if len(q.strip()) < 3:
         return []
