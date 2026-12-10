@@ -5,9 +5,15 @@ from pathlib import Path
 
 import pytest
 
-# Las pruebas usan un Excel de ofertas OTC fijo (el de noviembre, con precios y vigencia larga), para
+# Las pruebas usan un Excel de ofertas OTC de ejemplo, armado al vuelo (datos de noviembre, con precios y vigencia larga), para
 # no romperse cada mes cuando comercial manda el nuevo. El Excel real se prueba en test_ofertas.
-os.environ["OFERTAS_OTC_PRUEBA"] = str(Path(__file__).resolve().parent / "datos" / "Ofertas_OTC_ejemplo.xlsx")
+import tempfile  # noqa: E402
+
+from ofertas_ejemplo import armar  # noqa: E402
+
+_carpeta_ejemplo = tempfile.mkdtemp(prefix="ofertas_otc_")
+armar(Path(_carpeta_ejemplo) / "Ofertas_OTC_ejemplo.xlsx")
+os.environ["OFERTAS_OTC_PRUEBA"] = str(Path(_carpeta_ejemplo) / "Ofertas_OTC_ejemplo.xlsx")
 
 
 @pytest.fixture(autouse=True)
