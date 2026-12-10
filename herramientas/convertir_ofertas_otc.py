@@ -14,7 +14,7 @@ from openpyxl.styles import PatternFill, Font
 src = sys.argv[1]
 DESDE, HASTA = (datetime.strptime(f, "%d-%m-%Y") for f in sys.argv[2:4])
 dst = Path(__file__).resolve().parent.parent / "consultas" / "Ofertas_OTC_completo.xlsx"
-TIPO = {"NEGOCIADO":"Negociado","POR LIQUIDACION":"Por liquidación","VALIDACION":"Se valida","VALE SALUD":"Vale Salud"}
+TIPO = {"NEGOCIADO":"Negociado","POR LIQUIDACION":"Por liquidación","VALIDACION":"Se valida","VALE SALUD":"Vale Salud: venta libre, para todos los clientes; en Zafiro se valida con los fidelizados de Mi Esquina"}
 def partir(d):
     d=" ".join(str(d).split())
     if "|" in d:
