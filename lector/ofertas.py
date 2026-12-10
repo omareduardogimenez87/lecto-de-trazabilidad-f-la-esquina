@@ -7,6 +7,7 @@ Lo que paga el cliente se calcula igual que las fórmulas del Excel.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -14,7 +15,9 @@ from pathlib import Path
 
 from .consultas import normalizar, palabras
 
-ARCHIVO = Path(__file__).resolve().parent.parent / "consultas" / "Ofertas_OTC_completo.xlsx"
+ARCHIVO_REAL = Path(__file__).resolve().parent.parent / "consultas" / "Ofertas_OTC_completo.xlsx"
+# Las pruebas usan un Excel de ejemplo fijo (variable OFERTAS_OTC_PRUEBA), para no romperse cada mes.
+ARCHIVO = Path(os.environ.get("OFERTAS_OTC_PRUEBA") or ARCHIVO_REAL)
 SIN_PRECIO = "sin precio cargado"
 NO_CARGADO = "Producto no cargado."
 
@@ -132,8 +135,10 @@ def mismo_codigo(a: str, b: str) -> bool:
     return bool(a) and a == b
 
 
-def leer(archivo: Path = ARCHIVO) -> list[Oferta]:
+def leer(archivo: Path | None = None) -> list[Oferta]:
     from openpyxl import load_workbook
+
+    archivo = archivo or ARCHIVO
 
     hoja = load_workbook(archivo, read_only=True, data_only=False).worksheets[0]
     filas = list(hoja.iter_rows(values_only=True))
@@ -234,7 +239,7 @@ def ficha(o: Oferta, hoy: date, con_laboratorio: bool = True) -> str:
 # Pedido de Edu (1/12): "cargo ofertas del mes, tené en cuenta de no mostrar las que vencieron".
 # El Excel no trae fechas: la vigencia va en la primera fila ("vigencia 01-12 al 13-12"),
 # copiada del mail de comercial. Los precios (PVP y PVP oferta) se usan para los carteles.
-ARCHIVO_MES = ARCHIVO.parent / "Ofertas_Mes_Sucursales.xlsx"
+ARCHIVO_MES = ARCHIVO_REAL.parent / "Ofertas_Mes_Sucursales.xlsx"
 _VIGENCIA = re.compile(r"vigencia\D*(\d{1,2})[-/](\d{1,2})\D+(\d{1,2})[-/](\d{1,2})", re.I)
 _CODIGOS_EN_NOMBRE = re.compile(r"\(([\d\s\-–/]{8,})\)")
 

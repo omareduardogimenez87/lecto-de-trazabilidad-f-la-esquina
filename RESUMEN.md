@@ -54,7 +54,7 @@ Quién aparece en cada "¿Quién sos?": `usuarios.json`, `personal.json` y `perf
 | `Ofertas_Mes_Sucursales.xlsx` | Ofertas de sucursales (vigencia en fila 1; vencidas se ocultan) | **Mensual** |
 | `Acciones_Proveedores_Mes.xlsx` | Acciones de proveedores | **Mensual** |
 | `Precios_Quincena.docx` | Lista de precios | **Quincenal** |
-| `Ofertas_OTC_completo.xlsx` | Descuentos comerciales OTC | Cuando cambian |
+| `Ofertas_OTC_completo.xlsx` | Ofertas OTC de comercial (se arma con `herramientas/convertir_ofertas_otc.py` + fechas del mail) | **Mensual** |
 | `Instructivos_Zafiro.md` | Instructivos de obras sociales, Zafiro, bonos | Con cada manual nuevo que manda Edu |
 | `CAJONES_corregido.xlsx`, `Ventas_Producto_Categoria_Marcas.xlsx`, `Vademecum_Vale_Salud.csv`, `Obras_Sociales_por_Sucursal.csv`, `alfabeta_marcas.csv`, `Referencia_Productos.csv`, `Accion_Terapeutica.csv` | Cajones, catálogo, vademécum, obras por sucursal, AlfaBeta, referencias | Cuando cambian |
 
@@ -137,3 +137,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR 129 (7/12): Gestión de Precios: nombres más grandes en Cómo imprimir, Descuentos por laboratorio, Notas para Omar y Para revisar; "🔀 Ir a otra opción de Precios" al final de cada pantalla (_atajos); 📋 código de barras e ID para copiar con un toque en Elegir uno por uno y en ✏️; arreglo: el escáner le robaba el cursor al precio (los escuchadores de SCRIPT_FOCO quedaban de un cuadro viejo de Streamlit y dejaban de andar; ahora se renuevan en cada recarga) + no roba el cursor si se escribe en otra caja (del hilo del Asistente).
 - PR 130 (7/12): 🏠 Menú principal grande al final de cada página y "¿Quién sos?" de entrada centrado y con los dibujos más grandes (todos los perfiles). Versión 1.1.1.
 - PR 131 (7/12): "⚙️ Ordenar columnas" en las tablas de Trabajar con Excel: cada persona elige el orden de las columnas y queda guardado en la pestaña "Orden columnas" (registro.guardar_orden / leer_orden, por persona y tabla; vale la última fila). Las dos primeras del orden quedan fijas. Arrastrar columnas en la tabla no se guarda (st.data_editor no informa el orden).
+- PR (10/12): Ofertas OTC de diciembre (mail de comercial: 09-12 desde las 16 h al 07-01 inclusive, 254 productos; algunas sucursales todavía esperan el stock). El Excel de comercial se pasa al formato de la app con `herramientas/convertir_ofertas_otc.py` (separa nombre y presentación, limpia laboratorios, 50% = -50% y no 2x1, el tipo de oferta va a la Nota). Sin precios regulares: se cargan con ✏️ (temporal, Omar valida). AZIATOP vino sin código de barras y no se cargó. Las pruebas usan un Excel de ejemplo fijo (tests/datos, variable OFERTAS_OTC_PRUEBA) para no romperse cada mes.
