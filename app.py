@@ -2104,17 +2104,9 @@ poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 </script>
 """
-import os as _os
-VARIANTE_LIMPIAR = _os.environ.get("VARIANTE_LIMPIAR", "A")
-ETIQUETA_LIMPIAR = {"A": "🧹 Limpiar", "B": "✕ Borrar", "C": "🧹"}[VARIANTE_LIMPIAR]
-ESTILO_LIMPIAR = {
-    "A": ".st-key-btn_limpiar_visible button { border-radius: 999px; border: 1px solid #8B5A9E; color: #8B5A9E; "
-         "background: #f6eefa; min-height: 2rem; padding: .1rem .8rem; font-weight: 600; }",
-    "B": ".st-key-btn_limpiar_visible button { border-radius: 999px; border: none; color: #fff; background: #8B5A9E; "
-         "min-height: 2rem; padding: .1rem .8rem; font-weight: 600; }",
-    "C": ".st-key-btn_limpiar_visible button { border-radius: 50%; border: 1px solid #dfe1e5; background: #fff; "
-         "width: 2.6rem; height: 2.6rem; min-height: 2.6rem; padding: 0; font-size: 1.3rem; box-shadow: 0 1px 4px rgba(0,0,0,.15); }",
-}[VARIANTE_LIMPIAR]
+ETIQUETA_LIMPIAR = "🧹 Limpiar"
+ESTILO_LIMPIAR = (".st-key-btn_limpiar_visible button { border-radius: 999px; border: 1px solid #8B5A9E; color: #8B5A9E; "
+                  "background: #f6eefa; min-height: 2rem; padding: .1rem .8rem; font-weight: 600; }")
 TITULO_AYUDANTE = "Asistente La Esquina"  # no usa IA: busca en los archivos de la carpeta consultas
 CATALOGO_ETIQUETA = "🛍️ Catálogo"
 CAJONES_ETIQUETA = "🗄️ Cajones"
