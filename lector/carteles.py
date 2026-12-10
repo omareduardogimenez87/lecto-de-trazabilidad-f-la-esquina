@@ -683,6 +683,37 @@ def a_retirar(lista: list[Oferta], hoy: date, dias: int = 3) -> list[Oferta]:
     return salida
 
 
+def vencidas_para_guardar(lista: list[Oferta], hoy: date, dias: int = 30) -> list[tuple[str, str, str, str, str, str]]:
+    """Las ofertas que ya vencieron (últimos `dias` días), listas para guardar como referencia."""
+    return [(o.hasta.isoformat(), o.codigo or "", o.producto, o.presentacion, o.laboratorio or "", o.oferta or "")
+            for o in lista if o.hasta and 0 < (hoy - o.hasta).days <= dias]
+
+
+def retirar_por_fecha(lista: list[Oferta], guardadas: list, hoy: date, dias: int = 3,
+                      dias_atras: int = 30) -> list[tuple[date, list[str]]]:
+    """Carteles a retirar agrupados por fecha de vencimiento: [(fecha, [nombres])].
+    Primero los que vencen pronto (el más cercano antes) y después los vencidos, el más reciente antes.
+    Suma las vencidas guardadas en la planilla (últimos 30 días), sin repetir."""
+    grupos: dict[date, dict[str, None]] = {}
+
+    def sumar(fecha: date, producto: str, presentacion: str) -> None:
+        grupos.setdefault(fecha, {})[f"{producto} {presentacion}".strip()] = None
+
+    for o in lista:
+        if o.hasta and -dias <= (o.hasta - hoy).days <= dias and (hoy - o.hasta).days <= dias_atras:
+            sumar(o.hasta, o.producto, o.presentacion)
+    for f in guardadas:
+        try:
+            fecha = date.fromisoformat(f[0])
+        except ValueError:
+            continue
+        if 0 < (hoy - fecha).days <= dias_atras:
+            sumar(fecha, f[2], f[3])
+    proximos = sorted(f for f in grupos if f >= hoy)
+    vencidos = sorted((f for f in grupos if f < hoy), reverse=True)
+    return [(f, sorted(grupos[f])) for f in proximos + vencidos]
+
+
 def por_linea(lista: list[Oferta]) -> list[Oferta]:
     """Ofertas por línea o marca, sin código de barras (no se escanean: se eligen de una lista)."""
     return [o for o in lista if not o.codigo]

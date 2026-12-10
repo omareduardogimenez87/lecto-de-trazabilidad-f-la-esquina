@@ -650,17 +650,45 @@ ESTILO_CAJA = """<style>
 </style>"""
 
 
+def _etiqueta_retirar(fecha: date, dia: date, cantidad: int) -> str:
+    texto = fecha.strftime("%d/%m")
+    if fecha < dia:
+        return f"Vencieron el {texto} ({cantidad})"
+    if fecha == dia:
+        return f"Vencen hoy {texto} ({cantidad})"
+    return f"Vencen el {texto} ({cantidad})"
+
+
 def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """Un botón por cada fecha de vencimiento (Edu, 10/12/2026). Las vencidas se guardan 30 días en la planilla."""
     dia = hoy()
-    lista = carteles.a_retirar(del_word + del_excel, dia, RETIRAR_DIAS)
-    if not lista:
-        return
-    with _caja(f"⚠️ Carteles a retirar ({len(lista)}): vencidos o que vencen en {RETIRAR_DIAS} días"):
-        renglones = []
-        for o in lista:
-            cuando = "**vencida**" if o.hasta < dia else f"vence el {o.hasta.strftime('%d/%m')}"
-            renglones.append(f"- {o.producto} {o.presentacion}".rstrip() + f" · {cuando}")
-        st.markdown("\n".join(renglones))
+    todas = del_word + del_excel
+    anotado = ("retirar_anotado", dia, len(todas))
+    if st.session_state.get("_retirar_anotado") != anotado:  # una vez por día y por cambio de archivos
+        try:
+            registro.anotar_vencidos(carteles.vencidas_para_guardar(todas, dia))
+            st.session_state["_retirar_anotado"] = anotado
+        except Exception:
+            pass  # si la planilla no responde, se sigue con lo que hay
+    grupos = carteles.retirar_por_fecha(todas, registro.leer_vencidos(), dia, RETIRAR_DIAS)
+    with _caja("⚠️ Carteles a retirar"):
+        if not grupos:
+            st.caption("No hay carteles vencidos ni por vencer en los próximos días.")
+            return
+        st.caption(f"Por fecha de vencimiento. Los vencidos quedan de referencia {registro.DIAS_VENCIDOS} días.")
+        fechas = [f for f, _ in grupos]
+        elegida = st.session_state.get("retirar_fecha")
+        if elegida not in fechas:
+            elegida = fechas[0]
+        for inicio in range(0, len(grupos), 2):
+            for col, (fecha, nombres) in zip(st.columns(2), grupos[inicio:inicio + 2]):
+                if col.button(_etiqueta_retirar(fecha, dia, len(nombres)), key=f"retirar_{fecha.isoformat()}",
+                              type="primary" if fecha == elegida else "secondary", use_container_width=True):
+                    st.session_state["retirar_fecha"] = elegida = fecha
+                    st.rerun()
+        nombres = dict(grupos)[elegida]
+        st.markdown(f"**{_etiqueta_retirar(elegida, dia, len(nombres))}**")
+        st.markdown("\n".join(f"- {n}" for n in nombres))
 
 
 @st.cache_data(show_spinner="Armando los carteles…")

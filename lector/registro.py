@@ -643,6 +643,84 @@ def leer_impresos() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_IMPRESOS, fill_value="")
 
 
+# ------------------------------------------------------------ carteles vencidos (referencia de "Carteles a retirar")
+# Edu (10/12/2026): las ofertas vencidas se guardan 30 días, aunque se reemplace el Excel, para ver
+# "Vencieron el 07/12" como referencia. Una fila por oferta; las de más de 30 días se borran al anotar.
+COLUMNAS_VENCIDOS = ["hasta", "codigo", "producto", "presentacion", "laboratorio", "oferta"]
+PESTANA_VENCIDOS = "Carteles vencidos"
+ARCHIVO_VENCIDOS = CARPETA / "carteles_vencidos.csv"
+DIAS_VENCIDOS = 30
+
+
+def _lugar_vencidos(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_VENCIDOS
+    libro = _planilla.spreadsheet
+    for hoja in libro.worksheets():
+        if hoja.title == PESTANA_VENCIDOS:
+            return hoja
+    return libro.add_worksheet(title=PESTANA_VENCIDOS, rows=1000, cols=len(COLUMNAS_VENCIDOS)) if crear else None
+
+
+def _filas_vencidos(lugar) -> list[list[str]]:
+    if lugar is None:
+        return []
+    if isinstance(lugar, Path):
+        if not lugar.exists():
+            return []
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+        return df.reindex(columns=COLUMNAS_VENCIDOS, fill_value="").values.tolist()
+    valores = lugar.get_all_values()[1:]
+    n = len(COLUMNAS_VENCIDOS)
+    return [(f + [""] * n)[:n] for f in valores if any(f)]
+
+
+def _vigentes_vencidos(filas: list[list[str]], hoy_) -> list[list[str]]:
+    """Solo las de los últimos 30 días (y que ya vencieron o vencen hoy)."""
+    salida = []
+    for f in filas:
+        try:
+            d = datetime.strptime(f[0], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        if 0 <= (hoy_ - d).days <= DIAS_VENCIDOS:
+            salida.append(f)
+    return salida
+
+
+def anotar_vencidos(ofertas_vencidas: list[tuple[str, str, str, str, str, str]]) -> int:
+    """Guarda [(hasta ISO, código, producto, presentación, laboratorio, oferta), ...] sin repetir; borra las de más de
+    30 días. Devuelve cuántas nuevas anotó."""
+    hoy_ = ahora().date()
+    lugar = _lugar_vencidos(crear=True)
+    viejas = _filas_vencidos(lugar)
+    filas = _vigentes_vencidos(viejas, hoy_)
+    claves = {tuple(f[:4]) for f in filas}
+    nuevas = []
+    for o in _vigentes_vencidos([list(o) for o in ofertas_vencidas], hoy_):
+        if tuple(o[:4]) not in claves:
+            claves.add(tuple(o[:4]))
+            nuevas.append(o)
+    if not nuevas and len(filas) == len(viejas):
+        return 0
+    todas = filas + nuevas
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(todas, columns=COLUMNAS_VENCIDOS).to_csv(lugar, sep=";", index=False, encoding="utf-8-sig")
+    else:
+        lugar.clear()
+        lugar.update([COLUMNAS_VENCIDOS] + todas, "A1", value_input_option="RAW")
+    return len(nuevas)
+
+
+def leer_vencidos() -> list[list[str]]:
+    """Las guardadas de los últimos 30 días: [hasta ISO, código, producto, presentación, laboratorio, oferta]."""
+    try:
+        return _vigentes_vencidos(_filas_vencidos(_lugar_vencidos()), ahora().date())
+    except Exception:
+        return []
+
+
 # ------------------------------------------------------------ borradores de precios (🏷️ Gestión de Precios)
 # Pedido de Edu (30/11/2026): cualquiera del equipo propone crear o corregir un artículo y su precio.
 # Queda como "borrador" hasta que Edu lo valida: recién ahí pasa a la lista final (los carteles lo usan).
