@@ -16,6 +16,8 @@ import hmac
 
 import html
 
+import vista_general
+
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -244,6 +246,16 @@ def _leer_codigo(foto, avisar: bool = True) -> None:
     st.session_state["escaneado"] = {"codigo": codigo, "nombre": nombre, "id": id_}
 
 
+def _imprimir_precio(codigo: str) -> None:
+    """🖨️ Si el código escaneado tiene oferta, el botón para imprimir su cartel de precio (Omar, 7/12/2026)."""
+    try:
+        import seccion_precios
+
+        seccion_precios.boton_imprimir(codigo, "german", con_agregar=True)
+    except Exception:
+        pass  # si las listas de precios no cargan, el reporte sigue igual
+
+
 # "Reclamo diferencias en haberes/hs extras" (pedido de Edu, 30/11/2026).
 TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia",
          "💰 Reclamo diferencias en haberes/hs extras", "🧾 Datos clientes Zafiro", "📝 Otro"]  # Zafiro: Edu, 4/12/2026
@@ -460,6 +472,7 @@ def _productos_reposicion(tipo: str) -> None:
         c3.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003")
         c4.number_input("Cantidad (stock actual)", min_value=0, step=1, value=None, key=f"repo_cantidad_{r}", placeholder="Ej.: 0")
         st.text_input("Otros", key=f"repo_otros_{r}", placeholder="Ej.: urgente, la de 20 ml, pedir 6")
+        _imprimir_precio(st.session_state.get(f"repo_codigo_{r}") or "")
         if st.button("➕ Agregar otro producto", key="repo_agregar", use_container_width=True):
             item = _producto_en_carga()
             if item:
@@ -507,6 +520,7 @@ def mandar(usuarios: dict | None = None) -> None:
         else:
             st.session_state["pedido_producto"] = (f"{esc['nombre']} (código {esc['codigo']})" if esc["nombre"]
                                                    else f"Código {esc['codigo']}")
+            st.session_state["pedido_codigo"] = esc["codigo"]
     if es_repo:
         _productos_reposicion(tipo)
     if st.session_state.pop("foto_mal", False):
@@ -519,23 +533,36 @@ def mandar(usuarios: dict | None = None) -> None:
         c1.info(f"📦 **Producto:** {producto}")
         if c2.button("🧹", key="sacar_producto", help="Sacar el producto"):
             st.session_state.pop("pedido_producto", None)
+            st.session_state.pop("pedido_codigo", None)
             st.rerun()
+        _imprimir_precio(st.session_state.get("pedido_codigo") or "")
     _fila_mensaje(es_repo, desactivado=not tipo)
 
     def enviar():
         texto = st.session_state.get("pedido_texto", "").strip()
-        producto = st.session_state.pop("pedido_producto", "")
+        producto = st.session_state.get("pedido_producto", "")
         if producto:
             texto = f"{texto}\n📦 Producto: {producto}".strip()
-        if st.session_state.get("pedido_tipo") in TIPOS_CON_PRODUCTOS:
+        es_repo_ = st.session_state.get("pedido_tipo") in TIPOS_CON_PRODUCTOS
+        if es_repo_:
             productos = list(st.session_state.get("repo_lista", [])) + ([_producto_en_carga()] if _producto_en_carga() else [])
             if productos:
                 texto = "\n".join(f"📦 {linea_de_producto(i)}" for i in productos) + (f"\n{texto}" if texto else "")
+        try:
+            registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
+                                    st.session_state.get("pedido_foto", ""))
+        except Exception:
+            # Si la planilla no responde, no se pierde nada: todo queda cargado para volver a tocar 🚀 (Edu, 7/12/2026).
+            st.session_state["pedido_no_salio"] = True
+            return
+        # Recién cuando quedó guardado se limpia lo cargado.
+        animacion.listo('Quedó grabado con éxito el reporte a Germán')
+        st.session_state.pop("pedido_producto", None)
+        st.session_state.pop("pedido_codigo", None)
+        st.session_state.pop("pedido_foto", None)
+        if es_repo_:
             st.session_state["repo_lista"] = []
             st.session_state["ronda_repo"] = st.session_state.get("ronda_repo", 0) + 1
-        animacion.listo('Quedó grabado con éxito el reporte a Germán')
-        registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
-                                st.session_state.pop("pedido_foto", ""))
         st.session_state["pedido_texto"] = ""
         st.session_state["pedido_tipo"] = None
         st.session_state["pedido_enviado"] = True
@@ -563,11 +590,17 @@ def mandar(usuarios: dict | None = None) -> None:
         st.warning(f"Todavía no se mandó: {aviso}.")
     elif falta:
         st.caption(f"Para mandarlo: {falta}.")
+    if st.session_state.pop("pedido_no_salio", False):
+        st.error("⏳ No se pudo mandar: la planilla de Google está ocupada en este momento. No se borró nada: "
+                 "esperá unos segundos y tocá otra vez 🚀 Enviar el reporte a Germán.")
     if st.session_state.pop("pedido_enviado", False):
         st.success("✅ Reporte enviado. Germán ya lo tiene en su bandeja.")
 
     if quien:
-        mios = registro.leer_pedidos()
+        try:
+            mios = registro.leer_pedidos()
+        except registro.PlanillaOcupada:
+            return  # "Lo último que mandaste" no es imprescindible: si la planilla no responde, no se muestra
         mios = mios[mios["usuario"] == quien].iloc[::-1].head(10)
         if not mios.empty:
             # Cerrado, para que no ocupe toda la pantalla (pedido de Edu, 2/12/2026).
@@ -928,6 +961,14 @@ ESTILO_BANDEJA = """<style>
 .st-key-lista_bandeja button[aria-checked="true"]:nth-child(1) { background: #DC2626 !important; color: #fff; }
 .st-key-lista_bandeja button[aria-checked="true"]:nth-child(2) { background: #E0773C !important; color: #fff; }
 .st-key-lista_bandeja button[aria-checked="true"]:nth-child(3) { background: #16A34A !important; color: #fff; }
+.st-key-lista_bandeja button:nth-child(4) { border-color: #475569 !important; color: #334155; background: #F1F5F9;
+  grid-column: 1 / -1; }
+.st-key-lista_bandeja button[aria-checked="true"]:nth-child(4) { background: #475569 !important; color: #fff; }
+.vista-general { font-size: 1rem; line-height: 1.45; }
+.vista-general .vg-rep { border-left: 6px solid; border-radius: 8px; padding: .35rem .6rem; margin: .35rem 0;
+  background: #ffffffcc; }
+.vista-general .vg-cab { font-weight: 800; }
+.vista-general .vg-det { color: #374151; font-size: .95rem; }
 .st-key-lista_bandeja button[aria-checked="true"] p { color: #fff !important; }
 .st-key-herramientas_bandeja summary p { font-weight: 700; }
 </style>"""
@@ -1018,7 +1059,14 @@ def bandeja(clave: str) -> None:
     import informe_precios
 
     st.markdown(ESTILO_BANDEJA, unsafe_allow_html=True)
-    activos = registro.leer_pedidos()
+    try:
+        activos = registro.leer_pedidos()
+    except registro.PlanillaOcupada:
+        st.error("⏳ La planilla de Google está ocupada en este momento y no pude traer los reportes. "
+                 "Esperá unos segundos y volvé a abrir la bandeja. No se perdió nada.")
+        if st.button("🔄 Probar otra vez", key="reintentar_bandeja"):
+            st.rerun()
+        return
     sin_procesar = activos[activos["estado"].isin([registro.NUEVO, registro.VISTO])]
     sin_finalizar = activos[activos["estado"] != registro.FINALIZADO]
     finalizados = activos[activos["estado"] == registro.FINALIZADO]
@@ -1036,11 +1084,19 @@ def bandeja(clave: str) -> None:
     if atrasados:
         st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
     urgentes = sin_finalizar[sin_finalizar["urgente"] == "si"]
+    # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): los reportes sin finalizar con Estado, Urgente, Área y Quién
+    # lo procesa para completar; al subirlo se aplica igual que con los botones de la bandeja.
+    import trabajar_excel
+
+    trabajar_excel.boton(trabajar_excel.GERMAN, "Bandeja de Germán",
+                         lambda: trabajar_excel.hojas_german(registro.leer_pedidos(), areas()), "Germán", "german")
     # Tres botones grandes de colores (pedido de Edu, 4/12/2026): sin el botón Nuevos. Si no se toca ninguno,
     # se ven los reportes nuevos; tocar el elegido otra vez vuelve a los nuevos.
     listas = {"urgentes": urgentes, "nuevos": sin_procesar, "proceso": en_proceso, "finalizados": finalizados}
     nombres = {"urgentes": f"🚨 Urgentes sin finalizar ({len(urgentes)})",
-               "proceso": f"💾 Guardados en proceso ({len(en_proceso)})", "finalizados": f"🏁 Finalizados ({len(finalizados)})"}
+               "proceso": f"💾 Guardados en proceso ({len(en_proceso)})", "finalizados": f"🏁 Finalizados ({len(finalizados)})",
+               # 📋 Vista general: todo de un vistazo, en lista compacta (pedido de Edu, 7/12/2026).
+               "general": f"📋 Vista general ({len(activos)})"}
     if st.session_state.get("lista_bandeja") not in nombres:
         st.session_state["lista_bandeja"] = None
     with st.container(key="elegir_lista"):
@@ -1048,6 +1104,13 @@ def bandeja(clave: str) -> None:
         st.segmented_control("Ver", list(nombres), key="lista_bandeja", format_func=nombres.get,
                              label_visibility="collapsed", width="stretch")
     elegida = st.session_state.get("lista_bandeja") or "nuevos"
+    if elegida == "general":
+        st.markdown(f"#### 📋 Vista general ({len(activos)})",
+                    help="Todos los reportes, del más nuevo al más viejo, en una línea cada uno. Para trabajar uno, "
+                         "tocá Urgentes, Guardados en proceso o Finalizados (o tocá Vista general otra vez para los nuevos).")
+        _vista_general(activos)
+        informe_precios.mostrar("german")
+        return
     lista = listas[elegida]
     titulos = {"nuevos": f"📥 Reportes nuevos ({len(sin_procesar)})", "urgentes": f"🚨 Urgentes sin finalizar ({len(urgentes)})",
                "proceso": f"💾 Guardados en proceso ({len(en_proceso)})", "finalizados": f"🏁 Finalizados ({len(finalizados)})"}
@@ -1077,6 +1140,113 @@ def bandeja(clave: str) -> None:
             st.info("Con esos filtros no queda ningún reporte. Cambialos en 🧰 Más herramientas de la bandeja.")
         else:
             _por_dias(vista, elegida, atrasos=elegida != "finalizados")
+
+
+FILTROS_GENERAL = {"sin_finalizar": "🔧 Sin finalizar", "todos": "📚 Todos", "persona": "👥 Por persona",
+                   "repetidos": "🔁 Faltantes repetidos"}
+
+
+def _de_la_semana(df):
+    """Los reportes de los últimos 7 días (hoy incluido)."""
+    import pandas as pd
+    from datetime import timedelta
+
+    dias = pd.to_datetime(df["fecha"].astype(str).str[:10], format="%d/%m/%Y", errors="coerce").dt.date
+    return df[dias >= registro.ahora().date() - timedelta(days=6)]
+
+
+def _reportes_por_persona(df) -> None:
+    """👥 Cuántos reportes mandó cada uno en la semana y en qué estado están (pedido de Edu, 7/12/2026)."""
+    semana = _de_la_semana(df)
+    if semana.empty:
+        st.info("En los últimos 7 días no llegaron reportes.")
+        return
+    st.markdown(f"**📅 Últimos 7 días: {len(semana)} reporte(s)**")
+    filas = []
+    for quien, suyos in sorted(semana.groupby(semana["usuario"].replace("", "—")), key=lambda g: -len(g[1])):
+        cuenta = suyos["estado"].value_counts()
+        estados = " · ".join(f"{ESTADOS.get(e, e)} {n}" for e, n in cuenta.items())
+        tipos = " · ".join(f"{t} {n}" for t, n in suyos["tipo"].value_counts().items())
+        filas.append({"quien": quien, "html": f'<div class="vg-rep" style="border-color:#475569;">'
+                      f'<div class="vg-cab">👤 {html.escape(quien)} · {len(suyos)} reporte(s)</div>'
+                      f'<div class="vg-det">{html.escape(estados)}</div><div class="vg-det">{html.escape(tipos)}</div></div>'})
+    import pandas as pd
+
+    tabla = vista_general.buscador(pd.DataFrame(filas), ["quien"], "german_persona", "nombre")
+    st.markdown('<div class="vista-general">' + "".join(tabla["html"]) + "</div>", unsafe_allow_html=True)
+
+
+def _faltantes_repetidos(df) -> None:
+    """🔁 Productos que se reportaron como faltante más de una vez (pedido de Edu, 7/12/2026)."""
+    import pandas as pd
+
+    vistos: dict[str, dict] = {}
+    for p in df[df["tipo"] == "🚫 Faltante"].itertuples():
+        productos, _ = partir_mensaje(p.mensaje)
+        for item in productos:
+            nombre = (item.get("nombre") or "").strip()
+            if not nombre or nombre == "(sin nombre)":
+                continue
+            dato = vistos.setdefault(nombre.upper(), {"nombre": nombre, "veces": 0, "quienes": set(), "ultima": "",
+                                                      "abiertos": 0})
+            dato["veces"] += 1
+            dato["quienes"].add(p.usuario or "—")
+            dato["ultima"] = max(dato["ultima"], str(p.fecha)[6:10] + str(p.fecha)[3:5] + str(p.fecha)[:2] + str(p.fecha)[11:])
+            dato["abiertos"] += p.estado != registro.FINALIZADO
+    repetidos = sorted((d for d in vistos.values() if d["veces"] > 1), key=lambda d: -d["veces"])
+    if not repetidos:
+        st.info("🎉 Ningún producto se reportó como faltante más de una vez.")
+        return
+    st.markdown(f"**🔁 {len(repetidos)} producto(s) reportados como faltante más de una vez**")
+    filas = []
+    for d in repetidos:
+        u = d["ultima"]
+        ultima = f"{u[6:8]}/{u[4:6]} {u[8:13]}".strip()
+        abiertos = f" · 🔧 {d['abiertos']} sin finalizar" if d["abiertos"] else " · 🏁 todos finalizados"
+        filas.append({"nombre": d["nombre"], "quienes": ", ".join(sorted(d["quienes"])),
+                      "html": f'<div class="vg-rep" style="border-color:#DC2626;">'
+                      f'<div class="vg-cab" style="color:#DC2626;">🚫 {html.escape(d["nombre"])} · {d["veces"]} veces</div>'
+                      f'<div class="vg-det">👤 {html.escape(", ".join(sorted(d["quienes"])))} · último {ultima}{abiertos}</div></div>'})
+    tabla = vista_general.buscador(pd.DataFrame(filas), ["nombre", "quienes"], "german_repetidos", "producto o nombre")
+    st.markdown('<div class="vista-general">' + "".join(tabla["html"]) + "</div>", unsafe_allow_html=True)
+
+
+def _vista_general(df) -> None:
+    """Lista compacta, como "Lo último que mandaste": tipo · quién · fecha · estado y el detalle debajo."""
+    if df.empty:
+        st.info("Todavía no hay reportes.")
+        return
+    filtro = st.segmented_control("Mostrar", list(FILTROS_GENERAL), default="sin_finalizar", key="general_filtro",
+                                  format_func=FILTROS_GENERAL.get, label_visibility="collapsed")
+    if filtro == "persona":
+        _reportes_por_persona(df)
+        return
+    if filtro == "repetidos":
+        _faltantes_repetidos(df)
+        return
+    if filtro != "todos":
+        df = df[df["estado"] != registro.FINALIZADO]
+    if df.empty:
+        st.info("🎉 No hay reportes sin finalizar.")
+        return
+    df = vista_general.buscador(df, ["tipo", "usuario", "mensaje", "area", "procesa", "estado", "fecha"], "german",
+                                "producto o nombre")
+    if df.empty:
+        return
+    filas = []
+    for p in df.iloc[::-1].itertuples():
+        fuerte, _ = color_de_tipo(p.tipo)
+        estado = ESTADOS.get(p.estado, p.estado)
+        extras = (" · 🚨 <b>URGENTE</b>" if getattr(p, "urgente", "") == "si" and p.estado != registro.FINALIZADO else "")
+        extras += " · 📸" if p.foto else ""
+        detalle = "<br>".join(html.escape(l.strip()) for l in str(p.mensaje or "").split("\n") if l.strip())
+        proceso = " · ".join(([f"🏢 {html.escape(p.area)}"] if p.area else []) + ([f"👤 {html.escape(p.procesa)}"] if p.procesa else []))
+        filas.append(f'<div class="vg-rep" style="border-color:{fuerte};">'
+                     f'<div class="vg-cab" style="color:{fuerte};">{html.escape(p.tipo)} · '
+                     f'{html.escape(p.usuario or "")} · {_fecha_corta(p.fecha)} · {html.escape(estado)}{extras}</div>'
+                     f'<div class="vg-det">{detalle}</div>'
+                     + (f'<div class="vg-det">{proceso}</div>' if proceso else "") + "</div>")
+    st.markdown('<div class="vista-general">' + "".join(filas) + "</div>", unsafe_allow_html=True)
 
 
 def olvidar_persona() -> None:

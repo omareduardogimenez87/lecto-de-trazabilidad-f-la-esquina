@@ -92,7 +92,7 @@ def sin_imprimir(lista: list[ofertas.Oferta], dia: date, impresos: pd.DataFrame)
     salida = []
     for rubro in sorted({o.rubro for o in vigentes}):
         con, sin = carteles.carteles_del_mes(vigentes, dia, rubros=[rubro])
-        faltan, hechos = [], []
+        faltan, hechos, codigos = [], [], []
         for c in con + sin:
             codigo, nombre = carteles.clave_cartel(c)
             hecho = por_codigo.get(codigo.lstrip("0")) if codigo else None
@@ -101,8 +101,9 @@ def sin_imprimir(lista: list[ofertas.Oferta], dia: date, impresos: pd.DataFrame)
                 hechos.append((nombre, hecho[0], hecho[1]))
             else:
                 faltan.append(nombre)
+                codigos.append(codigo)  # 📊 Trabajar con Excel lo necesita para anotarlo impreso
         if faltan or hechos:
-            salida.append({"rubro": rubro, "faltan": faltan, "hechos": hechos})
+            salida.append({"rubro": rubro, "faltan": faltan, "hechos": hechos, "codigos": codigos})
     return salida
 
 

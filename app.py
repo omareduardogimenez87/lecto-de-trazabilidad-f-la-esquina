@@ -26,6 +26,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
+from lector import pedidos_asistente
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum
 import frases_carga
 import animacion
@@ -37,7 +38,11 @@ import quien_sos
 import seccion_precios
 import resumen_descuentos
 import exportar
-from textos_ayuda import ayuda_oculta
+import trabajar_excel
+import vista_general
+from textos_ayuda import ayuda_oculta, titulo_con_ayuda
+import vista_general
+
 from cache_seguro import cache_objetos
 
 # Streamlit Cloud a veces deja cargada la versión vieja de estos módulos después de un merge
@@ -47,15 +52,16 @@ import importlib
 # Si se recarga uno, se recargan también los que vienen después (usan sus clases, como Oferta), para que no
 # queden dos versiones de la misma clase (PicklingError en la bandeja de Germán, 4/12/2026).
 _recargar_resto = False
-for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, informe_precios, seccion_german, quien_sos, animacion):
+for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, informe_precios, seccion_german, quien_sos, animacion, trabajar_excel):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if _recargar_resto or getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
         _modulo._version_cargada = _cambio
         _recargar_resto = _recargar_resto or _modulo in (ofertas, precios, carteles)
 # registro no se recarga siempre (las pruebas lo cambian por dentro); solo si quedó la versión de antes de Pedidos.
-if not hasattr(registro, "guardar_pedido"):
+if not hasattr(registro, "aplicar_cambios_pedidos"):
     importlib.reload(registro)
+seccion_precios.nueva_pasada()  # "🧾 Imprimir la lista" una sola vez por pantalla
 from lector.calidad import ESTADO_OK, ESTADO_OTRA_FOTO, estado, medir
 from lector.gs1 import gtin_es_valido
 from lector.imagen import abrir, analizar, fecha_de_la_foto, leer_codigos_de_producto, ocr_disponible
@@ -615,9 +621,8 @@ def _probar_clave(con_aviso: bool) -> None:
     nombre = perfiles.buscar(st.session_state.get("clave_ingresada"), secretos())
     if nombre:
         st.session_state.update(perfiles.al_entrar(nombre))
-        abre = perfiles.PERFILES[nombre].get("abre")  # la pantalla va a la sección que se abrió
-        if abre:
-            animacion.ir_a("desplegable_modo_" + {"bandeja": "german"}.get(abre, abre))
+        # 7/12/2026 (Edu): el Asistente va primero en todos los perfiles, así que la pantalla ya no baja sola a la
+        # sección que se abre al entrar (queda abierta, debajo del Asistente).
     else:
         st.session_state["clave_mal"] = con_aviso
 
@@ -626,9 +631,9 @@ def _salir_del_perfil() -> None:
     en_linea.salir()  # deja de figurar en línea enseguida
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
               "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
-              "persona_activa", "pedido_de", "quien_precios"):
+              "persona_activa", "pedido_de", "quien_precios", "activa_entrada", "activa"):
         st.session_state.pop(k, None)
-    for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios)_\d+$", str(k))]:
+    for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios|activa_entrada|activa)_\d+$", str(k))]:
         st.session_state.pop(k, None)  # los botones de personas, sin nadie marcado
 
 
@@ -651,8 +656,12 @@ _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"
 
 def ve(que: str) -> bool:
     """Si el perfil con que se entró ve esa parte de la app."""
+    if que == "farmaceuticas":  # info de trazabilidad: solo la sesión de las farmacéuticas (Edu, 7/12/2026)
+        return PERFIL in (None, "Farmacéuticas", "Omar")  # Omar ve todo (Edu, 7/12); sin contraseñas (None), todo
     if que in _DUENO and _DUENO[que] not in CLAVES_PERFILES:
         return True
+    if que == "precios" and not perfiles.ve_seccion_la_persona(PERFIL, "precios", st.session_state.get(quien_sos.ACTIVA)):
+        return False  # Gastón y Analía (Perfu) no ven Precios (Edu, 4/12/2026)
     return perfiles.ve(PERFIL, que)
 
 
@@ -689,6 +698,40 @@ if PERFIL:
                 ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
                 ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
+    # ¿Quién sos? apenas se pone la contraseña (pedido de Edu, 7/12/2026): se elige una vez, con las personas del
+    # perfil, y ese dibujo queda fijo en todas las secciones hasta Salir. Solo se cambia con 🔄 Cambiar de usuario,
+    # que está acá arriba (en las secciones ya no se vuelven a ver los dibujos). Omar y Germán entran como ellos.
+    _GENTE = quien_sos.cargar_usuarios()
+    _de_entrada = {n: _GENTE[n] for n in perfiles.quienes(PERFIL) if n in _GENTE}
+    if perfiles.yo(PERFIL) and not st.session_state.get(quien_sos.ACTIVA):
+        st.session_state[quien_sos.ACTIVA] = perfiles.yo(PERFIL)
+    if perfiles.yo(PERFIL) == "Omar":  # Omar puede pasar a ser otro (por ejemplo, una farmacéutica) para probar
+        _de_entrada = quien_sos.de_trazabilidad(_GENTE)
+    elif perfiles.yo(PERFIL):
+        _de_entrada = {}
+    if len(_de_entrada) == 1 and not st.session_state.get(quien_sos.ACTIVA):
+        st.session_state[quien_sos.ACTIVA] = next(iter(_de_entrada))
+    if _de_entrada and st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
+        with st.container(border=True, key="quien_entrada"):
+            quien_sos.botones(_de_entrada, "activa_entrada", titulo="👋 ¿Quién sos? Tocá tu nombre")
+        # Centrados y con los dibujos más grandes, en todos los perfiles (pedido de Edu, 7/12/2026).
+        _q = ".st-key-quien_entrada"
+        st.markdown(f"<style>{_q} [data-testid='stButtonGroup'] > div:last-child {{ justify-content: center !important;"
+                    f" gap: 1rem 1.4rem !important; }}"
+                    f"{_q} [data-testid='stWidgetLabel'] {{ justify-content: center; text-align: center; }}"
+                    f"{_q} [data-testid='stWidgetLabel'] p {{ font-size: 1rem !important; }}"
+                    f"{_q} [data-testid='stMarkdownContainer'] > p {{ text-align: center; font-size: 1.35rem; }}"
+                    f"{_q} button {{ min-height: 4.4rem; border-radius: 2.4rem; padding: .35rem 1.2rem .35rem .4rem !important; }}"
+                    f"{_q} button p {{ font-size: 1.25rem !important; font-weight: 700; }}"
+                    f"{_q} button p::before {{ width: 3.4em !important; height: 3.4em !important; }}"
+                    f"{_q} button [data-testid='stIconEmoji'] {{ font-size: 2.4em !important; }}</style>",
+                    unsafe_allow_html=True)
+        if st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
+            st.stop()
+    _arriba = _de_entrada or {n: _GENTE[n] for n in [perfiles.yo(PERFIL)] if n in _GENTE}
+    if st.session_state.get(quien_sos.ACTIVA) in _arriba:
+        quien_sos.fila_de_avatares(st.session_state[quien_sos.ACTIVA], _arriba, "activa", "_arriba",
+                                   en_secciones=False)
     # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
     en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
 
@@ -745,6 +788,8 @@ zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
 # Equipo TI como sección grande, del mismo tamaño que las otras y en todos los perfiles (pedido de Edu, 4/12/2026):
 # donde el perfil no lo ubica, va debajo de la última sección.
 zona_ti = _zonas.get("ti") or st.container()
+# Al final de cada página: los accesos a las otras secciones (pedido de Edu, 7/12/2026).
+zona_accesos = st.container()
 
 ESTILO_DESPLEGABLES = """<style>
 /* Un poco de aire entre una sección y otra (pedido de Edu, 4/12/2026). */
@@ -810,11 +855,33 @@ st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german")
 
+# Cada sección es su propia página (pedido de Edu, 7/12/2026): al tocarla se ve solo ella, con el Asistente
+# siempre arriba, y al final dos cuadros para ir directo a las otras secciones del perfil + 🏠 Menú principal.
+# PAGINA = la sección abierta (None = menú principal, con todos los botones).
+SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad"),
+             "modo_precios": ("precios", "🏷️ Gestión de Precios"),
+             "modo_german": ("reportes", "📢📬 Reportes a Germán ROC")}
+
+
+def secciones_del_perfil() -> list[str]:
+    """Las secciones que ve el perfil, en su orden (perfiles.py)."""
+    def la_ve(clave: str) -> bool:
+        que = SECCIONES[clave][0]
+        return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
+
+    por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
+    return [por_que[q] for q in perfiles.orden(PERFIL) if q in por_que and la_ve(por_que[q])]
+
+
+PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
+
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
     """Botón grande que abre y cierra una sección (la flecha ▾ gira al abrir). Devuelve si está abierta.
     El estado se guarda en st.session_state[clave] (modo_trazabilidad, modo_precios, modo_german)."""
     abierto = bool(st.session_state.get(clave))
+    if PAGINA and clave != PAGINA:  # está abierta otra página: este botón no se ve (va abajo, en los cuadros)
+        return False
 
     def cambiar():
         st.session_state[clave] = not st.session_state.get(clave)
@@ -1253,6 +1320,16 @@ cuerpo_trazabilidad.markdown(
     ".st-key-cuerpo_trazabilidad [role='tab'][aria-selected='true'] { background: #c9ecd9; }"
     ".st-key-cuerpo_trazabilidad [role='tab'] p { font-size: 1.08rem !important; font-weight: 700; color: #1f6b4a;"
     " white-space: normal; text-align: center; line-height: 1.15; }</style>", unsafe_allow_html=True)
+def _tab_del_atajo(nombres: list[str]) -> None:
+    """Si un atajo del Asistente pidió una pestaña ("abrir archivados"), queda elegida (si este perfil la tiene)."""
+    pedida = st.session_state.pop(pedidos_asistente.TAB_PEDIDA, None)
+    if pedida in nombres:
+        clave = pedidos_asistente.TAB_TRAZ
+        if "📝 A Registrar" not in nombres:
+            clave += "_omar" if "✅ Validar" in nombres else "_mostrador"
+        st.session_state[clave] = pedida
+
+
 if puede_ver_registros:
     # Las farmacéuticas tienen tres secciones, así que van en pestañas.
     # Al elegir a Claudia o Fernanda se abre directo "📄 Registros" (pedido de Edu, 30/11).
@@ -1260,20 +1337,26 @@ if puede_ver_registros:
     # 2/12/2026: las pestañas dicen "A Registrar" y "Archivados", más grandes (pedido de Edu).
     # 4/12/2026: A Registrar va primera y siempre elegida: es la tarea del día de las farmacéuticas (pedido de Edu).
     nombres_tabs = ["📝 A Registrar", "📷 Leer fotos", "📦 Archivados"]
+    _tab_del_atajo(nombres_tabs)
     try:
-        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default="📝 A Registrar")
+        tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs, default=None if pedidos_asistente.TAB_TRAZ in st.session_state else "📝 A Registrar",
+                                                                          key=pedidos_asistente.TAB_TRAZ)
     except TypeError:  # Streamlit viejo (antes de 1.50) no tiene "default": abre en la primera
         tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
     if usuario.get("ve_notas") and ve("validar"):
         # Omar: además, ✅ Validar borradores y ver notas (salió de Gestión de Precios; pedido de Edu, 2/12/2026).
-        tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
+        _tab_del_atajo(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
+        tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"],
+                                                                   key=pedidos_asistente.TAB_TRAZ + "_omar")
         with tab_validar:
             seccion_precios.validar_en_trazabilidad(
                 str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
     else:
-        tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"])
+        _tab_del_atajo(["📷 Leer fotos", "📄 Lo grabado"])
+        tab_leer, tab_mios = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado"],
+                                                      key=pedidos_asistente.TAB_TRAZ + "_mostrador")
     tab_pendientes = tab_revisados = None
 else:
     # Sin nombre elegido: solo la lista de personas.
@@ -1636,6 +1719,49 @@ def lista_de_tarjetas(vista, clave: str, con_tilde: bool = False) -> None:
                     st.rerun()
 
 
+# 📋 Vista general de A Registrar (pedido de Edu, 7/12/2026: "un vistazo general", como la de Germán): todos los
+# pendientes en lista compacta, un renglón por registro (serie · GTIN · quién · hora), agrupados por día y con el
+# rojo de atraso. Es solo para mirar: tildar y guardar sigue en "🗂️ Por día".
+ESTILO_VISTA_REGISTROS = """<style>
+.vista-registros { font-size: 1rem; line-height: 1.4; }
+.vista-registros .vr-dia { font-weight: 800; font-size: 1.1rem; margin: .7rem 0 .2rem; padding: .2rem .5rem;
+  border-left: 6px solid #0F766E; border-radius: 6px; background: #E6F4F1; color: #0F766E; }
+.vista-registros .vr-reg { border-bottom: 1px solid #E5E7EB; padding: .3rem .5rem; overflow-wrap: anywhere; }
+.vista-registros .vr-serie { font-family: monospace; font-weight: 800; font-size: 1.05rem; }
+.vista-registros .vr-det { color: #4B5563; font-size: .92rem; }
+</style>"""
+
+
+VER_COMO = ["🗂️ Por día", "📋 Vista general"]
+
+
+def ver_como(clave: str) -> bool:
+    """Los dos botones "🗂️ Por día / 📋 Vista general". Devuelve True si se eligió la vista general."""
+    return st.segmented_control("Ver como", VER_COMO, default=VER_COMO[0], key=clave,
+                                label_visibility="collapsed") == VER_COMO[1]
+
+
+def vista_general_registros(vista, clave: str = "pend", con_atraso: bool = True) -> None:
+    vista = vista_general.buscador(vista, ["serie", "gtin", "usuario", "lote", "fecha_registro", "revisado_por"], clave,
+                                   "serie, GTIN o nombre")
+    filas = []
+    for dia, del_dia in registro.por_dia(vista):
+        dias = dias_de_atraso(del_dia) if con_atraso else None
+        rojo = rojo_del_dia(dias)
+        estilo = f' style="border-color:{rojo[0]};background:{rojo[1]};color:{rojo[0]};"' if rojo else ""
+        filas.append(f'<div class="vr-dia"{estilo}>📅 {html.escape(dia)} ({len(del_dia)})'
+                     + (f" · ⏰ {dias} días" if rojo else "") + "</div>")
+        for r in del_dia.itertuples():
+            hora = sin_segundos(str(r.fecha_registro))[11:] or "—"
+            filas.append(f'<div class="vr-reg"><span class="vr-serie">{html.escape(r.serie or "—")}</span>'
+                         f'<div class="vr-det">GTIN {html.escape(r.gtin or "—")} · 👤 {html.escape(r.usuario or "—")}'
+                         f" · 🕒 {html.escape(hora)}"
+                         + (f" · ✔ {html.escape(r.revisado_por)}" if getattr(r, "revisado_por", "") else "")
+                         + "</div></div>")
+    st.markdown(ESTILO_VISTA_REGISTROS + '<div class="vista-registros">' + "".join(filas) + "</div>",
+                unsafe_allow_html=True)
+
+
 def descargas(tabla, nombre: str, clave: str) -> None:
     """Botón para bajar la tabla en Excel. El título y el nombre del archivo llevan
     el rango de fechas de lo que se está mostrando (según "Guardado el")."""
@@ -1671,8 +1797,13 @@ pendientes = datos[datos["revisado_por"] == ""]
 if tab_mios is not None:
     with tab_mios:
         todos_los_registros = registro.leer()
-        de_quien = st.segmented_control("Ver", ["👤 Lo mío", "👥 Todo el equipo"], default="👤 Lo mío",
-                                        key="ver_grabado", label_visibility="collapsed")
+        # Trazabilidad la ven solo las farmacéuticas (regla de Edu, 7/12/2026): el mostrador ve solo lo que subió
+        # cada uno. "👥 Todo el equipo" queda solo para el perfil de Omar (acceso total).
+        if perfiles.yo(PERFIL) == "Omar" or not CLAVES_PERFILES:
+            de_quien = st.segmented_control("Ver", ["👤 Lo mío", "👥 Todo el equipo"], default="👤 Lo mío",
+                                            key="ver_grabado", label_visibility="collapsed")
+        else:
+            de_quien = "👤 Lo mío"
         solo_mio = de_quien != "👥 Todo el equipo"
         mios = todos_los_registros[todos_los_registros["usuario"] == usuario["nombre"]] if solo_mio else todos_los_registros
         if mios.empty:
@@ -1688,7 +1819,22 @@ if tab_mios is not None:
                 vista_mia = vista_mia[vista_mia[["gtin", "serie", "lote"]].apply(
                     lambda col: col.str.upper().str.contains(b, regex=False)).any(axis=1)]
             st.write(f"{len(vista_mia)} registro(s).")
-            lista_de_tarjetas(vista_mia, "mios")
+            if ver_como("ver_mios"):
+                # 📋 Vista general de Lo que grabé (pedido de Edu, 7/12/2026): lo de esta semana (últimos 7 días).
+                import pandas as pd
+                from datetime import timedelta
+
+                fechas = pd.to_datetime(vista_mia["fecha_registro"].astype(str).str[:10], format="%d/%m/%Y",
+                                        errors="coerce").dt.date
+                desde = registro.ahora().date() - timedelta(days=6)
+                semana = vista_mia[fechas >= desde]
+                st.markdown(f"**📅 Esta semana: {len(semana)} registro(s)**")
+                if semana.empty:
+                    st.info("Esta semana todavía no hay nada grabado.")
+                else:
+                    vista_general_registros(semana, "mios", con_atraso=False)
+            else:
+                lista_de_tarjetas(vista_mia, "mios")
 
 if puede_ver_registros:
     with tab_pendientes:
@@ -1710,7 +1856,13 @@ if puede_ver_registros:
                             + (" (con filtro: lo cambiás abajo, en 🧰)" if hay_filtro else ""))
                 tabla = vista[list(COLUMNAS_REGISTRO)].rename(columns=COLUMNAS_REGISTRO)
                 ayuda_oculta(f"{usuario['nombre']}: tildá **✔ Revisado** en los que ya confirmaste y tocá **💾 Guardar**. "
-                      "Pasan a 📦 Archivados. Lo más nuevo arriba.")
+                      "Pasan a 📦 Archivados. Lo más nuevo arriba. **📋 Vista general** muestra todo de un vistazo, "
+                      "un renglón por registro (para tildar, volvé a 🗂️ Por día).")
+                # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): baja A Registrar, se tilda y se sube de vuelta.
+                trabajar_excel.boton(trabajar_excel.TRAZABILIDAD, "A Registrar",
+                                     lambda: trabajar_excel.hojas_trazabilidad(
+                                         registro.leer().query("revisado_por == ''")),
+                                     usuario["nombre"], "traza")
                 # Los tildados se leen antes de dibujar, así "Guardar todos" puede ir arriba y abajo de la lista.
                 tildados = [(r.gtin, r.serie) for r in vista.itertuples() if st.session_state.get(clave_tilde(r))]
 
@@ -1724,10 +1876,17 @@ if puede_ver_registros:
                     for r in filas:
                         st.session_state[clave_tilde(r)] = st.session_state["todos_pend"]
 
-                st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
-                guardar_todos("_arriba")
-                lista_de_tarjetas(vista, "pend", con_tilde=True)
-                guardar_todos("")
+                if ver_como("ver_pend"):
+                    vista_general_registros(vista)
+                else:
+                    # Más grande (pedido de Edu, 7/12/2026).
+                    st.markdown("<style>.st-key-todos_pend p { font-size: 1.15rem !important; font-weight: 700; }"
+                                ".st-key-todos_pend label > span:first-child { transform: scale(1.2); }</style>",
+                                unsafe_allow_html=True)
+                    st.checkbox(f"Seleccionar todo ({len(vista)})", key="todos_pend", on_change=tildar_todos)
+                    guardar_todos("_arriba")
+                    lista_de_tarjetas(vista, "pend", con_tilde=True)
+                    guardar_todos("")
                 descargas(tabla, "Listado de registros sin revisar", "pend")
 
     with tab_revisados:  # 📦 Archivados: lo que una farmacéutica ya revisó, cada mes por separado
@@ -1751,7 +1910,10 @@ if puede_ver_registros:
             st.write(f"{len(del_mes)} registro(s) en {registro.nombre_del_mes(mes)}.")
             columnas = {**COLUMNAS_REGISTRO, "revisado_por": "Revisado por", "revisado_el": "Revisado el"}
             tabla_mes = del_mes.iloc[::-1][list(columnas)].rename(columns=columnas)
-            lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
+            if ver_como("ver_mes"):  # 📋 Vista general de Archivados (pedido de Edu, 7/12/2026)
+                vista_general_registros(del_mes.iloc[::-1], f"mes_{mes}", con_atraso=False)
+            else:
+                lista_de_tarjetas(del_mes.iloc[::-1], f"mes_{mes}")
             descargas(tabla_mes, f"Listado de revisados de {registro.nombre_del_mes(mes)}", f"mes_{mes}")
             if not del_mes.empty:
                 with st.expander("↩️ ¿Se archivó uno por error? Volverlo a A Registrar"):
@@ -1878,6 +2040,7 @@ def mostrar_catalogo(encontrados, lista_ofertas, maximo: int = 10) -> None:
         oferta_sku = oferta_por_sku.get(sku)
         if oferta_sku:
             seccion_precios.boton_agregar(oferta_sku, "catalogo")
+            seccion_precios.boton_imprimir(oferta_sku.codigo, "catalogo", oferta=oferta_sku)
     if len(encontrados) > maximo:
         st.caption(f"Y {len(encontrados) - maximo} más: escribí más palabras para achicar la búsqueda.")
     st.divider()
@@ -2126,12 +2289,16 @@ def mostrar_ofertas(lista, hoy) -> None:
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
         seccion_precios.boton_agregar(o, "ofertas")
+        # 🖨️ Imprimir el cartel de precio ahí mismo (pedido de Omar, 7/12/2026).
+        seccion_precios.boton_imprimir(o.codigo, "ofertas", oferta=o)
         st.divider()
 
 
 def responder_codigo(codigo: str, base, lista, hoy) -> None:
     """Qué hay cargado para un código de barras: oferta OTC o dato de la base (ej. PICC)."""
     encontradas = ofertas.por_codigo(lista, codigo)
+    if not encontradas and (o := seccion_precios.oferta_del_codigo(codigo)) and o.vigencia(hoy) == "vigente":
+        encontradas = [o]  # precio aprobado o temporal de Gestión de Precios (mismo código exacto)
     if encontradas:
         mostrar_ofertas(encontradas, hoy)
         primera = encontradas[0].producto.split()[0]
@@ -2278,6 +2445,100 @@ def nombres_para_autocompletar(_lista_ofertas, _items_cajones, _productos, _vade
     return salida
 
 
+# Pedidos de informes con frases (pedido de Edu, 7/12/2026): "A Registrar de ayer", "faltantes de hoy", "novedades".
+# Sin IA: el Asistente entiende los títulos de las opciones que ve el perfil (lector/pedidos_asistente.py).
+def _tablas_del_pedido(p, ve_fn) -> dict:
+    import datetime as dt
+
+    import pandas as pd
+
+    datos = {}
+    necesita = pedidos_asistente.tablas_para(p, ve_fn)
+    if "registros" in necesita:
+        datos["registros"] = registro.leer()
+    if "archivados" in necesita:
+        meses, d = set(), p.desde.replace(day=1)
+        while d <= p.hasta:
+            meses.add(d.strftime("%Y-%m"))
+            d = (d.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+        partes = [registro.leer_mes(m) for m in sorted(meses) if m in set(registro.meses_archivados())]
+        datos["archivados"] = pd.concat(partes, ignore_index=True) if partes else None
+    for tabla, leer in (("pedidos", registro.leer_pedidos), ("impresos", registro.leer_impresos),
+                        ("borradores", registro.leer_borradores), ("notas", registro.leer_notas)):
+        if tabla in necesita:
+            datos[tabla] = leer()
+    return datos
+
+
+def abrir_atajo(a) -> bool:
+    """Abre la opción que nombró la frase ("mandar faltante", "2x1"), ya elegida. Lo demás lo toca la persona."""
+    if not pedidos_asistente.puede(a, ve):
+        st.markdown(respuesta.cartel("no", f"🔒 {respuesta.esc(a.titulo)} no está en tu perfil"),
+                    unsafe_allow_html=True)
+        return True
+    if a.link:
+        st.markdown(respuesta.cartel("si", respuesta.esc(a.titulo)), unsafe_allow_html=True)
+        st.link_button("Abrir ↗", a.link, use_container_width=True, type="primary")
+        return True
+    for otro in DESPLEGABLES:
+        st.session_state[otro] = otro == a.seccion
+    for clave, valor in a.estado:
+        st.session_state[clave] = valor
+    st.session_state["atajo_abierto"] = a.titulo
+    st.session_state.pop("consulta_activa", None)
+    st.session_state["consulta_txt"] = ""
+    animacion.ir_a(f"desplegable_{a.seccion}")
+    st.rerun()
+    return True
+
+
+def aviso_de_atajo() -> None:
+    """Después de abrir un atajo: un cartel que dice qué se abrió (y que falta tocar su nombre si hace falta)."""
+    titulo = st.session_state.pop("atajo_abierto", None)
+    if titulo:
+        st.markdown(respuesta.cartel("si", f"👇 Te abrí {respuesta.esc(titulo)}",
+                                     "Está más abajo. Si te pide tu nombre, tocalo y seguís desde ahí."),
+                    unsafe_allow_html=True)
+
+
+def responder_pedido(texto: str) -> bool:
+    """Si la frase pide un informe ("faltantes de ayer"), lo muestra y devuelve True. Si no, sigue la búsqueda."""
+    a = pedidos_asistente.atajo(texto)
+    if a is not None:
+        return abrir_atajo(a)
+    p = pedidos_asistente.entender(texto, pedidos_asistente.hoy_argentina())
+    if p is None:
+        return False
+    if not pedidos_asistente.puede(p.opcion, ve):
+        st.markdown(respuesta.cartel("no", f"🔒 {respuesta.esc(p.opcion.titulo)} no está en tu perfil",
+                                     "Probá con: " + ", ".join(o.titulo for o in pedidos_asistente.opciones_del_perfil(ve)
+                                                               if o.clave != "novedades")), unsafe_allow_html=True)
+        return True
+    if p.opcion.clave == "precios_faltan":
+        st.markdown(respuesta.cartel("si", "📋 Precios que faltan"), unsafe_allow_html=True)
+        informe_precios.cuerpo("asistente")
+        return True
+    seccion = "trazabilidad" if p.opcion.clave == "lo_grabado" else "reportes"
+    try:
+        with st.spinner("Buscando en la planilla…"):
+            inf = pedidos_asistente.informe(p, _tablas_del_pedido(p, ve), perfiles.personas(PERFIL, seccion), ve)
+    except Exception:  # noqa: BLE001 - Google ocupado o sin planilla: que no se caiga el Asistente
+        st.markdown(respuesta.cartel("no", "⏳ La planilla no respondió", "Probá de nuevo en un ratito."),
+                    unsafe_allow_html=True)
+        return True
+    st.markdown(respuesta.cartel("si" if inf.hay else "info", respuesta.esc(inf.titulo),
+                                 respuesta.esc(inf.detalle)), unsafe_allow_html=True)
+    if inf.lineas:
+        st.markdown("\n".join(f"- {l.replace('$', chr(92) + '$')}" for l in inf.lineas))
+        if inf.tabla is not None and len(inf.tabla) > pedidos_asistente.TOPE_LINEAS:
+            st.caption(f"Se ven los últimos {pedidos_asistente.TOPE_LINEAS}. Todos están en el Excel.")
+    if inf.tabla is not None and not inf.tabla.empty:
+        st.download_button("📥 Bajar en Excel", registro.a_excel(inf.tabla.drop(columns=["foto"], errors="ignore"),
+                                                                 inf.titulo),
+                           file_name=f"{p.opcion.clave}_{p.desde:%Y-%m-%d}.xlsx", key="bajar_pedido_asistente")
+    return True
+
+
 def anotar_busqueda(texto: str, quien: str, encontro: bool) -> None:
     """Anota la búsqueda para "Más buscados". En la nube va aparte (en segundo plano) para no demorar la respuesta."""
     def anotar():
@@ -2298,45 +2559,229 @@ def busquedas_guardadas():
     return registro.leer_busquedas()
 
 
-def mostrar_medicos_y_padrones() -> None:
-    """Dentro de Accesos rápidos (pedido de Edu, 4/12/2026): cómo consultar médicos, ISSPSE y OSDOP, y qué mes está cargado."""
+# 📋 Vista general de lo que tarda en cargar en Accesos rápidos (pedido de Edu, 7/12/2026): cada listado completo,
+# en una tabla compacta con el buscador común (vista_general.buscador). Se arma solo al abrirlo y al elegir uno.
+# Padrones (OSDOP, ISSPSE): solo el mes y cuántos hay. Son códigos de DNI, no se listan (datos sensibles).
+# 7/12/2026 (Edu eligió "todas"): también instructivos, más buscados, horarios y el tablero de novedades.
+# 7/12/2026 (más tarde): quién entró hoy, Psicotrópicos y Mi semana.
+# 7/12/2026 (Edu, con captura): salen Novedades, Mi semana, Quién entró hoy, Más buscados y Padrones, para todos.
+# Lo mismo para Germán y las farmacéuticas (eligió "Sacarlos para todos"). tabla_de_vista los sigue sabiendo armar.
+VISTAS_ASISTENTE = ["🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums",
+                    "🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal", "📘 Instructivos"]
+# Edu (7/12/2026): a Germán, solo lo que le sirve.
+VISTAS_POR_PERFIL = {
+    "Germán": ["🕒 Horarios de la semana", "🗺️ Obras sociales por sucursal", "🏥 Obras sociales en la Mitre",
+               "📘 Instructivos"],
+}
+DESCUENTOS_ETIQUETA = "🎟️ Descuentos por laboratorio"
+
+
+def vistas_del_perfil() -> list[str]:
+    return VISTAS_POR_PERFIL.get(PERFIL or "", VISTAS_ASISTENTE)
+
+
+def herramientas_de_accesos(hay_ofertas: bool, hay_cajones: bool) -> list[str]:
+    """Todas las herramientas de Accesos rápidos en una sola grilla (Edu, 7/12/2026), en su orden: Descuentos,
+    Cajones, Psicotrópicos, Ofertas y después los listados."""
+    lista = [DESCUENTOS_ETIQUETA] + ([CAJONES_ETIQUETA] if hay_cajones else []) + [CONTROLADOS_ETIQUETA]
+    return lista + ([OFERTAS_ETIQUETA] if hay_ofertas else []) + vistas_del_perfil()
+
+
+def _texto_sucursales(o) -> str:
+    lista = ", ".join(o.sucursales)
+    return {"todas": "Todas", "todas_cartel": "Todas", "todas_menos": f"Todas menos {lista}"}.get(o.regla, lista)
+
+
+def tabla_de_vista(cual: str):
+    """La tabla de la vista general elegida (o None si no hay nada cargado)."""
+    import pandas as pd
+
+    if cual.startswith("👨‍⚕️"):
+        if not matriculas.ARCHIVO.exists():
+            return None
+        medicos = lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime)
+        return pd.DataFrame([{"Médico": m.nombre, "Matrícula": str(m.matricula),
+                              "Convenio ISSPSE": {"Sí": "✅ Sí", "Probable": "🟡 Probable"}.get(m.isspse, "")}
+                             for m in medicos])
+    if cual == "💊 Vademécums":
+        filas = [{"Obra social": obra, "Producto": c.producto, "Laboratorio": c.laboratorio, "Droga": c.droga,
+                  "Cobertura": f"{c.porcentaje} %" if c.porcentaje else "", "Código": c.codigo}
+                 for obra, c in todos_los_vademecum()]
+        return pd.DataFrame(filas) if filas else None
+    if cual.startswith("🏥"):
+        obras = obras_de_la_mitre(respuesta.BASE.stat().st_mtime if respuesta.BASE.exists() else 0)
+        return pd.DataFrame([{"Obra social": o.nombre, "¿Mitre?": o.mitre, "Convenio": o.convenio, "Forma": o.forma,
+                              "Dónde se carga": o.pagina, "Nota": o.nota}
+                             for o in obras]) if obras else None
+    if cual.startswith("🗺️"):
+        obras = obras_por_sucursal(respuesta.SUCURSALES_CSV.stat().st_mtime if respuesta.SUCURSALES_CSV.exists() else 0)
+        return pd.DataFrame([{"Obra social": o.obra, "Sucursales": _texto_sucursales(o), "Nota": o.nota,
+                              "Fuente": o.fuente} for o in obras]) if obras else None
+    if cual == "💊 Psicotrópicos":
+        return pd.DataFrame([{"Medicamento": m, "Droga": d, "Laboratorio": lab} for m, d, lab in CONTROLADOS])
+    if cual.startswith("👥"):
+        hoy_entraron = en_linea.entradas_de_hoy()
+        return pd.DataFrame([{"Quién": e["persona"] or f"(perfil {e['perfil']})", "Perfil": e["perfil"],
+                              "Entró": en_linea.hora(e["primera"]), "Última vez": en_linea.hora(e["ultima"])}
+                             for e in hoy_entraron]) if hoy_entraron else None
+    if cual.startswith("🗓️"):
+        return mi_semana()
+    if cual.startswith("🕒"):
+        base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime) if consultas.ARCHIVO.exists() else None
+        if not base or not base.tabla_horario:
+            return None
+        encabezado, filas = base.tabla_horario
+        filas = [list(f) + [""] * (len(encabezado) - len(f)) for f in filas]
+        return pd.DataFrame([f[:len(encabezado)] for f in filas], columns=encabezado)
+    if cual.startswith("📘"):
+        lista = instructivos_cargados(instructivos.ARCHIVO.stat().st_mtime) if instructivos.ARCHIVO.exists() else []
+        return pd.DataFrame([{"Instructivo": i.titulo, "Estado": i.estado, "Se busca con": ", ".join(i.claves[:6])}
+                             for i in lista]) if lista else None
+    if cual.startswith("🔎"):
+        df = busquedas_guardadas()
+        if df is None or df.empty:
+            return None
+        fechas = pd.to_datetime(df["fecha"], format=registro.FORMATO_FECHA, errors="coerce")
+        df = df[fechas >= registro.ahora() - pd.Timedelta(days=7)]
+        if df.empty:
+            return None
+        cuenta = df.groupby("busqueda").agg(Veces=("busqueda", "size"),
+                                             Sin_resultado=("encontro", lambda e: int((e == "No").sum())))
+        cuenta = cuenta.sort_values("Veces", ascending=False).reset_index()
+        return cuenta.rename(columns={"busqueda": "Búsqueda", "Sin_resultado": "Sin resultado"})
+    if cual.startswith("🪪"):
+        filas = []
+        for archivo in sorted(padron.ARCHIVO.parent.glob("padron_*.json")):
+            try:
+                datos = json.loads(archivo.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            for lista, codigos in (datos.get("listas") or {}).items():
+                filas.append({"Padrón": lista, "Mes cargado": datos.get("mes") or "fijo hasta nuevo aviso",
+                              "Cantidad": len(codigos)})
+        return pd.DataFrame(filas) if filas else None
+    return None
+
+
+def mi_semana():
+    """🗓️ Lo que hizo cada persona del perfil en la app en los últimos 7 días (Edu, 7/12/2026). Las fotos de
+    trazabilidad solo las ve la sesión de las farmacéuticas."""
+    import pandas as pd
+
+    desde = registro.ahora() - pd.Timedelta(days=7)
+
+    def recientes(df, columna="fecha"):
+        if df is None or df.empty or columna not in df.columns:
+            return pd.DataFrame(columns=["usuario"])
+        f = pd.to_datetime(df[columna].astype(str), format=registro.FORMATO_FECHA, errors="coerce")
+        return df[f >= desde]
+
+    def por_persona(df, columna="usuario", suma=None):
+        if df.empty or columna not in df.columns:
+            return {}
+        nombres = df[columna].astype(str).str.split(" (", regex=False).str[0].str.strip()
+        if suma:
+            return pd.to_numeric(df[suma], errors="coerce").fillna(1).groupby(nombres).sum().astype(int).to_dict()
+        return nombres.value_counts().to_dict()
+
+    columnas = {"📢 Reportes a Germán": por_persona(recientes(registro.leer_pedidos())),
+                "🖨️ Carteles impresos": por_persona(recientes(registro.leer_impresos()), suma="cantidad"),
+                "🔎 Búsquedas en el Asistente": por_persona(recientes(busquedas_guardadas()))}
+    uso = recientes(registro.leer_uso())
+    if not uso.empty:
+        columnas["📟 Códigos escaneados (Precios)"] = por_persona(uso[uso["accion"].astype(str) == registro.ESCANEO])
+    if ve("farmaceuticas"):
+        columnas["📷 Fotos de trazabilidad grabadas"] = por_persona(recientes(registro.leer(), "fecha_registro"))
+    gente = perfiles.personas(PERFIL, "reportes") or perfiles.personas(PERFIL, "precios")
+    if gente is None:
+        gente = sorted({n for c in columnas.values() for n in c if n})
+    if PERFIL in ("Germán", "Omar"):  # ellos ven a todo el equipo (Edu, 7/12/2026)
+        gente = sorted({n for c in columnas.values() for n in c if n})
+    filas = [{"Quién": n, **{t: int(c.get(n, 0)) for t, c in columnas.items()}} for n in gente]
+    return pd.DataFrame(filas) if filas else None
+
+
+def tabla_con_buscador(tabla, titulo: str, ejemplo: str = "") -> None:
+    """Una tabla con el buscador común de las vistas generales y su Excel."""
+    clave = re.sub(r"[^a-z]+", "_", consultas.normalizar(titulo)).strip("_")[:20]
+    vista = vista_general.buscador(tabla, list(tabla.columns), clave, ejemplo=ejemplo)
+    st.caption(f"{len(vista)} renglones")
+    st.dataframe(vista, hide_index=True, width="stretch", height=min(420, 38 + 35 * max(len(vista), 1)))
+    st.download_button("📥 Bajar en Excel", registro.a_excel(vista, titulo), file_name=f"{clave}.xlsx",
+                       key=f"bajar_vista_{clave}")
+
+
+# Grupos de Accesos rápidos (Edu, 7/12/2026: "agrupalos y tené coherencia"), en este orden.
+GRUPOS_ACCESOS = [
+    ("🏷️ Precios y ofertas", [OFERTAS_ETIQUETA, DESCUENTOS_ETIQUETA]),
+    ("💊 Medicamentos", [CAJONES_ETIQUETA, CONTROLADOS_ETIQUETA, "💊 Vademécums"]),
+    ("🏥 Obras sociales y médicos", ["🏥 Obras sociales en la Mitre", "🗺️ Obras sociales por sucursal",
+                                    "👨‍⚕️ Médicos e ISSPSE"]),
+    ("📘 Personal e instructivos", ["📘 Instructivos", "🕒 Horarios de la semana"]),
+]
+
+
+def _al_tocar_grupo(k: str) -> None:
+    """Se tocó un botón de un grupo: queda elegido ese (y se suelta el de los otros grupos)."""
+    st.session_state["consulta_cat"] = st.session_state.get(k)
+    for i in range(len(GRUPOS_ACCESOS)):
+        if f"acc_grupo_{i}" != k:
+            st.session_state[f"acc_grupo_{i}"] = None
+    olvidar_busqueda()
+
+
+def _botones_por_grupo(opciones: list[str]) -> None:
+    for i, (grupo, items) in enumerate(GRUPOS_ACCESOS):
+        visibles = [o for o in items if o in opciones]
+        if not visibles:
+            continue
+        k = f"acc_grupo_{i}"
+        if st.session_state.get(k) != st.session_state.get("consulta_cat"):
+            st.session_state[k] = st.session_state.get("consulta_cat") if st.session_state.get("consulta_cat") in visibles else None
+        st.markdown(f"<div class='grupo-accesos'>{grupo}</div>", unsafe_allow_html=True)
+        st.pills(grupo, visibles, key=k, label_visibility="collapsed", on_change=_al_tocar_grupo, args=(k,))
+
+
+def grilla_de_accesos(opciones: list[str]) -> None:
+    """Los botones de Accesos rápidos, por grupo. Al elegir uno, se pliegan en "🔄 Ver otro" y se ve solo el elegido."""
+    st.markdown("<style>.grupo-accesos { font-weight: 700; color: #5b3fa8; margin: .5rem 0 .1rem; }</style>",
+                unsafe_allow_html=True)
+    if st.session_state.get("consulta_cat") not in opciones:
+        st.session_state["consulta_cat"] = None
+    elegida = st.session_state.get("consulta_cat")
+    if elegida:
+        st.markdown(f"#### {elegida}")
+        with st.expander("🔄 Ver otro", key="accesos_ver_otro"):  # título fijo: si cambia, en el celular se traba
+            _botones_por_grupo(opciones)
+    else:
+        with st.container(key="categorias"):
+            _botones_por_grupo(opciones)
+
+
+def ayuda_de_medicos() -> str:
     try:
         meses = padron.leer().get("meses", {})
     except Exception:
         meses = {}
-    medicos = len(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime)) if matriculas.ARCHIVO.exists() else 0
-    st.divider()
-    st.markdown("**👨‍⚕️ Médicos, ISSPSE y OSDOP**")
-    lineas = []
-    if medicos:
-        lineas.append(f"- **Matrícula o nombre del médico** ({medicos} cargados): escribí *matricula 2911* o *dr abalos*.")
-    if meses.get("ISSPSE"):
-        # ISSPSE es fijo hasta nuevo aviso (Edu, 4/12/2026); OSDOP cambia mes a mes.
-        lineas.append("- **Convenio ISSPSE** (médicos, descuento extra), vigente hasta nuevo aviso: escribí el **DNI del médico** "
-                      "solo o con *issp* delante.")
+    lineas = ["- **Matrícula o nombre del médico**: escribí *matricula 2911* o *dr abalos* en el Asistente."]
+    if meses.get("ISSPSE"):  # ISSPSE es fijo hasta nuevo aviso (Edu, 4/12/2026); OSDOP cambia mes a mes.
+        lineas.append("- **Convenio ISSPSE** (médicos, descuento extra), vigente hasta nuevo aviso: escribí el "
+                      "**DNI del médico** solo o con *issp* delante.")
     if meses.get("OSDOP"):
         lineas.append(f"- **Padrón OSDOP**, {meses['OSDOP']} (se actualiza mes a mes): escribí el **DNI del afiliado**.")
-    st.markdown("\n".join(lineas) or "Todavía no hay listados de médicos ni padrones cargados.")
+    return "\n".join(lineas)
 
 
-def mostrar_mas_buscados(lugar) -> None:
-    """Prueba (pedido de Edu, 29/11/2026): lo que más busca el equipo en la semana y lo que no se encontró.
-    Va adentro del desplegable de Accesos rápidos (pedido de Edu, 4/12/2026)."""
-    try:
-        datos = registro.mas_buscados(busquedas_guardadas())
-    except Exception:
+def mostrar_vista(cual: str) -> None:
+    """Un listado de Accesos rápidos, completo y con buscador."""
+    with st.spinner("Cargando el listado…"):
+        tabla = tabla_de_vista(cual)
+    if cual.startswith("👨‍⚕️"):
+        ayuda_oculta(ayuda_de_medicos())  # cómo buscar médicos, ISSPSE y OSDOP, detrás del ❓
+    if tabla is None or tabla.empty:
+        st.info("Este listado todavía no está cargado.")
         return
-    if not datos["total"]:
-        return
-    with lugar:
-        st.divider()
-        st.markdown(f"**📊 Más buscados de la semana** ({datos['total']} búsquedas)")
-        st.markdown("  \n".join(f"{i}. **{t}** · {n} {'vez' if n == 1 else 'veces'}"
-                                for i, (t, n) in enumerate(datos["todas"], 1)))
-        if datos["sin_resultado"]:
-            st.markdown("**🔍 Buscados que no se encontraron** (conviene cargarlos o revisar cómo se escriben)")
-            st.markdown("  \n".join(f"- {t} · {n} {'vez' if n == 1 else 'veces'}" for t, n in datos["sin_resultado"]))
-        ayuda_oculta("Últimos 7 días. No se anotan números (DNI, matrículas ni códigos).")
+    tabla_con_buscador(tabla, cual)
 
 
 def nueva_busqueda() -> None:
@@ -2876,25 +3321,16 @@ if consultas.ARCHIVO.exists():
             ".st-key-categorias [data-testid='stButtonGroup'] [role='radiogroup'] > :last-child { grid-column: 1 / -1; }</style>",
             unsafe_allow_html=True,
         )
-        # Botones de categoría (pedido de Edu: solo estos). El resto se encuentra escribiendo en el buscador.
-        etiquetas = [s.etiqueta for s in base.secciones if s.numero in SECCIONES_CON_BOTON]
-        if lista_ofertas:
-            etiquetas.append(OFERTAS_ETIQUETA)
-        if items_cajones:
-            etiquetas.append(CAJONES_ETIQUETA)
-        etiquetas.append(CONTROLADOS_ETIQUETA)
-        # Pedido de Edu (2/12/2026): Ofertas, Cajones y Psicotrópicos van juntos en el desplegable "📌 Accesos rápidos".
-        # Al elegir uno, el título muestra cuál está abierto (y el desplegable se cierra para dejar ver la respuesta).
-        elegida = st.session_state.get("consulta_cat")
-        # 4/12/2026 (Edu): Accesos rápidos y Más buscados de la semana, juntos en un solo desplegable.
-        with st.expander("📌 Accesos rápidos y más buscados" + (f" · {elegida}" if elegida in etiquetas else ""),
-                         key="accesos_y_buscados"):
-            with st.container(key="categorias"):
-                categoria = st.pills("Categorías", etiquetas, key="consulta_cat", label_visibility="collapsed",
-                                     on_change=olvidar_busqueda)
-            mostrar_medicos_y_padrones()
-            resumen_descuentos.mostrar(hoy)  # 🎟️ Descuentos por laboratorio (Omar, 5/12/2026)
-            lugar_mas_buscados = st.container()
+        # 7/12/2026 (Edu): todas las herramientas en una sola grilla adentro de Accesos rápidos; se sacaron
+        # Más buscados y Buscados que no se encontraron. El título es fijo (si cambia, en el celular se traba).
+        with st.expander("📌 Accesos rápidos", key="accesos_y_buscados"):
+            grilla_de_accesos(herramientas_de_accesos(bool(lista_ofertas), bool(items_cajones)))
+            titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
+                             pedidos_asistente.texto_de_ayuda(ve), "pedidos")
+        categoria = st.session_state.get("consulta_cat")
+        aviso_de_atajo()
+        if pregunta.strip() and responder_pedido(pregunta):
+            pregunta, borrar_caja = "", True  # era un pedido de informe: no se busca como producto
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
             # "matricula 2911" o "dr abalos": médicos de la provincia (para verificar la receta).
             medicos = matriculas.buscar(lista_de_medicos(matriculas.ARCHIVO.stat().st_mtime), pregunta)
@@ -3122,16 +3558,22 @@ if consultas.ARCHIVO.exists():
             st.error("🚫 **No se traen de otra sucursal** para completar la receta o la venta. Si no hay stock, "
                      "enviá al paciente/cliente a la **sucursal más cercana con stock**.")
             st.warning("💊 **Lotoquis:** además, **no se puede pedir por droguería**.")
-            for m, d, lab in CONTROLADOS:  # una línea por medicamento (se lee mejor en el celular que una tabla)
-                st.markdown(f"**{m}** · Lab. {lab}  \n<small>{d}</small>", unsafe_allow_html=True)
-            st.caption("Ante cualquier duda con la receta, consultá con la farmacéutica.")
+            tabla_con_buscador(tabla_de_vista("💊 Psicotrópicos"), "Psicotropicos")  # con buscador (7/12/2026)
+            ayuda_oculta("Ante cualquier duda con la receta, consultá con la farmacéutica.")
+        elif categoria == DESCUENTOS_ETIQUETA:
+            st.markdown(resumen_descuentos.texto(hoy, resumen_descuentos._mtime(consultas.ARCHIVO),
+                                                 resumen_descuentos._mtime(proveedores.ARCHIVO),
+                                                 resumen_descuentos._mtime(ofertas.ARCHIVO_MES)))
+        elif categoria in VISTAS_ASISTENTE:
+            mostrar_vista(categoria)
         elif categoria == CATALOGO_ETIQUETA:
             st.markdown(f"**{len(productos)} productos** en el catálogo. Buscá por nombre, marca o categoría arriba.")
             st.markdown("\n".join(f"- {c}: {n}" for c, n in catalogo.categorias(productos).most_common()))
-        elif categoria == CAJONES_ETIQUETA:
-            for cajon, contenido in cajones.mapa(items_cajones).items():
-                st.markdown(f"**🗄️ {cajon}**  \n" + " · ".join(
-                    it.nombre + (" ⚠️" if it.a_confirmar else "") for it in contenido))
+        elif categoria == CAJONES_ETIQUETA:  # con el buscador de las vistas generales (Edu, 7/12/2026)
+            import pandas as pd
+
+            tabla_con_buscador(pd.DataFrame([{"Cajón": it.cajon, "Producto": it.nombre + (" ⚠️" if it.a_confirmar else "")}
+                                             for it in items_cajones]), "Cajones", ejemplo="ibuprofeno")
             ayuda_oculta("⚠️ = nombre a confirmar (revisar la caja).")
         elif categoria == OFERTAS_ETIQUETA:
             # Todas las ofertas juntas: promos de la semana (tarjetas, bancos, laboratorios) y productos.
@@ -3172,7 +3614,6 @@ if consultas.ARCHIVO.exists():
 
         if st.session_state.pop("anotar_busqueda", False) and desde_caja:
             anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
-        mostrar_mas_buscados(lugar_mas_buscados)
 
         # La caja de búsqueda (arriba, en su lugar): vacía si encontró algo; con el texto si no encontró, para corregirlo.
         if desde_caja and borrar_caja:
@@ -3192,6 +3633,49 @@ URL_TICKETS = "https://area-t-i-tickets.vercel.app/"
 # Del mismo tamaño que Reportes a Germán, con los colores de Área TI (pedido de Edu, 4/12/2026).
 logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="height:2.1rem; width:2.1rem; flex:none;'
         f' border-radius:50%; box-shadow: 0 0 0 2px #22C55E;">' if LOGO_TI.exists() else "🛠️")
+
+
+def ir_a_pagina(clave: str | None) -> None:
+    """Abre esa sección como página (o el menú principal con None) y sube la pantalla al Asistente."""
+    for otro in DESPLEGABLES:
+        st.session_state[otro] = otro == clave
+    if clave == "modo_precios":
+        seccion_precios.olvidar_persona()
+    elif clave == "modo_german":
+        seccion_german.olvidar_persona()
+    animacion.ir_a(f"desplegable_{clave}" if clave else "consultas")
+
+
+def accesos_rapidos_abajo() -> None:
+    """Dos cuadros juntos con las otras secciones del perfil y, debajo, 🏠 Menú principal chico."""
+    otras = [c for c in secciones_del_perfil() if c != PAGINA]
+    reglas = []
+    if otras:
+        st.markdown('<div class="ir-a-titulo">Ir a otra sección</div>', unsafe_allow_html=True)
+        with st.container(horizontal=True, gap="small", key="ir_a_cuadros"):
+            for c in otras:
+                st.button(SECCIONES[c][1], key=f"ir_{c}", on_click=ir_a_pagina, args=(c,), width="stretch")
+                fuerte, claro, texto, _ = COLORES_MENUS[c]
+                b = f".st-key-ir_{c} button"
+                reglas.append(f"{b}, {b}:hover, {b}:focus:not(:active) {{ min-height: 4.2rem; border-radius: 14px;"
+                              f" border: 2px solid {fuerte}66; border-top: 6px solid {fuerte};"
+                              f" background: linear-gradient(180deg, {claro}, #ffffff); color: {texto}; }}"
+                              f"{b} p {{ font-size: 1.05rem !important; font-weight: 800; color: {texto};"
+                              f" white-space: normal; line-height: 1.2; }}")
+    with st.container(key="ir_menu", horizontal=True, horizontal_alignment="center"):
+        st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,), width="stretch")
+    st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size: .85rem; font-weight: 700; color: #6b6b6b; }"
+                ".st-key-ir_a_cuadros > div { flex: 1 1 0 !important; min-width: 0 !important; }"
+                                ".st-key-ir_menu button { border-radius: 14px; min-height: 3.6rem; padding: .3rem 1.6rem; width: 100%;"
+                " border: 2px solid #8B5A9E66; background: linear-gradient(180deg, #f3ecf6, #ffffff); }"
+                ".st-key-ir_menu > div { flex: 1 1 auto !important; }"  # grande, del ancho de los cuadros (Edu, 7/12/2026)
+                ".st-key-ir_menu button p { font-size: 1.2rem !important; font-weight: 800; color: #5d3a6b; }" + "".join(reglas) + "</style>",
+                unsafe_allow_html=True)
+
+
+if PAGINA:
+    with zona_accesos:
+        accesos_rapidos_abajo()
 with zona_ti, st.container(key="ti_grande"):
     st.markdown(
         f"""<a href="{URL_TICKETS}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:.6rem;
@@ -3206,7 +3690,10 @@ with zona_ti, st.container(key="ti_grande"):
 
 # Contactos: página oficial, WhatsApp y correo de la sucursal y de Ventas Online, juntos en un desplegable
 # cerrado (pedido de Edu, 30/11/2026). Germán ROC y Equipo TI quedan afuera.
-with st.expander("📇 Contactos"):
+if PAGINA:  # en una página no van Equipo TI ni Contactos: están en el menú principal (Edu, 7/12/2026)
+    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
+                unsafe_allow_html=True)
+with st.container(key="contactos"), st.expander("📇 Contactos"):
     # Acceso a la página oficial, con los colores de la web (verde lima, amarillo y violeta) y la cruz de La Esquina.
     URL_WEB = "https://farmacialaesquina.com.ar/"
     cruz = (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
@@ -3279,7 +3766,7 @@ with st.expander("📇 Contactos"):
 
 # ------------------------------------------------------------ pie de página (marca de agua)
 # Número de versión (Edu, 5/12/2026): mayor.menor.arreglo. 1.0.1 = arreglos, 1.1 = funciones nuevas, 2.0 = cambio grande.
-VERSION = "1.0"
+VERSION = "1.1.1"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
 st.markdown(
     """<div style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; border-top:1px solid rgba(49,51,63,0.1);">

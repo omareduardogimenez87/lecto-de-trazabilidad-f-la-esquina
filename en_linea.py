@@ -23,7 +23,7 @@ _CLAVE = "en_linea_id"
 @st.cache_resource
 def _tablero() -> dict:
     """{id de pestaña: {"persona", "perfil", "visto"}}: uno solo para todo el servidor."""
-    return {"sesiones": {}, "candado": threading.Lock()}
+    return {"sesiones": {}, "candado": threading.Lock(), "entradas": {}}
 
 
 def _mi_id() -> str:
@@ -34,8 +34,46 @@ def _mi_id() -> str:
 
 def latir(persona: str | None, perfil: str | None, ahora: float | None = None) -> None:
     t = _tablero()
+    ahora = ahora or time.time()
     with t["candado"]:
-        t["sesiones"][_mi_id()] = {"persona": persona or "", "perfil": perfil or "", "visto": ahora or time.time()}
+        t["sesiones"][_mi_id()] = {"persona": persona or "", "perfil": perfil or "", "visto": ahora}
+        # 👥 Quién entró hoy (Edu, 7/12/2026): primera y última vez que se lo vio, por día. En memoria: se borra si
+        # se reinicia la app.
+        dia = _dia(ahora)
+        entradas = t.setdefault("entradas", {})
+        for viejo in [d for d in entradas if d != dia]:
+            del entradas[viejo]
+        clave = persona or f"perfil:{perfil or ''}"
+        e = entradas.setdefault(dia, {}).setdefault(clave, {"persona": persona or "", "perfil": perfil or "",
+                                                              "primera": ahora, "ultima": ahora})
+        e["ultima"] = ahora
+
+
+def _dia(segundos: float) -> str:
+    """El día en Argentina (el servidor de la nube tiene la hora de otro país)."""
+    from datetime import datetime
+
+    from lector.registro import ZONA
+
+    return datetime.fromtimestamp(segundos, ZONA).strftime("%Y-%m-%d")
+
+
+def hora(segundos: float) -> str:
+    from datetime import datetime
+
+    from lector.registro import ZONA
+
+    return datetime.fromtimestamp(segundos, ZONA).strftime("%H:%M")
+
+
+def entradas_de_hoy(ahora: float | None = None) -> list[dict]:
+    """Quién usó la app hoy: [{"persona", "perfil", "primera", "ultima"}], por hora de entrada."""
+    ahora = ahora or time.time()
+    dia = _dia(ahora)
+    t = _tablero()
+    with t["candado"]:
+        hoy = list((t.get("entradas") or {}).get(dia, {}).values())
+    return sorted((dict(e) for e in hoy), key=lambda e: e["primera"])
 
 
 def salir() -> None:

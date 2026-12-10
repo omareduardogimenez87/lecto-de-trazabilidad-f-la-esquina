@@ -29,7 +29,7 @@ def test_lee_el_excel():
     assert len(LISTA) > 80
     tafirol = ofertas.por_codigo(LISTA, "7798140257998")[0]
     assert tafirol.producto == "TAFIROL DUO" and tafirol.oferta == "2x1" and tafirol.precio == 6850
-    assert tafirol.hasta == date(2026, 12, 7)
+    assert tafirol.hasta == date(2030, 12, 31)  # Excel de ejemplo de las pruebas
 
 
 def test_calcula_lo_que_paga_el_cliente():
@@ -51,8 +51,8 @@ def test_sin_precio_no_inventa():
 
 def test_vencida():
     o = LISTA[0]
-    assert o.vigencia(HOY) == "vigente" and o.vigencia(date(2026, 12, 8)) == "vencida"
-    assert "vencida" in ofertas.ficha(o, date(2026, 12, 8))
+    assert o.vigencia(HOY) == "vigente" and o.vigencia(date(2031, 1, 1)) == "vencida"
+    assert "vencida" in ofertas.ficha(o, date(2031, 1, 1))
 
 
 def test_busca_por_nombre_y_codigo():
@@ -73,3 +73,17 @@ def test_la_app_responde_con_la_foto():
     assert any("TAFIROL DUO" in m.value for m in at.markdown)
     at.text_input(key="consulta_txt").input("1234567890128"); at.button(key="btn_buscar").click().run()
     assert any(ofertas.NO_CARGADO in i.value for i in at.info)
+
+
+def test_excel_real_de_diciembre():
+    """Ofertas OTC de diciembre (mail de comercial del 9/12: del 09-12 al 07-01)."""
+    real = ofertas.leer(ofertas.ARCHIVO_REAL)
+    assert len(real) > 250
+    assert all(o.desde == date(2026, 12, 9) and o.hasta == date(2027, 1, 7) for o in real)
+    duo = ofertas.por_codigo(real, "7798140257998")[0]
+    assert duo.producto == "TAFIROL DUO" and duo.presentacion == "comp.blister x 10"
+    assert not duo.es_2x1() and duo.texto_oferta() == "50 % de descuento"  # -50 %, no 2x1 (Omar, 1/12)
+    actron = ofertas.por_codigo(real, "7793640992752")[0]
+    assert actron.es_2x1() and actron.descuento is None
+    assert duo.vigencia(date(2026, 12, 10)) == "vigente" and duo.vigencia(date(2027, 1, 8)) == "vencida"
+    assert not any(o.laboratorio.endswith("0") for o in real)

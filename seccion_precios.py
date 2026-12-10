@@ -46,11 +46,23 @@ const w = window.parent;
 // En el celular no se pone el cursor solo en la pistola: si no, al tocar una nota aparecía el teclado de números
 // (pedido de Edu, 2/12/2026). Y en la PC, tampoco si recién se tocó algo (otra caja, un botón).
 const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
-if (!w.__toques_pistola) {
-  w.__toques_pistola = true;
-  doc.addEventListener('pointerdown', () => { w.__ultimo_toque = Date.now(); }, true);
-  doc.addEventListener('focusin', e => { if (!e.target.closest('.st-key-pistola')) w.__ultimo_toque = Date.now(); }, true);
+// Los "escuchadores" se ponen de nuevo en cada recarga (sacando los de antes): si quedaban los de un cuadro viejo
+// de Streamlit, dejaban de andar y el escáner le robaba el cursor al precio (Omar, 7/12/2026: "no me deja poner
+// el precio").
+function al_tocar() { w.__ultimo_toque = Date.now(); }
+function al_enfocar(e) {
+  if (e.target.closest && e.target.closest('.st-key-pistola')) return;
+  w.__ultimo_toque = Date.now();
+  // Se escribió en otra caja (Asistente, Buscar en esta lista, un precio): un rato no se le roba el cursor (7/12/2026).
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) w.__ultima_caja = Date.now();
 }
+if (w.__toques_pistola) {
+  doc.removeEventListener('pointerdown', w.__toques_pistola[0], true);
+  doc.removeEventListener('focusin', w.__toques_pistola[1], true);
+}
+w.__toques_pistola = [al_tocar, al_enfocar];
+doc.addEventListener('pointerdown', al_tocar, true);
+doc.addEventListener('focusin', al_enfocar, true);
 function enfocar() {
   const caja = doc.querySelector('.st-key-pistola input');
   if (!caja) return;
@@ -58,12 +70,18 @@ function enfocar() {
   caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números (solo en esta caja)
   // Recién aparece (se entró a 📟 Escanear o se cargó un código): el cursor va directo ahí, también en el
   // celular, listo para escanear (pedido de Edu, 4/12/2026).
+  const activo0 = doc.activeElement;
+  // Si la persona está escribiendo en otra caja (por ejemplo "🔎 Buscar en esta lista" del Asistente) o recién
+  // tocó algo, no se le roba el cursor (Edu, 7/12/2026: al buscar en Médicos e ISSPSE lo llevaba al escáner).
+  const escribiendo = activo0 && activo0 !== doc.body && !activo0.closest('.st-key-pistola')
+                      && /^(INPUT|TEXTAREA|SELECT)$/.test(activo0.tagName);
   if (w.__caja_pistola !== caja) {
     w.__caja_pistola = caja;
+    if (escribiendo || Date.now() - (w.__ultima_caja || 0) < 15000) return;
     caja.focus({preventScroll: true});
     return;
   }
-  if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000) return;
+  if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000 || Date.now() - (w.__ultima_caja || 0) < 15000) return;
   const activo = doc.activeElement;
   // Solo si no hay nada elegido (el cursor "en el aire"). Si tocaron otra cosa (un desplegable,
   // un botón, otro campo), se respeta. Y sin mover la pantalla: en la PC, al abrir
@@ -224,21 +242,150 @@ def _cuantos() -> int:
     return sum(copias(it) for it in _tanda())
 
 
-_n_botones = [0]  # para que cada botón ➕ tenga una clave distinta en cada recarga
+
+
+_n_imprimir: dict[str, int] = {}  # cuántas veces salió cada código en esta pantalla (para las claves)
 
 
 def boton_agregar(o: Oferta, lugar: str) -> None:
     """Botón "➕ Agregar a la tanda de carteles" (para el Asistente, Ofertas y Catálogo)."""
+    if o.codigo:  # la misma que usa 🖨️: con el precio aprobado o temporal si lo hay (7/12/2026)
+        o = oferta_del_codigo(o.codigo) or o
     if o.vigencia(hoy()) != "vigente":
         return
-    _n_botones[0] += 1
+    base = f"tanda_{lugar}_{o.codigo}_{o.id}"
+    _n_imprimir[base] = _n_imprimir.get(base, 0) + 1  # clave fija entre recargas (7/12/2026)
 
     def sumar():
         agregar(o)
-        st.toast(f"🏷️ Agregado a la tanda: {o.producto} ({_cuantos()} en la tanda)")
+        st.toast(f"🏷️ Agregado a la lista de carteles: {o.producto} ({_cuantos()} en la lista)")
 
-    st.button("➕ Agregar a la tanda de carteles", key=f"tanda_{lugar}_{o.codigo}_{o.id}_{_n_botones[0]}",
+    st.button("➕ Agregar a la lista para imprimir varios", key=base if _n_imprimir[base] == 1 else f"{base}_{_n_imprimir[base]}",
               on_click=sumar)
+
+
+
+
+def oferta_del_codigo(codigo: str) -> Oferta | None:
+    """La oferta de ese código de barras, con el código exacto (aprobados y temporales primero)."""
+    if not ofertas.solo_digitos(codigo):
+        return None
+    try:
+        del_word, del_excel = listas()
+        return carteles.buscar_oferta(codigo, del_word, del_excel, aprobados(), hoy=hoy())
+    except Exception:
+        return None
+
+
+def _imprimir_uno(clave: str, o: Oferta) -> None:
+    """Al tocar 🖨️: arma el cartel recién ahí (no en cada recarga) y lo deja listo para la impresora."""
+    try:
+        c = carteles.cartel_de(o)
+    except ValueError:
+        return
+    nombre = carteles.nombre_del_cartel(o.producto, o.presentacion)
+    _pedir_impresion(clave, carteles.html([c]), [(o.codigo, nombre, 1)])
+
+
+def _pdf_uno(o: Oferta):
+    def armar() -> bytes:
+        return carteles.pdf([carteles.cartel_de(o)])
+    return armar
+
+
+_lista_ya_mostrada = [False]  # "Imprimir la lista" va una sola vez por pantalla
+
+
+def nueva_pasada() -> None:
+    """Al empezar a dibujar la pantalla (app.py)."""
+    _lista_ya_mostrada[0] = False
+    _n_imprimir.clear()
+
+
+def _listos_de_la_tanda() -> tuple[list, list[tuple[str, str, int]], int]:
+    """(carteles, para anotar, cuántos) de lo que está listo en la lista de carteles."""
+    dia = hoy()
+    listos = [it for it in _tanda() if carteles.estado(it["oferta"], dia, it["precio"]) == carteles.LISTO]
+    lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
+             for it in listos for _ in range(copias(it))]
+    anotar = [(it["codigo"], carteles.nombre_del_cartel(it["oferta"].producto, it["oferta"].presentacion), copias(it))
+              for it in listos]
+    return lista, anotar, len(lista)
+
+
+def _imprimir_lista() -> None:
+    lista, anotar, n = _listos_de_la_tanda()
+    if n:
+        _pedir_impresion("imprimir_lista_suelta", carteles.html(lista), anotar)
+
+
+def _pdf_lista() -> bytes:
+    return carteles.pdf(_listos_de_la_tanda()[0])
+
+
+def lista_para_imprimir(lugar: str) -> None:
+    """🧾 Los que se fueron agregando con ➕: imprimirlos todos juntos sin ir a Gestión de Precios (Omar, 7/12/2026)."""
+    _lanzar_impresion("imprimir_lista_suelta")
+    if _lista_ya_mostrada[0] or not _tanda():
+        return
+    _lista_ya_mostrada[0] = True
+    _, anotar, n = _listos_de_la_tanda()
+    with st.container(border=True, key=f"lista_suelta_{lugar}"):
+        st.markdown(f"🧾 **Lista de carteles: {n} listo(s) para imprimir**"
+                    + (f" · {_cuantos() - len(anotar)} sin precio o sin terminar" if _cuantos() > len(anotar) else ""))
+        c1, c2, c3 = st.columns(3)
+        c1.button(f"Imprimir la lista ({n})", key=f"lista_suelta_imp_{lugar}", type="primary", use_container_width=True,
+                  disabled=not n, on_click=_imprimir_lista)
+        c2.download_button("PDF de la lista", _pdf_lista, mime="application/pdf", use_container_width=True,
+                           disabled=not n, file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf",
+                           key=f"lista_suelta_pdf_{lugar}", on_click=_anotar_impresos, args=(anotar,))
+        c3.button("🧹 Vaciar lista", key=f"lista_suelta_vaciar_{lugar}", use_container_width=True, on_click=limpiar)
+        st.markdown(_estilo_botones_sueltos(f"lista_suelta_imp_{lugar}", f"lista_suelta_pdf_{lugar}"),
+                    unsafe_allow_html=True)
+
+
+def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = None, lugar_st=None,
+                   con_agregar: bool = False) -> None:
+    """🖨️ Imprimir el cartel de precio en cualquier lugar de la app donde se escanea o busca un código de barras
+    (pedido de Omar, 7/12/2026). Mismas reglas que Gestión de Precios: solo con el código exacto, precio regular
+    tachado, 2x1 con "OFERTA PAGÁS C/U". Sin precio regular: ✏️ para cargar el de Zafiro (queda temporal)."""
+    o = oferta_del_codigo(codigo) if codigo else None
+    o = o or oferta
+    if o is None:
+        return
+    dia, sitio = hoy(), lugar_st or st
+    est = carteles.estado(o, dia)
+    # Clave fija entre recargas (si no, el ✏️ perdía lo elegido); si el mismo código sale dos veces, _2, _3…
+    base = f"imp_{lugar}_{ofertas.solo_digitos(o.codigo) or re.sub(r'[^0-9A-Za-z]', '', o.id or o.producto)[:30]}"
+    _n_imprimir[base] = _n_imprimir.get(base, 0) + 1
+    k = base if _n_imprimir[base] == 1 else f"{base}_{_n_imprimir[base]}"
+    if est == carteles.LISTO:
+        c1, c2 = sitio.columns(2)
+        c1.button("Imprimir cartel de precio", key=f"{k}_imp", type="primary", use_container_width=True,
+                  on_click=_imprimir_uno, args=("imprimir_suelto", o))
+        c2.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
+                           file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
+                           on_click=_anotar_impresos,
+                           args=([(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)],))
+        st.markdown(_estilo_botones_sueltos(f"{k}_imp", f"{k}_pdf"), unsafe_allow_html=True)
+        _lanzar_impresion("imprimir_suelto")
+    elif est == carteles.VENCIDA:
+        sitio.caption("⛔ Oferta vencida: no lleva cartel.")
+    elif est == carteles.FALTA_PRECIO and o.codigo:
+        sitio.caption("⚠️ Para imprimir el cartel falta el precio regular: cargalo con ✏️ (el de Zafiro).")
+    elif est != carteles.LISTO:
+        sitio.caption(f"🏷️ {carteles.por_que_no(o)} No se imprime por ahora.")
+    if o.codigo and _lleva_lapiz(o):
+        with sitio.popover("✏️ Cargar o editar precio", use_container_width=True):
+            _editar_precio_laboratorio(o, k, k_abierto=f"{k}_abierto")
+    if con_agregar:
+        boton_agregar(o, lugar)
+    lista_para_imprimir(lugar)
+
+
+def _estilo_botones_sueltos(k_imp: str, k_pdf: str) -> str:
+    from exportar import estilo_iconos
+    return estilo_iconos({ICONO_IMPRIMIR: [k_imp], ICONO_PDF: [k_pdf]})
 
 
 def al_escanear() -> None:
@@ -432,6 +579,7 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
 
 ESTILO_AVISOS = """<style>
 .st-key-avisos_precios details { border: none !important; background: transparent !important; }
+.st-key-avisos_precios summary p { font-size: 1.2rem !important; font-weight: 800 !important; }  /* Omar, 7/12/2026 */
 .st-key-avisos_precios { border: 2px solid #F59E0B; border-left: 8px solid #F59E0B; border-radius: 1rem;
   background: #FFFBEB; padding: .8rem 1rem !important; gap: .35rem; margin-top: 1rem; }
 .st-key-avisos_precios .aviso { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem;
@@ -655,10 +803,14 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     hay_2x1 = fuente != "dosx1" and any(carteles.va_en_2x1(o) for o in lista)
     if hay_2x1:
         etiquetas[DOS_X_UNO] = "2️⃣ 2x1"
+    etiquetas[VISTA_GENERAL] = "📋 Vista general"  # todo de un vistazo, como la bandeja de Germán (Omar, 7/12/2026)
     if st.session_state.get(f"{fuente}_elegir_por") not in etiquetas:
         st.session_state.pop(f"{fuente}_elegir_por", None)
     criterio = st.segmented_control("Ver por", list(etiquetas), format_func=lambda c: etiquetas[c],
                                     key=f"{fuente}_elegir_por", default=filtros_def[0][0]) or filtros_def[0][0]
+    if criterio == VISTA_GENERAL:
+        _vista_general(lista, definicion, filtros_def[0][0], filtros, buscar, dia)
+        return
     definicion = {**definicion, DOS_X_UNO: carteles.GRUPOS_2X1["Proveedor o laboratorio"]}
     if fuente != "dosx1":
         lista = [o for o in lista if carteles.va_en_2x1(o) == (criterio == DOS_X_UNO)]
@@ -720,6 +872,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                                      args=(k_c, f"{fuente}_tildados_{ronda}", cid))
                     if o is None:
                         continue
+                    _copiar_codigos(c_tilde, o, f"{fuente}_{g}_{i}")
                     abierto = st.session_state.get(k_ab) == o.codigo
                     if c.linea2.lstrip("0") not in con_precio_propio:
                         # Sin precio en el Excel: ✏️ a la vista (Omar, 5/12/2026).
@@ -748,6 +901,242 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
               on_click=_destildar, args=(fuente,))
     _lanzar_impresion(k_imp)
     st.divider()
+
+
+VISTA_GENERAL = "vista_general"
+ESTILO_VISTA = """<style>
+.vista-precios { font-size: 1rem; line-height: 1.35; }
+.vista-precios .vp-grupo { font-weight: 800; font-size: 1.08rem; margin: .7rem 0 .2rem; padding: .2rem .5rem;
+  border-left: 6px solid #7A5AC8; border-radius: 6px; background: #F3EEFC; color: #4C2F96; }
+.vista-precios .vp-art { border-bottom: 1px solid #E5E7EB; padding: .28rem .5rem; overflow-wrap: anywhere; }
+.vista-precios .vp-nom { font-weight: 700; }
+.vista-precios .vp-det { color: #4B5563; font-size: .9rem; }
+.vista-precios .vp-pct { color: #C2185B; font-weight: 800; }
+.vista-precios .vp-falta { color: #B45309; font-weight: 700; }
+</style>"""
+
+
+def _vista_general(lista: list[Oferta], definicion: dict, criterio: str, filtros: dict, buscar: str, dia: date) -> None:
+    """📋 Vista general (pedido de Omar, 7/12/2026): todos los artículos de la sección en lista compacta, un renglón
+    por artículo, agrupados como la primera opción de "Ver por" (rubro o proveedor), con su propio 🔎 buscador
+    (vista_general.buscador, el mismo de toda la app). Es solo para mirar: para imprimir se elige otra opción."""
+    import html as _html
+
+    import pandas as pd
+
+    import vista_general
+
+    clave = definicion[criterio]
+    vigentes = [o for o in lista if o.vigencia(dia) == "vigente"]
+    grupos = _ordenar_grupos(criterio, {clave(o) for o in vigentes})
+    if filtros.get(criterio):
+        grupos = [g for g in grupos if g in filtros[criterio]]
+    filas = []
+    for g in grupos:
+        f = {**filtros, criterio: [g]}
+        con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros=f, grupos_def=definicion)
+        for c in sorted(con + sin, key=lambda c: not c.linea2.isdigit()):
+            precio = ""
+            pct = (f"{round(c.descuento * 100)}%" if c.descuento else (c.texto_oferta or "")).strip()
+            if c.formato == "A":
+                pct = "2x1"
+                precio = f"paga {carteles.plata(c.regular)} llevando 2" if c.regular is not None else ""
+            elif c.regular is not None and c.oferta:
+                precio = f"{carteles.plata(c.regular)} → {carteles.plata(c.oferta)}"
+            elif c.regular is not None or c.oferta is not None:
+                precio = carteles.plata(c.regular if c.regular is not None else c.oferta)
+            filas.append({"grupo": g, "nombre": c.nombre, "pct": pct, "precio": precio,
+                          "codigo": c.linea2 if c.linea2.isdigit() else "📦 toda la línea",
+                          "hasta": f"{c.hasta:%d/%m}" if c.hasta else ""})
+    if not filas:
+        st.info("No hay artículos con esa elección.")
+        return
+    tabla = pd.DataFrame(filas)
+    st.markdown(f"**📋 Vista general: {len(tabla)} artículo(s)**", help="Todo de un vistazo, un renglón por artículo. "
+                "Para imprimir, tocá otra opción de Ver por y tildá los que quieras.")
+    tabla = vista_general.buscador(tabla, ["grupo", "nombre", "pct", "precio", "codigo"], f"precios_{criterio[:12]}",
+                                   "aveno, 25%, 779...")
+    html_filas = []
+    for g, del_grupo in tabla.groupby("grupo", sort=False):
+        icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
+        html_filas.append(f'<div class="vp-grupo">{icono}{_html.escape(g)} ({len(del_grupo)})</div>')
+        for r in del_grupo.itertuples():
+            falta = "" if r.precio else ' · <span class="vp-falta">solo %</span>'
+            html_filas.append(f'<div class="vp-art"><span class="vp-nom">{_html.escape(r.nombre)}</span> · '
+                              f'<span class="vp-pct">{_html.escape(r.pct)}</span><div class="vp-det">{_html.escape(r.codigo)}'
+                              + (f" · {_html.escape(r.precio)}" if r.precio else "")
+                              + (f" · hasta {r.hasta}" if r.hasta else "") + f"{falta}</div></div>")
+    if html_filas:
+        st.markdown(ESTILO_VISTA + '<div class="vista-precios">' + "".join(html_filas) + "</div>", unsafe_allow_html=True)
+
+
+def _lista_compacta(filas: list[dict], clave: str, ejemplo: str, vacio: str) -> None:
+    """Lista de un renglón por ítem, agrupada, con el 🔎 buscador común (vista_general.buscador).
+    Cada fila: {"grupo", "titulo", "detalle"}."""
+    import html as _html
+
+    import pandas as pd
+
+    import vista_general
+
+    if not filas:
+        st.info(vacio)
+        return
+    tabla = pd.DataFrame(filas)
+    st.caption(f"📋 {len(tabla)} en total")
+    tabla = vista_general.buscador(tabla, ["grupo", "titulo", "detalle"], clave, ejemplo)
+    partes = []
+    for g, del_grupo in tabla.groupby("grupo", sort=False):
+        partes.append(f'<div class="vp-grupo">{_html.escape(str(g))} ({len(del_grupo)})</div>')
+        for r in del_grupo.itertuples():
+            partes.append(f'<div class="vp-art"><span class="vp-nom">{_html.escape(str(r.titulo))}</span>'
+                          f'<div class="vp-det">{_html.escape(str(r.detalle))}</div></div>')
+    if partes:
+        st.markdown(ESTILO_VISTA + '<div class="vista-precios">' + "".join(partes) + "</div>", unsafe_allow_html=True)
+
+
+def _vg_impresos() -> list[dict]:
+    """🖨️ Qué se imprimió, cuándo y cuántos (lo que está colgado en el salón)."""
+    try:
+        df = registro.leer_impresos()
+    except Exception:
+        return []
+    filas = []
+    for r in df.iloc[::-1].itertuples():
+        fecha = str(r.fecha or "")
+        filas.append({"grupo": f"📅 {fecha[:10] or 'sin fecha'}", "titulo": f"{r.nombre or r.codigo} · {r.cantidad or 1} cartel(es)",
+                      "detalle": " · ".join(x for x in (str(r.codigo or ""), fecha[11:16], f"👤 {r.usuario}" if r.usuario else "") if x)})
+    return filas
+
+
+def _vg_por_vencer(del_word: list[Oferta], del_excel: list[Oferta], dias: int = 7) -> list[dict]:
+    """⏳ Ofertas que vencen en los próximos 7 días."""
+    dia, vistos, filas = hoy(), set(), []
+    for o in sorted(del_word + del_excel, key=lambda o: (o.hasta or date.max, o.producto)):
+        if not o.hasta or o.vigencia(dia) != "vigente" or (o.hasta - dia).days > dias:
+            continue
+        k = (ofertas.solo_digitos(o.codigo).lstrip("0") or o.producto, o.hasta)
+        if k in vistos:
+            continue
+        vistos.add(k)
+        faltan = (o.hasta - dia).days
+        filas.append({"grupo": f"⏳ Vence el {o.hasta:%d/%m}" + (" (hoy)" if faltan == 0 else f" (en {faltan} día(s))"),
+                      "titulo": f"{o.producto} {o.presentacion}".strip() + f" · {o.texto_oferta()}",
+                      "detalle": " · ".join(x for x in (o.codigo or "📦 toda la línea", o.laboratorio) if x)})
+    return filas
+
+
+def _vg_faltan_precio(del_word: list[Oferta], del_excel: list[Oferta]) -> list[dict]:
+    """💸 Artículos con oferta y código, sin precio regular cargado (ni en el Excel ni temporal ni aprobado)."""
+    dia, vistos, filas = hoy(), set(), []
+    lista = carteles.con_precios_cargados(del_word + del_excel, dict(_precios_cargados()))
+    for o in sorted(lista, key=lambda o: (o.laboratorio or "", o.producto)):
+        c = ofertas.solo_digitos(o.codigo).lstrip("0")
+        if not c or c in vistos or o.vigencia(dia) != "vigente" or o.precio is not None or o.precio_oferta is not None:
+            continue
+        vistos.add(c)
+        origen = proveedores.NOMBRE if o.origen == "proveedores" else carteles.NOMBRE_MES
+        filas.append({"grupo": f"🏭 {o.laboratorio}" if o.laboratorio else f"🛍️ {origen}",
+                      "titulo": f"{o.producto} {o.presentacion}".strip() + f" · {o.texto_oferta()}",
+                      "detalle": o.codigo + (f" · hasta {o.hasta:%d/%m}" if o.hasta else "")})
+    return filas
+
+
+def _vg_descuentos() -> list[dict]:
+    """🎟️ Cada laboratorio con su % (Ofertas Proveedores/Laboratorio) y su código para escanear."""
+    from collections import defaultdict
+
+    from lector import bonos
+
+    dia, filas = hoy(), []
+    try:
+        lista = bonos.leer()
+    except Exception:
+        lista = []
+    for b in lista:
+        codigo = b.codigo if b.tiene_codigo else b.codigo.lower()
+        filas.append({"grupo": "🎟️ Códigos para escanear el descuento", "titulo": b.laboratorio + (f" ({b.marcas})" if b.marcas else ""),
+                      "detalle": codigo + (" · aplica descuento, el % se ve en Zafiro" if b.sin_porcentaje_cargado else "")})
+    por_lab: dict[str, dict] = defaultdict(lambda: {"pct": set(), "n": 0, "hasta": set()})
+    for o in _de_proveedores(_mtime(proveedores.ARCHIVO), dia):
+        d = por_lab[o.laboratorio or "—"]
+        d["n"] += 1
+        if o.descuento:
+            d["pct"].add(round(o.descuento * 100))
+        if o.hasta:
+            d["hasta"].add(o.hasta)
+    for lab, d in sorted(por_lab.items()):
+        pcts = sorted(d["pct"])
+        rango = "sin %" if not pcts else f"{pcts[0]}%" if pcts[0] == pcts[-1] else f"{pcts[0]} a {pcts[-1]}%"
+        filas.append({"grupo": f"💄💅 {proveedores.NOMBRE}", "titulo": f"{lab} · {rango}",
+                      "detalle": f"{d['n']} artículo(s)" + (f" · hasta el {max(d['hasta']):%d/%m}" if d["hasta"] else "")})
+    return filas
+
+
+def _vg_borradores() -> list[dict]:
+    """✏️ Borradores de precios: pendientes, temporales, aprobados y rechazados (solo Omar)."""
+    nombres = {registro.BORRADOR: "📝 Pendientes", registro.TEMPORAL: "⏳ Temporales (ya se usan)",
+               registro.APROBADO: "✅ Aprobados", registro.RECHAZADO: "❌ Rechazados"}
+    filas = []
+    for b in sorted(_borradores(), key=lambda b: list(nombres).index(b.get("estado")) if b.get("estado") in nombres else 9):
+        precio = carteles.plata(float(b["precio"])) if str(b.get("precio") or "").strip() else "sin precio"
+        filas.append({"grupo": nombres.get(b.get("estado"), b.get("estado") or "—"),
+                      "titulo": f"{b.get('producto', '')} {b.get('presentacion', '')}".strip() + f" · {precio}",
+                      "detalle": " · ".join(x for x in (b.get("codigo"), f"👤 {b.get('propuso')}" if b.get("propuso") else "",
+                                                        str(b.get("fecha") or "")[:16]) if x)})
+    return filas
+
+
+def _vg_notas() -> list[dict]:
+    """📝 Todas las notas para Omar, con quién las mandó (solo Omar)."""
+    try:
+        df = registro.leer_notas()
+    except Exception:
+        return []
+    return [{"grupo": f"📅 {str(r.fecha or '')[:10] or 'sin fecha'}", "titulo": str(r.nota or ""),
+             "detalle": f"👤 {r.usuario}" + (f" · {str(r.fecha)[11:16]}" if len(str(r.fecha or "")) > 11 else "")}
+            for r in df.itertuples()]
+
+
+def _vistas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """🗒️ Vistas generales de Gestión de Precios (pedido de Omar, 7/12/2026): cada una en lista compacta y con buscador.
+    Borradores y Notas las ve solo Omar."""
+    st.session_state["_panel_dibujado"] = True
+    vistas = {"impresos": ("🖨️ Carteles impresos", _vg_impresos, "aveno, Johana, 05/12"),
+              "vencer": ("⏳ Por vencer (7 días)", lambda: _vg_por_vencer(del_word, del_excel), "tafirol, 2x1"),
+              "faltan": ("💸 Precios que faltan", lambda: _vg_faltan_precio(del_word, del_excel), "vichy, 779..."),
+              "descuentos": ("🎟️ Descuentos por laboratorio", _vg_descuentos, "panalab, 25%")}
+    if _es_omar():
+        vistas["borradores"] = ("✏️ Borradores de precios", _vg_borradores, "pendientes, Johana")
+        vistas["notas"] = ("📝 Notas para Omar", _vg_notas, "cartel, Yessi")
+    st.markdown("### 🗒️ Vistas generales")
+    if st.session_state.get("vista_precios") not in vistas:
+        st.session_state["vista_precios"] = "impresos"
+    elegida = st.segmented_control("Ver", list(vistas), key="vista_precios", format_func=lambda k: vistas[k][0],
+                                   label_visibility="collapsed", width="stretch") or "impresos"
+    titulo, armar, ejemplo = vistas[elegida]
+    with st.spinner("Armando la lista…"):
+        filas = armar()
+    _lista_compacta(filas, f"precios_{elegida}", ejemplo, f"No hay nada en {titulo} por ahora.")
+
+
+ESTILO_COPIAR = """<style>
+[class*="st-key-copiar_"] { gap: .3rem !important; }
+[class*="st-key-copiar_"] [data-testid="stCode"] pre { padding: .15rem .5rem !important; font-size: .85rem !important;
+  border-radius: .5rem; background: #F3EEFC !important; }
+[class*="st-key-copiar_"] [data-testid="stCode"] pre code { font-size: .85rem !important; }
+</style>"""
+
+
+def _copiar_codigos(col, o: Oferta, k: str) -> None:
+    """📋 Código de barras e ID a la vista: con un toque quedan copiados para pegarlos en Zafiro (Omar, 7/12/2026).
+    Usa el "copiar con un toque" de toda la app (los recuadros de st.code, ver SCRIPT_COPIAR en app.py)."""
+    st.markdown(ESTILO_COPIAR, unsafe_allow_html=True)
+    datos = [("🔢", o.codigo)] + ([("🆔", str(o.id).strip())] if str(o.id or "").strip() else [])
+    with col.container(horizontal=True, key=f"copiar_{re.sub(r'[^a-zA-Z0-9]+', '_', k)}", vertical_alignment="center"):
+        for icono, valor in datos:
+            st.markdown(icono)
+            st.code(valor, language=None, width="content")
 
 
 def _ayuda(texto: str) -> None:
@@ -849,11 +1238,18 @@ def _abrir_lapiz(k: str, codigo: str | None) -> None:
 
 def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_abierto") -> None:
     """Lo de adentro del ✏️ Cargar o editar precio (Elegir uno por uno, Ofertas agrupadas)."""
-    st.markdown(f"**{o.producto}** · {o.codigo}")
+    st.markdown(f"**{o.producto}**")
+    _copiar_codigos(st, o, f"lapiz_{k}")
     nombre = _nombre_activo()
+    if not nombre and k.startswith("imp_"):
+        # Desde el Asistente o Reportes (fuera de Gestión de Precios) no hay 👤 ¿Quién sos?: se elige acá.
+        gente = personal.cargar()
+        nombre = st.selectbox("¿Quién lo carga?", [f"{p['nombre']} ({p['puesto']})" if p.get("puesto") else p["nombre"]
+                                                   for p in gente], index=None, key=f"lab_pop_quien_{k}",
+                              placeholder="Tocá tu nombre") or ""
     precio = st.number_input("Precio regular $", 0.0, value=o.precio, step=100.0, format="%.2f",
                              key=f"lab_pop_precio_{k}", placeholder="Ej. 25000")
-    if not nombre:
+    if not nombre and not k.startswith("imp_"):
         st.caption("☝️ Tocá tu nombre arriba, en 👤 ¿Quién sos?")
     if st.button("💾 Guardar precio (temporal)", key=f"lab_pop_guardar_{k}", type="primary",
                  disabled=not (precio and nombre)):
@@ -1510,11 +1906,33 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     st.button("◀ Volver al menú", key="volver_precios", on_click=_ir_a, args=(None,), use_container_width=True)
     if abierta == "escanear":
         _escanear(con_fotos)
-        return
-    if _tanda():
-        st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
-                  on_click=_ir_a, args=("escanear",), use_container_width=True)
-    _herramientas(clave_validar, del_word, del_excel, abierta)
+    else:
+        if _tanda():
+            st.button(f"🧾 Tenés {_cuantos()} cartel(es) en la lista: ver e imprimir", key="ir_a_lista",
+                      on_click=_ir_a, args=("escanear",), use_container_width=True)
+        _herramientas(clave_validar, del_word, del_excel, abierta)
+    _atajos(abierta)
+
+
+ESTILO_ATAJOS = """<style>
+.st-key-atajos_precios details { border: 2px solid #7A5AC8 !important; border-radius: 1rem !important; background: #F7F3FD; }
+.st-key-atajos_precios summary p { font-size: 1.15rem !important; font-weight: 800 !important; color: #4C2F96; }
+.st-key-atajos_precios button p { font-size: 1.05rem !important; font-weight: 700 !important; }
+</style>"""
+
+
+def _atajos(abierta: str) -> None:
+    """🔀 Al final de cada pantalla de Precios, un desplegable con las otras opciones del menú, para pasar
+    directo de una a otra sin volver a ¿Qué querés hacer? (pedido de Omar, 7/12/2026)."""
+    otras = [h for h in HERRAMIENTAS if h[0] != abierta]
+    st.markdown(ESTILO_ATAJOS, unsafe_allow_html=True)
+    with st.container(key="atajos_precios"), st.expander("🔀 Ir a otra opción de Precios", key="atajos_abierto"):
+        for fila in range(0, len(otras), 2):
+            columnas = st.columns(2)
+            for col, (clave, icono, nombre, _, color) in zip(columnas, otras[fila:fila + 2]):
+                col.button(f"{icono} {nombre.replace(chr(0x200b), '')}", key=f"atajo_{clave}",
+                           use_container_width=True, on_click=_ir_a, args=(clave,))
+        st.button("🏠 Volver al menú de Precios", key="atajo_menu", use_container_width=True, on_click=_ir_a, args=(None,))
 
 
 # Una pistola lectora de códigos de barras con su rayo rojo (dibujo propio).
@@ -1620,6 +2038,7 @@ HERRAMIENTAS = [
     ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),
     # "✏️ Crear o editar artículo" se sacó (Omar, 5/12/2026): el alta es al escanear un código nuevo.
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
+    ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
 
@@ -1677,7 +2096,12 @@ def _inicio() -> None:
             for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
                 col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
                            on_click=_ir_a, args=(clave,))
+    # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
+    _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
+    # Los nombres, más grandes (Omar, 7/12/2026): se leían muy chicos.
+    st.markdown("<style>.st-key-extras_precios button p { font-size: 1.15rem !important; font-weight: 700 !important; }"
+                "</style>", unsafe_allow_html=True)
     with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
                       key="extras_precios"):
         with st.popover("❓ Cómo imprimir", type="tertiary"):
@@ -1690,12 +2114,30 @@ def _inicio() -> None:
         st.button("📝 Notas para Omar", key="herr_notas", type="tertiary", on_click=_ir_a, args=("notas",))
 
 
+def _trabajar_con_excel() -> None:
+    import informe_precios
+    import trabajar_excel
+
+    def hojas():
+        _, del_excel = listas()
+        rubros = informe_precios.sin_imprimir(del_excel, hoy(), registro.leer_impresos())
+        return trabajar_excel.hojas_precios(rubros, registro.leer_borradores() if _es_omar() else None)
+
+    def al_aplicar():
+        _impresos.clear()
+        _olvidar_borradores()
+        informe_precios.olvidar()
+
+    trabajar_excel.boton(trabajar_excel.PRECIOS, "Gestión de Precios", hojas, _quien(), "precios", al_aplicar)
+
+
 def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
         "dosx1": lambda: _dosx1(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "notas": _notas,
+        "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
     }
     if abierta in dibujar:
