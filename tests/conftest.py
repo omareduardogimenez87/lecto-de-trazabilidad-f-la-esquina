@@ -1,6 +1,13 @@
 """Las búsquedas que hacen las pruebas se anotan en una carpeta temporal, no en registros/."""
 
+import os
+from pathlib import Path
+
 import pytest
+
+# Las pruebas usan un Excel de ofertas OTC fijo (el de noviembre, con precios y vigencia larga), para
+# no romperse cada mes cuando comercial manda el nuevo. El Excel real se prueba en test_ofertas.
+os.environ["OFERTAS_OTC_PRUEBA"] = str(Path(__file__).resolve().parent / "datos" / "Ofertas_OTC_ejemplo.xlsx")
 
 
 @pytest.fixture(autouse=True)
@@ -12,3 +19,4 @@ def busquedas_en_carpeta_temporal(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO_USO", tmp_path / "uso_precios.csv")
     monkeypatch.setattr(registro, "ARCHIVO_BORRADORES", tmp_path / "precios_borradores.csv")
     monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos_german.csv")
+    monkeypatch.setattr(registro, "ARCHIVO_ORDEN", tmp_path / "orden_columnas.csv")

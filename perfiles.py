@@ -34,18 +34,18 @@ PERFILES = {
     # solo aparecen sus dibujos. El resto queda como siempre.
     # 4/12/2026 (más tarde): apenas entran, Trazabilidad abierta; después Asistente, Reportes y Precios.
     "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": "trazabilidad",
-                  "orden": ["trazabilidad", "asistente", "reportes", "precios"],
+                  "orden": ["asistente", "trazabilidad", "reportes", "precios"],
                   "personas": VENTAS},
     # Pedido de Edu (4/12/2026): las dos entran con la misma contraseña y adentro no se les pide otra.
     # Orden: Trazabilidad, Asistente, Reportes a Germán y al final Precios. Solo aparecen ellas dos.
     "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad",
                       # 4/12 (Edu): debajo de Reportes a Germán, Equipo TI grande ("ti") y al final Precios.
-                      "orden": ["trazabilidad", "asistente", "reportes", "ti", "precios"],
+                      "orden": ["asistente", "trazabilidad", "reportes", "ti", "precios"],
                       "personas": FARMACEUTICAS},
     # Pedido de Edu (4/12/2026): primero su bandeja, después Precios (ya como Germán, sin elegir dibujo) y
     # tercero el Asistente. No se le pide ninguna otra clave.
     "Germán": {"clave": "clave_german", "yo": "Germán", "ve": ["bandeja", "precios", "asistente"], "abre": "bandeja",
-               "orden": ["reportes", "precios", "asistente", "trazabilidad"], "solo_bandeja": True,
+               "orden": ["asistente", "reportes", "precios", "trazabilidad"], "solo_bandeja": True,
                # Entra como Germán en todo, sin elegir dibujo (Edu, 4/12/2026).
                "personas": {"precios": ["Germán"]}},  # en Reportes ve directo su bandeja
     # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.
@@ -55,7 +55,7 @@ PERFILES = {
     # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (solo Perfumería y Caja),
     # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     "Perfu, Caja, Repo y Mantenimiento": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
-                                 "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
+                                 "abre": "precios", "orden": ["asistente", "precios", "reportes", "trazabilidad"],
                                  "personas": {"precios": PERFUMERIA_Y_CAJA,  # solo ellas (Edu, 4/12)
                                               "reportes": PERFUMERIA_Y_CAJA + ["Gastón", "Analía"]}},
 }
@@ -109,8 +109,10 @@ def icono(nombre: str | None) -> str:
 
 
 def orden(nombre: str | None) -> list[str]:
-    """En qué orden van las secciones para ese perfil."""
-    return list((PERFILES.get(nombre or "") or {}).get("orden") or ORDEN_DE_SIEMPRE)
+    """En qué orden van las secciones para ese perfil. El Asistente va siempre primero (Edu, 7/12/2026:
+    ahora trae informes y atajos a todos los botones)."""
+    lista = list((PERFILES.get(nombre or "") or {}).get("orden") or ORDEN_DE_SIEMPRE)
+    return ["asistente"] + [q for q in lista if q != "asistente"]
 
 
 def personas(nombre: str | None, seccion: str = "") -> list[str] | None:
@@ -134,3 +136,27 @@ def ve(nombre: str | None, que: str) -> bool:
     if not nombre or nombre not in PERFILES:
         return True
     return que in PERFILES[nombre]["ve"]
+
+
+def quienes(nombre: str | None) -> list[str]:
+    """Las personas que se eligen en "¿Quién sos?" apenas se pone la contraseña (pedido de Edu, 7/12/2026).
+    Vacío = el perfil es de una persona ("yo") o no tiene lista: no se pregunta."""
+    p = PERFILES.get(nombre or "") or {}
+    if p.get("yo"):
+        return []
+    gente = p.get("personas") or []
+    if isinstance(gente, dict):
+        juntos: list[str] = []
+        for lista in gente.values():
+            juntos += [n for n in lista if n not in juntos]
+        gente = juntos
+    return list(gente)
+
+
+def ve_seccion_la_persona(nombre: str | None, seccion: str, persona: str | None) -> bool:
+    """Si la persona elegida al entrar puede usar esa sección: en Perfu, Gastón y Analía no ven Precios
+    (Edu, 4/12/2026: Precios solo para Perfumería y Caja)."""
+    if not persona:
+        return True
+    lista = personas(nombre, seccion)
+    return not lista or persona in lista

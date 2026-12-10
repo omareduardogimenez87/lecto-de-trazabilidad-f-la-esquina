@@ -378,6 +378,22 @@ def foto_sin_esperar(ean: str = "", nombre: str = "", marca: str = "") -> tuple[
 _pedidas: set[tuple[str, str, str]] = set()
 
 
+def esperar_fotos(eans: list[str], segundos: float = 4.0) -> None:
+    """Pide las fotos que falten (en paralelo) y espera un poco a que lleguen, así al abrir un grupo
+    se ven la primera vez (Omar, 5/12/2026: antes salían recién al cerrarlo y abrirlo de nuevo)."""
+    import time
+
+    claves = []
+    for ean in dict.fromkeys(e for e in eans if e):
+        foto, listo = foto_sin_esperar(ean)
+        if not listo:
+            claves.append(_clave(ean, "", ""))
+    limite = time.monotonic() + segundos
+    while claves and time.monotonic() < limite:
+        time.sleep(0.15)
+        claves = [c for c in claves if c not in _memoria]
+
+
 def link_de_busqueda(texto: str) -> str:
     """El buscador de la página de La Esquina con lo escrito (ej. .../shop?search=Bengue)."""
     return f"{TIENDA}/shop?search=" + urllib.parse.quote(texto.strip())

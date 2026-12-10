@@ -746,6 +746,46 @@ ESTADOS_PEDIDO = [NUEVO, VISTO, EN_PROCESO, PROCESADO, FINALIZADO]
 # Archivar no es un estado: el pedido guarda el suyo (casi siempre "finalizado") y se anota archivado_el.
 
 
+# Google a veces contesta "probá de nuevo" (límite de lecturas por minuto o un corte momentáneo). En vez de que se
+# caiga la app, se reintenta unas veces esperando un poco más cada vez (pedido de Edu, 7/12/2026).
+ESPERAS_REINTENTO = (1.5, 4, 8)
+_CODIGOS_REINTENTO = {408, 429, 500, 502, 503, 504}
+
+
+class PlanillaOcupada(RuntimeError):
+    """La planilla de Google no respondió después de reintentar: lo cargado no se guardó."""
+
+
+def _se_puede_reintentar(error: Exception) -> bool:
+    try:
+        from gspread.exceptions import APIError
+    except Exception:  # sin gspread (versión local): nada que reintentar
+        return False
+    if isinstance(error, APIError):
+        codigo = getattr(getattr(error, "response", None), "status_code", None)
+        return codigo is None or codigo in _CODIGOS_REINTENTO
+    return isinstance(error, (ConnectionError, TimeoutError))
+
+
+def con_reintentos(funcion):
+    """Decorador: si Google falla por un rato, espera y vuelve a probar; si sigue, avisa con PlanillaOcupada."""
+    import functools
+
+    @functools.wraps(funcion)
+    def envoltura(*args, **kwargs):
+        for espera in (*ESPERAS_REINTENTO, None):
+            try:
+                return funcion(*args, **kwargs)
+            except Exception as error:
+                if not _se_puede_reintentar(error):
+                    raise
+                if espera is None:
+                    raise PlanillaOcupada(str(error)) from error
+                time.sleep(espera)
+
+    return envoltura
+
+
 def _lugar_pedidos(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_PEDIDOS
@@ -756,6 +796,7 @@ def _lugar_pedidos(crear: bool = False):
     return libro.add_worksheet(title=PESTANA_PEDIDOS, rows=500, cols=len(COLUMNAS_PEDIDOS)) if crear else None
 
 
+@con_reintentos
 def leer_pedidos() -> pd.DataFrame:
     """Todos los pedidos, en el orden en que se mandaron (el más viejo primero)."""
     lugar = _lugar_pedidos()
@@ -777,6 +818,7 @@ def leer_pedidos() -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
+@con_reintentos
 def _escribir_pedidos(df: pd.DataFrame) -> None:
     lugar = _lugar_pedidos(crear=True)
     df = df.reindex(columns=COLUMNAS_PEDIDOS, fill_value="").fillna("").astype(str)
@@ -806,6 +848,7 @@ def foto_chica(contenido: bytes) -> str:
     return ""
 
 
+@con_reintentos
 def guardar_pedido(usuario: str, tipo: str, mensaje: str, puesto: str = "", foto: str = "") -> dict:
     """Guarda un pedido nuevo para Germán (con la fecha, quién lo mandó, su puesto y la foto chica) y lo devuelve."""
     import uuid
@@ -831,7 +874,7 @@ def guardar_pedido(usuario: str, tipo: str, mensaje: str, puesto: str = "", foto
                 w.writeheader()
             w.writerow(fila)
     else:
-        if lugar.row_values(1) != COLUMNAS_PEDIDOS:
+        if viejo or primera != COLUMNAS_PEDIDOS:
             lugar.update([COLUMNAS_PEDIDOS], "A1", value_input_option="RAW")
         lugar.append_rows([[fila[c] for c in COLUMNAS_PEDIDOS]], value_input_option="RAW")
     return fila
@@ -874,6 +917,35 @@ def marcar_urgente(id_pedido: str, urgente: bool) -> bool:
     df.loc[fila, "urgente"] = "si" if urgente else ""
     _escribir_pedidos(df)
     return True
+
+
+def aplicar_cambios_pedidos(cambios: dict[str, dict[str, str]]) -> int:
+    """📊 Trabajar con Excel (7/12/2026): varios cambios de una vez, con una sola lectura y escritura de la planilla.
+    cambios = {id: {"estado": ..., "urgente": "si"/"", "area": ..., "procesa": ...}}. Hace lo mismo que los botones
+    de la bandeja (cambio_el y finalizado_el incluidos). Devuelve cuántos reportes cambió."""
+    df = leer_pedidos()
+    cuando = ahora().strftime(FORMATO_FECHA)
+    tocados = 0
+    for id_pedido, campos in cambios.items():
+        fila = df["id"] == id_pedido
+        if not fila.any():
+            continue
+        tocados += 1
+        estado = campos.get("estado")
+        if estado:
+            if estado not in ESTADOS_PEDIDO:
+                raise ValueError(f"Estado desconocido: {estado}")
+            df.loc[fila, "estado"] = estado
+            df.loc[fila, "cambio_el"] = cuando if estado != NUEVO else ""
+            df.loc[fila, "finalizado_el"] = cuando if estado == FINALIZADO else ""
+        if "urgente" in campos:
+            df.loc[fila, "urgente"] = "si" if campos["urgente"] else ""
+        for col in ("area", "procesa"):
+            if col in campos:
+                df.loc[fila, col] = (campos[col] or "").strip()
+    if tocados:
+        _escribir_pedidos(df)
+    return tocados
 
 
 def archivar_pedidos(ids: list[str], archivar: bool = True) -> int:
@@ -1016,3 +1088,63 @@ def leer_uso() -> pd.DataFrame:
             return pd.DataFrame(columns=COLUMNAS_USO)
         df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
     return df.reindex(columns=COLUMNAS_USO, fill_value="").fillna("").reset_index(drop=True)
+
+
+# ------------------------------------------------------------ orden de columnas de "📊 Trabajar con Excel" (Edu, 7/12/2026)
+# Cada persona acomoda las columnas de cada tabla a su gusto (⚙️ Ordenar columnas) y queda guardado.
+# Una fila por cambio (fecha, usuario, tabla, columnas en JSON); vale la última de cada persona y tabla.
+# Columnas vacías = volvió al orden de siempre.
+PESTANA_ORDEN = "Orden columnas"
+ARCHIVO_ORDEN = CARPETA / "orden_columnas.csv"
+COLUMNAS_ORDEN = ["fecha", "usuario", "tabla", "columnas"]
+
+
+def _lugar_orden(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_ORDEN
+    libro = _planilla.spreadsheet
+    for hoja in libro.worksheets():
+        if hoja.title == PESTANA_ORDEN:
+            return hoja
+    if not crear:
+        return None
+    hoja = libro.add_worksheet(title=PESTANA_ORDEN, rows=200, cols=len(COLUMNAS_ORDEN))
+    hoja.update([COLUMNAS_ORDEN], "A1", value_input_option="RAW")
+    return hoja
+
+
+@con_reintentos
+def leer_orden(usuario: str, tabla: str) -> list[str]:
+    """El orden de columnas que guardó esta persona para esta tabla ([] = el de siempre)."""
+    lugar = _lugar_orden()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return []
+    if isinstance(lugar, Path):
+        filas = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False).values.tolist()
+    else:
+        filas = lugar.get_all_values()[1:]
+    elegido = []
+    for f in filas:
+        f = list(f) + [""] * 4
+        if f[1] == usuario and f[2] == tabla:
+            try:
+                elegido = [str(c) for c in json.loads(f[3] or "[]")]
+            except (ValueError, TypeError):
+                elegido = []
+    return elegido
+
+
+@con_reintentos
+def guardar_orden(usuario: str, tabla: str, columnas: list[str]) -> None:
+    fila = [ahora().strftime(FORMATO_FECHA), usuario, tabla, json.dumps(list(columnas), ensure_ascii=False)]
+    lugar = _lugar_orden(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_ORDEN)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")

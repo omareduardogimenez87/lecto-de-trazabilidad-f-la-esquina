@@ -337,12 +337,16 @@ ICONO_CAMBIO = __import__("base64").b64encode(_SVG_CAMBIO.encode()).decode()
 
 
 def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "",
-                     al_elegir=None) -> None:
+                     al_elegir=None, en_secciones: bool = True) -> None:
     """Quién está activo y cómo cambiar (pedido de Edu, 4/12/2026, igual en todas las secciones): arriba su dibujo y
     su nombre con el ✏️; debajo el desplegable "🔄 Cambiar de usuario" con los dibujos de todos, el activo en color
     y los otros en blanco y negro. Al tocar otro, queda elegido y el desplegable se cierra."""
     import avatar_propio
 
+    # Con contraseña de perfil, la persona se elige al entrar y se cambia solo arriba (pedido de Edu, 7/12/2026):
+    # en las secciones ya no se vuelven a ver los dibujos.
+    if en_secciones and st.session_state.get("perfil") and st.session_state.get(ACTIVA) == elegido:
+        return
     propios = avatar_propio.con_propios(usuarios)
     dibujos = _dibujos(propios)
     sectores: dict[str, list[str]] = {}
