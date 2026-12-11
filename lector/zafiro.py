@@ -43,6 +43,12 @@ def ficha(codigo: str) -> dict | None:
     return _armar(r) if r else None
 
 
+def id_interno(codigo: str) -> str:
+    """Código interno de Zafiro (10 dígitos, ej. 0000148336) de un código de barras o interno."""
+    r = _filas(_mtime()).get(_de_zafiro(codigo))
+    return (r.get("id") or "").zfill(10) if r and r.get("id") else ""
+
+
 def _armar(r: dict) -> dict:
     nombre, _, resto = (r.get("descripcion") or "").partition("|")
     return {"ean": r["ean"], "producto": nombre.strip(), "presentacion": resto.replace("|", " ").strip(),

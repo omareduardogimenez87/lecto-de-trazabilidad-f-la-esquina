@@ -255,7 +255,8 @@ def ficha_destacada(o: Oferta, hoy: date, antes_de_vigencia: str = "") -> str:
         lineas.append(antes_de_vigencia)
     estado = o.vigencia(hoy)
     hasta = o.hasta.strftime("%d/%m/%Y") if o.hasta else "sin fecha"
-    lineas.append(f"📅 Oferta válida hasta el {hasta}" if estado == "vigente"
+    lineas.append("📅 Sin vencimiento" if estado == "vigente" and not o.hasta else
+                  f"📅 Oferta válida hasta el {hasta}" if estado == "vigente"
                   else f"{'❌' if estado == 'vencida' else '⏳'} Hasta {hasta} · **{estado}**")
     return "  \n".join(lineas)
 

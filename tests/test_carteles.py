@@ -871,17 +871,29 @@ def test_agregar_articulo_a_mano_y_verlo_en_el_asistente(monkeypatch):
     at.text_input(key="ag_pre_asistente").input("blister x 10")
     at.number_input(key="ag_pr_asistente").set_value(1118.72)
     at.number_input(key="ag_pc_asistente").set_value(10)
+    at.text_input(key="ag_uni_asistente").input("148336")
     next(b for b in at.button if "Guardar artículo" in b.label).click().run()
     assert not at.exception
     assert any("guardado" in x.value for x in at.success)
     at.text_input(key="consulta_txt").input("7798032938158")
     at.button(key="btn_buscar").click().run()
     textos = " ".join(m.value for m in at.markdown)
-    assert "FABOGESIC IBUPROFENO 600 MG" in textos and "Cargado a mano" in textos and "1.119" in textos
-    assert "10 % de descuento" in textos and "1.007" in textos and "sin vencimiento" in textos
+    assert "FABOGESIC IBUPROFENO 600 MG" in textos and "Cargado a mano" in textos and "1.118,72" in textos
+    assert "de descuento" in textos and "1.006,85" in textos and "Sin vencimiento" in textos
+    assert any("Imprimir" in str(getattr(b, "label", "")) for b in at.button)  # cartel e imprimir como cualquier oferta
+    assert "IBUPROFENO 600MG X 10 GENERICO" not in textos  # la fila de Zafiro unida no se repite
+    assert "0000148336" in textos  # el ID (código interno de Zafiro) va en la Ficha
 
 
 def test_zafiro_acepta_el_codigo_interno_con_o_sin_ceros():
     from lector import zafiro
     assert zafiro.precio("148336") == zafiro.precio("0000148336") == 1118.72
     assert zafiro.ficha("148336")["producto"] == "IBUPROFENO 600MG X 10 GENERICO"
+
+
+def test_cartel_sin_vencimiento_no_lleva_oferta_valida_hasta():
+    o = carteles.oferta_de_borrador({"id": "x", "producto": "FABOGESIC IBUPROFENO 600 MG", "presentacion": "blister x 10",
+                                     "codigo": "7798032938158", "oferta": "Descuento", "descuento": "0.10",
+                                     "precio": "1118.72", "desde": "11/12/2026", "hasta": "", "estado": "temporal"})
+    c = carteles.cartel_de(o)
+    assert c.vigencia() == "" and "válida" not in carteles.html([c])
