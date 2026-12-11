@@ -93,7 +93,7 @@ Para reemplazar uno: subirlo con **el mismo nombre** a `consultas/`.
 - 79: Asistente arriba y secciones desplegables. 86: respuesta principal grande (SÍ/NO cubre).
 - 90: contraseña por perfil.
 - 95–96: arreglo de caché (PicklingError).
-- 32, 97: horarios semanales.
+- 32, 97, y el de 12/12 al 18/12 (11/12): horarios semanales.
 
 ## Versión
 
