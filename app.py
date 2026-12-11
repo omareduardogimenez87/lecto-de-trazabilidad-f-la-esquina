@@ -3263,22 +3263,30 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
     if not lista:
         return True
     st.markdown(f"<small>💲 Lista de Zafiro (precio regular) · {len(lista)}</small>", unsafe_allow_html=True)
-    for z in lista:
+    # Mismo formato que las demás fichas (Edu, 11/12/2026): foto, nombre, precio y la Ficha del producto con el
+    # código de barras y el ID adentro.
+    precargar_fotos([(z["ean"], f"{z['producto']} {z['presentacion']}".strip()) for z in lista[:MINIATURAS_MAX]])
+    for i, z in enumerate(lista):
+        nombre = f"{z['producto']} {z['presentacion']}".strip()
         precio = f"💲 **Precio Zafiro: {pesos(z['precio'])}** (regular, sin descuento)" if z["precio"] \
             else "💲 Precio Zafiro: _sin precio cargado_"
-        texto = f"**{z['producto']}** {z['presentacion']}".rstrip()
+        texto = f"💊 **{nombre}**"
         if z["laboratorio"]:
-            texto += f"  \n{z['laboratorio']}"
-        texto += f"  \n{precio}  \n🔢 {z['ean']}"
+            texto += f"  \n🏭 {z['laboratorio']}"
+        texto += f"  \n{precio}"
         if z.get("descuento") and z.get("precio"):  # artículo a mano con oferta
             vence = f" · hasta el {z['hasta']}" if z.get("hasta") else " · sin vencimiento"
             texto += (f"  \n🏷️ **{round(z['descuento'] * 100)} % de descuento** · "
                       f"paga **{pesos(z['precio'] * (1 - z['descuento']))}**{vence}")
         if z.get("a_mano"):
             texto += "  \n✋ _Cargado a mano, Omar lo confirma_"
-        st.markdown(texto)
+        foto = miniatura(z["ean"], "", nombre) if i < MINIATURAS_MAX else None
+        con_miniatura(foto, texto,
+                      {"🔢 Código de barras": z["ean"], "🆔 ID (Zafiro)": zafiro.id_interno(z["ean"]),
+                       "Laboratorio": z["laboratorio"], "Actualizado en Zafiro": "/".join(reversed(str(z.get("fecha") or "").split("-"))),
+                       **datos_web(z["ean"], nombre, con_descripcion=False),
+                       **lo_que_hay_cargado(nombre, z["ean"], laboratorio=z["laboratorio"], con_oferta=False)})
         mostrar_beneficios(z["producto"], z["laboratorio"])
-        st.divider()
     return True
 
 

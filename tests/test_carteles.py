@@ -897,3 +897,15 @@ def test_cartel_sin_vencimiento_no_lleva_oferta_valida_hasta():
                                      "precio": "1118.72", "desde": "11/12/2026", "hasta": "", "estado": "temporal"})
     c = carteles.cartel_de(o)
     assert c.vigencia() == "" and "válida" not in carteles.html([c])
+
+
+def test_producto_solo_de_zafiro_sale_con_ficha_codigo_e_id_adentro():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("quidex")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    textos = " ".join(m.value for m in at.markdown)
+    assert "💊 **QUIDEX gts.oft.x 5 ml**" in textos and "Precio Zafiro" in textos
+    assert "ID (Zafiro):** 0000018553" in textos and "30/11/2026" in textos
