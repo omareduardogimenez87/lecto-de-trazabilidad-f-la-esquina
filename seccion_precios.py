@@ -27,7 +27,7 @@ import streamlit.components.v1 as components
 import animacion
 from cache_seguro import cache_objetos
 
-from lector import carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro
+from lector import carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, zafiro
 from lector.ofertas import Oferta
 
 AVISO_DIAS = 2  # avisar cuando falten estos días (o menos) para que venza el período
@@ -115,6 +115,20 @@ function al_tipear(e) {
 if (window.parent.__pistola_auto) doc.removeEventListener('input', window.parent.__pistola_auto, true);
 window.parent.__pistola_auto = al_tipear;
 doc.addEventListener('input', al_tipear, true);
+
+// Al pegar (Ctrl+V o pegar del celular) la búsqueda arranca sola, sin Enter (pedido de Edu, 11/12/2026).
+// Un solo "escuchador": se saca el anterior en cada recarga.
+function al_pegar(e) {
+  const caja = e.target;
+  if (!caja.closest || !caja.closest('.st-key-pistola, .st-key-buscador')) return;
+  setTimeout(() => {
+    if (!(caja.value || '').trim()) return;
+    caja.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true}));
+  }, 250);
+}
+if (window.parent.__pegar_auto) doc.removeEventListener('paste', window.parent.__pegar_auto, true);
+window.parent.__pegar_auto = al_pegar;
+doc.addEventListener('paste', al_pegar, true);
 enfocar();
 setTimeout(enfocar, 300);
 if (w.__mira_pistola) w.__mira_pistola.disconnect();  // uno solo, aunque la pantalla se dibuje muchas veces
@@ -474,7 +488,9 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
         nombre = c1.text_input("Nombre", (ficha.producto if ficha else "").upper(), key=f"n_{k}")
         presentacion = c2.text_input("Presentación", ficha.presentacion if ficha else "", key=f"p_{k}")
         laboratorio = st.text_input("Laboratorio o marca", ficha.laboratorio if ficha else "", key=f"l_{k}")
-        precio = st.number_input("💲 Precio regular de Zafiro $", 0.0, value=None, step=100.0, format="%.2f",
+        # Si el código está en la lista de Zafiro (código exacto), el precio regular ya viene cargado (11/12/2026).
+        de_zafiro = zafiro.precio(it["codigo"])
+        precio = st.number_input("💲 Precio regular de Zafiro $", 0.0, value=de_zafiro, step=100.0, format="%.2f",
                                  key=f"pr_{k}", placeholder="Ej. 6850")
         with st.expander("Oferta y fechas (si tiene)"):
             c3, c4 = st.columns(2)
@@ -543,7 +559,9 @@ def _tarjeta(it: dict, con_fotos: bool) -> None:
             # Código nuevo (Omar, 5/12/2026): se trae lo que haya en la app y en la web (mismo código exacto)
             # y solo hay que cargar el precio regular de Zafiro.
             ficha = _ficha(it["codigo"], con_fotos)
-            c_txt.markdown(f"{icono} **Código {it['codigo']}: no está en las listas.**")
+            en_zafiro = "lista de Zafiro" in ficha.fuentes
+            c_txt.markdown(f"{icono} **Código {it['codigo']}: " + ("no tiene oferta cargada, pero sí está en Zafiro.**"
+                                                                  if en_zafiro else "no está en las listas.**"))
             if ficha.producto:
                 c_txt.markdown(f"🔎 **{ficha.producto}** {ficha.presentacion}".rstrip()
                                + (f" · {ficha.laboratorio}" if ficha.laboratorio else "")
