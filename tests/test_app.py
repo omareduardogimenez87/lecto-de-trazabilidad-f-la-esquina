@@ -1269,10 +1269,20 @@ def test_perfil_german_abre_su_bandeja():
 
 def test_perfil_omar_ve_validar_sin_otra_clave():
     at = _entrar(_con_perfiles(), "omar1")
+    abrir(at, "modo_entrada").run()  # 📥 Bandeja de entrada (Edu, 11/12/2026): Validar ya no está en Trazabilidad
+    assert not at.exception
+    assert any("Validar borradores" in str(e.label) for e in at.expander) or any("Validar" in m.value for m in at.markdown)
+    assert "clave_validar_txt" not in [t.key for t in at.text_input]
     abrir(at, "modo_trazabilidad").run()
     assert at.session_state["usuario"] == "Omar"  # ya queda elegido él (Edu, 4/12/2026)
-    assert not at.exception and "✅ Validar" in [t.label for t in at.tabs]
-    assert "clave_validar_txt" not in [t.key for t in at.text_input]
+    assert "✅ Validar" not in [t.label for t in at.tabs]
+
+
+def test_perfil_omar_menu_en_el_orden_pedido():
+    from perfiles import orden
+
+    assert orden("Omar") == ["asistente", "precios", "entrada", "reportes", "trazabilidad"]
+    assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
 def test_perfil_mostrador_no_ve_validar_y_salir_pide_la_clave():

@@ -785,6 +785,7 @@ st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas 
 _zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
 zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas["trazabilidad"]
 zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
+zona_entrada = _zonas.get("entrada") or st.container()  # 📥 Bandeja de entrada (solo Omar)
 # Equipo TI como sección grande, del mismo tamaño que las otras y en todos los perfiles (pedido de Edu, 4/12/2026):
 # donde el perfil no lo ubica, va debajo de la última sección.
 zona_ti = _zonas.get("ti") or st.container()
@@ -827,6 +828,7 @@ COLORES_MENUS = {
     "modo_trazabilidad": ("#2E9D6B", "#e7f6ee", "#1f6b4a", ["claudia.svg", "fernanda.svg"]),
     "modo_precios": ("#1E9AA8", "#e4f5f7", "#156c76", []),
     "modo_german": ("#E0773C", "#fdeee4", "#9a4a1c", ["german_roc.svg"]),
+    "modo_entrada": ("#5B6ED6", "#eceefb", "#3a479a", []),
 }
 
 
@@ -853,20 +855,24 @@ def estilo_de_colores() -> str:
 st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 
-DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german")
+DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada")
 
 # Cada sección es su propia página (pedido de Edu, 7/12/2026): al tocarla se ve solo ella, con el Asistente
 # siempre arriba, y al final dos cuadros para ir directo a las otras secciones del perfil + 🏠 Menú principal.
 # PAGINA = la sección abierta (None = menú principal, con todos los botones).
 SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad"),
              "modo_precios": ("precios", "🏷️ Gestión de Precios"),
-             "modo_german": ("reportes", "📢📬 Reportes a Germán ROC")}
+             "modo_german": ("reportes", "📢📬 Reportes a Germán ROC"),
+             # 11/12/2026 (Edu): solo en el perfil de Omar, entre Precios y Reportes a Germán.
+             "modo_entrada": ("entrada", "📥 Bandeja de entrada")}
 
 
 def secciones_del_perfil() -> list[str]:
     """Las secciones que ve el perfil, en su orden (perfiles.py)."""
     def la_ve(clave: str) -> bool:
         que = SECCIONES[clave][0]
+        if que == "entrada":
+            return ve("validar")
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
 
     por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
@@ -1345,7 +1351,7 @@ if puede_ver_registros:
         tab_pendientes, tab_leer, tab_revisados = cuerpo_trazabilidad.tabs(nombres_tabs)
 elif usuario:
     # Mostrador: además de leer, cada uno ve lo que grabó (pedido de Edu, 2/12/2026).
-    if usuario.get("ve_notas") and ve("validar"):
+    if usuario.get("ve_notas") and ve("validar") and "modo_entrada" not in secciones_del_perfil():
         # Omar: además, ✅ Validar borradores y ver notas (salió de Gestión de Precios; pedido de Edu, 2/12/2026).
         _tab_del_atajo(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"])
         tab_leer, tab_mios, tab_validar = cuerpo_trazabilidad.tabs(["📷 Leer fotos", "📄 Lo grabado", "✅ Validar"],
@@ -3686,6 +3692,24 @@ def accesos_rapidos_abajo() -> None:
                 ".st-key-ir_menu button p { font-size: 1.2rem !important; font-weight: 800; color: #5d3a6b; }" + "".join(reglas) + "</style>",
                 unsafe_allow_html=True)
 
+
+# ------------------------------------------------------------ 📥 Bandeja de entrada (solo Omar, 11/12/2026)
+# Pedido de Edu: un lugar para confirmar cambios (✅ Validar) y leer novedades.
+def seccion_entrada() -> None:
+    if not desplegable("modo_entrada", "📥 Bandeja de entrada", "Confirmar cambios y leer novedades"):
+        return
+    with st.container(key="cuerpo_entrada"):
+        st.markdown("#### 📰 Novedades")
+        cuando = st.segmented_control("Novedades de", ["Hoy", "Esta semana"], default="Hoy", key="entrada_cuando",
+                                      label_visibility="collapsed")
+        responder_pedido("novedades de hoy" if cuando != "Esta semana" else "novedades de esta semana")
+        st.markdown("#### ✅ Para confirmar")
+        seccion_precios.validar_en_trazabilidad(str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
+
+
+with zona_entrada:
+    if ve("validar") and "modo_entrada" in secciones_del_perfil():
+        seccion_entrada()
 
 if PAGINA:
     with zona_accesos:

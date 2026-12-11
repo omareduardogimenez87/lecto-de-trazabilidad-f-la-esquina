@@ -411,7 +411,7 @@ class Atajo:
     titulo: str  # "🏷️ Gestión de Precios → 2️⃣ 2x1"
     permiso: str  # palabra de perfiles.py
     frases: tuple[str, ...]
-    seccion: str  # "modo_trazabilidad", "modo_precios" o "modo_german" ("" = no abre una sección)
+    seccion: str  # "modo_trazabilidad", "modo_precios", "modo_german" o "modo_entrada" ("" = no abre una sección)
     estado: tuple = ()  # (clave de session_state, valor) que se ponen antes de abrir
     con_verbo: bool = False  # True: solo si la frase trae "mandar", "hacer", "cargar"... (si no, es un informe)
     link: str = ""  # para lo que abre otra página (Equipo TI)
@@ -471,8 +471,8 @@ ATAJOS = [
           ((TAB_PEDIDA, "📝 A Registrar"),), True),
     Atajo("tra_archivados", _TRA + "📦 Archivados", "registros", ("archivados",), "modo_trazabilidad",
           ((TAB_PEDIDA, "📦 Archivados"),), True),
-    Atajo("tra_validar", _TRA + "✅ Validar", "validar", ("validar",), "modo_trazabilidad",
-          ((TAB_PEDIDA, "✅ Validar"),), True),
+    Atajo("tra_validar", "📥 Bandeja de entrada → ✅ Validar", "validar", ("validar", "bandeja de entrada"),
+          "modo_entrada", (), True),
     # Equipo TI: abre la página de tickets.
     Atajo("ti", "🛠️ Reportar incidencia a Equipo TI", "", ("reportar incidencia a equipo ti", "equipo ti",
           "soporte ti", "area ti", "ticket ti", "sistemas"), "", link="https://area-t-i-tickets.vercel.app/"),
