@@ -1591,15 +1591,17 @@ def test_vista_general_en_gestion_de_precios():
     at.secrets["fotos_tienda"] = False
     at.run()
     next(p for p in at.pills if p.key and p.key.startswith("quien_precios_") and "Johana G." in p.options).set_value("Johana").run()
-    at.session_state["herramienta_precios"] = "prov"
+    # Perfu/Salón (con precios en el Excel): Proveedores arranca sin precios regulares y esos artículos están
+    # en 💲 Productos sin precio (Omar, 11/12/2026).
+    at.session_state["herramienta_precios"] = "mes"
     at.run()
     assert not at.exception
-    ver = at.segmented_control(key="prov_elegir_por")
+    ver = at.segmented_control(key="mes_elegir_por")
     assert ver.options[-1].endswith("Vista general")  # con o sin el 📋, según cómo lo devuelva Streamlit
     ver.set_value("vista_general").run()
     assert not at.exception
     assert any('class="vista-precios"' in m.value and "vp-art" in m.value for m in at.markdown)
-    at.text_input(key="buscar_vg_precios_Rubro").input("zzzz nada").run()
+    at.text_input(key="buscar_vg_precios_Rubro (leche").input("zzzz nada").run()
     assert not at.exception and any("No hay nada" in w.value for w in at.warning)
 
 

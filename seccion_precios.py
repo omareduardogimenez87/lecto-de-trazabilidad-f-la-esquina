@@ -376,7 +376,9 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
     elif est != carteles.LISTO:
         sitio.caption(f"🏷️ {carteles.por_que_no(o)} No se imprime por ahora.")
     if o.codigo and _lleva_lapiz(o):
-        with sitio.popover("✏️ Cargar o editar precio", use_container_width=True):
+        con_precio = o.precio is not None or o.precio_oferta is not None
+        with sitio.popover("⋯ Editar precio" if con_precio else "✏️ Cargar o editar precio",
+                           use_container_width=not con_precio, type="tertiary" if con_precio else "secondary"):
             _editar_precio_laboratorio(o, k, k_abierto=f"{k}_abierto")
     if con_agregar:
         boton_agregar(o, lugar)
@@ -709,6 +711,9 @@ def _archivos(fuente: str, mt: float, dia: date, filtros: tuple[tuple[str, tuple
         definicion = carteles.GRUPOS_PROVEEDORES
     if fuente != "dosx1":  # los 2x1 van solo en su botón (Omar, 5/12/2026)
         lista = [o for o in lista if not carteles.va_en_2x1(o)]
+        # Omar, 11/12/2026: los artículos con código y sin precio no van en Perfu/Salón ni en Proveedores:
+        # están en 💲 Productos sin precio (ahí se escribe el precio y vuelven a estos botones).
+        lista = [o for o in lista if not (o.codigo and o.precio is None and o.precio_oferta is None)]
     con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros={c: list(g) for c, g in filtros},
                                          grupos_def=definicion)
     return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None,
@@ -814,9 +819,12 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     """☑️ Cada grupo (rubro o proveedor) se despliega con sus artículos y se tildan los que se quieren
     imprimir o pasar a PDF (pedido de Omar, 5/12/2026). Respeta lo elegido arriba y lo buscado."""
     # ✏️ solo en los que no traen precio en el Excel (Omar, 5/12/2026); sigue si ya tienen uno temporal, para corregirlo.
+    lista = carteles.con_precios_cargados(lista, dict(_precios_cargados()))
+    # Omar, 11/12/2026: los que ya tienen precio (del Excel o cargado) llevan ✏️ escondido en un desplegable.
     con_precio_propio = {ofertas.solo_digitos(o.codigo).lstrip("0") for o in lista
                          if o.codigo and (o.precio is not None or o.precio_oferta is not None)}
-    lista = carteles.con_precios_cargados(lista, dict(_precios_cargados()))
+    if fuente != "dosx1":  # los sin precio están en 💲 Productos sin precio (Omar, 11/12/2026)
+        lista = [o for o in lista if not (o.codigo and o.precio is None and o.precio_oferta is None)]
     c_tit, c_ayuda = st.columns([6, 1], vertical_alignment="center")
     c_tit.markdown("**☑️ Elegir uno por uno**")
     with c_ayuda:
@@ -1293,9 +1301,8 @@ def _lleva_lapiz(o: Oferta, precio_a_mano: float | None = None) -> bool:
     regular (solo el %), y los que tienen un precio temporal todavía sin confirmar."""
     if not o.codigo:
         return False  # toda una línea o marca: un solo precio no sirve para todos
-    if o.nota.startswith("Precio temporal"):
-        return True  # se puede corregir mientras Omar no lo confirma
-    return o.precio is None and o.precio_oferta is None and precio_a_mano is None
+    # Omar, 11/12/2026: todos los precios se pueden editar (precio mal puesto); los que ya tienen precio, escondido.
+    return True
 
 
 def _es_de_laboratorio(o: Oferta) -> bool:
@@ -1311,6 +1318,11 @@ def _lapiz_precio_laboratorio(it: dict, o: Oferta, col) -> None:
     elif o.precio is None:
         col.markdown("✏️ **Sin precio regular**")
     k = f"lapiz_lab_{it['id']}"
+    if o.precio is not None and not st.session_state.get(k):
+        # Ya tiene precio: editar queda escondido en un desplegable (Omar, 11/12/2026).
+        with col.popover("⋯ Editar precio", type="tertiary"):
+            st.button("✏️ Editar precio", key=f"btn_{k}", on_click=_abrir_crear, args=(k,))
+        return
     if not st.session_state.get(k):
         col.button("✏️ Cargar o editar precio", key=f"btn_{k}", on_click=_abrir_crear, args=(k,))
         return
@@ -2028,6 +2040,36 @@ def _como_imprimir() -> None:
         _pasos_imprimir()
 
 
+def _lista_a_confirmar() -> None:
+    """📝 Lista a confirmar (Omar, 11/12/2026): los precios que no cerraban con Zafiro, todos tildados."""
+    import lista_confirmar
+
+    with _caja("📝 Lista a confirmar"):
+        if not _es_omar():
+            st.info("Esta lista la confirma Omar.")
+            return
+        lista_confirmar.mostrar(_nombre_activo() or "Omar", al_guardar=_olvidar_borradores)
+
+
+def _productos_sin_precio(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """💲 Productos sin precio (Omar, 11/12/2026): el informe de lo que falta cargar, con el precio de Zafiro de
+    arranque (código exacto) o $0 listo para escribir. Se guarda directo en la lista final."""
+    import lista_confirmar
+
+    with _caja("💲 Productos sin precio"):
+        if not _es_omar():
+            st.info("Esta lista la confirma Omar.")
+            return
+        filas = lista_confirmar.filas_sin_precio(del_word + del_excel, hoy(), dict(_precios_cargados()))
+        if not filas:
+            st.success("No falta ningún precio. 🎉")
+            return
+        st.markdown(f"**Faltan {len(filas)} precios.** Los que tienen precio de Zafiro vienen cargados; "
+                    "los que no, en $0 para escribirlo.")
+        lista_confirmar.mostrar(_nombre_activo() or "Omar", al_guardar=_olvidar_borradores, propias=filas,
+                                clave="sinprecio", marca=lista_confirmar.MARCA_SIN)
+
+
 def _faltan() -> None:
     """📋 Precios que faltan (Omar, 5/12/2026): los carteles del mes que nadie imprimió, por rubro, y lo que
     hizo cada persona con su dibujo. Es lo mismo del Seguimiento de Precios de Omar y Germán."""
@@ -2068,6 +2110,9 @@ HERRAMIENTAS = [
     # botoncito abajo, para que no ocupen tanto lugar. Se sumó "Precios que faltan".
     ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),
     # "✏️ Crear o editar artículo" se sacó (Omar, 5/12/2026): el alta es al escanear un código nuevo.
+    # Omar, 11/12/2026: Lista a confirmar (raros de Zafiro) y Productos sin precio; solo los ve Omar.
+    ("confirmar", "📝", "Lista a confirmar", "Raros y dudosos: tildar y guardar", "#00897B"),
+    ("sinprecio", "💲", "Productos sin precio", "Lo que falta: escribir el precio y guardar", "#8E24AA"),
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
@@ -2121,7 +2166,7 @@ def _inicio() -> None:
         st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key="ir_lista_menu",
                   use_container_width=True, on_click=_ir_a, args=("escanear",))
     with st.container(key="herramientas_precios"):
-        resto = HERRAMIENTAS[1:]
+        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in ("confirmar", "sinprecio") or _es_omar()]
         for fila in range(0, len(resto), 2):
             columnas = st.columns(2)
             for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
@@ -2167,6 +2212,8 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
         "dosx1": lambda: _dosx1(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
+        "confirmar": _lista_a_confirmar,
+        "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "notas": _notas,
         "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
