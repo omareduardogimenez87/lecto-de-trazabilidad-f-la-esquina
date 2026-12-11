@@ -711,6 +711,9 @@ def _archivos(fuente: str, mt: float, dia: date, filtros: tuple[tuple[str, tuple
         definicion = carteles.GRUPOS_PROVEEDORES
     if fuente != "dosx1":  # los 2x1 van solo en su botón (Omar, 5/12/2026)
         lista = [o for o in lista if not carteles.va_en_2x1(o)]
+        # Omar, 11/12/2026: los artículos con código y sin precio no van en Perfu/Salón ni en Proveedores:
+        # están en 💲 Productos sin precio (ahí se escribe el precio y vuelven a estos botones).
+        lista = [o for o in lista if not (o.codigo and o.precio is None and o.precio_oferta is None)]
     con, sin = carteles.carteles_del_mes(lista, dia, buscar=buscar, filtros={c: list(g) for c, g in filtros},
                                          grupos_def=definicion)
     return (len(con), carteles.generar(con) if con else None, len(sin), carteles.generar(sin) if sin else None,
@@ -819,6 +822,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     con_precio_propio = {ofertas.solo_digitos(o.codigo).lstrip("0") for o in lista
                          if o.codigo and (o.precio is not None or o.precio_oferta is not None)}
     lista = carteles.con_precios_cargados(lista, dict(_precios_cargados()))
+    if fuente != "dosx1":  # los sin precio están en 💲 Productos sin precio (Omar, 11/12/2026)
+        lista = [o for o in lista if not (o.codigo and o.precio is None and o.precio_oferta is None)]
     c_tit, c_ayuda = st.columns([6, 1], vertical_alignment="center")
     c_tit.markdown("**☑️ Elegir uno por uno**")
     with c_ayuda:
