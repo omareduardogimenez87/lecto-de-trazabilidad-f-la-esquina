@@ -68,7 +68,62 @@ def ahora() -> datetime:
 def usar_planilla(hoja) -> None:
     """Desde ahora se guarda en esta hoja de Google Sheets (un objeto Worksheet de gspread)."""
     global _planilla, _cache
+    if hoja is _planilla:  # app.py la vuelve a avisar en cada toque: no hay que tirar el caché (11/12/2026)
+        return
     _planilla, _cache = hoja, None
+
+
+_encabezado_ok: set[int] = set()
+_notas_cache: dict[int, tuple[float, list]] = {}
+_pestanas_cache: dict[int, tuple[float, list]] = {}
+SEGUNDOS_PESTANAS = 120  # cada cuánto se le vuelve a preguntar a Google qué pestañas hay
+
+
+def _pestanas(libro, refrescar: bool = False) -> list:
+    """Las pestañas de la planilla, sin preguntarle a Google en cada acción (11/12/2026: era 1 viaje de más)."""
+    guardado = _pestanas_cache.get(id(libro))
+    if guardado and not refrescar and time.monotonic() - guardado[0] < SEGUNDOS_PESTANAS:
+        return guardado[1]
+    hojas = libro.worksheets()
+    _pestanas_cache[id(libro)] = (time.monotonic(), hojas)
+    return hojas
+
+
+def _hoja_por_titulo(libro, titulo: str):
+    """La pestaña con ese título o None. Si no estaba en lo guardado, se vuelve a preguntar una vez."""
+    for hoja in _pestanas(libro):
+        if hoja.title == titulo:
+            return hoja
+    guardado = _pestanas_cache.get(id(libro))
+    if guardado and time.monotonic() - guardado[0] < 20:  # recién preguntado: no insistir en cada toque
+        return None
+    for hoja in _pestanas(libro, refrescar=True):
+        if hoja.title == titulo:
+            return hoja
+    return None
+
+
+def _nueva_pestana(libro, **datos):
+    hoja = libro.add_worksheet(**datos)
+    _pestanas(libro, refrescar=True)
+    return hoja
+
+
+def _en_segundo_plano(funcion, *args) -> None:
+    """En la nube, anotar (uso, impresos) va aparte para que nadie espere a Google (11/12/2026). Si falla, la
+    herramienta igual funciona: son solo estadísticas. En la PC (archivos) se hace en el momento."""
+    if _planilla is None:
+        funcion(*args)
+        return
+    import threading
+
+    def correr():
+        try:
+            funcion(*args)
+        except Exception:
+            pass
+
+    threading.Thread(target=correr, daemon=True).start()
 
 
 def en_la_nube() -> bool:
@@ -113,13 +168,14 @@ def _escribir_planilla(df: pd.DataFrame, hoja) -> None:
 
 
 def _agregar_planilla(filas: list[list[str]], hoja) -> None:
-    primera = hoja.row_values(1)
+    primera = COLUMNAS if id(hoja) in _encabezado_ok else hoja.row_values(1)
     if primera != COLUMNAS:
         if primera:  # planilla de otra versión: se pasa al formato actual
             _escribir_planilla(_leer_planilla(hoja), hoja)
         else:
             hoja.update([COLUMNAS], "A1", value_input_option="RAW")
     hoja.append_rows(filas, value_input_option="RAW")
+    _encabezado_ok.add(id(hoja))  # el encabezado ya está bien: no hace falta volver a preguntarlo en cada guardado
     _olvidar_cache()
 
 
@@ -265,10 +321,10 @@ def _destino_mes(lugar, mes: str, crear: bool = False):
     if isinstance(lugar, Path):
         return lugar / f"{mes}.csv"
     titulo = PREFIJO_PESTANA + mes
-    for hoja in lugar.worksheets():
-        if hoja.title == titulo:
-            return hoja
-    return lugar.add_worksheet(title=titulo, rows=1000, cols=len(COLUMNAS)) if crear else None
+    hoja = _hoja_por_titulo(lugar, titulo)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(lugar, title=titulo, rows=1000, cols=len(COLUMNAS)) if crear else None
 
 
 def meses_archivados(archivo=None) -> list[str]:
@@ -277,7 +333,7 @@ def meses_archivados(archivo=None) -> list[str]:
     if isinstance(lugar, Path):
         meses = [p.stem for p in lugar.glob("*.csv")] if lugar.exists() else []
     else:
-        meses = [h.title[len(PREFIJO_PESTANA):] for h in lugar.worksheets() if h.title.startswith(PREFIJO_PESTANA)]
+        meses = [h.title[len(PREFIJO_PESTANA):] for h in _pestanas(lugar) if h.title.startswith(PREFIJO_PESTANA)]
     return sorted(meses, reverse=True)
 
 
@@ -358,6 +414,7 @@ def eliminar_mes(mes: str, archivo=None) -> int:
         destino.unlink()
     else:
         lugar.del_worksheet(destino)
+        _pestanas(lugar, refrescar=True)
     _cache_archivo.clear()
     return n
 
@@ -385,10 +442,10 @@ def _lugar_notas(archivo=None, crear: bool = False):
     if isinstance(archivo, Path):
         return archivo.parent / "notas.csv"
     libro = archivo.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_NOTAS:
-            return hoja
-    return libro.add_worksheet(title=PESTANA_NOTAS, rows=500, cols=len(COLUMNAS_NOTAS)) if crear else None
+    hoja = _hoja_por_titulo(libro, PESTANA_NOTAS)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(libro, title=PESTANA_NOTAS, rows=500, cols=len(COLUMNAS_NOTAS)) if crear else None
 
 
 def leer_notas(archivo=None) -> pd.DataFrame:
@@ -401,7 +458,12 @@ def leer_notas(archivo=None) -> pd.DataFrame:
             return pd.DataFrame(columns=COLUMNAS_NOTAS)
         df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
     else:
-        valores = lugar.get_all_values()
+        guardado = _notas_cache.get(id(lugar))
+        if guardado and time.monotonic() - guardado[0] < SEGUNDOS_CACHE:
+            valores = guardado[1]
+        else:
+            valores = lugar.get_all_values()
+            _notas_cache[id(lugar)] = (time.monotonic(), valores)
         if not valores:
             return pd.DataFrame(columns=COLUMNAS_NOTAS)
         filas = [f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]]
@@ -427,6 +489,7 @@ def guardar_nota(usuario: str, texto: str, archivo=None) -> dict:
         if lugar.row_values(1) != COLUMNAS_NOTAS:
             lugar.update([COLUMNAS_NOTAS], "A1", value_input_option="RAW")
         lugar.append_rows([[nota[c] for c in COLUMNAS_NOTAS]], value_input_option="RAW")
+        _notas_cache.clear()
     return nota
 
 
@@ -435,6 +498,7 @@ def borrar_nota(id_nota: str, archivo=None) -> None:
     lugar = _lugar_notas(archivo)
     if lugar is None:
         return
+    _notas_cache.clear()  # se lee la lista al día antes de reescribirla
     df = leer_notas(archivo).iloc[::-1]
     df = df[df["id"] != id_nota]
     if isinstance(lugar, Path):
@@ -442,6 +506,7 @@ def borrar_nota(id_nota: str, archivo=None) -> None:
     else:
         lugar.clear()
         lugar.update([COLUMNAS_NOTAS] + df.values.tolist(), "A1", value_input_option="RAW")
+        _notas_cache.clear()
 
 
 # ------------------------------------------------------------ búsquedas del asistente ("más buscados de la semana")
@@ -457,10 +522,10 @@ def _lugar_busquedas(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_BUSQUEDAS
     libro = _planilla.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_BUSQUEDAS:
-            return hoja
-    return libro.add_worksheet(title=PESTANA_BUSQUEDAS, rows=1000, cols=len(COLUMNAS_BUSQUEDAS)) if crear else None
+    hoja = _hoja_por_titulo(libro, PESTANA_BUSQUEDAS)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(libro, title=PESTANA_BUSQUEDAS, rows=1000, cols=len(COLUMNAS_BUSQUEDAS)) if crear else None
 
 
 def anotar_busqueda(busqueda: str, usuario: str, encontro: bool) -> bool:
@@ -594,13 +659,17 @@ def _lugar_impresos(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_IMPRESOS
     libro = _planilla.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_IMPRESOS:
-            return hoja
-    return libro.add_worksheet(title=PESTANA_IMPRESOS, rows=1000, cols=len(COLUMNAS_IMPRESOS)) if crear else None
+    hoja = _hoja_por_titulo(libro, PESTANA_IMPRESOS)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(libro, title=PESTANA_IMPRESOS, rows=1000, cols=len(COLUMNAS_IMPRESOS)) if crear else None
 
 
 def anotar_impresos(carteles: list[tuple[str, str, int]], usuario: str = "") -> None:
+    _en_segundo_plano(_anotar_impresos, carteles, usuario)
+
+
+def _anotar_impresos(carteles: list[tuple[str, str, int]], usuario: str = "") -> None:
     """Anota los carteles descargados para imprimir: [(código, nombre, cantidad), ...] y quién los bajó."""
     if not carteles:
         return
@@ -656,10 +725,10 @@ def _lugar_vencidos(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_VENCIDOS
     libro = _planilla.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_VENCIDOS:
-            return hoja
-    return libro.add_worksheet(title=PESTANA_VENCIDOS, rows=1000, cols=len(COLUMNAS_VENCIDOS)) if crear else None
+    hoja = _hoja_por_titulo(libro, PESTANA_VENCIDOS)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(libro, title=PESTANA_VENCIDOS, rows=1000, cols=len(COLUMNAS_VENCIDOS)) if crear else None
 
 
 def _filas_vencidos(lugar) -> list[list[str]]:
@@ -739,10 +808,10 @@ def _lugar_borradores(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_BORRADORES
     libro = _planilla.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_BORRADORES:
-            return hoja
-    return libro.add_worksheet(title=PESTANA_BORRADORES, rows=500, cols=len(COLUMNAS_BORRADORES)) if crear else None
+    hoja = _hoja_por_titulo(libro, PESTANA_BORRADORES)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(libro, title=PESTANA_BORRADORES, rows=500, cols=len(COLUMNAS_BORRADORES)) if crear else None
 
 
 def leer_borradores() -> pd.DataFrame:
@@ -899,10 +968,10 @@ def _lugar_pedidos(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_PEDIDOS
     libro = _planilla.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_PEDIDOS:
-            return hoja
-    return libro.add_worksheet(title=PESTANA_PEDIDOS, rows=500, cols=len(COLUMNAS_PEDIDOS)) if crear else None
+    hoja = _hoja_por_titulo(libro, PESTANA_PEDIDOS)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(libro, title=PESTANA_PEDIDOS, rows=500, cols=len(COLUMNAS_PEDIDOS)) if crear else None
 
 
 @con_reintentos
@@ -1090,12 +1159,12 @@ def _lugar_avatares(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_AVATARES
     libro = _planilla.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_AVATARES:
-            return hoja
+    hoja = _hoja_por_titulo(libro, PESTANA_AVATARES)
+    if hoja is not None:
+        return hoja
     if not crear:
         return None
-    hoja = libro.add_worksheet(title=PESTANA_AVATARES, rows=200, cols=len(COLUMNAS_AVATARES))
+    hoja = _nueva_pestana(libro, title=PESTANA_AVATARES, rows=200, cols=len(COLUMNAS_AVATARES))
     hoja.update([COLUMNAS_AVATARES], "A1", value_input_option="RAW")
     return hoja
 
@@ -1160,17 +1229,21 @@ def _lugar_uso(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_USO
     libro = _planilla.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_USO:
-            return hoja
+    hoja = _hoja_por_titulo(libro, PESTANA_USO)
+    if hoja is not None:
+        return hoja
     if not crear:
         return None
-    hoja = libro.add_worksheet(title=PESTANA_USO, rows=2000, cols=len(COLUMNAS_USO))
+    hoja = _nueva_pestana(libro, title=PESTANA_USO, rows=2000, cols=len(COLUMNAS_USO))
     hoja.update([COLUMNAS_USO], "A1", value_input_option="RAW")
     return hoja
 
 
 def anotar_uso(usuario: str, accion: str, detalle: str = "", cantidad: int = 1) -> None:
+    _en_segundo_plano(_anotar_uso, usuario, accion, detalle, cantidad)
+
+
+def _anotar_uso(usuario: str, accion: str, detalle: str = "", cantidad: int = 1) -> None:
     fila = [ahora().strftime(FORMATO_FECHA), usuario or "—", accion, str(detalle)[:500], str(int(cantidad or 0))]
     lugar = _lugar_uso(crear=True)
     if isinstance(lugar, Path):
@@ -1212,12 +1285,12 @@ def _lugar_orden(crear: bool = False):
     if _planilla is None:
         return ARCHIVO_ORDEN
     libro = _planilla.spreadsheet
-    for hoja in libro.worksheets():
-        if hoja.title == PESTANA_ORDEN:
-            return hoja
+    hoja = _hoja_por_titulo(libro, PESTANA_ORDEN)
+    if hoja is not None:
+        return hoja
     if not crear:
         return None
-    hoja = libro.add_worksheet(title=PESTANA_ORDEN, rows=200, cols=len(COLUMNAS_ORDEN))
+    hoja = _nueva_pestana(libro, title=PESTANA_ORDEN, rows=200, cols=len(COLUMNAS_ORDEN))
     hoja.update([COLUMNAS_ORDEN], "A1", value_input_option="RAW")
     return hoja
 
