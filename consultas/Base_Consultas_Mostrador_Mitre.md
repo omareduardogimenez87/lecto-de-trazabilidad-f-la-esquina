@@ -3,7 +3,7 @@ archivo: Base_Consultas_Mostrador_Mitre.md
 uso: base de conocimiento para la app de consultas del mostrador
 sucursal: Farmacia La Esquina · Sucursal Mitre (n° 2)
 version: 1.0
-actualizado: 2026-12-04
+actualizado: 2026-12-11
 fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras Sociales (07/09/2026) · Guia_Obras_Sociales · Planes_Especiales_y_Autorizaciones · Obras_Sociales_por_Sucursal.xlsx (cartel viejo) · Zafiro_Atajos · Circuito_Real · Paginas_y_Procedimientos · Revision_Anexos_23-11-2026.xlsx
 ---
 
@@ -73,40 +73,42 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 
 ### 2.1 Período vigente
 
-- **Período:** sábado 05/12/2026 al viernes 11/12/2026
-- **Cargado el:** 04/12/2026
-- **Fuente:** horario de Germán Ibarra (ROC), 3 imágenes: fin de semana (sáb 05/12 y dom 06/12), feriado martes 08/12 y semana 07/12 al 11/12
-- **Feriados en el período:** martes 08/12/2026 (equipo reducido)
+- **Período:** sábado 12/12/2026 al viernes 18/12/2026
+- **Cargado el:** 11/12/2026
+- **Fuente:** horario de Germán Ibarra (ROC), 2 imágenes: fin de semana (sáb 12/12 y dom 13/12) y semana 14/12 al 18/12
+- **Feriados en el período:** ninguno
 - **Leyenda:** `—` = no figura en el horario de ese día (franco o no programado). `VAC` = vacaciones. `COMP` = franco compensatorio.
 
-| Persona | Puesto | Sáb 05 | Dom 06 | Lun 07 | Mar 08 (feriado) | Mié 09 | Jue 10 | Vie 11 |
+| Persona | Puesto | Sáb 12 | Dom 13 | Lun 14 | Mar 15 | Mié 16 | Jue 17 | Vie 18 |
 |---|---|---|---|---|---|---|---|---|
 | Claudia Spinatto | Farmacéutica (Ventas) | — | — | VAC | VAC | VAC | VAC | VAC |
-| Fernanda Caro | Farmacéutica (Ventas) | — | — | 7–15 | — | 7–15 | 7–15 | 7–15 |
+| Fernanda Caro | Farmacéutica (Ventas) | 7:30–15:30 | 7:30–15:30 | 7–15 | 7–15 | 7–15 | 7–15 | 7–15 |
 | Germán Ibarra | ROC | — | — | — | — | — | — | — |
-| Silvia Beltrán | Mostrador | 7:30–15:30 | 7:30–15:30 | 15:30–00 | — | 15:30–00 | 15:30–00 | 15:30–00 |
-| Maxi Figueroa | Mostrador | — | — | 8–16 | 15:30–23:30 | 8–16 | 8–16 | 8–16 |
-| Yessi Guzmán | Mostrador | 15:30–23:30 | 15:30–23:30 | 9–13:30 / 18:30–22:30 | 10–14 / 18–22 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 |
-| Edu (Omar Giménez) | Mostrador | — | — | 9–13 / 17–21 | — | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 |
-| Sabrina Sayago | Caja | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 |
-| Majo (M. José Sardaña) | Caja | — | — | VAC | 15:30–23:30 | 15:30–00 | 15:30–00 | 15:30–00 |
-| Blanca Rueda | Caja | 15:30–23:30 | 15:30–23:30 | 15:30–00 | — | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 |
-| Flor Stancampiano | Perfumería | — | — | 9:30–14 / 18:30–22:30 | — | 9:30–14 / 18:30–22:30 | 9:30–14 / 18:30–22:30 | 9:30–14 / 18:30–22:30 |
-| Daiana Garnica | Perfumería | — | — | 7:30–15:30 | 15:30–23:30 | 7:30–15:30 | 7:30–15:30 | 7:30–15:30 |
-| Johana Gallo | Perfumería (asesora de salón) | 7:30–15:30 | 7:30–15:30 | 15–23:30 | — | 15–23:30 | 15–23:30 | 15–23:30 |
-| Solana Orellana | Perfumería (asesora de salón) | 15:30–23:30 | 15:30–23:30 | 8:30–13 / 18–22 | 7:30–15:30 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | 8:30–13 / 18–22 |
-| Germán Francavilla | Carga/Repo | 8–13 | — | 9:30–17:30 | — | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 |
-| Gastón Colucci | Carga/Repo | 8–13 | — | 7–12 / 17–20 | — | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 |
-| Analía Vásquez | Mantenimiento | 8–11 | — | 8:30–14:30 | — | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 |
+| Silvia Beltrán | Mostrador | — | — | 8–16 | 8–16 | 8–16 | 8–16 | 8–16 |
+| Maxi Figueroa | Mostrador | 15:30–23:30 | 9:30–13:30 / 18–22 | 15:30–00 | 15:30–00 | 15:30–00 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 |
+| Yessi Guzmán | Mostrador | — | 15:30–23:30 | VAC | VAC | VAC | 16–00 | 16–00 |
+| Edu (Omar Giménez) | Mostrador | 9–14 / 18–22 | — | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 |
+| Sabrina Sayago | Caja | 15:30–23:30 | 15:30–23:30 | 15:30–00 | 15:30–00 | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 |
+| Majo (M. José Sardaña) | Caja | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 |
+| Blanca Rueda | Caja | — | — | VAC | VAC | 15:30–00 | 15:30–00 | 15:30–00 |
+| Flor Stancampiano | Perfumería | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 |
+| Daiana Garnica | Perfumería | 15:30–23:30 | 15:30–23:30 | 15–23:30 | 15–23:30 | 15–23:30 | 15–23:30 | 15–23:30 |
+| Johana Gallo | Perfumería (asesora de salón) | — | — | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 |
+| Solana Orellana | Perfumería (asesora de salón) | — | — | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 |
+| Germán Francavilla | Carga/Repo | 8:30–13:30 | — | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 |
+| Gastón Colucci | Carga/Repo | 8–13 | — | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 |
+| Analía Vásquez | Mantenimiento | — | — | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 |
 
 **Notas de esta semana:**
-- ✅ Feriado martes 08/12: 6 personas (Sabrina, Majo, Yessi, Maxi, Solana y Daiana). Solana cubre a Flor.
-- ✅ La planilla de semana trae un solo horario para 07/12 al 11/12: vale para lunes, miércoles, jueves y viernes. El martes 08 vale la planilla del feriado.
-- ✅ Blanca: el lunes 07 hace 15:30 a 00; el resto de la semana 10 a 14 y 18 a 22.
-- ✅ Majo (M. José Sardaña): vacaciones hasta el lunes 07/12 inclusive. El feriado 08/12 trabaja 15:30 a 23:30 y desde el miércoles vuelve a 15:30 a 00.
-- ✅ Claudia Spinatto: **vacaciones hasta el 30/12 inclusive**. Las consultas de farmacéutica esta semana van a Fernanda.
-- ✅ Domingo 06/12: solo trabajan los que figuran en la planilla (no hay repo, carga ni mantenimiento). Confirmado por Edu.
-- ⚠️ El sábado 12/12 en adelante no está en estas planillas: llega con el horario del viernes 11/12.
+- ✅ La planilla de semana trae un solo horario para 14/12 al 18/12: vale para los 5 días, salvo lo que dicen las observaciones.
+- ✅ Blanca Rueda: vacaciones hasta el 15/12 inclusive (saldo). Vuelve el miércoles 16.
+- ✅ Claudia Spinatto: vacaciones hasta el 30/12 inclusive. Las consultas de farmacéutica esta semana van a Fernanda.
+- ✅ Yessi Guzmán: vacaciones del 14 al 16 inclusive (saldo). Vuelve el jueves 17.
+- ✅ Sabrina Sayago: lunes y martes 15:30 a 00; el resto de la semana 10 a 14 y 18 a 22.
+- ✅ Maxi Figueroa: lunes a miércoles 15:30 a 00; jueves y viernes 9 a 13:30 y 18:30 a 22:30.
+- ✅ Sábado 12/12: Analía figura sin horario (—).
+- ⚠️ La foto del domingo 13/12 termina en Perfumería: si había más filas abajo (repo, carga, mantenimiento), no se ven. El domingo anterior Edu confirmó que no había nadie más; a confirmar si es igual.
+- ⚠️ El sábado 19/12 en adelante no está en estas planillas: llega con el horario del viernes 18/12.
 
 > Si el horario de Germán trae personas que no están en la tabla, se agregan como filas nuevas.
 
@@ -474,3 +476,4 @@ Del Sud · Monroe · Suizo. (Medidor de glucosa PAMI: Monroe Córdoba ⚠️ bor
 | 23/11/2026 | Interpretaciones del horario confirmadas · horario de atención de la Mitre agregado | Claude con Edu |
 | 27/11/2026 | Horario cargado: sáb 28/11 al vie 04/12 (vacaciones de Majo hasta 07/12) | Claude con Edu |
 | 04/12/2026 | Horario cargado: sáb 05/12 al vie 11/12 (feriado martes 08/12, vacaciones de Claudia hasta 30/12) | Claude con Edu |
+| 11/12/2026 | Horario cargado: sáb 12/12 al vie 18/12 (vacaciones de Blanca hasta 15/12, Yessi 14 al 16 y Claudia hasta 30/12) | Claude con Edu |
