@@ -75,25 +75,51 @@ def mostrar() -> None:
     if not _catalogo:
         st.warning(f"No pude leer precios de la web (productos leídos: {leidos}). Probá de nuevo en un rato.")
         return
-    filas_ = []
+    grupos = {"✅ Coinciden": [], "⚠️ Raros o sin precio": [], "🤔 Dudosos": []}
     for r in filas():
         w = _catalogo.get(r["ean"])
-        zaf = float(r["precio_zafiro"])
-        exc = float(r["pvp_excel"])
+        zaf, exc = float(r["precio_zafiro"]), float(r["pvp_excel"])
         web = w["web"] if w else None
+        fila = {"Producto": r["descripcion"], "Código": r["ean"], "Excel": _pesos(exc),
+                "Oferta Excel": _pesos(r["pvp_oferta_excel"]), "Zafiro": _pesos(zaf),
+                "Zafiro actualizado": r["fecha_zafiro"], "Web": _pesos(web),
+                "Web antes": _pesos(w["antes"]) if w else "—"}
         if web is None:
-            veredicto = "Sin precio en la web"
+            grupos["⚠️ Raros o sin precio"].append({**fila, "Por qué": "No tiene precio en la web"})
         elif abs(web - zaf) <= 1:
-            veredicto = "Web = Zafiro"
+            grupos["✅ Coinciden"].append({**fila, "Por qué": "Web = Zafiro"})
         elif abs(web - exc) <= 1:
-            veredicto = "Web = Excel"
+            grupos["🤔 Dudosos"].append({**fila, "Por qué": "Web = Excel: Zafiro puede estar viejo"})
+        elif abs(web - zaf) / zaf > 0.15:
+            grupos["⚠️ Raros o sin precio"].append({**fila, "Por qué": "Web, Zafiro y Excel muy distintos"})
         else:
-            veredicto = "Distinto de los dos"
-        filas_.append({"Producto": r["descripcion"], "Código": r["ean"], "Excel": _pesos(exc),
-                       "Oferta Excel": _pesos(r["pvp_oferta_excel"]), "Zafiro": _pesos(zaf),
-                       "Web": _pesos(web), "Web antes": _pesos(w["antes"]) if w else "—", "Resultado": veredicto})
-    cuenta = {}
-    for f in filas_:
-        cuenta[f["Resultado"]] = cuenta.get(f["Resultado"], 0) + 1
-    st.markdown("  \n".join(f"- **{k}:** {v}" for k, v in sorted(cuenta.items(), key=lambda x: -x[1])))
-    st.dataframe(filas_, hide_index=True, use_container_width=True)
+            grupos["🤔 Dudosos"].append({**fila, "Por qué": "Web cerca de Zafiro pero no igual (menos de 15%)"})
+    st.download_button("⬇️ Bajar los 3 listados en Excel", _excel(grupos), "Comparar_Zafiro_Web.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                       key="comparar_zafiro_xlsx")
+    for tab, (nombre, lista) in zip(st.tabs([f"{n} ({len(l)})" for n, l in grupos.items()]), grupos.items()):
+        with tab:
+            if lista:
+                st.dataframe(lista, hide_index=True, use_container_width=True)
+            else:
+                st.caption("Ninguno.")
+
+
+def _excel(grupos: dict) -> bytes:
+    import io
+
+    from openpyxl import Workbook
+
+    libro = Workbook()
+    libro.remove(libro.active)
+    for nombre, lista in grupos.items():
+        hoja = libro.create_sheet(nombre.split(" ", 1)[1][:28].replace("/", "-"))
+        cols = list(lista[0]) if lista else ["Producto"]
+        hoja.append(cols)
+        for f in lista:
+            hoja.append([f[c] for c in cols])
+        for letra, ancho in zip("ABCDEFGHIJ", (42, 15, 11, 12, 11, 17, 11, 11, 40, 10)):
+            hoja.column_dimensions[letra].width = ancho
+    salida = io.BytesIO()
+    libro.save(salida)
+    return salida.getvalue()
