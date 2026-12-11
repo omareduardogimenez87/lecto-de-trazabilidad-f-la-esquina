@@ -563,8 +563,9 @@ def formulario_agregar(clave: str, codigo: str = "") -> None:
                                  step=100.0, format="%.2f", key=f"ag_pr_{clave}")
         with st.expander("Oferta (si tiene)"):
             c5, c6 = st.columns(2)
-            pct = c5.number_input("% de descuento", 0, 90, 0, 5, key=f"ag_pc_{clave}")
+            pct = c5.number_input("% de descuento", 0, 90, 0, 1, key=f"ag_pc_{clave}")
             hasta = c6.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"ag_ha_{clave}")
+            sin_fecha = st.checkbox("Sin fecha de vencimiento (por ejemplo, los genéricos)", True, key=f"ag_sf_{clave}")
         if not st.form_submit_button("💾 Guardar artículo", type="primary", use_container_width=True):
             return
     digitos = "".join(ch for ch in cod if ch.isdigit())
@@ -584,7 +585,7 @@ def formulario_agregar(clave: str, codigo: str = "") -> None:
     fila = {"propuso": quien, "codigo": digitos, "producto": nombre.strip().upper(), "presentacion": pres.strip(),
             "laboratorio": lab.strip(), "oferta": "Descuento" if pct else "", "descuento": f"{pct / 100:.2f}" if pct else "",
             "precio": f"{regular:.2f}", "desde": hoy().strftime("%d/%m/%Y") if pct else "",
-            "hasta": hasta.strftime("%d/%m/%Y") if pct else "", "nota": nota}
+            "hasta": "" if (not pct or sin_fecha) else hasta.strftime("%d/%m/%Y"), "nota": nota}
     if _es_omar():
         registro.guardar_aprobados([fila], quien)
     else:

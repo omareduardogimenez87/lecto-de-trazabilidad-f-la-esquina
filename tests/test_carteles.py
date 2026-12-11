@@ -869,11 +869,13 @@ def test_agregar_articulo_a_mano_y_verlo_en_el_asistente(monkeypatch):
     assert not at.exception
     at.text_input(key="ag_nom_asistente").input("Fabogesic Ibuprofeno 600 mg")
     at.text_input(key="ag_pre_asistente").input("blister x 10")
-    at.number_input(key="ag_pr_asistente").set_value(5000.0)
+    at.number_input(key="ag_pr_asistente").set_value(1118.72)
+    at.number_input(key="ag_pc_asistente").set_value(10)
     next(b for b in at.button if "Guardar artículo" in b.label).click().run()
     assert not at.exception
     assert any("guardado" in x.value for x in at.success)
     at.text_input(key="consulta_txt").input("7798032938158")
     at.button(key="btn_buscar").click().run()
     textos = " ".join(m.value for m in at.markdown)
-    assert "FABOGESIC IBUPROFENO 600 MG" in textos and "Cargado a mano" in textos and "5.000" in textos
+    assert "FABOGESIC IBUPROFENO 600 MG" in textos and "Cargado a mano" in textos and "1.119" in textos
+    assert "10 % de descuento" in textos and "1.007" in textos and "sin vencimiento" in textos
