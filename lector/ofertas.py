@@ -237,6 +237,29 @@ def ficha(o: Oferta, hoy: date, con_laboratorio: bool = True) -> str:
     return "  \n".join(l for l in lineas if l)
 
 
+def ficha_destacada(o: Oferta, hoy: date, antes_de_vigencia: str = "") -> str:
+    """La oferta en el Asistente, como en los carteles (Edu, 11/12/2026): primero el % de descuento, luego lo que
+    paga con el descuento y el precio regular tachado, y al último la vigencia."""
+    lineas = [f"**{o.producto}** · {o.presentacion}".rstrip(" ·"), f"#### 🏷️ {o.texto_oferta()}"]
+    paga = o.paga_el_cliente()
+    if paga is not None and o.precio is not None:
+        detalle = f"💲 **Paga {pesos(paga)}**"
+        if o.unidades() > 1:
+            detalle += f" llevando {o.unidades()} ({pesos(paga / o.unidades())} c/u)"
+        lineas.append(detalle + f" · antes ~~{pesos(o.precio)}~~")
+    elif paga is not None:
+        lineas.append(f"💲 **Precio oferta {pesos(paga)}**")
+    else:
+        lineas.append(f"💲 Precio: _{SIN_PRECIO}_")
+    if antes_de_vigencia:
+        lineas.append(antes_de_vigencia)
+    estado = o.vigencia(hoy)
+    hasta = o.hasta.strftime("%d/%m/%Y") if o.hasta else "sin fecha"
+    lineas.append(f"📅 Oferta válida hasta el {hasta}" if estado == "vigente"
+                  else f"{'❌' if estado == 'vencida' else '⏳'} Hasta {hasta} · **{estado}**")
+    return "  \n".join(lineas)
+
+
 # ---------------------------------------------------------------------------
 # Ofertas del mes para sucursales (Excel de comercial con rubros: Capilares, Pañales...).
 # Pedido de Edu (1/12): "cargo ofertas del mes, tené en cuenta de no mostrar las que vencieron".

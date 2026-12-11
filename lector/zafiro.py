@@ -39,7 +39,7 @@ def _limpio(codigo: str) -> str:
 
 def ficha(codigo: str) -> dict | None:
     """Nombre, presentación, laboratorio y precio regular de un código EXACTO de la lista de Zafiro."""
-    r = _filas(_mtime()).get(_limpio(codigo))
+    r = _filas(_mtime()).get(_de_zafiro(codigo))
     return _armar(r) if r else None
 
 
@@ -70,8 +70,29 @@ def buscar(texto: str, maximo: int = 8) -> list[dict]:
     return [_armar(r) for r in hallados[:maximo]]
 
 
-def precio(codigo: str) -> float | None:
+ARCHIVO_EQUIV = Path(__file__).resolve().parent.parent / "consultas" / "Zafiro_Equivalentes.csv"
+
+
+@lru_cache(maxsize=1)
+def _equivalentes(mtime: float = 0.0) -> dict[str, str]:
+    """Códigos de barras viejos o de las listas de comercial que en Zafiro son el MISMO artículo con otro código
+    (Edu, 11/12/2026: un artículo puede tener 4 o 5 códigos). Código de la lista -> código de Zafiro."""
+    if not ARCHIVO_EQUIV.exists():
+        return {}
+    with open(ARCHIVO_EQUIV, encoding="utf-8") as f:
+        return {r["codigo"].lstrip("0"): r["codigo_zafiro"].lstrip("0") for r in csv.DictReader(f)}
+
+
+def _de_zafiro(codigo: str) -> str:
     c = _limpio(codigo)
+    if c in _filas(_mtime()):
+        return c
+    m = ARCHIVO_EQUIV.stat().st_mtime if ARCHIVO_EQUIV.exists() else 0.0
+    return _equivalentes(m).get(c, c)
+
+
+def precio(codigo: str) -> float | None:
+    c = _de_zafiro(codigo)
     return precios(_mtime()).get(c) if c else None
 
 

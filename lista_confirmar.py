@@ -17,7 +17,8 @@ MARCA_SIN = "Productos sin precio"
 ARCHIVO_ZAFIRO = Path(__file__).parent / "consultas" / "Zafiro_Precios.csv"
 GRUPOS = {"Raros": "⚠️ Raros (diferencia grande)", "Dudosos": "🤔 Dudosos (diferencia chica)",
           "Sin precio": "💲 Sin precio en Zafiro", "Con Zafiro": "✅ Con precio de Zafiro",
-          "Sin Zafiro": "💲 Sin precio en Zafiro ($0)", "OTC sin precio regular": "🧴 Ofertas OTC (sin precio regular)"}
+          "Sin Zafiro": "💲 Sin precio en Zafiro ($0)", "OTC sin precio regular": "🧴 Ofertas OTC (sin precio regular)",
+          "Unificados": "🔗 Verificar: mismo artículo con otro código en Zafiro"}
 
 
 def _num(x) -> float | None:
