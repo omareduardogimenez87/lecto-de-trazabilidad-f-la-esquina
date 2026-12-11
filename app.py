@@ -881,6 +881,18 @@ def secciones_del_perfil() -> list[str]:
 
 PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
 
+# Fondo del menú principal (pedido de Edu, 11/12/2026): el frente de la farmacia, ya difuminado y con un velo
+# crema encima, para que los botones se lean bien. Solo en el menú principal (las páginas llevan el degradado).
+# "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
+FONDO_MENU = "a"
+_FONDO = IMAGENES / f"fondo_menu_{FONDO_MENU}.jpg"
+if not PAGINA and _FONDO.exists():
+    _velo = ("rgba(251,248,238,.80), rgba(251,248,238,.74)" if FONDO_MENU == "a"
+             else "rgba(251,248,238,.86), rgba(251,248,238,.62)")
+    st.markdown(f"""<style>[data-testid="stApp"] {{ background: linear-gradient(180deg, {_velo}),
+        url("data:image/jpeg;base64,{en_base64(_FONDO)}") center top / cover no-repeat fixed !important; }}</style>""",
+                unsafe_allow_html=True)
+
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
     """Botón grande que abre y cierra una sección (la flecha ▾ gira al abrir). Devuelve si está abierta.
