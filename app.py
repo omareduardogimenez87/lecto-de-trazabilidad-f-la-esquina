@@ -2316,7 +2316,8 @@ def mostrar_cajones(encontrados) -> None:
 def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
     precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
-        foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
+        oid = seccion_precios._id_visible(o)  # nunca "borrador-xxxx"
+        foto = miniatura(o.codigo, oid, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
         nombre_o = f"{o.producto} {o.presentacion}".strip()
         # La web solo se muestra si ahí está más barato (Edu, 11/12/2026); el código y la nota van en la Ficha.
         web = (miniaturas.web_de_la_esquina(o.codigo, nombre_o) if FOTOS_TIENDA and o.codigo else None) or {}
@@ -2324,9 +2325,9 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
         mas_barata = (f"🌐 **Más barato en la web: {pesos(web['precio'])}** · [Ver en la página web]({web['link']})"
                       if web.get("precio") and paga and web["precio"] < paga else "")
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
-        con_miniatura(foto, con_id_al_lado(ofertas.ficha_destacada(o, hoy, mas_barata), o.id),
+        con_miniatura(foto, con_id_al_lado(ofertas.ficha_destacada(o, hoy, mas_barata), oid),
                       {"🔢 Código de barras": o.codigo, **(extra_ficha or {}),
-                       **en_la_ficha(referencia(nombre_o, o.codigo, o.id)),
+                       **en_la_ficha(referencia(nombre_o, o.codigo, oid)),
                        "Laboratorio": o.laboratorio, "Nota": nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
@@ -3145,6 +3146,7 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
                      **datos_web(c.codigo, producto, con_descripcion=False),
                      **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
         mostrar_beneficios(producto, c.laboratorio)
+        seccion_precios.boton_imprimir_regular(c.codigo, producto, "", c.laboratorio, zafiro.precio(c.codigo), "vademecum")
     if len(por_producto) > maximo:
         st.caption(f"…y {len(por_producto) - maximo} presentaciones más en el vademécum.")
     if por_producto:
@@ -3263,22 +3265,33 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
     if not lista:
         return True
     st.markdown(f"<small>💲 Lista de Zafiro (precio regular) · {len(lista)}</small>", unsafe_allow_html=True)
-    for z in lista:
+    # Mismo formato que las demás fichas (Edu, 11/12/2026): foto, nombre, precio y la Ficha del producto con el
+    # código de barras y el ID adentro.
+    precargar_fotos([(z["ean"], f"{z['producto']} {z['presentacion']}".strip()) for z in lista[:MINIATURAS_MAX]])
+    for i, z in enumerate(lista):
+        nombre = f"{z['producto']} {z['presentacion']}".strip()
         precio = f"💲 **Precio Zafiro: {pesos(z['precio'])}** (regular, sin descuento)" if z["precio"] \
             else "💲 Precio Zafiro: _sin precio cargado_"
-        texto = f"**{z['producto']}** {z['presentacion']}".rstrip()
+        texto = f"💊 **{nombre}**"
         if z["laboratorio"]:
-            texto += f"  \n{z['laboratorio']}"
-        texto += f"  \n{precio}  \n🔢 {z['ean']}"
+            texto += f"  \n🏭 {z['laboratorio']}"
+        texto += f"  \n{precio}"
         if z.get("descuento") and z.get("precio"):  # artículo a mano con oferta
             vence = f" · hasta el {z['hasta']}" if z.get("hasta") else " · sin vencimiento"
             texto += (f"  \n🏷️ **{round(z['descuento'] * 100)} % de descuento** · "
                       f"paga **{pesos(z['precio'] * (1 - z['descuento']))}**{vence}")
         if z.get("a_mano"):
             texto += "  \n✋ _Cargado a mano, Omar lo confirma_"
-        st.markdown(texto)
+        foto = miniatura(z["ean"], "", nombre) if i < MINIATURAS_MAX else None
+        con_miniatura(foto, texto,
+                      {"🔢 Código de barras": z["ean"], "🆔 ID (Zafiro)": zafiro.id_interno(z["ean"]),
+                       "Laboratorio": z["laboratorio"], "Actualizado en Zafiro": "/".join(reversed(str(z.get("fecha") or "").split("-"))),
+                       **datos_web(z["ean"], nombre, con_descripcion=False),
+                       **lo_que_hay_cargado(nombre, z["ean"], laboratorio=z["laboratorio"], con_oferta=False)})
         mostrar_beneficios(z["producto"], z["laboratorio"])
-        st.divider()
+        if not z.get("descuento"):  # con oferta a mano ya sale su cartel
+            seccion_precios.boton_imprimir_regular(z["ean"], z["producto"], z["presentacion"], z["laboratorio"],
+                                                   z["precio"], "zafiro")
     return True
 
 

@@ -358,8 +358,20 @@ def lista_para_imprimir(lugar: str) -> None:
                     unsafe_allow_html=True)
 
 
+def boton_imprimir_regular(ean: str, producto: str, presentacion: str, laboratorio: str, precio: float | None,
+                           lugar: str) -> None:
+    """🖨️ Cartel de precio regular (sin oferta) de cualquier artículo que sale en el Asistente, con el precio de
+    Zafiro (Edu, 11/12/2026). Si el código tiene oferta, no se muestra: la oferta ya trae su cartel."""
+    if not precio or not ean or oferta_del_codigo(ean):
+        return
+    o = Oferta(id="", producto=producto, presentacion=presentacion, codigo=ean, laboratorio=laboratorio,
+               oferta="Precio", descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
+               origen="precio")
+    boton_imprimir(ean, lugar, oferta=o, con_editar=False, con_agregar=True)
+
+
 def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = None, lugar_st=None,
-                   con_agregar: bool = False) -> None:
+                   con_agregar: bool = False, con_editar: bool = True) -> None:
     """🖨️ Imprimir el cartel de precio en cualquier lugar de la app donde se escanea o busca un código de barras
     (pedido de Omar, 7/12/2026). Mismas reglas que Gestión de Precios: solo con el código exacto, precio regular
     tachado, 2x1 con "OFERTA PAGÁS C/U". Sin precio regular: ✏️ para cargar el de Zafiro (queda temporal)."""
@@ -389,7 +401,7 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
         sitio.caption("⚠️ Para imprimir el cartel falta el precio regular: cargalo con ✏️ (el de Zafiro).")
     elif est != carteles.LISTO:
         sitio.caption(f"🏷️ {carteles.por_que_no(o)} No se imprime por ahora.")
-    if o.codigo and _lleva_lapiz(o):
+    if con_editar and o.codigo and _lleva_lapiz(o):
         con_precio = o.precio is not None or o.precio_oferta is not None
         with sitio.popover("⋯ Editar precio" if con_precio else "✏️ Cargar o editar precio",
                            use_container_width=not con_precio, type="tertiary" if con_precio else "secondary"):
@@ -1258,11 +1270,32 @@ ESTILO_COPIAR = """<style>
 </style>"""
 
 
+def _manual_de(o: Oferta) -> dict | None:
+    """El borrador de un artículo agregado a mano al que corresponde esta oferta (por su id "borrador-xxxx")."""
+    if not str(o.id or "").startswith("borrador-"):
+        return None
+    ident = o.id.removeprefix("borrador-")
+    return next((b for b in _borradores() if str(b.get("id")) == ident and "a mano" in str(b.get("nota", ""))), None)
+
+
+def _id_zafiro_de(b: dict | None) -> str:
+    """El ID (código interno de Zafiro) con el que se unificó un artículo a mano, si lo hay."""
+    m = re.search(r"código (\S+) de Zafiro", str((b or {}).get("nota", "")))
+    return zafiro.id_interno(m.group(1)) if m else ""
+
+
+def _id_visible(o: Oferta) -> str:
+    """El ID a mostrar: nunca "borrador-xxxx"; en los artículos a mano, el interno de Zafiro si está unificado."""
+    if str(o.id or "").startswith("borrador-"):
+        return _id_zafiro_de(_manual_de(o))
+    return str(o.id or "").strip()
+
+
 def _copiar_codigos(col, o: Oferta, k: str) -> None:
     """📋 Código de barras e ID a la vista: con un toque quedan copiados para pegarlos en Zafiro (Omar, 7/12/2026).
     Usa el "copiar con un toque" de toda la app (los recuadros de st.code, ver SCRIPT_COPIAR en app.py)."""
     st.markdown(ESTILO_COPIAR, unsafe_allow_html=True)
-    datos = [("🔢", o.codigo)] + ([("🆔", str(o.id).strip())] if str(o.id or "").strip() else [])
+    datos = [("🔢", o.codigo)] + ([("🆔", _id_visible(o))] if _id_visible(o) else [])
     with col.container(horizontal=True, key=f"copiar_{re.sub(r'[^a-zA-Z0-9]+', '_', k)}", vertical_alignment="center"):
         for icono, valor in datos:
             st.markdown(icono)
@@ -1370,6 +1403,12 @@ def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_a
     """Lo de adentro del ✏️ Cargar o editar precio (Elegir uno por uno, Ofertas agrupadas)."""
     st.markdown(f"**{o.producto}**")
     _copiar_codigos(st, o, f"lapiz_{k}")
+    manual = _manual_de(o)
+    if manual:  # artículo agregado a mano (Edu, 11/12/2026): se puede corregir el nombre, la presentación y el ID
+        nuevo_nombre = st.text_input("Nombre", o.producto, key=f"lab_pop_nom_{k}")
+        nueva_pres = st.text_input("Presentación", o.presentacion, key=f"lab_pop_pres_{k}")
+        nuevo_id = st.text_input("ID de Zafiro (código interno o de barras; unifica el artículo)",
+                                 _id_zafiro_de(manual), key=f"lab_pop_id_{k}", placeholder="Ej. 148336")
     nombre = _nombre_activo()
     if not nombre and k.startswith("imp_"):
         # Desde el Asistente o Reportes (fuera de Gestión de Precios) no hay 👤 ¿Quién sos?: se elige acá.
@@ -1383,7 +1422,21 @@ def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_a
         st.caption("☝️ Tocá tu nombre arriba, en 👤 ¿Quién sos?")
     if st.button("💾 Guardar precio (temporal)", key=f"lab_pop_guardar_{k}", type="primary",
                  disabled=not (precio and nombre)):
-        _guardar_precio_temporal(o, precio, nombre)
+        if manual:
+            if nuevo_id.strip() and zafiro.ficha(nuevo_id) is None:
+                st.error(f"El código {nuevo_id.strip()} no está en la lista de Zafiro.")
+                return
+            nota = "Artículo agregado a mano" + (f" · mismo artículo que el código {nuevo_id.strip()} de Zafiro"
+                                                 if nuevo_id.strip() else "")
+            fila = {**manual, "producto": nuevo_nombre.strip().upper() or o.producto, "presentacion": nueva_pres.strip(),
+                    "precio": f"{float(precio):.2f}", "nota": nota, "propuso": nombre}
+            if _es_omar():
+                registro.guardar_aprobados([fila], nombre)
+            else:
+                registro.guardar_borrador(fila, registro.TEMPORAL)
+            _olvidar_borradores()
+        else:
+            _guardar_precio_temporal(o, precio, nombre)
         st.session_state[k_abierto] = None
         _archivos.clear()
         st.toast(f"💾 {o.producto}: {carteles.plata(precio)}. Ya sale en el cartel; Omar lo confirma después.")
