@@ -376,7 +376,9 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
     elif est != carteles.LISTO:
         sitio.caption(f"🏷️ {carteles.por_que_no(o)} No se imprime por ahora.")
     if o.codigo and _lleva_lapiz(o):
-        with sitio.popover("✏️ Cargar o editar precio", use_container_width=True):
+        con_precio = o.precio is not None or o.precio_oferta is not None
+        with sitio.popover("⋯ Editar precio" if con_precio else "✏️ Cargar o editar precio",
+                           use_container_width=not con_precio, type="tertiary" if con_precio else "secondary"):
             _editar_precio_laboratorio(o, k, k_abierto=f"{k}_abierto")
     if con_agregar:
         boton_agregar(o, lugar)
@@ -1293,9 +1295,8 @@ def _lleva_lapiz(o: Oferta, precio_a_mano: float | None = None) -> bool:
     regular (solo el %), y los que tienen un precio temporal todavía sin confirmar."""
     if not o.codigo:
         return False  # toda una línea o marca: un solo precio no sirve para todos
-    if o.nota.startswith("Precio temporal"):
-        return True  # se puede corregir mientras Omar no lo confirma
-    return o.precio is None and o.precio_oferta is None and precio_a_mano is None
+    # Omar, 11/12/2026: todos los precios se pueden editar (precio mal puesto); los que ya tienen precio, escondido.
+    return True
 
 
 def _es_de_laboratorio(o: Oferta) -> bool:
@@ -1311,6 +1312,11 @@ def _lapiz_precio_laboratorio(it: dict, o: Oferta, col) -> None:
     elif o.precio is None:
         col.markdown("✏️ **Sin precio regular**")
     k = f"lapiz_lab_{it['id']}"
+    if o.precio is not None and not st.session_state.get(k):
+        # Ya tiene precio: editar queda escondido en un desplegable (Omar, 11/12/2026).
+        with col.popover("⋯ Editar precio", type="tertiary"):
+            st.button("✏️ Editar precio", key=f"btn_{k}", on_click=_abrir_crear, args=(k,))
+        return
     if not st.session_state.get(k):
         col.button("✏️ Cargar o editar precio", key=f"btn_{k}", on_click=_abrir_crear, args=(k,))
         return

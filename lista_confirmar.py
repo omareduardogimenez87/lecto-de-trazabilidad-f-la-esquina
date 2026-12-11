@@ -106,7 +106,19 @@ def mostrar(quien: str, al_guardar=None, propias: list[dict] | None = None, clav
     grupo = st.radio("Lista", [g for g in GRUPOS if cuenta[g]], horizontal=True, key=f"{clave}_grupo",
                      format_func=lambda g: f"{GRUPOS[g]} ({cuenta[g]})")
     buscar = st.text_input("🔎 Buscar por nombre, laboratorio o código", key=f"{clave}_buscar").strip().lower()
-    sel = [r for r in todas if r["grupo"] == grupo and (not buscar or buscar in
+    labs = ["Todos"]
+    if propias is not None:  # Productos sin precio: se puede separar por laboratorio (Omar, 11/12/2026)
+        cuantos = {}
+        for r in todas:
+            if r["grupo"] == grupo:
+                cuantos[r["laboratorio"] or "Sin laboratorio"] = cuantos.get(r["laboratorio"] or "Sin laboratorio", 0) + 1
+        labs = ["Todos"] + sorted(cuantos)
+        lab = st.selectbox("🏭 Laboratorio", labs, key=f"{clave}_lab",
+                           format_func=lambda x: x if x == "Todos" else f"{x} ({cuantos[x]})")
+    else:
+        lab = "Todos"
+    sel = [r for r in todas if r["grupo"] == grupo and (lab == "Todos" or (r["laboratorio"] or "Sin laboratorio") == lab)
+           and (not buscar or buscar in
            f"{r['producto']} {r['presentacion']} {r['laboratorio']} {r['ean']}".lower())]
     vuelta = st.session_state.get(f"{clave}_vuelta", 0)
     tabla = [{"✔ Confirmar": True, "Producto": f"{r['producto']} {r['presentacion']}".strip(), "Código": r["ean"],
@@ -114,7 +126,7 @@ def mostrar(quien: str, al_guardar=None, propias: list[dict] | None = None, clav
               "Oferta del Excel $": _num(r["precio_fijo"])}
              for r in sel]
     editada = st.data_editor(
-        tabla, hide_index=True, use_container_width=True, key=f"{clave}_tabla_{grupo}_{vuelta}_{buscar}",
+        tabla, hide_index=True, use_container_width=True, key=f"{clave}_tabla_{grupo}_{vuelta}_{buscar}_{lab}",
         disabled=["Producto", "Código", "Oferta del Excel $"],
         column_config={"✔ Confirmar": st.column_config.CheckboxColumn(width="small"),
                        "Precio regular $": st.column_config.NumberColumn(min_value=0, format="%.2f", step=1),
