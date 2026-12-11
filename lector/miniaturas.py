@@ -148,7 +148,7 @@ def _elegido_de_la_esquina(datos, ean: str = "", nombre: str = "", marca: str = 
     productos = [p for p in productos or [] if isinstance(p, dict)]
     if ean:
         for prod in productos:
-            eans = {str(v.get("ean") or "").lstrip("0") for v in prod.get("variants") or [] if isinstance(v, dict)}
+            eans = _eans(prod)
             if ean.lstrip("0") in eans:
                 return prod
         if not nombre:
@@ -225,7 +225,10 @@ def foto_de_la_esquina(datos, ean: str = "", nombre: str = "", marca: str = "") 
 
 
 def _eans(prod) -> set[str]:
-    return {str(v.get("ean") or "").lstrip("0") for v in prod.get("variants") or [] if isinstance(v, dict)} - {""}
+    """Códigos de barras de un producto de la web. Un artículo puede traer varios, separados por coma
+    (Edu, 11/12/2026: "7793742004346,7793742005459,7795354820123")."""
+    return {e.strip().lstrip("0") for v in prod.get("variants") or [] if isinstance(v, dict)
+            for e in str(v.get("ean") or "").split(",")} - {""}
 
 
 def mismos_numeros(buscado: str, encontrado: str) -> bool:
