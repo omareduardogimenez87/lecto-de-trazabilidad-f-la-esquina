@@ -909,3 +909,30 @@ def test_producto_solo_de_zafiro_sale_con_ficha_codigo_e_id_adentro():
     textos = " ".join(m.value for m in at.markdown)
     assert "💊 **QUIDEX gts.oft.x 5 ml**" in textos and "Precio Zafiro" in textos
     assert "ID (Zafiro):** 0000018553" in textos and "30/11/2026" in textos
+
+
+def test_editar_nombre_presentacion_e_id_de_un_articulo_a_mano(monkeypatch):
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "_es_omar", lambda: False)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("7798032938158")
+    at.button(key="btn_buscar").click().run()
+    at.text_input(key="ag_nom_asistente").input("Fabogesic Ibuprofeno 600 mg")
+    at.number_input(key="ag_pr_asistente").set_value(1118.72)
+    at.number_input(key="ag_pc_asistente").set_value(10)
+    next(b for b in at.button if "Guardar artículo" in b.label).click().run()
+    at.text_input(key="consulta_txt").input("7798032938158")
+    at.button(key="btn_buscar").click().run()
+    assert "borrador-" not in " ".join(m.value for m in at.markdown)  # el ID interno del borrador no se muestra
+    k = "imp_ofertas_7798032938158"
+    at.selectbox(key=f"lab_pop_quien_{k}").select_index(0).run()
+    at.text_input(key=f"lab_pop_nom_{k}").input("FABOGESIC IBUPROFENO 600 MG X10 GEN.")
+    at.text_input(key=f"lab_pop_id_{k}").input("148336").run()
+    next(b for b in at.button if "Guardar precio" in b.label).click().run()
+    assert not at.exception
+    at.text_input(key="consulta_txt").input("7798032938158")
+    at.button(key="btn_buscar").click().run()
+    textos = " ".join(m.value for m in at.markdown)
+    assert "X10 GEN." in textos and "0000148336" in textos and "borrador-" not in textos

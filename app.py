@@ -2316,7 +2316,8 @@ def mostrar_cajones(encontrados) -> None:
 def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
     precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
-        foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
+        oid = seccion_precios._id_visible(o)  # nunca "borrador-xxxx"
+        foto = miniatura(o.codigo, oid, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
         nombre_o = f"{o.producto} {o.presentacion}".strip()
         # La web solo se muestra si ahí está más barato (Edu, 11/12/2026); el código y la nota van en la Ficha.
         web = (miniaturas.web_de_la_esquina(o.codigo, nombre_o) if FOTOS_TIENDA and o.codigo else None) or {}
@@ -2324,9 +2325,9 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
         mas_barata = (f"🌐 **Más barato en la web: {pesos(web['precio'])}** · [Ver en la página web]({web['link']})"
                       if web.get("precio") and paga and web["precio"] < paga else "")
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
-        con_miniatura(foto, con_id_al_lado(ofertas.ficha_destacada(o, hoy, mas_barata), o.id),
+        con_miniatura(foto, con_id_al_lado(ofertas.ficha_destacada(o, hoy, mas_barata), oid),
                       {"🔢 Código de barras": o.codigo, **(extra_ficha or {}),
-                       **en_la_ficha(referencia(nombre_o, o.codigo, o.id)),
+                       **en_la_ficha(referencia(nombre_o, o.codigo, oid)),
                        "Laboratorio": o.laboratorio, "Nota": nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
