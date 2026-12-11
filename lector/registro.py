@@ -782,6 +782,37 @@ def guardar_borrador(datos: dict, estado: str = BORRADOR) -> dict:
     return fila
 
 
+def guardar_aprobados(lista: list[dict], valido: str) -> int:
+    """Guarda de una vez varios precios ya aprobados por Omar (lista final), con una sola escritura.
+
+    Pedido de Omar (11/12/2026): "Lista a confirmar". Cada dict lleva las columnas de borradores.
+    """
+    import uuid
+
+    if not lista:
+        return 0
+    ahora_ = ahora().strftime(FORMATO_FECHA)
+    filas = []
+    for datos in lista:
+        fila = {c: str(datos.get(c, "") if datos.get(c) is not None else "") for c in COLUMNAS_BORRADORES}
+        fila.update(id=uuid.uuid4().hex[:10], fecha=ahora_, propuso=valido, estado=APROBADO, validado_el=ahora_)
+        filas.append(fila)
+    lugar = _lugar_borradores(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=COLUMNAS_BORRADORES, delimiter=";")
+            if nuevo:
+                w.writeheader()
+            w.writerows(filas)
+    else:
+        if lugar.row_values(1) != COLUMNAS_BORRADORES:
+            lugar.update([COLUMNAS_BORRADORES], "A1", value_input_option="RAW")
+        lugar.append_rows([[f[c] for c in COLUMNAS_BORRADORES] for f in filas], value_input_option="RAW")
+    return len(filas)
+
+
 def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None) -> None:
     """Edu aprueba, rechaza o vuelve a borrador una propuesta (y puede corregirle el precio antes)."""
     lugar = _lugar_borradores()
