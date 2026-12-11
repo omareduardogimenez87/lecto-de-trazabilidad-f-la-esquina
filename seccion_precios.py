@@ -525,6 +525,81 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
             st.rerun()
 
 
+def articulos_manuales(texto: str, maximo: int = 8) -> list[dict]:
+    """Artículos agregados a mano (temporales o aprobados) que coinciden con un código exacto o con todas las
+    palabras del nombre. Para el Asistente."""
+    t = (texto or "").strip()
+    if not t:
+        return []
+    palabras = ofertas.normalizar(t).split()
+    vistos, salida = set(), []
+    for b in reversed(_borradores()):  # el último cargado primero
+        if b.get("estado") not in (registro.APROBADO, registro.TEMPORAL) or "a mano" not in str(b.get("nota", "")):
+            continue
+        cod = str(b.get("codigo", "")).lstrip("0")
+        if cod in vistos:
+            continue
+        nombre = ofertas.normalizar(f"{b.get('producto', '')} {b.get('presentacion', '')} {b.get('laboratorio', '')}")
+        if (t.isdigit() and cod == t.lstrip("0")) or (not t.isdigit() and palabras and all(w in nombre for w in palabras)):
+            vistos.add(cod)
+            salida.append(b)
+    return salida[:maximo]
+
+
+def formulario_agregar(clave: str, codigo: str = "") -> None:
+    """➕ Agregar un artículo a mano (Edu, 11/12/2026): código nuevo, que no está en Zafiro ni en las listas
+    (por ejemplo un genérico que se vende por blíster). Queda temporal hasta que Omar lo confirme; si lo carga
+    Omar, queda aprobado. "Unificar con" toma el precio de otro código de Zafiro que es el mismo artículo."""
+    with st.form(f"agregar_{clave}", border=False):
+        c1, c2 = st.columns(2)
+        cod = c1.text_input("Código de barras", codigo, key=f"ag_cod_{clave}")
+        uni = c2.text_input("Unificar con el código de Zafiro (si es el mismo artículo)", key=f"ag_uni_{clave}",
+                            placeholder="Opcional")
+        nombre = st.text_input("Nombre", key=f"ag_nom_{clave}", placeholder="Ej. FABOGESIC IBUPROFENO 600 MG")
+        c3, c4 = st.columns(2)
+        pres = c3.text_input("Presentación", key=f"ag_pre_{clave}", placeholder="Ej. blíster x 10 comp.")
+        lab = c4.text_input("Laboratorio o marca", key=f"ag_lab_{clave}")
+        precio = st.number_input("💲 Precio regular de Zafiro $ (si unificás, puede quedar en 0)", 0.0, value=0.0,
+                                 step=100.0, format="%.2f", key=f"ag_pr_{clave}")
+        with st.expander("Oferta (si tiene)"):
+            c5, c6 = st.columns(2)
+            pct = c5.number_input("% de descuento", 0, 90, 0, 1, key=f"ag_pc_{clave}")
+            hasta = c6.date_input("Hasta", hoy(), format="DD/MM/YYYY", key=f"ag_ha_{clave}")
+            sin_fecha = st.checkbox("Sin fecha de vencimiento (por ejemplo, los genéricos)", True, key=f"ag_sf_{clave}")
+        if not st.form_submit_button("💾 Guardar artículo", type="primary", use_container_width=True):
+            return
+    digitos = "".join(ch for ch in cod if ch.isdigit())
+    de_otro = zafiro.precio(uni) if uni.strip() else None
+    if len(digitos) < 6 or not nombre.strip():
+        st.error("Completá el código de barras y el nombre.")
+        return
+    if uni.strip() and de_otro is None:
+        st.error(f"El código {uni.strip()} no está en la lista de Zafiro: revisalo o dejá el precio a mano.")
+        return
+    regular = float(precio) or de_otro
+    if not regular:
+        st.error("Falta el precio regular (o un código de Zafiro con el que unificarlo).")
+        return
+    quien = _nombre_activo() or "Asistente"
+    nota = "Artículo agregado a mano" + (f" · mismo artículo que el código {uni.strip()} de Zafiro" if de_otro else "")
+    fila = {"propuso": quien, "codigo": digitos, "producto": nombre.strip().upper(), "presentacion": pres.strip(),
+            "laboratorio": lab.strip(), "oferta": "Descuento" if pct else "", "descuento": f"{pct / 100:.2f}" if pct else "",
+            "precio": f"{regular:.2f}", "desde": hoy().strftime("%d/%m/%Y") if pct else "",
+            "hasta": "" if (not pct or sin_fecha) else hasta.strftime("%d/%m/%Y"), "nota": nota}
+    if _es_omar():
+        registro.guardar_aprobados([fila], quien)
+    else:
+        registro.guardar_borrador(fila, registro.TEMPORAL)
+    _olvidar_borradores()
+    st.success(f"💾 {fila['producto']} guardado" + ("." if _es_omar() else ". Le llega a Omar para confirmarlo."))
+
+
+def _agregar_articulo() -> None:
+    with _caja("➕ Agregar artículo"):
+        st.caption("Para un código que no está en Zafiro ni en las listas.")
+        formulario_agregar("menu")
+
+
 def _es_omar() -> bool:
     """El que está usando Gestión de Precios es Omar."""
     p = personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar())
@@ -2131,6 +2206,7 @@ HERRAMIENTAS = [
     # Omar, 11/12/2026: Lista a confirmar (raros de Zafiro) y Productos sin precio; solo los ve Omar.
     ("confirmar", "📝", "Lista a confirmar", "Raros y dudosos: tildar y guardar", "#00897B"),
     ("sinprecio", "💲", "Productos sin precio", "Lo que falta: escribir el precio y guardar", "#8E24AA"),
+    ("agregar", "➕", "Agregar artículo", "Uno nuevo, a mano", "#F57C00"),  # Edu, 11/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
@@ -2232,6 +2308,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "confirmar": _lista_a_confirmar,
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
+        "agregar": _agregar_articulo,
         "notas": _notas,
         "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,

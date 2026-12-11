@@ -856,3 +856,26 @@ def test_codigo_equivalente_en_zafiro_trae_el_mismo_precio():
     from lector import zafiro
     # Aveno limpieza gel 250 g: la lista de comercial usa un código y Zafiro otro (Edu, 11/12/2026).
     assert zafiro.precio("7793742005459") == zafiro.precio("7793742004346") == 42752.16
+
+
+def test_agregar_articulo_a_mano_y_verlo_en_el_asistente(monkeypatch):
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "_es_omar", lambda: False)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("7798032938158")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    at.text_input(key="ag_nom_asistente").input("Fabogesic Ibuprofeno 600 mg")
+    at.text_input(key="ag_pre_asistente").input("blister x 10")
+    at.number_input(key="ag_pr_asistente").set_value(1118.72)
+    at.number_input(key="ag_pc_asistente").set_value(10)
+    next(b for b in at.button if "Guardar artículo" in b.label).click().run()
+    assert not at.exception
+    assert any("guardado" in x.value for x in at.success)
+    at.text_input(key="consulta_txt").input("7798032938158")
+    at.button(key="btn_buscar").click().run()
+    textos = " ".join(m.value for m in at.markdown)
+    assert "FABOGESIC IBUPROFENO 600 MG" in textos and "Cargado a mano" in textos and "1.119" in textos
+    assert "10 % de descuento" in textos and "1.007" in textos and "sin vencimiento" in textos

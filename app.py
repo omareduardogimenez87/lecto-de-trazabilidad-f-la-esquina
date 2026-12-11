@@ -3234,15 +3234,29 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
     tenga o no oferta (pedido de Edu, 11/12/2026: la app como respaldo si se cae Zafiro)."""
     ya_codigos = ya_codigos | st.session_state.get("ean_en_fichas", set())
     lista = [z for z in zafiro.buscar(pregunta, 8) if z["ean"] not in ya_codigos]
+    manuales = seccion_precios.articulos_manuales(pregunta)
+    for b in manuales:  # artículos agregados a mano (código nuevo): mismo formato
+        lista.append({"ean": str(b["codigo"]).lstrip("0"), "producto": b["producto"], "presentacion": b["presentacion"],
+                      "laboratorio": b["laboratorio"], "precio": float(b["precio"]) if b.get("precio") else None,
+                      "a_mano": True, "descuento": float(b["descuento"]) if b.get("descuento") else None,
+                      "hasta": b.get("hasta", "")})
     if not lista:
         return False
     st.markdown(f"<small>💲 Lista de Zafiro (precio regular) · {len(lista)}</small>", unsafe_allow_html=True)
     for z in lista:
         precio = f"💲 **Precio Zafiro: {pesos(z['precio'])}** (regular, sin descuento)" if z["precio"] \
             else "💲 Precio Zafiro: _sin precio cargado_"
-        st.markdown(f"**{z['producto']}** {z['presentacion']}".rstrip()
-                    + (f"  \n{z['laboratorio']}" if z["laboratorio"] else "")
-                    + f"  \n{precio}  \n🔢 {z['ean']}")
+        texto = f"**{z['producto']}** {z['presentacion']}".rstrip()
+        if z["laboratorio"]:
+            texto += f"  \n{z['laboratorio']}"
+        texto += f"  \n{precio}  \n🔢 {z['ean']}"
+        if z.get("descuento") and z.get("precio"):  # artículo a mano con oferta
+            vence = f" · hasta el {z['hasta']}" if z.get("hasta") else " · sin vencimiento"
+            texto += (f"  \n🏷️ **{round(z['descuento'] * 100)} % de descuento** · "
+                      f"paga **{pesos(z['precio'] * (1 - z['descuento']))}**{vence}")
+        if z.get("a_mano"):
+            texto += "  \n✋ _Cargado a mano, Omar lo confirma_"
+        st.markdown(texto)
         mostrar_beneficios(z["producto"], z["laboratorio"])
         st.divider()
     return True
@@ -3666,6 +3680,8 @@ if consultas.ARCHIVO.exists():
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
                         st.info(f"🔎 {ofertas.NO_CARGADO}")
+                        with st.expander("➕ Agregar este artículo a mano"):
+                            seccion_precios.formulario_agregar("asistente", pregunta.strip())
                     elif len(pregunta.strip()) >= 2 and not hubo_regla:
                         # Leyenda corta "Artículo no encontrado" (pedido de Edu, 26/11), sugerencias y la página web.
                         st.info(f"🔍 **Artículo no encontrado:** «{pregunta.strip()}». Probá con otra palabra o revisá cómo está escrito.")
