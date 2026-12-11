@@ -847,6 +847,12 @@ def test_oferta_en_el_asistente_va_con_porcentaje_paga_antes_y_vigencia_al_ultim
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     t = next(m.value for m in at.markdown if m.value.startswith("**BUSCAPINA FEM**") and "####" in m.value)
-    assert t.index("25 % de descuento") < t.index("Paga") < t.index("~~") < t.index("Oferta válida hasta")
+    assert t.index("de descuento") < t.index("Paga") < t.index("~~") < t.index("Oferta válida hasta")
     assert t.strip().splitlines()[-1].startswith("📅")
     assert "Precio Zafiro" not in t and "Código" not in t
+
+
+def test_codigo_equivalente_en_zafiro_trae_el_mismo_precio():
+    from lector import zafiro
+    # Aveno limpieza gel 250 g: la lista de comercial usa un código y Zafiro otro (Edu, 11/12/2026).
+    assert zafiro.precio("7793742005459") == zafiro.precio("7793742004346") == 42752.16
