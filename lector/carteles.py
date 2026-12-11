@@ -55,7 +55,10 @@ LETRA_NOMBRE, LETRA_NOMBRE_CHICA, LETRA_EAN, LETRA_TEXTO, LETRA_PRECIO, LETRA_LE
 
 def plata(valor: float) -> str:
     """$6.850,00: siempre con 2 decimales (pesos() de ofertas.py saca los ",00")."""
-    texto = f"{round(valor, 2):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    # Los centavos redondean hacia arriba en la mitad (Omar, 11/12/2026): $2.283,225 es $2.283,23.
+    from decimal import ROUND_HALF_UP, Decimal
+    exacto = Decimal(str(round(valor, 6))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    texto = f"{exacto:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return "$" + texto
 
 
@@ -103,6 +106,11 @@ def dia_mes(d: date | None) -> str:
     return d.strftime("%d-%m") if d else "??-??"
 
 
+# Omar, 11/12/2026: las ofertas que vencen el 13/12 (quincena de sucursales) no llevan la vigencia en el cartel porque
+# comercial las puede extender; la app igual guarda la fecha para avisar (Carteles a retirar, Por vencer).
+SIN_VIGENCIA_EN_CARTEL = {date(2026, 12, 13)}
+
+
 @dataclass
 class Cartel:
     nombre: str
@@ -117,6 +125,13 @@ class Cartel:
     descuento: float | None = None  # 0.5 = "50%DTO" en el cartel
     proveedor: bool = False  # acciones de proveedores: "Antes" tachado, "Ahora" y la leyenda de MI ESQUINA
 
+    def vigencia(self) -> str:
+        """"Oferta válida hasta el 07/01/2027" al pie (Omar, 11/12/2026): solo en los carteles de salón (no en los
+        de proveedores) y si la oferta trae fecha de fin real (sin fin = año 2030 o más, no se pone)."""
+        if self.proveedor or not self.hasta or self.hasta.year >= 2030 or self.hasta in SIN_VIGENCIA_EN_CARTEL:
+            return ""
+        return f"Oferta válida hasta el {self.hasta:%d/%m/%Y}"
+
     def alto(self) -> int:
         """Alto aproximado (en dxa) del cartel con el modelo de Omar (1/12/2026), un poco de más
         para que Word no pase el último cartel de la tira a otra hoja."""
@@ -126,6 +141,8 @@ class Cartel:
         alto += ALTO_RENGLON_REGULAR if self.regular is not None and self.formato != "linea" else 0
         alto += ALTO_RENGLON_PRECIO
         if self.leyenda:
+            alto += ALTO_RENGLON_CHICO
+        if self.vigencia():
             alto += ALTO_RENGLON_CHICO
         if self.proveedor:
             alto += 2 * ALTO_RENGLON_CHICO  # "Exclusivo Programa Adheridos a MI ESQUINA" (puede ir en 2 renglones)
@@ -326,6 +343,8 @@ def _parrafos(c: Cartel) -> list:
         ps.append(_parrafo(_run(c.leyenda.upper(), "Arial", 22, color=gris)))
     if c.proveedor:
         ps.append(_parrafo(_run(LEYENDA_MI_ESQUINA, "Arial", 22)))
+    if c.vigencia():
+        ps.append(_parrafo(_run(c.vigencia(), "Arial", 18, color=gris)))
     ps.append(_parrafo())
     return ps
 

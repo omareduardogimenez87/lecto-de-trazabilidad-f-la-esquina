@@ -754,3 +754,16 @@ def test_grupos_uno_abierto_por_vez(monkeypatch):
     seccion_precios._uno_por_vez("mes_grupo_0_Rubr_B", "mes_grupo_0_Rubr_")
     assert estado["mes_grupo_0_Rubr_A"] is False and estado["mes_grupo_0_Rubr_B"] is True
     assert estado["prov_grupo_0_X"] is True and estado["mes_tildados_0_Rubr"] == {"x"}
+
+
+def test_vigencia_al_pie_solo_en_salon_y_sin_el_13_12():
+    from datetime import date
+
+    from lector.carteles import Cartel
+
+    base = dict(nombre="X", linea2="1", formato="B", regular=100.0, oferta=50.0, descuento=0.5)
+    assert Cartel(desde=date(2026, 12, 9), hasta=date(2027, 1, 7), **base).vigencia() == "Oferta válida hasta el 07/01/2027"
+    assert Cartel(desde=None, hasta=date(2026, 12, 13), **base).vigencia() == ""  # se puede extender
+    assert Cartel(desde=None, hasta=date(2030, 12, 31), **base).vigencia() == ""
+    assert Cartel(desde=None, hasta=date(2027, 1, 7), proveedor=True, **base).vigencia() == ""
+    assert carteles.plata(2283.225) == "$2.283,23"
