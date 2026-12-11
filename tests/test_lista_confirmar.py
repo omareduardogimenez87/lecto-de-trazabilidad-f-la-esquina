@@ -66,3 +66,10 @@ def test_precio_de_zafiro_sale_solo_si_no_hay_precio_propio():
     assert abs(a.precio - 4566.45) < 0.01 and abs(a.paga_el_cliente() - 2283.23) < 0.01 and zafiro.NOTA in a.nota
     assert b.precio == 9999.0 and c.precio is None
     assert zafiro.precio("0007798032935096") == a.precio
+
+
+def test_asistente_muestra_el_precio_de_zafiro_de_un_producto_sin_oferta():
+    from lector import zafiro
+
+    assert zafiro.precio("7792183201345") == 17959.78  # Enemol sol. x 135 ml, no está en ninguna lista de ofertas
+

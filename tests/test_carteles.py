@@ -767,3 +767,45 @@ def test_vigencia_al_pie_solo_en_salon_y_sin_el_13_12():
     assert Cartel(desde=None, hasta=date(2030, 12, 31), **base).vigencia() == ""
     assert Cartel(desde=None, hasta=date(2027, 1, 7), proveedor=True, **base).vigencia() == ""
     assert carteles.plata(2283.225) == "$2.283,23"
+
+
+def test_enemol_sin_oferta_trae_el_precio_de_zafiro_en_el_escaner():
+    """Edu, 11/12/2026: un código que no está en las ofertas pero sí en Zafiro viene con el precio regular cargado."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    escanear(at, "7792183201345")
+    assert not at.exception
+    assert any(abs((n.value or 0) - 17959.78) < 0.01 for n in at.number_input if (n.key or "").startswith("pr_"))
+
+
+def test_asistente_muestra_precio_zafiro_y_vale_salud():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("7792183201345")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    textos = " ".join(m.value for m in at.markdown)
+    assert "Precio Zafiro: \\$ 17.960" in textos
+    assert "Con Vale Salud 20 %: \\$ 14.368" in textos
+
+
+def test_asistente_busca_por_nombre_en_la_lista_de_zafiro():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("enemol")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    textos = " ".join(m.value for m in at.markdown)
+    assert "Lista de Zafiro" in textos and "ENEMOL" in textos and "17.960" in textos
+
+
+def test_zafiro_ficha_trae_nombre_laboratorio_y_precio():
+    from lector import zafiro
+    z = zafiro.ficha("7792183201345")
+    assert z["producto"] == "ENEMOL" and z["laboratorio"] == "Gador" and z["precio"] == 17959.78
+    assert zafiro.ficha("0000000000000") is None

@@ -10,7 +10,7 @@ from __future__ import annotations
 import urllib.parse
 from dataclasses import dataclass, field
 
-from . import miniaturas, proveedores, vademecum
+from . import miniaturas, proveedores, vademecum, zafiro
 from .ofertas import mismo_codigo
 
 
@@ -56,6 +56,9 @@ def de_la_app(codigo: str, borradores: list[dict] | None = None) -> Ficha:
                     break
     except Exception:
         pass
+    z = zafiro.ficha(codigo)
+    if z:
+        ficha.completar("lista de Zafiro", z["producto"], z["presentacion"], z["laboratorio"])
     local = miniaturas.foto_local(codigo)
     if local:
         ficha.foto = str(local)

@@ -3,7 +3,7 @@
 Zafiro muestra siempre el precio regular (sin descuento); el descuento se aplica aparte (Omar, 11/12/2026).
 Edu eligió (11/12): si una oferta no tiene precio regular propio, se usa el de Zafiro, en el escáner, los
 carteles y el Asistente. El precio cargado a mano o validado por Omar (✏️) manda sobre este.
-La lista es solo de los artículos de las listas de ofertas (consultas/Zafiro_Precios.csv).
+La lista es toda la de Zafiro Mitre con precio (consultas/Zafiro_Precios.csv: código, precio, fecha, descripción, laboratorio).
 """
 from __future__ import annotations
 
@@ -17,16 +17,62 @@ NOTA = "Precio regular de Zafiro (9/12/2026)"
 
 
 @lru_cache(maxsize=1)
-def precios(mtime: float = 0.0) -> dict[str, float]:
+def _filas(mtime: float = 0.0) -> dict[str, dict]:
     if not ARCHIVO.exists():
         return {}
     with open(ARCHIVO, encoding="utf-8") as f:
-        return {r["ean"]: float(r["precio"]) for r in csv.DictReader(f) if r.get("precio")}
+        return {r["ean"]: r for r in csv.DictReader(f)}
+
+
+@lru_cache(maxsize=1)
+def precios(mtime: float = 0.0) -> dict[str, float]:
+    return {e: float(r["precio"]) for e, r in _filas(mtime).items() if r.get("precio")}
+
+
+def _mtime() -> float:
+    return ARCHIVO.stat().st_mtime if ARCHIVO.exists() else 0.0
+
+
+def _limpio(codigo: str) -> str:
+    return "".join(ch for ch in str(codigo or "") if ch.isdigit()).lstrip("0")
+
+
+def ficha(codigo: str) -> dict | None:
+    """Nombre, presentación, laboratorio y precio regular de un código EXACTO de la lista de Zafiro."""
+    r = _filas(_mtime()).get(_limpio(codigo))
+    return _armar(r) if r else None
+
+
+def _armar(r: dict) -> dict:
+    nombre, _, resto = (r.get("descripcion") or "").partition("|")
+    return {"ean": r["ean"], "producto": nombre.strip(), "presentacion": resto.replace("|", " ").strip(),
+            "laboratorio": r.get("laboratorio") or "", "precio": float(r["precio"]) if r.get("precio") else None,
+            "fecha": r.get("fecha") or ""}
+
+
+def _sin_tildes(t: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+
+
+def buscar(texto: str, maximo: int = 8) -> list[dict]:
+    """Código exacto o todas las palabras en el nombre (sin tildes ni mayúsculas). Los que tienen precio, primero."""
+    t = (texto or "").strip()
+    if t.isdigit() and len(t) >= 6:
+        f = ficha(t)
+        return [f] if f else []
+    palabras = _sin_tildes(t).split()
+    if not palabras or sum(len(w) for w in palabras) < 3:
+        return []
+    hallados = [r for r in _filas(_mtime()).values()
+                if all(w in _sin_tildes(r.get("descripcion") or "") for w in palabras)]
+    hallados.sort(key=lambda r: not r.get("precio"))
+    return [_armar(r) for r in hallados[:maximo]]
 
 
 def precio(codigo: str) -> float | None:
-    c = "".join(ch for ch in str(codigo or "") if ch.isdigit()).lstrip("0")
-    return precios(ARCHIVO.stat().st_mtime if ARCHIVO.exists() else 0.0).get(c) if c else None
+    c = _limpio(codigo)
+    return precios(_mtime()).get(c) if c else None
 
 
 def completar(lista):
