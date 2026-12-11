@@ -3146,6 +3146,7 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
                      **datos_web(c.codigo, producto, con_descripcion=False),
                      **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
         mostrar_beneficios(producto, c.laboratorio)
+        seccion_precios.boton_imprimir_regular(c.codigo, producto, "", c.laboratorio, zafiro.precio(c.codigo), "vademecum")
     if len(por_producto) > maximo:
         st.caption(f"…y {len(por_producto) - maximo} presentaciones más en el vademécum.")
     if por_producto:
@@ -3288,6 +3289,9 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
                        **datos_web(z["ean"], nombre, con_descripcion=False),
                        **lo_que_hay_cargado(nombre, z["ean"], laboratorio=z["laboratorio"], con_oferta=False)})
         mostrar_beneficios(z["producto"], z["laboratorio"])
+        if not z.get("descuento"):  # con oferta a mano ya sale su cartel
+            seccion_precios.boton_imprimir_regular(z["ean"], z["producto"], z["presentacion"], z["laboratorio"],
+                                                   z["precio"], "zafiro")
     return True
 
 

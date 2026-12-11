@@ -138,7 +138,8 @@ class Cartel:
         # El nombre va en un renglón (se achica la letra); solo si ni con 7 pt entra, ocupa más.
         renglones_nombre = 1 if tamano_nombre(self.nombre) > NOMBRE_PT_MINIMO else 1 + len(self.nombre) // LETRAS_POR_RENGLON
         alto = ALTO_MARCO + ALTO_RENGLON_CHICO * (renglones_nombre + 2)  # nombre + código + renglón vacío
-        alto += ALTO_RENGLON_REGULAR if self.regular is not None and self.formato != "linea" else 0
+        alto += (ALTO_RENGLON_REGULAR if self.regular is not None and self.formato != "linea"
+                 and (self.formato != "P" or ESTILO_PRECIO == "B") else 0)
         alto += ALTO_RENGLON_PRECIO
         if self.leyenda:
             alto += ALTO_RENGLON_CHICO
@@ -152,6 +153,9 @@ class Cartel:
 # Omar, 5/12/2026: los carteles de laboratorio salen con el mismo formato que Ofertas Perfu/Salón
 # (PRECIO REGULAR $X / N%DTO $Y). El de "Antes / Ahora / MI ESQUINA" (1/12) queda guardado: True lo vuelve a usar.
 CARTEL_MI_ESQUINA = False
+# Cartel de precio regular simple (sin oferta): "A" = "PRECIO $X" grande; "B" = "PRECIO REGULAR" chico arriba y el
+# importe grande (Edu, 11/12/2026: todos los artículos del Asistente se pueden imprimir).
+ESTILO_PRECIO = "B"
 
 
 def _pct(d: float) -> str:
@@ -160,6 +164,8 @@ def _pct(d: float) -> str:
 
 def por_que_no(o: Oferta, precio: float | None = None) -> str:
     """Por qué no se puede imprimir el cartel de esta oferta ("" si se puede)."""
+    if o.origen == "precio":  # cartel de precio regular, sin oferta
+        return "" if (precio if precio is not None else o.precio) else "Falta el precio regular."
     if o.tipo() in ("3x2", "2da unidad"):
         return f"Los {o.oferta} todavía no tienen modelo de cartel."
     regular = precio if precio is not None else o.precio
@@ -184,11 +190,18 @@ def va_en_2x1(o: Oferta) -> bool:
     return o.es_2x1() or bool(re.search(r"\b2\s*x\s*1\b", o.producto, re.I))
 
 
+def cartel_de_precio(nombre: str, codigo: str, regular: float) -> Cartel:
+    """Cartel de precio regular (sin oferta) de cualquier artículo, con el precio de Zafiro."""
+    return Cartel(nombre=nombre_del_cartel(nombre), linea2=codigo, formato="P", desde=None, hasta=None, regular=regular)
+
+
 def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cartel:
     """El cartel de una oferta. `precio` es el regular cargado a mano (tiene prioridad)."""
     motivo = por_que_no(o, precio)
     if motivo:
         raise ValueError(motivo)
+    if o.origen == "precio":
+        return cartel_de_precio(f"{o.producto} {o.presentacion}".strip(), o.codigo, precio if precio is not None else o.precio)
     nombre = nombre_del_cartel(o.producto, o.presentacion)
     linea2 = o.codigo or (o.presentacion or "").upper()
     if not o.codigo and o.presentacion:  # por línea: la presentación va abajo, no en el nombre
@@ -322,6 +335,12 @@ def _parrafos(c: Cartel) -> list:
     # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
     # "Ahora 30%DTO $Y" y abajo "Exclusivo Programa Adheridos a MI ESQUINA".
     ahora = "Ahora " if c.proveedor else ""
+    if c.formato == "P":  # precio regular simple, sin oferta (Edu, 11/12/2026)
+        if ESTILO_PRECIO == "B":
+            ps.append(_parrafo(_run("PRECIO REGULAR", narrow, 28)))
+        ps.append(_parrafo(*_grande("" if ESTILO_PRECIO == "B" else "PRECIO", "", plata(c.regular), "")))
+        ps.append(_parrafo())
+        return ps
     if c.formato == "A" and c.regular is not None:
         # 2x1 (Omar, 5/12/2026): arriba "OFERTA PAGÁS C/U" con la mitad, sin tachar (se destaca la oferta).
         ps.append(_parrafo(_run("OFERTA PAGÁS C/U ", narrow, 28), _run(plata(round(c.regular / 2, 2)), narrow, 28)))

@@ -358,8 +358,20 @@ def lista_para_imprimir(lugar: str) -> None:
                     unsafe_allow_html=True)
 
 
+def boton_imprimir_regular(ean: str, producto: str, presentacion: str, laboratorio: str, precio: float | None,
+                           lugar: str) -> None:
+    """🖨️ Cartel de precio regular (sin oferta) de cualquier artículo que sale en el Asistente, con el precio de
+    Zafiro (Edu, 11/12/2026). Si el código tiene oferta, no se muestra: la oferta ya trae su cartel."""
+    if not precio or not ean or oferta_del_codigo(ean):
+        return
+    o = Oferta(id="", producto=producto, presentacion=presentacion, codigo=ean, laboratorio=laboratorio,
+               oferta="Precio", descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
+               origen="precio")
+    boton_imprimir(ean, lugar, oferta=o, con_editar=False, con_agregar=True)
+
+
 def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = None, lugar_st=None,
-                   con_agregar: bool = False) -> None:
+                   con_agregar: bool = False, con_editar: bool = True) -> None:
     """🖨️ Imprimir el cartel de precio en cualquier lugar de la app donde se escanea o busca un código de barras
     (pedido de Omar, 7/12/2026). Mismas reglas que Gestión de Precios: solo con el código exacto, precio regular
     tachado, 2x1 con "OFERTA PAGÁS C/U". Sin precio regular: ✏️ para cargar el de Zafiro (queda temporal)."""
@@ -389,7 +401,7 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
         sitio.caption("⚠️ Para imprimir el cartel falta el precio regular: cargalo con ✏️ (el de Zafiro).")
     elif est != carteles.LISTO:
         sitio.caption(f"🏷️ {carteles.por_que_no(o)} No se imprime por ahora.")
-    if o.codigo and _lleva_lapiz(o):
+    if con_editar and o.codigo and _lleva_lapiz(o):
         con_precio = o.precio is not None or o.precio_oferta is not None
         with sitio.popover("⋯ Editar precio" if con_precio else "✏️ Cargar o editar precio",
                            use_container_width=not con_precio, type="tertiary" if con_precio else "secondary"):

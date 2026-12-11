@@ -936,3 +936,18 @@ def test_editar_nombre_presentacion_e_id_de_un_articulo_a_mano(monkeypatch):
     at.button(key="btn_buscar").click().run()
     textos = " ".join(m.value for m in at.markdown)
     assert "X10 GEN." in textos and "0000148336" in textos and "borrador-" not in textos
+
+
+def test_producto_sin_oferta_del_asistente_se_puede_imprimir_con_el_precio_de_zafiro():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    for q in ("quidex", "7792183201345"):  # solo Zafiro / vademécum con precio de Zafiro
+        at.text_input(key="consulta_txt").input(q)
+        at.button(key="btn_buscar").click().run()
+        assert not at.exception
+        assert any("Imprimir cartel de precio" in b.label for b in at.button), q
+    c = carteles.cartel_de(carteles.Oferta(id="", producto="QUIDEX", presentacion="gts.oft.x 5 ml", codigo="7795368054149",
+                                           laboratorio="Poen", oferta="Precio", descuento=None, precio=17037.0, desde=None, hasta=None,
+                                           nota="", origen="precio"))
+    assert c.formato == "P" and "PRECIO REGULAR" in carteles.html([c]) and "17.037,00" in carteles.html([c])
