@@ -819,9 +819,10 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     """☑️ Cada grupo (rubro o proveedor) se despliega con sus artículos y se tildan los que se quieren
     imprimir o pasar a PDF (pedido de Omar, 5/12/2026). Respeta lo elegido arriba y lo buscado."""
     # ✏️ solo en los que no traen precio en el Excel (Omar, 5/12/2026); sigue si ya tienen uno temporal, para corregirlo.
+    lista = carteles.con_precios_cargados(lista, dict(_precios_cargados()))
+    # Omar, 11/12/2026: los que ya tienen precio (del Excel o cargado) llevan ✏️ escondido en un desplegable.
     con_precio_propio = {ofertas.solo_digitos(o.codigo).lstrip("0") for o in lista
                          if o.codigo and (o.precio is not None or o.precio_oferta is not None)}
-    lista = carteles.con_precios_cargados(lista, dict(_precios_cargados()))
     if fuente != "dosx1":  # los sin precio están en 💲 Productos sin precio (Omar, 11/12/2026)
         lista = [o for o in lista if not (o.codigo and o.precio is None and o.precio_oferta is None)]
     c_tit, c_ayuda = st.columns([6, 1], vertical_alignment="center")

@@ -56,6 +56,21 @@ def test_cartel_de_proveedor_con_formato_perfu_salon(monkeypatch):
     assert xml.count(carteles.LEYENDA_MI_ESQUINA) == 2
 
 
+def _ponerles_precio_a_los_de_proveedores(dia):
+    """Desde 11/12/2026 los artículos sin precio no van en Proveedores/Laboratorio (están en 💲 Productos sin
+    precio): se les carga el precio de Zafiro/100 como si Omar ya los hubiera confirmado."""
+    import lista_confirmar
+    import seccion_precios
+    from lector import proveedores, registro
+
+    lista = proveedores.leer(proveedores.ARCHIVO, dia)
+    lista = getattr(lista, "ofertas", lista)
+    filas = lista_confirmar.filas_sin_precio(list(lista), dia, {})
+    registro.guardar_aprobados([lista_confirmar.para_guardar(r, 1000.0, 30, "Omar", lista_confirmar.MARCA_SIN)
+                                for r in filas], "Omar")
+    seccion_precios._aprobados_cache.clear()
+
+
 def test_acciones_de_proveedores_en_gestion_de_precios(monkeypatch):
     from datetime import date as _date
     from pathlib import Path
@@ -64,6 +79,7 @@ def test_acciones_de_proveedores_en_gestion_de_precios(monkeypatch):
 
     import seccion_precios
     monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 2))
+    _ponerles_precio_a_los_de_proveedores(_date(2026, 12, 2))
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
@@ -184,7 +200,7 @@ def test_lapiz_cargar_o_editar_precio_en_elegir_uno_por_uno(monkeypatch):
     import seccion_precios
     from lector import registro
     monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 15))
-    seccion_precios._aprobados_cache.clear()
+    _ponerles_precio_a_los_de_proveedores(_date(2026, 12, 15))
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
@@ -193,14 +209,17 @@ def test_lapiz_cargar_o_editar_precio_en_elegir_uno_por_uno(monkeypatch):
     at.button(key="herr_prov").click().run()
     from test_carteles import abrir_grupo
     abrir_grupo(at, "prov")
-    lapices = [b for b in at.button if (b.key or "").startswith("prov_lapiz_")]
-    assert lapices and all(b.label == "✏️ Cargar o editar precio" for b in lapices)
-    lapices[0].click().run()
+    # Los artículos sin precio ya no están acá (💲 Productos sin precio); los que tienen precio llevan
+    # "✏️ Editar precio" escondido en un desplegable (Omar, 11/12/2026).
+    assert not [b for b in at.button if (b.key or "").startswith("prov_lapiz_")]
+    editar = [b for b in at.button if (b.key or "").startswith("prov_editar_")]
+    assert editar and all(b.label == "✏️ Editar precio" for b in editar)
+    editar[0].click().run()
     k = next(n.key for n in at.number_input if (n.key or "").startswith("lab_pop_precio_"))
     at.number_input(key=k).set_value(12345.0).run()
     at.button(key=k.replace("precio", "guardar")).click().run()
     assert not at.exception
-    assert registro.leer_borradores()["precio"].tolist() == ["12345.00"]
+    assert registro.leer_borradores()["precio"].tolist()[-1] == "12345.00"
 
 
 def test_lapiz_en_articulo_sin_precio_del_excel_otc():
