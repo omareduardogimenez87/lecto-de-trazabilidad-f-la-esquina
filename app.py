@@ -886,7 +886,7 @@ PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secci
 # para Gestión de Precios (góndola con -50%) y otra para Trazabilidad (cajas con GTIN y serie). Ya vienen
 # difuminadas y llevan un velo crema encima para que los botones se lean bien. Las demás páginas, el degradado.
 # "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
-FONDO_MENU = os.environ.get("FONDO_MENU", "a")
+FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
             "modo_german": "german", "modo_entrada": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
