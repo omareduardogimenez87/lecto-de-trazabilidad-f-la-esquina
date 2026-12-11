@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-12-01 (acciones de proveedores y combos navideños de diciembre)
+actualizado: 2026-12-05 (Día del Empleado Público, lunes 7/12)
 ---
 
 # Instructivos del mostrador
@@ -13,6 +13,7 @@ Cómo se escribe cada instructivo (para sumar más):
 - Un renglón `estado:` con ✅ (verificado) o ⚠️ (a confirmar o incompleto).
 - Los pasos numerados (1., 2., 3.). Las notas sueltas van con guion.
 - Si un documento nuevo reemplaza a uno viejo, se cambia el instructivo y en `estado:` va la fuente y la fecha desde la que rige.
+- Si rige solo unos días, un renglón `vigencia:` con la fecha (o "desde al hasta"). Después de esa fecha la app deja de mostrarlo.
 - Claves bien específicas (nombre de la obra social, del bono o del sistema), para que no salga el instructivo de una obra social cuando se busca otra.
 
 ## Bono Megalabs (cupón de descuento)
@@ -93,6 +94,20 @@ estado: ✅ verificado (mail de comercial de diciembre 2026)
 3. Usar **solo las cajas** que mandan: **no usar bolsas de celofán**.
 4. Elegir y combinar con criterio: aprovechar el tamaño de la caja y que quede atractivo y equilibrado.
 - Comercial mandó una imagen de referencia de cómo tienen que quedar.
+
+## Día del Empleado Público: 10 % extra acumulable (solo lunes 7/12/2026)
+claves: empleado publico, empleados publicos, dia del empleado publico, recibo de sueldo, plan 10, 10% adicional, 220004174
+estado: ✅ circular de comercial (5/12/2026), probada en Zafiro
+vigencia: 07/12/2026
+1. Pedir siempre el **recibo de sueldo** para acreditar que es empleado público.
+2. En Zafiro, en **Cliente/OS** cargar **220004174 EMPLEADOS PUBLICOS** y en **Plan** el **1 (Plan 10% Adicional)**. Está creado como obra social-bono para que se sume a las ofertas.
+3. Cargar los productos. En la columna **Promo/Dto.** sigue la oferta que tenga (ej. "OFERTAS DICIEMBRE 40%") y en **Cob.(%)** aparece el **10**. El 10 % queda en **OS/Convenio Cliente** de la forma de pago.
+4. Cobrar con cualquier medio de pago habitual: tarjetas de crédito, débito y efectivo, con la financiación de siempre.
+- **Entra:** todo el salón comercial (perfumería) y **OTC**.
+- **No entra:** medicamentos éticos, genéricos, descartables, alto costo ni productos con cobertura de obra social.
+- **No se acumula** con las promos de **50 %** ni **2x1**, ni con obras sociales, **bonos** de laboratorio ni **Vale Salud**. Con el resto de las ofertas vigentes sí se suma.
+- La comunicación va dirigida solo a empleados públicos.
+- ⚠️ A confirmar con Germán: en la prueba quedaron cargados también un profesional y "Receta 1" con validación Normal. No está claro si hace falta completar esos campos o si alcanza con la obra social y el plan.
 
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
