@@ -64,7 +64,7 @@ def zafiro() -> dict[str, float]:
     if not ARCHIVO_ZAFIRO.exists():
         return {}
     with open(ARCHIVO_ZAFIRO, encoding="utf-8") as f:
-        return {r["ean"]: float(r["precio"]) for r in csv.DictReader(f)}
+        return {r["ean"]: float(r["precio"]) for r in csv.DictReader(f) if r.get("precio")}
 
 
 def filas_sin_precio(lista, dia, precios_cargados: dict) -> list[dict]:

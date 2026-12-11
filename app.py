@@ -28,7 +28,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from lector import pedidos_asistente
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum
+from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
 import frases_carga
 import animacion
 import en_linea
@@ -584,6 +584,8 @@ CLAVE_PRECIOS = str(secretos().get("clave_precios", "")).strip()
 # 2/12/2026 (pedido de Edu): el cursor ya está en la caja al abrir, y apenas la contraseña está bien entra sola,
 # sin tocar Entrar ni Enter. Cómo: al dejar de escribir un instante, la página manda un Enter "de mentira" que
 # solo prueba la clave; si está mal no muestra nada (sigue escribiendo). El aviso "incorrecta" sale solo con Entrar.
+SCRIPT_PEGAR = "<script>\nconst doc = window.parent.document;\n\n// Al pegar (Ctrl+V o pegar del celular) la búsqueda arranca sola, sin Enter (pedido de Edu, 11/12/2026).\n// Un solo \"escuchador\": se saca el anterior en cada recarga.\nfunction al_pegar(e) {\n  const caja = e.target;\n  if (!caja.closest || !caja.closest('.st-key-pistola, .st-key-buscador')) return;\n  setTimeout(() => {\n    if (!(caja.value || '').trim()) return;\n    caja.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true}));\n  }, 250);\n}\nif (window.parent.__pegar_auto) doc.removeEventListener('paste', window.parent.__pegar_auto, true);\nwindow.parent.__pegar_auto = al_pegar;\ndoc.addEventListener('paste', al_pegar, true);\n</script>"
+
 SCRIPT_CLAVE_SOLA = """
 <script>
 const doc = window.parent.document;
@@ -2117,6 +2119,9 @@ def linea_web(ean: str, nombre: str, marca: str = "") -> str:
     Si el producto no se encontró en la página, queda la búsqueda en Google como antes.
     """
     web = miniaturas.web_de_la_esquina(ean, nombre, marca) if FOTOS_TIENDA else None
+    # Precio regular de Zafiro (11/12/2026), código de barras exacto: el descuento se aplica aparte.
+    zaf = zafiro.precio(ean) if ean else None
+    zaf_txt = f"💲 **Precio Zafiro: {pesos(zaf)}** (regular) · " if zaf else ""
     if web:
         precio = ""
         if web.get("precio"):
@@ -2124,8 +2129,8 @@ def linea_web(ean: str, nombre: str, marca: str = "") -> str:
             if web.get("antes"):
                 precio += f" ~~{pesos(web['antes'])}~~"
             precio += " · "
-        return f"🌐 {precio}[Ver en la página web]({web['link']})"
-    return f"🌐 [Buscarlo en la página web]({miniaturas.link_de_busqueda(nombre)})"
+        return f"{zaf_txt}🌐 {precio}[Ver en la página web]({web['link']})"
+    return f"{zaf_txt}🌐 [Buscarlo en la página web]({miniaturas.link_de_busqueda(nombre)})"
 
 
 # Cuadrito que va en lugar de la foto cuando no se encuentra ninguna (así la lista queda prolija).
@@ -3053,6 +3058,20 @@ def cartel_de_obra_social(obra, resto: str) -> str:
     return producto
 
 
+def con_vale_salud(ean: str, filas: list) -> str:
+    """Precio con el descuento de Vale Salud sobre el regular de Zafiro (Omar, 11/12/2026), si es de Vale Salud."""
+    import re as _re
+
+    zaf = zafiro.precio(ean) if ean else None
+    if not zaf:
+        return ""
+    for nombre, x in filas:
+        n = _re.search(r"(\d+)", str(x.porcentaje))
+        if "vale salud" in consultas.normalizar(str(nombre)) and n and 0 < int(n.group(1)) < 100:
+            return f"  \n💚 **Con Vale Salud {n.group(1)} %: {pesos(zaf * (1 - int(n.group(1)) / 100))}** (sobre el regular de Zafiro)"
+    return ""
+
+
 def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
     """Datos del producto que figuran en los vademécums (laboratorio, droga, presentación, cobertura).
 
@@ -3073,7 +3092,7 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
         con_miniatura(foto, f"💊 **{producto}**{etiqueta_id((web or {}).get('sku', ''))}  \n🧪 Droga: {c.droga or '—'}"
                     + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
-                    + f"  \n{linea_web(c.codigo, producto)}",
+                    + f"  \n{linea_web(c.codigo, producto)}" + con_vale_salud(c.codigo, filas),
                     {**en_la_ficha(linea_accion(c, web)), "Laboratorio": c.laboratorio,
                      **datos_web(c.codigo, producto, con_descripcion=False),
                      **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
@@ -3159,6 +3178,23 @@ def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "", web: 
                                      + quote(f"qué es {nombre}") + ")")
     return ("💡 Referencia: sin dato · [🤖 preguntar a Google (modo IA)](https://www.google.com/search?udm=50&q="
             + quote(f"qué es {nombre}") + ")")
+
+
+def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
+    """Productos de la lista completa de Zafiro Mitre (código exacto o nombre): precio regular de cualquier artículo,
+    tenga o no oferta (pedido de Edu, 11/12/2026: la app como respaldo si se cae Zafiro)."""
+    lista = [z for z in zafiro.buscar(pregunta, 8) if z["ean"] not in ya_codigos]
+    if not lista:
+        return False
+    st.markdown(f"<small>💲 Lista de Zafiro (precio regular) · {len(lista)}</small>", unsafe_allow_html=True)
+    for z in lista:
+        precio = f"💲 **Precio Zafiro: {pesos(z['precio'])}** (regular, sin descuento)" if z["precio"] \
+            else "💲 Precio Zafiro: _sin precio cargado_"
+        st.markdown(f"**{z['producto']}** {z['presentacion']}".rstrip()
+                    + (f"  \n{z['laboratorio']}" if z["laboratorio"] else "")
+                    + f"  \n{precio}  \n🔢 {z['ean']}")
+        st.divider()
+    return True
 
 
 def mostrar_de_la_web(pregunta: str, ya_mostrados: set, maximo: int = 10) -> bool:
@@ -3570,8 +3606,10 @@ if consultas.ARCHIVO.exists():
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
                 ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
+                de_zafiro = mostrar_de_zafiro(pregunta, {o.codigo.lstrip("0") for o in encontradas if o.codigo}) \
+                    if not cobertura else False
                 de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
-                if not (r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
+                if not (de_zafiro or r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
                         or en_vademecum or de_la_web or de_instructivos or de_bonos):
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
@@ -3655,6 +3693,7 @@ if consultas.ARCHIVO.exists():
                 col_txt.text_input("Buscar", key="consulta_txt", label_visibility="collapsed", placeholder="Buscar...")
                 col_btn.form_submit_button("🔎", key="btn_buscar", use_container_width=True, help="Buscar",
                                            on_click=nueva_busqueda)
+        components.html(SCRIPT_PEGAR, height=0)
         if desde_caja and borrar_caja:
             # Pedido de Edu (5/12): un ícono claro al lado de "Resultados de" que borra todo de una.
             with lugar_buscado.container(key="fila_resultados"):
