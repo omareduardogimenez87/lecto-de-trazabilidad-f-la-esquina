@@ -2064,8 +2064,8 @@ def _productos_sin_precio(del_word: list[Oferta], del_excel: list[Oferta]) -> No
         if not filas:
             st.success("No falta ningún precio. 🎉")
             return
-        st.markdown(f"**Faltan {len(filas)} precios.** Los que tienen precio de Zafiro vienen cargados; "
-                    "los que no, en $0 para escribirlo.")
+        st.markdown(f"**Faltan {len(filas)} precios.** Los que están en Zafiro ya usan su precio solos "
+                    "(no hace falta guardarlos); estos no están, vienen en $0 para escribirlo.")
         lista_confirmar.mostrar(_nombre_activo() or "Omar", al_guardar=_olvidar_borradores, propias=filas,
                                 clave="sinprecio", marca=lista_confirmar.MARCA_SIN)
 

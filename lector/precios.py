@@ -78,7 +78,10 @@ def _celda(lineas: list[str], rubro: str, anio: int) -> Oferta | None:
         rubro=rubro.capitalize(),
     )
 
+from .zafiro import con_zafiro  # noqa: E402
 
+
+@con_zafiro
 def leer(archivo: Path = ARCHIVO, anio: int | None = None) -> list[Oferta]:
     anio = anio or date.today().year
     salida = []

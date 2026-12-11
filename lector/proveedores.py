@@ -99,7 +99,10 @@ def _como_se_aplica(solapa: str) -> str:
 def _proveedor(solapa: str) -> str:
     return re.sub(r"\s*\((?:sistema|valida)\)\s*", "", solapa, flags=re.I).strip()
 
+from .zafiro import con_zafiro  # noqa: E402
 
+
+@con_zafiro
 def leer(archivo: Path = ARCHIVO, hoy: date | None = None) -> Lectura:
     from openpyxl import load_workbook
 

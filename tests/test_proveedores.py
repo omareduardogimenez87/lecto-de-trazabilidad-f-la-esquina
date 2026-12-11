@@ -3,7 +3,7 @@ from datetime import date
 
 from lector import carteles, proveedores
 
-LECTURA = proveedores.leer(hoy=date(2026, 12, 1))
+LECTURA = proveedores.leer.__wrapped__(hoy=date(2026, 12, 1))  # el lector tal cual, sin el precio de Zafiro
 
 
 def test_lee_todas_las_solapas():
@@ -123,7 +123,8 @@ def test_precio_temporal_de_laboratorio(monkeypatch):
     assert filas["estado"].tolist() == [registro.TEMPORAL] and filas["precio"].tolist() == ["30000.00"]
     # Ya se usa en los carteles con precio.
     con = [o for o in carteles.con_precios_cargados(seccion_precios._de_proveedores(seccion_precios._mtime(
-        proveedores.ARCHIVO), _date(2026, 12, 15)), dict(seccion_precios._precios_cargados())) if o.precio]
+        proveedores.ARCHIVO), _date(2026, 12, 15)), dict(seccion_precios._precios_cargados()))
+           if o.precio == 30000.0]  # el cargado manda sobre el de Zafiro
     assert [o.codigo for o in con] == ["3337872411083"] and con[0].precio == 30000.0
     assert carteles.cartel_de(con[0]).oferta < 30000
     # Omar lo corrige y lo aprueba.
