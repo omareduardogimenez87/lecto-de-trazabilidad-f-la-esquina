@@ -12,6 +12,7 @@ foto y la fecha. Se puede descargar en Excel. Las fotos NO se guardan.
 from __future__ import annotations
 
 import html
+import os
 import base64
 import contextlib
 import hashlib
@@ -881,12 +882,15 @@ def secciones_del_perfil() -> list[str]:
 
 PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
 
-# Fondo del menú principal (pedido de Edu, 11/12/2026): el frente de la farmacia, ya difuminado y con un velo
-# crema encima, para que los botones se lean bien. Solo en el menú principal (las páginas llevan el degradado).
+# Fondos difuminados (pedido de Edu, 11/12/2026): una foto para el menú principal (frente de la farmacia), otra
+# para Gestión de Precios (góndola con -50%) y otra para Trazabilidad (cajas con GTIN y serie). Ya vienen
+# difuminadas y llevan un velo crema encima para que los botones se lean bien. Las demás páginas, el degradado.
 # "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
-FONDO_MENU = "a"
-_FONDO = IMAGENES / f"fondo_menu_{FONDO_MENU}.jpg"
-if not PAGINA and _FONDO.exists():
+FONDO_MENU = os.environ.get("FONDO_MENU", "a")
+_FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
+            "modo_german": "german", "modo_entrada": "entrada"}
+_FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
+if _FONDO.exists():
     _velo = ("rgba(251,248,238,.80), rgba(251,248,238,.74)" if FONDO_MENU == "a"
              else "rgba(251,248,238,.86), rgba(251,248,238,.62)")
     st.markdown(f"""<style>[data-testid="stApp"] {{ background: linear-gradient(180deg, {_velo}),
