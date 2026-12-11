@@ -7,7 +7,7 @@ agregan o se sacan palabras de su lista "ve":
   asistente     el buscador del Asistente (arriba de todo)
   trazabilidad  Control de trazabilidad (leer fotos y Lo grabado)
   registros     A Registrar y Archivados de las farmacéuticas (Claudia y Fernanda en "¿Quién sos?")
-  validar       la pestaña ✅ Validar de Omar
+  validar       la 📥 Bandeja de entrada de Omar (✅ Validar + novedades)
   precios       Gestión de Precios
   reportes      Reportes a Germán ROC (mandar un reporte)
   bandeja       la bandeja de Germán
@@ -51,7 +51,10 @@ PERFILES = {
     # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.
     # Y entra como Omar en todas las secciones, sin elegir dibujo (Edu, 4/12/2026).
     # Igual puede elegir a otra persona con 👥 (por ejemplo, para ver lo de las farmacéuticas).
-    "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None, "yo": "Omar"},
+    # 11/12/2026: menú reordenado: Asistente, Gestión de Precios, Bandeja de entrada (Validar + novedades),
+    # Reportes a Germán y, al final, Control de trazabilidad.
+    "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None, "yo": "Omar",
+             "orden": ["asistente", "precios", "entrada", "reportes", "trazabilidad"]},
     # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (solo Perfumería y Caja),
     # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     "Perfu, Caja, Repo y Mantenimiento": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
