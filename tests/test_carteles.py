@@ -797,11 +797,26 @@ def test_asistente_busca_por_nombre_en_la_lista_de_zafiro():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.run()
-    at.text_input(key="consulta_txt").input("enemol")
+    at.text_input(key="consulta_txt").input("clob-x")
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     textos = " ".join(m.value for m in at.markdown)
-    assert "Lista de Zafiro" in textos and "ENEMOL" in textos and "17.960" in textos
+    assert "Lista de Zafiro" in textos and "CLOB-X SHAMPOO" in textos and "38.514" in textos
+
+
+def test_enemol_sin_carteles_amarillo_ni_celeste_y_con_el_precio_una_sola_vez():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("7792183201345")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    textos = " ".join(m.value for m in at.markdown) + " ".join(m.value for m in at.info)
+    assert "no está en las ofertas" not in textos
+    assert "Lo que hay cargado de este producto" not in textos
+    assert textos.count("Precio Zafiro") == 1
+    assert "Código 7792183201345" not in textos
+    assert "7792183201345" in textos  # adentro de la Ficha del producto
 
 
 def test_zafiro_ficha_trae_nombre_laboratorio_y_precio():
@@ -809,3 +824,29 @@ def test_zafiro_ficha_trae_nombre_laboratorio_y_precio():
     z = zafiro.ficha("7792183201345")
     assert z["producto"] == "ENEMOL" and z["laboratorio"] == "Gador" and z["precio"] == 17959.78
     assert zafiro.ficha("0000000000000") is None
+
+
+def test_producto_de_laboratorio_con_descuento_muestra_el_beneficio_y_sin_descuento_no():
+    def buscar(q):
+        at = AppTest.from_file(APP, default_timeout=90)
+        at.secrets["fotos_tienda"] = False
+        at.run()
+        at.text_input(key="consulta_txt").input(q)
+        at.button(key="btn_buscar").click().run()
+        assert not at.exception
+        return " ".join(x.value for x in at.success)
+    assert "Descuento Andrómaco" in buscar("7793742007590")
+    assert "Descuento" not in buscar("7792183201345")
+
+
+def test_oferta_en_el_asistente_va_con_porcentaje_paga_antes_y_vigencia_al_ultimo():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("7795304866898")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    t = next(m.value for m in at.markdown if m.value.startswith("**BUSCAPINA FEM**") and "####" in m.value)
+    assert t.index("25 % de descuento") < t.index("Paga") < t.index("~~") < t.index("Oferta válida hasta")
+    assert t.strip().splitlines()[-1].startswith("📅")
+    assert "Precio Zafiro" not in t and "Código" not in t

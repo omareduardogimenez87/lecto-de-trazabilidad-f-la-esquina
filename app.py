@@ -2318,9 +2318,16 @@ def mostrar_ofertas(lista, hoy) -> None:
     for i, o in enumerate(lista):
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
         nombre_o = f"{o.producto} {o.presentacion}".strip()
-        con_miniatura(foto, con_id_al_lado(ofertas.ficha(o, hoy, con_laboratorio=False), o.id) + "  \n" + linea_web(o.codigo, nombre_o),
-                      {**en_la_ficha(referencia(nombre_o, o.codigo, o.id)),
-                       "Laboratorio": o.laboratorio, "Nota": o.nota,
+        # La web solo se muestra si ahí está más barato (Edu, 11/12/2026); el código y la nota van en la Ficha.
+        web = (miniaturas.web_de_la_esquina(o.codigo, nombre_o) if FOTOS_TIENDA and o.codigo else None) or {}
+        paga = o.paga_el_cliente()
+        mas_barata = (f"🌐 **Más barato en la web: {pesos(web['precio'])}** · [Ver en la página web]({web['link']})"
+                      if web.get("precio") and paga and web["precio"] < paga else "")
+        nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
+        con_miniatura(foto, con_id_al_lado(ofertas.ficha_destacada(o, hoy, mas_barata), o.id),
+                      {"🔢 Código de barras": o.codigo,
+                       **en_la_ficha(referencia(nombre_o, o.codigo, o.id)),
+                       "Laboratorio": o.laboratorio, "Nota": nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
         seccion_precios.boton_agregar(o, "ofertas")
@@ -2429,10 +2436,46 @@ def bonos_cargados(_mtime: float) -> list:
     return bonos.leer()
 
 
+def mostrar_beneficios(producto: str, laboratorio: str) -> None:
+    """Debajo de la ficha del producto, solo si existe y en pocas líneas (Edu, 11/12/2026): descuento del
+    laboratorio (código para escanear) y % de las acciones de proveedores. Si no hay nada, no muestra nada.
+    La cobertura de obras sociales ya va en la ficha y la oferta del producto en "Ofertas"."""
+    if not laboratorio:
+        return
+    hoy = consultas.hoy_argentina()
+    de_bonos = bonos.buscar(bonos_cargados(consultas.ARCHIVO.stat().st_mtime if consultas.ARCHIVO.exists() else 0),
+                            f"{laboratorio} {producto}")
+    ya = st.session_state.get("labs_con_bono", set())
+    lineas = []
+    for b in de_bonos:
+        if b.laboratorio in ya:
+            continue
+        if b.tiene_codigo:
+            lineas.append(f"🎟️ **Descuento {b.laboratorio}:** escaneá este código en Zafiro: `{b.codigo}`")
+        elif b.sin_porcentaje_cargado:
+            lineas.append(f"🎟️ **Descuento {b.laboratorio}:** aplica, el % se ve en Zafiro.")
+        else:
+            lineas.append(f"🎟️ **Descuento {b.laboratorio}:** {b.codigo}")
+        for pr in bonos.promos_vigentes(b, hoy):
+            lineas.append(f"➕ **Promo {pr.nombre}** ({pr.descuento}) · código `{pr.codigo}`")
+    try:
+        lab = consultas.normalizar(laboratorio)
+        pcts = sorted({round((o.descuento or 0) * 100) for o in proveedores.vigentes(proveedores.leer(hoy=hoy).ofertas, hoy)
+                       if o.laboratorio and o.descuento and lab[:5] in consultas.normalizar(o.laboratorio)})
+    except Exception:
+        pcts = []
+    if pcts:
+        rango = f"{pcts[0]}%" if pcts[0] == pcts[-1] else f"de {pcts[0]}% a {pcts[-1]}%"
+        lineas.append(f"🏷️ **Acción de {laboratorio.title()} este mes:** {rango} según el artículo.")
+    if lineas:
+        st.success("  \n".join(lineas))
+
+
 def mostrar_bonos(pregunta: str, hoy) -> list:
     """Primero de todo, el código de descuento del laboratorio buscado ("andromaco", "hipoglos")."""
     de_bonos = bonos.buscar(bonos_cargados(consultas.ARCHIVO.stat().st_mtime if consultas.ARCHIVO.exists() else 0),
                             pregunta)
+    st.session_state["labs_con_bono"] = {b.laboratorio for b in de_bonos}
     for b in de_bonos:
         with st.container(border=True):
             marcas = f"  \n<small>{b.marcas}</small>" if b.marcas else ""
@@ -3012,6 +3055,8 @@ def cartel_de_producto(pregunta: str, encontradas: list, en_cajon: list, del_cat
         st.markdown(respuesta.cartel("si", titulo, detalle + aviso), unsafe_allow_html=True)
         return
     en_vademecum = any(vademecum.buscar([c], pregunta) for _, c in todos_los_vademecum())
+    if zafiro.buscar(pregunta, 1) or en_vademecum:
+        return  # sin cartel amarillo: la ficha con el precio de Zafiro ya contesta (Edu, 11/12/2026)
     web = miniaturas.productos_de_la_esquina(pregunta, 10) if FOTOS_TIENDA and len(pregunta.strip()) >= 3 else []
     if not (del_catalogo or en_vademecum or web or en_cajon):
         return  # no es un producto (o no se encontró): sigue la respuesta de siempre
@@ -3084,22 +3129,26 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
         por_producto.setdefault(c.producto, []).append((nombre, c))
     mostrar = list(por_producto.items())[:maximo]
     precargar_fotos([(filas[0][1].codigo, producto) for producto, filas in mostrar[:MINIATURAS_MAX]])
+    st.session_state["ean_en_fichas"] = {f[0][1].codigo.lstrip("0") for _, f in mostrar if f[0][1].codigo}
     for i, (producto, filas) in enumerate(mostrar):
         c = filas[0][1]
         coberturas = " · ".join(f"{n} {x.porcentaje}" for n, x in filas)
         foto = miniatura(c.codigo, "", producto) if i < MINIATURAS_MAX else None
         web = miniaturas.web_de_la_esquina(c.codigo, producto) if FOTOS_TIENDA else None
-        con_miniatura(foto, f"💊 **{producto}**{etiqueta_id((web or {}).get('sku', ''))}  \n🧪 Droga: {c.droga or '—'}"
-                    + (f" · Código {c.codigo}" if c.codigo else "") + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
+        # El código de barras y el ID van adentro de la Ficha del producto, no en la pantalla (Edu, 11/12/2026).
+        con_miniatura(foto, f"💊 **{producto}**  \n🧪 Droga: {c.droga or '—'}"
+                    + f"  \n:green[**🩺 Cobertura: {coberturas}**]"
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
                     + f"  \n{linea_web(c.codigo, producto)}" + con_vale_salud(c.codigo, filas),
-                    {**en_la_ficha(linea_accion(c, web)), "Laboratorio": c.laboratorio,
+                    {"🔢 Código de barras": c.codigo, "🆔 ID (página web)": (web or {}).get("sku", ""),
+                     **en_la_ficha(linea_accion(c, web)), "Laboratorio": c.laboratorio,
                      **datos_web(c.codigo, producto, con_descripcion=False),
                      **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
+        mostrar_beneficios(producto, c.laboratorio)
     if len(por_producto) > maximo:
         st.caption(f"…y {len(por_producto) - maximo} presentaciones más en el vademécum.")
     if por_producto:
-        st.caption(f"💡 {accion.AVISO}")
+        ayuda_oculta(accion.AVISO)
     return bool(por_producto)
 
 
@@ -3183,6 +3232,7 @@ def referencia(nombre: str, ean: str = "", sku: str = "", marca: str = "", web: 
 def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
     """Productos de la lista completa de Zafiro Mitre (código exacto o nombre): precio regular de cualquier artículo,
     tenga o no oferta (pedido de Edu, 11/12/2026: la app como respaldo si se cae Zafiro)."""
+    ya_codigos = ya_codigos | st.session_state.get("ean_en_fichas", set())
     lista = [z for z in zafiro.buscar(pregunta, 8) if z["ean"] not in ya_codigos]
     if not lista:
         return False
@@ -3193,6 +3243,7 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
         st.markdown(f"**{z['producto']}** {z['presentacion']}".rstrip()
                     + (f"  \n{z['laboratorio']}" if z["laboratorio"] else "")
                     + f"  \n{precio}  \n🔢 {z['ean']}")
+        mostrar_beneficios(z["producto"], z["laboratorio"])
         st.divider()
     return True
 
@@ -3580,7 +3631,8 @@ if consultas.ARCHIVO.exists():
                     # Respuesta principal del producto: ofertas o, si no, la página web (pedido de Edu, 2/12/2026).
                     cartel_de_producto(pregunta, encontradas, en_cajon, del_catalogo)
                     # Medicamento: todo lo cargado en una sola respuesta, con un resumen arriba (pedido de Edu, 27/11/2026).
-                    resumen_del_producto(pregunta, encontradas, en_cajon)
+                    if encontradas or en_cajon:
+                        resumen_del_producto(pregunta, encontradas, en_cajon)
                 if en_cajon:
                     mostrar_cajones(en_cajon)
                 if r["hoy"]:
