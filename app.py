@@ -2313,7 +2313,7 @@ def mostrar_cajones(encontrados) -> None:
     st.divider()
 
 
-def mostrar_ofertas(lista, hoy) -> None:
+def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
     precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
         foto = miniatura(o.codigo, o.id, f"{o.producto} {o.presentacion}".strip()) if i < MINIATURAS_MAX else None
@@ -2325,7 +2325,7 @@ def mostrar_ofertas(lista, hoy) -> None:
                       if web.get("precio") and paga and web["precio"] < paga else "")
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
         con_miniatura(foto, con_id_al_lado(ofertas.ficha_destacada(o, hoy, mas_barata), o.id),
-                      {"🔢 Código de barras": o.codigo,
+                      {"🔢 Código de barras": o.codigo, **(extra_ficha or {}),
                        **en_la_ficha(referencia(nombre_o, o.codigo, o.id)),
                        "Laboratorio": o.laboratorio, "Nota": nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
@@ -3233,15 +3233,35 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
     """Productos de la lista completa de Zafiro Mitre (código exacto o nombre): precio regular de cualquier artículo,
     tenga o no oferta (pedido de Edu, 11/12/2026: la app como respaldo si se cae Zafiro)."""
     ya_codigos = ya_codigos | st.session_state.get("ean_en_fichas", set())
-    lista = [z for z in zafiro.buscar(pregunta, 8) if z["ean"] not in ya_codigos]
     manuales = seccion_precios.articulos_manuales(pregunta)
+    # Un artículo a mano unido a un código de Zafiro reemplaza esa fila (se muestra una sola; el dato de Zafiro
+    # queda en la lista: Edu, 11/12/2026).
+    unidos = set()
+    for b in manuales:
+        u = re.search(r"código (\S+) de Zafiro", str(b.get("nota", "")))
+        fz = zafiro.ficha(u.group(1)) if u else None
+        if fz:
+            unidos.add(fz["ean"])
+    lista = [z for z in zafiro.buscar(pregunta, 8) if z["ean"] not in ya_codigos and z["ean"] not in unidos]
+    con_oferta = [b for b in manuales if b.get("descuento")]
     for b in manuales:  # artículos agregados a mano (código nuevo): mismo formato
+        if b in con_oferta:
+            continue  # los que tienen oferta salen abajo, como cualquier oferta (con imprimir y agregar)
         lista.append({"ean": str(b["codigo"]).lstrip("0"), "producto": b["producto"], "presentacion": b["presentacion"],
                       "laboratorio": b["laboratorio"], "precio": float(b["precio"]) if b.get("precio") else None,
                       "a_mano": True, "descuento": float(b["descuento"]) if b.get("descuento") else None,
                       "hasta": b.get("hasta", "")})
-    if not lista:
+    if not lista and not con_oferta:
         return False
+    if con_oferta:
+        st.markdown("<small>✋ Cargado a mano (Omar lo confirma)</small>", unsafe_allow_html=True)
+        for b in con_oferta:
+            unido = re.search(r"código (\S+) de Zafiro", str(b.get("nota", "")))
+            interno = zafiro.id_interno(unido.group(1)) if unido else ""
+            mostrar_ofertas([carteles.oferta_de_borrador(b)], consultas.hoy_argentina(),
+                            {"🆔 ID (Zafiro)": interno} if interno else None)
+    if not lista:
+        return True
     st.markdown(f"<small>💲 Lista de Zafiro (precio regular) · {len(lista)}</small>", unsafe_allow_html=True)
     for z in lista:
         precio = f"💲 **Precio Zafiro: {pesos(z['precio'])}** (regular, sin descuento)" if z["precio"] \

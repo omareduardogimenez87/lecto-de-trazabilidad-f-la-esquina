@@ -43,6 +43,12 @@ def ficha(codigo: str) -> dict | None:
     return _armar(r) if r else None
 
 
+def id_interno(codigo: str) -> str:
+    """Código interno de Zafiro (10 dígitos, ej. 0000148336) de un código de barras o interno."""
+    r = _filas(_mtime()).get(_de_zafiro(codigo))
+    return (r.get("id") or "").zfill(10) if r and r.get("id") else ""
+
+
 def _armar(r: dict) -> dict:
     nombre, _, resto = (r.get("descripcion") or "").partition("|")
     return {"ean": r["ean"], "producto": nombre.strip(), "presentacion": resto.replace("|", " ").strip(),
@@ -83,10 +89,18 @@ def _equivalentes(mtime: float = 0.0) -> dict[str, str]:
         return {r["codigo"].lstrip("0"): r["codigo_zafiro"].lstrip("0") for r in csv.DictReader(f)}
 
 
+@lru_cache(maxsize=1)
+def _por_codigo_interno(mtime: float = 0.0) -> dict[str, str]:
+    """Código interno de Zafiro (el de 10 dígitos, ej. 0000148336) -> código de barras de la fila."""
+    return {r["id"]: e for e, r in _filas(mtime).items() if r.get("id")}
+
+
 def _de_zafiro(codigo: str) -> str:
     c = _limpio(codigo)
     if c in _filas(_mtime()):
         return c
+    if c in _por_codigo_interno(_mtime()):  # el código interno de Zafiro, con o sin ceros adelante
+        return _por_codigo_interno(_mtime())[c]
     m = ARCHIVO_EQUIV.stat().st_mtime if ARCHIVO_EQUIV.exists() else 0.0
     return _equivalentes(m).get(c, c)
 

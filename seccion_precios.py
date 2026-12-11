@@ -553,7 +553,7 @@ def formulario_agregar(clave: str, codigo: str = "") -> None:
     with st.form(f"agregar_{clave}", border=False):
         c1, c2 = st.columns(2)
         cod = c1.text_input("Código de barras", codigo, key=f"ag_cod_{clave}")
-        uni = c2.text_input("Unificar con el código de Zafiro (si es el mismo artículo)", key=f"ag_uni_{clave}",
+        uni = c2.text_input("Unificar con el código de Zafiro (de barras o interno, con o sin ceros)", key=f"ag_uni_{clave}",
                             placeholder="Opcional")
         nombre = st.text_input("Nombre", key=f"ag_nom_{clave}", placeholder="Ej. FABOGESIC IBUPROFENO 600 MG")
         c3, c4 = st.columns(2)
@@ -574,7 +574,8 @@ def formulario_agregar(clave: str, codigo: str = "") -> None:
         st.error("Completá el código de barras y el nombre.")
         return
     if uni.strip() and de_otro is None:
-        st.error(f"El código {uni.strip()} no está en la lista de Zafiro: revisalo o dejá el precio a mano.")
+        st.error(f"El código {uni.strip()} no está en la lista de Zafiro (probé el de barras y el interno): "
+                 "revisalo o dejá el precio a mano.")
         return
     regular = float(precio) or de_otro
     if not regular:
