@@ -1726,6 +1726,9 @@ def validar_en_trazabilidad(clave: str) -> None:
         import informe_precios
 
         informe_precios.mostrar("omar")
+        import comparar_zafiro  # pantalla temporal del 11/12/2026: borrar cuando Omar termine
+
+        comparar_zafiro.mostrar()
 
 
 def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> None:
