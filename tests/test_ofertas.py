@@ -45,7 +45,8 @@ def test_calcula_lo_que_paga_el_cliente():
 
 
 def test_sin_precio_no_inventa():
-    aspirina = ofertas.por_codigo(LISTA, "7793640002673")[0]
+    # El lector tal cual (sin el precio de Zafiro, que completa a los que no traen precio propio).
+    aspirina = ofertas.por_codigo(ofertas.leer.__wrapped__(), "7793640002673")[0]
     assert aspirina.precio is None and ofertas.SIN_PRECIO in ofertas.ficha(aspirina, HOY)
 
 

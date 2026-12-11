@@ -49,3 +49,20 @@ def test_pantalla_productos_sin_precio():
     assert not at.exception
     assert any("Faltan" in m.value for m in at.markdown)
     assert at.selectbox(key="sinprecio_lab").options[0] == "Todos"
+
+
+def test_precio_de_zafiro_sale_solo_si_no_hay_precio_propio():
+    from datetime import date
+
+    from lector import zafiro
+    from lector.ofertas import Oferta
+
+    base = dict(id="x", producto="FABOGESIC 400 RA", presentacion="x 10", laboratorio="", oferta="Descuento",
+                descuento=0.5, desde=None, hasta=None, nota="")
+    sin = Oferta(codigo="7798032935096", precio=None, **base)
+    con = Oferta(codigo="7798032935096", precio=9999.0, **base)
+    otro = Oferta(codigo="1234", precio=None, **base)
+    a, b, c = zafiro.completar([sin, con, otro])
+    assert abs(a.precio - 4566.45) < 0.01 and abs(a.paga_el_cliente() - 2283.23) < 0.01 and zafiro.NOTA in a.nota
+    assert b.precio == 9999.0 and c.precio is None
+    assert zafiro.precio("0007798032935096") == a.precio

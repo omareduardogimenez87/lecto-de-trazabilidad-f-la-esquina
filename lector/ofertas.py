@@ -134,7 +134,10 @@ def mismo_codigo(a: str, b: str) -> bool:
     a, b = solo_digitos(a).lstrip("0"), solo_digitos(b).lstrip("0")
     return bool(a) and a == b
 
+from .zafiro import con_zafiro  # noqa: E402
 
+
+@con_zafiro
 def leer(archivo: Path | None = None) -> list[Oferta]:
     from openpyxl import load_workbook
 
@@ -258,6 +261,7 @@ def _vigencia_del_titulo(filas, hoy: date | None = None) -> tuple[date | None, d
     return None, None
 
 
+@con_zafiro
 def leer_mes(archivo: Path = ARCHIVO_MES, hoy: date | None = None) -> list[Oferta]:
     from openpyxl import load_workbook
 
