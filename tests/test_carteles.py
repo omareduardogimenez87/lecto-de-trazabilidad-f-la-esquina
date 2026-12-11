@@ -879,3 +879,9 @@ def test_agregar_articulo_a_mano_y_verlo_en_el_asistente(monkeypatch):
     textos = " ".join(m.value for m in at.markdown)
     assert "FABOGESIC IBUPROFENO 600 MG" in textos and "Cargado a mano" in textos and "1.119" in textos
     assert "10 % de descuento" in textos and "1.007" in textos and "sin vencimiento" in textos
+
+
+def test_zafiro_acepta_el_codigo_interno_con_o_sin_ceros():
+    from lector import zafiro
+    assert zafiro.precio("148336") == zafiro.precio("0000148336") == 1118.72
+    assert zafiro.ficha("148336")["producto"] == "IBUPROFENO 600MG X 10 GENERICO"

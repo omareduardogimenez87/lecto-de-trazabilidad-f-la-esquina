@@ -83,10 +83,18 @@ def _equivalentes(mtime: float = 0.0) -> dict[str, str]:
         return {r["codigo"].lstrip("0"): r["codigo_zafiro"].lstrip("0") for r in csv.DictReader(f)}
 
 
+@lru_cache(maxsize=1)
+def _por_codigo_interno(mtime: float = 0.0) -> dict[str, str]:
+    """Código interno de Zafiro (el de 10 dígitos, ej. 0000148336) -> código de barras de la fila."""
+    return {r["id"]: e for e, r in _filas(mtime).items() if r.get("id")}
+
+
 def _de_zafiro(codigo: str) -> str:
     c = _limpio(codigo)
     if c in _filas(_mtime()):
         return c
+    if c in _por_codigo_interno(_mtime()):  # el código interno de Zafiro, con o sin ceros adelante
+        return _por_codigo_interno(_mtime())[c]
     m = ARCHIVO_EQUIV.stat().st_mtime if ARCHIVO_EQUIV.exists() else 0.0
     return _equivalentes(m).get(c, c)
 
