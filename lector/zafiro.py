@@ -57,8 +57,14 @@ def _armar(r: dict) -> dict:
 
 
 def _sin_tildes(t: str) -> str:
+    """Minúsculas y sin tildes; "genérico/generica/gen." valen todos "gen" (Edu, 12/12/2026)."""
+    import re
     import unicodedata
-    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+    t = "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+    return re.sub(r"\bgener\w*", "gen", t)
+
+
+normalizar = _sin_tildes
 
 
 def buscar(texto: str, maximo: int = 8) -> list[dict]:

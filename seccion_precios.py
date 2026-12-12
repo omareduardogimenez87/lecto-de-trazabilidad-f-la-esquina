@@ -543,7 +543,7 @@ def articulos_manuales(texto: str, maximo: int = 8) -> list[dict]:
     t = (texto or "").strip()
     if not t:
         return []
-    palabras = ofertas.normalizar(t).split()
+    palabras = zafiro.normalizar(t).split()
     vistos, salida = set(), []
     for b in reversed(_borradores()):  # el último cargado primero
         if b.get("estado") not in (registro.APROBADO, registro.TEMPORAL) or "a mano" not in str(b.get("nota", "")):
@@ -551,27 +551,28 @@ def articulos_manuales(texto: str, maximo: int = 8) -> list[dict]:
         cod = str(b.get("codigo", "")).lstrip("0")
         if cod in vistos:
             continue
-        nombre = ofertas.normalizar(f"{b.get('producto', '')} {b.get('presentacion', '')} {b.get('laboratorio', '')}")
+        nombre = zafiro.normalizar(f"{b.get('producto', '')} {b.get('presentacion', '')} {b.get('laboratorio', '')}")
         if (t.isdigit() and cod == t.lstrip("0")) or (not t.isdigit() and palabras and all(w in nombre for w in palabras)):
             vistos.add(cod)
             salida.append(b)
     return salida[:maximo]
 
 
-def formulario_agregar(clave: str, codigo: str = "") -> None:
+def formulario_agregar(clave: str, codigo: str = "", nombre: str = "", presentacion: str = "", laboratorio: str = "",
+                       precio: float = 0.0, unificar: str = "") -> None:
     """➕ Agregar un artículo a mano (Edu, 11/12/2026): código nuevo, que no está en Zafiro ni en las listas
     (por ejemplo un genérico que se vende por blíster). Queda temporal hasta que Omar lo confirme; si lo carga
     Omar, queda aprobado. "Unificar con" toma el precio de otro código de Zafiro que es el mismo artículo."""
     with st.form(f"agregar_{clave}", border=False):
         c1, c2 = st.columns(2)
         cod = c1.text_input("Código de barras", codigo, key=f"ag_cod_{clave}")
-        uni = c2.text_input("Unificar con el código de Zafiro (de barras o interno, con o sin ceros)", key=f"ag_uni_{clave}",
-                            placeholder="Opcional")
-        nombre = st.text_input("Nombre", key=f"ag_nom_{clave}", placeholder="Ej. FABOGESIC IBUPROFENO 600 MG")
+        uni = c2.text_input("Unificar con el código de Zafiro (de barras o interno, con o sin ceros)", unificar,
+                            key=f"ag_uni_{clave}", placeholder="Opcional")
+        nombre = st.text_input("Nombre", nombre, key=f"ag_nom_{clave}", placeholder="Ej. FABOGESIC IBUPROFENO 600 MG")
         c3, c4 = st.columns(2)
-        pres = c3.text_input("Presentación", key=f"ag_pre_{clave}", placeholder="Ej. blíster x 10 comp.")
-        lab = c4.text_input("Laboratorio o marca", key=f"ag_lab_{clave}")
-        precio = st.number_input("💲 Precio regular de Zafiro $ (si unificás, puede quedar en 0)", 0.0, value=0.0,
+        pres = c3.text_input("Presentación", presentacion, key=f"ag_pre_{clave}", placeholder="Ej. blíster x 10 comp.")
+        lab = c4.text_input("Laboratorio o marca", laboratorio, key=f"ag_lab_{clave}")
+        precio = st.number_input("💲 Precio regular de Zafiro $ (si unificás, puede quedar en 0)", 0.0, value=float(precio or 0),
                                  step=100.0, format="%.2f", key=f"ag_pr_{clave}")
         with st.expander("Oferta (si tiene)"):
             c5, c6 = st.columns(2)

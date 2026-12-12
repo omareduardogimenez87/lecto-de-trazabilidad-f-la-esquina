@@ -3289,6 +3289,13 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
                        **datos_web(z["ean"], nombre, con_descripcion=False),
                        **lo_que_hay_cargado(nombre, z["ean"], laboratorio=z["laboratorio"], con_oferta=False)})
         mostrar_beneficios(z["producto"], z["laboratorio"])
+        if not z.get("a_mano"):  # ⋯ Editar: cargar la oferta o unificarlo con otro código (Edu, 12/12/2026)
+            with st.popover("⋯ Editar o cargar oferta", type="tertiary"):
+                st.caption("Cambiá el nombre, el código o el precio, sumá una oferta o unilo con otro código de barras. "
+                           "Queda como artículo cargado a mano y Omar lo confirma.")
+                seccion_precios.formulario_agregar(f"z_{z['ean']}", z["ean"], z["producto"], z["presentacion"],
+                                                   z["laboratorio"], z["precio"] or 0.0,
+                                                   zafiro.id_interno(z["ean"]) or z["ean"])
         if not z.get("descuento"):  # con oferta a mano ya sale su cartel
             seccion_precios.boton_imprimir_regular(z["ean"], z["producto"], z["presentacion"], z["laboratorio"],
                                                    z["precio"], "zafiro")
@@ -3701,12 +3708,14 @@ if consultas.ARCHIVO.exists():
                     st.markdown(f"**{q}**  \n{resp}")
                     st.divider()
                 en_vademecum = fichas_de_vademecum(pregunta) if not cobertura else (bool(filas) or hay_alfabeta)
+                # Zafiro (y los artículos cargados a mano) primero: coinciden con todas las palabras y traen el precio
+                # (Edu, 12/12/2026: "ibuprofeno 600 gen" lo mostraba al final).
+                de_zafiro = mostrar_de_zafiro(pregunta, {o.codigo.lstrip("0") for o in encontradas if o.codigo}) \
+                    if not cobertura else False
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
                 ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
-                de_zafiro = mostrar_de_zafiro(pregunta, {o.codigo.lstrip("0") for o in encontradas if o.codigo}) \
-                    if not cobertura else False
                 de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
                 if not (de_zafiro or r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
                         or en_vademecum or de_la_web or de_instructivos or de_bonos):
