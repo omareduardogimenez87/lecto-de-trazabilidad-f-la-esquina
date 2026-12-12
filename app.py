@@ -3289,6 +3289,13 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
                        **datos_web(z["ean"], nombre, con_descripcion=False),
                        **lo_que_hay_cargado(nombre, z["ean"], laboratorio=z["laboratorio"], con_oferta=False)})
         mostrar_beneficios(z["producto"], z["laboratorio"])
+        if not z.get("a_mano"):  # ⋯ Editar: cargar la oferta o unificarlo con otro código (Edu, 12/12/2026)
+            with st.popover("⋯ Editar o cargar oferta", type="tertiary"):
+                st.caption("Cambiá el nombre, el código o el precio, sumá una oferta o unilo con otro código de barras. "
+                           "Queda como artículo cargado a mano y Omar lo confirma.")
+                seccion_precios.formulario_agregar(f"z_{z['ean']}", z["ean"], z["producto"], z["presentacion"],
+                                                   z["laboratorio"], z["precio"] or 0.0,
+                                                   zafiro.id_interno(z["ean"]) or z["ean"])
         if not z.get("descuento"):  # con oferta a mano ya sale su cartel
             seccion_precios.boton_imprimir_regular(z["ean"], z["producto"], z["presentacion"], z["laboratorio"],
                                                    z["precio"], "zafiro")

@@ -967,3 +967,22 @@ def test_ibuprofeno_600_gen_o_generico_sale_primero_el_generico(monkeypatch):
         pos = next(i for i, t in enumerate(textos) if "IBUPROFENO 600MG X 10 GENERICO" in t)
         catalogo = [i for i, t in enumerate(textos) if "Catálogo de productos" in t]
         assert not catalogo or pos < catalogo[0], q
+
+
+def test_resultado_de_zafiro_se_puede_editar_y_unir_con_otro_codigo(monkeypatch):
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "_es_omar", lambda: False)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("ibuprofeno 600 generico")
+    at.button(key="btn_buscar").click().run()
+    k = "z_109"
+    at.text_input(key=f"ag_cod_{k}").input("7798032938158")
+    at.number_input(key=f"ag_pc_{k}").set_value(10)
+    next(b for b in at.button if "Guardar artículo" in b.label).click().run()
+    assert not at.exception
+    at.text_input(key="consulta_txt").input("7798032938158")
+    at.button(key="btn_buscar").click().run()
+    textos = " ".join(m.value for m in at.markdown)
+    assert "IBUPROFENO 600MG X 10 GENERICO" in textos and "de descuento" in textos and "0000148336" in textos
