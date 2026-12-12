@@ -927,7 +927,8 @@ def test_editar_nombre_presentacion_e_id_de_un_articulo_a_mano(monkeypatch):
     at.button(key="btn_buscar").click().run()
     assert "borrador-" not in " ".join(m.value for m in at.markdown)  # el ID interno del borrador no se muestra
     k = "imp_ofertas_7798032938158"
-    at.selectbox(key=f"lab_pop_quien_{k}").select_index(0).run()
+    at.session_state["persona_activa"] = "Silvia"  # ya eligió su avatar al entrar: no se pregunta
+    at.run()
     at.text_input(key=f"lab_pop_nom_{k}").input("FABOGESIC IBUPROFENO 600 MG X10 GEN.")
     at.text_input(key=f"lab_pop_id_{k}").input("148336").run()
     next(b for b in at.button if "Guardar precio" in b.label).click().run()
