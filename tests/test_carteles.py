@@ -927,7 +927,8 @@ def test_editar_nombre_presentacion_e_id_de_un_articulo_a_mano(monkeypatch):
     at.button(key="btn_buscar").click().run()
     assert "borrador-" not in " ".join(m.value for m in at.markdown)  # el ID interno del borrador no se muestra
     k = "imp_ofertas_7798032938158"
-    at.selectbox(key=f"lab_pop_quien_{k}").select_index(0).run()
+    at.session_state["persona_activa"] = "Silvia"  # ya eligió su avatar al entrar: no se pregunta
+    at.run()
     at.text_input(key=f"lab_pop_nom_{k}").input("FABOGESIC IBUPROFENO 600 MG X10 GEN.")
     at.text_input(key=f"lab_pop_id_{k}").input("148336").run()
     next(b for b in at.button if "Guardar precio" in b.label).click().run()
@@ -986,3 +987,20 @@ def test_resultado_de_zafiro_se_puede_editar_y_unir_con_otro_codigo(monkeypatch)
     at.button(key="btn_buscar").click().run()
     textos = " ".join(m.value for m in at.markdown)
     assert "IBUPROFENO 600MG X 10 GENERICO" in textos and "de descuento" in textos and "0000148336" in textos
+
+
+def test_quien_lo_carga_segun_perfil():
+    from streamlit.testing.v1 import AppTest
+    import seccion_precios
+
+    def app():
+        import streamlit as st
+        import seccion_precios as sp
+        st.session_state["perfil"] = "Farmacéuticas"
+        st.session_state["persona_activa"] = "Claudia"
+        o, i = sp._quienes_del_perfil()
+        st.write(f"{o}|{i}")
+
+    at = AppTest.from_function(app).run()
+    txt = at.markdown[0].value
+    assert "Claudia Spinatto" in txt and "Fernanda Caro" in txt and "Blanca" not in txt and txt.endswith("|0")

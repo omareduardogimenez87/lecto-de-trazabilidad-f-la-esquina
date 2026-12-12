@@ -620,6 +620,28 @@ def _es_omar() -> bool:
     return bool(p) and p["nombre"].split()[0].lower() == "omar"
 
 
+def _quienes_del_perfil() -> tuple[list[str], int | None]:
+    """Para "¿Quién lo carga?" fuera de Gestión de Precios (Edu, 12/12/2026): solo la gente del perfil con que
+    se entró, y ya elegida la persona activa. Sin perfil: todo el personal."""
+    import perfiles
+    import quien_sos
+
+    gente = personal.cargar()
+    perfil = st.session_state.get("perfil")
+    cortos = perfiles.personas(perfil, "precios") or perfiles.quienes(perfil) or None
+    if cortos:
+        elegidos = [p for p in (personal.buscar(c, gente) for c in cortos) if p]
+        gente = elegidos or gente
+
+    def rotulo(p: dict) -> str:
+        return f"{p['nombre']} ({p['puesto']})" if p.get("puesto") else p["nombre"]
+
+    opciones = [rotulo(p) for p in gente]
+    activa = st.session_state.get(quien_sos.ACTIVA) or perfiles.yo(perfil)
+    p = personal.buscar(activa, gente) if activa else None
+    return opciones, (opciones.index(rotulo(p)) if p and rotulo(p) in opciones else None)
+
+
 def _nombre_activo() -> str:
     p = personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar())
     if not p:
@@ -1413,10 +1435,13 @@ def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_a
     nombre = _nombre_activo()
     if not nombre and k.startswith("imp_"):
         # Desde el Asistente o Reportes (fuera de Gestión de Precios) no hay 👤 ¿Quién sos?: se elige acá.
-        gente = personal.cargar()
-        nombre = st.selectbox("¿Quién lo carga?", [f"{p['nombre']} ({p['puesto']})" if p.get("puesto") else p["nombre"]
-                                                   for p in gente], index=None, key=f"lab_pop_quien_{k}",
-                              placeholder="Tocá tu nombre") or ""
+        opciones, por_defecto = _quienes_del_perfil()
+        if por_defecto is not None:  # ya inició sesión: se toma esa persona, sin preguntar (Edu, 12/12/2026)
+            nombre = opciones[por_defecto]
+            st.caption(f"👤 Lo carga: {nombre}")
+        else:  # sin avatar elegido: se pide elegirlo antes (Edu, 12/12/2026: al poner la clave ya lo pide)
+            nombre = ""
+            st.caption("☝️ Elegí tu avatar al entrar para poder guardar.")
     precio = st.number_input("Precio regular $", 0.0, value=o.precio, step=100.0, format="%.2f",
                              key=f"lab_pop_precio_{k}", placeholder="Ej. 25000")
     if not nombre and not k.startswith("imp_"):
