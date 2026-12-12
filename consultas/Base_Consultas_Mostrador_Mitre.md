@@ -185,7 +185,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | NOBIS | ✅ Sí | Compañía | D | Plataforma CSF | Membrete (se puede agregar) |
 | Boreal | ✅ Sí | Colegio | C | Zafiro · respaldo Mis Validaciones (n° 999) | Tope por renglón |
 | OSDOP | ✅ Sí | Otros convenios | B | Zafiro (n° receta = n° recetario oficial) | **El cliente firma la FACTURA** (confirmado por Edu 23/11). Se imprimen factura y preventa. No modificar este procedimiento |
-| Sancor | ✅ Sí | Colegio | E | Farma Observer + token → Zafiro | Pegar debajo del observer |
+| Sancor | ❌ No | Colegio | E | Farma Observer + token → Zafiro | La Mitre ya no la trabaja (lo informó Omar el 12/12/2026). Antes: pegar debajo del observer |
 | Swiss Medical | ✅ Sí | Directo | B | Zafiro con token | Con autorización especial se fuerza. **Desde el 1/12/2026 solo receta electrónica** (manuscritas solo magistrales o fuera de Manual Farmacéutico, por DDM). Buscá "swiss" para el paso a paso |
 | Ospatca | ✅ Sí | Colegio | C | Zafiro / Mis Validaciones | |
 | Poder Judicial | ✅ Sí | Colegio | B | IMED (70 %) | Otro % con autorización → modo local |
@@ -235,7 +235,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 > ⚠️ PAMI y MPN por FACAF vs por Colegio/COFA: falta saber qué cambia en la práctica.
 
 ### 4.2 Las 10 que más entran (orden de uso en la Mitre) ✅
-PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Sancor · Swiss Medical · Serv. Social Municipal.
+PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Swiss Medical · Serv. Social Municipal.
 
 ### 4.3 Formas de carga (A–E)
 
@@ -283,7 +283,7 @@ PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Sancor · Swiss Med
 
 | Obra social | Dónde figura distinto en el cartel |
 |---|---|
-| La mayoría (Iosep, Municipal, Boreal, Ospatca, Ospe, Sadaic, San Pedro, Sancor, Medicus, Medife, Osde, Camioneros, etc.) | En las 10 columnas |
+| La mayoría (Iosep, Municipal, Boreal, Ospatca, Ospe, Sadaic, San Pedro, Medicus, Medife, Osde, Camioneros, etc.) | En las 10 columnas |
 | Poder Judicial | Todas menos La Esquina SRL |
 | Scis | Todas menos Bolivia y Oeste |
 | Red de Seguro | Todas menos Chasqui, Bolivia y Oeste |
