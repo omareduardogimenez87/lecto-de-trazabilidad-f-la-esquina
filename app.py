@@ -661,9 +661,11 @@ def _salir_del_perfil() -> None:
 # nuevo. Ahora al entrar queda una ficha firmada (12 h) en la dirección y en el navegador de esa compu; al volver,
 # entra solo. Se borra con Salir y deja de valer si se cambia la contraseña.
 _FICHA = "trz_ficha"  # nombre de la cookie (la ficha firmada); también se acepta en la dirección como ?f=
-_COOKIE = "path=/; max-age=%d; samesite=lax" % (perfiles.HORAS_RECORDAR * 3600)
-if st.session_state.pop("borrar_ficha", False):
-    components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0'}}catch(e){{}}</script>",
+_COOKIE = "path=/; max-age=%d; samesite=none; secure" % (perfiles.HORAS_RECORDAR * 3600)
+_acaba_de_salir = st.session_state.pop("borrar_ficha", False)
+if _acaba_de_salir:
+    st.query_params.pop("f", None)
+    components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0; samesite=none; secure'}}catch(e){{}}</script>",
                     height=0)
 if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_state.get("ficha_leida"):
     st.session_state["ficha_leida"] = True  # solo al abrir; después de Salir no vuelve a entrar sola
