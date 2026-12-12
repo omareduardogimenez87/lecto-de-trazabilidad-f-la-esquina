@@ -1436,8 +1436,12 @@ def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_a
     if not nombre and k.startswith("imp_"):
         # Desde el Asistente o Reportes (fuera de Gestión de Precios) no hay 👤 ¿Quién sos?: se elige acá.
         opciones, por_defecto = _quienes_del_perfil()
-        nombre = st.selectbox("¿Quién lo carga?", opciones, index=por_defecto, key=f"lab_pop_quien_{k}",
-                              placeholder="Tocá tu nombre") or ""
+        if por_defecto is not None:  # ya inició sesión: se toma esa persona, sin preguntar (Edu, 12/12/2026)
+            nombre = opciones[por_defecto]
+            st.caption(f"👤 Lo carga: {nombre}")
+        else:  # nadie eligió todavía: solo la gente del perfil
+            nombre = st.selectbox("¿Quién lo carga?", opciones, index=None, key=f"lab_pop_quien_{k}",
+                                  placeholder="Tocá tu nombre") or ""
     precio = st.number_input("Precio regular $", 0.0, value=o.precio, step=100.0, format="%.2f",
                              key=f"lab_pop_precio_{k}", placeholder="Ej. 25000")
     if not nombre and not k.startswith("imp_"):
