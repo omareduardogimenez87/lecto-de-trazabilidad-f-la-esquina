@@ -1584,8 +1584,10 @@ def test_imprimir_cartel_desde_reportes_a_german():
     assert any(b.key and b.key.startswith("tanda_german_") for b in at.button)
 
 
-def test_vista_general_en_gestion_de_precios():
+def test_vista_general_en_gestion_de_precios(monkeypatch):
     """📋 Vista general al lado de las opciones de Ver por: todo de un vistazo, un renglón por artículo (Omar, 7/12/2026)."""
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: __import__("datetime").date(2026, 12, 16))  # 2da tanda de diciembre (15-12 al 03-01)
     at = AppTest.from_file(APP, default_timeout=90)
     at.session_state["modo_precios"] = True
     at.secrets["fotos_tienda"] = False

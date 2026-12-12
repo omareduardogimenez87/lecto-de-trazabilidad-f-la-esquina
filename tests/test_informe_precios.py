@@ -28,8 +28,9 @@ def test_archivo_viejo_de_impresos_suma_la_columna_usuario():
     assert list(df["nombre"]) == ["X", "Y"] and list(df["usuario"]) == ["", "Sabrina"]
 
 
-def test_carteles_otc_sin_imprimir_por_rubro():
-    dia = date(2026, 12, 2)
+def test_carteles_otc_sin_imprimir_por_rubro(monkeypatch):
+    dia = date(2026, 12, 16)
+    monkeypatch.setattr(registro, "ahora", lambda: datetime(2026, 12, 16, 10, 0))  # dentro de la vigencia (15-12 al 03-01)
     lista = ofertas.leer_mes(hoy=dia)
     nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
     df = registro.leer_impresos()

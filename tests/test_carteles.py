@@ -440,9 +440,9 @@ def test_ofertas_del_mes_de_sucursales():
     from datetime import date
     from lector import ofertas
 
-    lista = ofertas.leer_mes(hoy=date(2026, 12, 1))
-    assert lista and all((o.desde, o.hasta) == (date(2026, 12, 1), date(2026, 12, 13)) for o in lista)
-    assert all(o.vigencia(date(2026, 12, 14)) == "vencida" for o in lista)
+    lista = ofertas.leer_mes(hoy=date(2026, 12, 16))
+    assert lista and all((o.desde, o.hasta) == (date(2026, 12, 15), date(2027, 1, 3)) for o in lista)
+    assert all(o.vigencia(date(2027, 1, 4)) == "vencida" for o in lista)
     nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
     assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio == 56913
     assert carteles.cartel_de(nutrilon).formato == "B"  # los 50 % ya no van como 2x1 (Omar, 1/12)
@@ -483,26 +483,26 @@ def test_ofertas_del_mes_avisa_si_el_porcentaje_y_el_precio_no_cierran(tmp_path)
 def test_descuentos_comerciales_otc_dos_archivos():
     from lector import ofertas
 
-    lista = ofertas.leer_mes(hoy=date(2026, 12, 1))
-    con, sin = carteles.carteles_del_mes(lista, date(2026, 12, 2))
-    assert len(con) == 308 and len(sin) == 17
+    lista = ofertas.leer_mes(hoy=date(2026, 12, 16))
+    con, sin = carteles.carteles_del_mes(lista, date(2026, 12, 16))
+    assert len(con) == 283 and len(sin) == 21
     assert all(c.oferta and c.descuento for c in con) and all(c.oferta is None for c in sin)
-    assert carteles.carteles_del_mes(lista, date(2026, 12, 14)) == ([], [])  # vencidas: nada
-    solo, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), ["Jabones"])
+    assert carteles.carteles_del_mes(lista, date(2027, 1, 4)) == ([], [])  # vencidas: nada
+    solo, _ = carteles.carteles_del_mes(lista, date(2026, 12, 16), ["Jabones"])
     assert solo and len(solo) < 10
     # Por grupo (Omar, 1/12): marca, proveedor, % y búsqueda por nombre.
-    huggies, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), criterio="Marca", grupos=["HUGGIES"])
+    huggies, _ = carteles.carteles_del_mes(lista, date(2026, 12, 16), criterio="Marca", grupos=["HUGGIES"])
     assert len(huggies) > 30 and all("HUG" in c.nombre for c in huggies)
     assert carteles.marca_del_mes(ofertas.por_codigo(lista, "7790250040897")[0]) == "BABYSEC"  # "PL BABYSEC..."
-    mitad, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), criterio="% de descuento", grupos=["50%"])
+    mitad, _ = carteles.carteles_del_mes(lista, date(2026, 12, 16), criterio="% de descuento", grupos=["50%"])
     assert mitad and all(c.descuento == 0.5 for c in mitad)
-    nutrilon, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), buscar="nutrilon")
+    nutrilon, _ = carteles.carteles_del_mes(lista, date(2026, 12, 16), buscar="nutrilon")
     assert nutrilon and all("NUTRILON" in c.nombre for c in nutrilon)
 
 
 def test_descuentos_comerciales_otc_en_gestion_de_precios(monkeypatch):
     import seccion_precios
-    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 2))
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
@@ -514,7 +514,9 @@ def test_descuentos_comerciales_otc_en_gestion_de_precios(monkeypatch):
     assert any("Ofertas Perfu/Salón" in m.value for m in at.markdown)
 
 
-def test_imprimir_por_marca_desde_gestion_de_precios():
+def test_imprimir_por_marca_desde_gestion_de_precios(monkeypatch):
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: __import__("datetime").date(2026, 12, 16))  # 2da tanda de diciembre (15-12 al 03-01)
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
@@ -583,7 +585,7 @@ def test_elegir_uno_por_uno_por_rubro_marca_y_descuento(monkeypatch):
     from streamlit.testing.v1 import AppTest
 
     import seccion_precios
-    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 2))
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 16))
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
@@ -617,7 +619,7 @@ def test_lapiz_solo_en_los_que_no_tienen_precio(monkeypatch):
     from datetime import date as _date
 
     import seccion_precios
-    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 2))
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 16))
     seccion_precios._aprobados_cache.clear()
     at = AppTest.from_file(APP, default_timeout=120)
     at.secrets["fotos_tienda"] = False
@@ -682,8 +684,10 @@ def test_porcentajes_de_mayor_a_menor():
     assert [f for f, _ in seccion_precios.FILTROS_MES] == ["Rubro (leches, pañales, capilares…)", "Marca", "% de descuento"]
 
 
-def test_ver_por_2x1_en_lugar_de_toda_la_linea():
+def test_ver_por_2x1_en_lugar_de_toda_la_linea(monkeypatch):
     """Omar, 5/12/2026: en "Ver por" se sacó "📦 Toda la línea" y va "2️⃣ 2x1"; los 2x1 no están en los otros grupos."""
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: __import__("datetime").date(2026, 12, 16))  # 2da tanda de diciembre (15-12 al 03-01)
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
@@ -707,8 +711,10 @@ def test_ver_por_2x1_en_lugar_de_toda_la_linea():
     assert not at.exception and any("2X1" in c.label for c in at.checkbox)
 
 
-def test_boton_2x1_y_no_en_los_otros():
+def test_boton_2x1_y_no_en_los_otros(monkeypatch):
     """Omar, 5/12/2026: botón 2x1 con todos los 2x1 juntos; esos no aparecen en Perfu/Salón ni en proveedores."""
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: __import__("datetime").date(2026, 12, 16))  # 2da tanda de diciembre (15-12 al 03-01)
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.session_state["modo_precios"] = True
