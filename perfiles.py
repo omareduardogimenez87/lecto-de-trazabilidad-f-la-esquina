@@ -86,6 +86,41 @@ def buscar(escrita: str, secretos: dict) -> str | None:
     return None
 
 
+HORAS_RECORDAR = 12  # cuánto recuerda la compu el perfil (Edu, 12/12/2026: se cerraba solo al dejarla un rato)
+
+
+def _firma(clave: str, nombre: str, vence: int) -> str:
+    import hashlib
+    import hmac
+
+    return hmac.new(clave.encode(), f"{nombre}|{vence}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def hacer_ficha(nombre: str, secretos: dict, ahora: float | None = None) -> str:
+    """Ficha para recordar el perfil en esa compu: perfil|vence|firma. Firmada con la contraseña del perfil."""
+    import time
+
+    clave = claves_cargadas(secretos).get(nombre, "")
+    vence = int((ahora or time.time()) + HORAS_RECORDAR * 3600)
+    return f"{vence}.{_firma(clave, nombre, vence)}.{nombre}" if clave else ""
+
+
+def leer_ficha(ficha: str | None, secretos: dict, ahora: float | None = None) -> str | None:
+    """El perfil de una ficha vigente y bien firmada (o None). Si se cambia la contraseña, la ficha deja de valer."""
+    import hmac
+    import time
+
+    try:
+        vence_txt, firma, nombre = str(ficha or "").split(".", 2)
+        vence = int(vence_txt)
+    except ValueError:
+        return None
+    clave = claves_cargadas(secretos).get(nombre)
+    if not clave or vence < (ahora or time.time()):
+        return None
+    return nombre if hmac.compare_digest(firma, _firma(clave, nombre, vence)) else None
+
+
 def al_entrar(nombre: str) -> dict:
     """Lo que se guarda en la sesión al entrar con ese perfil."""
     p = PERFILES[nombre]
