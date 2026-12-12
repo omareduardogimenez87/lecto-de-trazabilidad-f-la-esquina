@@ -34,7 +34,8 @@ estado: ✅ verificado (circular de Swiss Medical del 20/11/2026, rige desde el 
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores
-estado: ✅ verificado (instructivo de la farmacia)
+estado: ⛔ Ya no aplica en sucursal Mitre (informado por Omar el 12/12/2026)
+⛔ **Ya no aplica en sucursal Mitre**: la Mitre dejó de trabajar con Sancor. Vale para las sucursales que sí la reciben (a confirmar).
 1. Entrar a la página de Prestadores (Farma Observer) y cargar todos los datos con el token del afiliado.
 2. Imprimir la autorización.
 3. Armar la hoja aparte: receta pegada en A4, troqueles al frente, observer y sello al dorso.
