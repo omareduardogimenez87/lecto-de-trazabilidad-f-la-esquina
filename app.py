@@ -358,9 +358,9 @@ components.html(SCRIPT_CARGANDO, height=0)
 SCRIPT_COPIAR = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-copiar-v2')) {
+if (!doc.getElementById('script-copiar-v3')) {
   const s = doc.createElement('script');
-  s.id = 'script-copiar-v2';
+  s.id = 'script-copiar-v3';
   s.textContent = `(() => {
     const estilo = document.createElement('style');
     estilo.textContent = '[data-testid="stCode"] pre { cursor: pointer; }'
@@ -381,6 +381,21 @@ if (!doc.getElementById('script-copiar-v2')) {
       let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
       t.remove(); return ok;
     }
+    function copiar(texto) {
+      const listo = () => aviso('📋 Copiado: ' + (texto.length > 22 ? texto.slice(0, 22) + '…' : texto));
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(texto).then(listo, () => { if (aLaViejaUsanza(texto)) listo(); });
+      } else if (aLaViejaUsanza(texto)) listo();
+    }
+    // Tablas tipo Excel (Edu, 12/12/2026): al tocar una celda con un código de barras (6 a 14 números) se copia sola.
+    document.addEventListener('click', ev => {
+      if (!ev.target.closest('[data-testid="stDataFrame"], [data-testid="stDataFrameResizable"]')) return;
+      setTimeout(() => {
+        const celda = document.querySelector('[data-testid="stDataFrame"] td[aria-selected="true"]');
+        const texto = celda ? celda.textContent.trim() : '';
+        if (/^[0-9]{6,14}$/.test(texto)) copiar(texto);
+      }, 120);
+    }, true);
     document.addEventListener('click', ev => {
       if (ev.target.closest('button')) return;  // el botoncito de copiar de Streamlit sigue andando igual
       const pre = ev.target.closest('[data-testid="stCode"] pre');
