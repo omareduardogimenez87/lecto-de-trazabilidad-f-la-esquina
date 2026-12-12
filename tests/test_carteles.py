@@ -986,3 +986,20 @@ def test_resultado_de_zafiro_se_puede_editar_y_unir_con_otro_codigo(monkeypatch)
     at.button(key="btn_buscar").click().run()
     textos = " ".join(m.value for m in at.markdown)
     assert "IBUPROFENO 600MG X 10 GENERICO" in textos and "de descuento" in textos and "0000148336" in textos
+
+
+def test_quien_lo_carga_segun_perfil():
+    from streamlit.testing.v1 import AppTest
+    import seccion_precios
+
+    def app():
+        import streamlit as st
+        import seccion_precios as sp
+        st.session_state["perfil"] = "Farmacéuticas"
+        st.session_state["persona_activa"] = "Claudia"
+        o, i = sp._quienes_del_perfil()
+        st.write(f"{o}|{i}")
+
+    at = AppTest.from_function(app).run()
+    txt = at.markdown[0].value
+    assert "Claudia Spinatto" in txt and "Fernanda Caro" in txt and "Blanca" not in txt and txt.endswith("|0")
