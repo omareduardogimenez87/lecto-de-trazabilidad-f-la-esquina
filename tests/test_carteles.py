@@ -951,3 +951,19 @@ def test_producto_sin_oferta_del_asistente_se_puede_imprimir_con_el_precio_de_za
                                            laboratorio="Poen", oferta="Precio", descuento=None, precio=17037.0, desde=None, hasta=None,
                                            nota="", origen="precio"))
     assert c.formato == "P" and "PRECIO REGULAR" in carteles.html([c]) and "17.037,00" in carteles.html([c])
+
+
+def test_ibuprofeno_600_gen_o_generico_sale_primero_el_generico(monkeypatch):
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "_es_omar", lambda: False)
+    for q in ("ibuprofeno 600 gen", "ibuprofeno 600 generico"):
+        at = AppTest.from_file(APP, default_timeout=90)
+        at.secrets["fotos_tienda"] = False
+        at.run()
+        at.text_input(key="consulta_txt").input(q)
+        at.button(key="btn_buscar").click().run()
+        assert not at.exception
+        textos = [m.value for m in at.markdown]
+        pos = next(i for i, t in enumerate(textos) if "IBUPROFENO 600MG X 10 GENERICO" in t)
+        catalogo = [i for i, t in enumerate(textos) if "Catálogo de productos" in t]
+        assert not catalogo or pos < catalogo[0], q

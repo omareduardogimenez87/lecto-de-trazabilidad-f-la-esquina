@@ -3701,12 +3701,14 @@ if consultas.ARCHIVO.exists():
                     st.markdown(f"**{q}**  \n{resp}")
                     st.divider()
                 en_vademecum = fichas_de_vademecum(pregunta) if not cobertura else (bool(filas) or hay_alfabeta)
+                # Zafiro (y los artículos cargados a mano) primero: coinciden con todas las palabras y traen el precio
+                # (Edu, 12/12/2026: "ibuprofeno 600 gen" lo mostraba al final).
+                de_zafiro = mostrar_de_zafiro(pregunta, {o.codigo.lstrip("0") for o in encontradas if o.codigo}) \
+                    if not cobertura else False
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
                 ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
-                de_zafiro = mostrar_de_zafiro(pregunta, {o.codigo.lstrip("0") for o in encontradas if o.codigo}) \
-                    if not cobertura else False
                 de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
                 if not (de_zafiro or r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
                         or en_vademecum or de_la_web or de_instructivos or de_bonos):

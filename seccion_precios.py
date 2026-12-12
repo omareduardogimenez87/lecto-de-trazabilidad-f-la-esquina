@@ -543,7 +543,7 @@ def articulos_manuales(texto: str, maximo: int = 8) -> list[dict]:
     t = (texto or "").strip()
     if not t:
         return []
-    palabras = ofertas.normalizar(t).split()
+    palabras = zafiro.normalizar(t).split()
     vistos, salida = set(), []
     for b in reversed(_borradores()):  # el último cargado primero
         if b.get("estado") not in (registro.APROBADO, registro.TEMPORAL) or "a mano" not in str(b.get("nota", "")):
@@ -551,7 +551,7 @@ def articulos_manuales(texto: str, maximo: int = 8) -> list[dict]:
         cod = str(b.get("codigo", "")).lstrip("0")
         if cod in vistos:
             continue
-        nombre = ofertas.normalizar(f"{b.get('producto', '')} {b.get('presentacion', '')} {b.get('laboratorio', '')}")
+        nombre = zafiro.normalizar(f"{b.get('producto', '')} {b.get('presentacion', '')} {b.get('laboratorio', '')}")
         if (t.isdigit() and cod == t.lstrip("0")) or (not t.isdigit() and palabras and all(w in nombre for w in palabras)):
             vistos.add(cod)
             salida.append(b)
