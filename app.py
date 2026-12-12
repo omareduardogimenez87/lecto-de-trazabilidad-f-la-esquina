@@ -639,25 +639,25 @@ def _salir_del_perfil() -> None:
         st.session_state.pop(k, None)
     for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios|activa_entrada|activa)_\d+$", str(k))]:
         st.session_state.pop(k, None)  # los botones de personas, sin nadie marcado
+    st.session_state.pop("ficha_puesta", None)
 
 
 # 12/12/2026 (Edu): si Chrome descarta la pestaña o se corta la conexión, la sesión se pierde y pedía la clave de
 # nuevo. Ahora al entrar queda una ficha firmada (12 h) en la dirección y en el navegador de esa compu; al volver,
 # entra solo. Se borra con Salir y deja de valer si se cambia la contraseña.
-_FICHA = "f"
-_acaba_de_salir = st.session_state.pop("borrar_ficha", False)
-if _acaba_de_salir:
-    st.query_params.pop(_FICHA, None)
-    components.html("<script>try{localStorage.removeItem('trz_ficha')}catch(e){}</script>", height=0)
-if CLAVES_PERFILES and not st.session_state.get("entro"):
-    _nombre_ficha = perfiles.leer_ficha(st.query_params.get(_FICHA), secretos())
+_FICHA = "trz_ficha"  # nombre de la cookie (la ficha firmada); también se acepta en la dirección como ?f=
+_COOKIE = "path=/; max-age=%d; samesite=lax" % (perfiles.HORAS_RECORDAR * 3600)
+if st.session_state.pop("borrar_ficha", False):
+    components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0'}}catch(e){{}}</script>",
+                    height=0)
+if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_state.get("ficha_leida"):
+    st.session_state["ficha_leida"] = True  # solo al abrir; después de Salir no vuelve a entrar sola
+    _nombre_ficha = None
+    for _origen in (st.context.cookies.get(_FICHA), st.query_params.get("f")):
+        _nombre_ficha = _nombre_ficha or perfiles.leer_ficha(_origen, secretos())
     if _nombre_ficha in CLAVES_PERFILES:
         st.session_state.update(perfiles.al_entrar(_nombre_ficha))
 if CLAVES_PERFILES and not st.session_state.get("entro"):
-    # Sin ficha en la dirección: probar con la guardada en el navegador (si hay, recarga y entra).
-    if not _acaba_de_salir:
-      components.html("""<script>try{const f=localStorage.getItem('trz_ficha');
-      if(f){const u=new URL(window.parent.location.href);u.searchParams.set('f',f);window.parent.location.replace(u.toString());}}catch(e){}</script>""", height=0)
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá la contraseña de la app**")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
@@ -674,11 +674,12 @@ PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
 # corte por inactividad. Si igual se corta, la ficha de arriba vuelve a entrar sola.
 components.html("<script>setInterval(()=>{fetch('/_stcore/health',{cache:'no-store'}).catch(()=>{})},180000);</script>",
                 height=0)
-if PERFIL and st.query_params.get(_FICHA) is None:  # recién entró con la contraseña: dejar la ficha
+if PERFIL and not st.session_state.get("ficha_puesta"):  # recién entró con la contraseña: dejar la ficha
     _ficha = perfiles.hacer_ficha(PERFIL, secretos())
     if _ficha:
-        st.query_params[_FICHA] = _ficha
-        components.html(f"<script>try{{localStorage.setItem('trz_ficha',{_ficha!r})}}catch(e){{}}</script>", height=0)
+        st.session_state["ficha_puesta"] = True
+        components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}={_ficha}; {_COOKIE}'}}catch(e){{}}</script>",
+                        height=0)
 # Lo que es de un perfil sin contraseña cargada todavía se sigue viendo como antes (con su clave de adentro).
 _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"}
 
