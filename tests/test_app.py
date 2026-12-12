@@ -1644,3 +1644,22 @@ def test_atajos_al_final_de_cada_pantalla_de_precios():
     assert not at.exception and at.session_state["herramienta_precios"] == "dosx1"
     at.button(key="atajo_escanear").click().run()
     assert not at.exception and any(b.key == "atajo_mes" for b in at.button)
+
+
+def test_perfil_recordado_entra_sin_clave():
+    """12/12/2026: con la ficha vigente en la dirección, vuelve a entrar sin pedir la contraseña."""
+    import perfiles
+
+    at = AppTest.from_file(APP, default_timeout=60)
+    secretos = dict(clave_app="mostra", clave_farmaceuticas="farma", clave_german="roc", clave_omar="omar1",
+                    clave_precios="perfu")
+    at.secrets.update(**secretos)
+    at.query_params["f"] = perfiles.hacer_ficha("Mostrador", secretos)
+    at.run()
+    assert not at.exception and at.session_state["entro"] and at.session_state["perfil"] == "Mostrador"
+    at.query_params["f"] = "1.2.Mostrador"
+    at2 = AppTest.from_file(APP, default_timeout=60)
+    at2.secrets.update(**secretos)
+    at2.query_params["f"] = "1.2.Mostrador"
+    at2.run()
+    assert "clave_ingresada" in [t.key for t in at2.text_input]
