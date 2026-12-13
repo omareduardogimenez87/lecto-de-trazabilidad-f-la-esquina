@@ -713,12 +713,13 @@ def leer_impresos() -> pd.DataFrame:
 
 
 # ------------------------------------------------------------ carteles vencidos (referencia de "Carteles a retirar")
-# Edu (10/12/2026): las ofertas vencidas se guardan 30 días, aunque se reemplace el Excel, para ver
-# "Vencieron el 07/12" como referencia. Una fila por oferta; las de más de 30 días se borran al anotar.
+# Edu (10/12/2026): las ofertas vencidas se guardan, aunque se reemplace el Excel, para ver
+# "Vencieron el 07/12" como referencia. Una fila por oferta; las de más de 7 días se borran al anotar.
+# Edu (13/12/2026): cada vencimiento tiene su botón activo una semana desde que vence (antes eran 30 días).
 COLUMNAS_VENCIDOS = ["hasta", "codigo", "producto", "presentacion", "laboratorio", "oferta"]
 PESTANA_VENCIDOS = "Carteles vencidos"
 ARCHIVO_VENCIDOS = CARPETA / "carteles_vencidos.csv"
-DIAS_VENCIDOS = 30
+DIAS_VENCIDOS = 7
 
 
 def _lugar_vencidos(crear: bool = False):
@@ -745,7 +746,7 @@ def _filas_vencidos(lugar) -> list[list[str]]:
 
 
 def _vigentes_vencidos(filas: list[list[str]], hoy_) -> list[list[str]]:
-    """Solo las de los últimos 30 días (y que ya vencieron o vencen hoy)."""
+    """Solo las de la última semana (y que ya vencieron o vencen hoy)."""
     salida = []
     for f in filas:
         try:
@@ -759,7 +760,7 @@ def _vigentes_vencidos(filas: list[list[str]], hoy_) -> list[list[str]]:
 
 def anotar_vencidos(ofertas_vencidas: list[tuple[str, str, str, str, str, str]]) -> int:
     """Guarda [(hasta ISO, código, producto, presentación, laboratorio, oferta), ...] sin repetir; borra las de más de
-    30 días. Devuelve cuántas nuevas anotó."""
+    7 días. Devuelve cuántas nuevas anotó."""
     hoy_ = ahora().date()
     lugar = _lugar_vencidos(crear=True)
     viejas = _filas_vencidos(lugar)
@@ -783,7 +784,7 @@ def anotar_vencidos(ofertas_vencidas: list[tuple[str, str, str, str, str, str]])
 
 
 def leer_vencidos() -> list[list[str]]:
-    """Las guardadas de los últimos 30 días: [hasta ISO, código, producto, presentación, laboratorio, oferta]."""
+    """Las guardadas de la última semana: [hasta ISO, código, producto, presentación, laboratorio, oferta]."""
     try:
         return _vigentes_vencidos(_filas_vencidos(_lugar_vencidos()), ahora().date())
     except Exception:

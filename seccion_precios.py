@@ -801,7 +801,7 @@ def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             st.session_state["_retirar_anotado"] = anotado
         except Exception:
             pass  # si la planilla no responde, se sigue con lo que hay
-    grupos = carteles.retirar_por_fecha(todas, registro.leer_vencidos(), dia, RETIRAR_DIAS)
+    grupos = carteles.retirar_por_fecha(todas, registro.leer_vencidos() + carteles.tanda_anterior(), dia, RETIRAR_DIAS)
     with _caja("⚠️ Carteles a retirar"):
         if not grupos:
             st.caption("No hay carteles vencidos ni por vencer en los próximos días.")
