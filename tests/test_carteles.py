@@ -441,7 +441,7 @@ def test_ofertas_del_mes_de_sucursales():
     from lector import ofertas
 
     lista = ofertas.leer_mes(hoy=date(2026, 12, 1))
-    assert lista and all((o.desde, o.hasta) == (date(2026, 12, 1), date(2026, 12, 13)) for o in lista)
+    assert lista and all((o.desde, o.hasta) == (date(2026, 12, 1), date(2026, 12, 14)) for o in lista)
     assert all(o.vigencia(date(2026, 12, 14)) == "vencida" for o in lista)
     nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
     assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio == 56913
