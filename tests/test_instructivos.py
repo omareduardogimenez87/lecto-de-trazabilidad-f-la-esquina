@@ -93,3 +93,15 @@ def test_machetes_de_las_farmaceuticas_en_cada_obra_social():
     for q in ("ospif", "iosfa"):
         o = respuesta.obra_en_la_pregunta(q, obras)[0]
         assert o.estado == "no" and instructivo_obra.detalle(o) == ""
+
+
+def test_ospe_y_municipal_con_los_pasos_que_dio_edu():
+    from lector import instructivo_obra, respuesta
+
+    obras = respuesta.obras_de_la_mitre()
+
+    def det(q):
+        return instructivo_obra.detalle(respuesta.obra_en_la_pregunta(q, obras)[0])
+
+    assert "directo en Zafiro" in det("ospe") and "planes especiales" in det("ospe")
+    assert "parte de atrás de nuestra factura" in det("municipal") and "⚠️ El machete" not in det("municipal")
