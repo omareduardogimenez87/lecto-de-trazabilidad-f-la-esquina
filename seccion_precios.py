@@ -801,7 +801,7 @@ def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             st.session_state["_retirar_anotado"] = anotado
         except Exception:
             pass  # si la planilla no responde, se sigue con lo que hay
-    grupos = carteles.retirar_por_fecha(todas, registro.leer_vencidos(), dia, RETIRAR_DIAS)
+    grupos = carteles.retirar_por_fecha(todas, registro.leer_vencidos() + carteles.tanda_anterior(), dia, RETIRAR_DIAS)
     with _caja("⚠️ Carteles a retirar"):
         if not grupos:
             st.caption("No hay carteles vencidos ni por vencer en los próximos días.")
@@ -820,6 +820,86 @@ def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         nombres = dict(grupos)[elegida]
         st.markdown(f"**{_etiqueta_retirar(elegida, dia, len(nombres))}**")
         st.markdown("\n".join(f"- {n}" for n in nombres))
+
+
+def _etiqueta_vencen(fecha: date, dia: date) -> str:
+    texto = fecha.strftime("%d/%m")
+    return f"Vencen hoy {texto}" if fecha == dia else f"Vencieron el {texto}" if fecha < dia else f"Vencen el {texto}"
+
+
+def _vencen_por_fecha(del_word: list[Oferta], del_excel: list[Oferta], dia: date) -> dict[date, list[Oferta]]:
+    """Las ofertas que vencen hoy o vencieron en la última semana, por fecha (Edu, 14/12/2026): las de las listas
+    de ahora y las de la tanda anterior (carteles.tanda_anterior_ofertas), sin repetir."""
+    grupos: dict[date, dict[str, Oferta]] = {}
+    for o in del_word + del_excel + carteles.tanda_anterior_ofertas():
+        if not o.hasta or o.hasta.year >= 2030 or not 0 <= (dia - o.hasta).days <= registro.DIAS_VENCIDOS:
+            continue
+        clave = ofertas.solo_digitos(o.codigo).lstrip("0") or f"{o.producto} {o.presentacion}"
+        grupos.setdefault(o.hasta, {}).setdefault(clave, o)
+    return {f: list(d.values()) for f, d in grupos.items()}
+
+
+def _suben_lista(del_excel: list[Oferta]) -> list[tuple[Oferta, Oferta]]:
+    """[(antes, ahora)] de los productos que siguen en oferta pero a más precio que en la tanda anterior."""
+    return carteles.suben(carteles.tanda_anterior_ofertas(), [o for o in del_excel if o.origen == "mes"], hoy())
+
+
+def _lista_simple(nombres: list[str]) -> None:
+    """Vista sencilla: un renglón con el nombre de cada producto (Edu, 14/12/2026)."""
+    st.markdown("\n".join(f"- {n}" for n in nombres))
+
+
+def _suben(del_excel: list[Oferta]) -> None:
+    """📈 Precios que suben (Edu, 14/12/2026): lo que sigue en oferta pero más caro que antes. Hay que sacar el cartel
+    viejo y poner el nuevo desde la fecha del cambio: el cliente puede exigir el precio barato que ve exhibido."""
+    pares = _suben_lista(del_excel)
+    with _caja("📈 Precios que suben"):
+        if not pares:
+            st.info("Ningún producto sube de precio con la última tanda.")
+            return
+        desde = pares[0][1].desde
+        st.markdown(f"**A partir del {desde:%d/%m}** · {len(pares)} producto(s). Retirá el cartel viejo y poné el nuevo.")
+        vista = st.segmented_control("Ver", ["precios", "simple"], default="precios", key="suben_vista",
+                                     format_func=lambda v: "💲 Con precios" if v == "precios" else "📃 Lista simple") or "precios"
+        if vista == "simple":
+            _lista_simple(sorted(f"{n.producto} {n.presentacion}".strip() for _, n in pares))
+            return
+        for i, (antes, ahora) in enumerate(pares):
+            pa = f" ({round(antes.descuento * 100)}%)" if antes.descuento else ""
+            pn = f" ({round(ahora.descuento * 100)}%)" if ahora.descuento else ""
+            sube = ahora.precio_oferta - antes.precio_oferta
+            with st.container(key=f"suben_fila_{i}"):
+                st.markdown(f"**{ahora.producto} {ahora.presentacion}**".strip().replace("$", "\\$")
+                            + f"  \n❌ Antes {plata_md(antes.precio_oferta)}{pa}  \n✅ Ahora {plata_md(ahora.precio_oferta)}{pn}"
+                            f" · sube {plata_md(sube)}  \n🗓️ A partir del {ahora.desde:%d/%m}")
+                if ahora.codigo:
+                    _copiar_codigos(st, ahora, f"suben_{i}")
+
+
+def _vencen_info(del_word: list[Oferta], del_excel: list[Oferta]) -> date | None:
+    """La fecha de vencimiento más reciente de la semana (la del botón), o None si no hay."""
+    return max(_vencen_por_fecha(del_word, del_excel, hoy()), default=None)
+
+
+def _vencen(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """⏰ Carteles que vencen (Edu, 14/12/2026): las mismas vistas que Ofertas Perfu/Salón (por rubro, marca, %,
+    2x1, vista general y uno por uno) con los carteles de esa fecha, para ir tildando los que se retiran.
+    Cada vencimiento tiene su botón activo una semana desde que vence."""
+    dia = hoy()
+    por_fecha = _vencen_por_fecha(del_word, del_excel, dia)
+    if not por_fecha:
+        st.info("No hay carteles que venzan hoy ni que hayan vencido en la última semana.")
+        return
+    fechas = sorted(por_fecha, reverse=True)
+    fecha = fechas[0]
+    if len(fechas) > 1:
+        fecha = st.segmented_control("Fecha de vencimiento", fechas, default=fechas[0], key="vencen_fecha",
+                                     format_func=lambda f: _etiqueta_vencen(f, dia)) or fechas[0]
+    with _caja(f"⏰ {_etiqueta_vencen(fecha, dia)} ({len(por_fecha[fecha])})"):
+        k_buscar = "vencen_buscar"
+        buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder="Ej. leche, nutrilon, shampoo",
+                               on_change=_al_buscar, args=(k_buscar,))
+        _elegir_uno_por_uno("vencen", por_fecha[fecha], carteles.GRUPOS_MES, FILTROS_MES, {}, buscar.strip(), fecha)
 
 
 @st.cache_data(show_spinner="Armando los carteles…")
@@ -952,12 +1032,13 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     # Omar, 11/12/2026: los que ya tienen precio (del Excel o cargado) llevan ✏️ escondido en un desplegable.
     con_precio_propio = {ofertas.solo_digitos(o.codigo).lstrip("0") for o in lista
                          if o.codigo and (o.precio is not None or o.precio_oferta is not None)}
-    if fuente != "dosx1":  # los sin precio están en 💲 Productos sin precio (Omar, 11/12/2026)
+    if fuente not in ("dosx1", "vencen"):  # los sin precio están en 💲 Productos sin precio (Omar, 11/12/2026)
         lista = [o for o in lista if not (o.codigo and o.precio is None and o.precio_oferta is None)]
     c_tit, c_ayuda = st.columns([6, 1], vertical_alignment="center")
     c_tit.markdown("**☑️ Elegir uno por uno**")
     with c_ayuda:
-        _ayuda("Tocá un grupo: se despliega con sus artículos y tildás los que quieras. Salen de a 6 por corte. "
+        _ayuda("Tocá un grupo: se despliega con sus artículos y tildás los que ya retiraste." if fuente == "vencen" else
+               "Tocá un grupo: se despliega con sus artículos y tildás los que quieras. Salen de a 6 por corte. "
                "**Imprimir** los manda directo a la impresora; **PDF** es para el celular.")
     etiquetas = dict(filtros_def)
     # "🔑 Sistema o Valida" lo ve solo Omar (pedido de Omar, 5/12/2026).
@@ -969,10 +1050,19 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     if hay_2x1:
         etiquetas[DOS_X_UNO] = "2️⃣ 2x1"
     etiquetas[VISTA_GENERAL] = "📋 Vista general"  # todo de un vistazo, como la bandeja de Germán (Omar, 7/12/2026)
+    if fuente == "vencen":
+        etiquetas[LISTA_SIMPLE] = "📃 Lista simple"  # Edu, 14/12/2026: solo los nombres, como Carteles a retirar
     if st.session_state.get(f"{fuente}_elegir_por") not in etiquetas:
         st.session_state.pop(f"{fuente}_elegir_por", None)
     criterio = st.segmented_control("Ver por", list(etiquetas), format_func=lambda c: etiquetas[c],
                                     key=f"{fuente}_elegir_por", default=filtros_def[0][0]) or filtros_def[0][0]
+    if criterio == LISTA_SIMPLE:
+        claves_buscar = ofertas.normalizar(buscar) if buscar else ""
+        nombres = sorted({f"{o.producto} {o.presentacion}".strip() for o in lista
+                          if not claves_buscar or claves_buscar in ofertas.normalizar(f"{o.producto} {o.presentacion}")})
+        st.markdown(f"**📃 {len(nombres)} carteles**")
+        _lista_simple(nombres)
+        return
     if criterio == VISTA_GENERAL:
         _vista_general(lista, definicion, filtros_def[0][0], filtros, buscar, dia)
         return
@@ -1024,8 +1114,10 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 precio = (f"PRECIO REGULAR {carteles.plata(c.regular)} · " if c.regular is not None else "")
                 oferta = (f"{carteles.plata(c.oferta)}" if c.oferta is not None else "solo %")
                 pct = f"{round(c.descuento * 100)}%DTO " if c.descuento else (c.texto_oferta or "")
-                abajo = c.linea2 if c.linea2.isdigit() else "📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
-                texto = f"**{c.nombre}** · {abajo}  \n{precio}{pct}{oferta}".replace("$", "\\$")
+                # Edu, 14/12/2026: el código ya está abajo para copiar, así que no va en el renglón del nombre;
+                # en su lugar, la vigencia de la oferta debajo del precio.
+                abajo = "" if c.linea2.isdigit() else " · 📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
+                texto = f"**{c.nombre}**{abajo}  \n{precio}{pct}{oferta}{_vigencia_md(c)}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
                 k_c = f"{fuente}_el_{ronda}_{g}_{i}"
                 # Foto en miniatura al lado (Omar, 5/12/2026), solo por el código exacto. Fila que no se parte en el celular.
@@ -1038,6 +1130,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                     if o is None:
                         continue
                     _copiar_codigos(c_tilde, o, f"{fuente}_{g}_{i}")
+                    if fuente == "vencen":
+                        continue  # para retirar no se edita el precio
                     abierto = st.session_state.get(k_ab) == o.codigo
                     if c.linea2.lstrip("0") not in con_precio_propio:
                         # Sin precio en el Excel: ✏️ a la vista (Omar, 5/12/2026).
@@ -1052,6 +1146,11 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 if abierto:  # solo el que se tocó dibuja el precio (si no, la lista se pone lenta)
                     with st.container(border=True):
                         _editar_precio_laboratorio(o, f"{g}_{i}", k_ab)
+    if fuente == "vencen":  # solo para llevar la cuenta de lo retirado: sin imprimir ni PDF
+        if elegidos:
+            st.button(f"🧹 Destildar ({len(elegidos)} retirado(s))", key=f"{fuente}_destildar",
+                      use_container_width=True, on_click=_destildar, args=(fuente,))
+        return
     if not elegidos:
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in elegidos]
@@ -1069,6 +1168,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
 
 
 VISTA_GENERAL = "vista_general"
+LISTA_SIMPLE = "lista_simple"
 ESTILO_VISTA = """<style>
 .vista-precios { font-size: 1rem; line-height: 1.35; }
 .vista-precios .vp-grupo { font-weight: 800; font-size: 1.08rem; margin: .7rem 0 .2rem; padding: .2rem .5rem;
@@ -1112,7 +1212,8 @@ def _vista_general(lista: list[Oferta], definicion: dict, criterio: str, filtros
                 precio = carteles.plata(c.regular if c.regular is not None else c.oferta)
             filas.append({"grupo": g, "nombre": c.nombre, "pct": pct, "precio": precio,
                           "codigo": c.linea2 if c.linea2.isdigit() else "📦 toda la línea",
-                          "hasta": f"{c.hasta:%d/%m}" if c.hasta else ""})
+                          "hasta": (f"{c.desde:%d/%m} al {c.hasta:%d/%m}" if c.desde else f"hasta {c.hasta:%d/%m}")
+                          if c.hasta and c.hasta.year < 2030 else ""})
     if not filas:
         st.info("No hay artículos con esa elección.")
         return
@@ -1130,7 +1231,7 @@ def _vista_general(lista: list[Oferta], definicion: dict, criterio: str, filtros
             html_filas.append(f'<div class="vp-art"><span class="vp-nom">{_html.escape(r.nombre)}</span> · '
                               f'<span class="vp-pct">{_html.escape(r.pct)}</span><div class="vp-det">{_html.escape(r.codigo)}'
                               + (f" · {_html.escape(r.precio)}" if r.precio else "")
-                              + (f" · hasta {r.hasta}" if r.hasta else "") + f"{falta}</div></div>")
+                              + (f" · 🗓️ {r.hasta}" if r.hasta else "") + f"{falta}</div></div>")
     if html_filas:
         st.markdown(ESTILO_VISTA + '<div class="vista-precios">' + "".join(html_filas) + "</div>", unsafe_allow_html=True)
 
@@ -1329,6 +1430,14 @@ def _ayuda(texto: str) -> None:
     """❓ chico y discreto: los textos de ayuda van escondidos (regla de Omar, 4/12; reforzada el 5/12/2026)."""
     from textos_ayuda import ayuda_oculta as ayuda
     ayuda(texto)
+
+
+def _vigencia_md(c) -> str:
+    """"🗓️ Vigencia: del 15/12 al 03/01" debajo del precio (Edu, 14/12/2026); nada si la oferta no tiene fin real."""
+    if not c.hasta or c.hasta.year >= 2030:
+        return ""
+    texto = f"del {c.desde:%d/%m} al {c.hasta:%d/%m}" if c.desde else f"hasta el {c.hasta:%d/%m}"
+    return f"  \n🗓️ Vigencia: {texto}"
 
 
 def _id_cartel(c) -> str:
@@ -2140,7 +2249,7 @@ ESTILO_ATAJOS = """<style>
 def _atajos(abierta: str) -> None:
     """🔀 Al final de cada pantalla de Precios, un desplegable con las otras opciones del menú, para pasar
     directo de una a otra sin volver a ¿Qué querés hacer? (pedido de Omar, 7/12/2026)."""
-    otras = [h for h in HERRAMIENTAS if h[0] != abierta]
+    otras = [h for h in HERRAMIENTAS if h[0] != abierta and h[0] not in SIN_BOTON]
     st.markdown(ESTILO_ATAJOS, unsafe_allow_html=True)
     with st.container(key="atajos_precios"), st.expander("🔀 Ir a otra opción de Precios", key="atajos_abierto"):
         for fila in range(0, len(otras), 2):
@@ -2281,17 +2390,22 @@ HERRAMIENTAS = [
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
     # Omar, 5/12/2026: se sacó "📊 Ofertas agrupadas"; "Cómo imprimir" pasó a un ❓ chico y "Notas" a un
     # botoncito abajo, para que no ocupen tanto lugar. Se sumó "Precios que faltan".
-    ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),
+    ("faltan", "📋", "Precios que faltan", "Lo que falta imprimir y quién hizo qué", "#2E86DE"),  # sin botón desde el 14/12
     # "✏️ Crear o editar artículo" se sacó (Omar, 5/12/2026): el alta es al escanear un código nuevo.
     # Omar, 11/12/2026: Lista a confirmar (raros de Zafiro) y Productos sin precio; solo los ve Omar.
     ("confirmar", "📝", "Lista a confirmar", "Raros y dudosos: tildar y guardar", "#00897B"),
     ("sinprecio", "💲", "Productos sin precio", "Lo que falta: escribir el precio y guardar", "#8E24AA"),
     ("agregar", "➕", "Agregar artículo", "Uno nuevo, a mano", "#F57C00"),  # Edu, 11/12/2026
+    ("vencen", "⏰", "Carteles que vencen", "Los de hoy, para retirar", "#5D4037"),  # Edu, 14/12/2026
+    ("suben", "📈", "Precios que suben", "Sacar el cartel viejo y poner el nuevo", "#B26A00"),  # Edu, 14/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
 
+
+# Edu (14/12/2026): se sacó el botón "📋 Precios que faltan" (el informe sigue en 🗒️ Vistas generales y en el Asistente).
+SIN_BOTON = {"faltan"}
 
 # Frasco de perfume propio (Omar, 5/12/2026: labial, esmalte y un perfume para Ofertas Proveedores/Laboratorio).
 _SVG_PERFUME = Path(__file__).parent / "imagenes" / "iconos" / "perfume.svg"
@@ -2340,7 +2454,20 @@ def _inicio() -> None:
         st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key="ir_lista_menu",
                   use_container_width=True, on_click=_ir_a, args=("escanear",))
     with st.container(key="herramientas_precios"):
-        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in ("confirmar", "sinprecio") or _es_omar()]
+        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON
+                 and (h[0] not in ("confirmar", "sinprecio") or _es_omar())]
+        info_vencen = _vencen_info(*listas())
+        suben = _suben_lista(listas()[1])
+        if not suben:
+            resto = [h for h in resto if h[0] != "suben"]
+        else:  # el botón dice desde cuándo rige el cambio
+            resto = [(c, i, n, f"A partir del {suben[0][1].desde:%d/%m}: sacar el cartel viejo", col) if c == "suben"
+                     else (c, i, n, a, col) for c, i, n, a, col in resto]
+        if info_vencen is None:
+            resto = [h for h in resto if h[0] != "vencen"]
+        else:  # el botón dice la fecha: "Vencen hoy 14/12" o "Vencieron el 14/12" (activo una semana)
+            resto = [(c, i, f"{_etiqueta_vencen(info_vencen, hoy())}", a, col) if c == "vencen" else (c, i, n, a, col)
+                     for c, i, n, a, col in resto]
         for fila in range(0, len(resto), 2):
             columnas = st.columns(2)
             for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
@@ -2386,6 +2513,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
         "dosx1": lambda: _dosx1(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
+        "vencen": lambda: _vencen(del_word, del_excel), "suben": lambda: _suben(del_excel),
         "confirmar": _lista_a_confirmar,
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "agregar": _agregar_articulo,

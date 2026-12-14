@@ -721,17 +721,18 @@ def a_retirar(lista: list[Oferta], hoy: date, dias: int = 3) -> list[Oferta]:
     return salida
 
 
-def vencidas_para_guardar(lista: list[Oferta], hoy: date, dias: int = 30) -> list[tuple[str, str, str, str, str, str]]:
-    """Las ofertas que ya vencieron (últimos `dias` días), listas para guardar como referencia."""
+def vencidas_para_guardar(lista: list[Oferta], hoy: date, dias: int = 7) -> list[tuple[str, str, str, str, str, str]]:
+    """Las ofertas que ya vencieron (última semana), listas para guardar como referencia."""
     return [(o.hasta.isoformat(), o.codigo or "", o.producto, o.presentacion, o.laboratorio or "", o.oferta or "")
             for o in lista if o.hasta and 0 < (hoy - o.hasta).days <= dias]
 
 
 def retirar_por_fecha(lista: list[Oferta], guardadas: list, hoy: date, dias: int = 3,
-                      dias_atras: int = 30) -> list[tuple[date, list[str]]]:
+                      dias_atras: int = 7) -> list[tuple[date, list[str]]]:
     """Carteles a retirar agrupados por fecha de vencimiento: [(fecha, [nombres])].
     Primero los que vencen pronto (el más cercano antes) y después los vencidos, el más reciente antes.
-    Suma las vencidas guardadas en la planilla (últimos 30 días), sin repetir."""
+    Cada fecha tiene su botón hasta una semana después de vencer (Edu, 13/12/2026). Suma las vencidas guardadas en
+    la planilla y las de la tanda anterior (tanda_anterior), sin repetir."""
     grupos: dict[date, dict[str, None]] = {}
 
     def sumar(fecha: date, producto: str, presentacion: str) -> None:
@@ -745,11 +746,91 @@ def retirar_por_fecha(lista: list[Oferta], guardadas: list, hoy: date, dias: int
             fecha = date.fromisoformat(f[0])
         except ValueError:
             continue
-        if 0 < (hoy - fecha).days <= dias_atras:
+        if 0 <= (hoy - fecha).days <= dias_atras:  # también el día que vencen (ya no están en el Excel)
             sumar(fecha, f[2], f[3])
     proximos = sorted(f for f in grupos if f >= hoy)
     vencidos = sorted((f for f in grupos if f < hoy), reverse=True)
     return [(f, sorted(grupos[f])) for f in proximos + vencidos]
+
+
+ARCHIVO_TANDA_ANTERIOR = Path(__file__).resolve().parent.parent / "consultas" / "Carteles_Tanda_Anterior.csv"
+
+
+def tanda_anterior(archivo: Path | None = None) -> list[list[str]]:
+    """Las ofertas de la tanda que ya se reemplazó, con su vencimiento, para que sigan en Carteles a retirar
+    (hasta una semana después). Se arma con herramientas/guardar_tanda_anterior.py antes de cambiar el Excel.
+    Filas: [hasta ISO, código, producto, presentación, laboratorio, oferta]."""
+    import csv
+
+    archivo = archivo or ARCHIVO_TANDA_ANTERIOR
+    if not archivo.exists():
+        return []
+    with open(archivo, encoding="utf-8-sig", newline="") as f:
+        return [[(r.get(c) or "") for c in ("hasta", "codigo", "producto", "presentacion", "laboratorio", "oferta")]
+                for r in csv.DictReader(f, delimiter=";")]
+
+
+def tanda_anterior_ofertas(archivo: Path | None = None) -> list[Oferta]:
+    """Lo mismo que tanda_anterior, pero como ofertas completas (rubro, %, precios) para armar las vistas de
+    "⚠️ Vencen hoy" (Edu, 14/12/2026). Las filas viejas, sin esos datos, quedan solo con nombre y código."""
+    import csv
+
+    archivo = archivo or ARCHIVO_TANDA_ANTERIOR
+    if not archivo.exists():
+        return []
+
+    def fecha(texto: str) -> date | None:
+        try:
+            return date.fromisoformat(texto)
+        except ValueError:
+            return None
+
+    def numero(texto: str) -> float | None:
+        try:
+            return float(texto) if texto not in ("", None) else None
+        except ValueError:
+            return None
+
+    salida = []
+    with open(archivo, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f, delimiter=";"):
+            hasta = fecha(r.get("hasta") or "")
+            if hasta is None:
+                continue
+            descuento = numero(r.get("descuento") or "")
+            salida.append(Oferta(
+                id="", producto=r.get("producto") or "", presentacion=r.get("presentacion") or "",
+                codigo=r.get("codigo") or "", laboratorio=r.get("laboratorio") or "",
+                oferta="" if descuento is not None else "Precio especial", descuento=descuento,
+                precio=numero(r.get("precio") or ""), precio_oferta=numero(r.get("precio_oferta") or ""),
+                desde=fecha(r.get("desde") or ""), hasta=hasta, nota="", rubro=r.get("rubro") or "", origen="mes"))
+    return salida
+
+
+def _clave_oferta(o: Oferta) -> str:
+    return ofertas_solo_digitos(o.codigo).lstrip("0") or f"{o.producto} {o.presentacion}".strip().upper()
+
+
+def ofertas_solo_digitos(codigo: str) -> str:
+    from .ofertas import solo_digitos
+
+    return solo_digitos(codigo)
+
+
+def suben(anteriores: list[Oferta], actuales: list[Oferta], hoy: date,
+          dias: int = 7) -> list[tuple[Oferta, Oferta]]:
+    """Productos que siguen en oferta pero a MÁS precio que en la tanda anterior (Edu, 14/12/2026): hay que sacar el
+    cartel viejo y poner el nuevo, porque el cliente puede exigir el precio barato que ve exhibido.
+    Devuelve [(antes, ahora)] de las tandas que empiezan hasta `dias` días antes o después de hoy."""
+    viejas = {_clave_oferta(o): o for o in anteriores if o.precio_oferta is not None}
+    salida = []
+    for o in sorted(actuales, key=lambda o: (o.producto, o.presentacion)):
+        if o.precio_oferta is None or not o.desde or abs((o.desde - hoy).days) > dias:
+            continue
+        antes = viejas.get(_clave_oferta(o))
+        if antes and antes.hasta and antes.hasta < o.desde and o.precio_oferta > antes.precio_oferta + 0.01:
+            salida.append((antes, o))
+    return salida
 
 
 def por_linea(lista: list[Oferta]) -> list[Oferta]:
