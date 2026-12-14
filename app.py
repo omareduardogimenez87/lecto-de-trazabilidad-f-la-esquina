@@ -996,6 +996,10 @@ def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool
     with st.container(key=f"desplegable_{clave}"):
         st.button(titulo, key=f"btn_{clave}", use_container_width=True, on_click=cambiar, help=ayuda or None,
                   type="primary" if abierto else "secondary")
+    # Perfil de Precios (Edu, 14/12/2026): el escáner va pegado arriba de todo, sin la barra del título.
+    if clave == "modo_precios" and abierto and (perfiles.PERFILES.get(PERFIL or "") or {}).get("primero") == "precios":
+        st.markdown("<style>.st-key-desplegable_modo_precios { display: none !important; }</style>",
+                    unsafe_allow_html=True)
     return abierto
 
 

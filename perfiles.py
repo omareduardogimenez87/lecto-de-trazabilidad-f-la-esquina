@@ -13,6 +13,7 @@ agregan o se sacan palabras de su lista "ve":
   bandeja       la bandeja de Germán
 
 "abre": qué sección queda abierta al entrar (trazabilidad, precios o bandeja; None = ninguna).
+"primero": sección que va antes del Asistente (por defecto el Asistente va siempre primero).
 "orden": en qué orden van las secciones en la pantalla (si no está, el de siempre). "ti" pone ahí
          "Reportar incidencia a Equipo TI" como botón grande (si no está, va chico al final).
 "personas": los únicos dibujos que aparecen para elegir (si no está, todos). Puede ser una lista para toda la
@@ -58,7 +59,8 @@ PERFILES = {
     # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (solo Perfumería y Caja),
     # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     "Perfu, Caja, Repo y Mantenimiento": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
-                                 "abre": "precios", "orden": ["asistente", "precios", "reportes", "trazabilidad"],
+                                 "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
+                                 "primero": "precios",  # Edu, 14/12/2026: lo primero es el escáner de Precios
                                  "personas": {"precios": PERFUMERIA_Y_CAJA,  # solo ellas (Edu, 4/12)
                                               "reportes": PERFUMERIA_Y_CAJA + ["Gastón", "Analía"]}},
 }
@@ -152,7 +154,10 @@ def icono(nombre: str | None) -> str:
 def orden(nombre: str | None) -> list[str]:
     """En qué orden van las secciones para ese perfil. El Asistente va siempre primero (Edu, 7/12/2026:
     ahora trae informes y atajos a todos los botones)."""
-    lista = list((PERFILES.get(nombre or "") or {}).get("orden") or ORDEN_DE_SIEMPRE)
+    perfil = PERFILES.get(nombre or "") or {}
+    lista = list(perfil.get("orden") or ORDEN_DE_SIEMPRE)
+    if perfil.get("primero") == lista[0]:  # Perfu/Caja: Precios (con el escáner) antes que el Asistente
+        return lista
     return ["asistente"] + [q for q in lista if q != "asistente"]
 
 
