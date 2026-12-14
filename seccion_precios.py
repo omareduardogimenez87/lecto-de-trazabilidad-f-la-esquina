@@ -45,6 +45,7 @@ const doc = window.parent.document;
 const w = window.parent;
 // En el celular no se pone el cursor solo en la pistola: si no, al tocar una nota aparecía el teclado de números
 // (pedido de Edu, 2/12/2026). Y en la PC, tampoco si recién se tocó algo (otra caja, un botón).
+const ronda = __RONDA__;  // cuántos códigos se escanearon: si cambió, el cursor vuelve solo al escáner
 const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
 // Los "escuchadores" se ponen de nuevo en cada recarga (sacando los de antes): si quedaban los de un cuadro viejo
 // de Streamlit, dejaban de andar y el escáner le robaba el cursor al precio (Omar, 7/12/2026: "no me deja poner
@@ -75,6 +76,13 @@ function enfocar() {
   // tocó algo, no se le roba el cursor (Edu, 7/12/2026: al buscar en Médicos e ISSPSE lo llevaba al escáner).
   const escribiendo = activo0 && activo0 !== doc.body && !activo0.closest('.st-key-pistola')
                       && /^(INPUT|TEXTAREA|SELECT)$/.test(activo0.tagName);
+  // Recién se escaneó un código (Edu, 14/12/2026): el cursor vuelve directo al escáner, aunque se haya tocado otra
+  // cosa hace un rato; solo se respeta si la persona está escribiendo en otra caja en este momento.
+  if (ronda > 0 && w.__ronda_pistola !== ronda) {
+    w.__ronda_pistola = ronda;
+    w.__caja_pistola = caja;
+    if (!escribiendo) { caja.focus({preventScroll: true}); return; }
+  }
   if (w.__caja_pistola !== caja) {
     w.__caja_pistola = caja;
     if (escribiendo || Date.now() - (w.__ultima_caja || 0) < 15000) return;
@@ -425,8 +433,7 @@ def al_escanear() -> None:
     st.session_state["pistola_n"] = n + 1
     if not codigo:
         return
-    if not st.session_state.get("herramienta_precios"):  # escaneado desde el menú: se abre la lista
-        st.session_state["herramienta_precios"] = "escanear"
+    # Escaneado desde el menú: se queda en el menú y se suma a la lista de abajo (Edu, 14/12/2026).
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
     o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
@@ -2274,7 +2281,7 @@ def mostrar(con_fotos: bool = True, clave_validar: str = "", claves: dict | None
     # y de colores; al tocar uno se ve solo eso, con un "◀ Volver" grande arriba. Una cosa por vez.
     abierta = st.session_state.get("herramienta_precios")
     if abierta not in {c for c, *_ in HERRAMIENTAS} | {"notas", "imprimir"}:
-        _inicio()  # primero ¿Qué querés hacer?, y abajo los avisos (pedido de Edu, 4/12/2026)
+        _inicio(con_fotos)  # primero ¿Qué querés hacer?, y abajo los avisos (pedido de Edu, 4/12/2026)
         _periodo(del_word, del_excel)
         return
     st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
@@ -2344,7 +2351,7 @@ def _caja_pistola() -> None:
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
                       placeholder="▮▮▮ esperando código", label_visibility="collapsed")
-    components.html(SCRIPT_FOCO, height=0)
+    components.html(SCRIPT_FOCO.replace("__RONDA__", str(st.session_state.get("pistola_n", 0))), height=0)
 
 
 def _pistola_compacta(lugar: str) -> None:
@@ -2494,16 +2501,35 @@ def _ir_a(clave: str | None) -> None:
     st.session_state["herramienta_precios"] = clave
 
 
-def _inicio() -> None:
+def _lista_del_escaner(con_fotos: bool = False) -> None:
+    """Lo escaneado en el menú se va juntando acá para imprimir (Edu, 14/12/2026): un renglón por artículo, con un
+    desplegable a los detalles (precio, cantidad, leyenda), y abajo Imprimir / PDF."""
+    dia = hoy()
+    with st.container(key="lista_compacta"):
+        _descarga()
+        for it in reversed(_tanda()):  # el último escaneado, arriba
+            o = it["oferta"]
+            icono = carteles.ICONOS[carteles.estado(o, dia, it["precio"])]
+            if o is None:
+                titulo = f"{icono} Código {it['codigo']} · falta cargarlo"
+            else:
+                titulo = (f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
+                          + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
+            with st.expander(titulo, key=f"detalle_{it['id']}"):
+                _tarjeta(it, con_fotos)
+
+
+def _inicio(con_fotos: bool = False) -> None:
     """La pantalla de entrada: ¿Qué querés hacer? El de escanear, solo y ancho; los demás, de a dos."""
     st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
-    st.markdown("### ¿Qué querés hacer?")
-    # El lector de códigos va directo acá, en lugar del botón "Escanear y armar carteles" (Omar, 5/12/2026):
-    # al escanear se abre la lista de carteles.
+    # El lector de códigos va primero de todo (Edu, 14/12/2026), antes de "¿Qué querés hacer?": lo escaneado se
+    # suma solo a la lista para imprimir de abajo.
     _caja_pistola()
     if _tanda():
+        _lista_del_escaner(con_fotos)
         st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key="ir_lista_menu",
                   use_container_width=True, on_click=_ir_a, args=("escanear",))
+    st.markdown("### ¿Qué querés hacer?")
     with st.container(key="herramientas_precios"):
         resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON
                  and (h[0] not in ("confirmar", "sinprecio") or _es_omar())]

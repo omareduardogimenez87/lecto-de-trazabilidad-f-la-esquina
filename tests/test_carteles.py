@@ -232,7 +232,7 @@ def test_seccion_precios_con_la_pistola():
     at.button(key="imprimir_carteles").click().run()  # la segunda vez también imprime (Omar, 4/12/2026)
     assert any("impresión 2" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
-    assert at.session_state["tanda"] == [] and any("0 cartel(es)" in m.value for m in at.markdown)
+    assert at.session_state["tanda"] == [] and not any("cartel(es) listo" in m.value for m in at.markdown)  # la lista del menú se va
 
 
 def test_clave_de_precios_entra_solo_a_precios():
@@ -557,6 +557,8 @@ def test_precios_tipo_autogestion_una_pantalla_por_vez():
     elegir_quien(at)
     assert any("¿Qué querés hacer?" in m.value for m in at.markdown) and hay_pistola(at)  # lector en el menú (5/12)
     escanear(at, "7798140257998")
+    assert any(b.key == "herr_mes" for b in at.button)  # escanear desde el menú no cambia de pantalla (14/12)
+    herramienta(at, "mes")
     assert not any(b.key == "herr_mes" for b in at.button)  # solo se ve la pantalla elegida
     at.button(key="volver_precios").click().run()
     assert "1 cartel(es)" in at.button(key="ir_lista_menu").label
@@ -1128,3 +1130,17 @@ def test_boton_de_ofertas_que_rigen_desde_manana_con_imprimir(monkeypatch):
     at2.session_state["quien_precios"] = "Johana"
     at2.run()
     assert not any(b.key == "herr_rigen" for b in at2.button)
+
+
+def test_menu_escaner_suma_a_la_lista_compacta():
+    """Edu, 14/12/2026: escanear desde el menú no cambia de pantalla; la lista va abajo, con desplegable por artículo."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    pistola(at).input("7798140257998").run()
+    assert not at.exception and not at.session_state["herramienta_precios"]
+    assert any((e.key or "").startswith("detalle_") for e in at.expander)
+    assert any("cartel(es) listo" in m.value or "sin " in m.value for m in at.markdown)
+    assert "const ronda = 1;" in " ".join(str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
