@@ -1045,7 +1045,7 @@ def test_boton_de_carteles_que_vencen_con_las_vistas_de_perfu_salon(monkeypatch)
     assert tildes
     # Código fuera del nombre y vigencia debajo del precio (Edu, 14/12/2026).
     assert all("🗓️ Vigencia: del 01/12 al 14/12" in c.label for c in tildes)
-    assert not any("Imprimir elegidos" in b.label for b in at.button)
+    assert not at.exception
     # Pasada la semana, el botón desaparece.
     monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 22))
     at2 = AppTest.from_file(APP, default_timeout=90)
@@ -1088,3 +1088,43 @@ def test_precios_que_suben_con_fecha_y_lista_simple(monkeypatch):
     at.session_state["vencen_elegir_por"] = "lista_simple"
     at.run()
     assert not at.exception and any("- ALGABO" in m.value for m in at.markdown)
+
+
+def test_boton_de_ofertas_que_rigen_desde_manana_con_imprimir(monkeypatch):
+    """Edu, 14/12/2026: la tanda nueva tiene su botón (primero y con la fecha) para preparar e imprimir los carteles
+    el día anterior; Vencen hoy también imprime."""
+    import datetime
+
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 14))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    assert not at.exception
+    botones = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    assert botones[0] == "herr_rigen" and "desde mañana 15/12" in at.button(key="herr_rigen").label
+    herramienta(at, "rigen")
+    assert not at.exception
+    opciones = at.segmented_control(key="rigen_elegir_por").options
+    assert any("Lista simple" in o for o in opciones) and any("Vista general" in o for o in opciones)
+    abrir_grupo(at, "rigen")
+    tildes = [c for c in at.checkbox if (c.key or "").startswith("rigen_el_") and not c.key.endswith("_todos")]
+    assert tildes and all("Vigencia: del 15/12 al 03/01" in c.label for c in tildes)
+    at.checkbox(key=tildes[0].key).check().run()
+    assert not at.exception and any("rigen_imprimir_elegidos" == b.key for b in at.button)
+    # Vencen hoy: también con Imprimir al tildar.
+    herramienta(at, "vencen")
+    abrir_grupo(at, "vencen")
+    t = [c for c in at.checkbox if (c.key or "").startswith("vencen_el_") and not c.key.endswith("_todos")][0]
+    at.checkbox(key=t.key).check().run()
+    assert not at.exception and any("vencen_imprimir_elegidos" == b.key for b in at.button)
+    # Ya empezó la tanda: el botón de "desde mañana" desaparece.
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 15))
+    at2 = AppTest.from_file(APP, default_timeout=90)
+    at2.secrets["fotos_tienda"] = False
+    at2.session_state["modo_precios"] = True
+    at2.session_state["quien_precios"] = "Johana"
+    at2.run()
+    assert not any(b.key == "herr_rigen" for b in at2.button)

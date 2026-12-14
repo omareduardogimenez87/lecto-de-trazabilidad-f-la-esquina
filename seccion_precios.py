@@ -876,6 +876,47 @@ def _suben(del_excel: list[Oferta]) -> None:
                     _copiar_codigos(st, ahora, f"suben_{i}")
 
 
+def _rigen_por_fecha(del_word: list[Oferta], del_excel: list[Oferta], dia: date) -> dict[date, list[Oferta]]:
+    """Las ofertas que empiezan en los próximos días (Edu, 14/12/2026), por fecha de inicio: para preparar los
+    carteles antes. Las de la lista de ahora, sin repetir."""
+    grupos: dict[date, dict[str, Oferta]] = {}
+    for o in del_word + del_excel:
+        if not o.desde or not 0 < (o.desde - dia).days <= 7:
+            continue
+        clave = ofertas.solo_digitos(o.codigo).lstrip("0") or f"{o.producto} {o.presentacion}"
+        grupos.setdefault(o.desde, {}).setdefault(clave, o)
+    return {f: list(d.values()) for f, d in grupos.items()}
+
+
+def _etiqueta_rigen(fecha: date, dia: date) -> str:
+    return "Rigen desde mañana " + f"{fecha:%d/%m}" if (fecha - dia).days == 1 else f"Rigen desde el {fecha:%d/%m}"
+
+
+def _rigen_info(del_word: list[Oferta], del_excel: list[Oferta]) -> date | None:
+    """La próxima fecha en que empieza una tanda nueva (la del botón), o None si no hay."""
+    return min(_rigen_por_fecha(del_word, del_excel, hoy()), default=None)
+
+
+def _rigen(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """🆕 Ofertas que rigen desde mañana (Edu, 14/12/2026): la tanda nueva para preparar e imprimir los carteles antes,
+    con las mismas vistas que Perfu/Salón. Igual para cada tanda futura."""
+    dia = hoy()
+    por_fecha = _rigen_por_fecha(del_word, del_excel, dia)
+    if not por_fecha:
+        st.info("No hay ofertas nuevas que empiecen en los próximos días.")
+        return
+    fechas = sorted(por_fecha)
+    fecha = fechas[0]
+    if len(fechas) > 1:
+        fecha = st.segmented_control("Desde", fechas, default=fechas[0], key="rigen_fecha",
+                                     format_func=lambda f: _etiqueta_rigen(f, dia)) or fechas[0]
+    with _caja(f"🆕 {_etiqueta_rigen(fecha, dia)} ({len(por_fecha[fecha])})"):
+        k_buscar = "rigen_buscar"
+        buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder="Ej. leche, nutrilon, shampoo",
+                               on_change=_al_buscar, args=(k_buscar,))
+        _elegir_uno_por_uno("rigen", por_fecha[fecha], carteles.GRUPOS_MES, FILTROS_MES, {}, buscar.strip(), fecha)
+
+
 def _vencen_info(del_word: list[Oferta], del_excel: list[Oferta]) -> date | None:
     """La fecha de vencimiento más reciente de la semana (la del botón), o None si no hay."""
     return max(_vencen_por_fecha(del_word, del_excel, hoy()), default=None)
@@ -1037,7 +1078,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     c_tit, c_ayuda = st.columns([6, 1], vertical_alignment="center")
     c_tit.markdown("**☑️ Elegir uno por uno**")
     with c_ayuda:
-        _ayuda("Tocá un grupo: se despliega con sus artículos y tildás los que ya retiraste." if fuente == "vencen" else
+        _ayuda("Tocá un grupo: se despliega con sus artículos y tildás los que ya retiraste o querés imprimir. "
+               "**Imprimir** los manda directo a la impresora; **PDF** es para el celular." if fuente == "vencen" else
                "Tocá un grupo: se despliega con sus artículos y tildás los que quieras. Salen de a 6 por corte. "
                "**Imprimir** los manda directo a la impresora; **PDF** es para el celular.")
     etiquetas = dict(filtros_def)
@@ -1050,7 +1092,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     if hay_2x1:
         etiquetas[DOS_X_UNO] = "2️⃣ 2x1"
     etiquetas[VISTA_GENERAL] = "📋 Vista general"  # todo de un vistazo, como la bandeja de Germán (Omar, 7/12/2026)
-    if fuente == "vencen":
+    if fuente in ("vencen", "rigen"):
         etiquetas[LISTA_SIMPLE] = "📃 Lista simple"  # Edu, 14/12/2026: solo los nombres, como Carteles a retirar
     if st.session_state.get(f"{fuente}_elegir_por") not in etiquetas:
         st.session_state.pop(f"{fuente}_elegir_por", None)
@@ -1146,11 +1188,6 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 if abierto:  # solo el que se tocó dibuja el precio (si no, la lista se pone lenta)
                     with st.container(border=True):
                         _editar_precio_laboratorio(o, f"{g}_{i}", k_ab)
-    if fuente == "vencen":  # solo para llevar la cuenta de lo retirado: sin imprimir ni PDF
-        if elegidos:
-            st.button(f"🧹 Destildar ({len(elegidos)} retirado(s))", key=f"{fuente}_destildar",
-                      use_container_width=True, on_click=_destildar, args=(fuente,))
-        return
     if not elegidos:
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in elegidos]
@@ -2200,10 +2237,10 @@ def _quien_sos(claves: dict | None = None) -> bool:
 from exportar import ICONO_IMPRIMIR, ICONO_PDF, estilo_iconos  # noqa: E402
 
 _BOTONES_CON_ICONO = {
-    ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "prov") for k in ("con", "sin", "elegidos")]
+    ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")]
     + ["agrupadas_imprimir_elegidos"],
     ICONO_PDF: ["pdf_carteles", "agrupadas_pdf_elegidos"]
-    + [f"{f}_pdf_{k}" for f in ("mes", "prov") for k in ("con", "sin", "elegidos")],
+    + [f"{f}_pdf_{k}" for f in ("mes", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")],
 }
 ESTILO_ICONOS = estilo_iconos(_BOTONES_CON_ICONO)
 
@@ -2396,6 +2433,7 @@ HERRAMIENTAS = [
     ("confirmar", "📝", "Lista a confirmar", "Raros y dudosos: tildar y guardar", "#00897B"),
     ("sinprecio", "💲", "Productos sin precio", "Lo que falta: escribir el precio y guardar", "#8E24AA"),
     ("agregar", "➕", "Agregar artículo", "Uno nuevo, a mano", "#F57C00"),  # Edu, 11/12/2026
+    ("rigen", "🆕", "Ofertas que rigen desde mañana", "La tanda nueva, para preparar los carteles", "#00897B"),  # Edu, 14/12/2026
     ("vencen", "⏰", "Carteles que vencen", "Los de hoy, para retirar", "#5D4037"),  # Edu, 14/12/2026
     ("suben", "📈", "Precios que suben", "Sacar el cartel viejo y poner el nuevo", "#B26A00"),  # Edu, 14/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
@@ -2457,6 +2495,13 @@ def _inicio() -> None:
         resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON
                  and (h[0] not in ("confirmar", "sinprecio") or _es_omar())]
         info_vencen = _vencen_info(*listas())
+        info_rigen = _rigen_info(*listas())
+        if info_rigen is None:
+            resto = [h for h in resto if h[0] != "rigen"]
+        else:  # primero y con la fecha: así se ve (Edu, 14/12/2026)
+            etiqueta = _etiqueta_rigen(info_rigen, hoy())
+            resto = [(c, i, etiqueta, a, col) if c == "rigen" else (c, i, n, a, col) for c, i, n, a, col in resto]
+            resto.sort(key=lambda h: h[0] != "rigen")
         suben = _suben_lista(listas()[1])
         if not suben:
             resto = [h for h in resto if h[0] != "suben"]
@@ -2514,6 +2559,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "dosx1": lambda: _dosx1(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "vencen": lambda: _vencen(del_word, del_excel), "suben": lambda: _suben(del_excel),
+        "rigen": lambda: _rigen(del_word, del_excel),
         "confirmar": _lista_a_confirmar,
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "agregar": _agregar_articulo,

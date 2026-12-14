@@ -78,7 +78,8 @@ def sin_imprimir(lista: list[ofertas.Oferta], dia: date, impresos: pd.DataFrame)
     if not vigentes:
         return []
     p = carteles.periodo(vigentes)
-    inicio = datetime.combine(p[0], datetime.min.time()) if p and p[0] else None
+    # Un día antes: los carteles de la tanda nueva se imprimen el día anterior (Edu, 14/12/2026).
+    inicio = datetime.combine(p[0] - timedelta(days=1), datetime.min.time()) if p and p[0] else None
     imp = impresos.assign(cuando=_fechas(impresos))
     if inicio is not None:
         imp = imp[imp["cuando"] >= inicio]
