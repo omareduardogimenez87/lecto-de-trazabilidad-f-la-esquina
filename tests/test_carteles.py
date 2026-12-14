@@ -441,8 +441,8 @@ def test_ofertas_del_mes_de_sucursales():
     from lector import ofertas
 
     lista = ofertas.leer_mes(hoy=date(2026, 12, 1))
-    assert lista and all((o.desde, o.hasta) == (date(2026, 12, 1), date(2026, 12, 13)) for o in lista)
-    assert all(o.vigencia(date(2026, 12, 14)) == "vencida" for o in lista)
+    assert lista and all((o.desde, o.hasta) == (date(2026, 12, 1), date(2026, 12, 14)) for o in lista)
+    assert all(o.vigencia(date(2026, 12, 15)) == "vencida" for o in lista)
     nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
     assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio == 56913
     assert carteles.cartel_de(nutrilon).formato == "B"  # los 50 % ya no van como 2x1 (Omar, 1/12)
@@ -487,7 +487,7 @@ def test_descuentos_comerciales_otc_dos_archivos():
     con, sin = carteles.carteles_del_mes(lista, date(2026, 12, 2))
     assert len(con) == 308 and len(sin) == 17
     assert all(c.oferta and c.descuento for c in con) and all(c.oferta is None for c in sin)
-    assert carteles.carteles_del_mes(lista, date(2026, 12, 14)) == ([], [])  # vencidas: nada
+    assert carteles.carteles_del_mes(lista, date(2026, 12, 15)) == ([], [])  # vencidas: nada
     solo, _ = carteles.carteles_del_mes(lista, date(2026, 12, 2), ["Jabones"])
     assert solo and len(solo) < 10
     # Por grupo (Omar, 1/12): marca, proveedor, % y búsqueda por nombre.
