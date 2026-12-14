@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-12-05 (Día del Empleado Público, lunes 7/12)
+actualizado: 2026-12-14 (Osprera del manual; machetes de las farmacéuticas: OSPE, Municipal, Jerárquicos, OSDOP)
 ---
 
 # Instructivos del mostrador
@@ -12,6 +12,7 @@ Cómo se escribe cada instructivo (para sumar más):
 - Un renglón `claves:` con las palabras que lo encuentran, separadas por coma.
 - Un renglón `estado:` con ✅ (verificado) o ⚠️ (a confirmar o incompleto).
 - Los pasos numerados (1., 2., 3.). Las notas sueltas van con guion.
+- Un instructivo de una obra social sale también en el desplegable "📋 Instructivo detallado" que aparece debajo del cartel al buscarla: el título o las claves tienen que nombrarla.
 - Si un documento nuevo reemplaza a uno viejo, se cambia el instructivo y en `estado:` va la fuente y la fecha desde la que rige.
 - Si rige solo unos días, un renglón `vigencia:` con la fecha (o "desde al hasta"). Después de esa fecha la app deja de mostrarlo.
 - Claves bien específicas (nombre de la obra social, del bono o del sistema), para que no salga el instructivo de una obra social cuando se busca otra.
@@ -31,6 +32,41 @@ estado: ✅ verificado (circular de Swiss Medical del 20/11/2026, rige desde el 
 - **Manuscritas con fecha anterior al 1/12/2026:** valen 60 días desde la emisión (hasta el **01/02/2027**). Se validan (Trx Aprobada) y se presenta la **receta original con los troqueles** pegados.
 - ⚠️ Cualquier otra receta manuscrita con fecha **posterior al 1/12/2026** se debita en la auditoría.
 - ⚠️ La circular no dice qué hacer si la validación falla. Antes, para Swiss (forma B), era "IMED y luego modo local": a confirmar con Germán si sigue valiendo.
+
+## Osprera (validación por la página COMPAÑÍA)
+claves: osprera
+estado: ✅ verificado (manual de la farmacia, página 26)
+1. Todas las farmacias validan por la página de **COMPAÑÍA**.
+2. En caja se saca la factura y se le hace **firmar al cliente** (debe firmar **la misma persona que firmó la receta**).
+3. Después se **pega el extremo superior** de la factura **justo debajo de donde está pegado el observer**.
+
+## OSPE: tiras reactivas e insulina (planes especiales)
+claves: ospe tiras, ospe insulina, ospe insulinas, tiras ospe, insulina ospe, ospe planes especiales
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026) · ⚠️ falta el paso a paso
+1. Las **tiras reactivas** y la **insulina** de OSPE son de **planes especiales**.
+- ⚠️ El machete no dice cómo se cargan o validan los planes especiales: preguntarle a una farmacéutica y avisarle a Edu para completarlo.
+
+## Servicio Social Municipal: medicamentos con autorización firmada y sellada
+claves: serv social municipal, servicio social municipal, servicio municipal, municipal roacutan, roacutan, isotretinoina, oleofin, orlistat
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+1. Para estos medicamentos hay que **pedir autorización con firma y sello**:
+- **Roacután**
+- **Isotretinoína**
+- **Oleofin**
+- **Orlistat**
+- ⚠️ El machete no aclara si es de la obra social o del médico, ni dónde se pide: confirmarlo con una farmacéutica.
+
+## Jerárquicos Salud: recetario digital
+claves: jerarquicos, jerarquicos salud, mix rx
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+1. El recetario digital es **solo Mix Rx** (formato tipo Recetario Solidario).
+2. Si es un recetario digital del **Colegio de Médicos**, tiene que traer **sí o sí el sello original del médico**.
+
+## OSDOP: qué recetas se aceptan
+claves: osdop receta, osdop recetario, osdop recetario oficial, osdop recetario digital
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+1. Solo se acepta **recetario oficial** o **recetario digital** (no escrito).
+- Lo demás de OSDOP sigue como está en la base (el cliente firma la factura).
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores

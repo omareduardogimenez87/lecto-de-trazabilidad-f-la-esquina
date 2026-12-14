@@ -715,6 +715,11 @@ def test_swiss_muestra_instructivo_receta_electronica():
     at.text_input(key="consulta_txt").input("swiss medical")
     at.button(key="btn_buscar").click().run()
     assert not at.exception
+    # con la obra social nombrada entera, el instructivo está en el desplegable (no repetido como tarjeta)
+    desplegable = next(e for e in at.expander if "Instructivo detallado de Swiss Medical" in e.label)
+    assert "Trx Aprobada RE" in " ".join(m.value for m in desplegable.markdown)
+    at.text_input(key="consulta_txt").input("swiss")
+    at.button(key="btn_buscar").click().run()
     assert any("Instructivo: Swiss Medical" in m.value for m in at.markdown)
 
 
@@ -1674,3 +1679,19 @@ def test_perfil_precios_sin_barra_arriba_del_escaner():
     at = _entrar(_con_perfiles(), "perfu")
     assert at.session_state["modo_precios"]
     assert any(".st-key-desplegable_modo_precios { display: none" in m.value for m in at.markdown)
+
+
+def test_obra_social_tiene_desplegable_con_el_instructivo():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("osprera")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    desplegable = next(e for e in at.expander if "Instructivo detallado de Osprera" in e.label)
+    assert "Autorizar en la página de la O.S." in " ".join(m.value for m in desplegable.markdown)
+    assert "debajo de donde está pegado el observer" in " ".join(m.value for m in desplegable.markdown)
+    # el instructivo de Osprera no se repite como tarjeta aparte
+    assert not any("Instructivo: Osprera" in m.value for m in at.markdown)
+    # la que la Mitre no trabaja no lo tiene
+    at.text_input(key="consulta_txt").input("galeno")
+    at.button(key="btn_buscar").click().run()
+    assert not any("Instructivo detallado" in e.label for e in at.expander)

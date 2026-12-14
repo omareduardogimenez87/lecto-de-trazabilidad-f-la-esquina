@@ -28,7 +28,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from lector import pedidos_asistente
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
+from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
 import frases_carga
 import animacion
 import en_linea
@@ -3159,6 +3159,12 @@ def cartel_de_obra_social(obra, resto: str) -> str:
         st.markdown(respuesta.cartel("otra", f"⚠️ {nombre} en la Mitre: a confirmar",
                                      " · ".join(x for x in (respuesta.esc(obra.mitre), datos, nota) if x)),
                     unsafe_allow_html=True)
+    if instructivo_obra.aplica(obra, resto):
+        # Desplegable con el instructivo detallado (pedido de Edu, 14/12/2026).
+        paso_a_paso = instructivo_obra.detalle(obra)
+        if paso_a_paso:
+            with st.expander(f"📋 Instructivo detallado de {obra.nombre}"):
+                st.markdown(paso_a_paso)
     return producto
 
 
@@ -3721,6 +3727,11 @@ if consultas.ARCHIVO.exists():
                 # Instructivos paso a paso (consultas/Instructivos_Zafiro.md): "megalabs" -> cómo se carga el bono.
                 de_instructivos = instructivos.buscar(instructivos_cargados(
                     instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0), pregunta, hoy)
+                if obra_nombrada and instructivo_obra.aplica(*obra_nombrada):
+                    # Ya están en el desplegable de la obra social: no se repiten como tarjeta.
+                    en_desplegable = {i.titulo for i in instructivo_obra.propios(obra_nombrada[0], instructivos_cargados(
+                        instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0))}
+                    de_instructivos = [i for i in de_instructivos if i.titulo not in en_desplegable]
                 for ins in de_instructivos:
                     with st.container(border=True):
                         st.markdown(f"**📋 Instructivo: {ins.titulo}**" + (f"  \n<small>{ins.estado}</small>" if ins.estado else ""),

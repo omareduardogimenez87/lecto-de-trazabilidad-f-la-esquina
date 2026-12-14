@@ -41,3 +41,55 @@ def test_empleado_publico_solo_hasta_el_7_12():
     assert not instructivos.buscar(lista, "empleados publicos", date(2026, 12, 8))
     # sin vigencia, los demás siguen apareciendo
     assert instructivos.buscar(lista, "megalabs", date(2027, 6, 1))
+
+
+def test_instructivo_detallado_de_una_obra_social():
+    from lector import instructivo_obra, respuesta
+
+    obras = respuesta.obras_de_la_mitre()
+    osprera = respuesta.obra_en_la_pregunta("osprera", obras)[0]
+    t = instructivo_obra.detalle(osprera)
+    assert "Paso a paso (forma E" in t and "Autorizar en la página de la O.S." in t
+    assert "Cierre en caja" in t and "Página COMPAÑÍA" in t
+    # lo del manual de la farmacia va primero
+    assert t.startswith("**📋 Osprera") and "debajo de donde está pegado el observer" in t
+    # una obra social con instructivo propio lo trae entero
+    boreal = respuesta.obra_en_la_pregunta("boreal", obras)[0]
+    assert "validación con firma" in instructivo_obra.detalle(boreal)
+    # la que la Mitre no trabaja no tiene instructivo
+    galeno = respuesta.obra_en_la_pregunta("galeno", obras)[0]
+    assert instructivo_obra.detalle(galeno) == ""
+    # sin paso a paso inventado cuando la forma no es A-E (UPCN usa F8)
+    upcn = respuesta.obra_en_la_pregunta("upcn", obras)[0]
+    assert "Paso a paso" not in instructivo_obra.detalle(upcn)
+
+
+def test_ospe_tiras_e_insulina_planes_especiales():
+    from lector import instructivo_obra, respuesta
+
+    lista = instructivos.leer()
+    assert instructivos.buscar(lista, "ospe tiras")[0].titulo.startswith("OSPE")
+    assert not instructivos.buscar(lista, "ospe")  # OSPE sola va por el desplegable, no por la tarjeta
+    ospe = respuesta.obra_en_la_pregunta("ospe", respuesta.obras_de_la_mitre())[0]
+    t = instructivo_obra.detalle(ospe)
+    assert "planes especiales" in t and "Paso a paso (forma B" in t
+
+
+def test_machetes_de_las_farmaceuticas_en_cada_obra_social():
+    from lector import instructivo_obra, respuesta
+
+    obras = respuesta.obras_de_la_mitre()
+
+    def det(q):
+        return instructivo_obra.detalle(respuesta.obra_en_la_pregunta(q, obras)[0])
+
+    muni = det("servicio municipal")
+    assert all(x in muni for x in ("Roacután", "Isotretinoína", "Oleofin", "Orlistat")) and "firma y sello" in muni
+    assert "Mix Rx" in det("jerarquicos") and "sello original del médico" in det("jerarquicos")
+    assert "recetario oficial" in det("osdop")
+    lista = instructivos.leer()
+    assert instructivos.buscar(lista, "roacutan")[0].titulo.startswith("Servicio Social Municipal")
+    # OSPIF e IOSFA: la Mitre no las recibe, sin instructivo
+    for q in ("ospif", "iosfa"):
+        o = respuesta.obra_en_la_pregunta(q, obras)[0]
+        assert o.estado == "no" and instructivo_obra.detalle(o) == ""
