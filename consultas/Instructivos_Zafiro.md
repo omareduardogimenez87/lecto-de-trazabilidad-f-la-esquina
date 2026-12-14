@@ -42,9 +42,9 @@ estado: ✅ verificado (manual de la farmacia, página 26)
 
 ## OSPE: tiras reactivas e insulina (planes especiales)
 claves: ospe tiras, ospe insulina, ospe insulinas, tiras ospe, insulina ospe, ospe planes especiales
-estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026) · ⚠️ falta el paso a paso
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 1. Las **tiras reactivas** y la **insulina** de OSPE son de **planes especiales**.
-- ⚠️ El machete no dice cómo se cargan o validan los planes especiales: preguntarle a una farmacéutica y avisarle a Edu para completarlo.
+2. Se cargan **directo en Zafiro**.
 
 ## Servicio Social Municipal: medicamentos con autorización firmada y sellada
 claves: serv social municipal, servicio social municipal, servicio municipal, municipal roacutan, roacutan, isotretinoina, oleofin, orlistat
@@ -54,7 +54,8 @@ estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 - **Isotretinoína**
 - **Oleofin**
 - **Orlistat**
-- ⚠️ El machete no aclara si es de la obra social o del médico, ni dónde se pide: confirmarlo con una farmacéutica.
+2. Se **imprime la primera factura con firma**.
+3. En la **parte de atrás de nuestra factura** hay que hacer **firmar y sellar en la obra social**.
 
 ## Jerárquicos Salud: recetario digital
 claves: jerarquicos, jerarquicos salud, mix rx
