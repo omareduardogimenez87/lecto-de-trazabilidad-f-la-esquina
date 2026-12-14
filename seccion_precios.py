@@ -27,7 +27,7 @@ import streamlit.components.v1 as components
 import animacion
 from cache_seguro import cache_objetos
 
-from lector import carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, zafiro
+from lector import bonos, carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, zafiro
 from lector.ofertas import Oferta
 
 AVISO_DIAS = 2  # avisar cuando falten estos días (o menos) para que venza el período
@@ -1161,6 +1161,9 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 abajo = "" if c.linea2.isdigit() else " · 📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
                 texto = f"**{c.nombre}**{abajo}  \n{precio}{pct}{oferta}{_vigencia_md(c)}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
+                zaf = _linea_zafiro(o.laboratorio if o else "", c.nombre)
+                if zaf:
+                    texto += "  \n" + zaf.replace("$", "\\$")
                 k_c = f"{fuente}_el_{ronda}_{g}_{i}"
                 # Foto en miniatura al lado (Omar, 5/12/2026), solo por el código exacto. Fila que no se parte en el celular.
                 with st.container(key=f"fila_precios_{fuente}_{re.sub(r'[^a-zA-Z0-9]+', '_', g)}_{i}"):
@@ -1467,6 +1470,16 @@ def _ayuda(texto: str) -> None:
     """❓ chico y discreto: los textos de ayuda van escondidos (regla de Omar, 4/12; reforzada el 5/12/2026)."""
     from textos_ayuda import ayuda_oculta as ayuda
     ayuda(texto)
+
+
+_BONOS: list = []
+
+
+def _linea_zafiro(laboratorio: str, nombre: str) -> str:
+    """"🎟️ Código para validar en Zafiro" si la oferta es de un laboratorio con bono (Edu, 14/12/2026)."""
+    if not _BONOS:
+        _BONOS.extend(bonos.leer() or [None])
+    return bonos.linea_zafiro(bonos.de_oferta([b for b in _BONOS if b], laboratorio, nombre)).replace("`", "")
 
 
 def _vigencia_md(c) -> str:

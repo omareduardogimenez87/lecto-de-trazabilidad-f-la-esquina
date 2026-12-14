@@ -2377,7 +2377,9 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
         mas_barata = (f"🌐 **Más barato en la web: {pesos(web['precio'])}** · [Ver en la página web]({web['link']})"
                       if web.get("precio") and paga and web["precio"] < paga else "")
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
-        con_miniatura(foto, con_id_al_lado(ofertas.ficha_destacada(o, hoy, mas_barata), oid),
+        zafiro_linea = seccion_precios._linea_zafiro(o.laboratorio, o.producto)  # bono del laboratorio (Edu, 14/12)
+        ficha = ofertas.ficha_destacada(o, hoy, mas_barata) + (f"  \n{zafiro_linea}" if zafiro_linea else "")
+        con_miniatura(foto, con_id_al_lado(ficha, oid),
                       {"🔢 Código de barras": o.codigo, **(extra_ficha or {}),
                        **en_la_ficha(referencia(nombre_o, o.codigo, oid)),
                        "Laboratorio": o.laboratorio, "Nota": nota,
