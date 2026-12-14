@@ -794,7 +794,10 @@ def test_enemol_sin_oferta_trae_el_precio_de_zafiro_en_el_escaner():
     elegir_quien(at)
     escanear(at, "7792183201345")
     assert not at.exception
-    assert any(abs((n.value or 0) - 17959.78) < 0.01 for n in at.number_input if (n.key or "").startswith("pr_"))
+    # 14/12/2026: sin oferta pero en Zafiro, entra solo como cartel de precio regular, listo para imprimir.
+    ultimo = at.session_state["tanda"][-1]
+    assert ultimo["oferta"].origen == "precio" and abs(ultimo["oferta"].precio - 17959.78) < 0.01
+    assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
 
 
 def test_asistente_muestra_precio_zafiro_y_vale_salud():

@@ -437,6 +437,11 @@ def al_escanear() -> None:
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
     o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
+    if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
+        # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
+        o = Oferta(id="", producto=z["producto"], presentacion=z["presentacion"], codigo=codigo,
+                   laboratorio=z["laboratorio"], oferta="Precio", descuento=None, precio=float(zafiro.precio(codigo)),
+                   desde=None, hasta=None, nota="", origen="precio")
     n = agregar(o, codigo)
     _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
     if n > 1:
@@ -513,7 +518,7 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
                                  key=f"pr_{k}", placeholder="Ej. 6850")
         with st.expander("Oferta y fechas (si tiene)"):
             c3, c4 = st.columns(2)
-            tipo = c3.selectbox("Oferta", ["Descuento", "2x1"], key=f"t_{k}")
+            tipo = c3.selectbox("Oferta", ["Descuento", "2x1", "Sin oferta (precio regular)"], key=f"t_{k}")
             pct = c4.number_input("% (si es descuento)", 0, 90, 0, 5, key=f"pc_{k}")
             c6, c7 = st.columns(2)
             desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{k}")
@@ -522,8 +527,14 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
         # cuando lo aprueba queda como artículo para todos.
         if st.form_submit_button("💾 Usar en este cartel y mandar a Omar", type="primary", use_container_width=True):
             if not nombre.strip() or not precio or (tipo == "Descuento" and not pct):
-                st.error("Completá el nombre, el precio regular y el % de la oferta (o elegí 2x1).")
+                st.error("Completá el nombre, el precio regular y el % de la oferta (o elegí 2x1 o Sin oferta).")
                 return
+            if tipo.startswith("Sin oferta"):  # cartel de precio regular, sin oferta (Edu, 14/12/2026)
+                it["oferta"] = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
+                                      codigo=it["codigo"], laboratorio=laboratorio.strip(), oferta="Precio",
+                                      descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
+                                      origen="precio")
+                st.rerun()
             quien = _nombre_activo()
             if not quien:
                 st.error("Tocá tu nombre arriba para poder mandarlo.")
