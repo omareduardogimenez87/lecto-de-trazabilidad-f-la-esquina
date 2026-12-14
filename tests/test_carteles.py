@@ -314,9 +314,11 @@ def test_menu_de_precios_5_12():
     at.session_state["quien_precios"] = "Johana"
     at.run()
     claves = [b.key for b in at.button]
-    assert "herr_agrupadas" not in claves and "herr_imprimir" not in claves and "herr_faltan" in claves
+    assert "herr_agrupadas" not in claves and "herr_imprimir" not in claves
+    assert "herr_faltan" not in claves  # sin botón desde el 14/12/2026 (Edu); el informe sigue en Vistas generales
     assert at.button(key="herr_notas").label == "📝 Notas para Omar"
-    herramienta(at, "faltan")
+    at.session_state["herramienta_precios"] = "faltan"  # sin botón, pero el atajo del Asistente lo abre
+    at.run()
     assert not at.exception
     assert any("Quién usó Gestión de Precios" in m.value for m in at.markdown)
 
@@ -1010,3 +1012,73 @@ def test_quien_lo_carga_segun_perfil():
     at = AppTest.from_function(app).run()
     txt = at.markdown[0].value
     assert "Claudia Spinatto" in txt and "Fernanda Caro" in txt and "Blanca" not in txt and txt.endswith("|0")
+
+
+def test_boton_de_carteles_que_vencen_con_las_vistas_de_perfu_salon(monkeypatch):
+    """Edu, 14/12/2026: botón "Vencen hoy 14/12" (la tanda anterior, guardada) con las mismas vistas que Perfu/Salón;
+    se queda una semana desde que vence y sirve para tildar los retirados (sin imprimir)."""
+    import datetime
+
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 14))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    assert not at.exception
+    assert "Vencen hoy 14/12" in at.button(key="herr_vencen").label
+    herramienta(at, "vencen")
+    assert not at.exception
+    assert [o for o in at.segmented_control if o.key == "vencen_elegir_por"]
+    opciones = at.segmented_control(key="vencen_elegir_por").options
+    assert any("Vista general" in o for o in opciones)
+    abrir_grupo(at, "vencen")
+    assert not at.exception
+    tildes = [c for c in at.checkbox if (c.key or "").startswith("vencen_el_") and not c.key.endswith("_todos")]
+    assert tildes
+    # Código fuera del nombre y vigencia debajo del precio (Edu, 14/12/2026).
+    assert all("🗓️ Vigencia: del 01/12 al 14/12" in c.label for c in tildes)
+    assert not any("Imprimir elegidos" in b.label for b in at.button)
+    # Pasada la semana, el botón desaparece.
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 22))
+    at2 = AppTest.from_file(APP, default_timeout=90)
+    at2.secrets["fotos_tienda"] = False
+    at2.session_state["modo_precios"] = True
+    at2.session_state["quien_precios"] = "Johana"
+    at2.run()
+    assert not any(b.key == "herr_vencen" for b in at2.button)
+
+
+def test_precios_que_suben_con_fecha_y_lista_simple(monkeypatch):
+    """Edu, 14/12/2026: 📈 Precios que suben ("a partir del 15/12") con vista simple de segunda opción; y la lista
+    simple también en Vencen hoy."""
+    import datetime
+
+    import seccion_precios
+    from lector import carteles as car, ofertas as of
+    pares = car.suben(car.tanda_anterior_ofertas(), of.leer_mes(of.ARCHIVO_MES, hoy=datetime.date(2026, 12, 15)),
+                      datetime.date(2026, 12, 15))
+    nombres = {n.producto for _, n in pares}
+    assert len(pares) == 14 and "DOVE MASC UV REPAIR X250G" in nombres and "SEDAL SERUM+OLEO TOQUE DE SEDA 60ML" in nombres
+    assert all(n.precio_oferta > a.precio_oferta for a, n in pares)  # solo los que suben
+    assert not any("TRESEMME" in x or "LYSOFORM" in x for x in nombres)  # esos bajan
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 15))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    assert "A partir del 15/12" in at.button(key="herr_suben").label
+    herramienta(at, "suben")
+    assert not at.exception
+    textos = " ".join(m.value for m in at.markdown)
+    assert "A partir del 15/12" in textos and "Antes" in textos and "Ahora" in textos
+    at.session_state["suben_vista"] = "simple"
+    at.run()
+    assert not at.exception and any("- DOVE MASC UV REPAIR" in m.value for m in at.markdown)
+    # Vencen hoy: lista simple como segunda opción (la tanda que venció el 14/12).
+    herramienta(at, "vencen")
+    at.session_state["vencen_elegir_por"] = "lista_simple"
+    at.run()
+    assert not at.exception and any("- ALGABO" in m.value for m in at.markdown)

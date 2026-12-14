@@ -770,6 +770,69 @@ def tanda_anterior(archivo: Path | None = None) -> list[list[str]]:
                 for r in csv.DictReader(f, delimiter=";")]
 
 
+def tanda_anterior_ofertas(archivo: Path | None = None) -> list[Oferta]:
+    """Lo mismo que tanda_anterior, pero como ofertas completas (rubro, %, precios) para armar las vistas de
+    "⚠️ Vencen hoy" (Edu, 14/12/2026). Las filas viejas, sin esos datos, quedan solo con nombre y código."""
+    import csv
+
+    archivo = archivo or ARCHIVO_TANDA_ANTERIOR
+    if not archivo.exists():
+        return []
+
+    def fecha(texto: str) -> date | None:
+        try:
+            return date.fromisoformat(texto)
+        except ValueError:
+            return None
+
+    def numero(texto: str) -> float | None:
+        try:
+            return float(texto) if texto not in ("", None) else None
+        except ValueError:
+            return None
+
+    salida = []
+    with open(archivo, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f, delimiter=";"):
+            hasta = fecha(r.get("hasta") or "")
+            if hasta is None:
+                continue
+            descuento = numero(r.get("descuento") or "")
+            salida.append(Oferta(
+                id="", producto=r.get("producto") or "", presentacion=r.get("presentacion") or "",
+                codigo=r.get("codigo") or "", laboratorio=r.get("laboratorio") or "",
+                oferta="" if descuento is not None else "Precio especial", descuento=descuento,
+                precio=numero(r.get("precio") or ""), precio_oferta=numero(r.get("precio_oferta") or ""),
+                desde=fecha(r.get("desde") or ""), hasta=hasta, nota="", rubro=r.get("rubro") or "", origen="mes"))
+    return salida
+
+
+def _clave_oferta(o: Oferta) -> str:
+    return ofertas_solo_digitos(o.codigo).lstrip("0") or f"{o.producto} {o.presentacion}".strip().upper()
+
+
+def ofertas_solo_digitos(codigo: str) -> str:
+    from .ofertas import solo_digitos
+
+    return solo_digitos(codigo)
+
+
+def suben(anteriores: list[Oferta], actuales: list[Oferta], hoy: date,
+          dias: int = 7) -> list[tuple[Oferta, Oferta]]:
+    """Productos que siguen en oferta pero a MÁS precio que en la tanda anterior (Edu, 14/12/2026): hay que sacar el
+    cartel viejo y poner el nuevo, porque el cliente puede exigir el precio barato que ve exhibido.
+    Devuelve [(antes, ahora)] de las tandas que empiezan hasta `dias` días antes o después de hoy."""
+    viejas = {_clave_oferta(o): o for o in anteriores if o.precio_oferta is not None}
+    salida = []
+    for o in sorted(actuales, key=lambda o: (o.producto, o.presentacion)):
+        if o.precio_oferta is None or not o.desde or abs((o.desde - hoy).days) > dias:
+            continue
+        antes = viejas.get(_clave_oferta(o))
+        if antes and antes.hasta and antes.hasta < o.desde and o.precio_oferta > antes.precio_oferta + 0.01:
+            salida.append((antes, o))
+    return salida
+
+
 def por_linea(lista: list[Oferta]) -> list[Oferta]:
     """Ofertas por línea o marca, sin código de barras (no se escanean: se eligen de una lista)."""
     return [o for o in lista if not o.codigo]

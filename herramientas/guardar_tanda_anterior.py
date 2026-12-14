@@ -17,12 +17,25 @@ from lector import carteles, ofertas  # noqa: E402
 origen = Path(sys.argv[1]) if len(sys.argv) > 1 else ofertas.ARCHIVO_MES
 destino = carteles.ARCHIVO_TANDA_ANTERIOR
 lista = ofertas.leer_mes(origen, hoy=date.today())
-nuevas = [[o.hasta.isoformat(), o.codigo, o.producto, o.presentacion, o.laboratorio, o.oferta] for o in lista if o.hasta]
-viejas = carteles.tanda_anterior(destino)
+COLUMNAS = ["hasta", "codigo", "producto", "presentacion", "laboratorio", "oferta", "rubro", "descuento", "precio",
+            "precio_oferta", "desde"]
+
+
+def _n(valor):
+    return "" if valor is None else valor
+
+
+nuevas = [[o.hasta.isoformat(), o.codigo, o.producto, o.presentacion, o.laboratorio, o.oferta, o.rubro,
+           _n(o.descuento), _n(o.precio), _n(o.precio_oferta), o.desde.isoformat() if o.desde else ""]
+          for o in lista if o.hasta]
+viejas = []
+if destino.exists():
+    with open(destino, encoding="utf-8-sig", newline="") as f:
+        viejas = [[r.get(c) or "" for c in COLUMNAS] for r in csv.DictReader(f, delimiter=";")]
 claves = {tuple(f[:4]) for f in viejas}
 todas = viejas + [f for f in nuevas if tuple(f[:4]) not in claves]
 with open(destino, "w", encoding="utf-8-sig", newline="") as f:
     w = csv.writer(f, delimiter=";")
-    w.writerow(["hasta", "codigo", "producto", "presentacion", "laboratorio", "oferta"])
+    w.writerow(COLUMNAS)
     w.writerows(todas)
 print(f"{len(todas) - len(viejas)} ofertas nuevas guardadas en {destino.name} ({len(todas)} en total)")
