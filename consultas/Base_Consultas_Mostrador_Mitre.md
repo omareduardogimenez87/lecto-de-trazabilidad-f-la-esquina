@@ -229,7 +229,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Unión Personal | ❌ No figura | — | — | — | No confundir con el coseguro UPCN, que sí va |
 | Osalara | ❌ No figura | — | — | — | Ver 4.4 |
 | ART (todas) | ⚠️ No figuran | — | — | — | Falta confirmar si la Mitre atiende alguna ART |
-| Iosfa | ❌ No figura | — | — | — | |
+| Iosfa | ❌ No figura | — | — | — | No se recibe (confirmado por Edu, 14/12/2026) |
 
 > ⚠️ "Otros convenios" (Gerdanna a Bramed): en el cartel es un bloque sin título. Falta confirmar si es convenio directo.
 > ⚠️ PAMI y MPN por FACAF vs por Colegio/COFA: falta saber qué cambia en la práctica.
