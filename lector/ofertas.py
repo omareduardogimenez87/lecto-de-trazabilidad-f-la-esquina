@@ -266,6 +266,7 @@ def ficha_destacada(o: Oferta, hoy: date, antes_de_vigencia: str = "") -> str:
 # Pedido de Edu (1/12): "cargo ofertas del mes, tené en cuenta de no mostrar las que vencieron".
 # El Excel no trae fechas: la vigencia va en la primera fila ("vigencia 01-12 al 13-12"),
 # copiada del mail de comercial. Los precios (PVP y PVP oferta) se usan para los carteles.
+# El Excel puede traer varias tandas, una debajo de otra, cada una con su fila "vigencia dd-mm al dd-mm".
 ARCHIVO_MES = ARCHIVO_REAL.parent / "Ofertas_Mes_Sucursales.xlsx"
 _VIGENCIA = re.compile(r"vigencia\D*(\d{1,2})[-/](\d{1,2})\D+(\d{1,2})[-/](\d{1,2})", re.I)
 _CODIGOS_EN_NOMBRE = re.compile(r"\(([\d\s\-–/]{8,})\)")
@@ -294,6 +295,12 @@ def leer_mes(archivo: Path = ARCHIVO_MES, hoy: date | None = None) -> list[Ofert
     desde, hasta = _vigencia_del_titulo(filas, hoy)
     lista, rubro, en_tabla = [], "", False
     for fila in filas:
+        if fila and _VIGENCIA.search(str(fila[0] or "")):
+            # Una tanda nueva más abajo en el mismo Excel (Edu, 14/12/2026): trae su propia fila con la vigencia
+            # y su encabezado; cada tanda se muestra solo dentro de sus fechas.
+            desde, hasta = _vigencia_del_titulo([fila], hoy)
+            en_tabla = False
+            continue
         fila = tuple(fila) + (None,) * (7 - len(fila))
         _, nombre, cod, proveedor, pvp, oferta, pvp_oferta = fila[:7]
         nombre = " ".join(str(nombre or "").split())

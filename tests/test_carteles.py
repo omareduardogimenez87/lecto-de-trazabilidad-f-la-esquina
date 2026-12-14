@@ -442,10 +442,16 @@ def test_ofertas_del_mes_de_sucursales():
     from datetime import date
     from lector import ofertas
 
-    lista = ofertas.leer_mes(hoy=date(2026, 12, 16))
-    assert lista and all((o.desde, o.hasta) == (date(2026, 12, 15), date(2027, 1, 3)) for o in lista)
-    assert all(o.vigencia(date(2027, 1, 4)) == "vencida" for o in lista)
+    # El Excel trae dos tandas, una debajo de otra, cada una con su vigencia (Edu, 14/12/2026).
+    todas = ofertas.leer_mes(hoy=date(2026, 12, 16))
+    assert {(o.desde, o.hasta) for o in todas} == {(date(2026, 12, 1), date(2026, 12, 14)),
+                                                    (date(2026, 12, 15), date(2027, 1, 3))}
+    assert all(o.vigencia(date(2026, 12, 14)) == "vigente" for o in todas if o.hasta == date(2026, 12, 14))
+    assert not any(o.vigencia(date(2026, 12, 15)) == "vigente" for o in todas if o.hasta == date(2026, 12, 14))
+    lista = [o for o in todas if o.hasta == date(2027, 1, 3)]  # la 2da tanda
+    assert lista and all(o.vigencia(date(2027, 1, 4)) == "vencida" for o in lista)
     nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
+    assert nutrilon.hasta == date(2027, 1, 3)
     assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio == 56913
     assert carteles.cartel_de(nutrilon).formato == "B"  # los 50 % ya no van como 2x1 (Omar, 1/12)
     # Los códigos escritos entre paréntesis en el nombre salen como ofertas, cada una con su código.
