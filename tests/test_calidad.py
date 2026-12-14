@@ -42,3 +42,12 @@ def test_ficha_de_perfil_recordado():
     assert perfiles.leer_ficha(f, {"clave_app": "otra"}, ahora=2000) is None  # cambió la contraseña
     assert perfiles.leer_ficha(f, s, ahora=1000 + 13 * 3600) is None  # pasaron más de 12 h
     assert perfiles.leer_ficha("1.2.Omar", s) is None
+
+
+def test_ficha_enlace_celu_dura_30_dias():
+    import perfiles
+
+    s = {"clave_app": "abc"}
+    f = perfiles.hacer_ficha("Mostrador", s, ahora=1000, horas=perfiles.DIAS_ENLACE * 24)
+    assert perfiles.leer_ficha(f, s, ahora=1000 + 29 * 86400) == "Mostrador"
+    assert perfiles.leer_ficha(f, s, ahora=1000 + 31 * 86400) is None
