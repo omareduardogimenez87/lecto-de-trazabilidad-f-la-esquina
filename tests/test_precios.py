@@ -25,3 +25,15 @@ def test_porcentaje_sin_precio_y_busqueda_por_rubro():
     ena = [o for o in lista if o.producto == "ENA"][0]  # "toda la línea": solo el %
     assert ena.descuento == 0.3 and ena.precio is None
     assert ofertas.buscar(lista, "desodorantes rexona")
+
+
+def test_codigo_zafiro_segun_laboratorio():
+    from lector import bonos
+
+    bs = bonos.leer()
+    assert bonos.de_oferta(bs, "Andromaco", "Dermaglos crema").codigo == "5050100100420246"
+    assert bonos.de_oferta(bs, "Loreal", "Anthelios 50").laboratorio == "L'Oréal Solares"
+    assert bonos.de_oferta(bs, "Loreal", "Vichy Mineral 89").laboratorio == "L'Oréal"
+    assert bonos.de_oferta(bs, "Loreal", "Maybelline base") is None
+    assert bonos.de_oferta(bs, "Dominguez", "Algo") is None  # sin código numérico
+    assert "5050100100420246" in bonos.linea_zafiro(bonos.de_oferta(bs, "Andromaco", "Hipoglos"))

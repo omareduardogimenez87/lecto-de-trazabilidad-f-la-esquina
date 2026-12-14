@@ -120,3 +120,32 @@ def buscar(bonos: list[Bono], pregunta: str) -> list[Bono]:
 
 def promos_vigentes(bono: Bono, hoy: date) -> list[Promo]:
     return [p for p in bono.promos if p.hasta is None or p.hasta >= hoy]
+
+
+SOLAR = ("solar", "solares", "sun", "anthelios", "capital soleil", "fotoprotector", "fps", "spf", "uvmune")
+MARCAS_LOREAL = ("la roche posay", "la roche", "laroche", "lrp", "vichy", "cerave")
+
+
+def de_oferta(bonos: list[Bono], laboratorio: str, producto: str) -> Bono | None:
+    """El bono con código numérico que corresponde a una oferta (para validar en Zafiro), o None.
+
+    L'Oréal se separa por producto: solo los solares usan el código "L'Oréal Solares"; el otro
+    código es solo para LRP, Vichy y CeraVe (no para maquillaje o tinturas).
+    """
+    texto = f"{laboratorio} {producto}"
+    es_solar = _hay(list(SOLAR), texto)
+    for b in bonos:
+        if not b.tiene_codigo or not _hay(b.claves, texto):
+            continue
+        lab = _plano(b.laboratorio)
+        if lab.startswith("loreal"):
+            solares = lab.endswith("solares")
+            if solares != es_solar or (not solares and not _hay(list(MARCAS_LOREAL), texto)):
+                continue
+        return b
+    return None
+
+
+def linea_zafiro(bono: Bono | None) -> str:
+    """Texto para las tarjetas: el código a escanear en Zafiro (vacío si no corresponde)."""
+    return f"🎟️ Código para validar en Zafiro: `{bono.codigo}` ({bono.laboratorio})" if bono else ""
