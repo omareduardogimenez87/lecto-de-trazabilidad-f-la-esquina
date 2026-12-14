@@ -1667,3 +1667,10 @@ def test_perfil_recordado_entra_sin_clave():
     at2.query_params["f"] = "1.2.Mostrador"
     at2.run()
     assert "clave_ingresada" in [t.key for t in at2.text_input]
+
+
+def test_perfil_precios_sin_barra_arriba_del_escaner():
+    """Edu, 14/12/2026: en el perfil de Precios el escáner va primero, sin la barra "Gestión de Precios"."""
+    at = _entrar(_con_perfiles(), "perfu")
+    assert at.session_state["modo_precios"]
+    assert any(".st-key-desplegable_modo_precios { display: none" in m.value for m in at.markdown)
