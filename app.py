@@ -478,6 +478,28 @@ st.markdown(
     </style>""",
     unsafe_allow_html=True,
 )
+# Equilibrio de letra y espacios (pedido de Omar, 14/12/2026): letra chica un poco más grande y menos aire vacío,
+# así se lee bien sin zoom y entra más en la pantalla. Es global (PC y celular); los ajustes puntuales van aparte.
+ESTILO_ESCALA = """<style>
+/* Menos aire entre elementos (antes 1rem) y menos margen arriba de la página. */
+[data-testid="stMainBlockContainer"] { padding-top: 3.2rem !important; padding-bottom: 3rem !important; }
+[data-testid="stVerticalBlock"] { gap: .6rem; }
+[data-testid="stVerticalBlockBorderWrapper"] > [data-testid="stVerticalBlock"] { gap: .5rem; }
+/* Los cuadros invisibles (scripts, iframes de alto 0, avisos vacíos) no dejan hueco: salen del flujo. */
+[data-testid="stElementContainer"]:has(> iframe[height="0"]), [data-testid="stElementContainer"]:has(> [data-testid="stIFrame"][height="0"]),
+[data-testid="stElementContainer"]:has(iframe[height="0"]), [data-testid="stElementContainer"]:empty {
+    position: absolute !important; height: 0 !important; width: 0 !important; margin: 0 !important; overflow: hidden; }
+[data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] > div > style:only-child) { position: absolute !important; height: 0 !important; margin: 0 !important; }
+/* Letra chica más legible. */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size: .95rem !important; line-height: 1.35; }
+[data-testid="stMarkdownContainer"] p { line-height: 1.4; }
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li { font-size: 1.02rem; }
+[data-testid="stExpander"] summary p, [data-testid="stWidgetLabel"] p { font-size: 1.02rem; }
+[data-testid="stExpander"] summary { padding-top: .5rem; padding-bottom: .5rem; }
+[data-testid="stExpanderDetails"] { padding-top: .5rem; padding-bottom: .5rem; }
+[data-testid="stBaseButton-secondary"] p, [data-testid="stBaseButton-primary"] p { font-size: 1.02rem; }
+</style>"""
+st.markdown(ESTILO_ESCALA, unsafe_allow_html=True)
 if MARCA_DE_AGUA.exists():
     st.markdown(
         f"""<style>
