@@ -34,6 +34,10 @@ PALABRAS_DE_TRAMITE = {
 }
 
 
+# Cómo la llaman en el mostrador (pedido de Edu, 14/12/2026: "servicio municipal").
+ALIAS_EXTRA = {"serv. social municipal": {"servicio social municipal", "servicio municipal", "municipal"}}
+
+
 @dataclass
 class Obra:
     nombre: str           # "Camioneros (OSCOCA)"
@@ -75,6 +79,7 @@ def obras_de_la_mitre(archivo: Path = BASE) -> list[Obra]:
             parte = normalizar(parte).strip()
             if len(parte) >= 3 and parte not in ("todas", "salud"):
                 alias.add(parte)
+        alias |= ALIAS_EXTRA.get(normalizar(nombre).rstrip("."), set())
         salida.append(Obra(nombre, estado, mitre, *extra, alias=sorted(alias, key=len, reverse=True)))
     return salida
 
