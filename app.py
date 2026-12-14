@@ -731,6 +731,14 @@ if PERFIL:
         # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
         if st.button("🚪 Salir", key="salir_perfil"):
             _seguro_de_salir()
+        # 14/12/2026 (Edu): en su celular no llega la cookie. Un link con el acceso firmado (30 días) se guarda
+        # como favorito o en la pantalla de inicio y entra solo, sin depender de cookies.
+        with st.popover("📲 Entrar sin clave en este celu", key="enlace_celu"):
+            _enlace = perfiles.hacer_ficha(PERFIL, secretos(), horas=perfiles.DIAS_ENLACE * 24)
+            _base = str(secretos().get("url_app") or "https://trazabilidad-mitre.streamlit.app").rstrip("/")
+            st.markdown(f"Copiá este link y guardalo como **favorito** o en la **pantalla de inicio** del celu: "
+                        f"abre la app ya adentro ({perfiles.DIAS_ENLACE} días). **No lo compartas**: es tu acceso.")
+            st.code(f"{_base}/?f={_enlace}", language=None)
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
                 " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
                 " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; flex-wrap: nowrap !important; }"

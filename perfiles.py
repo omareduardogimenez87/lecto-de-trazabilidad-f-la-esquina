@@ -96,12 +96,15 @@ def _firma(clave: str, nombre: str, vence: int) -> str:
     return hmac.new(clave.encode(), f"{nombre}|{vence}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
-def hacer_ficha(nombre: str, secretos: dict, ahora: float | None = None) -> str:
+DIAS_ENLACE = 30  # el link personal para el celular dura más (Edu, 14/12/2026: las cookies no llegan en su celu)
+
+
+def hacer_ficha(nombre: str, secretos: dict, ahora: float | None = None, horas: int | None = None) -> str:
     """Ficha para recordar el perfil en esa compu: perfil|vence|firma. Firmada con la contraseña del perfil."""
     import time
 
     clave = claves_cargadas(secretos).get(nombre, "")
-    vence = int((ahora or time.time()) + HORAS_RECORDAR * 3600)
+    vence = int((ahora or time.time()) + (horas or HORAS_RECORDAR) * 3600)
     return f"{vence}.{_firma(clave, nombre, vence)}.{nombre}" if clave else ""
 
 
