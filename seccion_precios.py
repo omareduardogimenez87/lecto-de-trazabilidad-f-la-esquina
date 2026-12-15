@@ -2482,8 +2482,15 @@ def _escanear(con_fotos: bool) -> None:
     # La caja de escanear, grande y con su ícono, que se note que es lo principal (pedido de Edu, 4/12/2026).
     _caja_pistola()
     _descarga()
-    for it in reversed(_tanda()):  # el último escaneado, arriba
-        _tarjeta(it, con_fotos)
+    # Edu, 15/12/2026: solo el último agregado se ve abierto; los anteriores quedan minimizados en un desplegable
+    # abajo, en orden (el más reciente primero).
+    todos = list(reversed(_tanda()))  # el último escaneado, arriba
+    if todos:
+        _tarjeta(todos[0], con_fotos)
+    if len(todos) > 1:
+        with st.expander(f"📋 Anteriores ({len(todos) - 1})", key="escanear_anteriores"):
+            for it in todos[1:]:
+                _tarjeta(it, con_fotos)
 
 
 def _como_imprimir() -> None:

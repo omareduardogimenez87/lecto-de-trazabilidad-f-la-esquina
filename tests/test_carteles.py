@@ -1238,3 +1238,17 @@ def test_limpiar_busqueda_en_una_seccion_de_precios():
     assert not at.exception and at.text_input(key="mes_buscar").value == ""
     assert len(at.session_state["tanda"]) == 1  # lo escaneado sigue en la lista
     assert not any(b.key == "mes_limpiar_busqueda" for b in at.button)
+
+
+def test_lista_escaner_solo_el_ultimo_abierto_y_anteriores_en_desplegable():
+    """Edu, 15/12/2026: el último agregado a la vista; los anteriores minimizados en un desplegable abajo."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    escanear(at, "7798140257998")
+    escanear(at, "7798032935096")
+    at.button(key="ir_lista_menu").click().run()
+    assert not at.exception
+    assert [e.label for e in at.expander if (e.key or "") == "escanear_anteriores"] == ["📋 Anteriores (1)"]
