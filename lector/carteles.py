@@ -670,6 +670,16 @@ LISTO, FALTA_PRECIO, NO_ESTA, VENCIDA, SIN_MODELO = "listo", "falta_precio", "no
 ICONOS = {LISTO: "✅", FALTA_PRECIO: "⚠️", NO_ESTA: "❓", VENCIDA: "⛔", SIN_MODELO: "🚧"}
 
 
+def beneficio(o: Oferta) -> float:
+    """Cuánto se ahorra el cliente, de 0 a 1 (Edu, 15/12/2026: si hay varios descuentos se muestra uno solo, el que
+    más le conviene). 2x1 = 50%; precio fijo con regular = 1 - oferta/regular."""
+    if o.es_2x1():
+        return 0.5
+    if o.precio_oferta is not None and o.precio:
+        return max(0.0, 1 - o.precio_oferta / o.precio)
+    return o.descuento or 0.0
+
+
 def buscar_oferta(codigo: str, del_word: list[Oferta], del_excel: list[Oferta],
                   aprobados: list[Oferta] | None = None, hoy: date | None = None) -> Oferta | None:
     """La oferta de ese código. Mandan los precios que Edu aprobó (borradores validados); después
@@ -688,7 +698,8 @@ def buscar_oferta(codigo: str, del_word: list[Oferta], del_excel: list[Oferta],
                            and not (solo_vigentes and o.vigencia(hoy) == "vencida")]
             if encontradas:
                 con_precio = [o for o in encontradas if o.precio is not None or o.precio_oferta is not None]
-                return (con_precio or encontradas)[0]
+                # Un solo descuento: el de mayor beneficio para el cliente (a igual beneficio, el primero).
+                return max(con_precio or encontradas, key=beneficio)
     return None
 
 
