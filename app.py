@@ -2423,6 +2423,7 @@ def responder_codigo(codigo: str, base, lista, hoy) -> None:
     if not encontradas and (o := seccion_precios.oferta_del_codigo(codigo)) and o.vigencia(hoy) == "vigente":
         encontradas = [o]  # precio aprobado o temporal de Gestión de Precios (mismo código exacto)
     if encontradas:
+        encontradas = [seccion_precios.con_vale_salud(o) for o in encontradas]  # un solo descuento, el mayor
         mostrar_ofertas(encontradas, hoy)
         primera = encontradas[0].producto.split()[0]
         en_cajon = cajones.buscar(items_cajones, primera)

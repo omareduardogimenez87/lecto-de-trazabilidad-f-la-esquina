@@ -301,12 +301,17 @@ def oferta_del_codigo(codigo: str) -> Oferta | None:
     if not ofertas.solo_digitos(codigo):
         return None
     try:
+<<<<<<< HEAD
         if codigo not in _oferta_de_la_pasada:
             del_word, del_excel = listas(solo_leer=True)
             _oferta_de_la_pasada[codigo] = carteles.buscar_oferta(codigo, del_word, del_excel,
                                                                   _aprobados_cache.sin_copia(), hoy=hoy())
         o = _oferta_de_la_pasada[codigo]
         return copy.copy(o) if o is not None else None  # una copia: lo guardado no se cambia
+=======
+        del_word, del_excel = listas()
+        return con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados(), hoy=hoy()))
+>>>>>>> origin/main
     except Exception:
         return None
 
@@ -379,15 +384,54 @@ def lista_para_imprimir(lugar: str) -> None:
                     unsafe_allow_html=True)
 
 
+@cache_objetos(ttl=3600)
+def _vale_salud() -> dict[str, float]:
+    """Código de barras -> % de descuento del vademécum de Vale Salud."""
+    from lector import vademecum
+
+    salida: dict[str, float] = {}
+    for nombre, ruta in vademecum.fuentes().values():
+        if "vale" not in zafiro.normalizar(nombre):
+            continue
+        for c in vademecum.leer(ruta):
+            m = re.search(r"\d+(?:[.,]\d+)?", c.porcentaje or "")
+            if c.codigo and m and float(m.group().replace(",", ".")) > 0:
+                salida[c.codigo.lstrip("0")] = float(m.group().replace(",", ".")) / 100
+    return salida
+
+
+def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio: str, precio: float) -> Oferta:
+    """El artículo de Zafiro que no tiene oferta cargada. Si Vale Salud le hace descuento (código exacto del
+    vademécum), va como oferta con ese % (Edu, 15/12/2026); si no, como cartel de precio regular."""
+    pct = _vale_salud().get(str(codigo).lstrip("0"))
+    if pct:
+        return Oferta(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
+                      oferta="Descuento", descuento=pct, precio=float(precio), desde=None, hasta=None,
+                      nota="Vale Salud: descuento de Vale Salud, se valida en Zafiro", origen="vale_salud")
+    return Oferta(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
+                  oferta="Precio", descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
+                  origen="precio")
+
+
+def con_vale_salud(o: Oferta | None) -> Oferta | None:
+    """Si Vale Salud le hace más descuento que la oferta (código exacto), va el de Vale Salud: un solo descuento,
+    el que más le conviene al cliente (Edu, 15/12/2026)."""
+    if o is None or not o.codigo or o.origen in ("vale_salud", "precio"):
+        return o
+    pct = _vale_salud().get(str(o.codigo).lstrip("0"))
+    regular = o.precio or zafiro.precio(o.codigo)
+    if pct and regular and pct > carteles.beneficio(o) and o.vigencia(hoy()) == "vigente":
+        return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, o.laboratorio, regular)
+    return o
+
+
 def boton_imprimir_regular(ean: str, producto: str, presentacion: str, laboratorio: str, precio: float | None,
                            lugar: str) -> None:
     """🖨️ Cartel de precio regular (sin oferta) de cualquier artículo que sale en el Asistente, con el precio de
     Zafiro (Edu, 11/12/2026). Si el código tiene oferta, no se muestra: la oferta ya trae su cartel."""
     if not precio or not ean or oferta_del_codigo(ean):
         return
-    o = Oferta(id="", producto=producto, presentacion=presentacion, codigo=ean, laboratorio=laboratorio,
-               oferta="Precio", descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
-               origen="precio")
+    o = oferta_sin_oferta(ean, producto, presentacion, laboratorio, precio)
     boton_imprimir(ean, lugar, oferta=o, con_editar=False, con_agregar=True)
 
 
@@ -449,7 +493,10 @@ def al_escanear() -> None:
     # Escaneado desde el menú: se queda en el menú y se suma a la lista de abajo (Edu, 14/12/2026).
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
-    o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
+    o = con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()))
+    if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
+        # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
+        o = oferta_sin_oferta(codigo, z["producto"], z["presentacion"], z["laboratorio"], zafiro.precio(codigo))
     n = agregar(o, codigo)
     _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
     if n > 1:
@@ -526,7 +573,7 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
                                  key=f"pr_{k}", placeholder="Ej. 6850")
         with st.expander("Oferta y fechas (si tiene)"):
             c3, c4 = st.columns(2)
-            tipo = c3.selectbox("Oferta", ["Descuento", "2x1"], key=f"t_{k}")
+            tipo = c3.selectbox("Oferta", ["Descuento", "2x1", "Sin oferta (precio regular)"], key=f"t_{k}")
             pct = c4.number_input("% (si es descuento)", 0, 90, 0, 5, key=f"pc_{k}")
             c6, c7 = st.columns(2)
             desde = c6.date_input("Desde", hoy(), format="DD/MM/YYYY", key=f"d_{k}")
@@ -535,8 +582,14 @@ def _formulario_nuevo(it: dict, ficha=None) -> None:
         # cuando lo aprueba queda como artículo para todos.
         if st.form_submit_button("💾 Usar en este cartel y mandar a Omar", type="primary", use_container_width=True):
             if not nombre.strip() or not precio or (tipo == "Descuento" and not pct):
-                st.error("Completá el nombre, el precio regular y el % de la oferta (o elegí 2x1).")
+                st.error("Completá el nombre, el precio regular y el % de la oferta (o elegí 2x1 o Sin oferta).")
                 return
+            if tipo.startswith("Sin oferta"):  # cartel de precio regular, sin oferta (Edu, 14/12/2026)
+                it["oferta"] = Oferta(id="", producto=nombre.strip().upper(), presentacion=presentacion.strip(),
+                                      codigo=it["codigo"], laboratorio=laboratorio.strip(), oferta="Precio",
+                                      descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
+                                      origen="precio")
+                st.rerun()
             quien = _nombre_activo()
             if not quien:
                 st.error("Tocá tu nombre arriba para poder mandarlo.")
