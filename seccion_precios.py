@@ -1187,6 +1187,9 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     if filtros.get(criterio):
         grupos = [g for g in grupos if g in filtros[criterio]]
     elegidos: list = []
+    # Imprimir / PDF / Destildar van ARRIBA, debajo de "Ver por" (Edu, 15/12/2026); se llenan al final, cuando ya
+    # se sabe cuáles están tildados.
+    zona_imprimir = st.container(key=f"{fuente}_zona_imprimir")
     ronda = f"{st.session_state.setdefault(f'{fuente}_ronda_elegir', 0)}_{criterio[:6]}"
     # Lo tildado se guarda aparte: así no se pierde al cerrar un grupo (sus casillas dejan de dibujarse).
     tildados = st.session_state.setdefault(f"{fuente}_tildados_{ronda}", set())
@@ -1262,17 +1265,17 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     if not elegidos:
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in elegidos]
-    c1, c2, c3 = st.columns([2, 2, 1])
-    k_imp = f"{fuente}_imprimir_elegidos"
-    c1.button(f"Imprimir elegidos ({len(elegidos)})", key=k_imp, type="primary", use_container_width=True,
-              on_click=_pedir_impresion, args=(k_imp, carteles.html(elegidos), anotar))
-    c2.download_button(f"PDF elegidos ({len(elegidos)})", carteles.pdf(elegidos), mime="application/pdf",
-                       file_name=f"Carteles elegidos {dia:%d-%m}.pdf", use_container_width=True,
-                       key=f"{fuente}_pdf_elegidos", on_click=_anotar_impresos, args=(anotar,))
-    c3.button("🧹 Destildar", key=f"{fuente}_destildar", use_container_width=True,
-              on_click=_destildar, args=(fuente,))
-    _lanzar_impresion(k_imp)
-    st.divider()
+    with zona_imprimir:
+        c1, c2, c3 = st.columns([2, 2, 1])
+        k_imp = f"{fuente}_imprimir_elegidos"
+        c1.button(f"Imprimir elegidos ({len(elegidos)})", key=k_imp, type="primary", use_container_width=True,
+                  on_click=_pedir_impresion, args=(k_imp, carteles.html(elegidos), anotar))
+        c2.download_button(f"PDF elegidos ({len(elegidos)})", carteles.pdf(elegidos), mime="application/pdf",
+                           file_name=f"Carteles elegidos {dia:%d-%m}.pdf", use_container_width=True,
+                           key=f"{fuente}_pdf_elegidos", on_click=_anotar_impresos, args=(anotar,))
+        c3.button("🧹 Destildar", key=f"{fuente}_destildar", use_container_width=True,
+                  on_click=_destildar, args=(fuente,))
+        _lanzar_impresion(k_imp)
 
 
 VISTA_GENERAL = "vista_general"

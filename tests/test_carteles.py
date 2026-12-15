@@ -1177,3 +1177,13 @@ def test_un_solo_descuento_el_mayor():
     assert seccion_precios.con_vale_salud(o50) is o50  # 50% le conviene más que el 40% de Vale Salud
     mejor = seccion_precios.con_vale_salud(o20)  # Vale Salud 40% > 20%
     assert mejor.origen == "vale_salud" and mejor.descuento == 0.4
+
+
+def test_imprimir_elegidos_va_arriba_de_los_grupos():
+    """Edu, 15/12/2026: Imprimir/PDF/Destildar arriba, debajo de "Ver por", no al final de la lista."""
+    import inspect
+
+    import seccion_precios
+
+    src = inspect.getsource(seccion_precios._elegir_uno_por_uno)
+    assert src.index("zona_imprimir = st.container") < src.index("for g in grupos:") < src.index("with zona_imprimir:")
