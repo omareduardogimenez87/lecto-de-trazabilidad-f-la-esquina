@@ -366,15 +366,42 @@ def lista_para_imprimir(lugar: str) -> None:
                     unsafe_allow_html=True)
 
 
+@cache_objetos(ttl=3600)
+def _vale_salud() -> dict[str, float]:
+    """Código de barras -> % de descuento del vademécum de Vale Salud."""
+    from lector import vademecum
+
+    salida: dict[str, float] = {}
+    for nombre, ruta in vademecum.fuentes().values():
+        if "vale" not in zafiro.normalizar(nombre):
+            continue
+        for c in vademecum.leer(ruta):
+            m = re.search(r"\d+(?:[.,]\d+)?", c.porcentaje or "")
+            if c.codigo and m and float(m.group().replace(",", ".")) > 0:
+                salida[c.codigo.lstrip("0")] = float(m.group().replace(",", ".")) / 100
+    return salida
+
+
+def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio: str, precio: float) -> Oferta:
+    """El artículo de Zafiro que no tiene oferta cargada. Si Vale Salud le hace descuento (código exacto del
+    vademécum), va como oferta con ese % (Edu, 15/12/2026); si no, como cartel de precio regular."""
+    pct = _vale_salud().get(str(codigo).lstrip("0"))
+    if pct:
+        return Oferta(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
+                      oferta="Descuento", descuento=pct, precio=float(precio), desde=None, hasta=None,
+                      nota="Vale Salud: descuento de Vale Salud, se valida en Zafiro", origen="vale_salud")
+    return Oferta(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
+                  oferta="Precio", descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
+                  origen="precio")
+
+
 def boton_imprimir_regular(ean: str, producto: str, presentacion: str, laboratorio: str, precio: float | None,
                            lugar: str) -> None:
     """🖨️ Cartel de precio regular (sin oferta) de cualquier artículo que sale en el Asistente, con el precio de
     Zafiro (Edu, 11/12/2026). Si el código tiene oferta, no se muestra: la oferta ya trae su cartel."""
     if not precio or not ean or oferta_del_codigo(ean):
         return
-    o = Oferta(id="", producto=producto, presentacion=presentacion, codigo=ean, laboratorio=laboratorio,
-               oferta="Precio", descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
-               origen="precio")
+    o = oferta_sin_oferta(ean, producto, presentacion, laboratorio, precio)
     boton_imprimir(ean, lugar, oferta=o, con_editar=False, con_agregar=True)
 
 
@@ -439,9 +466,7 @@ def al_escanear() -> None:
     o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
     if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
         # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
-        o = Oferta(id="", producto=z["producto"], presentacion=z["presentacion"], codigo=codigo,
-                   laboratorio=z["laboratorio"], oferta="Precio", descuento=None, precio=float(zafiro.precio(codigo)),
-                   desde=None, hasta=None, nota="", origen="precio")
+        o = oferta_sin_oferta(codigo, z["producto"], z["presentacion"], z["laboratorio"], zafiro.precio(codigo))
     n = agregar(o, codigo)
     _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
     if n > 1:

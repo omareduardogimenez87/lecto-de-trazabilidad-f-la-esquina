@@ -796,7 +796,8 @@ def test_enemol_sin_oferta_trae_el_precio_de_zafiro_en_el_escaner():
     assert not at.exception
     # 14/12/2026: sin oferta pero en Zafiro, entra solo como cartel de precio regular, listo para imprimir.
     ultimo = at.session_state["tanda"][-1]
-    assert ultimo["oferta"].origen == "precio" and abs(ultimo["oferta"].precio - 17959.78) < 0.01
+    # (Enemol está en el vademécum de Vale Salud: entra como oferta con su %; ver el test de Vale Salud)
+    assert ultimo["oferta"].origen in ("precio", "vale_salud") and abs(ultimo["oferta"].precio - 17959.78) < 0.01
     assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
 
 
@@ -1147,3 +1148,17 @@ def test_menu_escaner_suma_a_la_lista_compacta():
     assert any((e.key or "").startswith("detalle_") for e in at.expander)
     assert any("cartel(es) listo" in m.value or "sin " in m.value for m in at.markdown)
     assert "const ronda = 1;" in " ".join(str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
+
+
+def test_sin_oferta_con_vale_salud_va_como_oferta():
+    """Edu, 15/12/2026: si Vale Salud le hace descuento (vademécum, código exacto), va como oferta con ese %."""
+    import seccion_precios
+    from lector import carteles as car
+
+    seccion_precios._vale_salud.clear() if hasattr(seccion_precios._vale_salud, "clear") else None
+    o = seccion_precios.oferta_sin_oferta("7791909103789", "FACTOR AE", "emuls.x 200 ml", "Casasco", 19950.17)
+    assert o.descuento == 0.4 and "Vale Salud" in o.nota
+    c = car.cartel_de(o)
+    assert c.formato == "B" and abs(c.oferta - 19950.17 * 0.6) < 0.01
+    sin = seccion_precios.oferta_sin_oferta("8720689012287", "MAMADERAS", "", "", 1000.0)
+    assert sin.origen == "precio" and not sin.descuento
