@@ -3370,6 +3370,13 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
         if z["laboratorio"]:
             texto += f"  \n🏭 {z['laboratorio']}"
         texto += f"  \n{precio}"
+        sin_oferta = (seccion_precios.oferta_sin_oferta(z["ean"], z["producto"], z["presentacion"], z["laboratorio"],
+                                                        z["precio"]) if z.get("precio") and not z.get("descuento") else None)
+        if sin_oferta is not None and sin_oferta.origen != "precio":  # toda la línea o Vale Salud (Edu, 15/12/2026)
+            texto = texto.replace(" (regular, sin descuento)", " (regular)")
+            vence = f" · hasta el {sin_oferta.hasta:%d/%m}" if sin_oferta.hasta else ""
+            texto += (f"  \n🏷️ **{round(sin_oferta.descuento * 100)} % de descuento** · paga "
+                      f"**{pesos(sin_oferta.paga_el_cliente())}**{vence}  \n_{sin_oferta.nota}_")
         if z.get("descuento") and z.get("precio"):  # artículo a mano con oferta
             vence = f" · hasta el {z['hasta']}" if z.get("hasta") else " · sin vencimiento"
             texto += (f"  \n🏷️ **{round(z['descuento'] * 100)} % de descuento** · "

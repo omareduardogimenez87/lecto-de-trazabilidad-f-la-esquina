@@ -1187,3 +1187,14 @@ def test_imprimir_elegidos_va_arriba_de_los_grupos():
 
     src = inspect.getsource(seccion_precios._elegir_uno_por_uno)
     assert src.index("zona_imprimir = st.container") < src.index("for g in grupos:") < src.index("with zona_imprimir:")
+
+
+def test_oferta_por_toda_la_linea_aplica_a_los_productos_del_laboratorio(monkeypatch):
+    """Edu, 15/12/2026: ENA 30% (toda la línea) también vale para ENA Lanzamiento Citrato de Magnesio (Zafiro)."""
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    o = seccion_precios.oferta_sin_oferta("7792981070389", "ENA LANZAMIENTO - CITRATO DE MAGNESIO", "caps.x 60",
+                                          "LAB ENA", 17200.0)
+    assert o.origen == "linea" and o.descuento == 0.3 and abs(o.paga_el_cliente() - 12040) < 0.01
+    assert seccion_precios.oferta_sin_oferta("1", "X", "", "OTRO LAB", 100.0).origen in ("precio", "vale_salud")

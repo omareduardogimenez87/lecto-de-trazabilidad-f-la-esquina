@@ -395,23 +395,46 @@ def _vale_salud() -> dict[str, float]:
     return salida
 
 
+def _lab_plano(texto: str) -> str:
+    """'LAB ENA' -> 'ena' (para comparar el laboratorio de Zafiro con el nombre de una oferta por línea)."""
+    t = zafiro.normalizar(texto or "")
+    return re.sub(r"^(lab|laboratorios?|lab\.)\s+", "", t).strip()
+
+
+def oferta_de_linea(laboratorio: str) -> Oferta | None:
+    """La oferta "Toda la línea / Todas las referencias" vigente de ese laboratorio (la de más %), si hay. Va por el
+    nombre del laboratorio (ej. ENA 30%, Edu 15/12/2026: Zafiro la aplica a todos sus productos)."""
+    lab = _lab_plano(laboratorio)
+    if not lab:
+        return None
+    word, excel = listas()
+    dia = hoy()
+    candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
+                  and o.precio is None and o.precio_oferta is None and _lab_plano(o.producto) == lab]
+    return max(candidatas, key=lambda o: o.descuento, default=None)
+
+
 def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio: str, precio: float) -> Oferta:
-    """El artículo de Zafiro que no tiene oferta cargada. Si Vale Salud le hace descuento (código exacto del
-    vademécum), va como oferta con ese % (Edu, 15/12/2026); si no, como cartel de precio regular."""
-    pct = _vale_salud().get(str(codigo).lstrip("0"))
-    if pct:
-        return Oferta(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
-                      oferta="Descuento", descuento=pct, precio=float(precio), desde=None, hasta=None,
-                      nota="Vale Salud: descuento de Vale Salud, se valida en Zafiro", origen="vale_salud")
-    return Oferta(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
-                  oferta="Precio", descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
-                  origen="precio")
+    """El artículo de Zafiro que no tiene oferta cargada. Si el laboratorio tiene una oferta por toda la línea o
+    Vale Salud le hace descuento (código exacto del vademécum), va como oferta con el MAYOR % (un solo descuento,
+    Edu, 15/12/2026); si no, como cartel de precio regular."""
+    pct_vale = _vale_salud().get(str(codigo).lstrip("0"))
+    linea = oferta_de_linea(laboratorio)
+    base = dict(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
+                precio=float(precio))
+    if linea and (not pct_vale or linea.descuento >= pct_vale):
+        return Oferta(oferta="Descuento", descuento=linea.descuento, desde=linea.desde, hasta=linea.hasta,
+                      nota=f"Oferta por toda la línea {linea.producto}", origen="linea", **base)
+    if pct_vale:
+        return Oferta(oferta="Descuento", descuento=pct_vale, desde=None, hasta=None,
+                      nota="Vale Salud: descuento de Vale Salud, se valida en Zafiro", origen="vale_salud", **base)
+    return Oferta(oferta="Precio", descuento=None, desde=None, hasta=None, nota="", origen="precio", **base)
 
 
 def con_vale_salud(o: Oferta | None) -> Oferta | None:
     """Si Vale Salud le hace más descuento que la oferta (código exacto), va el de Vale Salud: un solo descuento,
     el que más le conviene al cliente (Edu, 15/12/2026)."""
-    if o is None or not o.codigo or o.origen in ("vale_salud", "precio"):
+    if o is None or not o.codigo or o.origen in ("vale_salud", "precio", "linea"):
         return o
     pct = _vale_salud().get(str(o.codigo).lstrip("0"))
     regular = o.precio or zafiro.precio(o.codigo)
