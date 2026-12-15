@@ -1118,6 +1118,19 @@ def _icono_rubro(rubro: str) -> str:
     return "🛍️"
 
 
+def _limpiar_busqueda(k_buscar: str, lugar: str) -> None:
+    """🧹 Limpiar búsqueda (Edu, 15/12/2026): borra lo escrito y esconde el último escaneado de esa sección (sigue en
+    la lista para imprimir; un escaneo nuevo lo vuelve a mostrar)."""
+    st.session_state[k_buscar] = ""
+    st.session_state[f"{lugar}_oculta_en"] = _cuantos()
+
+
+def _boton_limpiar_busqueda(k_buscar: str, lugar: str) -> None:
+    if st.session_state.get(k_buscar) or (_tanda() and st.session_state.get(f"{lugar}_oculta_en") != _cuantos()):
+        st.button("🧹 Limpiar búsqueda", key=f"{lugar}_limpiar_busqueda", use_container_width=True,
+                  on_click=_limpiar_busqueda, args=(k_buscar, lugar))
+
+
 def _poner_busqueda(clave: str, texto: str) -> None:
     st.session_state[clave] = texto
 
@@ -1828,6 +1841,7 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
         k_buscar = f"{fuente}_buscar"
         buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder=ejemplo,
                                on_change=_al_buscar, args=(k_buscar,))
+        _boton_limpiar_busqueda(k_buscar, fuente)
         _pistola_compacta(fuente)
         # Los filtros se leen ya (se dibujan más abajo): así "Ver por" queda arriba y igual los respeta.
         filtros = [(c, tuple(st.session_state.get(f"{fuente}_pills_{c}") or ())) for c, _ in filtros_def]
@@ -1979,6 +1993,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     with _caja("📊 Ver ofertas agrupadas"):
         # Mismo orden que las otras secciones (Omar, 5/12/2026): búsqueda, código de barras y "Ver por".
         buscar = st.text_input("🔎 Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
+        _boton_limpiar_busqueda("agrupar_buscar", "agrupadas")
         _pistola_compacta("agrupadas")
         criterio = st.selectbox("Ver por", carteles.AGRUPAR, key="agrupar_por")
         con_vencidas = st.toggle("Mostrar también las vencidas", key="agrupar_vencidas",
@@ -2456,7 +2471,8 @@ def _pistola_compacta(lugar: str) -> None:
     _caja_pistola()
     if not _tanda():
         return
-    _tarjeta(_tanda()[-1], False)
+    if st.session_state.get(f"{lugar}_oculta_en") != _cuantos():  # 🧹 Limpiar búsqueda lo esconde
+        _tarjeta(_tanda()[-1], False)
     st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key=f"ir_lista_{lugar}",
               use_container_width=True, on_click=_ir_a, args=("escanear",))
 

@@ -1221,3 +1221,20 @@ def test_dominguez_35_en_todos_sus_productos():
 
     o = seccion_precios.oferta_sin_oferta("7795327060808", "MIODOM", "comp.x 24", "Lab. Dominguez", 1000.0)
     assert o.origen == "linea" and o.descuento == 0.35 and abs(o.paga_el_cliente() - 650) < 0.01
+
+
+def test_limpiar_busqueda_en_una_seccion_de_precios():
+    """Edu, 15/12/2026: 🧹 Limpiar búsqueda borra lo escrito y esconde el último escaneado (sigue en la lista)."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    herramienta(at, "mes")
+    at.text_input(key="mes_buscar").input("tafirol").run()
+    assert any(b.key == "mes_limpiar_busqueda" for b in at.button)
+    pistola(at).input("7798140257998").run()
+    at.button(key="mes_limpiar_busqueda").click().run()
+    assert not at.exception and at.text_input(key="mes_buscar").value == ""
+    assert len(at.session_state["tanda"]) == 1  # lo escaneado sigue en la lista
+    assert not any(b.key == "mes_limpiar_busqueda" for b in at.button)
