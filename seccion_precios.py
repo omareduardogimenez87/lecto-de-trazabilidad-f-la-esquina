@@ -188,9 +188,14 @@ def _de_proveedores(mt: float, dia: date) -> list[Oferta]:
         return []
 
 
-def listas() -> tuple[list[Oferta], list[Oferta]]:
-    """(Word de Germán, Excel OTC + Descuentos comerciales OTC + acciones de proveedores)."""
+def listas(solo_leer: bool = False) -> tuple[list[Oferta], list[Oferta]]:
+    """(Word de Germán, Excel OTC + Descuentos comerciales OTC + acciones de proveedores).
+    solo_leer=True: las listas guardadas tal cual, sin copiar (más rápido; no se pueden cambiar)."""
     dia = hoy()
+    if solo_leer:
+        return (_del_word.sin_copia(_mtime(precios.ARCHIVO)),
+                _del_excel.sin_copia(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), dia)
+                + _de_proveedores.sin_copia(_mtime(proveedores.ARCHIVO), dia))
     return (_del_word(_mtime(precios.ARCHIVO)),
             _del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), dia)
             + _de_proveedores(_mtime(proveedores.ARCHIVO), dia))
@@ -288,13 +293,20 @@ def boton_agregar(o: Oferta, lugar: str) -> None:
 
 
 
+_oferta_de_la_pasada: dict[str, Oferta | None] = {}  # el mismo código sale en varias tarjetas: se busca una vez
+
+
 def oferta_del_codigo(codigo: str) -> Oferta | None:
     """La oferta de ese código de barras, con el código exacto (aprobados y temporales primero)."""
     if not ofertas.solo_digitos(codigo):
         return None
     try:
-        del_word, del_excel = listas()
-        return con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados(), hoy=hoy()))
+        if codigo not in _oferta_de_la_pasada:
+            del_word, del_excel = listas(solo_leer=True)
+            _oferta_de_la_pasada[codigo] = con_vale_salud(carteles.buscar_oferta(
+                codigo, del_word, del_excel, _aprobados_cache.sin_copia(), hoy=hoy()))
+        o = _oferta_de_la_pasada[codigo]
+        return copy.copy(o) if o is not None else None  # una copia: lo guardado no se cambia
     except Exception:
         return None
 
@@ -322,6 +334,7 @@ def nueva_pasada() -> None:
     """Al empezar a dibujar la pantalla (app.py)."""
     _lista_ya_mostrada[0] = False
     _n_imprimir.clear()
+    _oferta_de_la_pasada.clear()
 
 
 def _listos_de_la_tanda() -> tuple[list, list[tuple[str, str, int]], int]:

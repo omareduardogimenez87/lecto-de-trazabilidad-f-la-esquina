@@ -2518,6 +2518,12 @@ def bonos_cargados(_mtime: float) -> list:
     return bonos.leer()
 
 
+@cache_objetos()
+def _acciones_de_proveedores(mtime: float, dia) -> list:
+    """Acciones de proveedores vigentes hoy: se leen una vez, no en cada tarjeta de resultados (15/12/2026)."""
+    return proveedores.vigentes(proveedores.leer(hoy=dia).ofertas, dia)
+
+
 def mostrar_beneficios(producto: str, laboratorio: str) -> None:
     """Debajo de la ficha del producto, solo si existe y en pocas líneas (Edu, 11/12/2026): descuento del
     laboratorio (código para escanear) y % de las acciones de proveedores. Si no hay nada, no muestra nada.
@@ -2542,7 +2548,8 @@ def mostrar_beneficios(producto: str, laboratorio: str) -> None:
             lineas.append(f"➕ **Promo {pr.nombre}** ({pr.descuento}) · código `{pr.codigo}`")
     try:
         lab = consultas.normalizar(laboratorio)
-        pcts = sorted({round((o.descuento or 0) * 100) for o in proveedores.vigentes(proveedores.leer(hoy=hoy).ofertas, hoy)
+        pcts = sorted({round((o.descuento or 0) * 100) for o in _acciones_de_proveedores(
+                           proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0, hoy)
                        if o.laboratorio and o.descuento and lab[:5] in consultas.normalizar(o.laboratorio)})
     except Exception:
         pcts = []

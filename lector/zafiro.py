@@ -67,6 +67,12 @@ def _sin_tildes(t: str) -> str:
 normalizar = _sin_tildes
 
 
+@lru_cache(maxsize=1)
+def _indice(mtime: float = 0.0) -> list[tuple[dict, str]]:
+    """Cada fila con su nombre ya sin tildes: así buscar no limpia 39 mil nombres en cada búsqueda (15/12/2026)."""
+    return [(r, _sin_tildes(r.get("descripcion") or "")) for r in _filas(mtime).values()]
+
+
 def buscar(texto: str, maximo: int = 8) -> list[dict]:
     """Código exacto o todas las palabras en el nombre (sin tildes ni mayúsculas). Los que tienen precio, primero."""
     t = (texto or "").strip()
@@ -76,8 +82,7 @@ def buscar(texto: str, maximo: int = 8) -> list[dict]:
     palabras = _sin_tildes(t).split()
     if not palabras or sum(len(w) for w in palabras) < 3:
         return []
-    hallados = [r for r in _filas(_mtime()).values()
-                if all(w in _sin_tildes(r.get("descripcion") or "") for w in palabras)]
+    hallados = [r for r, nombre in _indice(_mtime()) if all(w in nombre for w in palabras)]
     hallados.sort(key=lambda r: not r.get("precio"))
     return [_armar(r) for r in hallados[:maximo]]
 
