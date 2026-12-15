@@ -432,14 +432,18 @@ def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio
 
 
 def con_vale_salud(o: Oferta | None) -> Oferta | None:
-    """Si Vale Salud le hace más descuento que la oferta (código exacto), va el de Vale Salud: un solo descuento,
-    el que más le conviene al cliente (Edu, 15/12/2026)."""
+    """Un solo descuento, el que más le conviene al cliente (Edu, 15/12/2026): si Vale Salud o la oferta por toda
+    la línea del laboratorio (código exacto, laboratorio de Zafiro) dan más que la oferta del producto, va esa."""
     if o is None or not o.codigo or o.origen in ("vale_salud", "precio", "linea"):
         return o
-    pct = _vale_salud().get(str(o.codigo).lstrip("0"))
     regular = o.precio or zafiro.precio(o.codigo)
-    if pct and regular and pct > carteles.beneficio(o) and o.vigencia(hoy()) == "vigente":
-        return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, o.laboratorio, regular)
+    if not regular or o.vigencia(hoy()) != "vigente":
+        return o
+    z = zafiro.ficha(o.codigo) or {}
+    pct_vale = _vale_salud().get(str(o.codigo).lstrip("0"), 0)
+    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio)
+    if max(pct_vale, linea.descuento if linea else 0) > carteles.beneficio(o):
+        return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, z.get("laboratorio") or o.laboratorio, regular)
     return o
 
 

@@ -1198,3 +1198,18 @@ def test_oferta_por_toda_la_linea_aplica_a_los_productos_del_laboratorio(monkeyp
                                           "LAB ENA", 17200.0)
     assert o.origen == "linea" and o.descuento == 0.3 and abs(o.paga_el_cliente() - 12040) < 0.01
     assert seccion_precios.oferta_sin_oferta("1", "X", "", "OTRO LAB", 100.0).origen in ("precio", "vale_salud")
+
+
+def test_toda_la_linea_no_confunde_laboratorios_parecidos(monkeypatch):
+    """Edu, 15/12/2026: ENA no se aplica a otros laboratorios con nombre parecido; gana el mayor %."""
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    assert seccion_precios.oferta_de_linea("ARENA SA") is None and seccion_precios.oferta_de_linea("") is None
+    assert seccion_precios.oferta_de_linea("Lab ENA").descuento == 0.3
+    # oferta propia del 20% + toda la línea ENA 30%: gana la línea; con 40% propio, gana la propia
+    base = dict(id="", producto="ENA LANZAMIENTO - CITRATO DE MAGNESIO", presentacion="caps.x 60",
+                codigo="7792981070389", laboratorio="LAB ENA", precio=17200.0, desde=None, hasta=None, nota="")
+    assert seccion_precios.con_vale_salud(Oferta(oferta="Descuento", descuento=0.2, **base)).descuento == 0.3
+    propia = Oferta(oferta="Descuento", descuento=0.4, **base)
+    assert seccion_precios.con_vale_salud(propia) is propia
