@@ -1213,3 +1213,11 @@ def test_toda_la_linea_no_confunde_laboratorios_parecidos(monkeypatch):
     assert seccion_precios.con_vale_salud(Oferta(oferta="Descuento", descuento=0.2, **base)).descuento == 0.3
     propia = Oferta(oferta="Descuento", descuento=0.4, **base)
     assert seccion_precios.con_vale_salud(propia) is propia
+
+
+def test_dominguez_35_en_todos_sus_productos():
+    """Edu, 15/12/2026: todo el laboratorio Domínguez tiene 35% (se valida con Zafiro)."""
+    import seccion_precios
+
+    o = seccion_precios.oferta_sin_oferta("7795327060808", "MIODOM", "comp.x 24", "Lab. Dominguez", 1000.0)
+    assert o.origen == "linea" and o.descuento == 0.35 and abs(o.paga_el_cliente() - 650) < 0.01

@@ -411,6 +411,11 @@ def oferta_de_linea(laboratorio: str) -> Oferta | None:
     dia = hoy()
     candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
                   and o.precio is None and o.precio_oferta is None and _lab_plano(o.producto) == lab]
+    if lab in bonos.DESCUENTO_LABORATORIO:  # descuento fijo de todo el laboratorio (ej. Domínguez 35%)
+        candidatas.append(Oferta(id="", producto=laboratorio.strip(), presentacion="Todos sus productos", codigo="",
+                                 laboratorio=laboratorio, oferta="Descuento", descuento=bonos.DESCUENTO_LABORATORIO[lab],
+                                 precio=None, desde=None, hasta=None,
+                                 nota="Descuento del laboratorio: se valida en Zafiro", origen="linea"))
     return max(candidatas, key=lambda o: o.descuento, default=None)
 
 

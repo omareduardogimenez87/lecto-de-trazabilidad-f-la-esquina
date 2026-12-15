@@ -2541,7 +2541,9 @@ def mostrar_beneficios(producto: str, laboratorio: str) -> None:
         if b.tiene_codigo:
             lineas.append(f"🎟️ **Descuento {b.laboratorio}:** escaneá este código en Zafiro: `{b.codigo}`")
         elif b.sin_porcentaje_cargado:
-            lineas.append(f"🎟️ **Descuento {b.laboratorio}:** aplica, el % se ve en Zafiro.")
+            fijo = bonos.DESCUENTO_LABORATORIO.get(bonos._plano(b.laboratorio))
+            lineas.append(f"🎟️ **Descuento {b.laboratorio}:** " + (f"{round(fijo * 100)}% en todos sus productos, se valida en Zafiro."
+                                                                  if fijo else "aplica, el % se ve en Zafiro."))
         else:
             lineas.append(f"🎟️ **Descuento {b.laboratorio}:** {b.codigo}")
         for pr in bonos.promos_vigentes(b, hoy):
