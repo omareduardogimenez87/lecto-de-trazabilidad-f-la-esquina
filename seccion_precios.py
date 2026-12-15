@@ -294,7 +294,7 @@ def oferta_del_codigo(codigo: str) -> Oferta | None:
         return None
     try:
         del_word, del_excel = listas()
-        return carteles.buscar_oferta(codigo, del_word, del_excel, aprobados(), hoy=hoy())
+        return con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados(), hoy=hoy()))
     except Exception:
         return None
 
@@ -395,6 +395,18 @@ def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio
                   origen="precio")
 
 
+def con_vale_salud(o: Oferta | None) -> Oferta | None:
+    """Si Vale Salud le hace más descuento que la oferta (código exacto), va el de Vale Salud: un solo descuento,
+    el que más le conviene al cliente (Edu, 15/12/2026)."""
+    if o is None or not o.codigo or o.origen in ("vale_salud", "precio"):
+        return o
+    pct = _vale_salud().get(str(o.codigo).lstrip("0"))
+    regular = o.precio or zafiro.precio(o.codigo)
+    if pct and regular and pct > carteles.beneficio(o) and o.vigencia(hoy()) == "vigente":
+        return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, o.laboratorio, regular)
+    return o
+
+
 def boton_imprimir_regular(ean: str, producto: str, presentacion: str, laboratorio: str, precio: float | None,
                            lugar: str) -> None:
     """🖨️ Cartel de precio regular (sin oferta) de cualquier artículo que sale en el Asistente, con el precio de
@@ -463,7 +475,7 @@ def al_escanear() -> None:
     # Escaneado desde el menú: se queda en el menú y se suma a la lista de abajo (Edu, 14/12/2026).
     # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
     del_word, del_excel = listas()
-    o = carteles.buscar_oferta(codigo, del_word, del_excel, aprobados())
+    o = con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()))
     if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
         # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
         o = oferta_sin_oferta(codigo, z["producto"], z["presentacion"], z["laboratorio"], zafiro.precio(codigo))

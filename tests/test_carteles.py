@@ -1162,3 +1162,18 @@ def test_sin_oferta_con_vale_salud_va_como_oferta():
     assert c.formato == "B" and abs(c.oferta - 19950.17 * 0.6) < 0.01
     sin = seccion_precios.oferta_sin_oferta("8720689012287", "MAMADERAS", "", "", 1000.0)
     assert sin.origen == "precio" and not sin.descuento
+
+
+def test_un_solo_descuento_el_mayor():
+    """Edu, 15/12/2026: con varios descuentos se muestra uno solo, el que más le conviene al cliente."""
+    import seccion_precios
+    from lector import carteles as car
+
+    base = dict(id="", producto="FACTOR AE", presentacion="emuls.x 400 ml", codigo="7791909103826",
+                laboratorio="Casasco", precio=32542.94, desde=None, hasta=None, nota="")
+    o50 = Oferta(oferta="2x1 / 50%", descuento=0.5, **base)
+    o20 = Oferta(oferta="Descuento", descuento=0.2, **base)
+    assert car.buscar_oferta("7791909103826", [], [o20, o50]) is o50  # el de más %
+    assert seccion_precios.con_vale_salud(o50) is o50  # 50% le conviene más que el 40% de Vale Salud
+    mejor = seccion_precios.con_vale_salud(o20)  # Vale Salud 40% > 20%
+    assert mejor.origen == "vale_salud" and mejor.descuento == 0.4
