@@ -301,17 +301,12 @@ def oferta_del_codigo(codigo: str) -> Oferta | None:
     if not ofertas.solo_digitos(codigo):
         return None
     try:
-<<<<<<< HEAD
         if codigo not in _oferta_de_la_pasada:
             del_word, del_excel = listas(solo_leer=True)
-            _oferta_de_la_pasada[codigo] = carteles.buscar_oferta(codigo, del_word, del_excel,
-                                                                  _aprobados_cache.sin_copia(), hoy=hoy())
+            _oferta_de_la_pasada[codigo] = con_vale_salud(carteles.buscar_oferta(
+                codigo, del_word, del_excel, _aprobados_cache.sin_copia(), hoy=hoy()))
         o = _oferta_de_la_pasada[codigo]
         return copy.copy(o) if o is not None else None  # una copia: lo guardado no se cambia
-=======
-        del_word, del_excel = listas()
-        return con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados(), hoy=hoy()))
->>>>>>> origin/main
     except Exception:
         return None
 
