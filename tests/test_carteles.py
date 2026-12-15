@@ -1187,3 +1187,68 @@ def test_imprimir_elegidos_va_arriba_de_los_grupos():
 
     src = inspect.getsource(seccion_precios._elegir_uno_por_uno)
     assert src.index("zona_imprimir = st.container") < src.index("for g in grupos:") < src.index("with zona_imprimir:")
+
+
+def test_oferta_por_toda_la_linea_aplica_a_los_productos_del_laboratorio(monkeypatch):
+    """Edu, 15/12/2026: ENA 30% (toda la línea) también vale para ENA Lanzamiento Citrato de Magnesio (Zafiro)."""
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    o = seccion_precios.oferta_sin_oferta("7792981070389", "ENA LANZAMIENTO - CITRATO DE MAGNESIO", "caps.x 60",
+                                          "LAB ENA", 17200.0)
+    assert o.origen == "linea" and o.descuento == 0.3 and abs(o.paga_el_cliente() - 12040) < 0.01
+    assert seccion_precios.oferta_sin_oferta("1", "X", "", "OTRO LAB", 100.0).origen in ("precio", "vale_salud")
+
+
+def test_toda_la_linea_no_confunde_laboratorios_parecidos(monkeypatch):
+    """Edu, 15/12/2026: ENA no se aplica a otros laboratorios con nombre parecido; gana el mayor %."""
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    assert seccion_precios.oferta_de_linea("ARENA SA") is None and seccion_precios.oferta_de_linea("") is None
+    assert seccion_precios.oferta_de_linea("Lab ENA").descuento == 0.3
+    # oferta propia del 20% + toda la línea ENA 30%: gana la línea; con 40% propio, gana la propia
+    base = dict(id="", producto="ENA LANZAMIENTO - CITRATO DE MAGNESIO", presentacion="caps.x 60",
+                codigo="7792981070389", laboratorio="LAB ENA", precio=17200.0, desde=None, hasta=None, nota="")
+    assert seccion_precios.con_vale_salud(Oferta(oferta="Descuento", descuento=0.2, **base)).descuento == 0.3
+    propia = Oferta(oferta="Descuento", descuento=0.4, **base)
+    assert seccion_precios.con_vale_salud(propia) is propia
+
+
+def test_dominguez_35_en_todos_sus_productos():
+    """Edu, 15/12/2026: todo el laboratorio Domínguez tiene 35% (se valida con Zafiro)."""
+    import seccion_precios
+
+    o = seccion_precios.oferta_sin_oferta("7795327060808", "MIODOM", "comp.x 24", "Lab. Dominguez", 1000.0)
+    assert o.origen == "linea" and o.descuento == 0.35 and abs(o.paga_el_cliente() - 650) < 0.01
+
+
+def test_limpiar_busqueda_en_una_seccion_de_precios():
+    """Edu, 15/12/2026: 🧹 Limpiar búsqueda borra lo escrito y esconde el último escaneado (sigue en la lista)."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    herramienta(at, "mes")
+    at.text_input(key="mes_buscar").input("tafirol").run()
+    assert any(b.key == "mes_limpiar_busqueda" for b in at.button)
+    pistola(at).input("7798140257998").run()
+    at.button(key="mes_limpiar_busqueda").click().run()
+    assert not at.exception and at.text_input(key="mes_buscar").value == ""
+    assert len(at.session_state["tanda"]) == 1  # lo escaneado sigue en la lista
+    assert not any(b.key == "mes_limpiar_busqueda" for b in at.button)
+
+
+def test_lista_escaner_solo_el_ultimo_abierto_y_anteriores_en_desplegable():
+    """Edu, 15/12/2026: el último agregado a la vista; los anteriores minimizados en un desplegable abajo."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    escanear(at, "7798140257998")
+    escanear(at, "7798032935096")
+    at.button(key="ir_lista_menu").click().run()
+    assert not at.exception
+    assert [e.label for e in at.expander if (e.key or "") == "escanear_anteriores"] == ["📋 Anteriores (1)"]

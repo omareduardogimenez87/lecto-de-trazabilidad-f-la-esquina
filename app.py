@@ -2541,7 +2541,9 @@ def mostrar_beneficios(producto: str, laboratorio: str) -> None:
         if b.tiene_codigo:
             lineas.append(f"🎟️ **Descuento {b.laboratorio}:** escaneá este código en Zafiro: `{b.codigo}`")
         elif b.sin_porcentaje_cargado:
-            lineas.append(f"🎟️ **Descuento {b.laboratorio}:** aplica, el % se ve en Zafiro.")
+            fijo = bonos.DESCUENTO_LABORATORIO.get(bonos._plano(b.laboratorio))
+            lineas.append(f"🎟️ **Descuento {b.laboratorio}:** " + (f"{round(fijo * 100)}% en todos sus productos, se valida en Zafiro."
+                                                                  if fijo else "aplica, el % se ve en Zafiro."))
         else:
             lineas.append(f"🎟️ **Descuento {b.laboratorio}:** {b.codigo}")
         for pr in bonos.promos_vigentes(b, hoy):
@@ -3370,6 +3372,13 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
         if z["laboratorio"]:
             texto += f"  \n🏭 {z['laboratorio']}"
         texto += f"  \n{precio}"
+        sin_oferta = (seccion_precios.oferta_sin_oferta(z["ean"], z["producto"], z["presentacion"], z["laboratorio"],
+                                                        z["precio"]) if z.get("precio") and not z.get("descuento") else None)
+        if sin_oferta is not None and sin_oferta.origen != "precio":  # toda la línea o Vale Salud (Edu, 15/12/2026)
+            texto = texto.replace(" (regular, sin descuento)", " (regular)")
+            vence = f" · hasta el {sin_oferta.hasta:%d/%m}" if sin_oferta.hasta else ""
+            texto += (f"  \n🏷️ **{round(sin_oferta.descuento * 100)} % de descuento** · paga "
+                      f"**{pesos(sin_oferta.paga_el_cliente())}**{vence}  \n_{sin_oferta.nota}_")
         if z.get("descuento") and z.get("precio"):  # artículo a mano con oferta
             vence = f" · hasta el {z['hasta']}" if z.get("hasta") else " · sin vencimiento"
             texto += (f"  \n🏷️ **{round(z['descuento'] * 100)} % de descuento** · "

@@ -395,28 +395,60 @@ def _vale_salud() -> dict[str, float]:
     return salida
 
 
+def _lab_plano(texto: str) -> str:
+    """'LAB ENA' -> 'ena' (para comparar el laboratorio de Zafiro con el nombre de una oferta por línea)."""
+    t = zafiro.normalizar(texto or "")
+    return re.sub(r"^(lab|laboratorios?|lab\.)\s+", "", t).strip()
+
+
+def oferta_de_linea(laboratorio: str) -> Oferta | None:
+    """La oferta "Toda la línea / Todas las referencias" vigente de ese laboratorio (la de más %), si hay. Va por el
+    nombre del laboratorio (ej. ENA 30%, Edu 15/12/2026: Zafiro la aplica a todos sus productos)."""
+    lab = _lab_plano(laboratorio)
+    if not lab:
+        return None
+    word, excel = listas()
+    dia = hoy()
+    candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
+                  and o.precio is None and o.precio_oferta is None and _lab_plano(o.producto) == lab]
+    if lab in bonos.DESCUENTO_LABORATORIO:  # descuento fijo de todo el laboratorio (ej. Domínguez 35%)
+        candidatas.append(Oferta(id="", producto=laboratorio.strip(), presentacion="Todos sus productos", codigo="",
+                                 laboratorio=laboratorio, oferta="Descuento", descuento=bonos.DESCUENTO_LABORATORIO[lab],
+                                 precio=None, desde=None, hasta=None,
+                                 nota="Descuento del laboratorio: se valida en Zafiro", origen="linea"))
+    return max(candidatas, key=lambda o: o.descuento, default=None)
+
+
 def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio: str, precio: float) -> Oferta:
-    """El artículo de Zafiro que no tiene oferta cargada. Si Vale Salud le hace descuento (código exacto del
-    vademécum), va como oferta con ese % (Edu, 15/12/2026); si no, como cartel de precio regular."""
-    pct = _vale_salud().get(str(codigo).lstrip("0"))
-    if pct:
-        return Oferta(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
-                      oferta="Descuento", descuento=pct, precio=float(precio), desde=None, hasta=None,
-                      nota="Vale Salud: descuento de Vale Salud, se valida en Zafiro", origen="vale_salud")
-    return Oferta(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
-                  oferta="Precio", descuento=None, precio=float(precio), desde=None, hasta=None, nota="",
-                  origen="precio")
+    """El artículo de Zafiro que no tiene oferta cargada. Si el laboratorio tiene una oferta por toda la línea o
+    Vale Salud le hace descuento (código exacto del vademécum), va como oferta con el MAYOR % (un solo descuento,
+    Edu, 15/12/2026); si no, como cartel de precio regular."""
+    pct_vale = _vale_salud().get(str(codigo).lstrip("0"))
+    linea = oferta_de_linea(laboratorio)
+    base = dict(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
+                precio=float(precio))
+    if linea and (not pct_vale or linea.descuento >= pct_vale):
+        return Oferta(oferta="Descuento", descuento=linea.descuento, desde=linea.desde, hasta=linea.hasta,
+                      nota=f"Oferta por toda la línea {linea.producto}", origen="linea", **base)
+    if pct_vale:
+        return Oferta(oferta="Descuento", descuento=pct_vale, desde=None, hasta=None,
+                      nota="Vale Salud: descuento de Vale Salud, se valida en Zafiro", origen="vale_salud", **base)
+    return Oferta(oferta="Precio", descuento=None, desde=None, hasta=None, nota="", origen="precio", **base)
 
 
 def con_vale_salud(o: Oferta | None) -> Oferta | None:
-    """Si Vale Salud le hace más descuento que la oferta (código exacto), va el de Vale Salud: un solo descuento,
-    el que más le conviene al cliente (Edu, 15/12/2026)."""
-    if o is None or not o.codigo or o.origen in ("vale_salud", "precio"):
+    """Un solo descuento, el que más le conviene al cliente (Edu, 15/12/2026): si Vale Salud o la oferta por toda
+    la línea del laboratorio (código exacto, laboratorio de Zafiro) dan más que la oferta del producto, va esa."""
+    if o is None or not o.codigo or o.origen in ("vale_salud", "precio", "linea"):
         return o
-    pct = _vale_salud().get(str(o.codigo).lstrip("0"))
     regular = o.precio or zafiro.precio(o.codigo)
-    if pct and regular and pct > carteles.beneficio(o) and o.vigencia(hoy()) == "vigente":
-        return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, o.laboratorio, regular)
+    if not regular or o.vigencia(hoy()) != "vigente":
+        return o
+    z = zafiro.ficha(o.codigo) or {}
+    pct_vale = _vale_salud().get(str(o.codigo).lstrip("0"), 0)
+    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio)
+    if max(pct_vale, linea.descuento if linea else 0) > carteles.beneficio(o):
+        return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, z.get("laboratorio") or o.laboratorio, regular)
     return o
 
 
@@ -1084,6 +1116,19 @@ def _icono_rubro(rubro: str) -> str:
         if ofertas.normalizar(palabra) in r:
             return icono
     return "🛍️"
+
+
+def _limpiar_busqueda(k_buscar: str, lugar: str) -> None:
+    """🧹 Limpiar búsqueda (Edu, 15/12/2026): borra lo escrito y esconde el último escaneado de esa sección (sigue en
+    la lista para imprimir; un escaneo nuevo lo vuelve a mostrar)."""
+    st.session_state[k_buscar] = ""
+    st.session_state[f"{lugar}_oculta_en"] = _cuantos()
+
+
+def _boton_limpiar_busqueda(k_buscar: str, lugar: str) -> None:
+    if st.session_state.get(k_buscar) or (_tanda() and st.session_state.get(f"{lugar}_oculta_en") != _cuantos()):
+        st.button("🧹 Limpiar búsqueda", key=f"{lugar}_limpiar_busqueda", use_container_width=True,
+                  on_click=_limpiar_busqueda, args=(k_buscar, lugar))
 
 
 def _poner_busqueda(clave: str, texto: str) -> None:
@@ -1796,6 +1841,7 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
         k_buscar = f"{fuente}_buscar"
         buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder=ejemplo,
                                on_change=_al_buscar, args=(k_buscar,))
+        _boton_limpiar_busqueda(k_buscar, fuente)
         _pistola_compacta(fuente)
         # Los filtros se leen ya (se dibujan más abajo): así "Ver por" queda arriba y igual los respeta.
         filtros = [(c, tuple(st.session_state.get(f"{fuente}_pills_{c}") or ())) for c, _ in filtros_def]
@@ -1947,6 +1993,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     with _caja("📊 Ver ofertas agrupadas"):
         # Mismo orden que las otras secciones (Omar, 5/12/2026): búsqueda, código de barras y "Ver por".
         buscar = st.text_input("🔎 Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
+        _boton_limpiar_busqueda("agrupar_buscar", "agrupadas")
         _pistola_compacta("agrupadas")
         criterio = st.selectbox("Ver por", carteles.AGRUPAR, key="agrupar_por")
         con_vencidas = st.toggle("Mostrar también las vencidas", key="agrupar_vencidas",
@@ -2424,7 +2471,8 @@ def _pistola_compacta(lugar: str) -> None:
     _caja_pistola()
     if not _tanda():
         return
-    _tarjeta(_tanda()[-1], False)
+    if st.session_state.get(f"{lugar}_oculta_en") != _cuantos():  # 🧹 Limpiar búsqueda lo esconde
+        _tarjeta(_tanda()[-1], False)
     st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key=f"ir_lista_{lugar}",
               use_container_width=True, on_click=_ir_a, args=("escanear",))
 
@@ -2434,8 +2482,15 @@ def _escanear(con_fotos: bool) -> None:
     # La caja de escanear, grande y con su ícono, que se note que es lo principal (pedido de Edu, 4/12/2026).
     _caja_pistola()
     _descarga()
-    for it in reversed(_tanda()):  # el último escaneado, arriba
-        _tarjeta(it, con_fotos)
+    # Edu, 15/12/2026: solo el último agregado se ve abierto; los anteriores quedan minimizados en un desplegable
+    # abajo, en orden (el más reciente primero).
+    todos = list(reversed(_tanda()))  # el último escaneado, arriba
+    if todos:
+        _tarjeta(todos[0], con_fotos)
+    if len(todos) > 1:
+        with st.expander(f"📋 Anteriores ({len(todos) - 1})", key="escanear_anteriores"):
+            for it in todos[1:]:
+                _tarjeta(it, con_fotos)
 
 
 def _como_imprimir() -> None:
