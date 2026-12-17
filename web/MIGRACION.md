@@ -14,11 +14,14 @@ Sin PR, merge ni publicación sin OK de Edu. Se frena al llegar al 90 % del uso 
 - **Etapa 3 (Reportes a Germán), parte 1:** `lib/pedidos.ts` (+ `pedidos-tipos.ts` para el navegador), `/api/pedidos` (GET bandeja solo Germán/Omar, POST reporte, PATCH estado/urgente/área/procesa/archivar), `app/Reportes.tsx` (formulario con tipos y bandeja con filtro por grupo, estados, 🚨, archivar). Misma pestaña "Pedidos Germán" y mismas 14 columnas; cada cambio escribe solo su fila. 22 pruebas en total.
   **Pendiente de Reportes:** foto adjunta, productos de Faltante/Reposición (buscador), reportes por día, Nuevos/En proceso/Finalizados en pestañas, Procesar con área, Archivados, Excel, seguimientos, vista general, "Trabajar con Excel", reintentos de Google (PlanillaOcupada).
 
+- **Etapa 4 (Precios y carteles), parte 1:** `lib/carteles.ts` (plata con redondeo hacia arriba, nombre abreviado, letra del nombre, cartel de precio regular estilo B en HTML de 7,8 cm, 6 por corte, auto-ajuste del precio, imprimir desde el navegador), `/api/precio` (Zafiro, código exacto, solo perfiles con Precios), `app/Precios.tsx` (foto del código o tipeo/pegado, lista guardada en el celular, Imprimir todos, Limpiar). 26 pruebas en total. Probado el endpoint con login real y permisos.
+  **Pendiente de Precios:** ofertas (Excel mensual/OTC: 2x1, descuentos, precio fijo, vigencia, vencidas ocultas), carteles B/A/línea/proveedores, PDF, descuentos y Vale Salud, precio cargado a mano/validado por Omar, Lista a confirmar, Productos sin precio, Carteles a retirar, Seguimientos, informe de uso, Descuentos OTC por grupo. Para leer los Excel hace falta una librería (exceljs/xlsx).
+
 ## Falta (orden del plan)
 1. Asistente (`lector/`: consultas, respuesta, zafiro, ofertas, instructivos, padrones) — alto, 2-3 sesiones.
 2. Trazabilidad (zxing-wasm + parser GS1 + registro en Sheets + A Registrar) — 2 sesiones.
 3. (parte 1 hecha) Reportes a Germán y bandeja — falta lo de arriba.
-4. Precios y carteles (escáner, PDF 3nStar) — 2-3 sesiones.
+4. (parte 1 hecha) Precios y carteles — falta lo de arriba.
 5. Perfiles/avatares, En línea, tabla estilo Excel, vistas generales — 1-2 sesiones.
 6. Pruebas de los 6 perfiles, pasar a producción, apagar Streamlit (solo con OK de Edu).
 
