@@ -1313,9 +1313,8 @@ def test_perfil_farmaceuticas_quien_sos_al_entrar_solo_ellas():
     assert any("Claudia" in o for o in entrada) and not any("Omar" in o for o in entrada)
     assert "consulta_txt" not in [t.key for t in at.text_input]  # hasta elegir, nada más
     tocar(at, "activa_entrada", "Fernanda").run()
-    abrir(at, "modo_precios").run()
-    assert not at.exception and at.session_state["quien_precios"] == "Fernanda"
-    assert not _personas(at, "quien_precios")  # en la sección ya no se vuelven a ver los dibujos
+    abrir(at, "modo_german").run()  # 17/12/2026: farmacéuticas ya no tienen Precios
+    assert not at.exception and at.session_state["pedido_de"] == "Fernanda"
 
 
 def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
@@ -1390,11 +1389,14 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
 
     at = _entrar(_con_perfiles(), "mostra")
     assert at.session_state["modo_trazabilidad"]
-    assert perfiles.orden("Mostrador") == ["asistente", "trazabilidad", "reportes", "precios"]
-    assert perfiles.orden("Farmacéuticas") == ["asistente", "trazabilidad", "reportes", "ti", "precios"]
+    # 17/12/2026 (Edu): con su nombre, lo primero es Trazabilidad; después Asistente, Reportes y Equipo TI.
+    assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "ti"]
+    assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "ti"]
+    assert perfiles.orden("Repo y Mantenimiento") == ["asistente", "reportes", "ti"]
+    assert perfiles.orden("Germán") == ["reportes", "asistente", "precios"]
     perfu = "Perfu, Caja, Repo y Mantenimiento"  # Edu, 14/12/2026: Precios (escáner) primero, después el Asistente
     assert perfiles.orden(perfu)[:3] == ["precios", "asistente", "reportes"]
-    assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n not in (perfu, "Escáner de Precios"))
+    assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n not in (perfu, "Escáner de Precios", "Mostrador", "Farmacéuticas", "Germán"))
 
 
 def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeypatch):
@@ -1441,8 +1443,6 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
 def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
     """Pedido de Edu (7/12/2026): la persona se elige al entrar y queda en todas las secciones hasta Salir."""
     at = _entrar(_con_perfiles(), "mostra", "Yessi")
-    abrir(at, "modo_precios").run()
-    assert at.session_state["quien_precios"] == "Yessi" and not _personas(at, "quien_precios")
     abrir(at, "modo_german").run()
     assert not at.exception and at.session_state["pedido_de"] == "Yessi"
     abrir(at, "modo_trazabilidad").run()
@@ -1460,13 +1460,13 @@ def test_cada_seccion_es_su_pagina_con_accesos_abajo():
     claves = [b.key for b in at.button]
     assert at.session_state["modo_trazabilidad"] and "consulta_txt" in [t.key for t in at.text_input]
     assert "btn_modo_precios" not in claves and "btn_modo_german" not in claves  # las otras no se ven arriba
-    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_german", "ir_modo_precios"]
-    abrir(at, "modo_precios").run()
+    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_german"]  # sin Precios (17/12)
+    abrir(at, "modo_german").run()
     claves = [b.key for b in at.button]
-    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_trazabilidad", "ir_modo_german"]
+    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_trazabilidad"]
     at.button(key="btn_ir_menu").click().run()
     claves = [b.key for b in at.button]
-    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad", "german", "precios"))
+    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad", "german"))
     assert not [k for k in claves if (k or "").startswith("ir_modo_")] and "btn_ir_menu" not in claves
 
 
@@ -1497,7 +1497,7 @@ def test_precios_no_se_cae_si_quedan_dos_versiones_de_oferta():
     import streamlit as st
     from lector import carteles, ofertas as mod_ofertas, precios as mod_precios
 
-    at = _entrar(_con_perfiles(), "mostra")
+    at = _entrar(_con_perfiles(), "perfu")
     try:
         importlib.reload(mod_ofertas)
         st.cache_data.clear()

@@ -654,8 +654,11 @@ CLAVES_PERFILES = perfiles.claves_cargadas(secretos())
 # 17/12/2026 (Edu): la contraseña de cada persona es su nombre (perfiles.ENTRADAS), ya no "Mitre" (clave_app).
 # La pantalla de entrada se pide si hay alguna contraseña de perfil en Secrets (como antes, sin ninguna la app
 # abre como siempre); y, con ella, todos los perfiles quedan protegidos y se entra con el nombre.
-if CLAVES_PERFILES:
+# La entrada se pide si está clave_app o clave_omar (las claves sueltas de cada sección siguen como antes).
+if "Mostrador" in CLAVES_PERFILES or "Omar" in CLAVES_PERFILES:
     CLAVES_PERFILES = {n: CLAVES_PERFILES.get(n, "") for n in perfiles.PERFILES}
+else:
+    CLAVES_PERFILES = {}
 
 
 def _probar_clave(con_aviso: bool) -> None:
@@ -875,7 +878,7 @@ if perfiles.escaner(PERFIL):
 # 4/12/2026: el orden depende del perfil con que se entró (perfiles.py, "orden"); las farmacéuticas
 # ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
 _zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
-zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas["trazabilidad"]
+zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas.get("trazabilidad") or st.container()
 zona_precios, zona_german = _zonas.get("precios") or st.container(), _zonas["reportes"]
 zona_entrada = _zonas.get("entrada") or st.container()  # 📥 Bandeja de entrada (solo Omar)
 # Equipo TI como sección grande, del mismo tamaño que las otras y en todos los perfiles (pedido de Edu, 4/12/2026):
