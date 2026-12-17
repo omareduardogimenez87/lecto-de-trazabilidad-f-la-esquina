@@ -6,6 +6,11 @@ Sin PR, merge ni publicación sin OK de Edu. Se frena al llegar al 90 % del uso 
 ## Hecho
 - **Etapa 0 (base):** Next.js 15, login por apodo y por clave de perfil (`lib/perfiles.ts`, port de `perfiles.py`), sesión en cookie firmada de 12 h (`lib/sesion.ts`), conexión a Google Sheets (`lib/sheets.ts`, ruta `/api/sheets-check` solo Omar), pantalla de inicio con las secciones del perfil ("próximamente"), `.env.example` con las Variables de Entorno que reemplazan los Secrets. 3 pruebas pasan, `next build` compila.
 
+- **Etapa 1 (Asistente), parte 1:** `lib/asistente.ts` + `/api/asistente` + `app/Asistente.tsx`. Busca en Zafiro (código exacto con ceros o por palabras), cobertura Vale Salud solo por código de barras exacto (avisa si es otra presentación), obras sociales de la Mitre (regla solo/todas/todas_menos, aviso de cartel viejo), texto de la Base de consultas e Instructivos (horarios, promos, procedimientos), derivación de preguntas de salud a las farmacéuticas, "no tengo ese dato". Datos copiados en `web/data/` (hay que recopiarlos cuando se actualicen en `consultas/`). 11 pruebas.
+  **Pendiente del Asistente:** padrones por DNI (HMAC), ofertas del mes y OTC, cajones, precios web y fotos, acción terapéutica, voz y foto, accesos rápidos, informes por frases, imprimir cartel.
+- **Etapa 2 (Trazabilidad), parte 1:** `lib/gs1.ts` (DataMatrix, con el separador `<GS>` de zxing-wasm), `lib/registro.ts` (mismas 18 columnas, hora Argentina, duplicados GTIN+serie descartados sin preguntar, guarda en la 1.ª pestaña como RAW), `/api/trazabilidad` (POST), `app/Trazabilidad.tsx` (foto o galería, lee en el celular con zxing-wasm; el `.wasm` va en `public/`). Probado: se generó un DataMatrix y se decodificó. 18 pruebas en total.
+  **Pendiente de Trazabilidad:** OCR del texto impreso (hoy solo DataMatrix), fecha de la foto (EXIF), A Registrar / Archivados / Revisado, Lo grabado, avisos de duplicado detallados, avatares/“¿Quién sos?” para perfiles sin apodo.
+
 ## Falta (orden del plan)
 1. Asistente (`lector/`: consultas, respuesta, zafiro, ofertas, instructivos, padrones) — alto, 2-3 sesiones.
 2. Trazabilidad (zxing-wasm + parser GS1 + registro en Sheets + A Registrar) — 2 sesiones.
