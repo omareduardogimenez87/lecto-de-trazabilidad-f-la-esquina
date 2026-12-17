@@ -19,6 +19,7 @@ agregan o se sacan palabras de su lista "ve":
 "personas": los únicos dibujos que aparecen para elegir (si no está, todos). Puede ser una lista para toda la
             app, o una por sección: {"precios": [...], "reportes": [...], "trazabilidad": [...]}.
             Si en una sección queda una sola persona, ya queda elegida (no hay que tocar el dibujo).
+"escaner": perfil mínimo (Edu, 17/12/2026): solo el lector de códigos, la lista, Imprimir todos y Limpiar.
 "solo_bandeja": en Reportes a Germán ve directo la bandeja (sin "Hacer un reporte").
 "yo": quién es el dueño del perfil: en todas las secciones ya queda elegido él (pedido de Edu, 4/12/2026).
 """
@@ -69,6 +70,12 @@ PERFILES = {
                                  "primero": "precios",  # Edu, 14/12/2026: lo primero es el escáner de Precios
                                  "personas": {"precios": PERFUMERIA_Y_CAJA,  # solo ellas (Edu, 4/12)
                                               "reportes": PERFUMERIA_Y_CAJA + ["Gastón", "Analía"]}},
+    # Pedido de Edu (17/12/2026): un perfil aparte, mínimo: solo el lector de códigos de barras; cada producto
+    # escaneado se suma a la lista, con Imprimir todos y Limpiar. Nada más. La contraseña ("precios") se carga en
+    # Streamlit Secrets como clave_lista_precios.
+    "Escáner de Precios": {"clave": "clave_lista_precios", "ve": ["precios"], "abre": "precios",
+                           "orden": ["precios", "asistente", "reportes", "trazabilidad"], "primero": "precios",
+                           "escaner": True},
 }
 
 # Lo que ya queda desbloqueado al entrar con el perfil (así adentro no se vuelve a pedir otra clave).
@@ -206,7 +213,7 @@ def al_entrar(nombre: str, persona: str | None = None) -> dict:
 # Un ícono por perfil para "Entraste como" (pedido de Edu, 4/12/2026).
 # Íconos de un solo dibujo: 🧑‍💻 en algunas PCs salía como dos dibujos encimados (4/12/2026).
 ICONOS = {"Mostrador": "💊", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
-          "Perfu, Caja, Repo y Mantenimiento": "🌸", "Repo y Mantenimiento": "📦"}
+          "Perfu, Caja, Repo y Mantenimiento": "🌸", "Repo y Mantenimiento": "📦", "Escáner de Precios": "📟"}
 
 
 def icono(nombre: str | None) -> str:
@@ -232,6 +239,11 @@ def personas(nombre: str | None, seccion: str = "") -> list[str] | None:
 def yo(nombre: str | None) -> str | None:
     """El dueño del perfil (Omar, Germán): ya queda elegido en todas las secciones."""
     return (PERFILES.get(nombre or "") or {}).get("yo")
+
+
+def escaner(nombre: str | None) -> bool:
+    """Si es el perfil mínimo de solo escáner + lista (Edu, 17/12/2026)."""
+    return bool((PERFILES.get(nombre or "") or {}).get("escaner"))
 
 
 def solo_bandeja(nombre: str | None) -> bool | None:
