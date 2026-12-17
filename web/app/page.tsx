@@ -5,6 +5,7 @@ import Entrar from "./Entrar";
 import Salir from "./Salir";
 import Asistente from "./Asistente";
 import Trazabilidad from "./Trazabilidad";
+import { Bandeja, HacerReporte } from "./Reportes";
 
 export const dynamic = "force-dynamic";
 const TITULOS: Record<string, string> = {
@@ -19,7 +20,9 @@ export default async function Home() {
   return (
     <div>
       <p>Entraste como <b>{s.persona || s.perfil}</b> · <Salir /></p>
-      {p.orden.map((k) => k === "asistente" ? <Asistente key={k} /> : k === "trazabilidad" ? <Trazabilidad key={k} /> : (
+      {p.orden.map((k) => k === "asistente" ? <Asistente key={k} /> : k === "trazabilidad" ? <Trazabilidad key={k} /> : k === "reportes" ? (
+          <div key={k}>{s.perfil !== "Germán" && <HacerReporte persona={s.persona} />}{(p.ve as string[]).includes("bandeja") && <Bandeja />}</div>
+        ) : (
         <div key={k} style={{ background: "#fff", border: "1px solid #e6d9ec", borderRadius: 12, padding: 14, margin: "10px 0" }}>
           {TITULOS[k] ?? k} <small style={{ color: "#999" }}>(próximamente)</small>
         </div>
