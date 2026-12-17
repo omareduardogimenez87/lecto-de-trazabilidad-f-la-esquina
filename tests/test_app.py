@@ -1230,7 +1230,7 @@ def test_filtro_que_es_agrupa_en_4():
 def _con_perfiles():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets.update(clave_app="mostra", clave_farmaceuticas="farma", clave_german="roc", clave_omar="omar1",
-                      clave_precios="perfu")
+                      clave_precios="perfu", clave_lista_precios="precios")
     return at.run()
 
 
@@ -1394,7 +1394,7 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
     assert perfiles.orden("Farmacéuticas") == ["asistente", "trazabilidad", "reportes", "ti", "precios"]
     perfu = "Perfu, Caja, Repo y Mantenimiento"  # Edu, 14/12/2026: Precios (escáner) primero, después el Asistente
     assert perfiles.orden(perfu)[:3] == ["precios", "asistente", "reportes"]
-    assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n != perfu)
+    assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n not in (perfu, "Escáner de Precios"))
 
 
 def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeypatch):
@@ -1695,3 +1695,18 @@ def test_obra_social_tiene_desplegable_con_el_instructivo():
     at.text_input(key="consulta_txt").input("galeno")
     at.button(key="btn_buscar").click().run()
     assert not any("Instructivo detallado" in e.label for e in at.expander)
+
+
+def test_perfil_escaner_de_precios_solo_lector_y_lista():
+    """Pedido de Edu (17/12/2026): perfil aparte, clave "precios": solo el lector, la lista, Imprimir todos y Limpiar."""
+    at = _entrar(_con_perfiles(), "precios")
+    assert not at.exception
+    assert any("Entraste como" in m.value and "Escáner de Precios" in m.value for m in at.markdown)
+    assert [t for t in at.text_input if (t.key or "").startswith("pistola_")]  # el lector
+    assert not [t for t in at.text_input if t.key == "consulta_txt"]  # sin Asistente
+    assert not [b for b in at.button if (b.key or "").startswith("herr_")]  # sin los botones de Precios
+    at.text_input(key="pistola_0").input("7798112345678").run()  # un código cualquiera entra a la lista
+    assert not at.exception
+    assert [b for b in at.button if b.key in ("vaciar_tanda",)]
+    at.button(key="vaciar_tanda").click().run()
+    assert not at.exception and not [b for b in at.button if b.key == "vaciar_tanda"]
