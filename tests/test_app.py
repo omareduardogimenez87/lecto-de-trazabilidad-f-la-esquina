@@ -1695,3 +1695,28 @@ def test_obra_social_tiene_desplegable_con_el_instructivo():
     at.text_input(key="consulta_txt").input("galeno")
     at.button(key="btn_buscar").click().run()
     assert not any("Instructivo detallado" in e.label for e in at.expander)
+
+
+def test_entrar_con_el_nombre_como_contrasena():
+    """17/12/2026 (Edu): cada persona entra con su apodo en minúscula y ya queda elegida; sin clave_app."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_omar"] = "otra"  # basta una clave de perfil para que se pida la entrada
+    at.run()
+    at.text_input(key="clave_ingresada").input("mitre")
+    at.button[0].click().run()
+    assert at.error  # "Mitre" ya no abre
+    at.text_input(key="clave_ingresada").input(" Yesi ")
+    at.button[0].click().run()
+    assert at.session_state["perfil"] == "Mostrador" and at.session_state["persona_activa"] == "Yessi"
+    assert not at.exception
+
+
+def test_nombres_como_contrasena():
+    from perfiles import buscar_nombre, hacer_ficha, leer_ficha, persona_de_ficha
+    assert buscar_nombre("clau") == ("Farmacéuticas", "Claudia")
+    assert buscar_nombre("Gasti ") == ("Perfu, Caja, Repo y Mantenimiento", "Gastón")
+    assert buscar_nombre("mitre") is None
+    sec = {"clave_omar": "x"}
+    ficha = hacer_ficha("Mostrador~Silvia", sec)
+    assert leer_ficha(ficha, sec) == "Mostrador" and persona_de_ficha(ficha) == "Silvia"
+    assert leer_ficha(ficha[:-1] + "0", sec) is None

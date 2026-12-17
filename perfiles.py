@@ -34,14 +34,16 @@ PERFILES = {
     # Pedido de Edu (4/12/2026): los chicos de mostrador no ven lo de las farmacéuticas, y en cada opción
     # solo aparecen sus dibujos. El resto queda como siempre.
     # 4/12/2026 (más tarde): apenas entran, Trazabilidad abierta; después Asistente, Reportes y Precios.
-    "Mostrador": {"clave": "clave_app", "ve": MOSTRADOR, "abre": "trazabilidad",
-                  "orden": ["asistente", "trazabilidad", "reportes", "precios"],
+    "Mostrador": {"clave": "clave_app", "ve": ["asistente", "trazabilidad", "reportes"], "abre": "trazabilidad",
+                  # 17/12/2026 (Edu): al entrar con su nombre, lo primero es Trazabilidad (sacar o cargar la foto);
+                  # después el Asistente, el reporte a Germán y contactar a Equipo TI. Sin Precios.
+                  "primero": "trazabilidad", "orden": ["trazabilidad", "asistente", "reportes", "ti"],
                   "personas": VENTAS},
-    # Pedido de Edu (4/12/2026): las dos entran con la misma contraseña y adentro no se les pide otra.
-    # Orden: Trazabilidad, Asistente, Reportes a Germán y al final Precios. Solo aparecen ellas dos.
-    "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": MOSTRADOR + ["registros"], "abre": "trazabilidad",
-                      # 4/12 (Edu): debajo de Reportes a Germán, Equipo TI grande ("ti") y al final Precios.
-                      "orden": ["asistente", "trazabilidad", "reportes", "ti", "precios"],
+    # Pedido de Edu (4/12/2026): solo aparecen ellas dos. 17/12/2026: igual que Mostrador (Trazabilidad primero,
+    # después Asistente, Reportes a Germán y Equipo TI) y sin Precios.
+    "Farmacéuticas": {"clave": "clave_farmaceuticas", "ve": ["asistente", "trazabilidad", "reportes", "registros"],
+                      "abre": "trazabilidad", "primero": "trazabilidad",
+                      "orden": ["trazabilidad", "asistente", "reportes", "ti"],
                       "personas": FARMACEUTICAS},
     # Pedido de Edu (4/12/2026): primero su bandeja, después Precios (ya como Germán, sin elegir dibujo) y
     # tercero el Asistente. No se le pide ninguna otra clave.
@@ -88,6 +90,34 @@ def buscar(escrita: str, secretos: dict) -> str | None:
     return None
 
 
+# Entrar con el nombre (pedido de Edu, 17/12/2026): la contraseña de cada persona es su nombre, todo en minúscula
+# (sin tildes ni espacios). Vale el apodo que eligió Edu para cada una. Si algún día hay dos con el mismo
+# nombre, se suma la inicial del apellido ("omar j", "omar g") y, si también coincide, una letra más ("omar go").
+# Cada entrada: contraseña -> (perfil, dibujo/persona de la app).
+ENTRADAS = {
+    "silvia": ("Mostrador", "Silvia"), "yesi": ("Mostrador", "Yessi"),
+    "clau": ("Farmacéuticas", "Claudia"), "fer": ("Farmacéuticas", "Fernanda"),
+    "german": ("Germán", "Germán"), "omar": ("Omar", "Omar"),
+    "joha": ("Perfu, Caja, Repo y Mantenimiento", "Johana"), "flor": ("Perfu, Caja, Repo y Mantenimiento", "Flor"), "dai": ("Perfu, Caja, Repo y Mantenimiento", "Daiana"),
+    "sol": ("Perfu, Caja, Repo y Mantenimiento", "Sol"), "blanca": ("Perfu, Caja, Repo y Mantenimiento", "Blanca"), "sabri": ("Perfu, Caja, Repo y Mantenimiento", "Sabri"),
+    "majo": ("Perfu, Caja, Repo y Mantenimiento", "Majo"), "gasti": ("Perfu, Caja, Repo y Mantenimiento", "Gastón"), "ana": ("Perfu, Caja, Repo y Mantenimiento", "Analía"),
+}
+
+
+def _limpiar(texto: str | None) -> str:
+    """Minúscula, sin tildes, sin espacios ni signos: "  Gastón " y "gaston" valen lo mismo."""
+    import re
+    import unicodedata
+
+    sin = "".join(c for c in unicodedata.normalize("NFD", str(texto or "")) if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]", "", sin.lower())
+
+
+def buscar_nombre(escrita: str | None) -> tuple[str, str] | None:
+    """(perfil, persona) de quien escribió su nombre como contraseña, o None."""
+    return ENTRADAS.get(_limpiar(escrita))
+
+
 HORAS_RECORDAR = 12  # cuánto recuerda la compu el perfil (Edu, 12/12/2026: se cerraba solo al dejarla un rato)
 
 
@@ -101,11 +131,26 @@ def _firma(clave: str, nombre: str, vence: int) -> str:
 DIAS_ENLACE = 30  # el link personal para el celular dura más (Edu, 14/12/2026: las cookies no llegan en su celu)
 
 
+def _clave_firma(perfil: str, secretos: dict) -> str:
+    """Con qué se firma la ficha. Si el perfil tiene contraseña en Secrets, esa; si se entra con el nombre (sin
+    contraseña por perfil), se firma con un dato privado de Secrets (la cuenta de Google o cualquier clave)."""
+    propia = claves_cargadas(secretos).get(perfil)
+    if propia:
+        return propia
+    cuenta = secretos.get("cuenta_google")
+    try:
+        privada = str(cuenta.get("private_key", "") if hasattr(cuenta, "get") else cuenta or "")
+    except Exception:
+        privada = ""
+    resto = "|".join(v for v in claves_cargadas(secretos).values())
+    return (privada or resto)[:512]
+
+
 def hacer_ficha(nombre: str, secretos: dict, ahora: float | None = None, horas: int | None = None) -> str:
     """Ficha para recordar el perfil en esa compu: perfil|vence|firma. Firmada con la contraseña del perfil."""
     import time
 
-    clave = claves_cargadas(secretos).get(nombre, "")
+    clave = _clave_firma(nombre.split("~")[0], secretos)
     vence = int((ahora or time.time()) + (horas or HORAS_RECORDAR) * 3600)
     return f"{vence}.{_firma(clave, nombre, vence)}.{nombre}" if clave else ""
 
@@ -120,16 +165,29 @@ def leer_ficha(ficha: str | None, secretos: dict, ahora: float | None = None) ->
         vence = int(vence_txt)
     except ValueError:
         return None
-    clave = claves_cargadas(secretos).get(nombre)
-    if not clave or vence < (ahora or time.time()):
+    perfil, _, persona = nombre.partition("~")
+    clave = _clave_firma(perfil, secretos)
+    if perfil not in PERFILES or not clave or vence < (ahora or time.time()):
         return None
-    return nombre if hmac.compare_digest(firma, _firma(clave, nombre, vence)) else None
+    if not hmac.compare_digest(firma, _firma(clave, nombre, vence)):
+        return None
+    return perfil
 
 
-def al_entrar(nombre: str) -> dict:
-    """Lo que se guarda en la sesión al entrar con ese perfil."""
+def persona_de_ficha(ficha: str | None) -> str | None:
+    """La persona que quedó en una ficha ya validada con leer_ficha (entró con su nombre)."""
+    try:
+        return str(ficha).split(".", 2)[2].partition("~")[2] or None
+    except IndexError:
+        return None
+
+
+def al_entrar(nombre: str, persona: str | None = None) -> dict:
+    """Lo que se guarda en la sesión al entrar con ese perfil (y, si entró con su nombre, quién es)."""
     p = PERFILES[nombre]
     estado = {"entro": True, "perfil": nombre, "precios_ok": True}
+    if persona:
+        estado.update(persona_activa=persona, entro_con_nombre=True)
     estado.update({llave: True for que, llave in _LLAVES.items() if que in p["ve"]})
     abre = p.get("abre")
     if abre == "trazabilidad":

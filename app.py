@@ -651,16 +651,20 @@ const buscar = setInterval(() => {  // la caja puede aparecer un poquito despué
 # Las contraseñas van en Secrets: clave_app (Mostrador), clave_farmaceuticas, clave_german, clave_omar y
 # clave_precios (Perfumería y Caja). Con la de un perfil, adentro no se vuelve a pedir otra clave.
 CLAVES_PERFILES = perfiles.claves_cargadas(secretos())
-# Como antes: la contraseña de entrada se pide solo si está la general (clave_app). Sin ella, la app abre
-# como siempre y cada sección pide su clave adentro (por ejemplo clave_precios en Gestión de Precios).
-if "Mostrador" not in CLAVES_PERFILES:
-    CLAVES_PERFILES = {}
+# 17/12/2026 (Edu): la contraseña de cada persona es su nombre (perfiles.ENTRADAS), ya no "Mitre" (clave_app).
+# La pantalla de entrada se pide si hay alguna contraseña de perfil en Secrets (como antes, sin ninguna la app
+# abre como siempre); y, con ella, todos los perfiles quedan protegidos y se entra con el nombre.
+if CLAVES_PERFILES:
+    CLAVES_PERFILES = {n: CLAVES_PERFILES.get(n, "") for n in perfiles.PERFILES}
 
 
 def _probar_clave(con_aviso: bool) -> None:
-    nombre = perfiles.buscar(st.session_state.get("clave_ingresada"), secretos())
+    escrita = st.session_state.get("clave_ingresada")
+    nombre, persona = perfiles.buscar(escrita, secretos()), None
+    if not nombre:  # entra con su nombre como contraseña (Edu, 17/12/2026)
+        nombre, persona = perfiles.buscar_nombre(escrita) or (None, None)
     if nombre:
-        st.session_state.update(perfiles.al_entrar(nombre))
+        st.session_state.update(perfiles.al_entrar(nombre, persona))
         # 7/12/2026 (Edu): el Asistente va primero en todos los perfiles, así que la pantalla ya no baja sola a la
         # sección que se abre al entrar (queda abierta, debajo del Asistente).
     else:
@@ -672,7 +676,7 @@ def _salir_del_perfil() -> None:
     en_linea.salir()  # deja de figurar en línea enseguida
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
               "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
-              "persona_activa", "pedido_de", "quien_precios", "activa_entrada", "activa"):
+              "persona_activa", "entro_con_nombre", "pedido_de", "quien_precios", "activa_entrada", "activa"):
         st.session_state.pop(k, None)
     for k in [k for k in st.session_state if re.match(r"(usuario|pedido_de|quien_precios|activa_entrada|activa)_\d+$", str(k))]:
         st.session_state.pop(k, None)  # los botones de personas, sin nadie marcado
@@ -691,16 +695,17 @@ if _acaba_de_salir:
                     height=0)
 if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_state.get("ficha_leida"):
     st.session_state["ficha_leida"] = True  # solo al abrir; después de Salir no vuelve a entrar sola
-    _nombre_ficha = None
+    _nombre_ficha, _persona_ficha = None, None
     for _origen in (st.context.cookies.get(_FICHA), st.query_params.get("f")):
-        _nombre_ficha = _nombre_ficha or perfiles.leer_ficha(_origen, secretos())
+        if not _nombre_ficha and perfiles.leer_ficha(_origen, secretos()):
+            _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
     if _nombre_ficha in CLAVES_PERFILES:
-        st.session_state.update(perfiles.al_entrar(_nombre_ficha))
+        st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
 if CLAVES_PERFILES and not st.session_state.get("entro"):
     with st.container(border=True, key="caja_clave"):
-        st.markdown("🔒 **Ingresá la contraseña de la app**")
+        st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
-                      placeholder="Escribila: entra sola cuando esté bien")
+                      placeholder="Por ejemplo: silvia. Entra sola cuando esté bien")
         st.button("Entrar", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
                   args=(True,))
         if st.session_state.pop("clave_mal", False):
@@ -714,7 +719,8 @@ PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
 components.html("<script>setInterval(()=>{fetch('/_stcore/health',{cache:'no-store'}).catch(()=>{})},180000);</script>",
                 height=0)
 if PERFIL and not st.session_state.get("ficha_puesta"):  # recién entró con la contraseña: dejar la ficha
-    _ficha = perfiles.hacer_ficha(PERFIL, secretos())
+    _ficha = perfiles.hacer_ficha(PERFIL + ("~" + st.session_state["persona_activa"]
+                                            if st.session_state.get("entro_con_nombre") else ""), secretos())
     if _ficha:
         st.session_state["ficha_puesta"] = True
         components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}={_ficha}; {_COOKIE}'}}catch(e){{}}</script>",
@@ -756,7 +762,9 @@ if PERFIL:
         # 14/12/2026 (Edu): en su celular no llega la cookie. Un link con el acceso firmado (30 días) se guarda
         # como favorito o en la pantalla de inicio y entra solo, sin depender de cookies.
         with st.popover("📲 Entrar sin clave en este celu", key="enlace_celu"):
-            _enlace = perfiles.hacer_ficha(PERFIL, secretos(), horas=perfiles.DIAS_ENLACE * 24)
+            _enlace = perfiles.hacer_ficha(PERFIL + ("~" + st.session_state["persona_activa"]
+                                                     if st.session_state.get("entro_con_nombre") else ""),
+                                           secretos(), horas=perfiles.DIAS_ENLACE * 24)
             _base = str(secretos().get("url_app") or "https://trazabilidad-mitre.streamlit.app").rstrip("/")
             st.markdown(f"Copiá este link y guardalo como **favorito** o en la **pantalla de inicio** del celu: "
                         f"abre la app ya adentro ({perfiles.DIAS_ENLACE} días). **No lo compartas**: es tu acceso.")
@@ -861,7 +869,7 @@ st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas 
 # ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
 _zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
 zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas["trazabilidad"]
-zona_precios, zona_german = _zonas["precios"], _zonas["reportes"]
+zona_precios, zona_german = _zonas.get("precios") or st.container(), _zonas["reportes"]
 zona_entrada = _zonas.get("entrada") or st.container()  # 📥 Bandeja de entrada (solo Omar)
 # Equipo TI como sección grande, del mismo tamaño que las otras y en todos los perfiles (pedido de Edu, 4/12/2026):
 # donde el perfil no lo ubica, va debajo de la última sección.
