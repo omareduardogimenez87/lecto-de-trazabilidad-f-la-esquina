@@ -1,0 +1,154 @@
+---
+archivo: Instructivos_Zafiro.md
+uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
+fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
+actualizado: 2026-12-14 (Osprera del manual; machetes de las farmacéuticas: OSPE, Municipal, Jerárquicos, OSDOP)
+---
+
+# Instructivos del mostrador
+
+Cómo se escribe cada instructivo (para sumar más):
+- Un título con `## `.
+- Un renglón `claves:` con las palabras que lo encuentran, separadas por coma.
+- Un renglón `estado:` con ✅ (verificado) o ⚠️ (a confirmar o incompleto).
+- Los pasos numerados (1., 2., 3.). Las notas sueltas van con guion.
+- Un instructivo de una obra social sale también en el desplegable "📋 Instructivo detallado" que aparece debajo del cartel al buscarla: el título o las claves tienen que nombrarla.
+- Si un documento nuevo reemplaza a uno viejo, se cambia el instructivo y en `estado:` va la fuente y la fecha desde la que rige.
+- Si rige solo unos días, un renglón `vigencia:` con la fecha (o "desde al hasta"). Después de esa fecha la app deja de mostrarlo.
+- Claves bien específicas (nombre de la obra social, del bono o del sistema), para que no salga el instructivo de una obra social cuando se busca otra.
+
+## Bono Megalabs (cupón de descuento)
+claves: megalabs, mega labs, bono megalabs, cupon megalabs, cupón megalabs
+estado: ✅ verificado
+1. El bono se valida directo desde Zafiro, como los otros laboratorios.
+
+## Swiss Medical: receta electrónica obligatoria (desde el 1/12/2026)
+claves: swiss, swiss medical, swiss receta, ddm, declaracion de dispensa manual, farmalink, trx aprobada, trx aprobada re
+estado: ✅ verificado (circular de Swiss Medical del 20/11/2026, rige desde el 1/12/2026)
+1. Siempre hacer la **consulta de receta electrónica** y **validar la receta ingresando el número** de receta electrónica.
+2. Si la consulta dice **"Receta electrónica NO encontrada"** (no está en Farmalink): validar igual con el número. El validador responde **Trx Aprobada** → adjuntar **copia del PDF con los troqueles** para la presentación y liquidación.
+3. Si la consulta **trae todos los datos** (está en Farmalink): validar. El validador responde **Trx Aprobada RE** → **no** hace falta imprimir el PDF; los troqueles se pegan al **comprobante de venta o CAD**.
+- **Manuscritas nuevas:** solo para **fórmulas magistrales** o **productos que no están en el Manual Farmacéutico**, autorizadas antes por Swiss Medical (control visual de la farmacia). **No se validan:** se cargan en la **DDM** (Declaración de Dispensa Manual).
+- **Manuscritas con fecha anterior al 1/12/2026:** valen 60 días desde la emisión (hasta el **01/02/2027**). Se validan (Trx Aprobada) y se presenta la **receta original con los troqueles** pegados.
+- ⚠️ Cualquier otra receta manuscrita con fecha **posterior al 1/12/2026** se debita en la auditoría.
+- ⚠️ La circular no dice qué hacer si la validación falla. Antes, para Swiss (forma B), era "IMED y luego modo local": a confirmar con Germán si sigue valiendo.
+
+## Osprera (validación por la página COMPAÑÍA)
+claves: osprera
+estado: ✅ verificado (manual de la farmacia, página 26)
+1. Todas las farmacias validan por la página de **COMPAÑÍA**.
+2. En caja se saca la factura y se le hace **firmar al cliente** (debe firmar **la misma persona que firmó la receta**).
+3. Después se **pega el extremo superior** de la factura **justo debajo de donde está pegado el observer**.
+
+## OSPE: tiras reactivas e insulina (planes especiales)
+claves: ospe tiras, ospe insulina, ospe insulinas, tiras ospe, insulina ospe, ospe planes especiales
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+1. Las **tiras reactivas** y la **insulina** de OSPE son de **planes especiales**.
+2. Se cargan **directo en Zafiro**.
+
+## Servicio Social Municipal: medicamentos con autorización firmada y sellada
+claves: serv social municipal, servicio social municipal, servicio municipal, municipal roacutan, roacutan, isotretinoina, oleofin, orlistat
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+1. Para estos medicamentos hay que **pedir autorización con firma y sello**:
+- **Roacután**
+- **Isotretinoína**
+- **Oleofin**
+- **Orlistat**
+2. Se **imprime la primera factura con firma**.
+3. En la **parte de atrás de nuestra factura** hay que hacer **firmar y sellar en la obra social**.
+
+## Jerárquicos Salud: recetario digital
+claves: jerarquicos, jerarquicos salud, mix rx
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+1. El recetario digital es **solo Mix Rx** (formato tipo Recetario Solidario).
+2. Si es un recetario digital del **Colegio de Médicos**, tiene que traer **sí o sí el sello original del médico**.
+
+## OSDOP: qué recetas se aceptan
+claves: osdop receta, osdop recetario, osdop recetario oficial, osdop recetario digital
+estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+1. Solo se acepta **recetario oficial** o **recetario digital** (no escrito).
+- Lo demás de OSDOP sigue como está en la base (el cliente firma la factura).
+
+## Sancor con receta física
+claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores
+estado: ⛔ Ya no aplica en sucursal Mitre (informado por Omar el 12/12/2026)
+⛔ **Ya no aplica en sucursal Mitre**: la Mitre dejó de trabajar con Sancor. Vale para las sucursales que sí la reciben (a confirmar).
+1. Entrar a la página de Prestadores (Farma Observer) y cargar todos los datos con el token del afiliado.
+2. Imprimir la autorización.
+3. Armar la hoja aparte: receta pegada en A4, troqueles al frente, observer y sello al dorso.
+- ⚠️ Con receta digital el orden puede cambiar (primero Zafiro y después Prestadores): a confirmar.
+
+## Bancarios
+claves: bancarios, bancaria, admifarmgroup, admifarm
+estado: ✅ verificado (instructivo de la farmacia)
+1. Primero validar en la página admifarmgroup.
+2. Después cargar todo a mano en Zafiro (modo local) con esos porcentajes.
+- ⚠️ De tus notas: casi siempre primero por el validador con receta oficial y ojo con poner bien la provincia.
+
+## Validar directo por Zafiro (PAMI, IOSEP, OSDE, Servicio Social Municipal)
+claves: validar, validacion, ctrl+v, zafiro directo, iosep, servicio social municipal
+estado: ✅ verificado (instructivo de la farmacia)
+1. En "Cliente/OS" elegir la obra social del paciente.
+2. Cargar los artículos de la receta.
+3. Validar con **Ctrl+V** (también trae la lista de recetas electrónicas).
+4. Elegir la forma de pago con **F9** y guardar la venta con **F12**.
+- OSDE y OSPE: no se imprime la validación.
+
+## Boreal, OSJERA y OSMATA (validación con firma)
+claves: boreal, osjera, osmata, firma validacion
+estado: ✅ verificado (instructivo de la farmacia)
+1. Validar la receta.
+2. Imprimir la validación y que la firme el cliente.
+3. Pegar la validación al dorso de la receta (solo el extremo).
+- OSJERA: la receta tiene que tener membrete o sello de institución.
+
+## GO Cuotas
+claves: go cuotas, gocuotas, cuotas sin interes
+estado: ✅ verificado
+1. Medio de pago habilitado en todas las sucursales: solo 1 o 3 cuotas sin interés.
+- Si falta cartelería, avisar a la cadena.
+
+## Ofertas del mes en Zafiro
+claves: cargar ofertas, ofertas zafiro, ofertas automaticas
+estado: ✅ verificado
+1. Las ofertas ya están cargadas e impactan solas en el sistema: no hay que hacer nada manual en Zafiro.
+- ⚠️ Excepción (diciembre 2026): las acciones de proveedores de las solapas **«Valida»** no las descuenta el sistema solo. Ver **Acciones de proveedores: Sistema o Valida**.
+
+## Acciones de proveedores: Sistema o Valida (diciembre 2026)
+claves: acciones de proveedores, proveedores, sistema o valida, valida, avanter, loreal, lrp, vichy, cerave, isdin, cetaphil, andromaco, fisioderm, bago, bagovit, revlon, caviahue, siscom, accurato, hawaiian tropic, bhul
+estado: ⚠️ a confirmar cómo se valida (Excel de acciones de proveedores de diciembre, 1/12/2026)
+1. Buscá el producto en el Asistente: la ficha dice el % y cómo se aplica.
+2. **💻 Sistema** (Loreal, Bhul/Hawaiian Tropic, Accurato, Revlon, Siscom, Caviahue): el descuento lo hace Zafiro solo.
+3. **🔑 Valida** (LRP, Vichy, CeraVe, Isdin, Cetaphil, Andrómaco, Fisioderm, Bagovit): hay que validarlo. La solapa de Cetaphil dice "validadas por Avanter" y la de Bagovit "EDVS Avanter".
+- ⚠️ El Excel no explica los pasos para validar: a confirmar con Germán.
+- Algunas acciones cambian en la semana: LRP, Vichy y CeraVe tienen descuentos distintos del 1 al 13, del 14 al 20 y del 21 al 30; Isdin tiene "Especial Navidad" del 14 al 20. La app muestra la que vale ese día.
+- Las de Isdin "SOLO ECOMMERCE" (Eryfotona) no son para el mostrador.
+
+## Combos de regalo en cajas navideñas (diciembre 2026)
+claves: combos, combo, cajas, caja navideña, cajas navideñas, regalo, regalos, navidad, armar combo, papel de seda, cintas, tarjetas
+estado: ✅ verificado (mail de comercial de diciembre 2026)
+1. Desde el martes 1 de diciembre cada sucursal recibe cajas personalizadas, cintas, papel de seda y tarjetas de felicitación.
+2. Cada sucursal arma sus propios combos con el stock que tenga: maquillaje, dermocosmética, dermomasivo, regalería y otras categorías.
+3. Usar **solo las cajas** que mandan: **no usar bolsas de celofán**.
+4. Elegir y combinar con criterio: aprovechar el tamaño de la caja y que quede atractivo y equilibrado.
+- Comercial mandó una imagen de referencia de cómo tienen que quedar.
+
+## Día del Empleado Público: 10 % extra acumulable (solo lunes 7/12/2026)
+claves: empleado publico, empleados publicos, dia del empleado publico, recibo de sueldo, plan 10, 10% adicional, 220004174
+estado: ✅ circular de comercial (5/12/2026), probada en Zafiro
+vigencia: 07/12/2026
+1. Pedir siempre el **recibo de sueldo** para acreditar que es empleado público.
+2. En Zafiro, en **Cliente/OS** cargar **220004174 EMPLEADOS PUBLICOS** y en **Plan** el **1 (Plan 10% Adicional)**. Está creado como obra social-bono para que se sume a las ofertas.
+3. Cargar los productos. En la columna **Promo/Dto.** sigue la oferta que tenga (ej. "OFERTAS DICIEMBRE 40%") y en **Cob.(%)** aparece el **10**. El 10 % queda en **OS/Convenio Cliente** de la forma de pago.
+4. Cobrar con cualquier medio de pago habitual: tarjetas de crédito, débito y efectivo, con la financiación de siempre.
+- **Entra:** todo el salón comercial (perfumería) y **OTC**.
+- **No entra:** medicamentos éticos, genéricos, descartables, alto costo ni productos con cobertura de obra social.
+- **No se acumula** con las promos de **50 %** ni **2x1**, ni con obras sociales, **bonos** de laboratorio ni **Vale Salud**. Con el resto de las ofertas vigentes sí se suma.
+- La comunicación va dirigida solo a empleados públicos.
+- ⚠️ A confirmar con Germán: en la prueba quedaron cargados también un profesional y "Receta 1" con validación Normal. No está claro si hace falta completar esos campos o si alcanza con la obra social y el plan.
+
+## Pedido con vale de entrega
+claves: vale de entrega, ctrl+e, hacer pedido, encargo
+estado: ⚠️ de tus notas
+1. En Zafiro, **Ctrl+E** (Vale Ent.) para hacer el vale de entrega del pedido.
+2. Después se pide en la página de la droguería.
