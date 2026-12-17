@@ -32,6 +32,7 @@ from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, inst
 import frases_carga
 import animacion
 import en_linea
+import ticket_ui
 import informe_precios
 import seccion_german
 import perfiles
@@ -813,6 +814,7 @@ if PERFIL:
     # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
     if not perfiles.escaner(PERFIL):  # el perfil mínimo de escáner no muestra nada más (Edu, 17/12/2026)
         en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
+        ticket_ui.mostrar()  # 🧾 Ticket de WhatsApp para el cliente, en todos los perfiles (Edu, 17/12/2026)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")

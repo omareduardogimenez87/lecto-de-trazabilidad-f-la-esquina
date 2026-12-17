@@ -10,3 +10,4 @@ gspread>=6.0
 tzdata>=2024.1
 lxml>=5.0
 reportlab>=4.0
+segno>=1.6
