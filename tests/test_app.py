@@ -126,10 +126,10 @@ def test_avatares_en_los_botones_y_nombre_solo_en_el_registro(tmp_path, monkeypa
     at.run()
     # Cada uno tiene su dibujo (por CSS): en el botón se ve el nombre solo, agrupado por sector.
     assert at.pills(key="usuario_0").format_func("Claudia") == "Claudia S."
-    # En trazabilidad, solo los 6 de siempre; el resto del personal va en Gestión de Precios.
+    # En trazabilidad, solo los 5 de siempre; el resto del personal va en Gestión de Precios.
     grupos = [p for p in at.pills if p.key and p.key.startswith("usuario_")]
     assert [p.label for p in grupos] == ["⚕️ Farmacéuticas", "💊 Ventas"]
-    assert sum(len(p.options) for p in grupos) == 6
+    assert sum(len(p.options) for p in grupos) == 5
     assert any("avatar" not in m.value and "data:image/svg+xml;base64," in m.value for m in at.markdown)
     elegir(at, "Omar").run()
     next(b for b in at.button if b.key == "guardar_id1").click().run()
@@ -690,16 +690,16 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert not at.exception and registro.leer_pedidos().empty
     # 👥 Por persona y 🔁 Faltantes repetidos (pedido de Edu, 7/12/2026).
     registro.guardar_pedido("Yesica Guzmán", "💡 Sugerencia", "Más bolsas")
-    registro.guardar_pedido("Maxi", "🚫 Faltante", "📦 TAFIROL DUO CPR X 10 · ID 44505")
+    registro.guardar_pedido("Omar", "🚫 Faltante", "📦 TAFIROL DUO CPR X 10 · ID 44505")
     registro.guardar_pedido("Silvia", "🚫 Faltante", "📦 Tafirol Duo cpr x 10 · Stock actual 0")
     at.run()
     at.segmented_control(key="lista_bandeja").set_value("general").run()
     at.segmented_control(key="general_filtro").set_value("persona").run()
     general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
-    assert not at.exception and "👤 Yesica Guzmán · 1 reporte(s)" in general and "👤 Maxi" in general
+    assert not at.exception and "👤 Yesica Guzmán · 1 reporte(s)" in general and "👤 Omar" in general
     at.segmented_control(key="general_filtro").set_value("repetidos").run()
     general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
-    assert not at.exception and "TAFIROL DUO CPR X 10 · 2 veces" in general and "Maxi, Silvia" in general
+    assert not at.exception and "TAFIROL DUO CPR X 10 · 2 veces" in general and "Omar, Silvia" in general
     at.segmented_control(key="general_filtro").set_value("sin_finalizar").run()
 
 
@@ -768,7 +768,7 @@ def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
     at.run()
     grupos = [p for p in at.pills if p.key and p.key.startswith("quien_precios_")]
     # Pedido de Edu (2/12): perfumería, caja, mostrador y al final Germán ROC con las farmacéuticas.
-    assert [len(p.options) for p in grupos] == [4, 3, 4, 3]
+    assert [len(p.options) for p in grupos] == [4, 3, 3, 3]
     assert "Johana G." in grupos[0].options and "Blanca R." in grupos[1].options
     assert grupos[3].options == ["Germán ROC", "Claudia S.", "Fernanda C."]
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # sin nombre, sin opciones
@@ -1310,7 +1310,7 @@ def test_perfil_farmaceuticas_quien_sos_al_entrar_solo_ellas():
     at = _con_perfiles()
     at.text_input(key="clave_ingresada").input("farma").run()
     entrada = _personas(at, "activa_entrada")
-    assert any("Claudia" in o for o in entrada) and not any("Omar" in o or "Maxi" in o for o in entrada)
+    assert any("Claudia" in o for o in entrada) and not any("Omar" in o for o in entrada)
     assert "consulta_txt" not in [t.key for t in at.text_input]  # hasta elegir, nada más
     tocar(at, "activa_entrada", "Fernanda").run()
     abrir(at, "modo_precios").run()
@@ -1330,12 +1330,12 @@ def test_perfil_mostrador_ve_solo_lo_suyo_en_lo_grabado(tmp_path, monkeypatch):
     from lector import registro
 
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
-    registro.guardar([dict(gtin="07795312020770", serie="DE_MAXI", usuario="Maxi"),
+    registro.guardar([dict(gtin="07795312020770", serie="DE_OMAR", usuario="Omar"),
                       dict(gtin="07795312020770", serie="DE_SILVIA", usuario="Silvia")])
-    at = _entrar(_con_perfiles(), "mostra", "Maxi")
+    at = _entrar(_con_perfiles(), "mostra", "Silvia")
     assert not at.exception and not [s for s in at.segmented_control if s.key == "ver_grabado"]
     codigos = [c.value for t in at.tabs for c in t.code]
-    assert "DE_MAXI" in codigos and "DE_SILVIA" not in codigos
+    assert "DE_SILVIA" in codigos and "DE_OMAR" not in codigos
 
 
 def _personas(at, prefijo):
@@ -1367,7 +1367,7 @@ def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
     at.text_input(key="clave_ingresada").input("perfu").run()
     entrada = _personas(at, "activa_entrada")
     assert any("Johana" in o for o in entrada) and any("Blanca" in o for o in entrada) and any("Gastón" in o for o in entrada)
-    assert not any(n in o for o in entrada for n in ("Claudia", "Germán", "Omar", "Silvia", "Maxi"))
+    assert not any(n in o for o in entrada for n in ("Claudia", "Germán", "Omar", "Silvia"))
     tocar(at, "activa_entrada", "Johana").run()
     assert at.session_state["modo_precios"] and at.session_state["quien_precios"] == "Johana"
     assert any("Perfu, Caja, Repo y Mantenimiento" in m.value for m in at.markdown)
@@ -1447,9 +1447,9 @@ def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
     assert not at.exception and at.session_state["pedido_de"] == "Yessi"
     abrir(at, "modo_trazabilidad").run()
     assert at.session_state["usuario"] == "Yessi"
-    at.button(key="cambio_activa_arriba_Maxi").click().run()  # cambia de usuario arriba: cambia en todas
+    at.button(key="cambio_activa_arriba_Silvia").click().run()  # cambia de usuario arriba: cambia en todas
     abrir(at, "modo_german").run()
-    assert at.session_state["pedido_de"] == "Maxi"
+    assert at.session_state["pedido_de"] == "Silvia"
     assert any("💊" in m.value and "Mostrador" in m.value for m in at.markdown)  # ícono medicinal
 
 

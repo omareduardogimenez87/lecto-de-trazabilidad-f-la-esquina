@@ -32,7 +32,6 @@ PERSONAS = {
     "claudia": ("Farmacéuticas", "clara", "rubio", "largo", True, False, None, None),
     "fernanda": ("Farmacéuticas", "clara", "colorado", "largo", False, False, None, None),
     "yessi": ("Ventas", "clara", "negro", "largo", True, False, None, None),
-    "maxi": ("Ventas", "clara", "negro", "varon", True, True, None, None),
     # Silvia y Omar tenían emoji; ahora dibujo como el resto (rasgos tomados de su emoji, a confirmar con Edu).
     "silvia": ("Ventas", "media_clara", "castano_claro", "largo", False, False, None, None),
     "omar": ("Ventas", "media", "castano", "varon", False, False, None, None),
