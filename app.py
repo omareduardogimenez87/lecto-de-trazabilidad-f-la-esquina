@@ -1886,7 +1886,7 @@ def descargas(tabla, nombre: str, clave: str) -> None:
                 "</style>", unsafe_allow_html=True)
     st.markdown(exportar.estilo_iconos({exportar.ICONO_EXCEL: [f"xlsx_{clave}"]}), unsafe_allow_html=True)
     st.download_button(
-        "Descargar trazabilidad a Excel", registro.a_excel(tabla, titulo), f"{archivo}.xlsx",
+        "Descargar trazabilidad a Excel", exportar.diferido(registro.a_excel, tabla, titulo), f"{archivo}.xlsx",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
         use_container_width=True,
     )
