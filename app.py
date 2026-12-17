@@ -689,7 +689,7 @@ def _salir_del_perfil() -> None:
 # 12/12/2026 (Edu): si Chrome descarta la pestaña o se corta la conexión, la sesión se pierde y pedía la clave de
 # nuevo. Ahora al entrar queda una ficha firmada (12 h) en la dirección y en el navegador de esa compu; al volver,
 # entra solo. Se borra con Salir y deja de valer si se cambia la contraseña.
-_FICHA = "trz_ficha"  # nombre de la cookie (la ficha firmada); también se acepta en la dirección como ?f=
+_FICHA = "trz_ficha"  # nombre de la cookie (la ficha firmada)
 _COOKIE = "path=/; max-age=%d; samesite=none; secure" % (perfiles.HORAS_RECORDAR * 3600)
 _acaba_de_salir = st.session_state.pop("borrar_ficha", False)
 if _acaba_de_salir:
@@ -699,7 +699,7 @@ if _acaba_de_salir:
 if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_state.get("ficha_leida"):
     st.session_state["ficha_leida"] = True  # solo al abrir; después de Salir no vuelve a entrar sola
     _nombre_ficha, _persona_ficha = None, None
-    for _origen in (st.context.cookies.get(_FICHA), st.query_params.get("f")):
+    for _origen in (st.context.cookies.get(_FICHA),):  # 17/12/2026 (Edu): sin links de acceso; siempre con el apodo
         if not _nombre_ficha and perfiles.leer_ficha(_origen, secretos()):
             _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
     if _nombre_ficha in CLAVES_PERFILES:
@@ -762,16 +762,6 @@ if PERFIL:
         # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
         if st.button("🚪 Salir", key="salir_perfil"):
             _seguro_de_salir()
-        # 14/12/2026 (Edu): en su celular no llega la cookie. Un link con el acceso firmado (30 días) se guarda
-        # como favorito o en la pantalla de inicio y entra solo, sin depender de cookies.
-        with st.popover("📲 Entrar sin clave en este celu", key="enlace_celu"):
-            _enlace = perfiles.hacer_ficha(PERFIL + ("~" + st.session_state["persona_activa"]
-                                                     if st.session_state.get("entro_con_nombre") else ""),
-                                           secretos(), horas=perfiles.DIAS_ENLACE * 24)
-            _base = str(secretos().get("url_app") or "https://trazabilidad-mitre.streamlit.app").rstrip("/")
-            st.markdown(f"Copiá este link y guardalo como **favorito** o en la **pantalla de inicio** del celu: "
-                        f"abre la app ya adentro ({perfiles.DIAS_ENLACE} días). **No lo compartas**: es tu acceso.")
-            st.code(f"{_base}/?f={_enlace}", language=None)
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
                 " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
                 " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; flex-wrap: nowrap !important; }"
