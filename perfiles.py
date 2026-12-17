@@ -48,7 +48,8 @@ PERFILES = {
     # Pedido de Edu (4/12/2026): primero su bandeja, después Precios (ya como Germán, sin elegir dibujo) y
     # tercero el Asistente. No se le pide ninguna otra clave.
     "Germán": {"clave": "clave_german", "yo": "Germán", "ve": ["bandeja", "precios", "asistente"], "abre": "bandeja",
-               "orden": ["asistente", "reportes", "precios", "trazabilidad"], "solo_bandeja": True,
+               "primero": "reportes",  # 17/12 (Edu): primero los reportes que le llegan, después Asistente y Precios
+               "orden": ["reportes", "asistente", "precios"], "solo_bandeja": True,
                # Entra como Germán en todo, sin elegir dibujo (Edu, 4/12/2026).
                "personas": {"precios": ["Germán"]}},  # en Reportes ve directo su bandeja
     # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.
@@ -60,6 +61,9 @@ PERFILES = {
              "orden": ["asistente", "precios", "entrada", "reportes", "trazabilidad"]},
     # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (solo Perfumería y Caja),
     # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
+    # 17/12/2026 (Edu): Gastón y Analía entran con su nombre; menú: Asistente, Reportes a Germán y Equipo TI. Sin Precios.
+    "Repo y Mantenimiento": {"clave": "clave_repo_mant", "ve": ["asistente", "reportes"], "abre": None,
+                             "orden": ["asistente", "reportes", "ti"], "personas": ["Gastón", "Analía"]},
     "Perfu, Caja, Repo y Mantenimiento": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
                                  "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
                                  "primero": "precios",  # Edu, 14/12/2026: lo primero es el escáner de Precios
@@ -97,10 +101,10 @@ def buscar(escrita: str, secretos: dict) -> str | None:
 ENTRADAS = {
     "silvia": ("Mostrador", "Silvia"), "yesi": ("Mostrador", "Yessi"),
     "clau": ("Farmacéuticas", "Claudia"), "fer": ("Farmacéuticas", "Fernanda"),
-    "german": ("Germán", "Germán"), "omar": ("Omar", "Omar"),
+    "roc": ("Germán", "Germán"), "omar": ("Omar", "Omar"),
     "joha": ("Perfu, Caja, Repo y Mantenimiento", "Johana"), "flor": ("Perfu, Caja, Repo y Mantenimiento", "Flor"), "dai": ("Perfu, Caja, Repo y Mantenimiento", "Daiana"),
     "sol": ("Perfu, Caja, Repo y Mantenimiento", "Sol"), "blanca": ("Perfu, Caja, Repo y Mantenimiento", "Blanca"), "sabri": ("Perfu, Caja, Repo y Mantenimiento", "Sabri"),
-    "majo": ("Perfu, Caja, Repo y Mantenimiento", "Majo"), "gasti": ("Perfu, Caja, Repo y Mantenimiento", "Gastón"), "ana": ("Perfu, Caja, Repo y Mantenimiento", "Analía"),
+    "majo": ("Perfu, Caja, Repo y Mantenimiento", "Majo"), "gasti": ("Repo y Mantenimiento", "Gastón"), "ana": ("Repo y Mantenimiento", "Analía"),
 }
 
 
@@ -202,7 +206,7 @@ def al_entrar(nombre: str, persona: str | None = None) -> dict:
 # Un ícono por perfil para "Entraste como" (pedido de Edu, 4/12/2026).
 # Íconos de un solo dibujo: 🧑‍💻 en algunas PCs salía como dos dibujos encimados (4/12/2026).
 ICONOS = {"Mostrador": "💊", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
-          "Perfu, Caja, Repo y Mantenimiento": "🌸"}
+          "Perfu, Caja, Repo y Mantenimiento": "🌸", "Repo y Mantenimiento": "📦"}
 
 
 def icono(nombre: str | None) -> str:
