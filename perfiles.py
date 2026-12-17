@@ -27,7 +27,7 @@ agregan o se sacan palabras de su lista "ve":
 MOSTRADOR = ["asistente", "trazabilidad", "precios", "reportes"]
 TODO = MOSTRADOR + ["registros", "validar", "bandeja"]
 ORDEN_DE_SIEMPRE = ["asistente", "trazabilidad", "precios", "reportes"]
-VENTAS = ["Silvia", "Yessi", "Maxi"]  # Omar entra con su propio perfil (Edu, 4/12/2026)
+VENTAS = ["Silvia", "Yessi"]  # Omar entra con su propio perfil (Edu, 4/12/2026)
 FARMACEUTICAS = ["Claudia", "Fernanda"]
 PERFUMERIA_Y_CAJA = ["Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo"]
 
