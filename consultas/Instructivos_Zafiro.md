@@ -71,7 +71,7 @@ estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 
 ## IOSEP: Plan Insulinas por FarmaObserver (desde el 17/12/2026)
 claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf
-estado: ✅ comunicado del Colegio Farmacéutico (16/12/2026) · ⚠️ falta confirmar si la Mitre está adherida al convenio de insulinas
+estado: ✅ comunicado del Colegio Farmacéutico (16/12/2026) · la Mitre está adherida (confirmado por Edu, 17/12/2026)
 vigencia: desde 17/12/2026
 **Validar la receta**
 1. El paciente se presenta con su **carnet**.
