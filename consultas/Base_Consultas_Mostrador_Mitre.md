@@ -176,7 +176,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Obra social | ¿Mitre? | Convenio | Forma | Página / clave | Nota |
 |---|---|---|---|---|---|
 | PAMI | ✅ Sí | FACAF | A | Zafiro (Ctrl+V lista) | Preimpreso: no se venden insulinas ni tiras ✅ |
-| IOSEP | ✅ Sí | Colegio | A | Zafiro · Farma Observer | Plan Ambulatorio 35/50 % (PMI 35/100 %) |
+| IOSEP | ✅ Sí | Colegio | A | Zafiro · Farma Observer | Plan Ambulatorio 35/50 % (PMI 35/100 %). **Insulinas: desde el 17/12/2026 por FarmaObserver (Plan Insulinas), no por Zafiro.** Buscá "iosep insulinas" |
 | Serv. Social Municipal | ✅ Sí | Colegio | A | Zafiro (igual que IOSEP, 50 %) | Combinable con UPCN (F8) |
 | OSDE | ✅ Sí | Directo | A digital / B | Zafiro · nuvalidfarmacia | Pide token del paciente |
 | OSPE | ✅ Sí | Colegio | B | Zafiro · respaldo farmaciasnet.gmssa | Autorización paralela: modo local |

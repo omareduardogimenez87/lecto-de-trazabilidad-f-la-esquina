@@ -105,3 +105,22 @@ def test_ospe_y_municipal_con_los_pasos_que_dio_edu():
 
     assert "directo en Zafiro" in det("ospe") and "planes especiales" in det("ospe")
     assert "parte de atrás de nuestra factura" in det("municipal") and "⚠️ El machete" not in det("municipal")
+
+
+def test_iosep_plan_insulinas_desde_el_17_12():
+    from datetime import date
+
+    from lector import instructivo_obra, respuesta
+
+    lista = instructivos.leer()
+    for q in ("iosep insulinas", "santiagomed", "plan insulinas", "opf"):
+        r = instructivos.buscar(lista, q, date(2026, 12, 17))
+        assert r and r[0].titulo.startswith("IOSEP: Plan Insulinas"), q
+    ins = instructivos.buscar(lista, "iosep insulinas")[0]
+    assert "no se cobra en la farmacia bajo ningún concepto" in ins.texto and "OPF" in ins.texto
+    assert "Rige desde el 17/12/2026" in ins.aviso(date(2026, 12, 16))
+    assert "Vigente desde el 17/12/2026" in ins.aviso(date(2027, 3, 1))
+    assert instructivos.buscar(lista, "iosep insulinas", date(2027, 3, 1))  # sin fin: no se oculta
+    # IOSEP sola: el plan está en el desplegable junto con lo de Zafiro
+    iosep = respuesta.obra_en_la_pregunta("iosep", respuesta.obras_de_la_mitre())[0]
+    assert "Plan Insulinas" in instructivo_obra.detalle(iosep)

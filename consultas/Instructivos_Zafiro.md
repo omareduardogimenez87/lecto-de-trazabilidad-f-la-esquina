@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-12-14 (Osprera del manual; machetes de las farmacéuticas: OSPE, Municipal, Jerárquicos, OSDOP)
+actualizado: 2026-12-17 (IOSEP Plan Insulinas; antes: Osprera, OSPE, Municipal, Jerárquicos, OSDOP)
 ---
 
 # Instructivos del mostrador
@@ -68,6 +68,32 @@ claves: osdop receta, osdop recetario, osdop recetario oficial, osdop recetario 
 estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 1. Solo se acepta **recetario oficial** o **recetario digital** (no escrito).
 - Lo demás de OSDOP sigue como está en la base (el cliente firma la factura).
+
+## IOSEP: Plan Insulinas por FarmaObserver (desde el 17/12/2026)
+claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf
+estado: ✅ comunicado del Colegio Farmacéutico (16/12/2026) · la Mitre está adherida (confirmado por Edu, 17/12/2026)
+vigencia: desde 17/12/2026
+**Validar la receta**
+1. El paciente se presenta con su **carnet**.
+2. En **FarmaObserver** elegir el convenio/plan **IOSEP Santiago del Estero – Plan Insulinas** e ingresar el **número de afiliado**.
+3. En el recuadro **"Consultar recetas electrónicas del afiliado"** aparecen las recetas disponibles para retirar.
+4. Seleccionar la receta de insulina y **validarla**. Con la validación termina el pedido: reemplaza al recetario que se cargaba por **SantiagoMED**.
+
+**Recepción y entrega**
+5. Las insulinas llegan **por el Colegio Farmacéutico**, en los plazos del convenio y según disponibilidad.
+6. Cuando llegan, **llamar al paciente** para entregárselas.
+7. Para entregar, FarmaObserver genera un **OPF**: se imprime **solo al momento de la entrega** y el paciente (o el tercero que retira) completa sus datos al pie.
+
+**Qué se presenta al Colegio**
+- El **OPF** completo con los datos del paciente o del tercero.
+- El **remito** que vino con las insulinas, también completo con esos datos.
+
+**Ojo**
+- **Solo insulinas:** si al consultar aparece otra medicación o un insumo, no se puede validar en este plan.
+- **Cobertura menor al 100 %:** el monto a cargo del afiliado **no se cobra en la farmacia bajo ningún concepto**. Se valida igual y se espera la reposición normal (es un error que están resolviendo).
+- **La validación no se puede revertir.**
+- **Paciente sin insulinas cargadas:** que consulte su esquema en la **APP IOSEP** o vaya al **Centro de Calidad de Vida** en Casa Central de IOSEP.
+- Este plan **convive con SantiagoMED** un tiempo, hasta que se normalice la entrega de insulinas.
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores
