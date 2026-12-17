@@ -2651,7 +2651,15 @@ def mostrar_escaner(con_fotos: bool = True) -> None:
         return
     _descarga(simple=True)
     todos = list(reversed(_tanda()))
-    _tarjeta(todos[0], con_fotos)
+    # El último escaneado va arriba, abierto, pero también se puede minimizar como los demás (Edu, 17/12/2026).
+    it, dia = todos[0], hoy()
+    o = it["oferta"]
+    icono = carteles.ICONOS[carteles.estado(o, dia, it["precio"])]
+    titulo = (f"{icono} Código {it['codigo']} · falta cargarlo" if o is None else
+              f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
+              + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
+    with st.expander(titulo, expanded=True, key=f"ultimo_{it['id']}"):
+        _tarjeta(it, con_fotos)
     if len(todos) > 1:
         with st.expander(f"📋 Anteriores ({len(todos) - 1})", key="escanear_anteriores"):
             for it in todos[1:]:

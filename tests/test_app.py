@@ -1708,5 +1708,6 @@ def test_perfil_escaner_de_precios_solo_lector_y_lista():
     at.text_input(key="pistola_0").input("7798112345678").run()  # un código cualquiera entra a la lista
     assert not at.exception
     assert [b for b in at.button if b.key in ("vaciar_tanda",)]
+    assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # el último, minimizable
     at.button(key="vaciar_tanda").click().run()
     assert not at.exception and not [b for b in at.button if b.key == "vaciar_tanda"]
