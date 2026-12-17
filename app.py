@@ -462,8 +462,8 @@ if ICONO_CELULAR.exists():
 # El violeta del seleccionado viene de primaryColor en .streamlit/config.toml.
 st.markdown(
     """<style>
-    /* Nombres en grilla pareja: 2 por fila en el celular (Claudia-Fernanda / Silvia-Yessi / Maxi-Omar)
-       y 3 por fila en pantallas más anchas, así Maxi y Omar quedan siempre juntos al final. */
+    /* Nombres en grilla pareja: 2 por fila en el celular (Claudia-Fernanda / Silvia-Yessi / Omar)
+       y 3 por fila en pantallas más anchas. */
     [data-testid="stButtonGroup"] [role="radiogroup"] {
         display: grid !important; grid-template-columns: repeat(2, 1fr); gap: .75rem !important;
     }

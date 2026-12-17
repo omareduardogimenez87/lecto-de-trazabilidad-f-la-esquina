@@ -27,7 +27,7 @@ Al abrir la app se pide una contraseña; cada una abre un perfil (`perfiles.py`)
 
 | Perfil | Secret | Qué ve |
 |---|---|---|
-| Mostrador (Silvia, Yessi, Maxi) | `clave_app` | Trazabilidad, Asistente, Reportes, Precios |
+| Mostrador (Silvia, Yessi) | `clave_app` | Trazabilidad, Asistente, Reportes, Precios |
 | Farmacéuticas (Claudia, Fernanda) | `clave_farmaceuticas` | Lo de mostrador + A Registrar/Archivados + TI grande |
 | Germán | `clave_german` | Su bandeja, Precios y Asistente (entra como él) |
 | Omar | `clave_omar` | Todo (entra como él) |
@@ -177,3 +177,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (15/12): búsqueda más rápida (hilo "Hacer la app más rápida"): cache_objetos copia barato (copy.copy por objeto si la clase solo tiene texto/números/fechas; deepcopy si no) y tiene `.sin_copia()` para solo leer; zafiro._indice guarda los nombres ya sin tildes (buscar ya no limpia 39 mil filas por búsqueda); app._acciones_de_proveedores (una lectura por día, no una por tarjeta); seccion_precios.oferta_del_codigo se busca una vez por código y pantalla (se limpia en nueva_pasada). Medido sin red: de 3,3-4,7 s a 1,0-1,5 s por búsqueda. Pendiente: fotos de tiendas web en cada búsqueda y búsquedas de vademécum/cajones (no medidas con internet).
 - PR (15/12): Gestión de Precios, Elegir uno por uno (Perfu/Salón, Proveedores/Laboratorio, 2x1, Vencen, Rigen): Imprimir elegidos, PDF elegidos y Destildar van arriba, debajo de "Ver por" (zona_imprimir, un container que se llena al final); antes iban al final de la lista.
 - PR (15/12): ofertas por toda la línea de un laboratorio (seccion_precios.oferta_de_linea): las "Todas las referencias" sin código (ENA 30%, Algabo 50%) se aplican a los productos de Zafiro cuyo laboratorio coincide EXACTO (sin "Lab."); Domínguez 35% fijo (bonos.DESCUENTO_LABORATORIO, sin vencimiento, se valida en Zafiro). Las líneas de marca (Pantene, Suave, Close Up...) NO se aplican al escanear (Edu: dejar como está). Un solo descuento, el mayor, entre oferta propia, Vale Salud y línea (con_vale_salud / oferta_sin_oferta); el Asistente muestra el % y lo que paga. 🧹 Limpiar búsqueda (borra el texto y esconde el último escaneado de la sección). Lista del escáner: solo el último abierto y los anteriores en "📋 Anteriores (N)".
+- PR (17/12): se quitó a Maxi (ya no trabaja en la farmacia): sale de usuarios.json, perfil Mostrador (perfiles.VENTAS), "¿Quién sos?" de Precios, personal.json, horarios y avatar. Sus filas en la planilla (Hoja 1, Búsquedas, Carteles impresos, Uso de Precios) se pasaron a "Omar". Ahora son 5 usuarios de trazabilidad.

@@ -43,7 +43,7 @@ def de_trazabilidad(usuarios: dict[str, dict]) -> dict[str, dict]:
 # Gestión de Precios (pedido de Edu, 2/12/2026): primero perfumería, después caja, después mostrador y al final
 # Germán ROC junto a Claudia y Fernanda. Gastón y Analía no van.
 ORDEN_PRECIOS = [("Perfumería", ["Johana", "Flor", "Daiana", "Sol"]), ("Caja", ["Blanca", "Sabri", "Majo"]),
-                 ("Ventas", ["Silvia", "Yessi", "Maxi", "Omar"]), ("Farmacéuticas y ROC", ["Germán", "Claudia", "Fernanda"])]
+                 ("Ventas", ["Silvia", "Yessi", "Omar"]), ("Farmacéuticas y ROC", ["Germán", "Claudia", "Fernanda"])]
 
 
 def de_precios(usuarios: dict[str, dict]) -> dict[str, dict]:
@@ -226,7 +226,7 @@ def dialogo_clave(nombre: str, correcta: str, marca: str, al_entrar=None) -> Non
 
 def _persona_exacta(texto: str, lista: list[dict]) -> dict | None:
     """Solo coincidencias seguras: nombre completo, sobrenombre, o nombre/sobrenombre + el mismo apellido
-    ("Maxi Figueroa"). "Germán Ibarra" no es "Germán Francavilla"."""
+    ("Yesi Guzmán"). "Germán Ibarra" no es "Germán Francavilla"."""
     from lector.personal import _sin_tildes
 
     t = _sin_tildes(texto)

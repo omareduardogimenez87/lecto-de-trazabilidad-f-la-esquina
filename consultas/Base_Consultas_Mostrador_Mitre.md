@@ -49,7 +49,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 |---|---|
 | ROC (encargado) | Germán Ibarra ✅ · arma los horarios |
 | Farmacéuticas | Claudia Spinatto · Fernanda Caro ✅ |
-| Mostrador | Silvia Beltrán · Maxi Figueroa · Yessi Guzmán · Edu ✅ |
+| Mostrador | Silvia Beltrán · Yessi Guzmán · Edu ✅ |
 | Caja | Sabrina Sayago · Majo (M. José Sardaña) · Blanca Rueda ✅ |
 | Perfumería | Flor Stancampiano · Daiana Garnica · Johana/Yohana Gallo · Solana Orellana ✅ |
 | Carga (ingreso de medicamentos) | Germán Francavilla ✅ (no confundir con Germán Ibarra) |
@@ -85,7 +85,6 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 | Fernanda Caro | Farmacéutica (Ventas) | 7:30–15:30 | 7:30–15:30 | 7–15 | 7–15 | 7–15 | 7–15 | 7–15 |
 | Germán Ibarra | ROC | — | — | — | — | — | — | — |
 | Silvia Beltrán | Mostrador | — | — | 8–16 | 8–16 | 8–16 | 8–16 | 8–16 |
-| Maxi Figueroa | Mostrador | 15:30–23:30 | 9:30–13:30 / 18–22 | 15:30–00 | 15:30–00 | 15:30–00 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 |
 | Yessi Guzmán | Mostrador | — | 15:30–23:30 | VAC | VAC | VAC | 16–00 | 16–00 |
 | Edu (Omar Giménez) | Mostrador | 9–14 / 18–22 | — | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 |
 | Sabrina Sayago | Caja | 15:30–23:30 | 15:30–23:30 | 15:30–00 | 15:30–00 | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 |
@@ -105,7 +104,6 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 - ✅ Claudia Spinatto: vacaciones hasta el 30/12 inclusive. Las consultas de farmacéutica esta semana van a Fernanda.
 - ✅ Yessi Guzmán: vacaciones del 14 al 16 inclusive (saldo). Vuelve el jueves 17.
 - ✅ Sabrina Sayago: lunes y martes 15:30 a 00; el resto de la semana 10 a 14 y 18 a 22.
-- ✅ Maxi Figueroa: lunes a miércoles 15:30 a 00; jueves y viernes 9 a 13:30 y 18:30 a 22:30.
 - ✅ Sábado 12/12: Analía figura sin horario (—).
 - ⚠️ La foto del domingo 13/12 termina en Perfumería: si había más filas abajo (repo, carga, mantenimiento), no se ven. El domingo anterior Edu confirmó que no había nadie más; a confirmar si es igual.
 - ⚠️ El sábado 19/12 en adelante no está en estas planillas: llega con el horario del viernes 18/12.
