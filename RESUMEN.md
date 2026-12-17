@@ -27,7 +27,7 @@ Al abrir la app se pide una contraseña; cada una abre un perfil (`perfiles.py`)
 
 | Perfil | Secret | Qué ve |
 |---|---|---|
-| Mostrador (Silvia, Yessi, Maxi) | `clave_app` | Trazabilidad, Asistente, Reportes, Precios |
+| Mostrador (Silvia, Yessi) | `clave_app` | Trazabilidad, Asistente, Reportes, Precios |
 | Farmacéuticas (Claudia, Fernanda) | `clave_farmaceuticas` | Lo de mostrador + A Registrar/Archivados + TI grande |
 | Germán | `clave_german` | Su bandeja, Precios y Asistente (entra como él) |
 | Omar | `clave_omar` | Todo (entra como él) |

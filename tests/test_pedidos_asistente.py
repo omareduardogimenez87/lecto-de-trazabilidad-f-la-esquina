@@ -36,11 +36,11 @@ def test_cada_perfil_ve_lo_suyo():
 
 def _datos():
     reg = pd.DataFrame([
-        {"fecha_registro": "06/12/2026 10:00:00", "usuario": "Maxi", "revisado_por": ""},
+        {"fecha_registro": "06/12/2026 10:00:00", "usuario": "Omar", "revisado_por": ""},
         {"fecha_registro": "07/12/2026 10:00:00", "usuario": "Claudia", "revisado_por": ""},
     ])
     ped = pd.DataFrame([
-        {"fecha": "06/12/2026 09:00:00", "usuario": "Maxi", "tipo": "🚫 Faltante", "estado": "nuevo",
+        {"fecha": "06/12/2026 09:00:00", "usuario": "Omar", "tipo": "🚫 Faltante", "estado": "nuevo",
          "mensaje": "ibu 600", "archivado_el": "", "urgente": "si"},
         {"fecha": "07/12/2026 09:00:00", "usuario": "Johana", "tipo": "📦 Pedido de reposición",
          "estado": "visto", "mensaje": "algodón", "archivado_el": "", "urgente": ""},
@@ -55,8 +55,8 @@ def test_informes():
     d = _datos()
     i = pa.informe(pa.entender("faltantes de ayer", HOY), d)
     assert i.titulo.endswith(": 1") and "ibu 600" in i.lineas[0] and i.lineas[0].startswith("🚨")
-    i = pa.informe(pa.entender("trazabilidad de ayer", HOY), d, ["Maxi", "Yessi"])
-    assert i.titulo.endswith(": 1") and "Maxi" in i.lineas[0]
+    i = pa.informe(pa.entender("trazabilidad de ayer", HOY), d, ["Omar", "Yessi"])
+    assert i.titulo.endswith(": 1") and "Omar" in i.lineas[0]
     assert pa.informe(pa.entender("a registrar", HOY), d).titulo == "📝 Faltan registrar: 2"
     assert pa.informe(pa.entender("carteles impresos de ayer", HOY), d).titulo.endswith(": 3")
     i = pa.informe(pa.entender("reportes", HOY), d, ["Johana", "Flor"])

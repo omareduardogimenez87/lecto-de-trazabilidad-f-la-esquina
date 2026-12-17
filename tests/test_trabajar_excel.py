@@ -13,7 +13,7 @@ def _editar(hoja, cambios):
 
 
 def _pedidos():
-    return registro.guardar_pedido("Yessi", "Faltante", "Falta ibuprofeno"), registro.guardar_pedido("Maxi", "Reposición", "Pañales")
+    return registro.guardar_pedido("Yessi", "Faltante", "Falta ibuprofeno"), registro.guardar_pedido("Omar", "Reposición", "Pañales")
 
 
 def test_german_cambios_y_aplicar():
@@ -52,7 +52,7 @@ def test_lo_finalizado_por_otro_ya_no_se_aplica():
 
 def test_trazabilidad_revisa_y_archiva(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
-    registro.guardar([dict(gtin="077", serie="S1", usuario="Yessi"), dict(gtin="077", serie="S2", usuario="Maxi")])
+    registro.guardar([dict(gtin="077", serie="S1", usuario="Yessi"), dict(gtin="077", serie="S2", usuario="Omar")])
     hoja = tx.hojas_trazabilidad(registro.leer())[0]
     editada = _editar(hoja, {(1, "✔ Revisado"): True})
     lectura = tx.comparar(hoja, tx.foto(hoja), editada, tx.hojas_trazabilidad(registro.leer())[0])

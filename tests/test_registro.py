@@ -211,9 +211,9 @@ def test_eliminar_mes_en_google_sheets():
 def test_notas_en_csv(tmp_path):
     archivo = tmp_path / "registros.csv"
     a = registro.guardar_nota("Yessi", "Botón más grande", archivo)
-    registro.guardar_nota("Maxi", "Otra cosa", archivo)
+    registro.guardar_nota("Omar", "Otra cosa", archivo)
     notas = registro.leer_notas(archivo)
-    assert list(notas["usuario"]) == ["Maxi", "Yessi"]  # la más nueva primero
+    assert list(notas["usuario"]) == ["Omar", "Yessi"]  # la más nueva primero
     registro.borrar_nota(a["id"], archivo)
     assert list(registro.leer_notas(archivo)["nota"]) == ["Otra cosa"]
 
@@ -235,7 +235,7 @@ def test_busquedas_mas_buscadas_sin_numeros():
     from datetime import datetime
     assert registro.anotar_busqueda("Tafirol", "Omar", True)
     assert registro.anotar_busqueda("tafirol ", "Yessi", True)
-    assert registro.anotar_busqueda("dermaglox zz", "Maxi", False)
+    assert registro.anotar_busqueda("dermaglox zz", "Omar", False)
     assert not registro.anotar_busqueda("dni 25333620", "Omar", True)  # los números no se anotan
     datos = registro.mas_buscados(registro.leer_busquedas())
     assert datos["total"] == 3
@@ -246,9 +246,9 @@ def test_busquedas_mas_buscadas_sin_numeros():
 
 def test_pedidos_para_german_estados_archivar_y_eliminar():
     p = registro.guardar_pedido("Yessi", "🚫 Faltante", "  No hay Ibupirac 600  ")
-    registro.guardar_pedido("Maxi", "💡 Sugerencia", "Cambiar el exhibidor")
+    registro.guardar_pedido("Omar", "💡 Sugerencia", "Cambiar el exhibidor")
     df = registro.leer_pedidos()
-    assert list(df["usuario"]) == ["Yessi", "Maxi"] and df.loc[0, "mensaje"] == "No hay Ibupirac 600"
+    assert list(df["usuario"]) == ["Yessi", "Omar"] and df.loc[0, "mensaje"] == "No hay Ibupirac 600"
     assert set(df["estado"]) == {registro.NUEVO} and df.loc[0, "fecha"]
 
     assert registro.cambiar_estado_pedidos([p["id"]], registro.EN_PROCESO) == 1
@@ -263,7 +263,7 @@ def test_pedidos_para_german_estados_archivar_y_eliminar():
     assert registro.leer_pedidos().loc[0, "archivado_el"] == ""
 
     assert registro.eliminar_pedidos([p["id"]]) == 1
-    assert list(registro.leer_pedidos()["usuario"]) == ["Maxi"]
+    assert list(registro.leer_pedidos()["usuario"]) == ["Omar"]
 
 
 def test_pedidos_viejos_sin_puesto_se_pasan_al_formato_nuevo():
