@@ -810,7 +810,8 @@ if PERFIL:
         quien_sos.fila_de_avatares(st.session_state[quien_sos.ACTIVA], _arriba, "activa", "_arriba",
                                    en_secciones=False)
     # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
-    en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
+    if not perfiles.escaner(PERFIL):  # el perfil mínimo de escáner no muestra nada más (Edu, 17/12/2026)
+        en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
@@ -852,6 +853,12 @@ st.session_state.setdefault("items", [])
 st.session_state.setdefault("ronda", 0)  # cambia después de guardar, para vaciar la carga de fotos
 st.session_state.setdefault("avisos", [])  # mensajes para mostrar después de guardar
 st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas en esta ronda
+
+# Perfil "Escáner de Precios" (Edu, 17/12/2026): solo el lector, la lista, Imprimir todos y Limpiar.
+if perfiles.escaner(PERFIL):
+    seccion_precios.mostrar_escaner(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
+                                    not in ("false", "0", "no"))
+    st.stop()
 
 # ------------------------------------------------------------ orden de la pantalla
 # Pedido de Edu (1/12/2026): como en Google, el buscador del Asistente va siempre arriba de todo. Debajo, cada

@@ -1867,7 +1867,8 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
             extra()
 
 
-def _descarga() -> None:
+def _descarga(simple: bool = False) -> None:
+    """simple=True (perfil Escáner de Precios, Edu 17/12/2026): solo "Imprimir todos" y "Limpiar"."""
     dia = hoy()
     estados = [carteles.estado(it["oferta"], dia, it["precio"]) for it in _tanda()]
     listos = [it for it, e in zip(_tanda(), estados) if e == carteles.LISTO]
@@ -1888,14 +1889,15 @@ def _descarga() -> None:
         anotar = [(it["codigo"], carteles.nombre_del_cartel(it["oferta"].producto, it["oferta"].presentacion), copias(it))
                   for it in listos]
         # 🖨️ Imprimir directo, sin Word (pedido de Omar, 4/12/2026).
-        c0.button(f"Imprimir {total} cartel(es)", key="imprimir_carteles", type="primary", use_container_width=True,
+        c0.button(f"Imprimir todos ({total})" if simple else f"Imprimir {total} cartel(es)", key="imprimir_carteles", type="primary", use_container_width=True,
                   on_click=_pedir_impresion, args=("imprimir_carteles", carteles.html(lista), anotar))
         # 📄 PDF para el celular (Omar, 4/12/2026): se abre con el visor y se imprime o se comparte.
-        c3.download_button("PDF (celular)", carteles.pdf(lista), mime="application/pdf",
-                           file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf", use_container_width=True,
-                           key="pdf_carteles", on_click=_anotar_impresos, args=(anotar,))
+        if not simple:
+            c3.download_button("PDF (celular)", carteles.pdf(lista), mime="application/pdf",
+                               file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf", use_container_width=True,
+                               key="pdf_carteles", on_click=_anotar_impresos, args=(anotar,))
         # El Word se sacó (Omar, 5/12/2026): quedan Imprimir y PDF.
-    if _tanda() and c2.button("🧹 Limpiar lista", key="vaciar_tanda", use_container_width=True,
+    if _tanda() and c2.button("🧹 Limpiar" if simple else "🧹 Limpiar lista", key="vaciar_tanda", use_container_width=True,
                               help="Borra todos los artículos escaneados y empieza una lista nueva"):
         limpiar()
         st.rerun()
@@ -2635,6 +2637,24 @@ def _lista_del_escaner(con_fotos: bool = False) -> None:
                 titulo = (f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
                           + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
             with st.expander(titulo, key=f"detalle_{it['id']}"):
+                _tarjeta(it, con_fotos)
+
+
+def mostrar_escaner(con_fotos: bool = True) -> None:
+    """Perfil "Escáner de Precios" (Edu, 17/12/2026): solo el lector de códigos; cada producto escaneado se suma a
+    la lista (el último arriba, abierto; los anteriores en un desplegable) con Imprimir todos y Limpiar."""
+    st.markdown(ESTILO_FILAS, unsafe_allow_html=True)
+    st.markdown(ESTILO_ICONOS, unsafe_allow_html=True)
+    _juntar_repetidos()
+    _caja_pistola()
+    if not _tanda():
+        return
+    _descarga(simple=True)
+    todos = list(reversed(_tanda()))
+    _tarjeta(todos[0], con_fotos)
+    if len(todos) > 1:
+        with st.expander(f"📋 Anteriores ({len(todos) - 1})", key="escanear_anteriores"):
+            for it in todos[1:]:
                 _tarjeta(it, con_fotos)
 
 
