@@ -1252,3 +1252,21 @@ def test_lista_escaner_solo_el_ultimo_abierto_y_anteriores_en_desplegable():
     at.button(key="ir_lista_menu").click().run()
     assert not at.exception
     assert [e.label for e in at.expander if (e.key or "") == "escanear_anteriores"] == ["📋 Anteriores (1)"]
+
+
+def test_boton_ofertas_otc_en_gestion_de_precios(monkeypatch):
+    """Edu, 17/12/2026: botón "Ofertas OTC" en el menú de Gestión de Precios, con las ofertas del Excel de comercial."""
+    from datetime import date
+
+    import seccion_precios
+
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    assert any(b.key == "herr_otc" for b in at.button)
+    herramienta(at, "otc")
+    assert not at.exception
+    assert any("Ofertas OTC" in m.value for m in at.markdown)

@@ -1150,6 +1150,27 @@ def _del_mes(del_excel: list[Oferta]) -> None:
                         _mtime(ofertas.ARCHIVO_MES), "Ej. leche, nutrilon, shampoo")
 
 
+FILTROS_OTC = [("Rubro", "🗂️ Por rubro"), ("Proveedor o laboratorio", "🏭 Por laboratorio"),
+               ("% de descuento", "％ Por descuento")]
+
+
+def _otc(del_excel: list[Oferta]) -> None:
+    """💊 Ofertas OTC (Edu, 17/12/2026): las del Excel de comercial (consultas/Ofertas_OTC_completo.xlsx), vigentes,
+    con las mismas vistas que las demás: por rubro, laboratorio o %, vista general, elegir uno por uno e imprimir."""
+    dia = hoy()
+    lista = [o for o in del_excel if not o.origen and o.vigencia(dia) == "vigente"]
+    if not lista:
+        with _caja("💊 Ofertas OTC"):
+            st.info("No hay ofertas OTC vigentes cargadas.")
+        return
+    p = carteles.periodo(lista)
+    titulo = f"💊 Ofertas OTC ({len(lista)})" + (f" · del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}" if p else "")
+    _imprimir_por_grupo("otc", lista, titulo, "Ofertas OTC", carteles.GRUPOS_OTC, FILTROS_OTC,
+                        _mtime(ofertas.ARCHIVO), "Ej. tafirol, ibuprofeno, vitamina",
+                        "Salen de la lista de ofertas OTC de comercial. Las de Vale Salud se validan en Zafiro con los "
+                        "fidelizados de Mi Esquina.")
+
+
 def _dosx1(del_excel: list[Oferta]) -> None:
     """2️⃣ Todos los 2x1 juntos (Omar, 5/12/2026): de la lista de la quincena, del mes y de proveedores.
     No aparecen en los otros botones."""
@@ -2370,10 +2391,10 @@ def _quien_sos(claves: dict | None = None) -> bool:
 from exportar import ICONO_IMPRIMIR, ICONO_PDF, estilo_iconos  # noqa: E402
 
 _BOTONES_CON_ICONO = {
-    ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")]
+    ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "otc", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")]
     + ["agrupadas_imprimir_elegidos"],
     ICONO_PDF: ["pdf_carteles", "agrupadas_pdf_elegidos"]
-    + [f"{f}_pdf_{k}" for f in ("mes", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")],
+    + [f"{f}_pdf_{k}" for f in ("mes", "otc", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")],
 }
 ESTILO_ICONOS = estilo_iconos(_BOTONES_CON_ICONO)
 
@@ -2563,6 +2584,7 @@ def _pasos_imprimir() -> None:
 HERRAMIENTAS = [
     ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
     ("mes", "🛍️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
+    ("otc", "💊", "Ofertas OTC", "Del Excel de comercial, por rubro o laboratorio", "#1565C0"),  # Edu, 17/12/2026
     ("prov", "💄💅", "Ofertas Proveedores/\u200bLaboratorio", "Por laboratorio, marca o %", "#C2185B"),
     ("dosx1", "2️⃣", "2x1", "Todos los 2x1 juntos", "#2E7D32"),  # Omar, 5/12/2026
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
@@ -2741,7 +2763,7 @@ def _trabajar_con_excel() -> None:
 
 def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
-        "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
+        "mes": lambda: _del_mes(del_excel), "otc": lambda: _otc(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
         "dosx1": lambda: _dosx1(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "vencen": lambda: _vencen(del_word, del_excel), "suben": lambda: _suben(del_excel),

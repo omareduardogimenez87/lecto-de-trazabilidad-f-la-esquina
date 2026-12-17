@@ -1132,6 +1132,14 @@ GRUPOS_PROVEEDORES = {
 }
 
 
+# 💊 Ofertas OTC (Edu, 17/12/2026): el Excel de comercial de ofertas OTC, aparte de los demás botones.
+GRUPOS_OTC = {
+    "Rubro": lambda o: _rubros.rubro(o),
+    "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
+    "% de descuento": pct_del_mes,
+}
+
+
 def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None,
                      criterio: str = "", grupos: list[str] | None = None,
                      buscar: str = "", filtros: dict[str, list[str]] | None = None,
