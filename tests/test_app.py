@@ -1815,9 +1815,12 @@ def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
     assert at.session_state["modo_precios"]
 
 
-def test_otros_perfiles_no_tienen_menu_lateral():
+def test_todos_los_perfiles_tienen_menu_lateral_con_sus_opciones():
+    """Edu (18/12/2026): el menú ☰ va en todos los perfiles, cada uno con sus opciones (el formato es el mismo)."""
     at = _entrar(_con_perfiles(), "silvia")
-    assert not at.sidebar.button
+    claves = [b.key for b in at.sidebar.button]
+    assert "menu_inicio" in claves and "salir_perfil" in claves
+    assert "menu_modo_trazabilidad" in claves and "menu_modo_precios" not in claves  # Mostrador: sin Precios
 
 
 def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje():
