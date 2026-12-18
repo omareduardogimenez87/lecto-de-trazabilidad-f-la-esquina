@@ -219,3 +219,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final (app.py, session_state ventana_nueva).
 - PR (18/12): ?consulta-clientes sin "Escanear con una foto" (queda en ?consulta-precios).
 - PR (18/12): consultas: sin "Escanear con una foto" (clientes y precios); reloj con la hora arriba (sin "hs") y debajo día y fecha corta (viernes 18/12/26); en ?consulta-clientes clima de Santiago del Estero (Open-Meteo, desde el navegador) y sin lupa ni micrófono dentro de la caja.
+- PR (18/12): la pantalla ?consulta-precios (salón) se llama "Precios Equipo Mitre" (título y botones).
