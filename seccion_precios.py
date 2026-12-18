@@ -2890,13 +2890,13 @@ def _foco_inicial() -> None:
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
 _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center;color:#156c76">
-<div id="f" style="font-size:18px;font-weight:600;color:#6b7b80"></div>
 <div id="h" style="font-size:clamp(40px, 12vw, 54px);font-weight:900;letter-spacing:2px;white-space:nowrap;line-height:1.05"></div>
+<div id="f" style="font-size:18px;font-weight:600;color:#6b7b80"></div>
 <div id="c" style="font-size:20px;font-weight:700;color:#33691E;margin-top:2px"></div></div>
 <script>
 function tic() {
   const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
-  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false}) + ' hs';
+  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
   // "viernes 18/12/26" (Edu, 18/12/2026)
   const dia = d.toLocaleDateString('es-AR', {...z, weekday: 'long'});
   const fecha = d.toLocaleDateString('es-AR', {...z, day: '2-digit', month: '2-digit', year: '2-digit'});
