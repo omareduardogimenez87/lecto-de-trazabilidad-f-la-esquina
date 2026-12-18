@@ -1110,7 +1110,8 @@ def test_boton_de_ofertas_que_rigen_desde_manana_con_imprimir(monkeypatch):
     at.run()
     assert not at.exception
     botones = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert botones[0] == "herr_rigen" and "desde mañana 15/12" in at.button(key="herr_rigen").label
+    assert botones[:5] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1", "herr_rigen"]  # orden de Edu, 18/12
+    assert "desde mañana 15/12" in at.button(key="herr_rigen").label
     herramienta(at, "rigen")
     assert not at.exception
     opciones = at.segmented_control(key="rigen_elegir_por").options
@@ -1283,3 +1284,19 @@ def test_cartel_otc_lleva_otc_en_la_vigencia():
     de_word = Oferta(id="", producto="X", presentacion="", codigo="1", laboratorio="", oferta="Descuento",
                      descuento=0.3, precio=100.0, desde=None, hasta=date(2027, 1, 3), nota="")
     assert "(OTC)" not in carteles.cartel_de(de_word).vigencia()
+
+
+def test_orden_del_menu_de_precios(monkeypatch):
+    """Edu, 18/12/2026: OTC | Perfu/Salón, Proveedores solo y centrado, 2x1 y después el resto."""
+    from datetime import date
+
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    claves = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    assert claves[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]
