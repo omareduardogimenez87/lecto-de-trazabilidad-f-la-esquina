@@ -3180,7 +3180,10 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
         st.markdown("<style>.st-key-pistola_verificador .barra-lupa, .st-key-pistola_verificador .barra-mic, "
                     ".st-key-pistola_verificador .barra-sep, .st-key-pistola_verificador .barra-foto { display: none !important; }</style>", unsafe_allow_html=True)
-    _reloj_o_precio(equipo=equipo, con_clima=resultado_arriba)  # el precio ocupa el lugar del reloj (Edu, 18/12/2026)
+    # El precio ocupa el lugar del reloj (Edu, 18/12/2026). El fragmento que se actualiza solo (cada 0,5 s) se
+    # dibuja AL FINAL, dentro de este lugar reservado: si se dibujaba acá, en una carga lenta el primer refresco
+    # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).
+    zona_reloj = st.container()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
@@ -3191,8 +3194,8 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
     if equipo:
         _lista_para_imprimir()
-    elif not resultado_arriba:
-        _pantalla_publica()  # (en clientes el precio va en el lugar del reloj)
+    with zona_reloj:
+        _reloj_o_precio(equipo=equipo, con_clima=resultado_arriba)
     # Edu (18/12/2026): sin los botones grandes "Consulta clientes" ni "Ingresar a App Compa IA" en la página;
     # quedan en el menú escondido de arriba a la izquierda (app.py).
 

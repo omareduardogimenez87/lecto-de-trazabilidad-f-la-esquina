@@ -70,5 +70,22 @@ ESTILO_ROTULO_MENU = ("<style>[data-testid='stExpandSidebarButton'] { position: 
                       " color: #5d3a6b; }</style>")
 
 
+_CERRAR_MENU = """<script>
+const doc = window.parent.document;
+let n = 0;
+const t = setInterval(() => {
+  const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+  if (b) { b.click(); clearInterval(t); }   // el menú arranca cerrado: solo se ve el rótulo "☰ Menú"
+  if (++n > 20) clearInterval(t);
+}, 150);
+</script>"""
+
+
 def rotulo_menu() -> None:
+    """Rótulo "☰ Menú" y menú cerrado al abrir la página (Streamlit recuerda si se había dejado abierto)."""
+    import streamlit.components.v1 as components
+
     st.markdown(ESTILO_ROTULO_MENU, unsafe_allow_html=True)
+    if not st.session_state.get("_menu_cerrado_al_abrir"):
+        st.session_state["_menu_cerrado_al_abrir"] = True
+        components.html(_CERRAR_MENU, height=0)
