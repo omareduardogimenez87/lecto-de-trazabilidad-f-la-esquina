@@ -2814,7 +2814,11 @@ ESTILO_VERIFICADOR = """<style>
 .verif-precio .etiqueta.regular { color: #9fe0e8; }
 .verif-precio .importe { font-family: Arial, Helvetica, sans-serif; font-size: 3.6rem; font-weight: 900;
   letter-spacing: .04em; line-height: 1.15; word-break: break-word; }
-.verif-precio .tachado { font-size: 1.15rem; color: #bbb; text-decoration: line-through; }
+.verif-precio .tachado { font-size: 2.1rem; font-weight: 700; color: #ccc; font-family: Arial, Helvetica, sans-serif; }
+.verif-precio .tachado s { text-decoration-thickness: 3px; text-decoration-color: #ff5252; }
+.verif-precio .pct-equipo { display: inline-block; margin: .5rem 0 .3rem; padding: .15rem 1.1rem; border-radius: 1rem;
+  background: #f5b800; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 3.4rem; font-weight: 900; line-height: 1.15; }
+.verif-precio .pct-equipo small { font-size: 1.1rem; font-weight: 800; letter-spacing: .03em; }
 .verif-codigo { margin: 0 1rem .4rem; background: #eef2f4; border-radius: .8rem; text-align: center; padding: .6rem;
   font-size: 1.2rem; color: #445; }
 .verif-vigencia { text-align: center; color: #7a8a8e; font-size: .95rem; padding-bottom: .8rem; }
@@ -3009,7 +3013,7 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
     nombre = html.escape(f"{o.producto} {o.presentacion}".strip())
     lab = f"<small>{html.escape(o.laboratorio)}</small>" if o.laboratorio else ""
     cabeza = f'<div class="verif-nombre">{nombre}{lab}</div>'
-    if publico and (foto := _foto_html(o, it["codigo"])):  # ?consulta: con la foto del producto (Edu, 18/12/2026)
+    if (publico or st.session_state.get("_modo_equipo")) and (foto := _foto_html(o, it["codigo"])):  # con la foto del producto (Edu, 18/12/2026)
         cabeza = (f'<div style="display:flex;align-items:center;gap:.8rem;border-bottom:3px solid #e3e8ea">{foto}'
                   f'<div class="verif-nombre" style="flex:1;border:none">{nombre}{lab}</div></div>')
     estado = carteles.estado(o, dia, it["precio"])
@@ -3028,10 +3032,12 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
     elif c.formato == "linea":
         etiqueta, importe, tachado = '<div class="etiqueta">OFERTA</div>', html.escape(c.texto_oferta), ""
     else:
-        pct = f" · {round(c.descuento * 100):g}% DE DESCUENTO" if c.descuento else ""
-        etiqueta = f'<div class="etiqueta">OFERTA{pct}</div>'
+        # Precios Equipo Mitre (Edu, 18/12/2026): el % de descuento bien destacado y el precio anterior grande, para
+        # comparar de un vistazo.
+        pct = (f'<div class="pct-equipo">{round(c.descuento * 100):g}% <small>DE DESCUENTO</small></div>' if c.descuento else "")
+        etiqueta = f'<div class="etiqueta">OFERTA</div>{pct}'
         importe = carteles.plata(c.oferta)
-        tachado = (f'<div class="tachado">Precio regular {carteles.plata(c.regular)}</div>' if c.regular else "")
+        tachado = (f'<div class="tachado">Antes <s>{carteles.plata(c.regular)}</s></div>' if c.regular else "")
     vig = c.vigencia()
     return (cabeza + f'<div class="verif-precio">{etiqueta}<div class="importe">{importe}</div>{tachado}</div>' + pie
             + (f'<div class="verif-vigencia">{html.escape(vig)}</div>' if vig else ""))
