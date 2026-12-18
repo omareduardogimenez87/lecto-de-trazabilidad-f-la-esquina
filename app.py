@@ -817,10 +817,9 @@ if PERFIL:
             _fila_perfil(st.session_state[quien_sos.ACTIVA], _arriba)
         else:
             _fila_perfil()
-    # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
-    if not perfiles.escaner(PERFIL):  # el perfil mínimo de escáner no muestra nada más (Edu, 17/12/2026)
-        with (st.sidebar if EN_MENU else st.container()):
-            en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
+    # 🟢 En línea: Edu lo sacó de la pantalla (18/12/2026). Solo se sigue anotando que la persona está conectada.
+    if not perfiles.escaner(PERFIL):
+        en_linea.latir(st.session_state.get(quien_sos.ACTIVA) or perfiles.yo(PERFIL), PERFIL)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
