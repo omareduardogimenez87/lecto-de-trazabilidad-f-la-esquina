@@ -124,13 +124,14 @@ class Cartel:
     leyenda: str = ""
     descuento: float | None = None  # 0.5 = "50%DTO" en el cartel
     proveedor: bool = False  # acciones de proveedores: "Antes" tachado, "Ahora" y la leyenda de MI ESQUINA
+    otc: bool = False  # oferta OTC de comercial: la vigencia lleva "(OTC)" (Edu, 17/12/2026)
 
     def vigencia(self) -> str:
         """"Oferta válida hasta el 07/01/2027" al pie (Omar, 11/12/2026): solo en los carteles de salón (no en los
         de proveedores) y si la oferta trae fecha de fin real (sin fin = año 2030 o más, no se pone)."""
         if self.proveedor or not self.hasta or self.hasta.year >= 2030 or self.hasta in SIN_VIGENCIA_EN_CARTEL:
             return ""
-        return f"Oferta válida hasta el {self.hasta:%d/%m/%Y}"
+        return f"Oferta válida hasta el {self.hasta:%d/%m/%Y}" + (" (OTC)" if self.otc else "")
 
     def alto(self) -> int:
         """Alto aproximado (en dxa) del cartel con el modelo de Omar (1/12/2026), un poco de más
@@ -209,7 +210,7 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     regular = precio if precio is not None else o.precio
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
                 descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
-                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores")
+                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores", otc=o.otc)
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:

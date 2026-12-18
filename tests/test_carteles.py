@@ -1270,3 +1270,16 @@ def test_boton_ofertas_otc_en_gestion_de_precios(monkeypatch):
     herramienta(at, "otc")
     assert not at.exception
     assert any("Ofertas OTC" in m.value for m in at.markdown)
+
+
+def test_cartel_otc_lleva_otc_en_la_vigencia():
+    """Edu, 17/12/2026: en los carteles de ofertas OTC, la vigencia dice "(OTC)"."""
+    from lector import ofertas as of
+
+    assert all(o.otc for o in of.leer())  # lo que sale del Excel de ofertas OTC
+    otc = Oferta(id="", producto="X", presentacion="", codigo="1", laboratorio="", oferta="Descuento",
+                 descuento=0.3, precio=100.0, desde=None, hasta=date(2027, 1, 7), nota="", otc=True)
+    assert carteles.cartel_de(otc).vigencia() == "Oferta válida hasta el 07/01/2027 (OTC)"
+    de_word = Oferta(id="", producto="X", presentacion="", codigo="1", laboratorio="", oferta="Descuento",
+                     descuento=0.3, precio=100.0, desde=None, hasta=date(2027, 1, 3), nota="")
+    assert "(OTC)" not in carteles.cartel_de(de_word).vigencia()
