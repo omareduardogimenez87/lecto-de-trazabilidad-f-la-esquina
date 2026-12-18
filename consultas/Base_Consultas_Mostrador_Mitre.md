@@ -85,7 +85,6 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 | Fernanda Caro | Farmacéutica (Ventas) | — | — | 7–15 | 7–15 | 7–15 | 7–15 | — |
 | Germán Ibarra | ROC | — | — | — | — | — | — | — |
 | Silvia Beltrán | Mostrador | 15:30–23:30 | 15:30–23:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | — |
-| Maxi Figueroa | Mostrador | — | — | — | — | — | — | — |
 | Yessi Guzmán | Mostrador | 7:30–15:30 | 7:30–15:30 | 9–17:30 | 9–17:30 | 9–17:30 | 9–17:30 | — |
 | Heber Bautista | Mostrador | — | — | 16–00 | 16–00 | 16–00 | 16–00 | — |
 | Edu (Omar Giménez) | Mostrador | — | — | 8–13 / 18–21 | 8–13 / 18–21 | 8–13 / 18–21 | 8–13 / 18–21 | — |
@@ -106,7 +105,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 - ✅ La planilla de semana trae un solo horario para 21/12 al 24/12: vale para los 4 días.
 - ✅ Claudia Spinatto: vacaciones hasta el 30/12 inclusive (la planilla le pone 9 a 17:30, pero está de vacaciones).
 - ✅ Persona nueva: **Heber Bautista** (Mostrador, 16 a 00). **Rosalía Paz** cubre Caja el fin de semana (como en el feriado del 23/11).
-- ⚠️ **Maxi Figueroa** no figura en ninguna de las dos planillas (ni fin de semana ni semana). A confirmar con Germán.
+- ✅ Maxi Figueroa ya no está en la sucursal: no figura en el horario.
 - ⚠️ La foto del domingo 20/12 termina en Perfumería: si había más filas abajo (repo, carga, mantenimiento), no se ven. Los domingos anteriores no había nadie más.
 - ⚠️ El sábado 26/12 en adelante no está en estas planillas: llega con el horario siguiente.
 
