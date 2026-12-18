@@ -1730,3 +1730,12 @@ def test_perfil_escaner_de_precios_solo_lector_y_lista():
     assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # el último, minimizable
     at.button(key="vaciar_tanda").click().run()
     assert not at.exception and not [b for b in at.button if b.key == "vaciar_tanda"]
+
+
+def test_entrar_con_el_nombre_de_pila():
+    from perfiles import buscar_nombre
+    assert buscar_nombre("Fernanda") == ("Farmacéuticas", "Fernanda") == buscar_nombre("fer")
+    assert buscar_nombre("gaston")[1] == "Gastón" and buscar_nombre("Analía")[1] == "Analía"
+    assert buscar_nombre("María José")[1] == "Majo"
+    assert buscar_nombre("Fernanda Caro") is None and buscar_nombre("german") is None
+    assert buscar_nombre("roc")[0] == "Germán"
