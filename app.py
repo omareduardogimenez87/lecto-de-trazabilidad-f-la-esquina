@@ -20,6 +20,7 @@ import io
 import json
 import re
 import planilla_simple
+import links_propios
 import uuid
 from pathlib import Path
 
@@ -478,13 +479,13 @@ if MARCA_DE_AGUA.exists():
         </style>""",
         unsafe_allow_html=True,
     )
-_PUBLICO_SIMPLE = ("consulta" in st.query_params or "verificador" in st.query_params) and not st.session_state.get("entro")
+_PUBLICO_SIMPLE = (links_propios.activo(links_propios.CLIENTES) or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
     st.markdown(
         f"""<div style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
         {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
         <span>Farmacia La Esquina · Mitre</span></div>""", unsafe_allow_html=True)
-elif "planilla" not in st.query_params:  # la planilla simple (?planilla) no lleva el título grande
+elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?planilla) no lleva el título grande
     if ICONO.exists():
         st.markdown(
             f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
@@ -677,8 +678,8 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
     if _nombre_ficha in CLAVES_PERFILES:
         st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
-CONSULTA_PUBLICA = "consulta" in st.query_params and not st.session_state.get("entro")  # ?consulta: solo el precio
-VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or "verificador" in st.query_params) and not st.session_state.get("entro")
+CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
+VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
 if CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO:
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
@@ -815,7 +816,7 @@ if CUENTA and URL_PLANILLA:
         st.stop()
 
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
-if "planilla" in st.query_params:
+if links_propios.activo(links_propios.PLANILLA):
     import planilla_simple
     planilla_simple.mostrar()
     st.stop()
@@ -837,7 +838,7 @@ st.session_state.setdefault("avisos", [])  # mensajes para mostrar después de g
 st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas en esta ronda
 
 def _ingresar_a_la_app() -> None:
-    st.query_params.pop("verificador", None)
+    links_propios.sacar(links_propios.PRECIOS)
 
 
 if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio

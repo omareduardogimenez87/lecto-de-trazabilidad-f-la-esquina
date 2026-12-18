@@ -17,7 +17,7 @@ def test_planilla_guarda_y_archiva(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
     registro.guardar([_fila("AAA111"), _fila("BBB222")])
     at = AppTest.from_file(APP, default_timeout=60)
-    at.query_params["planilla"] = ""
+    at.query_params["planilla-trazabilidad"] = ""
     at.run()
     assert not at.exception
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)

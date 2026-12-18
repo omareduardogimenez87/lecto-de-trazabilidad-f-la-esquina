@@ -3013,7 +3013,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     _pantalla_publica()
     if al_ingresar:
         # Edu (18/12/2026): el verificador también lleva al link de consulta para clientes.
-        st.link_button("🛒 Consulta de precios para clientes", "?consulta", use_container_width=True)
+        st.link_button("🛒 Consulta de precios para clientes", "?consulta-clientes", use_container_width=True)
         st.button("🔐 Ingresar a App Compa IA", key="ingresar_app", type="primary", use_container_width=True,
                   on_click=al_ingresar)
 
