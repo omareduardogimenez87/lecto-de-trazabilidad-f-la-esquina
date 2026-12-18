@@ -3059,6 +3059,7 @@ def _consultar_codigo(codigo: str) -> None:
     if st.session_state.get("_modo_equipo"):  # Precios Equipo Mitre: se ve 1 minuto y se suma a la lista para imprimir
         _sumar_codigo(codigo)
         st.session_state["_verif_hasta"] = time.time() + SEGUNDOS_EQUIPO
+        st.session_state["_eq_asist_hasta"] = 0  # se escaneó: el escáner queda abierto aunque el Asistente tenga algo
         st.session_state.pop("_busqueda_nombre", None)
         return
     st.session_state["_pub_item"] = {"oferta": _oferta_de_codigo(codigo), "precio": None, "codigo": codigo, "leyenda": ""}
@@ -3078,6 +3079,22 @@ def _al_consultar() -> None:
 
 
 SEGUNDOS_EQUIPO = 60  # Precios Equipo Mitre: el precio escaneado se ve 1 minuto en el lugar del reloj (Edu, 18/12/2026)
+SEGUNDOS_EQUIPO_ASISTENTE = 60  # el escáner vuelve a abrirse tras 1 minuto sin usar el Asistente (Edu, 18/12/2026)
+
+
+@st.fragment(run_every=2)
+def plegar_escaner_si_asistente() -> None:
+    """Precios Equipo Mitre: mientras se usa el Asistente (abajo de todo), el escáner de arriba se pliega y queda un
+    botón para abrirlo; tras 1 minuto sin usar el Asistente se abre solo (Edu, 18/12/2026)."""
+    import time
+    if time.time() < st.session_state.get("_eq_asist_hasta", 0):
+        st.markdown("<style>.st-key-escaner_equipo { display: none !important; }</style>", unsafe_allow_html=True)
+        if st.button("📷 Abrir el escáner de precios", key="abrir_escaner_eq", width="stretch"):
+            st.session_state["_eq_asist_hasta"] = 0
+            st.rerun(scope="fragment")
+        st.session_state["_eq_plegado"] = True
+    elif st.session_state.pop("_eq_plegado", False):
+        components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)  # se abrió de nuevo: el cursor vuelve al escáner
 
 
 @st.fragment(run_every=0.5)

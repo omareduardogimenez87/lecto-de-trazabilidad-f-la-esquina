@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import re
+import time
 import planilla_simple
 import links_propios
 import uuid
@@ -730,6 +731,8 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
 VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
+# Precios Equipo Mitre (Edu, 18/12/2026): escáner arriba y, al final de la página, el Asistente completo (perfil "Equipo Mitre").
+EQUIPO_PUBLICO = VERIFICADOR_PUBLICO and not CONSULTA_PUBLICA
 if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO
         and not links_propios.activo(links_propios.PLANILLA)):  # la planilla simple abre sin contraseña (Edu, 18/12/2026)
     with st.container(border=True, key="caja_clave"):
@@ -744,6 +747,8 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
     st.stop()
 
 PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
+if EQUIPO_PUBLICO:
+    PERFIL = perfiles.EQUIPO
 # Latido (12/12/2026): cada 3 minutos avisa al servidor que la pestaña sigue abierta, para que la conexión no se
 # corte por inactividad. Si igual se corta, la ficha de arriba vuelve a entrar sola.
 components.html("<script>setInterval(()=>{fetch('/_stcore/health',{cache:'no-store'}).catch(()=>{})},180000);</script>",
@@ -761,6 +766,8 @@ _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"
 
 def ve(que: str) -> bool:
     """Si el perfil con que se entró ve esa parte de la app."""
+    if EQUIPO_PUBLICO:  # Precios Equipo Mitre: solo el Asistente, abajo del escáner
+        return que == "asistente"
     if que == "farmaceuticas":  # info de trazabilidad: solo la sesión de las farmacéuticas (Edu, 7/12/2026)
         return PERFIL in (None, "Farmacéuticas", "Omar")  # Omar ve todo (Edu, 7/12); sin contraseñas (None), todo
     if que in _DUENO and _DUENO[que] not in CLAVES_PERFILES:
@@ -805,14 +812,14 @@ def _boton_salir() -> None:
 # Menú ☰ en TODOS los perfiles (Edu, 18/12/2026; solo Consulta clientes no lo lleva): "Entraste como", ✏️, 🔄, Salir,
 # En línea y Contactos van adentro del menú ☰ de la izquierda. En el perfil Omar el inicio queda solo con el título
 # y el Asistente en todos los perfiles (sin botones de sección: están en el menú).
-EN_MENU = bool(PERFIL)
+EN_MENU = bool(PERFIL) and not EQUIPO_PUBLICO
 SOLO_ASISTENTE = EN_MENU and not perfiles.escaner(PERFIL)  # inicio limpio en todos los perfiles (Edu, 18/12/2026): todo en el menú
 # La flechita » de siempre, más el rótulo "☰ Menú", fijo en un costado: queda visible al bajar la pantalla y la
 # flechita sirve para mostrar o esconder el menú.
 if EN_MENU:
     st.markdown(ROTULO_MENU, unsafe_allow_html=True)
 
-if PERFIL:
+if PERFIL and not EQUIPO_PUBLICO:
     zona_fila_perfil = st.sidebar if EN_MENU else st.container()
     _boton_salir()
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
@@ -946,14 +953,18 @@ if VERIFICADOR_PUBLICO:
                                               if ICONO.exists() else ""))
         st.link_button("🛠️ Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
-    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
-                                                  segundos=seccion_precios.SEGUNDOS_EQUIPO)
-    st.stop()
+    zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
+    with st.container(key="escaner_equipo"):
+        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
+                                                      segundos=seccion_precios.SEGUNDOS_EQUIPO)
+    with zona_plegar:
+        seccion_precios.plegar_escaner_si_asistente()
+    # Sigue la página: abajo de todo, el Asistente completo (Edu, 18/12/2026).
 
 # Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,
 # debajo, el Asistente siempre a mano (Edu, 18/12/2026). Sin Equipo TI ni Contactos.
 ESCANER = perfiles.escaner(PERFIL)
-if ESCANER:
+if ESCANER or EQUIPO_PUBLICO:
     st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
                 unsafe_allow_html=True)
 
@@ -3629,6 +3640,12 @@ if consultas.ARCHIVO.exists():
         if "consulta_sugerida" in st.session_state:  # tocó una sugerencia ("¿Quisiste decir…?")
             st.session_state["consulta_txt"] = st.session_state["consulta_activa"] = st.session_state.pop("consulta_sugerida")
         pregunta = st.session_state.get("consulta_activa", "")
+        if EQUIPO_PUBLICO:  # Precios Equipo Mitre: mientras se usa el Asistente, el escáner de arriba se pliega 1 minuto
+            _uso = (pregunta.strip(), st.session_state.get("consulta_cat"))
+            if _uso != st.session_state.get("_eq_uso"):
+                st.session_state["_eq_uso"] = _uso
+                st.session_state["_eq_asist_hasta"] = (time.time() + seccion_precios.SEGUNDOS_EQUIPO_ASISTENTE
+                                                       if any(_uso) else 0)
         desde_caja, borrar_caja = bool(pregunta.strip()), False
         st.session_state.setdefault("ronda_foto_consulta", 0)
         with st.container(key="fila_buscar"):
@@ -3725,7 +3742,8 @@ if consultas.ARCHIVO.exists():
             grilla_de_accesos(herramientas_de_accesos(bool(lista_ofertas), bool(items_cajones)))
             titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
-            ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, adentro de Accesos rápidos (Edu, 18/12/2026)
+            if not EQUIPO_PUBLICO:  # en Precios Equipo Mitre ya está en el menú ☰
+                ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, adentro de Accesos rápidos (Edu, 18/12/2026)
         categoria = st.session_state.get("consulta_cat")
         aviso_de_atajo()
         if pregunta.strip() and responder_pedido(pregunta):

@@ -1775,10 +1775,17 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     assert not any("consulta-clientes" in u or "planilla-trazabilidad" in u for u in urls)  # sin esos botones
     assert not any("Iniciar sesión" in b.label for b in at.sidebar.get("link_button"))
     assert any("Contactos" in e.label for e in at.sidebar.get("expander"))  # desplegable ahí mismo
+    # Al final de la página va el Asistente completo (Edu, 18/12/2026), sin secciones de otros perfiles
+    assert any("Asistente La Esquina" in m.value for m in at.markdown)
+    assert any("st-key-desplegable_modo_trazabilidad" in m.value and "display: none" in m.value for m in at.markdown)
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception
     assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
     assert [b for b in at.button if b.key == "imprimir_carteles"]  # Precios Equipo Mitre: la lista para imprimir se va armando
+    # Mientras se usa el Asistente, el escáner de arriba se pliega y queda el botón para abrirlo
+    at.session_state["_eq_asist_hasta"] = 9e12
+    at.run()
+    assert not at.exception
 
 
 def test_consulta_de_precios_solo_precio_sin_ingresar():
