@@ -1357,7 +1357,7 @@ def test_perfil_german_precios_ya_elegido_y_sin_trazabilidad():
     at = _entrar(_con_perfiles(), "roc")
     abrir(at, "modo_precios").run()
     assert not at.exception and not _personas(at, "quien_precios")  # no elige dibujo
-    assert at.button(key="av_activa_arriba_Germán")  # su dibujo arriba, sin Cambiar de usuario (7/12/2026)
+    assert at.button(key="lapiz_pop_Germán_arriba")  # su lápiz arriba (18/12: sin botón de nombre), sin Cambiar de usuario (7/12/2026)
     assert "btn_modo_trazabilidad" not in [b.key for b in at.button] and "ir_modo_trazabilidad" not in [b.key for b in at.button]
 
 
@@ -1429,7 +1429,7 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     at = _entrar(_con_perfiles(), "omar1")
     abrir(at, "modo_trazabilidad").run()
     assert not at.exception and at.session_state["usuario"] == "Omar"
-    assert at.button(key="av_activa_arriba_Omar")
+    assert at.button(key="lapiz_pop_Omar_arriba")
     at = _entrar(_con_perfiles(), "farma", "Claudia")
     abrir(at, "modo_trazabilidad").run()
     at.button(key="btn_ir_menu").click().run()  # en el menú principal está Equipo TI grande
@@ -1437,7 +1437,7 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     assert at.button(key="cambio_activa_arriba_Fernanda").label == "Fernanda C."  # la otra, en 🔄 Cambiar de usuario
     at.button(key="cambio_activa_arriba_Fernanda").click().run()
     abrir(at, "modo_trazabilidad").run()
-    assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_activa_arriba_Fernanda").label == "Fernanda C."
+    assert at.session_state["usuario"] == "Fernanda" and at.button(key="lapiz_pop_Fernanda_arriba")
 
 
 def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
