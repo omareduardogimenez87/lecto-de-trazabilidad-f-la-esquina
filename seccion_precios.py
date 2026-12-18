@@ -2697,6 +2697,59 @@ def mostrar_escaner(con_fotos: bool = True) -> None:
                 _tarjeta(it, con_fotos)
 
 
+TABLA_ORDEN_MENU = "menu_precios"
+
+
+def _orden_menu() -> list[str]:
+    """El orden de botones que guardó esta persona ([] = el de siempre). Se lee una vez por sesión y persona."""
+    persona = _quien()
+    cache = f"orden_menu_{persona}"
+    if cache not in st.session_state:
+        try:
+            st.session_state[cache] = registro.leer_orden(persona, TABLA_ORDEN_MENU) if persona else []
+        except Exception:
+            st.session_state[cache] = []
+    return st.session_state[cache]
+
+
+def _guardar_orden_menu(orden: list[str]) -> None:
+    persona = _quien()
+    try:
+        registro.guardar_orden(persona, TABLA_ORDEN_MENU, orden)
+    except Exception:
+        st.toast("⏳ La planilla de Google no respondió y el orden no se guardó. Probá de nuevo.")
+        return
+    st.session_state[f"orden_menu_{persona}"] = list(orden)
+
+
+def _mover_boton(orden: list[str], clave: str, paso: int) -> None:
+    i = orden.index(clave)
+    j = i + paso
+    if 0 <= j < len(orden):
+        orden = list(orden)
+        orden[i], orden[j] = orden[j], orden[i]
+        _guardar_orden_menu(orden)
+
+
+def _ordenar_botones(orden: list[str], por_clave: dict) -> None:
+    """⚙️ Cada persona ordena los botones a su gusto (Edu, 18/12/2026): lista con ⬆️ ⬇️ al lado de cada botón, queda
+    guardado para esa persona. "Orden de siempre" vuelve al de Omar."""
+    with st.popover("⚙️ Ordenar mis botones", type="tertiary"):
+        if not _quien():
+            st.info("Tocá tu nombre arriba para poder guardar tu orden.")
+            return
+        st.caption("Subí o bajá cada botón con las flechas. Queda guardado para vos.")
+        for i, c in enumerate(orden):
+            _, icono, nombre, _, _ = por_clave[c]
+            c_nom, c_sube, c_baja = st.columns([6, 1, 1], vertical_alignment="center")
+            c_nom.markdown(f"{icono} **{nombre.replace(chr(0x200b), '')}**")
+            c_sube.button("⬆️", key=f"ord_sube_{c}", disabled=i == 0, on_click=_mover_boton, args=(orden, c, -1))
+            c_baja.button("⬇️", key=f"ord_baja_{c}", disabled=i == len(orden) - 1, on_click=_mover_boton,
+                          args=(orden, c, 1))
+        st.button("↩️ Orden de siempre", key="ord_siempre", use_container_width=True,
+                  disabled=not _orden_menu(), on_click=_guardar_orden_menu, args=([],))
+
+
 def _inicio(con_fotos: bool = False) -> None:
     """La pantalla de entrada: ¿Qué querés hacer? El de escanear, solo y ancho; los demás, de a dos."""
     st.markdown(_estilo_herramientas(), unsafe_allow_html=True)
@@ -2729,28 +2782,37 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # el botón dice la fecha: "Vencen hoy 14/12" o "Vencieron el 14/12" (activo una semana)
             resto = [(c, i, f"{_etiqueta_vencen(info_vencen, hoy())}", a, col) if c == "vencen" else (c, i, n, a, col)
                      for c, i, n, a, col in resto]
-        # Orden de Edu (18/12/2026): 1) Ofertas OTC | Ofertas Perfu/Salón, 2) Proveedores/Laboratorio solo y centrado,
-        # 3) 2x1 | Rigen desde mañana, y después el resto de a dos.
+        # Orden de Edu (18/12/2026): OTC | Perfu/Salón; Proveedores/Laboratorio | 2x1; Vencieron | Carteles a retirar;
+        # Precios que suben solo y centrado; y después el resto de a dos (Rigen desde mañana va primero ahí).
         por_clave = {h[0]: h for h in resto}
-        fila1 = [por_clave[c] for c in ("otc", "mes") if c in por_clave]
-        fila2 = [por_clave[c] for c in ("prov",) if c in por_clave]
-        siguen = [por_clave[c] for c in ("dosx1", "rigen") if c in por_clave]
-        siguen += [h for h in resto if h[0] not in ("otc", "mes", "prov", "dosx1", "rigen")]
+        filas = [[c for c in fila if c in por_clave] for fila in (
+            ("otc", "mes"), ("prov", "dosx1"), ("vencen", "retirar"), ("suben",))]
+        usados = {c for fila in filas for c in fila}
+        siguen = [h for h in resto if h[0] not in usados]
+        siguen.sort(key=lambda h: h[0] != "rigen")  # la tanda nueva, primero entre el resto (Edu, 14/12)
 
         def boton(sitio, h):
             clave, icono, nombre, ayuda, _ = h
             sitio.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
                          on_click=_ir_a, args=(clave,))
 
-        for fila in (fila1, fila2):
-            if len(fila) == 1:  # solo: centrado, del ancho de un botón
-                boton(st.columns([1, 2, 1])[1], fila[0])
-            elif fila:
-                for col, h in zip(st.columns(2), fila):
+        propio = _orden_menu()  # el orden que armó esta persona con ⚙️ Ordenar mis botones (Edu, 18/12/2026)
+        if propio:
+            mostrados = [c for c in propio if c in por_clave] + [h[0] for h in resto if h[0] not in propio]
+            for i in range(0, len(mostrados), 2):
+                for col, c in zip(st.columns(2), mostrados[i:i + 2]):
+                    boton(col, por_clave[c])
+        else:
+            mostrados = [c for fila in filas for c in fila] + [h[0] for h in siguen]
+            for fila in filas:
+                if len(fila) == 1:  # solo: centrado, del ancho de un botón
+                    boton(st.columns([1, 2, 1])[1], por_clave[fila[0]])
+                elif fila:
+                    for col, c in zip(st.columns(2), fila):
+                        boton(col, por_clave[c])
+            for i in range(0, len(siguen), 2):
+                for col, h in zip(st.columns(2), siguen[i:i + 2]):
                     boton(col, h)
-        for i in range(0, len(siguen), 2):
-            for col, h in zip(st.columns(2), siguen[i:i + 2]):
-                boton(col, h)
     # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
     _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
@@ -2766,6 +2828,7 @@ def _inicio(con_fotos: bool = False) -> None:
             import resumen_descuentos
             st.markdown(resumen_descuentos.texto(hoy(), resumen_descuentos._mtime(resumen_descuentos.consultas.ARCHIVO),
                                                  _mtime(proveedores.ARCHIVO), _mtime(ofertas.ARCHIVO_MES)))
+        _ordenar_botones(mostrados, {h[0]: h for h in resto})
         st.button("📝 Notas para Omar", key="herr_notas", type="tertiary", on_click=_ir_a, args=("notas",))
 
 
