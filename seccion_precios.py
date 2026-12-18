@@ -2881,8 +2881,8 @@ if (!tactil) {
 
 
 def _cinta() -> None:
-    if FESTIVO:
-        st.markdown(_CINTA_FESTIVA, unsafe_allow_html=True)
+    """La cinta festiva ahora va arriba de todo, sobre el logo, en todas las pantallas (la pone app.py)."""
+    return
 
 
 def _foco_inicial() -> None:
@@ -3056,6 +3056,11 @@ def _pantalla_verificador() -> None:
 
 def _consultar_codigo(codigo: str) -> None:
     import time
+    if st.session_state.get("_modo_equipo"):  # Precios Equipo Mitre: se ve 1 minuto y se suma a la lista para imprimir
+        _sumar_codigo(codigo)
+        st.session_state["_verif_hasta"] = time.time() + SEGUNDOS_EQUIPO
+        st.session_state.pop("_busqueda_nombre", None)
+        return
     st.session_state["_pub_item"] = {"oferta": _oferta_de_codigo(codigo), "precio": None, "codigo": codigo, "leyenda": ""}
     st.session_state["_pub_hasta"] = time.time() + st.session_state.get("_pub_segundos", SEGUNDOS_VERIFICADOR)
     st.session_state.pop("_busqueda_nombre", None)
@@ -3070,6 +3075,47 @@ def _al_consultar() -> None:
         return
     if codigo := ofertas.solo_digitos(escrito):
         _consultar_codigo(codigo)
+
+
+SEGUNDOS_EQUIPO = 60  # Precios Equipo Mitre: el precio escaneado se ve 1 minuto en el lugar del reloj (Edu, 18/12/2026)
+
+
+@st.fragment(run_every=0.5)
+def _reloj_o_precio(equipo: bool = True, con_clima: bool = False) -> None:
+    """El precio escaneado ocupa el lugar del reloj (Edu, 18/12/2026): el reloj desaparece mientras se ve el precio.
+    Precios Equipo Mitre: 1 minuto y se suma a la lista. Consultar Precios (clientes): el tiempo de clientes."""
+    import time
+
+    st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
+    if equipo:
+        tanda = _tanda()
+        item, hasta = (tanda[-1] if tanda else None), st.session_state.get("_verif_hasta", 0)
+    else:
+        item, hasta = st.session_state.get("_pub_item"), st.session_state.get("_pub_hasta", 0)
+    if item and time.time() < hasta:
+        with st.container(key="verificador"):
+            st.session_state["_verif_mostrando"] = True
+            st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
+    else:
+        _fin_del_cuadro()
+        _reloj(con_clima=con_clima)
+
+
+def _lista_para_imprimir(con_fotos: bool = True) -> None:
+    """Lo escaneado se va agrupando (el último arriba) con "Imprimir todos" y "Limpiar"."""
+    if not _tanda():
+        return
+    _descarga(simple=True)
+    dia = hoy()
+    for pos, it in enumerate(reversed(_tanda())):
+        o = it["oferta"]
+        est = carteles.estado(o, dia, it["precio"])
+        icono = carteles.ICONOS[est]
+        titulo = (f"{icono} Código {it['codigo']} · falta cargarlo" if o is None else
+                  f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
+                  + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
+        with st.expander(titulo, expanded=(pos == 0 and est != carteles.LISTO), key=f"detalle_{it['id']}"):
+            _tarjeta(it, con_fotos)
 
 
 @st.fragment(run_every=0.5)
@@ -3114,23 +3160,27 @@ def _escanear_con_foto() -> None:
 
 
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
-                                resultado_arriba: bool = False, con_foto: bool = True, subtitulo: str = "") -> None:
+                                resultado_arriba: bool = False, con_foto: bool = True, subtitulo: str = "",
+                                equipo: bool = False) -> None:
     """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
     precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     st.session_state["_modo_verificador"] = True
     st.session_state["_pub_segundos"] = segundos
+    st.session_state["_modo_equipo"] = equipo
+    if equipo:
+        st.markdown(ESTILO_FILAS, unsafe_allow_html=True)
+        st.markdown(ESTILO_ICONOS, unsafe_allow_html=True)
+        _juntar_repetidos()
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
     if subtitulo:
         st.markdown(f'<div style="font-size:1.15rem;font-weight:700;margin-top:-.8rem;opacity:.85">{html.escape(subtitulo)}</div>',
                     unsafe_allow_html=True)
-    if resultado_arriba:  # Edu (18/12/2026): en clientes el precio aparece arriba de todo, sin tener que bajar
-        _pantalla_publica()
     if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
         st.markdown("<style>.st-key-pistola_verificador .barra-lupa, .st-key-pistola_verificador .barra-mic, "
                     ".st-key-pistola_verificador .barra-sep, .st-key-pistola_verificador .barra-foto { display: none !important; }</style>", unsafe_allow_html=True)
-    _reloj(con_clima=resultado_arriba)  # clientes: fecha con día + clima (Edu, 18/12/2026)
+    _reloj_o_precio(equipo=equipo, con_clima=resultado_arriba)  # el precio ocupa el lugar del reloj (Edu, 18/12/2026)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
@@ -3139,8 +3189,10 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
-    if not resultado_arriba:
-        _pantalla_publica()
+    if equipo:
+        _lista_para_imprimir()
+    elif not resultado_arriba:
+        _pantalla_publica()  # (en clientes el precio va en el lugar del reloj)
     # Edu (18/12/2026): sin los botones grandes "Consulta clientes" ni "Ingresar a App Compa IA" en la página;
     # quedan en el menú escondido de arriba a la izquierda (app.py).
 
