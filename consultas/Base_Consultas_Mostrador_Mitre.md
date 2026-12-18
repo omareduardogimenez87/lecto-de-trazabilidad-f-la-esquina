@@ -205,7 +205,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Red de Seguro | ✅ Sí | Directo | E | Mis Validaciones → Zafiro | El Instructivo la lista para la Mitre ✅ |
 | Unimed | ✅ Sí | Directo | C | Zafiro | |
 | Jerárquicos | ✅ Sí | Directo | SIN VAL | Modo local | Abrochar con la autorización |
-| Osfatlyf | ✅ Sí | Directo | E | Mis Validaciones | Forzar los % |
+| Osfatlyf (Luz y Fuerza) | ✅ Sí | Directo | E | Mis Validaciones | Forzar los %. Es la obra social "Luz y Fuerza" |
 | Ospim | ✅ Sí | Directo | C | Zafiro / Mis Validaciones | |
 | MPN | ✅ Sí | FACAF | E | Mis Validaciones | Plan A = AUH · Plan J = jubilados +65 |
 | Gerdanna Salud | ✅ Sí | Otros convenios ⚠️ | C | Zafiro / Mis Validaciones | |
