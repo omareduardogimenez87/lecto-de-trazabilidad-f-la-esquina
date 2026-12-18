@@ -2773,8 +2773,12 @@ ESTILO_VERIFICADOR = """<style>
 SEGUNDOS_VERIFICADOR = 3
 SEGUNDOS_CONSULTA = 6  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026)
 _SCRIPT_VOLVER_AL_ESCANER = """<script>
-const caja = window.parent.document.querySelector('.st-key-pistola input');
-if (caja) caja.focus({preventScroll: true});
+const doc = window.parent.document;
+const caja = doc.querySelector('.st-key-pistola input');
+const a = doc.activeElement;
+// Si se está escribiendo en otra caja (por ejemplo el Asistente), no se le roba el cursor.
+const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+if (caja && !escribiendo) caja.focus({preventScroll: true});
 </script>"""
 
 
