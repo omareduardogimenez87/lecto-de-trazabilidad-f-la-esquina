@@ -1722,7 +1722,7 @@ def test_perfil_escaner_de_precios_solo_lector_y_lista():
     assert not at.exception
     assert any("Entraste como" in m.value and "Escáner de Precios" in m.value for m in at.markdown)
     assert [t for t in at.text_input if (t.key or "").startswith("pistola_")]  # el lector
-    assert not [t for t in at.text_input if t.key == "consulta_txt"]  # sin Asistente
+    assert [t for t in at.text_input if t.key == "consulta_txt"]  # el Asistente, debajo del escáner (Edu, 18/12/2026)
     assert not [b for b in at.button if (b.key or "").startswith("herr_")]  # sin los botones de Precios
     at.text_input(key="pistola_0").input("7798112345678").run()  # un código cualquiera entra a la lista
     assert not at.exception

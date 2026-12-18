@@ -878,11 +878,12 @@ if VERIFICADOR_PUBLICO:
     seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app)
     st.stop()
 
-# Perfil "Escáner de Precios" (Edu, 17/12/2026): solo el lector, la lista, Imprimir todos y Limpiar.
-if perfiles.escaner(PERFIL):
-    seccion_precios.mostrar_escaner(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
-                                    not in ("false", "0", "no"))
-    st.stop()
+# Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,
+# debajo, el Asistente siempre a mano (Edu, 18/12/2026). Sin Equipo TI ni Contactos.
+ESCANER = perfiles.escaner(PERFIL)
+if ESCANER:
+    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
+                unsafe_allow_html=True)
 
 # ------------------------------------------------------------ orden de la pantalla
 # Pedido de Edu (1/12/2026): como en Google, el buscador del Asistente va siempre arriba de todo. Debajo, cada
@@ -1087,7 +1088,10 @@ if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo
     animacion.mostrar()
     st.stop()
 with zona_precios:
-    if ve("precios") and desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
+    if ESCANER:
+        seccion_precios.mostrar_escaner(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
+                                        not in ("false", "0", "no"))
+    elif ve("precios") and desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
                    al_abrir=seccion_precios.olvidar_persona):
         with st.container(key="cuerpo_precios"):
             mostrar_precios()

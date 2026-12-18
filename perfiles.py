@@ -73,7 +73,7 @@ PERFILES = {
     # Pedido de Edu (17/12/2026): un perfil aparte, mínimo: solo el lector de códigos de barras; cada producto
     # escaneado se suma a la lista, con Imprimir todos y Limpiar. Nada más. La contraseña ("precios") se carga en
     # Streamlit Secrets como clave_lista_precios.
-    "Escáner de Precios": {"clave": "clave_lista_precios", "ve": ["precios"], "abre": "precios",
+    "Escáner de Precios": {"clave": "clave_lista_precios", "ve": ["precios", "asistente"], "abre": None,
                            "orden": ["precios", "asistente", "reportes", "trazabilidad"], "primero": "precios",
                            "escaner": True},
 }
