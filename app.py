@@ -680,7 +680,8 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
 VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
-if CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO:
+if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO
+        and not links_propios.activo(links_propios.PLANILLA)):  # la planilla simple abre sin contraseña (Edu, 18/12/2026)
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
@@ -828,6 +829,11 @@ if CUENTA and URL_PLANILLA:
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
 if links_propios.activo(links_propios.PLANILLA):
     import planilla_simple
+    with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
+        st.markdown("**Más opciones**")
+        st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
+        st.link_button("💲 Consulta precios", links_propios.LINK_PRECIOS, use_container_width=True)
+        st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
     planilla_simple.mostrar()
     st.stop()
 
@@ -852,11 +858,7 @@ def _ingresar_a_la_app() -> None:
 
 
 if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
-    with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026): la pantalla queda limpia
-        st.markdown("**Más opciones**")
-        st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
-        st.link_button("💲 Consulta precios", links_propios.LINK_PRECIOS, use_container_width=True)
-        st.link_button("📋 Planilla trazabilidad", links_propios.LINK_PLANILLA, use_container_width=True)
+    # Consulta clientes va SIN menú escondido: es para clientes (Edu, 18/12/2026)
     seccion_precios.mostrar_verificador_publico(titulo="Consulta clientes", segundos=seccion_precios.SEGUNDOS_CONSULTA,
                                                   resultado_arriba=True)
     st.stop()

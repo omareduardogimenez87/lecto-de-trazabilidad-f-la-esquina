@@ -211,3 +211,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): cada link propio con su fondo y letra (opción A de Edu): clientes verde menta + Georgia, precios celeste + Arial, planilla durazno + letra de máquina (links_propios.TEMAS).
 - PR (18/12): ticket de WhatsApp: abre en 5 tickets (antes 10), cada uno en su hoja de 7,8 x 10,8 cm (espacio chico abajo para que la 3nStar corte sola), y el botón del desplegable dice "🖨️ Imprimir cartel para pedido de WhatsApp".
 - PR (18/12): ?consulta-clientes: el resultado del precio sale arriba de todo (debajo del título) y dura 60 s (SEGUNDOS_CONSULTA); ?consulta-precios con el mismo menú escondido (barra lateral) de 3 opciones.
+- PR (18/12): ?planilla-trazabilidad abre sin contraseña también con perfiles activos (antes el login por nombre la tapaba) y tiene el menú escondido; ?consulta-clientes queda SIN menú escondido (es para clientes).
