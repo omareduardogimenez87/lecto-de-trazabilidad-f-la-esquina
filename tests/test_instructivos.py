@@ -124,3 +124,21 @@ def test_iosep_plan_insulinas_desde_el_17_12():
     # IOSEP sola: el plan está en el desplegable junto con lo de Zafiro
     iosep = respuesta.obra_en_la_pregunta("iosep", respuesta.obras_de_la_mitre())[0]
     assert "Plan Insulinas" in instructivo_obra.detalle(iosep)
+
+
+def test_sat_recetario_oficial_solo_para_el_afiliado_avisado():
+    from lector import instructivo_obra, respuesta
+
+    lista = instructivos.leer()
+    for q in ("sat", "SATSAID", "recetario oficial sat"):
+        r = instructivos.buscar(lista, q)
+        assert r and r[0].titulo.startswith("SAT"), q
+    t = instructivos.buscar(lista, "sat")[0].texto
+    assert "cuenta corriente" in t and "ni perfumería ni medicamentos" in t
+    assert "solo para ese afiliado" in t.lower()  # no es regla general de SAT
+    # datos personales del afiliado avisado: nunca en la app
+    assert "RUIZ" not in t.upper() and "29384500" not in t
+    assert not instructivos.buscar(lista, "satisfecho")  # palabra entera
+    # la Mitre trabaja SAT (Edu, 18/12): cartel y desplegable
+    sat = respuesta.obra_en_la_pregunta("sat", respuesta.obras_de_la_mitre())[0]
+    assert sat.estado == "si" and "recetario" in instructivo_obra.detalle(sat).lower()
