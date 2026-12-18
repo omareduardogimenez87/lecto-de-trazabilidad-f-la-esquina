@@ -20,8 +20,12 @@ APP_PRINCIPAL = "https://trazabilidad-mitre.streamlit.app/"
 ESTILO = """<style>
 [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none; }
 .block-container { max-width: 720px; padding-top: 1.2rem; }
-[class*="st-key-pl_"] [data-testid="stColumn"]:last-child { min-width: 0 !important; flex: 1 1 auto !important; }
-[class*="st-key-pl_"] pre { padding: .35rem .7rem !important; margin: 0 !important; font-size: 1.15rem; }
+[class*="st-key-pl_"] [data-testid="stColumn"]:not(:first-child) { min-width: 0 !important; flex: 1 1 0 !important; width: auto !important; }
+[class*="st-key-pl_"] pre { padding: .35rem .7rem !important; margin: 0 !important; font-size: .85rem; overflow-x: auto; }
+[class*="st-key-pl_"] pre code { white-space: pre; }
+.st-key-pl_cabecera [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; }
+.st-key-pl_cabecera [data-testid="stColumn"]:first-child { flex: 0 0 3rem !important; min-width: 3rem !important; }
+.st-key-pl_cabecera [data-testid="stColumn"]:not(:first-child) { flex: 1 1 0 !important; min-width: 0 !important; }
 [class*="st-key-pl_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; align-items: center; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:first-child { flex: 0 0 3rem !important; min-width: 3rem !important; width: 3rem !important; }
 [class*="st-key-pl_"] { padding: .4rem .7rem !important; gap: .2rem !important; }
@@ -101,7 +105,7 @@ def mostrar() -> None:
         if pendientes.empty:
             st.success("🎉 No hay nada para revisar.")
         else:
-            st.caption(f"{len(pendientes)} para revisar. Tocá el número para copiarlo. Tildá ✔ al terminar.")
+            st.caption(f"{len(pendientes)} para revisar. Tocá un número para copiarlo. Tildá ✔ al terminar.")
             quien = _quien()
             if quien and st.session_state.get("pl_quien") is None:
                 st.caption(f"👤 Sos **{quien}**")
@@ -109,13 +113,18 @@ def mostrar() -> None:
                 st.radio("¿Quién sos?", QUIENES, horizontal=True, index=None, key="pl_quien")
                 quien = _quien()
             tildados = []
+            with st.container(key="pl_cabecera"):  # títulos de las columnas, una sola vez
+                h1, h2, h3 = st.columns([1, 5, 5], vertical_alignment="center")
+                h1.markdown("**✔**")
+                h2.markdown("**N° de serie**")
+                h3.markdown("**GTIN**")
             for i, r in enumerate(pendientes.itertuples()):
                 with st.container(border=True, key=f"pl_{i}"):
-                    c1, c2 = st.columns([1, 6], vertical_alignment="center")
+                    c1, c2, c3 = st.columns([1, 5, 5], vertical_alignment="center")
                     if c1.checkbox("✔", key=f"pl_t_{i}_{r.gtin}_{r.serie}", label_visibility="collapsed"):
                         tildados.append((r.gtin, r.serie))
-                    c2.caption("N° de serie")
                     c2.code(r.serie or "—", language=None)
+                    c3.code(r.gtin or "—", language=None)
             st.button(f"💾 Guardar los tildados ({len(tildados)})", type="primary", use_container_width=True,
                       disabled=not tildados or not quien, on_click=_guardar,
                       args=(tildados,), key="pl_guardar")

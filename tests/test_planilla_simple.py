@@ -21,7 +21,8 @@ def test_planilla_guarda_y_archiva(tmp_path, monkeypatch):
     at.run()
     assert not at.exception
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
-    assert [c.value for c in at.code] == ["BBB222", "AAA111"] or sorted(c.value for c in at.code) == ["AAA111", "BBB222"]
+    assert sorted(c.value for c in at.code[::2]) == ["AAA111", "BBB222"]  # serie
+    assert {c.value for c in at.code[1::2]} == {"07790000000017"}  # GTIN
     at.checkbox[0].check()
     at.radio(key="pl_quien").set_value("Fernanda")
     at.run()
@@ -41,7 +42,7 @@ def test_planilla_no_pregunta_si_ya_entro(tmp_path, monkeypatch):
     at.run()
     assert not at.exception
     assert not at.radio  # no pregunta "¿Quién sos?"
-    assert any("N° de serie" in c.value for c in at.caption)
+    assert any("N° de serie" in m.value for m in at.markdown)
     at.checkbox[0].check().run()
     at.button(key="pl_guardar").click().run()
     assert registro.leer_mes(registro.meses_archivados()[0]).iloc[0]["revisado_por"] == "Fernanda"
