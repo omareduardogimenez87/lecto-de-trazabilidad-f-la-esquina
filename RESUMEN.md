@@ -213,3 +213,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 18/12 PR (Lysoform y ofertas por marca/tamaño): las ofertas sin código tipo "MARCA X360 / Todas las referencias" se unen a Zafiro si coinciden palabras y tamaño y precio regular x (1-%) = precio de oferta de la planilla (seccion_precios._oferta_de_marca). Excel de revisión en /mnt/project-files/ofertas/Ofertas_para_revisar_Zafiro.xlsx.
 - PR (18/12): ?consulta-clientes: el resultado del precio sale arriba de todo (debajo del título) y dura 60 s (SEGUNDOS_CONSULTA); ?consulta-precios con el mismo menú escondido (barra lateral) de 3 opciones.
 - PR (18/12): ?planilla-trazabilidad abre sin contraseña también con perfiles activos (antes el login por nombre la tapaba) y tiene el menú escondido; ?consulta-clientes queda SIN menú escondido (es para clientes).
+- PR (18/12): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final (app.py, session_state ventana_nueva).
