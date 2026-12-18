@@ -12,7 +12,13 @@ NUMERO = "3856167711"                 # el del volante de ventas online
 NUMERO_VISTO = "385 616-7711"
 URL = f"https://wa.me/549{NUMERO}"    # 54 9 = Argentina, celular
 WEB = "www.farmacialaesquina.com.ar"
-ANCHO_MM, ALTO_MM = 78.0, 108.0
+ANCHO_MM, ALTO_MM = 78.0, 109.0
+ESPACIO_MM = 5.0  # aire entre un ticket y el siguiente (con línea de puntos para cortar)
+
+
+def alto_hoja(copias: int) -> float:
+    """Todos los tickets van en UNA sola hoja (Edu, 18/12/2026): alto = tickets + espacios."""
+    return copias * ALTO_MM + (copias - 1) * ESPACIO_MM + 1
 
 
 def _matriz() -> list[list[bool]]:
@@ -30,8 +36,8 @@ def _qr_svg() -> str:
 
 
 def html(copias: int = 1, imprimir_al_abrir: bool = False) -> str:
-    """Los tickets en una página lista para imprimir desde el navegador (mismo método que los carteles). Cada ticket
-    es una hoja aparte con aire abajo: la impresora corta sola entre uno y otro (Edu, 17/12/2026)."""
+    """Los tickets en UNA sola hoja lista para imprimir desde el navegador (mismo método que los carteles), con un
+    espacio y una línea de puntos entre uno y otro (Edu, 18/12/2026)."""
     copias = max(1, int(copias))
     script = ("<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>"
               if imprimir_al_abrir else "")
@@ -47,11 +53,11 @@ def html(copias: int = 1, imprimir_al_abrir: bool = False) -> str:
 </div>"""
     cuerpo = uno * copias
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ticket WhatsApp</title><style>
-@page {{ size: {ANCHO_MM}mm {ALTO_MM}mm; margin: 0; }}
+@page {{ size: {ANCHO_MM}mm {alto_hoja(copias)}mm; margin: 0; }}
 * {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
 html, body {{ margin: 0; padding: 0; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; }}
-.t {{ width: {ANCHO_MM}mm; height: {ALTO_MM}mm; padding: 4mm 4mm 0; text-align: center; overflow: hidden; break-after: page; }}
-.t:last-child {{ break-after: auto; }}
+.t {{ width: {ANCHO_MM}mm; height: {ALTO_MM}mm; padding: 4mm 4mm 0; text-align: center; overflow: hidden; break-inside: avoid; }}
+.t + .t {{ margin-top: {ESPACIO_MM}mm; border-top: .3mm dotted #000; height: {ALTO_MM + 0}mm; }}
 .t p {{ margin: 0; }}
 .marca {{ font-weight: 700; font-size: 5.4mm; padding-bottom: 2mm; border-bottom: .5mm solid #000; margin-bottom: 2.5mm !important; }}
 .g {{ font-weight: 700; font-size: 4.6mm; line-height: 1.15; }}
@@ -67,15 +73,23 @@ html, body {{ margin: 0; padding: 0; background: #fff; color: #000; font-family:
 
 
 def pdf(copias: int = 1) -> bytes:
-    """El mismo ticket en PDF (para el celular): una hoja por ticket."""
+    """El mismo ticket en PDF (para el celular): todos en una sola hoja."""
     from reportlab.lib.units import mm
     from reportlab.pdfgen import canvas
 
     salida = io.BytesIO()
-    h = canvas.Canvas(salida, pagesize=(ANCHO_MM * mm, ALTO_MM * mm))
+    copias = max(1, int(copias))
+    alto = alto_hoja(copias) * mm
+    h = canvas.Canvas(salida, pagesize=(ANCHO_MM * mm, alto))
     h.setTitle("Ticket WhatsApp")
-    for _ in range(max(1, int(copias))):
-        cx, y = ANCHO_MM * mm / 2, ALTO_MM * mm - 4 * mm
+    for i in range(copias):
+        arriba = alto - i * (ALTO_MM + ESPACIO_MM) * mm
+        if i:
+            h.setDash(1, 2)
+            h.setLineWidth(.3)
+            h.line(0, arriba + ESPACIO_MM * mm / 2, ANCHO_MM * mm, arriba + ESPACIO_MM * mm / 2)
+            h.setDash()
+        cx, y = ANCHO_MM * mm / 2, arriba - 4 * mm
 
         def linea(texto, tam_mm, negrita=True, sepa=1.2):
             nonlocal y
@@ -108,6 +122,6 @@ def pdf(copias: int = 1) -> bytes:
         y -= 1.2 * mm
         linea("Más rápido, más cómodo.", 3.6, sepa=.4)
         linea(WEB, 3.2, False)
-        h.showPage()
+    h.showPage()
     h.save()
     return salida.getvalue()
