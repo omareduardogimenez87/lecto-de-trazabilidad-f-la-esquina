@@ -2787,7 +2787,7 @@ tic(); setInterval(tic, 1000);
 def _reloj() -> None:
     """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026)."""
     components.html(_RELOJ, height=96)
-SEGUNDOS_CONSULTA = 6  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026)
+SEGUNDOS_CONSULTA = 15  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15)
 _SCRIPT_VOLVER_AL_ESCANER = """<script>
 const doc = window.parent.document;
 const caja = doc.querySelector('.st-key-pistola input');
@@ -2810,6 +2810,26 @@ def _fin_del_cuadro() -> None:
         components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)
 
 
+def _foto_html(o, codigo: str) -> str:
+    """La foto del producto (la misma del Asistente), si ya está; si todavía se busca, el cuadro se completa solo
+    en la próxima vuelta del reloj."""
+    try:
+        nombre = f"{o.producto} {o.presentacion}".strip()
+        foto, _ = miniaturas.foto_sin_esperar(codigo or o.codigo, nombre, o.laboratorio or "")
+    except Exception:
+        return ""
+    if not foto:
+        return ""
+    if not str(foto).startswith("http"):
+        try:
+            ruta = Path(str(foto))
+            tipo = "png" if ruta.suffix.lower() == ".png" else "jpeg"
+            foto = f"data:image/{tipo};base64," + base64.b64encode(ruta.read_bytes()).decode()
+        except OSError:
+            return ""
+    return f'<img src="{html.escape(str(foto))}" alt="" style="height:7.5rem;max-width:7.5rem;object-fit:contain;border-radius:.6rem">'
+
+
 def _datos_verificador(it: dict, publico: bool = False) -> str:
     """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
     o, dia = it["oferta"], hoy()
@@ -2824,6 +2844,9 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
     nombre = html.escape(f"{o.producto} {o.presentacion}".strip())
     lab = f"<small>{html.escape(o.laboratorio)}</small>" if o.laboratorio else ""
     cabeza = f'<div class="verif-nombre">{nombre}{lab}</div>'
+    if publico and (foto := _foto_html(o, it["codigo"])):  # ?consulta: con la foto del producto (Edu, 18/12/2026)
+        cabeza = (f'<div style="display:flex;align-items:center;gap:.8rem;border-bottom:3px solid #e3e8ea">{foto}'
+                  f'<div class="verif-nombre" style="flex:1;border:none">{nombre}{lab}</div></div>')
     estado = carteles.estado(o, dia, it["precio"])
     if estado != carteles.LISTO:
         motivo = carteles.por_que_no(o, it["precio"]) or ("Oferta vencida." if estado == carteles.VENCIDA else "Sin modelo de cartel.")
@@ -2911,7 +2934,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         st.markdown(f"## 📟 {titulo}")
     _reloj()
     with st.container(key="pistola_verificador"):
-        _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter", al_cambiar=_al_consultar)
+        _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar)
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
     _pantalla_publica()
@@ -2933,7 +2956,7 @@ def mostrar_escaner(con_fotos: bool = True) -> None:
     st.session_state["_modo_verificador"] = True
     _reloj()
     with st.container(key="pistola_verificador"):
-        _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter")
+        _caja_pistola("Escaneá o escribí el nombre")
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"])
     _pantalla_verificador()
