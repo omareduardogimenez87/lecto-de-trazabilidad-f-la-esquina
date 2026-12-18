@@ -83,12 +83,12 @@ function enfocar() {
   if (ronda > 0 && w.__ronda_pistola !== ronda) {
     w.__ronda_pistola = ronda;
     w.__caja_pistola = caja;
-    if (!escribiendo) { caja.focus({preventScroll: true}); return; }
+    if (!escribiendo) { w.focus(); caja.focus({preventScroll: true}); return; }
   }
   if (w.__caja_pistola !== caja) {
     w.__caja_pistola = caja;
     if (escribiendo || Date.now() - (w.__ultima_caja || 0) < 15000) return;
-    caja.focus({preventScroll: true});
+    w.focus(); caja.focus({preventScroll: true});
     return;
   }
   if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000 || Date.now() - (w.__ultima_caja || 0) < 15000) return;
@@ -97,7 +97,7 @@ function enfocar() {
   // un botón, otro campo), se respeta. Y sin mover la pantalla: en la PC, al abrir
   // "Ver ofertas agrupadas" la pantalla saltaba arriba al campo y parecía que no se abría.
   const libre = !activo || activo === doc.body || activo === doc.documentElement;
-  if (libre) caja.focus({preventScroll: true});
+  if (libre) w.focus(); caja.focus({preventScroll: true});
 }
 // Sin Enter (pedido de Edu, 30/11): apenas el código está completo, se carga solo.
 // 13 o 14 números con el dígito verificador bien: enseguida. 8 o 12 (EAN-8, UPC): si se deja
@@ -2817,13 +2817,13 @@ function libre() {
   const a = doc.activeElement;
   return !a || a === doc.body || a === doc.documentElement || !/^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(a.tagName);
 }
-function enfocar() { const c = caja(); if (c && libre()) { c.focus({preventScroll: true}); return true; } return false; }
+function enfocar() { const c = caja(); if (c && libre()) { w.focus(); c.focus({preventScroll: true}); return true; } return false; }
 // Al entrar: reintenta unos 15 segundos (en la nube la caja puede tardar en aparecer).
 let n = 0;
 const t = setInterval(() => {
   const c = caja(), a = doc.activeElement;
   const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-  if (c && !escribiendo) { c.focus({preventScroll: true}); if (doc.activeElement === c) clearInterval(t); }
+  if (c && !escribiendo) { w.focus(); c.focus({preventScroll: true}); if (doc.activeElement === c) clearInterval(t); }
   if (++n > 60) clearInterval(t);
 }, 250);
 // En la PC, si el cursor quedó en el aire (se hizo clic en el fondo, o la ventana recién se abrió) y se
