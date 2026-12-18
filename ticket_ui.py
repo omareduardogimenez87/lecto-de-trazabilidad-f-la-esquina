@@ -17,9 +17,9 @@ def _pedir(n_clave: str) -> None:
 
 
 def mostrar() -> None:
-    with st.popover("🧾 Ticket de WhatsApp (ventas online)", use_container_width=True):
-        st.caption("Para entregar al cliente: número de WhatsApp y QR. Cada ticket sale en su hoja, con espacio "
-                   "para que la impresora corte sola.")
+    with st.popover("🧾 Imprimir WhatsApp Ventas Online", use_container_width=True):
+        st.caption("Para entregar al cliente: número de WhatsApp y QR. Salen todos en una sola hoja, con espacio "
+                   "y una línea de puntos entre uno y otro.")
         k = "ticket_wa_copias"
         st.number_input("Cuántos imprimir", min_value=1, max_value=100, value=COPIAS_INICIAL, step=1, key=k)
         c1 = st

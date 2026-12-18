@@ -15,6 +15,12 @@ def test_qr_apunta_al_whatsapp():
     assert segno.make(t.URL).designator  # se puede armar
 
 
-def test_pdf_una_pagina_por_ticket():
+def test_pdf_valido():
     pdf = t.pdf(4)
-    assert pdf.startswith(b"%PDF") and pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") >= 4
+    assert pdf.startswith(b"%PDF")
+
+
+def test_todos_en_una_sola_hoja():
+    pdf = t.pdf(5)
+    assert pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") == 1
+    assert t.alto_hoja(5) > 5 * t.ALTO_MM
