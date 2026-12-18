@@ -1110,7 +1110,8 @@ def test_boton_de_ofertas_que_rigen_desde_manana_con_imprimir(monkeypatch):
     at.run()
     assert not at.exception
     botones = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert botones[:5] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1", "herr_rigen"]  # orden de Edu, 18/12
+    assert botones[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # orden de Edu, 18/12
+    assert botones.index("herr_rigen") < botones.index("herr_agregar")
     assert "desde mañana 15/12" in at.button(key="herr_rigen").label
     herramienta(at, "rigen")
     assert not at.exception
@@ -1299,4 +1300,30 @@ def test_orden_del_menu_de_precios(monkeypatch):
     abrir(at, "modo_precios").run()
     elegir_quien(at)
     claves = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert claves[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]
+    assert claves[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # (18/12) luego vencen, retirar, suben
+    assert "herr_vencen" not in claves[:4] and claves.index("herr_retirar") < claves.index("herr_agregar")
+
+
+def test_cada_persona_ordena_sus_botones(monkeypatch, tmp_path):
+    """Edu, 18/12/2026: ⚙️ Ordenar mis botones guarda el orden por persona y el menú lo respeta."""
+    from datetime import date
+
+    import seccion_precios
+    from lector import registro
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    guardado = {}
+    monkeypatch.setattr(registro, "leer_orden", lambda u, t: guardado.get((u, t), []))
+    monkeypatch.setattr(registro, "guardar_orden", lambda u, t, c: guardado.__setitem__((u, t), list(c)))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    antes = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    at.button(key="ord_baja_otc").click().run()
+    assert not at.exception and guardado
+    despues = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    assert despues.index("herr_otc") == antes.index("herr_otc") + 1
+    at.button(key="ord_siempre").click().run()
+    assert [b.key for b in at.button if (b.key or "").startswith("herr_")] == antes
