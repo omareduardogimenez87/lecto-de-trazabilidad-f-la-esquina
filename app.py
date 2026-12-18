@@ -514,7 +514,13 @@ if MARCA_DE_AGUA.exists():
         </style>""",
         unsafe_allow_html=True,
     )
-if ICONO.exists():
+_PUBLICO_SIMPLE = ("consulta" in st.query_params or "verificador" in st.query_params) and not st.session_state.get("entro")
+if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
+    st.markdown(
+        f"""<div style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
+        {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
+        <span>Farmacia La Esquina · Mitre</span></div>""", unsafe_allow_html=True)
+elif ICONO.exists():
     st.markdown(
         f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
         <img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.4em;width:1.4em">
@@ -523,7 +529,8 @@ if ICONO.exists():
     )
 else:
     st.title("💊 App Compa IA  \nF La Esquina")
-st.caption(f"Farmacia La Esquina · Sucursal {SUCURSAL}")
+if not _PUBLICO_SIMPLE:
+    st.caption(f"Farmacia La Esquina · Sucursal {SUCURSAL}")
 
 
 
