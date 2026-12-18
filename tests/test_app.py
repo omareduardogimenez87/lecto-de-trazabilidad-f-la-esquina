@@ -1775,7 +1775,7 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception
     assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
-    assert not [b for b in at.button if b.key in ("vaciar_tanda", "imprimir_carteles")]  # no imprime ni lista
+    assert [b for b in at.button if b.key == "imprimir_carteles"]  # Precios Equipo Mitre: la lista para imprimir se va armando
 
 
 def test_consulta_de_precios_solo_precio_sin_ingresar():
