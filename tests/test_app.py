@@ -1758,15 +1758,16 @@ def test_escaner_de_precios_busca_por_nombre_y_corrige():
 
 
 def test_verificador_publico_con_enlace_propio_sin_clave():
-    """Edu (18/12/2026): ?verificador abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
+    """Edu (18/12/2026): ?consulta-precios abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
-    at.query_params["verificador"] = ""
+    at.query_params["consulta-precios"] = ""
     at.run()
     assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada"]  # sin contraseña
     assert [b for b in at.button if b.key == "ingresar_app"]
-    assert any("consulta" in (l.proto.url or "") for l in at.get("link_button"))  # atajo a ?consulta
+    assert any("Consulta precios" in m.value for m in at.markdown)  # título arriba
+    assert any("consulta-clientes" in (l.proto.url or "") for l in at.get("link_button"))  # atajo a ?consulta
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception
     assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
@@ -1776,16 +1777,31 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
 
 
 def test_consulta_de_precios_solo_precio_sin_ingresar():
-    """Edu (18/12/2026): ?consulta = "Consulta de precios": solo escanear o buscar y ver el precio."""
+    """Edu (18/12/2026): ?consulta-clientes = "Consulta de precios": solo escanear o buscar y ver el precio."""
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
-    at.query_params["consulta"] = ""
+    at.query_params["consulta-clientes"] = ""
     at.run()
-    assert not at.exception and any("Consulta de precios" in m.value for m in at.markdown)
+    assert not at.exception and any("Consulta clientes" in m.value for m in at.markdown)
     assert any("Felices Fiestas" in m.value for m in at.markdown)  # cinta navideña (Edu, 18/12/2026)
     assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)
+
+
+def test_nombres_viejos_de_los_links_siguen_andando():
+    """Edu (18/12/2026): ?consulta y ?verificador (nombres viejos) siguen funcionando igual que los nuevos."""
+    for viejo, esperado in (("consulta", "Consulta clientes"), ("verificador", "ingresar_app")):
+        at = AppTest.from_file(APP, default_timeout=60)
+        at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+        at.query_params[viejo] = ""
+        at.run()
+        assert not at.exception
+        assert not [t for t in at.text_input if t.key == "clave_ingresada"]
+        if viejo == "consulta":
+            assert any(esperado in m.value for m in at.markdown)
+        else:
+            assert [b for b in at.button if b.key == esperado]
 
 
 def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():

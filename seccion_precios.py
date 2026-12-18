@@ -2820,13 +2820,13 @@ def _foco_inicial() -> None:
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
 _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center;color:#156c76">
-<div id="h" style="font-size:clamp(40px, 12vw, 54px);font-weight:900;letter-spacing:2px;white-space:nowrap;line-height:1.05"></div>
-<div id="f" style="font-size:18px;font-weight:600;color:#6b7b80;text-transform:capitalize"></div></div>
+<div id="f" style="font-size:18px;font-weight:600;color:#6b7b80"></div>
+<div id="h" style="font-size:clamp(40px, 12vw, 54px);font-weight:900;letter-spacing:2px;white-space:nowrap;line-height:1.05"></div></div>
 <script>
 function tic() {
   const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
-  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
-  document.getElementById('f').textContent = d.toLocaleDateString('es-AR', {...z, weekday: 'long', day: 'numeric', month: 'long'});
+  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false}) + ' hs';
+  document.getElementById('f').textContent = d.toLocaleDateString('es-AR', {...z, day: '2-digit', month: '2-digit', year: 'numeric'});
 }
 tic(); setInterval(tic, 1000);
 </script>"""
@@ -2995,6 +2995,29 @@ def _pantalla_publica() -> None:
         _fin_del_cuadro()
 
 
+def _escanear_con_foto() -> None:
+    """Opción de foto para leer el código de barras con la cámara del celular (Edu, 18/12/2026)."""
+    from lector.imagen import abrir, leer_codigos_de_producto
+
+    ronda = st.session_state.get("_foto_pub_n", 0)
+    with st.container(key="escanear_foto_pub"):
+        foto = st.file_uploader("📷 Escanear con una foto", type=["jpg", "jpeg", "png", "webp", "heic", "heif"],
+                                key=f"foto_pub_{ronda}")
+    if foto is None:
+        return
+    try:
+        codigos = leer_codigos_de_producto(abrir(foto))
+    except Exception:
+        codigos = []
+    st.session_state["_foto_pub_n"] = ronda + 1  # vacía la foto para la próxima
+    if codigos:
+        _consultar_codigo(codigos[0])
+    else:
+        st.warning("No se pudo leer el código. Sacá la foto de cerca, derecha y con buena luz, o escribilo arriba.")
+        return
+    st.rerun()
+
+
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR) -> None:
     """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
     precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
@@ -3003,17 +3026,18 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
-    _cinta()
     _reloj()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar)
+    _escanear_con_foto()  # Edu (18/12/2026): también se puede escanear con una foto
+    _cinta()  # "Felices Fiestas" abajo del escáner
     _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
     _pantalla_publica()
     if al_ingresar:
         # Edu (18/12/2026): el verificador también lleva al link de consulta para clientes.
-        st.link_button("🛒 Consulta de precios para clientes", "?consulta", use_container_width=True)
+        st.link_button("🛒 Consulta clientes", "?consulta-clientes", use_container_width=True)
         st.button("🔐 Ingresar a App Compa IA", key="ingresar_app", type="primary", use_container_width=True,
                   on_click=al_ingresar)
 
