@@ -286,12 +286,12 @@ def sos(nombre: str, usuarios: dict[str, dict]) -> str:
     return f"{texto} ({apodo})" if apodo and apodo.strip().lower() != texto.strip().lower() else texto
 
 
-def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
+def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "", etiqueta: str = "✏️") -> None:
     """✏️ Mi dibujo y apodo, para quien ya se eligió."""
     import avatar_propio
 
     if nombre in usuarios:
-        avatar_propio.editor(nombre, usuarios[nombre], donde)
+        avatar_propio.editor(nombre, usuarios[nombre], donde, etiqueta)
 
 
 def fila(donde: str = ""):
@@ -395,10 +395,10 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
     if compacta:
         # Inicio más limpio (Edu, 18/12/2026): en la misma fila de "Entraste como" van solo el ✏️ y un 🔄 que abre
         # a los demás; sin la fila de nombre ni el desplegable "Cambiar de usuario".
-        lapiz(elegido, usuarios, donde)
+        lapiz(elegido, usuarios, donde, "✏️ Dibujo")
         if len(usuarios) < 2:
             return
-        cont = st.popover(f"🔄 {usuarios[elegido].get('boton') or elegido}", help="Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
+        cont = st.popover("🔄 Cambiar", help=f"Ahora sos {usuarios[elegido].get('boton') or elegido}. Tocá para cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
     else:
         with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
                           horizontal_alignment="distribute"):
