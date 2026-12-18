@@ -2017,7 +2017,7 @@ def _descarga(simple: bool = False) -> None:
             partes.append(f"{n} {texto}")
     st.markdown(" · ".join(partes))
     c0, c3 = st.columns(2)
-    c2 = st.container()
+    c2 = c3 if simple else st.container()  # Imprimir y Limpiar en la misma línea (Edu, 18/12/2026)
     if listos:
         # Los del mismo artículo, seguidos (uno por cada copia).
         lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
