@@ -515,13 +515,18 @@ def _estilo_botones_sueltos(k_imp: str, k_pdf: str) -> str:
     return estilo_iconos({ICONO_IMPRIMIR: [k_imp], ICONO_PDF: [k_pdf]})
 
 
-def _sumar_codigo(codigo: str) -> None:
-    """Busca el código (oferta, Vale Salud, precio regular de Zafiro) y lo suma a la lista."""
+def _oferta_de_codigo(codigo: str):
     del_word, del_excel = listas()
     o = con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()))
     if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
         # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
         o = oferta_sin_oferta(codigo, z["producto"], z["presentacion"], z["laboratorio"], zafiro.precio(codigo))
+    return o
+
+
+def _sumar_codigo(codigo: str) -> None:
+    """Busca el código (oferta, Vale Salud, precio regular de Zafiro) y lo suma a la lista."""
+    o = _oferta_de_codigo(codigo)
     n = agregar(o, codigo)
     import time
     st.session_state["_verif_hasta"] = time.time() + 3  # el verificador muestra el último 3 segundos
@@ -567,7 +572,7 @@ def _vocabulario_zafiro(mtime: float) -> list[str]:
     return sorted(palabras)
 
 
-def _sugerencias_nombre(texto: str) -> None:
+def _sugerencias_nombre(texto: str, elegir=None) -> None:
     """Lo escrito en el verificador: productos de Zafiro que coinciden (con su precio) y, si no hay ninguno,
     "¿Quisiste decir…?" con palabras parecidas (corrige "ibuprofeno" mal escrito, etc.)."""
     from difflib import get_close_matches
@@ -579,7 +584,7 @@ def _sugerencias_nombre(texto: str) -> None:
             precio = f" · {carteles.plata(z['precio'])}" if z.get("precio") else ""
             st.button(f"{z['producto']} {z['presentacion']}".strip() + (f" · {z['laboratorio']}" if z.get("laboratorio") else "")
                       + precio, key=f"sug_{z['ean']}", use_container_width=True,
-                      on_click=_elegir_sugerido, args=(z["ean"],))
+                      on_click=elegir or _elegir_sugerido, args=(z["ean"],))
         return
     vocab = _vocabulario_zafiro(zafiro._mtime())
     cambios: list[str] = []
@@ -2547,13 +2552,13 @@ ESTILO_PISTOLA = """<style>
 </style>"""
 
 
-def _caja_pistola(placeholder: str = "▮▮▮ esperando código") -> None:
+def _caja_pistola(placeholder: str = "▮▮▮ esperando código", al_cambiar=None) -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     with st.container(key="pistola"):
         st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
                     '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
-                      key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
+                      key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_cambiar or al_escanear,
                       placeholder=placeholder, label_visibility="collapsed")
     components.html(SCRIPT_FOCO.replace("__RONDA__", str(st.session_state.get("pistola_n", 0))), height=0)
 
@@ -2811,6 +2816,52 @@ def _pantalla_verificador() -> None:
         else:
             st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
                         unsafe_allow_html=True)
+
+
+def _consultar_codigo(codigo: str) -> None:
+    import time
+    st.session_state["_pub_item"] = {"oferta": _oferta_de_codigo(codigo), "precio": None, "codigo": codigo, "leyenda": ""}
+    st.session_state["_pub_hasta"] = time.time() + 3
+    st.session_state.pop("_busqueda_nombre", None)
+
+
+def _al_consultar() -> None:
+    n = st.session_state.get("pistola_n", 0)
+    escrito = str(st.session_state.get(f"pistola_{n}", "") or "").strip()
+    st.session_state["pistola_n"] = n + 1
+    if re.search(r"[A-Za-zÁÉÍÓÚáéíóúÑñ]", escrito):
+        st.session_state["_busqueda_nombre"] = escrito
+        return
+    if codigo := ofertas.solo_digitos(escrito):
+        _consultar_codigo(codigo)
+
+
+@st.fragment(run_every=1)
+def _pantalla_publica() -> None:
+    import time
+
+    st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
+    item = st.session_state.get("_pub_item")
+    with st.container(key="verificador"):
+        if item and time.time() < st.session_state.get("_pub_hasta", 0):
+            st.markdown(_datos_verificador(item), unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
+                        unsafe_allow_html=True)
+
+
+def mostrar_verificador_publico(al_ingresar) -> None:
+    """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
+    precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
+    st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
+    st.session_state["_modo_verificador"] = True
+    with st.container(key="pistola_verificador"):
+        _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter", al_cambiar=_al_consultar)
+    if st.session_state.get("_busqueda_nombre"):
+        _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
+    _pantalla_publica()
+    st.button("🔐 Ingresar a App Compa IA", key="ingresar_app", type="primary", use_container_width=True,
+              on_click=al_ingresar)
 
 
 def mostrar_escaner(con_fotos: bool = True) -> None:

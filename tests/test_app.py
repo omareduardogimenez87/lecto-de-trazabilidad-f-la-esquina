@@ -1755,3 +1755,20 @@ def test_escaner_de_precios_busca_por_nombre_y_corrige():
     at.text_input(key="pistola_1").input("invictuz").run()  # mal escrito: ¿Quisiste decir?
     assert not at.exception
     assert any((b.key or "").startswith("corr_") for b in at.button)
+
+
+def test_verificador_publico_con_enlace_propio_sin_clave():
+    """Edu (18/12/2026): ?verificador abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.query_params["verificador"] = ""
+    at.run()
+    assert not at.exception
+    assert not [t for t in at.text_input if t.key == "clave_ingresada"]  # sin contraseña
+    assert [b for b in at.button if b.key == "ingresar_app"]
+    at.text_input(key="pistola_0").input("7795345125862").run()
+    assert not at.exception
+    assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
+    assert not [b for b in at.button if b.key in ("vaciar_tanda", "imprimir_carteles")]  # no imprime ni lista
+    at.button(key="ingresar_app").click().run()
+    assert not at.exception and [t for t in at.text_input if t.key == "clave_ingresada"]  # vuelve al login

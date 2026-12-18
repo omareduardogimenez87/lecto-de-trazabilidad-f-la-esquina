@@ -705,7 +705,9 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
             _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
     if _nombre_ficha in CLAVES_PERFILES:
         st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
-if CLAVES_PERFILES and not st.session_state.get("entro"):
+# Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
+VERIFICADOR_PUBLICO = "verificador" in st.query_params and not st.session_state.get("entro")
+if CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO:
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
@@ -856,6 +858,14 @@ st.session_state.setdefault("items", [])
 st.session_state.setdefault("ronda", 0)  # cambia después de guardar, para vaciar la carga de fotos
 st.session_state.setdefault("avisos", [])  # mensajes para mostrar después de guardar
 st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas en esta ronda
+
+def _ingresar_a_la_app() -> None:
+    st.query_params.pop("verificador", None)
+
+
+if VERIFICADOR_PUBLICO:
+    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app)
+    st.stop()
 
 # Perfil "Escáner de Precios" (Edu, 17/12/2026): solo el lector, la lista, Imprimir todos y Limpiar.
 if perfiles.escaner(PERFIL):
