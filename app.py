@@ -499,6 +499,14 @@ elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?p
 
 
 
+ROTULO_MENU = ("<style>[data-testid='stExpandSidebarButton'] { position: fixed !important; top: .6rem; left: .6rem;"
+                " z-index: 999990; display: inline-flex; align-items: center; gap: .3rem; background: #fff !important;"
+                " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; width: auto !important;"
+                " box-shadow: 0 2px 6px #0003; }"
+                "[data-testid='stExpandSidebarButton']::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
+                " color: #5d3a6b; }</style>")
+
+
 def secretos() -> dict:
     """Lee la configuración secreta de la nube (.streamlit/secrets.toml o el panel de
     Streamlit Cloud). En la PC normalmente no existe, y entonces devuelve {}."""
@@ -743,9 +751,15 @@ def _fila_perfil(persona: str | None = None, usuarios: dict | None = None) -> No
             _seguro_de_salir()
 
 
-# Perfil Omar (Edu, 18/12/2026): "Entraste como", ✏️, 🔄, Salir y En línea van adentro del menú ☰ de la izquierda;
-# el inicio queda solo con el título y el Asistente. Los otros perfiles no tienen menú lateral y siguen igual.
-EN_MENU = PERFIL == "Omar" and not perfiles.escaner(PERFIL)
+# Menú ☰ en TODOS los perfiles (Edu, 18/12/2026; solo Consulta clientes no lo lleva): "Entraste como", ✏️, 🔄, Salir,
+# En línea y Contactos van adentro del menú ☰ de la izquierda. En el perfil Omar el inicio queda solo con el título
+# y el Asistente; los otros perfiles mantienen sus botones de sección en el inicio.
+EN_MENU = bool(PERFIL)
+SOLO_ASISTENTE = PERFIL == "Omar" and not perfiles.escaner(PERFIL)  # inicio limpio, todo en el menú
+# La flechita » de siempre, más el rótulo "☰ Menú", fijo en un costado: queda visible al bajar la pantalla y la
+# flechita sirve para mostrar o esconder el menú.
+if EN_MENU:
+    st.markdown(ROTULO_MENU, unsafe_allow_html=True)
 
 if PERFIL:
     zona_fila_perfil = st.sidebar if EN_MENU else st.container()
@@ -890,7 +904,7 @@ if VERIFICADOR_PUBLICO:
 # debajo, el Asistente siempre a mano (Edu, 18/12/2026). Sin Equipo TI ni Contactos.
 ESCANER = perfiles.escaner(PERFIL)
 if ESCANER:
-    st.markdown("<style>.st-key-ti_grande" + ("" if EN_MENU else ", .st-key-contactos") + " { display: none !important; }</style>",
+    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
                 unsafe_allow_html=True)
 
 # ------------------------------------------------------------ orden de la pantalla
@@ -4002,7 +4016,7 @@ def ir_a_pagina(clave: str | None) -> None:
 # 18/12/2026 (Edu): menú ☰ (barra lateral) arriba a la izquierda, solo en el perfil Omar. Lleva a Gestión de Precios,
 # Reportar a Germán, Equipo TI y las otras secciones; el inicio queda limpio (solo el Asistente). Cada sección
 # también se puede abrir en otra ventana (la ficha hace que entre sola).
-if PERFIL == "Omar" and not ESCANER:
+if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py); el formato es el mismo
     with st.sidebar:
         st.markdown("### ☰ Menú")
         st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
@@ -4014,17 +4028,9 @@ if PERFIL == "Omar" and not ESCANER:
                         f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
-    if not PAGINA:  # inicio limpio: sin los botones grandes (están en el menú ☰)
+    if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
-    # La flechita » de siempre, más el rótulo "☰ Menú", fijo en un costado: queda visible al bajar la pantalla
-    # y la flechita sirve para mostrar o esconder el menú (Edu, 18/12/2026).
-    st.markdown("<style>[data-testid='stExpandSidebarButton'] { position: fixed !important; top: .6rem; left: .6rem;"
-                " z-index: 999990; display: inline-flex; align-items: center; gap: .3rem; background: #fff !important;"
-                " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; width: auto !important;"
-                " box-shadow: 0 2px 6px #0003; }"
-                "[data-testid='stExpandSidebarButton']::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
-                " color: #5d3a6b; }</style>", unsafe_allow_html=True)
 
 
 # 18/12/2026 (Edu, opción C): dentro de una opción no se ve el encabezado (título, Entraste como, Salir, dibujo,
