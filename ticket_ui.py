@@ -8,7 +8,7 @@ import exportar
 from lector import ticket_whatsapp
 
 CLAVE = "ticket_whatsapp"
-COPIAS_INICIAL = 10
+COPIAS_INICIAL = 5
 
 
 def _pedir(n_clave: str) -> None:
@@ -22,10 +22,10 @@ def mostrar() -> None:
                    "para que la impresora corte sola.")
         k = "ticket_wa_copias"
         st.number_input("Cuántos imprimir", min_value=1, max_value=100, value=COPIAS_INICIAL, step=1, key=k)
-        c1, c2 = st.columns(2)
-        c1.button("🖨️ Imprimir", key="ticket_wa_imprimir", type="primary", use_container_width=True,
+        c1 = st
+        c1.button("🖨️ Imprimir cartel para pedido de WhatsApp", key="ticket_wa_imprimir", type="primary", use_container_width=True,
                   on_click=_pedir, args=(k,))
-        c2.download_button("PDF (celular)", lambda: ticket_whatsapp.pdf(int(st.session_state.get(k, COPIAS_INICIAL))),
+        st.download_button("PDF (celular)", lambda: ticket_whatsapp.pdf(int(st.session_state.get(k, COPIAS_INICIAL))),
                            file_name="Ticket WhatsApp.pdf", mime="application/pdf", key="ticket_wa_pdf",
                            use_container_width=True)
         exportar.lanzar_impresion(CLAVE)

@@ -12,7 +12,7 @@ NUMERO = "3856167711"                 # el del volante de ventas online
 NUMERO_VISTO = "385 616-7711"
 URL = f"https://wa.me/549{NUMERO}"    # 54 9 = Argentina, celular
 WEB = "www.farmacialaesquina.com.ar"
-ANCHO_MM, ALTO_MM = 78.0, 112.0
+ANCHO_MM, ALTO_MM = 78.0, 108.0
 
 
 def _matriz() -> list[list[bool]]:

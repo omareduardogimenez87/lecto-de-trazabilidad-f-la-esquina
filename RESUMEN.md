@@ -93,7 +93,7 @@ Para reemplazar uno: subirlo con **el mismo nombre** a `consultas/`.
 - 79: Asistente arriba y secciones desplegables. 86: respuesta principal grande (SÍ/NO cubre).
 - 90: contraseña por perfil.
 - 95–96: arreglo de caché (PicklingError).
-- 32, 97, y el de 12/12 al 18/12 (11/12): horarios semanales.
+- 32, 97, 144 y el de 19/12 al 25/12 (18/12): horarios semanales.
 
 ## Versión
 
@@ -209,3 +209,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): foco del escáner: en la nube el navegador NO deja poner el cursor solo hasta el primer clic/tecla en la página (Permissions Policy focus-without-user-activation del iframe de streamlit.app). Por eso se enfoca con window.focus() + focus() y, tras el primer clic en cualquier lado o al escribir, el cursor va a la caja. No tiene arreglo antes del primer clic.
 - PR (18/12): los botones internos de los links propios (menú escondido de ?consulta-clientes, botón del verificador) apuntan a https://trazabilidad-mitre.streamlit.app/~/+/?... (sin el marco de streamlit.app, donde el cursor va solo). Constantes en links_propios.py.
 - PR (18/12): cada link propio con su fondo y letra (opción A de Edu): clientes verde menta + Georgia, precios celeste + Arial, planilla durazno + letra de máquina (links_propios.TEMAS).
+- PR (18/12): ticket de WhatsApp: abre en 5 tickets (antes 10), cada uno en su hoja de 7,8 x 10,8 cm (espacio chico abajo para que la 3nStar corte sola), y el botón del desplegable dice "🖨️ Imprimir cartel para pedido de WhatsApp".
