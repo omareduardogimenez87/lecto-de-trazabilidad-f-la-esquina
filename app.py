@@ -592,13 +592,14 @@ def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> No
 
 
 def machete_codigos_operacion() -> None:
-    """Tabla completa de códigos de operación por laboratorio, en un desplegable (copiar con un toque)."""
+    """Códigos de operación por laboratorio/proveedor en un desplegable: un toque en el código lo copia solo
+    (SCRIPT_COPIAR copia cualquier st.code al tocarlo)."""
     filas = codigos_de_operacion(_mtime_codigos())
     if not filas:
         return
-    with st.expander("🧾 Códigos de operación por laboratorio"):
+    with st.expander("🧾 Códigos de descuentos por laboratorio/proveedores"):
         ayuda_oculta("Para cargar en Zafiro las ofertas del mes de cada laboratorio (cartel naranja de la farmacia). "
-                     "Tocá el ícono de copiar de cada código.")
+                     "Tocá un código y se copia solo.")
         ultimo = None
         for f in filas:
             if f.laboratorio != ultimo:
