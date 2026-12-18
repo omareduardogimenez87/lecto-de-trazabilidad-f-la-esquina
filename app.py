@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import re
+import planilla_simple
 import uuid
 from pathlib import Path
 
@@ -993,6 +994,11 @@ def secciones_del_perfil() -> list[str]:
     return [por_que[q] for q in perfiles.orden(PERFIL) if q in por_que and la_ve(por_que[q])]
 
 
+# Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
+_SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada"}
+if st.query_params.get("seccion") in _SEC_VENTANA:
+    st.session_state[_SEC_VENTANA[st.query_params["seccion"]]] = True
+    st.query_params.pop("seccion", None)
 PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
 
 # Fondos difuminados (pedido de Edu, 11/12/2026): una foto para el menú principal (frente de la farmacia), otra
@@ -1009,6 +1015,10 @@ if _FONDO.exists():
     st.markdown(f"""<style>[data-testid="stApp"] {{ background: linear-gradient(180deg, {_velo}),
         url("data:image/jpeg;base64,{en_base64(_FONDO)}") center top / cover no-repeat fixed !important; }}</style>""",
                 unsafe_allow_html=True)
+
+
+_SECCION_LINK = {"modo_trazabilidad": "trazabilidad", "modo_precios": "precios", "modo_german": "reportes",
+                 "modo_entrada": "entrada"}
 
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
@@ -1033,6 +1043,14 @@ def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool
     with st.container(key=f"desplegable_{clave}"):
         st.button(titulo, key=f"btn_{clave}", use_container_width=True, on_click=cambiar, help=ayuda or None,
                   type="primary" if abierto else "secondary")
+    # 18/12/2026 (Edu): en el menú principal de Omar, link chico para abrir la sección en otra ventana.
+    # La ficha (cookie) hace que la ventana nueva entre sola, sin pedir el apodo otra vez.
+    if not PAGINA and PERFIL == "omar" and clave in _SECCION_LINK:
+        st.markdown(f'<div class="otra-ventana"><a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[clave]}"'
+                    f' target="_blank" rel="noopener">↗ Abrir en otra ventana</a></div>'
+                    "<style>.otra-ventana { text-align: right; margin: -.4rem .3rem .4rem 0; font-size: .8rem; }"
+                    ".otra-ventana a { color: #5d3a6b; text-decoration: none; font-weight: 700; }</style>",
+                    unsafe_allow_html=True)
     # Perfil de Precios (Edu, 14/12/2026): el escáner va pegado arriba de todo, sin la barra del título.
     if clave == "modo_precios" and abierto and (perfiles.PERFILES.get(PERFIL or "") or {}).get("primero") == "precios":
         st.markdown("<style>.st-key-desplegable_modo_precios { display: none !important; }</style>",
