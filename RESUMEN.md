@@ -224,3 +224,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): ?consulta-clientes se titula "Consultar Precios" con "Clientes Mi Esquina" debajo (opción elegida por Edu).
 - PR (18/12): "Precios Equipo Mitre" sin los botones grandes "Consulta clientes" e "Ingresar a App Compa IA" en la página (quedan en el menú escondido).
 - PR (18/12): "☰ Menú" fijo arriba a la izquierda en Precios Equipo Mitre y Planilla (links_propios.rotulo_menu): se ve siempre, y al tocar el rótulo se abre o cierra el menú.
+- PR (18/12): menú ☰ de "Precios Equipo Mitre": Iniciar sesión (app principal en /~/+/; la ficha de 12 h recuerda el perfil y las opciones ya no piden clave), Gestión de precios (?seccion=precios), Reportes a Germán (?seccion=reportes), Asistente y Contactos (app principal), más Consulta clientes y Planilla.

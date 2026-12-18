@@ -16,6 +16,11 @@ BASE = "https://trazabilidad-mitre.streamlit.app/~/+/"
 LINK_CLIENTES = BASE + "?consulta-clientes"
 LINK_PRECIOS = BASE + "?consulta-precios"
 LINK_PLANILLA = BASE + "?planilla-trazabilidad"
+# Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
+# (ficha de 12 horas) y entra sin volver a pedir la contraseña.
+LINK_APP = BASE
+LINK_GESTION_PRECIOS = BASE + "?seccion=precios"
+LINK_REPORTES_GERMAN = BASE + "?seccion=reportes"
 
 
 def activo(nombres: tuple[str, ...]) -> bool:
