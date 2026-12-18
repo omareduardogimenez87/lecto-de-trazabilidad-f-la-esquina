@@ -878,6 +878,8 @@ if VERIFICADOR_PUBLICO:
         st.link_button("📨 Reportes a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
         st.link_button("🤖 Asistente", links_propios.LINK_APP, use_container_width=True)
         st.link_button("📇 Contactos", links_propios.LINK_APP, use_container_width=True)
+        st.link_button("🛠️ Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
+        ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
         st.divider()
         st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
         st.link_button("📋 Planilla trazabilidad", links_propios.LINK_PLANILLA, use_container_width=True)

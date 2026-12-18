@@ -19,6 +19,7 @@ LINK_PLANILLA = BASE + "?planilla-trazabilidad"
 # Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
 # (ficha de 12 horas) y entra sin volver a pedir la contraseña.
 LINK_APP = BASE
+LINK_TI = "https://area-t-i-tickets.vercel.app/"  # Equipo TI: reportar una incidencia
 LINK_GESTION_PRECIOS = BASE + "?seccion=precios"
 LINK_REPORTES_GERMAN = BASE + "?seccion=reportes"
 
