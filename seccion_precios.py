@@ -410,29 +410,41 @@ def _lab_plano(texto: str) -> str:
     return re.sub(r"^(lab|laboratorios?|lab\.)\s+", "", t).strip()
 
 
-MARCAS_POR_TAMANO = ("lysoform",)  # ofertas "MARCA X360 / Todas las referencias" que sí se aplican (Edu, 18/12/2026)
+_SIN_PESO = {"de", "la", "el", "y", "x", "sh", "ac", "pres", "viejas", "nuevas", "todas", "referencias", "linea", "toda"}
 
 
-def _oferta_de_marca(producto: str) -> Oferta | None:
-    """Lysoform X360 30%: va solo a los Lysoform de Zafiro cuyo nombre trae ese tamaño (360 ML, NX360)."""
+def _tokens_oferta(texto: str) -> list[str]:
+    toks = [re.sub(r"^x(?=\d)", "", t) for t in re.findall(r"[a-z0-9]+", zafiro.normalizar(texto or ""))]
+    return [t for t in toks if t and t not in _SIN_PESO]
+
+
+def _oferta_de_marca(producto: str, precio: float | None) -> Oferta | None:
+    """Ofertas "MARCA ... X360 / Todas las referencias" sin código (ej. Lysoform X360 30%, Dove deo 150 ml): van a los
+    artículos de Zafiro que traen todas las palabras y el tamaño de la oferta Y cuyo precio regular x (1 - %) da el
+    precio de oferta de la planilla (Edu, 18/12/2026: "todas las referencias" es obvio; el precio confirma el artículo)."""
+    if not precio:
+        return None
     nombre = zafiro.normalizar(producto or "")
+    palabras = set(re.findall(r"[a-z0-9]+", nombre))
     word, excel = listas()
     dia = hoy()
     mejores = []
     for o in word + excel:
-        m = re.match(r"^(\w+) x(\d+)$", zafiro.normalizar(o.producto))
-        if (not m or m.group(1) not in MARCAS_POR_TAMANO or o.codigo or not o.descuento
-                or o.vigencia(dia) != "vigente"):
+        if o.codigo or not o.descuento or not o.precio_oferta or o.vigencia(dia) != "vigente":
             continue
-        if nombre.startswith(m.group(1)) and re.search(r"(?<!\d)" + m.group(2) + r"(?!\d)|x" + m.group(2) + r"(?!\d)", nombre):
+        toks = _tokens_oferta(o.producto)
+        if len(toks) < 2 or abs(precio * (1 - o.descuento) - o.precio_oferta) > 0.01 * o.precio_oferta + 1:
+            continue
+        if all(any(p.startswith(t) or t.startswith(p) and len(p) >= 3 or p.endswith(t) and any(c.isdigit() for c in t)
+                   for p in palabras) for t in toks):
             mejores.append(o)
     return max(mejores, key=lambda o: o.descuento, default=None)
 
 
-def oferta_de_linea(laboratorio: str, producto: str = "") -> Oferta | None:
+def oferta_de_linea(laboratorio: str, producto: str = "", precio: float | None = None) -> Oferta | None:
     """La oferta "Toda la línea / Todas las referencias" vigente de ese laboratorio (la de más %), si hay. Va por el
     nombre del laboratorio (ej. ENA 30%, Edu 15/12/2026: Zafiro la aplica a todos sus productos)."""
-    marca = _oferta_de_marca(producto) if producto else None
+    marca = _oferta_de_marca(producto, precio) if producto else None
     lab = _lab_plano(laboratorio)
     if not lab:
         return marca
@@ -455,7 +467,7 @@ def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio
     Vale Salud le hace descuento (código exacto del vademécum), va como oferta con el MAYOR % (un solo descuento,
     Edu, 15/12/2026); si no, como cartel de precio regular."""
     pct_vale = _vale_salud().get(str(codigo).lstrip("0"))
-    linea = oferta_de_linea(laboratorio, producto)
+    linea = oferta_de_linea(laboratorio, producto, precio)
     base = dict(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
                 precio=float(precio))
     if linea and (not pct_vale or linea.descuento >= pct_vale):
@@ -477,7 +489,7 @@ def con_vale_salud(o: Oferta | None) -> Oferta | None:
         return o
     z = zafiro.ficha(o.codigo) or {}
     pct_vale = _vale_salud().get(str(o.codigo).lstrip("0"), 0)
-    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio, o.producto)
+    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio, o.producto, regular)
     if max(pct_vale, linea.descuento if linea else 0) > carteles.beneficio(o):
         return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, z.get("laboratorio") or o.laboratorio, regular)
     return o
