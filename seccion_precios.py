@@ -2544,6 +2544,11 @@ ICONO_PISTOLA = """<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="
 <line x1="14" y1="15.5" x2="14" y2="20.5"/><line x1="17" y1="15.5" x2="17" y2="20.5"/><line x1="20" y1="15.5" x2="20" y2="20.5"/></g>
 <path d="M36 14 L62 6 M36 20 L62 20 M36 26 L62 34" stroke="#EF4444" stroke-width="2.4" stroke-linecap="round" class="rayo"/>
 </svg>"""
+_BARRAS = [(0,3),(5,1),(8,2),(12,1),(15,3),(21,1),(24,2),(28,1),(31,1),(34,3),(40,1),(43,2),(47,1),(50,3),(56,1),(59,2),(63,1),(66,3),(72,1),(75,2),(79,1),(82,3)]
+ICONO_BARRAS = ('<svg viewBox="0 0 88 40" width="190" height="86" aria-hidden="true" style="display:block;margin:0 auto">'
+                + "".join(f'<rect x="{x}" y="2" width="{w}" height="36" fill="#156c76"/>' for x, w in _BARRAS)
+                + '<rect x="0" y="19" width="88" height="2.4" fill="#EF4444" class="rayo"/></svg>')
+
 ESTILO_PISTOLA = """<style>
 .st-key-pistola { border: 3px solid #1E9AA8; border-radius: 1.2rem; padding: .9rem 1rem 1rem !important;
   background: linear-gradient(135deg, #e4f5f7, #ffffff); box-shadow: 0 4px 14px rgba(30, 154, 168, .25); gap: .6rem; }
@@ -2560,11 +2565,14 @@ ESTILO_PISTOLA = """<style>
 </style>"""
 
 
-def _caja_pistola(placeholder: str = "▮▮▮ esperando código", al_cambiar=None) -> None:
+def _caja_pistola(placeholder: str = "▮▮▮ esperando código", al_cambiar=None, barras: bool = False) -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     with st.container(key="pistola"):
-        st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
-                    '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
+        if barras:  # consultas: el dibujo de un código de barras, grande, arriba de la caja (Edu, 18/12/2026)
+            st.markdown(f'<div class="dibujo-barras">{ICONO_BARRAS}</div>', unsafe_allow_html=True)
+        else:
+            st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
+                        '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_cambiar or al_escanear,
                       placeholder=placeholder, label_visibility="collapsed")
@@ -2782,9 +2790,13 @@ ESTILO_VERIFICADOR = """<style>
   font-weight: 700; text-align: center; }
 .st-key-pistola_verificador .cabeza-pistola { display: none; }
 /* El escáner grande y que llame la atención (Edu, 18/12/2026) */
-.st-key-pistola_verificador .st-key-pistola { border-width: 4px; padding: 1.1rem 1rem 1.2rem !important;
+/* Menos larga (no de lado a lado), más ancha/gruesa y con el dibujo del código de barras (Edu, 18/12/2026) */
+.st-key-pistola_verificador { max-width: 620px; margin-left: auto; margin-right: auto; }
+.st-key-pistola_verificador .dibujo-barras { text-align: center; padding-bottom: 1.1rem; }
+.st-key-pistola_verificador .st-key-pistola [data-baseweb="input"] { min-height: 6.5rem; }
+.st-key-pistola_verificador .st-key-pistola { border-width: 4px; padding: 1.4rem 1.2rem 1.6rem !important;
   animation: latido 1.6s ease-in-out infinite; }
-.st-key-pistola_verificador .st-key-pistola input { font-size: 2.1rem !important; min-height: 5.2rem; }
+.st-key-pistola_verificador .st-key-pistola input { font-size: 2.1rem !important; min-height: 6.5rem; }
 .st-key-pistola_verificador .st-key-pistola input::placeholder { font-size: 1.25rem; font-weight: 700; color: #156c76; }
 @keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(30,154,168,.55); } 50% { box-shadow: 0 0 0 10px rgba(30,154,168,0); } }
 </style>"""
@@ -2798,15 +2810,38 @@ _PIE_FESTIVO = ('<div style="text-align:center;color:#c62828;font-weight:700;mar
                 '❄️ Una Navidad llena de salud ❄️</div>')
 # Al entrar, el cursor va solo a la caja de escanear (Edu, 18/12/2026); en el celular también.
 _SCRIPT_FOCO_INICIAL = """<script>
-const doc = window.parent.document;
+const doc = window.parent.document, w = window.parent;
+const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
+function caja() { return doc.querySelector('.st-key-pistola input'); }
+function libre() {
+  const a = doc.activeElement;
+  return !a || a === doc.body || a === doc.documentElement || !/^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(a.tagName);
+}
+function enfocar() { const c = caja(); if (c && libre()) { c.focus({preventScroll: true}); return true; } return false; }
+// Al entrar: reintenta unos 15 segundos (en la nube la caja puede tardar en aparecer).
 let n = 0;
 const t = setInterval(() => {
-  const caja = doc.querySelector('.st-key-pistola input');
-  const a = doc.activeElement;
+  const c = caja(), a = doc.activeElement;
   const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-  if (caja && !escribiendo) { caja.focus({preventScroll: true}); clearInterval(t); }
-  if (++n > 20) clearInterval(t);
-}, 150);
+  if (c && !escribiendo) { c.focus({preventScroll: true}); if (doc.activeElement === c) clearInterval(t); }
+  if (++n > 60) clearInterval(t);
+}, 250);
+// En la PC, si el cursor quedó en el aire (se hizo clic en el fondo, o la ventana recién se abrió) y se
+// escribe o escanea, el cursor va solo a la caja (Edu, 18/12/2026: "no está el cursor para escanear").
+if (!tactil) {
+  if (w.__foco_ini) {
+    doc.removeEventListener('keydown', w.__foco_ini[0], true);
+    doc.removeEventListener('pointerup', w.__foco_ini[1], true);
+    w.removeEventListener('focus', w.__foco_ini[2], true);
+  }
+  const al_tecla = (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey) enfocar(); };
+  const al_clic = (e) => { if (!e.target.closest || !e.target.closest('input,textarea,select,button,a,[role=button],[data-testid=stFileUploader]')) setTimeout(enfocar, 0); };
+  const al_ventana = () => setTimeout(enfocar, 0);
+  w.__foco_ini = [al_tecla, al_clic, al_ventana];
+  doc.addEventListener('keydown', al_tecla, true);
+  doc.addEventListener('pointerup', al_clic, true);
+  w.addEventListener('focus', al_ventana, true);
+}
 </script>"""
 
 
@@ -3028,7 +3063,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         st.markdown(f"## {titulo}")
     _reloj()
     with st.container(key="pistola_verificador"):
-        _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar)
+        _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     _escanear_con_foto()  # Edu (18/12/2026): también se puede escanear con una foto
     _cinta()  # "Felices Fiestas" abajo del escáner
     _foco_inicial()
