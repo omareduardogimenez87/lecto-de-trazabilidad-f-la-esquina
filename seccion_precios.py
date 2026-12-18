@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import dataclasses
 import html
 import re
 
@@ -521,6 +522,13 @@ def _oferta_de_codigo(codigo: str):
     if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
         # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
         o = oferta_sin_oferta(codigo, z["producto"], z["presentacion"], z["laboratorio"], zafiro.precio(codigo))
+    # Oferta de precio fijo sin precio regular: el regular es el de Zafiro y el % se calcula contra ese precio
+    # (Edu, 11/12/2026, opción A; pedido del 18/12/2026 para la consulta y el escáner).
+    if (o is not None and o.precio is None and o.precio_oferta is not None
+            and o.origen not in ("precio", "vale_salud", "linea")):
+        regular = zafiro.precio(codigo) or (zafiro.precio(o.codigo) if o.codigo else None)
+        if regular and regular > o.precio_oferta:
+            o = dataclasses.replace(o, precio=regular)
     return o
 
 
@@ -2740,7 +2748,18 @@ def _lista_del_escaner(con_fotos: bool = False) -> None:
 ESTILO_VERIFICADOR = """<style>
 .st-key-verificador { background: #fff; border-radius: 1.4rem; box-shadow: 0 4px 18px rgba(0,0,0,.18); overflow: hidden;
   padding: 0 !important; gap: 0 !important; }
-.verif-cuenta { position: absolute; top: .5rem; right: .7rem; min-width: 2.4rem; height: 2.4rem; border-radius: 1.2rem;
+.verif-cartel { margin: .8rem; padding: .7rem .6rem 3rem; border-top: 6px double #000; border-bottom: 6px double #000;
+  text-align: center; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #000; }
+.verif-cartel .nom { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
+.verif-cartel .cod { font-size: 1.15rem; margin-top: .15rem; }
+.verif-cartel .reg { font-size: 1.6rem; font-weight: 700; margin-top: .5rem; }
+.verif-cartel .pct { font-size: 2.3rem; font-weight: 700; text-decoration: underline; margin-top: .2rem; }
+.verif-cartel .pct small { font-size: 1.6rem; }
+.verif-cartel .grande { font-size: clamp(2.1rem, 10.5vw, 3.6rem); font-weight: 700; letter-spacing: .03em; line-height: 1.15; white-space: nowrap; }
+.verif-cartel .chico { font-size: 1.3rem; font-weight: 700; margin-top: .4rem; }
+.verif-cartel .vig { font-size: 1rem; font-weight: 700; margin-top: .5rem; }
+.verif-cartel .con-foto { display: flex; align-items: center; gap: .7rem; text-align: left; }
+.verif-cuenta { position: absolute; bottom: .6rem; right: .7rem; top: auto; min-width: 2.4rem; height: 2.4rem; border-radius: 1.2rem;
   background: #1E9AA8; color: #fff; font-size: 1.5rem; font-weight: 900; display: flex; align-items: center;
   justify-content: center; padding: 0 .5rem; }
 .st-key-verificador { position: relative; }
@@ -2771,6 +2790,35 @@ ESTILO_VERIFICADOR = """<style>
 </style>"""
 
 SEGUNDOS_VERIFICADOR = 3
+# Decoración navideña (Edu, 18/12/2026): para sacarla después de las fiestas, FESTIVO = False.
+FESTIVO = True
+_CINTA_FESTIVA = ('<div style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
+                  'font-weight:800;font-size:1.25rem;border-radius:14px;margin-bottom:.5rem">🎄 ¡Felices Fiestas! 🎄</div>')
+_PIE_FESTIVO = ('<div style="text-align:center;color:#c62828;font-weight:700;margin-top:.5rem">'
+                '❄️ Una Navidad llena de salud ❄️</div>')
+# Al entrar, el cursor va solo a la caja de escanear (Edu, 18/12/2026); en el celular también.
+_SCRIPT_FOCO_INICIAL = """<script>
+const doc = window.parent.document;
+let n = 0;
+const t = setInterval(() => {
+  const caja = doc.querySelector('.st-key-pistola input');
+  const a = doc.activeElement;
+  const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  if (caja && !escribiendo) { caja.focus({preventScroll: true}); clearInterval(t); }
+  if (++n > 20) clearInterval(t);
+}, 150);
+</script>"""
+
+
+def _cinta() -> None:
+    if FESTIVO:
+        st.markdown(_CINTA_FESTIVA, unsafe_allow_html=True)
+
+
+def _foco_inicial() -> None:
+    if not st.session_state.get("_foco_inicial"):
+        st.session_state["_foco_inicial"] = True
+        components.html(_SCRIPT_FOCO_INICIAL, height=0)
 _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center;color:#156c76">
 <div id="h" style="font-size:54px;font-weight:900;letter-spacing:3px;line-height:1.05"></div>
 <div id="f" style="font-size:18px;font-weight:600;color:#6b7b80;text-transform:capitalize"></div></div>
@@ -2787,7 +2835,7 @@ tic(); setInterval(tic, 1000);
 def _reloj() -> None:
     """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026)."""
     components.html(_RELOJ, height=96)
-SEGUNDOS_CONSULTA = 6  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026)
+SEGUNDOS_CONSULTA = 15  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15)
 _SCRIPT_VOLVER_AL_ESCANER = """<script>
 const doc = window.parent.document;
 const caja = doc.querySelector('.st-key-pistola input');
@@ -2810,6 +2858,51 @@ def _fin_del_cuadro() -> None:
         components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)
 
 
+def _foto_html(o, codigo: str) -> str:
+    """La foto del producto (la misma del Asistente), si ya está; si todavía se busca, el cuadro se completa solo
+    en la próxima vuelta del reloj."""
+    try:
+        nombre = f"{o.producto} {o.presentacion}".strip()
+        foto, _ = miniaturas.foto_sin_esperar(codigo or o.codigo, nombre, o.laboratorio or "")
+    except Exception:
+        return ""
+    if not foto:
+        return ""
+    if not str(foto).startswith("http"):
+        try:
+            ruta = Path(str(foto))
+            tipo = "png" if ruta.suffix.lower() == ".png" else "jpeg"
+            foto = f"data:image/{tipo};base64," + base64.b64encode(ruta.read_bytes()).decode()
+        except OSError:
+            return ""
+    return f'<img src="{html.escape(str(foto))}" alt="" style="height:7.5rem;max-width:7.5rem;object-fit:contain;border-radius:.6rem">'
+
+
+def _cartel_pantalla(c, foto: str = "") -> str:
+    """El resultado con el mismo formato del cartel impreso (Edu, 18/12/2026): nombre, código, PRECIO REGULAR
+    tachado, % DTO y el precio grande, y la vigencia al pie."""
+    e = html.escape
+    texto = f'<div class="nom">{e(c.nombre)}</div><div class="cod">{e(c.linea2)}</div>'
+    if foto:
+        texto = f'<div class="con-foto">{foto}<div style="flex:1">{texto}</div></div>'
+    if c.formato == "P":
+        cuerpo = f'<div class="reg">PRECIO REGULAR</div><div class="grande">{carteles.plata(c.regular)}</div>'
+    elif c.formato == "A":  # 2x1: arriba chico "OFERTA PAGÁS C/U $mitad", abajo grande "2X1 PAGÁS $precio"
+        cuerpo = (f'<div class="chico">OFERTA PAGÁS C/U {carteles.plata(c.regular / 2)}</div>'
+                  f'<div class="pct" style="text-decoration:none">2X1 PAGÁS</div>'
+                  f'<div class="grande">{carteles.plata(c.regular)}</div>')
+    elif c.formato == "linea":
+        cuerpo = f'<div class="grande">{e(c.texto_oferta)}</div>'
+    else:
+        reg = (f'<div class="reg">PRECIO REGULAR <s>{carteles.plata(c.regular)}</s></div>' if c.regular else "")
+        pct = (f'<div class="pct">{round(c.descuento * 100):g}%<small>DTO</small></div>' if c.descuento
+               else '<div class="pct" style="text-decoration:none">OFERTA</div>')
+        cuerpo = reg + pct + f'<div class="grande">{carteles.plata(c.oferta)}</div>'
+    vig = c.vigencia()
+    return (f'<div class="verif-cartel">{texto}{cuerpo}' + (f'<div class="vig">{e(vig)}</div>' if vig else "")
+            + (_PIE_FESTIVO if FESTIVO else "") + "</div>")
+
+
 def _datos_verificador(it: dict, publico: bool = False) -> str:
     """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
     o, dia = it["oferta"], hoy()
@@ -2824,11 +2917,16 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
     nombre = html.escape(f"{o.producto} {o.presentacion}".strip())
     lab = f"<small>{html.escape(o.laboratorio)}</small>" if o.laboratorio else ""
     cabeza = f'<div class="verif-nombre">{nombre}{lab}</div>'
+    if publico and (foto := _foto_html(o, it["codigo"])):  # ?consulta: con la foto del producto (Edu, 18/12/2026)
+        cabeza = (f'<div style="display:flex;align-items:center;gap:.8rem;border-bottom:3px solid #e3e8ea">{foto}'
+                  f'<div class="verif-nombre" style="flex:1;border:none">{nombre}{lab}</div></div>')
     estado = carteles.estado(o, dia, it["precio"])
     if estado != carteles.LISTO:
         motivo = carteles.por_que_no(o, it["precio"]) or ("Oferta vencida." if estado == carteles.VENCIDA else "Sin modelo de cartel.")
         return cabeza + f'<div class="verif-aviso">⚠️ {html.escape(motivo)} Completalo abajo.</div>'
     c = carteles.cartel_de(o, it["precio"], it["leyenda"])
+    if publico:  # clientes: el mismo formato del cartel impreso, con la foto si está
+        return _cartel_pantalla(c, _foto_html(o, it["codigo"]))
     pie = f'<div class="verif-codigo">Código: {html.escape(it["codigo"] or o.codigo or "")}</div>'
     if c.formato == "P":
         etiqueta, importe, tachado = '<div class="etiqueta regular">PRECIO REGULAR</div>', carteles.plata(c.regular), ""
@@ -2856,14 +2954,12 @@ def _pantalla_verificador() -> None:
     st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
     tanda = _tanda()
     mostrar = bool(tanda) and time.time() < st.session_state.get("_verif_hasta", 0)
-    with st.container(key="verificador"):
-        if mostrar:
+    if mostrar:  # sin el recuadro de espera (Edu, 18/12/2026): cuando no hay resultado, no se ve nada
+        with st.container(key="verificador"):
             st.session_state["_verif_mostrando"] = True
             st.markdown(_cuenta(st.session_state["_verif_hasta"]) + _datos_verificador(tanda[-1]), unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
-                        unsafe_allow_html=True)
-            _fin_del_cuadro()
+    else:
+        _fin_del_cuadro()
 
 
 def _consultar_codigo(codigo: str) -> None:
@@ -2890,15 +2986,13 @@ def _pantalla_publica() -> None:
 
     st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
     item = st.session_state.get("_pub_item")
-    with st.container(key="verificador"):
-        if item and time.time() < st.session_state.get("_pub_hasta", 0):
+    if item and time.time() < st.session_state.get("_pub_hasta", 0):
+        with st.container(key="verificador"):
             st.session_state["_verif_mostrando"] = True
             st.markdown(_cuenta(st.session_state["_pub_hasta"]) + _datos_verificador(item, publico=True),
                         unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
-                        unsafe_allow_html=True)
-            _fin_del_cuadro()
+    else:
+        _fin_del_cuadro()
 
 
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR) -> None:
@@ -2908,10 +3002,12 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     st.session_state["_modo_verificador"] = True
     st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
-        st.markdown(f"## 📟 {titulo}")
+        st.markdown(f"## {titulo}")
+    _cinta()
     _reloj()
     with st.container(key="pistola_verificador"):
-        _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter", al_cambiar=_al_consultar)
+        _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar)
+    _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
     _pantalla_publica()
@@ -2931,9 +3027,11 @@ def mostrar_escaner(con_fotos: bool = True) -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     _juntar_repetidos()
     st.session_state["_modo_verificador"] = True
+    _cinta()
     _reloj()
     with st.container(key="pistola_verificador"):
-        _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter")
+        _caja_pistola("Escaneá o escribí el nombre")
+    _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"])
     _pantalla_verificador()
