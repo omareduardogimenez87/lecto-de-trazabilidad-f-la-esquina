@@ -30,7 +30,7 @@ import streamlit.components.v1 as components
 
 from lector import pedidos_asistente
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
-import frases_carga
+import animaciones_carga
 import animacion
 import en_linea
 import ticket_ui
@@ -139,7 +139,7 @@ if (!doc.getElementById('script-cargando-v8')) {
   const s = doc.createElement('script');
   s.id = 'script-cargando-v8';
   s.textContent = `(() => {
-    const SALUDOS = __SALUDOS__, FRASES = __FRASES__;
+    const ANIMACIONES = __ANIMACIONES__;
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
     // tipo: 'foto' (se elige una foto), 'enter' (se escribe y se aprieta Enter o la pistola) o 'clic' (botón).
     // espera: cuánto esperar a que la app empiece a trabajar (una foto primero se sube).
@@ -203,6 +203,18 @@ if (!doc.getElementById('script-cargando-v8')) {
       const c = document.getElementById('aviso-cargando');
       if (c) { c.classList.add('saliendo'); setTimeout(() => c.remove(), 250); }
     }
+    // Las navideñas solo se muestran del 1/12 al 6/1.
+    function esNavidad() { const f = new Date(), m = f.getMonth() + 1, d = f.getDate(); return m === 12 || (m === 1 && d <= 6); }
+    let bolsaAn = [], ultimaAn = null, estiloAn = null;
+    function siguienteAnimacion() {
+      const hay = ANIMACIONES.filter(x => !x.navidad || esNavidad());
+      if (!bolsaAn.length) {
+        bolsaAn = hay.slice().sort(() => Math.random() - .5);
+        if (bolsaAn.length > 1 && bolsaAn[bolsaAn.length - 1] === ultimaAn) bolsaAn.unshift(bolsaAn.pop());
+      }
+      ultimaAn = bolsaAn.pop();
+      return ultimaAn;
+    }
     // textos: lo que dice el cartel (si son varios, van cambiando). espera: cuánto esperar a que la app
     // empiece a trabajar (la foto primero se sube; la búsqueda arranca enseguida).
     function mostrar(textos, espera, donde) {
@@ -210,49 +222,18 @@ if (!doc.getElementById('script-cargando-v8')) {
       if (c) c.remove();
       c = document.createElement('div');
       c.id = 'aviso-cargando';
-      c.innerHTML = '<div class="aviso-caja"><div class="aviso-anillo"><div class="aviso-rueda"></div><div class="aviso-cara"></div></div>'
-        + '<div class="aviso-nombre"></div><div class="aviso-texto"></div><div class="aviso-puntos"><i></i><i></i><i></i></div></div>';
-      // Con el dibujo y el nombre de quien está usando la app (pedido de Edu, 2/12/2026). Lo anota animacion.py.
-      // En la Bandeja de Germán el que trabaja es Germán, no el último que se eligió (pedido de Edu, 2/12/2026).
-      const enBandeja = donde && donde.closest && donde.closest('[class*="st-key-bandeja_german"]');
-      const p = (enBandeja && window.__persona_german) || window.__persona, cara = c.querySelector('.aviso-cara');
-      if (p && p.img) cara.style.backgroundImage = 'url("' + p.img + '")';
-      else if (p && p.emoji) { cara.textContent = p.emoji; cara.classList.add('emoji'); }
-      else cara.classList.add('punto');
-      // Frases graciosas al azar mientras espera (pedido de Edu, 2/12/2026): están en frases_carga.py.
-      const nombre = (p && p.nombre) || '';
-      const conNombre = f => nombre ? f.split('{n}').join(nombre) : f.split('{n}').join('').replace(/^[!, ]+/, '');
-      const azar = l => l[Math.floor(Math.random() * l.length)];
-      c.querySelector('.aviso-nombre').textContent = nombre ? conNombre(azar(SALUDOS)) : '';
+      // Solo una animación, sin texto ni nombre (pedido de Edu, 18/12/2026): están en animaciones_carga.py.
+      // Se alternan siempre: una distinta cada vez, sin repetir hasta que pasaron todas.
+      const a = siguienteAnimacion();
+      c.innerHTML = '<div class="aviso-caja"><div class="aviso-escena">' + a.html + '</div></div>';
       document.body.appendChild(c);
-      const texto = c.querySelector('.aviso-texto');
-      // Primero lo que está haciendo; después, chistes y refranes sin repetir hasta que se acaben.
-      let bolsa = [];
-      const otraFrase = () => {
-        if (!bolsa.length) bolsa = FRASES.slice().sort(() => Math.random() - .5);
-        return conNombre(bolsa.pop());
-      };
-      const cola = textos.slice(1);
-      texto.textContent = textos[0];
-      clearTimeout(rota);
-      // Se intercalan: una frase graciosa, lo que está haciendo, otra frase… (las frases duran más, para leerlas).
-      let toca_frase = true;
-      const siguiente = demora => { rota = setTimeout(() => {
-        const es_frase = toca_frase || !cola.length;
-        const t = es_frase ? otraFrase() : cola.shift();
-        toca_frase = !toca_frase;
-        texto.classList.remove('entra'); void texto.offsetWidth; texto.classList.add('entra');
-        texto.textContent = t;
-        siguiente(es_frase ? 2800 : 1400);
-      }, demora); };
-      siguiente(1200);
       // Se saca cuando la app terminó: dejó de trabajar y siguió quieta un momento
       // (a veces se vuelve a dibujar una o dos veces seguidas). Tope: 2 minutos.
       const inicio = Date.now();
       let empezo = trabajando(), quieta = 0;
       if (mira) mira.disconnect();
-      const a = app();
-      if (a) { mira = new MutationObserver(() => { if (trabajando()) empezo = true; }); mira.observe(a, {attributes: true}); }
+      const ap = app();
+      if (ap) { mira = new MutationObserver(() => { if (trabajando()) empezo = true; }); mira.observe(ap, {attributes: true}); }
       clearInterval(reloj);
       reloj = setInterval(() => {
         if (trabajando()) { empezo = true; quieta = 0; }
@@ -320,38 +301,20 @@ if (!doc.getElementById('script-cargando-v8')) {
       border: 2px solid #8B5A9E; border-radius: 1.2rem; padding: 1.4rem 1.6rem 1.1rem; font-size: 1.2rem; font-weight: 700;
       text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);
       animation: aviso-late 1.8s ease-in-out infinite; }
-    #aviso-cargando .aviso-anillo { position: relative; width: 4.4rem; height: 4.4rem; margin: 0 auto .7rem; }
-    #aviso-cargando .aviso-rueda { position: absolute; inset: 0; border-radius: 50%;
-      border: 4px solid #e6d9ec; border-top-color: #8B5A9E; border-right-color: #c9a7d6; animation: aviso-girar .9s linear infinite; }
-    #aviso-cargando .aviso-cara { position: absolute; inset: .5rem; border-radius: 50%; background: #f3ecf6 center / 85% no-repeat;
-      display: flex; align-items: center; justify-content: center; font-size: 2rem; animation: aviso-cabeza 1.2s ease-in-out infinite; }
-    #aviso-cargando .aviso-cara.punto { inset: 1.2rem; background: #d8e64a; animation: aviso-latido 1s ease-in-out infinite; }
-    #aviso-cargando .aviso-nombre { color: #8B5A9E; font-size: 1.25rem; margin-bottom: .2rem; }
-    #aviso-cargando .aviso-nombre:empty { display: none; }
-    @keyframes aviso-cabeza { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-.15rem) rotate(-6deg); }
-      75% { transform: translateY(-.15rem) rotate(6deg); } }
-    #aviso-cargando .aviso-texto { min-height: 4em; line-height: 1.35; max-width: 22rem; margin: 0 auto; }
-    #aviso-cargando .aviso-texto.entra { animation: aviso-texto .35s ease-out; }
-    #aviso-cargando .aviso-puntos { margin-top: .6rem; }
-    #aviso-cargando .aviso-puntos i { display: inline-block; width: .5rem; height: .5rem; margin: 0 .18rem; border-radius: 50%;
-      background: #8B5A9E; animation: aviso-punto 1.2s ease-in-out infinite; }
-    #aviso-cargando .aviso-puntos i:nth-child(2) { animation-delay: .2s; }
-    #aviso-cargando .aviso-puntos i:nth-child(3) { animation-delay: .4s; }
-    @keyframes aviso-girar { to { transform: rotate(360deg); } }
-    @keyframes aviso-latido { 0%, 100% { transform: scale(.6); opacity: .7; } 50% { transform: scale(1); opacity: 1; } }
-    @keyframes aviso-punto { 0%, 100% { transform: translateY(0); opacity: .35; } 50% { transform: translateY(-.35rem); opacity: 1; } }
+    #aviso-cargando .aviso-escena { position: relative; width: 12rem; height: 11rem; overflow: hidden; }
+    __CSS_ANIMACIONES__
     @keyframes aviso-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
-    @keyframes aviso-texto { from { opacity: 0; transform: translateY(.4rem); } to { opacity: 1; transform: none; } }
     @keyframes aviso-aparece { from { opacity: 0; } to { opacity: 1; } }`;
   doc.head.appendChild(estilo);
 }
 </script>
 """
-# Las frases graciosas del cartel (frases_carga.py). Sin comillas dobles ni barras: van dentro del código.
-for _f in frases_carga.SALUDOS + frases_carga.todas():
-    assert not any(x in _f for x in ('"', "\\", "`", "${")), _f
-SCRIPT_CARGANDO = (SCRIPT_CARGANDO.replace("__SALUDOS__", json.dumps(frases_carga.SALUDOS, ensure_ascii=False))
-                   .replace("__FRASES__", json.dumps(frases_carga.todas(), ensure_ascii=False)))
+# Las animaciones del cartel (animaciones_carga.py): van dentro del código, sin comillas dobles ni barras.
+animaciones_carga.validar()
+SCRIPT_CARGANDO = (SCRIPT_CARGANDO
+                   .replace("__ANIMACIONES__", json.dumps([{"html": a["html"], "navidad": a["navidad"]} for a in animaciones_carga.ANIMACIONES],
+                                                          ensure_ascii=False).replace("\\", ""))
+                   .replace("__CSS_ANIMACIONES__", "\n".join(a["css"] for a in animaciones_carga.ANIMACIONES)))
 components.html(SCRIPT_CARGANDO, height=0)
 
 # 📋 Copiar con un toque (pedido de Edu, 2/12/2026): en Trazabilidad, en la bandeja de Germán y en el Asistente,
