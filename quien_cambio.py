@@ -1,4 +1,4 @@
-"""🕵️ Quién cambió precios (pedido de Edu, 18/12/2026): lista fácil de leer, solo para Omar.
+"""🕵️ Trazabilidad de precios (pedido de Edu, 18/12/2026): lista fácil de leer, solo para Omar.
 
 Cada precio cargado o corregido en la app queda anotado con quién, qué producto, precio anterior y nuevo,
 y día y hora (lector.registro.leer_cambios). Los saltos grandes llevan ⚠️ para encontrar rápido un error.
@@ -71,7 +71,7 @@ def linea(f) -> str:
 
 
 def mostrar(donde: str = "omar") -> None:
-    with st.expander("🕵️ Quién cambió precios", key=f"quien_cambio_{donde}"):
+    with st.expander("🕵️ Trazabilidad de precios", key=f"quien_cambio_{donde}"):
         k = f"cambios_periodo_{donde}"
         if not st.session_state.get(k):
             st.session_state[k] = "hoy"
@@ -97,4 +97,4 @@ def mostrar(donde: str = "omar") -> None:
             "fecha": "Fecha", "usuario": "Quién", "codigo": "Código", "producto": "Producto",
             "presentacion": "Presentación", "anterior": "Precio anterior", "nuevo": "Precio nuevo", "accion": "Qué hizo"})
         st.download_button("📥 Bajar Excel", salida.to_csv(index=False, sep=";").encode("utf-8-sig"),
-                           file_name="quien_cambio_precios.csv", mime="text/csv", key=f"cambios_bajar_{donde}")
+                           file_name="trazabilidad_de_precios.csv", mime="text/csv", key=f"cambios_bajar_{donde}")

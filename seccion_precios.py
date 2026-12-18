@@ -2247,7 +2247,7 @@ def validar_en_trazabilidad(clave: str) -> None:
         informe_precios.mostrar("omar")
         import quien_cambio
 
-        quien_cambio.mostrar("omar")  # 🕵️ quién cambió precios (pedido de Edu, 18/12/2026)
+        quien_cambio.mostrar("omar")  # 🕵️ Trazabilidad de precios (pedido de Edu, 18/12/2026)
         import comparar_zafiro  # pantalla temporal del 11/12/2026: borrar cuando Omar termine
 
         comparar_zafiro.mostrar()
