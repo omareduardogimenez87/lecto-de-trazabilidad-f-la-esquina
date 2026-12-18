@@ -20,7 +20,7 @@ def test_pdf_valido():
     assert pdf.startswith(b"%PDF")
 
 
-def test_todos_en_una_sola_hoja():
+def test_una_hoja_por_ticket_para_que_corte():
     pdf = t.pdf(5)
-    assert pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") == 1
-    assert t.alto_hoja(5) > 5 * t.ALTO_MM
+    assert pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") == 5
+    assert t.ALTO_MM >= t.ANCHO_MM  # nunca apaisada

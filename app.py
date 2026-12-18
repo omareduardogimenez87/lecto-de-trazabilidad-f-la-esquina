@@ -592,13 +592,14 @@ def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> No
 
 
 def machete_codigos_operacion() -> None:
-    """Tabla completa de códigos de operación por laboratorio, en un desplegable (copiar con un toque)."""
+    """Códigos de operación por laboratorio/proveedor en un desplegable: un toque en el código lo copia solo
+    (SCRIPT_COPIAR copia cualquier st.code al tocarlo)."""
     filas = codigos_de_operacion(_mtime_codigos())
     if not filas:
         return
-    with st.expander("🧾 Códigos de operación por laboratorio"):
+    with st.expander("🧾 Códigos de descuentos por laboratorio/proveedores"):
         ayuda_oculta("Para cargar en Zafiro las ofertas del mes de cada laboratorio (cartel naranja de la farmacia). "
-                     "Tocá el ícono de copiar de cada código.")
+                     "Tocá un código y se copia solo.")
         ultimo = None
         for f in filas:
             if f.laboratorio != ultimo:
@@ -2883,7 +2884,7 @@ VISTAS_POR_PERFIL = {
     "Germán": ["🕒 Horarios de la semana", "🗺️ Obras sociales por sucursal", "🏥 Obras sociales en la Mitre",
                "📘 Instructivos"],
 }
-DESCUENTOS_ETIQUETA = "🎟️ Descuentos por laboratorio"
+DESCUENTOS_ETIQUETA = "🎟️ Códigos de descuentos por laboratorio/proveedores"
 
 
 def vistas_del_perfil() -> list[str]:
@@ -3034,6 +3035,9 @@ GRUPOS_ACCESOS = [
 def _al_tocar_grupo(k: str) -> None:
     """Se tocó un botón de un grupo: queda elegido ese (y se suelta el de los otros grupos)."""
     st.session_state["consulta_cat"] = st.session_state.get(k)
+    # Edu (18/12/2026): al elegir uno, el resto se repliega. La llave del desplegable cambia en cada elección,
+    # así vuelve a nacer cerrado (el título queda fijo).
+    st.session_state["accesos_vez"] = st.session_state.get("accesos_vez", 0) + 1
     for i in range(len(GRUPOS_ACCESOS)):
         if f"acc_grupo_{i}" != k:
             st.session_state[f"acc_grupo_{i}"] = None
@@ -3061,7 +3065,7 @@ def grilla_de_accesos(opciones: list[str]) -> None:
     elegida = st.session_state.get("consulta_cat")
     if elegida:
         st.markdown(f"#### {elegida}")
-        with st.expander("🔄 Ver otro", key="accesos_ver_otro"):  # título fijo: si cambia, en el celular se traba
+        with st.expander("🔄 Ver otro", key=f"accesos_ver_otro_{st.session_state.get('accesos_vez', 0)}"):  # título fijo: si cambia, en el celular se traba
             _botones_por_grupo(opciones)
     else:
         with st.container(key="categorias"):
