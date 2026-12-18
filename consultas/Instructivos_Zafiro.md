@@ -95,13 +95,14 @@ vigencia: desde 17/12/2026
 - **Paciente sin insulinas cargadas:** que consulte su esquema en la **APP IOSEP** o vaya al **Centro de Calidad de Vida** en Casa Central de IOSEP.
 - Este plan **convive con SantiagoMED** un tiempo, hasta que se normalice la entrega de insulinas.
 
-## SAT (SATSAID): afiliados que solo reciben el recetario oficial
+## SAT (SATSAID): recetario oficial y avisos por afiliado
 claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
-estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · ⚠️ SAT no figura en la tabla de obras sociales de la Mitre: confirmar cómo se trabaja
-1. Cuando **SAT avisa** que un afiliado **solo puede recibir el recetario oficial de SAT**, se le entrega **únicamente lo que está dentro del recetario**, y se saca **en cuenta corriente**.
-2. **Lo que no esté en el recetario no se le puede entregar**: ni perfumería ni medicamentos.
-3. El recetario oficial de SAT es el **SATSAID, Serie "B"**, con número impreso. Trae lugar para los **Rp**, tamaño y cantidad de envases, precio unitario e importe; el **médico** (nombre y matrícula); la **farmacia** (nombre o sello y firma); la **firma del beneficiario**; y los totales: **total de la factura**, **a cargo del beneficiario** y **a cargo de S.A.T. Sgo.**. Hay que **adjuntar los troqueles**.
-- El nombre y el CUIL del afiliado avisado **no se cargan en la app**: la lista de afiliados con aviso la pasa Germán por el grupo del equipo.
+estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Edu confirmó que el aviso es solo para ese afiliado
+1. SAT puede **avisar de un afiliado puntual** que **solo puede recibir el recetario oficial de SAT**. Vale **solo para ese afiliado** (no para todos los de SAT).
+2. Con ese afiliado: se entrega **únicamente lo que está dentro del recetario**, y se saca **en cuenta corriente**. **Lo que no esté en el recetario no se le entrega**: ni perfumería ni medicamentos.
+3. Los afiliados con aviso los pasa **Germán por el grupo del equipo**: **no se cargan en la app** (ni nombre ni CUIL).
+4. El **recetario oficial de SAT** es el **SATSAID, Serie "B"**, con número impreso. Trae lugar para los **Rp**, tamaño y cantidad de envases, precio unitario e importe; el **médico** (nombre y matrícula); la **farmacia** (nombre o sello y firma); la **firma del beneficiario**; y los totales: **total de la factura**, **a cargo del beneficiario** y **a cargo de S.A.T. Sgo.**. Hay que **adjuntar los troqueles**.
+- ⚠️ Falta confirmar el convenio y cómo se valida SAT en la Mitre (no se cargó porque no se informó).
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores
