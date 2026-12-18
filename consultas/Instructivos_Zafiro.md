@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-12-17 (IOSEP Plan Insulinas; antes: Osprera, OSPE, Municipal, Jerárquicos, OSDOP)
+actualizado: 2026-12-18 (SAT: aviso del recetario oficial; antes: IOSEP Plan Insulinas, Osprera, OSPE, Municipal, Jerárquicos, OSDOP)
 ---
 
 # Instructivos del mostrador
@@ -94,6 +94,14 @@ vigencia: desde 17/12/2026
 - **La validación no se puede revertir.**
 - **Paciente sin insulinas cargadas:** que consulte su esquema en la **APP IOSEP** o vaya al **Centro de Calidad de Vida** en Casa Central de IOSEP.
 - Este plan **convive con SantiagoMED** un tiempo, hasta que se normalice la entrega de insulinas.
+
+## SAT (SATSAID): afiliados que solo reciben el recetario oficial
+claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
+estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · ⚠️ SAT no figura en la tabla de obras sociales de la Mitre: confirmar cómo se trabaja
+1. Cuando **SAT avisa** que un afiliado **solo puede recibir el recetario oficial de SAT**, se le entrega **únicamente lo que está dentro del recetario**, y se saca **en cuenta corriente**.
+2. **Lo que no esté en el recetario no se le puede entregar**: ni perfumería ni medicamentos.
+3. El recetario oficial de SAT es el **SATSAID, Serie "B"**, con número impreso. Trae lugar para los **Rp**, tamaño y cantidad de envases, precio unitario e importe; el **médico** (nombre y matrícula); la **farmacia** (nombre o sello y firma); la **firma del beneficiario**; y los totales: **total de la factura**, **a cargo del beneficiario** y **a cargo de S.A.T. Sgo.**. Hay que **adjuntar los troqueles**.
+- El nombre y el CUIL del afiliado avisado **no se cargan en la app**: la lista de afiliados con aviso la pasa Germán por el grupo del equipo.
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores
