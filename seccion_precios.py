@@ -3182,6 +3182,30 @@ def _escanear_con_foto() -> None:
     st.rerun()
 
 
+def _kiosco(titulo: str) -> None:
+    """Auto Consultas Clientes: fondo difuminado de La Esquina, "¡Bienvenido!" y "Escaneá tu producto" (Edu, 18/12/2026)."""
+    import base64
+    from pathlib import Path
+    foto = Path(__file__).parent / "imagenes" / "fondo_menu_a.jpg"
+    fondo = ""
+    if foto.exists():
+        b64 = base64.b64encode(foto.read_bytes()).decode()
+        fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: -24px; z-index: 0; pointer-events: none;"
+                 " background: linear-gradient(rgba(255,255,255,.70), rgba(255,255,255,.70)),"
+                 f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(9px); }}"
+                 "[data-testid='stAppViewContainer'], [data-testid='stHeader'] { background: transparent !important; }"
+                 "[data-testid='stAppViewContainer'] { position: relative; z-index: 1; }")
+    st.markdown(f"<style>{fondo}"
+                ".kiosco-hola { text-align: center; font-size: clamp(2.4rem, 11vw, 3.6rem); font-weight: 900; color: #0D47A1;"
+                " line-height: 1.1; margin-top: .6rem; }"
+                ".kiosco-nombre { text-align: center; font-size: 1.05rem; font-weight: 700; color: #37474f; }"
+                ".kiosco-esc { text-align: center; font-size: clamp(1.7rem, 8vw, 2.4rem); font-weight: 900; color: #0D47A1; margin-top: 1.2rem; }"
+                ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
+                "</style>"
+                f'<div class="kiosco-hola">¡Bienvenido!</div><div class="kiosco-nombre">{html.escape(titulo)}</div>'
+                '<div class="kiosco-esc">Escaneá tu producto</div>', unsafe_allow_html=True)
+
+
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
                                 resultado_arriba: bool = False, con_foto: bool = True, subtitulo: str = "",
                                 equipo: bool = False) -> None:
@@ -3195,9 +3219,11 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         st.markdown(ESTILO_FILAS, unsafe_allow_html=True)
         st.markdown(ESTILO_ICONOS, unsafe_allow_html=True)
         _juntar_repetidos()
-    if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
+    if resultado_arriba:  # clientes: pantalla estilo verificador de supermercado (Edu, 18/12/2026, fondo 3 "fachada clara")
+        _kiosco(titulo)
+    elif titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
-    if subtitulo:
+    if subtitulo and not resultado_arriba:
         st.markdown(f'<div style="font-size:1.15rem;font-weight:700;margin-top:-.8rem;opacity:.85">{html.escape(subtitulo)}</div>',
                     unsafe_allow_html=True)
     if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
@@ -3207,6 +3233,8 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     # dibuja AL FINAL, dentro de este lugar reservado: si se dibujaba acá, en una carga lenta el primer refresco
     # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).
     zona_reloj = st.container()
+    if resultado_arriba:
+        st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
