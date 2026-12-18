@@ -836,6 +836,7 @@ def guardar_borrador(datos: dict, estado: str = BORRADOR) -> dict:
 
     fila = {c: str(datos.get(c, "") if datos.get(c) is not None else "") for c in COLUMNAS_BORRADORES}
     fila.update(id=uuid.uuid4().hex[:10], fecha=ahora().strftime(FORMATO_FECHA), estado=estado, validado_el="")
+    _anotar_cambios_de([fila], fila["propuso"], "Cargó precio" if estado == TEMPORAL else "Propuso precio")
     lugar = _lugar_borradores(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
@@ -867,6 +868,7 @@ def guardar_aprobados(lista: list[dict], valido: str) -> int:
         fila = {c: str(datos.get(c, "") if datos.get(c) is not None else "") for c in COLUMNAS_BORRADORES}
         fila.update(id=uuid.uuid4().hex[:10], fecha=ahora_, propuso=valido, estado=APROBADO, validado_el=ahora_)
         filas.append(fila)
+    _anotar_cambios_de(filas, valido, "Precio aprobado")
     lugar = _lugar_borradores(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
@@ -883,7 +885,7 @@ def guardar_aprobados(lista: list[dict], valido: str) -> int:
     return len(filas)
 
 
-def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None) -> None:
+def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None, persona: str = "") -> None:
     """Edu aprueba, rechaza o vuelve a borrador una propuesta (y puede corregirle el precio antes)."""
     lugar = _lugar_borradores()
     if lugar is None:
@@ -892,6 +894,10 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None)
     fila = df["id"] == id_borrador
     if not fila.any():
         return
+    if "precio" in (cambios or {}):
+        previo = df[fila].iloc[0]
+        _anotar_cambios_de([{**previo.to_dict(), "precio": cambios["precio"]}], persona or "Omar",
+                           "Corrigió precio", anterior=str(previo["precio"]))
     for col, valor in (cambios or {}).items():
         if col in COLUMNAS_BORRADORES:
             df.loc[fila, col] = "" if valor is None else str(valor)
@@ -1271,6 +1277,88 @@ def leer_uso() -> pd.DataFrame:
             return pd.DataFrame(columns=COLUMNAS_USO)
         df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
     return df.reindex(columns=COLUMNAS_USO, fill_value="").fillna("").reset_index(drop=True)
+
+
+# ------------------------------------------------------------ "Quién cambió precios" (pedido de Edu, 18/12/2026)
+# Una fila por cada precio cargado o corregido en la app: quién, qué producto, precio anterior y nuevo, cuándo.
+# Para que Omar vea quién se equivocó. En la PC: registros/cambios_precio.csv · En la nube: pestaña "Cambios de precio".
+PESTANA_CAMBIOS = "Cambios de precio"
+ARCHIVO_CAMBIOS = CARPETA / "cambios_precio.csv"
+COLUMNAS_CAMBIOS = ["fecha", "usuario", "codigo", "producto", "presentacion", "anterior", "nuevo", "accion"]
+
+
+def _lugar_cambios(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_CAMBIOS
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_CAMBIOS)
+    if hoja is not None or not crear:
+        return hoja
+    hoja = _nueva_pestana(libro, title=PESTANA_CAMBIOS, rows=2000, cols=len(COLUMNAS_CAMBIOS))
+    hoja.update([COLUMNAS_CAMBIOS], "A1", value_input_option="RAW")
+    return hoja
+
+
+def _anotar_cambios_de(filas: list[dict], usuario: str, accion: str, anterior: str | None = None) -> None:
+    """Anota (sin frenar el guardado) el cambio de precio de cada fila. El precio anterior es el último
+    cargado para el mismo código; si no hay, queda vacío (es el primero)."""
+    try:
+        previos: dict[str, str] = {}
+        if anterior is None:
+            df = leer_borradores()
+            for _, f in df.iterrows():
+                if f["precio"] and f["estado"] != RECHAZADO:
+                    previos[str(f["codigo"])] = str(f["precio"])
+        ahora_ = ahora().strftime(FORMATO_FECHA)
+        nuevas = []
+        for f in filas:
+            nuevo = str(f.get("precio") or "")
+            if not nuevo:
+                continue
+            ant = anterior if anterior is not None else previos.get(str(f.get("codigo", "")), "")
+            if ant and _numero(ant) == _numero(nuevo):
+                continue
+            nuevas.append([ahora_, usuario or "—", str(f.get("codigo", "")), str(f.get("producto", "")),
+                           str(f.get("presentacion", "")), ant, nuevo, accion])
+        if nuevas:
+            _en_segundo_plano(_escribir_cambios, nuevas)
+    except Exception:
+        pass
+
+
+def _numero(texto) -> float | None:
+    try:
+        return float(str(texto).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _escribir_cambios(filas: list[list[str]]) -> None:
+    lugar = _lugar_cambios(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_CAMBIOS)
+            w.writerows(filas)
+    else:
+        lugar.append_rows(filas, value_input_option="RAW")
+
+
+def leer_cambios() -> pd.DataFrame:
+    lugar = _lugar_cambios()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_CAMBIOS)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_CAMBIOS)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_CAMBIOS, fill_value="").fillna("").reset_index(drop=True)
 
 
 # ------------------------------------------------------------ orden de columnas de "📊 Trabajar con Excel" (Edu, 7/12/2026)

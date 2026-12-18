@@ -223,6 +223,12 @@ def _borradores() -> list[dict]:
 
 def _olvidar_borradores() -> None:
     _aprobados_cache.clear()
+    try:
+        import quien_cambio
+
+        quien_cambio.olvidar()
+    except Exception:
+        pass
 
 
 def plata_md(valor: float) -> str:
@@ -2226,7 +2232,7 @@ def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> Non
         cambios["precio"] = f"{float(precio):.2f}"
     if pct is not None and b.get("oferta") != "2x1":
         cambios["descuento"] = f"{pct / 100:.2f}"
-    registro.cambiar_borrador(b["id"], estado, cambios)
+    registro.cambiar_borrador(b["id"], estado, cambios, persona="Omar")
     animacion.listo('Aprobado' if estado == registro.APROBADO else 'Guardado')
     _olvidar_borradores()
 
@@ -2239,6 +2245,9 @@ def validar_en_trazabilidad(clave: str) -> None:
         import informe_precios
 
         informe_precios.mostrar("omar")
+        import quien_cambio
+
+        quien_cambio.mostrar("omar")  # 🕵️ quién cambió precios (pedido de Edu, 18/12/2026)
         import comparar_zafiro  # pantalla temporal del 11/12/2026: borrar cuando Omar termine
 
         comparar_zafiro.mostrar()
