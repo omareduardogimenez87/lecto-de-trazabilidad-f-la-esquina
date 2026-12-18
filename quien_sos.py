@@ -393,12 +393,13 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
             al_elegir(n)
 
     if compacta:
-        # Inicio más limpio (Edu, 18/12/2026): en la misma fila de "Entraste como" van solo el ✏️ y un 🔄 que abre
-        # a los demás; sin la fila de nombre ni el desplegable "Cambiar de usuario".
-        lapiz(elegido, usuarios, donde, "✏️ Dibujo")
-        if len(usuarios) < 2:
-            return
-        cont = st.popover("🔄 Cambiar", help=f"Ahora sos {usuarios[elegido].get('boton') or elegido}. Tocá para cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
+        # Pegado a la tarjeta "Entraste como": un solo desplegable con ✏️ Mi dibujo y 🔄 cambiar de usuario (Edu, 18/12/2026).
+        cont = st.expander(f"Mi usuario · {usuarios[elegido].get('boton') or elegido}",
+                           key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
+        with cont:
+            lapiz(elegido, usuarios, donde, "✏️ Mi dibujo y apodo")
+            if len(usuarios) > 1:
+                st.caption("🔄 Cambiar de usuario")
     else:
         with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
                           horizontal_alignment="distribute"):
@@ -407,6 +408,8 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
         if len(usuarios) < 2:
             return
         cont = st.expander("Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
+    if len(usuarios) < 2:
+        return
     with cont:
         for sector, nombres in sectores.items():
             if len(sectores) > 1:
