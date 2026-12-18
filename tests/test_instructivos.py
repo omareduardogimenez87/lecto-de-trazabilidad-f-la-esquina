@@ -153,3 +153,6 @@ def test_luz_y_fuerza_es_osfatlyf():
         assert r and r[0].nombre.startswith("Osfatlyf") and r[0].estado == "si", q
     t = instructivo_obra.detalle(respuesta.obra_en_la_pregunta("luz y fuerza", obras)[0])
     assert "Forzar descuento" in t and "Paso a paso (forma E" in t
+    # lo de Edu (18/12): primero Mis Validaciones, luego Zafiro local, todos los planes; va primero
+    assert t.startswith("**📋 OSFATLYF") and "modo local" in t and "todos los planes" in t
+    assert instructivos.buscar(instructivos.leer(), "osfatlyf")[0].titulo.startswith("OSFATLYF")
