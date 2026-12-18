@@ -743,8 +743,12 @@ def _fila_perfil(persona: str | None = None, usuarios: dict | None = None) -> No
             _seguro_de_salir()
 
 
+# Perfil Omar (Edu, 18/12/2026): "Entraste como", ✏️, 🔄, Salir y En línea van adentro del menú ☰ de la izquierda;
+# el inicio queda solo con el título y el Asistente. Los otros perfiles no tienen menú lateral y siguen igual.
+EN_MENU = PERFIL == "Omar" and not perfiles.escaner(PERFIL)
+
 if PERFIL:
-    zona_fila_perfil = st.container()
+    zona_fila_perfil = st.sidebar if EN_MENU else st.container()
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
                 " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
                 " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; flex-wrap: nowrap !important; }"
@@ -799,7 +803,8 @@ if PERFIL:
             _fila_perfil()
     # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
     if not perfiles.escaner(PERFIL):  # el perfil mínimo de escáner no muestra nada más (Edu, 17/12/2026)
-        en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
+        with (st.sidebar if EN_MENU else st.container()):
+            en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
@@ -875,7 +880,7 @@ if VERIFICADOR_PUBLICO:
 # debajo, el Asistente siempre a mano (Edu, 18/12/2026). Sin Equipo TI ni Contactos.
 ESCANER = perfiles.escaner(PERFIL)
 if ESCANER:
-    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
+    st.markdown("<style>.st-key-ti_grande" + ("" if EN_MENU else ", .st-key-contactos") + " { display: none !important; }</style>",
                 unsafe_allow_html=True)
 
 # ------------------------------------------------------------ orden de la pantalla
@@ -3996,15 +4001,25 @@ if PERFIL == "Omar" and not ESCANER:
     if not PAGINA:  # inicio limpio: sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
+    # La flechita » de siempre, más el rótulo "☰ Menú", fijo en un costado: queda visible al bajar la pantalla
+    # y la flechita sirve para mostrar o esconder el menú (Edu, 18/12/2026).
+    st.markdown("<style>[data-testid='stExpandSidebarButton'] { position: fixed !important; top: .6rem; left: .6rem;"
+                " z-index: 999990; display: inline-flex; align-items: center; gap: .3rem; background: #fff !important;"
+                " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; width: auto !important;"
+                " box-shadow: 0 2px 6px #0003; }"
+                "[data-testid='stExpandSidebarButton']::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
+                " color: #5d3a6b; }</style>", unsafe_allow_html=True)
 
 
 # 18/12/2026 (Edu, opción C): dentro de una opción no se ve el encabezado (título, Entraste como, Salir, dibujo,
 # Cambiar de usuario, En línea): solo "◂ Volver al menú" y el contenido. Todo eso sigue en el menú principal.
 if PAGINA:
+    # En el perfil Omar la fila de perfil y En línea están en el menú ☰: no se esconden.
+    _esconder = ("" if EN_MENU else ", .st-key-fila_perfil, .st-key-fila_av_arriba, [class*='st-key-cambiar_activa_arriba'],"
+                 " .st-key-en_linea")
     st.markdown("<style>[data-testid='stElementContainer']:has(h1), [data-testid='stElementContainer']:has(h1) + "
-                "[data-testid='stElementContainer']:has([data-testid='stCaptionContainer']), .st-key-fila_perfil,"
-                " .st-key-fila_av_arriba, [class*='st-key-cambiar_activa_arriba'], .st-key-en_linea,"
-                " .st-key-quien_activa_entrada { display: none !important; }"
+                "[data-testid='stElementContainer']:has([data-testid='stCaptionContainer'])" + _esconder +
+                ", .st-key-quien_activa_entrada { display: none !important; }"
                 " .st-key-volver_menu_arriba button { min-height: 3.2rem; border-radius: 14px; border: 2px solid #8B5A9E66;"
                 " background: linear-gradient(180deg, #f3ecf6, #ffffff); } .st-key-volver_menu_arriba button p"
                 " { font-size: 1.15rem !important; font-weight: 800; color: #5d3a6b; }</style>", unsafe_allow_html=True)
@@ -4077,7 +4092,7 @@ with zona_ti, st.container(key="ti_grande"):
 if PAGINA:  # en una página no van Equipo TI ni Contactos: están en el menú principal (Edu, 7/12/2026)
     st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
                 unsafe_allow_html=True)
-with st.container(key="contactos"), st.expander("📇 Contactos"):
+with (st.sidebar if EN_MENU else st.container()), st.container(key="contactos"), st.expander("📇 Contactos"):
     # Acceso a la página oficial, con los colores de la web (verde lima, amarillo y violeta) y la cruz de La Esquina.
     URL_WEB = "https://farmacialaesquina.com.ar/"
     cruz = (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
