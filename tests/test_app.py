@@ -1727,7 +1727,8 @@ def test_perfil_escaner_de_precios_solo_lector_y_lista():
     at.text_input(key="pistola_0").input("7798112345678").run()  # un código cualquiera entra a la lista
     assert not at.exception
     assert [b for b in at.button if b.key in ("vaciar_tanda",)]
-    assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # el último, minimizable
+    assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # un desplegable por artículo
+    assert any("verif-espera" in m.value or "verif-nombre" in m.value for m in at.markdown)  # el cuadro del verificador
     at.button(key="vaciar_tanda").click().run()
     assert not at.exception and not [b for b in at.button if b.key == "vaciar_tanda"]
 
@@ -1739,3 +1740,18 @@ def test_entrar_con_el_nombre_de_pila():
     assert buscar_nombre("María José")[1] == "Majo"
     assert buscar_nombre("Fernanda Caro") is None and buscar_nombre("german") is None
     assert buscar_nombre("roc")[0] == "Germán"
+
+
+def test_escaner_de_precios_busca_por_nombre_y_corrige():
+    """Edu (18/12/2026): en el verificador también se escribe el nombre: sugerencias y corrección."""
+    at = _entrar(_con_perfiles(), "precios")
+    at.text_input(key="pistola_0").input("invictus").run()
+    assert not at.exception
+    assert any(b.key and b.key.startswith("sug_") for b in at.button)  # productos sugeridos
+    sug = [b for b in at.button if b.key.startswith("sug_")][0]
+    sug.click().run()
+    assert not at.exception and not any(b.key.startswith("sug_") for b in at.button)  # se sumó y se cerró la lista
+    assert [b for b in at.button if b.key == "vaciar_tanda"]  # ya hay un artículo en la lista
+    at.text_input(key="pistola_1").input("invictuz").run()  # mal escrito: ¿Quisiste decir?
+    assert not at.exception
+    assert any((b.key or "").startswith("corr_") for b in at.button)

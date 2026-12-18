@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import html
 import re
 
 import hmac
@@ -68,7 +69,7 @@ function enfocar() {
   const caja = doc.querySelector('.st-key-pistola input');
   if (!caja) return;
   caja.setAttribute('autocomplete', 'off');
-  caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números (solo en esta caja)
+  caja.setAttribute('inputmode', caja.closest('.st-key-pistola_verificador') ? 'text' : 'numeric');  // en el celular, teclado de números (solo en esta caja)
   // Recién aparece (se entró a 📟 Escanear o se cargó un código): el cursor va directo ahí, también en el
   // celular, listo para escanear (pedido de Edu, 4/12/2026).
   const activo0 = doc.activeElement;
@@ -514,26 +515,86 @@ def _estilo_botones_sueltos(k_imp: str, k_pdf: str) -> str:
     return estilo_iconos({ICONO_IMPRIMIR: [k_imp], ICONO_PDF: [k_pdf]})
 
 
-def al_escanear() -> None:
-    """Se llama cuando la pistola manda el Enter."""
-    n = st.session_state.get("pistola_n", 0)
-    codigo = ofertas.solo_digitos(st.session_state.get(f"pistola_{n}", ""))
-    # El campo se limpia solo: en vez de borrarlo, se pone uno nuevo y vacío (en el celular,
-    # borrar el texto desde la app no siempre se veía y quedaba el código anterior).
-    st.session_state["pistola_n"] = n + 1
-    if not codigo:
-        return
-    # Escaneado desde el menú: se queda en el menú y se suma a la lista de abajo (Edu, 14/12/2026).
-    # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
+def _sumar_codigo(codigo: str) -> None:
+    """Busca el código (oferta, Vale Salud, precio regular de Zafiro) y lo suma a la lista."""
     del_word, del_excel = listas()
     o = con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()))
     if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
         # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
         o = oferta_sin_oferta(codigo, z["producto"], z["presentacion"], z["laboratorio"], zafiro.precio(codigo))
     n = agregar(o, codigo)
+    import time
+    st.session_state["_verif_hasta"] = time.time() + 3  # el verificador muestra el último 3 segundos
     _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
     if n > 1:
         st.toast(f"🏷️ Otro cartel del código {codigo}: van {n}.")
+
+
+def al_escanear() -> None:
+    """Se llama cuando la pistola manda el Enter."""
+    n = st.session_state.get("pistola_n", 0)
+    escrito = str(st.session_state.get(f"pistola_{n}", "") or "").strip()
+    # El campo se limpia solo: en vez de borrarlo, se pone uno nuevo y vacío (en el celular,
+    # borrar el texto desde la app no siempre se veía y quedaba el código anterior).
+    st.session_state["pistola_n"] = n + 1
+    # Verificador (Edu, 18/12/2026): si escriben un nombre en vez de un código, se buscan sugerencias.
+    if st.session_state.get("_modo_verificador") and re.search(r"[A-Za-zÁÉÍÓÚáéíóúÑñ]", escrito):
+        st.session_state["_busqueda_nombre"] = escrito
+        return
+    codigo = ofertas.solo_digitos(escrito)
+    if not codigo:
+        return
+    st.session_state.pop("_busqueda_nombre", None)
+    # Escaneado desde el menú: se queda en el menú y se suma a la lista de abajo (Edu, 14/12/2026).
+    # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
+    _sumar_codigo(codigo)
+
+
+def _elegir_sugerido(codigo: str) -> None:
+    st.session_state.pop("_busqueda_nombre", None)
+    _sumar_codigo(codigo)
+
+
+def _corregir_a(texto: str) -> None:
+    st.session_state["_busqueda_nombre"] = texto
+
+
+@st.cache_data(show_spinner=False)
+def _vocabulario_zafiro(mtime: float) -> list[str]:
+    palabras: set[str] = set()
+    for _, nombre in zafiro._indice(mtime):
+        palabras.update(w for w in re.findall(r"[a-z]{4,}", nombre))
+    return sorted(palabras)
+
+
+def _sugerencias_nombre(texto: str) -> None:
+    """Lo escrito en el verificador: productos de Zafiro que coinciden (con su precio) y, si no hay ninguno,
+    "¿Quisiste decir…?" con palabras parecidas (corrige "ibuprofeno" mal escrito, etc.)."""
+    from difflib import get_close_matches
+
+    st.markdown(f"**🔎 \"{html.escape(texto)}\"** · tocá el producto para ver su precio y sumarlo a la lista")
+    hallados = zafiro.buscar(texto, maximo=8)
+    if hallados:
+        for z in hallados:
+            precio = f" · {carteles.plata(z['precio'])}" if z.get("precio") else ""
+            st.button(f"{z['producto']} {z['presentacion']}".strip() + (f" · {z['laboratorio']}" if z.get("laboratorio") else "")
+                      + precio, key=f"sug_{z['ean']}", use_container_width=True,
+                      on_click=_elegir_sugerido, args=(z["ean"],))
+        return
+    vocab = _vocabulario_zafiro(zafiro._mtime())
+    cambios: list[str] = []
+    palabras = zafiro.normalizar(texto).split()
+    for i, w in enumerate(palabras):
+        if len(w) >= 4 and w not in vocab:
+            for m in get_close_matches(w, vocab, n=3, cutoff=0.7):
+                cambios.append(" ".join(palabras[:i] + [m] + palabras[i + 1:]))
+    cambios = [c for c in dict.fromkeys(cambios) if zafiro.buscar(c, maximo=1)][:5]
+    if cambios:
+        st.caption("¿Quisiste decir…?")
+        for c in cambios:
+            st.button(c.upper(), key=f"corr_{c}", use_container_width=True, on_click=_corregir_a, args=(c,))
+    else:
+        st.info("No encontré ese nombre. Probá con otra parte del nombre o escaneá el código.")
 
 
 # ------------------------------------------------------------ lo que se ve
@@ -2486,14 +2547,14 @@ ESTILO_PISTOLA = """<style>
 </style>"""
 
 
-def _caja_pistola() -> None:
+def _caja_pistola(placeholder: str = "▮▮▮ esperando código") -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     with st.container(key="pistola"):
         st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
                     '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
-                      placeholder="▮▮▮ esperando código", label_visibility="collapsed")
+                      placeholder=placeholder, label_visibility="collapsed")
     components.html(SCRIPT_FOCO.replace("__RONDA__", str(st.session_state.get("pistola_n", 0))), height=0)
 
 
@@ -2671,30 +2732,115 @@ def _lista_del_escaner(con_fotos: bool = False) -> None:
                 _tarjeta(it, con_fotos)
 
 
+ESTILO_VERIFICADOR = """<style>
+.st-key-verificador { background: #fff; border-radius: 1.4rem; box-shadow: 0 4px 18px rgba(0,0,0,.18); overflow: hidden;
+  padding: 0 !important; gap: 0 !important; }
+.verif-nombre { padding: 1.1rem 1.2rem .6rem; font-size: 1.9rem; font-weight: 800; color: #111; line-height: 1.15;
+  border-bottom: 3px solid #e3e8ea; }
+.verif-nombre small { display: block; font-size: 1rem; font-weight: 600; color: #6b7b80; margin-top: .35rem; }
+.verif-precio { margin: 1rem; background: #111; border-radius: 1rem; color: #fff; text-align: center; padding: 1rem .5rem; }
+.verif-precio .etiqueta { font-size: 1.1rem; font-weight: 800; color: #f5b800; letter-spacing: .02em; }
+.verif-precio .etiqueta.regular { color: #9fe0e8; }
+.verif-precio .importe { font-family: Arial, Helvetica, sans-serif; font-size: 3.6rem; font-weight: 900;
+  letter-spacing: .04em; line-height: 1.15; word-break: break-word; }
+.verif-precio .tachado { font-size: 1.15rem; color: #bbb; text-decoration: line-through; }
+.verif-codigo { margin: 0 1rem .4rem; background: #eef2f4; border-radius: .8rem; text-align: center; padding: .6rem;
+  font-size: 1.2rem; color: #445; }
+.verif-vigencia { text-align: center; color: #7a8a8e; font-size: .95rem; padding-bottom: .8rem; }
+.verif-espera { text-align: center; padding: 2.2rem 1rem; color: #156c76; }
+.verif-espera .ico { font-size: 4.5rem; line-height: 1.1; }
+.verif-espera b { display: block; font-size: 1.9rem; line-height: 1.15; margin-top: .4rem; }
+.verif-aviso { margin: 1rem; padding: 1rem; border-radius: 1rem; background: #fff4e5; color: #8a4b00; font-size: 1.3rem;
+  font-weight: 700; text-align: center; }
+.st-key-pistola_verificador .cabeza-pistola { display: none; }
+/* El escáner grande y que llame la atención (Edu, 18/12/2026) */
+.st-key-pistola_verificador .st-key-pistola { border-width: 4px; padding: 1.1rem 1rem 1.2rem !important;
+  animation: latido 1.6s ease-in-out infinite; }
+.st-key-pistola_verificador .st-key-pistola input { font-size: 2.1rem !important; min-height: 5.2rem; }
+.st-key-pistola_verificador .st-key-pistola input::placeholder { font-size: 1.25rem; font-weight: 700; color: #156c76; }
+@keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(30,154,168,.55); } 50% { box-shadow: 0 0 0 10px rgba(30,154,168,0); } }
+</style>"""
+
+SEGUNDOS_VERIFICADOR = 3
+
+
+def _datos_verificador(it: dict) -> str:
+    """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
+    o, dia = it["oferta"], hoy()
+    if o is None:
+        return (f'<div class="verif-nombre">Código {html.escape(it["codigo"])}<small>No está en las listas</small></div>'
+                '<div class="verif-aviso">⚠️ Cargalo abajo para poder imprimirlo</div>')
+    nombre = html.escape(f"{o.producto} {o.presentacion}".strip())
+    lab = f"<small>{html.escape(o.laboratorio)}</small>" if o.laboratorio else ""
+    cabeza = f'<div class="verif-nombre">{nombre}{lab}</div>'
+    estado = carteles.estado(o, dia, it["precio"])
+    if estado != carteles.LISTO:
+        motivo = carteles.por_que_no(o, it["precio"]) or ("Oferta vencida." if estado == carteles.VENCIDA else "Sin modelo de cartel.")
+        return cabeza + f'<div class="verif-aviso">⚠️ {html.escape(motivo)} Completalo abajo.</div>'
+    c = carteles.cartel_de(o, it["precio"], it["leyenda"])
+    pie = f'<div class="verif-codigo">Código: {html.escape(it["codigo"] or o.codigo or "")}</div>'
+    if c.formato == "P":
+        etiqueta, importe, tachado = '<div class="etiqueta regular">PRECIO REGULAR</div>', carteles.plata(c.regular), ""
+    elif c.formato == "A":  # 2x1: se paga el precio de una unidad (Edu, 5/12/2026)
+        etiqueta, importe = '<div class="etiqueta">2X1 · LLEVÁS 2 Y PAGÁS 1</div>', carteles.plata(c.regular)
+        tachado = ""
+    elif c.formato == "linea":
+        etiqueta, importe, tachado = '<div class="etiqueta">OFERTA</div>', html.escape(c.texto_oferta), ""
+    else:
+        pct = f" · {round(c.descuento * 100):g}% DE DESCUENTO" if c.descuento else ""
+        etiqueta = f'<div class="etiqueta">OFERTA{pct}</div>'
+        importe = carteles.plata(c.oferta)
+        tachado = (f'<div class="tachado">Precio regular {carteles.plata(c.regular)}</div>' if c.regular else "")
+    vig = c.vigencia()
+    return (cabeza + f'<div class="verif-precio">{etiqueta}<div class="importe">{importe}</div>{tachado}</div>' + pie
+            + (f'<div class="verif-vigencia">{html.escape(vig)}</div>' if vig else ""))
+
+
+@st.fragment(run_every=1)
+def _pantalla_verificador() -> None:
+    """Como un verificador de precios de supermercado (Edu, 18/12/2026): al escanear se ve 3 segundos el nombre, el
+    precio enorme y el código; después vuelve a "Escaneá el código"."""
+    import time
+
+    st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
+    tanda = _tanda()
+    mostrar = bool(tanda) and time.time() < st.session_state.get("_verif_hasta", 0)
+    with st.container(key="verificador"):
+        if mostrar:
+            st.markdown(_datos_verificador(tanda[-1]), unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
+                        unsafe_allow_html=True)
+
+
 def mostrar_escaner(con_fotos: bool = True) -> None:
-    """Perfil "Escáner de Precios" (Edu, 17/12/2026): solo el lector de códigos; cada producto escaneado se suma a
-    la lista (el último arriba, abierto; los anteriores en un desplegable) con Imprimir todos y Limpiar."""
+    """Perfil "Escáner de Precios" (Edu, 17/12/2026), estilo verificador de supermercado (18/12/2026): el lector,
+    el cuadro con el nombre y el precio grande 3 segundos, Imprimir todos / Limpiar y, abajo, un desplegable
+    minimizado por cada artículo escaneado (el último arriba)."""
     st.markdown(ESTILO_FILAS, unsafe_allow_html=True)
     st.markdown(ESTILO_ICONOS, unsafe_allow_html=True)
+    st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     _juntar_repetidos()
-    _caja_pistola()
+    st.session_state["_modo_verificador"] = True
+    with st.container(key="pistola_verificador"):
+        _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter")
+    if st.session_state.get("_busqueda_nombre"):
+        _sugerencias_nombre(st.session_state["_busqueda_nombre"])
+    _pantalla_verificador()
     if not _tanda():
         return
     _descarga(simple=True)
-    todos = list(reversed(_tanda()))
-    # El último escaneado va arriba, abierto, pero también se puede minimizar como los demás (Edu, 17/12/2026).
-    it, dia = todos[0], hoy()
-    o = it["oferta"]
-    icono = carteles.ICONOS[carteles.estado(o, dia, it["precio"])]
-    titulo = (f"{icono} Código {it['codigo']} · falta cargarlo" if o is None else
-              f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
-              + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
-    with st.expander(titulo, expanded=True, key=f"ultimo_{it['id']}"):
-        _tarjeta(it, con_fotos)
-    if len(todos) > 1:
-        with st.expander(f"📋 Anteriores ({len(todos) - 1})", key="escanear_anteriores"):
-            for it in todos[1:]:
-                _tarjeta(it, con_fotos)
+    dia = hoy()
+    for pos, it in enumerate(reversed(_tanda())):
+        o = it["oferta"]
+        est = carteles.estado(o, dia, it["precio"])
+        icono = carteles.ICONOS[est]
+        titulo = (f"{icono} Código {it['codigo']} · falta cargarlo" if o is None else
+                  f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
+                  + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
+        # Minimizados; solo se abre el último si falta algo para poder completarlo.
+        with st.expander(titulo, expanded=(pos == 0 and est != carteles.LISTO), key=f"detalle_{it['id']}"):
+            _tarjeta(it, con_fotos)
 
 
 def _inicio(con_fotos: bool = False) -> None:
