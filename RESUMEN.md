@@ -235,3 +235,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): menú de Precios Equipo Mitre sin Iniciar sesión, Asistente, Consulta clientes ni Planilla; Contactos se despliega en el mismo menú (contactos_ui.py, usado también por la app principal); Imprimir todos y Limpiar en la misma línea.
 - 18/12 (Precios Equipo Mitre): el Asistente completo va al final de la página (perfil interno 'Equipo Mitre', solo Asistente, sin clave); mientras se usa, el escáner de arriba se pliega con botón para abrirlo y se abre solo tras 1 minuto sin usarlo. Rama del hilo, espera 'pr'.
 - 18/12 (Precios Equipo Mitre): precio con % de descuento destacado (cartel amarillo grande), 'Antes' tachado grande y foto del producto.
+- 18/12 (Edu): la pantalla de clientes se titula 'Auto Consultas Clientes Mi Esquina'.
