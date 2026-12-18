@@ -2771,10 +2771,30 @@ ESTILO_VERIFICADOR = """<style>
 </style>"""
 
 SEGUNDOS_VERIFICADOR = 3
+_RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center;color:#156c76">
+<div id="h" style="font-size:54px;font-weight:900;letter-spacing:3px;line-height:1.05"></div>
+<div id="f" style="font-size:18px;font-weight:600;color:#6b7b80;text-transform:capitalize"></div></div>
+<script>
+function tic() {
+  const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
+  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', hour12: false});
+  document.getElementById('f').textContent = d.toLocaleDateString('es-AR', {...z, weekday: 'long', day: 'numeric', month: 'long'});
+}
+tic(); setInterval(tic, 1000);
+</script>"""
+
+
+def _reloj() -> None:
+    """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026)."""
+    components.html(_RELOJ, height=96)
 SEGUNDOS_CONSULTA = 6  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026)
 _SCRIPT_VOLVER_AL_ESCANER = """<script>
-const caja = window.parent.document.querySelector('.st-key-pistola input');
-if (caja) caja.focus({preventScroll: true});
+const doc = window.parent.document;
+const caja = doc.querySelector('.st-key-pistola input');
+const a = doc.activeElement;
+// Si se está escribiendo en otra caja (por ejemplo el Asistente), no se le roba el cursor.
+const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+if (caja && !escribiendo) caja.focus({preventScroll: true});
 </script>"""
 
 
@@ -2889,6 +2909,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## 📟 {titulo}")
+    _reloj()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter", al_cambiar=_al_consultar)
     if st.session_state.get("_busqueda_nombre"):
@@ -2910,6 +2931,7 @@ def mostrar_escaner(con_fotos: bool = True) -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     _juntar_repetidos()
     st.session_state["_modo_verificador"] = True
+    _reloj()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter")
     if st.session_state.get("_busqueda_nombre"):
