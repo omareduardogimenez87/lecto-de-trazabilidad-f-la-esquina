@@ -126,14 +126,14 @@ def _miniatura(receta: dict) -> str:
     return f'<img src="data:image/svg+xml;base64,{en_base64(receta)}" style="width:3.2rem;height:3.2rem">'
 
 
-def editor(nombre: str, u: dict, donde: str = "") -> None:
+def editor(nombre: str, u: dict, donde: str = "", etiqueta: str = "✏️") -> None:
     """El lapicito ✏️ al lado de "Sos …" (pedido de Edu, 2/12/2026). 4/12/2026: abre una ventana (antes era un
     menú que en el celular quedaba cortado abajo y no se podía llegar a "Mi apodo" ni a "Armar el mío")."""
     if aviso := st.session_state.pop("_avatar_guardado", None):
         st.toast(aviso)
     st.session_state.pop("_avatar_cerrar", None)  # la ventana ya se cerró: que no se cierre sola la próxima vez
     # Sin "help": en el celular el primer toque abría el cartelito de ayuda en vez del botón.
-    if st.button("✏️", key=f"lapiz_pop_{nombre}{donde}"):
+    if st.button(etiqueta, key=f"lapiz_pop_{nombre}{donde}"):
         _ventana(nombre, u, donde)
 
 

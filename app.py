@@ -742,15 +742,24 @@ def _seguro_de_salir() -> None:
 
 
 def _fila_perfil(persona: str | None = None, usuarios: dict | None = None) -> None:
-    """Una sola fila arriba: "Entraste como …", ✏️ y 🔄 (si ya eligió quién es) y 🚪 Salir (Edu, 18/12/2026)."""
-    with st.container(key="fila_perfil", horizontal=True, vertical_alignment="center", gap="small"):
+    """Arriba del menú: la tarjeta "Entraste como …" y, debajo, ✏️ y 🔄 en dos botones iguales (Edu, 18/12/2026).
+    🚪 Salir va al final del menú (_boton_salir)."""
+    with st.container(key="fila_perfil"):
         st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{perfiles.icono(PERFIL)}</span><span>'
                     f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b></span></div>', unsafe_allow_html=True)
-        if persona and usuarios:
+    if persona and usuarios:
+        with st.container(key="fila_av_arriba", horizontal=True, gap="small"):
             quien_sos.fila_de_avatares(persona, usuarios, "activa", "_arriba", en_secciones=False, compacta=True)
-        # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
-        if st.button("🚪 Salir", key="salir_perfil"):
+
+
+def _boton_salir() -> None:
+    """🚪 Salir, al final del menú (se acomoda con CSS order, así queda último aunque la página corte antes)."""
+    with st.sidebar:
+        if st.button("🚪 Salir", key="salir_perfil", width="stretch"):
             _seguro_de_salir()
+    st.markdown("<style>.st-key-salir_perfil { order: 99; margin-top: 1rem; }"
+                ".st-key-fila_av_arriba > div { flex: 1 1 0 !important; min-width: 0 !important; }"
+                ".st-key-fila_av_arriba button { width: 100%; }</style>", unsafe_allow_html=True)
 
 
 # Menú ☰ en TODOS los perfiles (Edu, 18/12/2026; solo Consulta clientes no lo lleva): "Entraste como", ✏️, 🔄, Salir,
@@ -765,6 +774,7 @@ if EN_MENU:
 
 if PERFIL:
     zona_fila_perfil = st.sidebar if EN_MENU else st.container()
+    _boton_salir()
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
                 " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
                 " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; flex-wrap: nowrap !important; }"
