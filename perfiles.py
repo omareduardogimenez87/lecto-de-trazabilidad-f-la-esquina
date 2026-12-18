@@ -124,8 +124,40 @@ def _limpiar(texto: str | None) -> str:
     return re.sub(r"[^a-z0-9]", "", sin.lower())
 
 
+# Nombre completo y de pila de cada una (Edu, 17/12/2026: "también con el nombre completo"). Se escriben sin
+# importar mayúsculas, tildes ni espacios: "Fernanda Caro", "fernanda caro" y "fernandacaro" valen lo mismo.
+# Germán entra con "roc" o con su nombre completo (el de pila solo no vale, pedido de Edu).
+_COMPLETOS = {
+    "fer": ("Fernanda Caro", True), "clau": ("Claudia Spinatto", True), "silvia": ("Silvia Beltrán", True),
+    "yesi": ("Yesica Guzmán", True), "joha": ("Johana Gallo", True), "flor": ("Florencia Stancampiano", True),
+    "dai": ("Daiana Garnica", True), "sol": ("Solana Orellana", True), "blanca": ("Blanca Rueda", True),
+    "sabri": ("Sabrina Sayago", True), "majo": ("María José Sardaña", True), "gasti": ("Gastón Colucci", True),
+    "ana": ("Analía Vásquez", True), "omar": ("Omar Giménez", True), "roc": ("Germán Francavilla", False),
+}
+
+
+def _agregar_nombres() -> None:
+    for apodo, (completo, con_pila) in _COMPLETOS.items():
+        destino = ENTRADAS[apodo]
+        pila = completo.split()[0]
+        claves = {completo, completo.replace("María José", "M. José"), completo.replace("María José", "Mariajose")}
+        if con_pila:
+            claves.add(pila)
+            if apodo == "majo":
+                claves.add("Maria José")
+        for c in claves:
+            ENTRADAS.setdefault(_limpiar(c), destino)
+
+
+_agregar_nombres_hecho = False
+
+
 def buscar_nombre(escrita: str | None) -> tuple[str, str] | None:
     """(perfil, persona) de quien escribió su nombre como contraseña, o None."""
+    global _agregar_nombres_hecho
+    if not _agregar_nombres_hecho:
+        _agregar_nombres_hecho = True
+        _agregar_nombres()
     return ENTRADAS.get(_limpiar(escrita))
 
 
