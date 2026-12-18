@@ -890,7 +890,13 @@ if ESCANER:
 # 4/12/2026: el orden depende del perfil con que se entró (perfiles.py, "orden"); las farmacéuticas
 # ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
 zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de una opción (Edu, 18/12/2026)
-_zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
+# 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
+if st.query_params.get("seccion"):
+    st.session_state["ventana_nueva"] = True
+_orden_zonas = list(perfiles.orden(PERFIL))
+if st.session_state.get("ventana_nueva") and "asistente" in _orden_zonas:
+    _orden_zonas = [q for q in _orden_zonas if q != "asistente"] + ["asistente"]
+_zonas = {que: st.container() for que in _orden_zonas}
 zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas.get("trazabilidad") or st.container()
 zona_precios, zona_german = _zonas.get("precios") or st.container(), _zonas["reportes"]
 zona_entrada = _zonas.get("entrada") or st.container()  # 📥 Bandeja de entrada (solo Omar)
@@ -3645,7 +3651,7 @@ if consultas.ARCHIVO.exists():
             grilla_de_accesos(herramientas_de_accesos(bool(lista_ofertas), bool(items_cajones)))
             titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
-        ticket_ui.mostrar()  # 🧾 Ticket de WhatsApp para el cliente, justo debajo de Accesos rápidos (Edu, 18/12/2026)
+            ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, adentro de Accesos rápidos (Edu, 18/12/2026)
         categoria = st.session_state.get("consulta_cat")
         aviso_de_atajo()
         if pregunta.strip() and responder_pedido(pregunta):
