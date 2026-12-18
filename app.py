@@ -514,7 +514,13 @@ if MARCA_DE_AGUA.exists():
         </style>""",
         unsafe_allow_html=True,
     )
-if "planilla" not in st.query_params:  # la planilla simple (?planilla) no lleva el título grande
+_PUBLICO_SIMPLE = ("consulta" in st.query_params or "verificador" in st.query_params) and not st.session_state.get("entro")
+if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
+    st.markdown(
+        f"""<div style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
+        {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
+        <span>Farmacia La Esquina · Mitre</span></div>""", unsafe_allow_html=True)
+elif "planilla" not in st.query_params:  # la planilla simple (?planilla) no lleva el título grande
     if ICONO.exists():
         st.markdown(
             f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
@@ -706,7 +712,10 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
             _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
     if _nombre_ficha in CLAVES_PERFILES:
         st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
-if CLAVES_PERFILES and not st.session_state.get("entro"):
+# Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
+CONSULTA_PUBLICA = "consulta" in st.query_params and not st.session_state.get("entro")  # ?consulta: solo el precio
+VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or "verificador" in st.query_params) and not st.session_state.get("entro")
+if CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO:
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
@@ -863,11 +872,23 @@ st.session_state.setdefault("ronda", 0)  # cambia después de guardar, para vaci
 st.session_state.setdefault("avisos", [])  # mensajes para mostrar después de guardar
 st.session_state.setdefault("leidas", set())  # huellas de las fotos ya leídas en esta ronda
 
-# Perfil "Escáner de Precios" (Edu, 17/12/2026): solo el lector, la lista, Imprimir todos y Limpiar.
-if perfiles.escaner(PERFIL):
-    seccion_precios.mostrar_escaner(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
-                                    not in ("false", "0", "no"))
+def _ingresar_a_la_app() -> None:
+    st.query_params.pop("verificador", None)
+
+
+if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
+    seccion_precios.mostrar_verificador_publico(titulo="Consulta de precios", segundos=seccion_precios.SEGUNDOS_CONSULTA)
     st.stop()
+if VERIFICADOR_PUBLICO:
+    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app)
+    st.stop()
+
+# Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,
+# debajo, el Asistente siempre a mano (Edu, 18/12/2026). Sin Equipo TI ni Contactos.
+ESCANER = perfiles.escaner(PERFIL)
+if ESCANER:
+    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
+                unsafe_allow_html=True)
 
 # ------------------------------------------------------------ orden de la pantalla
 # Pedido de Edu (1/12/2026): como en Google, el buscador del Asistente va siempre arriba de todo. Debajo, cada
@@ -1072,7 +1093,10 @@ if st.session_state.get("solo_precios"):  # entró con la clave de Precios: solo
     animacion.mostrar()
     st.stop()
 with zona_precios:
-    if ve("precios") and desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
+    if ESCANER:
+        seccion_precios.mostrar_escaner(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
+                                        not in ("false", "0", "no"))
+    elif ve("precios") and desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
                    al_abrir=seccion_precios.olvidar_persona):
         with st.container(key="cuerpo_precios"):
             mostrar_precios()

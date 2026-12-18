@@ -1722,12 +1722,13 @@ def test_perfil_escaner_de_precios_solo_lector_y_lista():
     assert not at.exception
     assert any("Entraste como" in m.value and "Escáner de Precios" in m.value for m in at.markdown)
     assert [t for t in at.text_input if (t.key or "").startswith("pistola_")]  # el lector
-    assert not [t for t in at.text_input if t.key == "consulta_txt"]  # sin Asistente
+    assert [t for t in at.text_input if t.key == "consulta_txt"]  # el Asistente, debajo del escáner (Edu, 18/12/2026)
     assert not [b for b in at.button if (b.key or "").startswith("herr_")]  # sin los botones de Precios
     at.text_input(key="pistola_0").input("7798112345678").run()  # un código cualquiera entra a la lista
     assert not at.exception
     assert [b for b in at.button if b.key in ("vaciar_tanda",)]
-    assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # el último, minimizable
+    assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # un desplegable por artículo
+    assert any("verif-espera" in m.value or "verif-nombre" in m.value for m in at.markdown)  # el cuadro del verificador
     at.button(key="vaciar_tanda").click().run()
     assert not at.exception and not [b for b in at.button if b.key == "vaciar_tanda"]
 
@@ -1739,3 +1740,48 @@ def test_entrar_con_el_nombre_de_pila():
     assert buscar_nombre("María José")[1] == "Majo"
     assert buscar_nombre("Fernanda Caro") is None and buscar_nombre("german") is None
     assert buscar_nombre("roc")[0] == "Germán"
+
+
+def test_escaner_de_precios_busca_por_nombre_y_corrige():
+    """Edu (18/12/2026): en el verificador también se escribe el nombre: sugerencias y corrección."""
+    at = _entrar(_con_perfiles(), "precios")
+    at.text_input(key="pistola_0").input("invictus").run()
+    assert not at.exception
+    assert any(b.key and b.key.startswith("sug_") for b in at.button)  # productos sugeridos
+    sug = [b for b in at.button if b.key.startswith("sug_")][0]
+    sug.click().run()
+    assert not at.exception and not any(b.key.startswith("sug_") for b in at.button)  # se sumó y se cerró la lista
+    assert [b for b in at.button if b.key == "vaciar_tanda"]  # ya hay un artículo en la lista
+    at.text_input(key="pistola_1").input("invictuz").run()  # mal escrito: ¿Quisiste decir?
+    assert not at.exception
+    assert any((b.key or "").startswith("corr_") for b in at.button)
+
+
+def test_verificador_publico_con_enlace_propio_sin_clave():
+    """Edu (18/12/2026): ?verificador abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.query_params["verificador"] = ""
+    at.run()
+    assert not at.exception
+    assert not [t for t in at.text_input if t.key == "clave_ingresada"]  # sin contraseña
+    assert [b for b in at.button if b.key == "ingresar_app"]
+    assert any("consulta" in (l.proto.url or "") for l in at.get("link_button"))  # atajo a ?consulta
+    at.text_input(key="pistola_0").input("7795345125862").run()
+    assert not at.exception
+    assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
+    assert not [b for b in at.button if b.key in ("vaciar_tanda", "imprimir_carteles")]  # no imprime ni lista
+    at.button(key="ingresar_app").click().run()
+    assert not at.exception and [t for t in at.text_input if t.key == "clave_ingresada"]  # vuelve al login
+
+
+def test_consulta_de_precios_solo_precio_sin_ingresar():
+    """Edu (18/12/2026): ?consulta = "Consulta de precios": solo escanear o buscar y ver el precio."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.query_params["consulta"] = ""
+    at.run()
+    assert not at.exception and any("Consulta de precios" in m.value for m in at.markdown)
+    assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
+    at.text_input(key="pistola_0").input("7795345125862").run()
+    assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)
