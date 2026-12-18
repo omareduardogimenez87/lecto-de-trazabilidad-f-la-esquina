@@ -161,7 +161,8 @@ CSS = """<style>
 
 
 def fila_html(gente: list[dict], usuarios: dict) -> str:
-    caras = "".join(
+    # Solo yo en línea: nada más que la pastilla, sin mi cara repetida (Edu, 18/12/2026: pantalla de inicio más limpia).
+    caras = "" if len(gente) < 2 else "".join(
         f'<span class="el-cara{" el-yo" if g["yo"] else ""}"><span class="el-foto">{_cara(g, usuarios, "2.3rem")}</span>'
         f'<span class="el-n">{html.escape("Vos" if g["yo"] else _nombre(g, usuarios))}</span></span>'
         for g in gente)
@@ -183,11 +184,12 @@ def mostrar(persona: str | None, perfil: str | None) -> None:
     ahora = time.time()
     with st.container(key="en_linea"):
         st.markdown(CSS + fila_html(gente, usuarios), unsafe_allow_html=True)
+        if len(gente) < 2:  # solo vos: no hay a quién ver
+            return
         with st.popover("👀 Ver quiénes"):
             for g in gente:
                 quien = "Vos" if g["yo"] else _nombre(g, usuarios)
                 st.markdown(f'<div class="el-lista">{_cara(g, usuarios, "2rem")}<b>{html.escape(quien)}</b>'
                             f'<small>{html.escape(g["perfil"])} · {_hace(g["visto"], ahora)}</small></div>',
                             unsafe_allow_html=True)
-            if len(gente) == 1:
-                st.caption("Por ahora no hay nadie más usando la app.")
+

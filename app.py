@@ -495,7 +495,6 @@ elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?p
         )
     else:
         st.title("💊 App Compa IA  \nF La Esquina")
-    st.caption(f"Farmacia La Esquina · Sucursal {SUCURSAL}")
 
 
 
