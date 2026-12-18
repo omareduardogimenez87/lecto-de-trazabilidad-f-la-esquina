@@ -190,6 +190,13 @@ vigencia: 07/12/2026
 - La comunicación va dirigida solo a empleados públicos.
 - ⚠️ A confirmar con Germán: en la prueba quedaron cargados también un profesional y "Receta 1" con validación Normal. No está claro si hace falta completar esos campos o si alcanza con la obra social y el plan.
 
+## Servicio Penitenciario Federal: validar en SINVAL
+claves: servicio penitenciario federal, penitenciario, spf, sinval, sin val
+estado: ✅ confirmado por Edu (18/12/2026)
+1. Primero se valida en la plataforma **SINVAL**: https://sinval.ddaval.com.ar/
+2. Convenio **Compañía** (receta manuscrita).
+- ⚠️ A confirmar con Germán: el paso a paso dentro de SINVAL y cómo se carga después en Zafiro (todavía no lo tenemos).
+
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
 estado: ⚠️ de tus notas
