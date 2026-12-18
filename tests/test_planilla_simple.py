@@ -30,3 +30,18 @@ def test_planilla_guarda_y_archiva(tmp_path, monkeypatch):
     pendientes = registro.leer().query("revisado_por == ''")
     assert len(pendientes) == 1
     assert len(registro.meses_archivados()) == 1
+
+
+def test_planilla_no_pregunta_si_ya_entro(tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([_fila("AAA111")])
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["persona_activa"] = "Fernanda"
+    at.query_params["planilla"] = ""
+    at.run()
+    assert not at.exception
+    assert not at.radio  # no pregunta "¿Quién sos?"
+    assert any("N° de serie" in c.value for c in at.caption)
+    at.checkbox[0].check().run()
+    at.button(key="pl_guardar").click().run()
+    assert registro.leer_mes(registro.meses_archivados()[0]).iloc[0]["revisado_por"] == "Fernanda"

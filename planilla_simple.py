@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import streamlit as st
 
+import perfiles
+
 from lector import registro
 
 QUIENES = ["Fernanda", "Claudia"]
@@ -33,8 +35,21 @@ def _secreto(nombre: str) -> str:
         return ""
 
 
+def _quien() -> str | None:
+    """Quién es: la persona de la sesión (si ya entró), o la de la ficha de la compu; si no, la que elija."""
+    persona = st.session_state.get("persona_activa")
+    if persona not in QUIENES:
+        try:
+            ficha = st.context.cookies.get("trz_ficha")
+            if perfiles.leer_ficha(ficha, st.secrets.to_dict()):
+                persona = perfiles.persona_de_ficha(ficha)
+        except Exception:
+            persona = None
+    return persona if persona in QUIENES else st.session_state.get("pl_quien")
+
+
 def _guardar(claves: list[tuple[str, str]]) -> None:
-    quien = st.session_state.get("pl_quien")
+    quien = _quien()
     registro.marcar_revisados(claves, quien)
     registro.archivar_revisados()
     for k in [k for k in st.session_state if str(k).startswith("pl_t_")]:
@@ -87,18 +102,24 @@ def mostrar() -> None:
             st.success("🎉 No hay nada para revisar.")
         else:
             st.caption(f"{len(pendientes)} para revisar. Tocá el número para copiarlo. Tildá ✔ al terminar.")
-            st.radio("¿Quién sos?", QUIENES, horizontal=True, index=None, key="pl_quien")
+            quien = _quien()
+            if quien and st.session_state.get("pl_quien") is None:
+                st.caption(f"👤 Sos **{quien}**")
+            else:
+                st.radio("¿Quién sos?", QUIENES, horizontal=True, index=None, key="pl_quien")
+                quien = _quien()
             tildados = []
             for i, r in enumerate(pendientes.itertuples()):
                 with st.container(border=True, key=f"pl_{i}"):
                     c1, c2 = st.columns([1, 6], vertical_alignment="center")
                     if c1.checkbox("✔", key=f"pl_t_{i}_{r.gtin}_{r.serie}", label_visibility="collapsed"):
                         tildados.append((r.gtin, r.serie))
+                    c2.caption("N° de serie")
                     c2.code(r.serie or "—", language=None)
             st.button(f"💾 Guardar los tildados ({len(tildados)})", type="primary", use_container_width=True,
-                      disabled=not tildados or not st.session_state.get("pl_quien"), on_click=_guardar,
+                      disabled=not tildados or not quien, on_click=_guardar,
                       args=(tildados,), key="pl_guardar")
-            if tildados and not st.session_state.get("pl_quien"):
+            if tildados and not quien:
                 st.caption("☝️ Elegí quién sos para poder guardar.")
         st.button("🔄 Actualizar", key="pl_act")
     _archivados()
