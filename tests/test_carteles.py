@@ -1327,3 +1327,14 @@ def test_cada_persona_ordena_sus_botones(monkeypatch, tmp_path):
     assert despues.index("herr_otc") == antes.index("herr_otc") + 1
     at.button(key="ord_siempre").click().run()
     assert [b.key for b in at.button if (b.key or "").startswith("herr_")] == antes
+
+
+def test_lysoform_x360_solo_a_los_de_360(monkeypatch):
+    """Edu, 18/12/2026: la oferta 'LYSOFORM X360' (30%) va solo a los Lysoform de 360 ml."""
+    from datetime import date
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 17))
+    o = seccion_precios.oferta_sin_oferta("7790520995285", "LYSOFORM AEROSOL ORIGINAL 360 ML", "", "SC JOHNSON", 6099.9)
+    assert o.origen == "linea" and round(o.descuento, 2) == 0.30
+    o = seccion_precios.oferta_sin_oferta("7790520990648", "LYSOFORM AEROSOL ORIGINAL 285 ML", "", "SC JOHNSON", 6156.81)
+    assert o.origen == "precio"
