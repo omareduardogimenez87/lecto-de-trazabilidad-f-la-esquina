@@ -152,13 +152,13 @@ def test_accesos_rapidos_por_grupo_y_se_pliegan():
     grupos = [m.value for m in at.markdown if "grupo-accesos" in m.value and "<div" in m.value]
     assert [g.split(">")[1].split("<")[0] for g in grupos] == [
         "🏷️ Precios y ofertas", "💊 Medicamentos", "🏥 Obras sociales y médicos", "📘 Personal e instructivos"]
-    for cual in ["🎟️ Descuentos por laboratorio", "🗄️ Cajones", "💊 Psicotrópicos y estupefacientes (ANMAT)",
+    for cual in ["🎟️ Códigos de descuentos por laboratorio/proveedores", "🗄️ Cajones", "💊 Psicotrópicos y estupefacientes (ANMAT)",
                  "🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "🏥 Obras sociales en la Mitre",
                  "🗺️ Obras sociales por sucursal", "📘 Instructivos"]:
         _acceso(at, cual)
         assert any(m.value == f"#### {cual}" for m in at.markdown), cual
         assert any(e.label == "🔄 Ver otro" for e in at.expander)
-        if cual != "🎟️ Descuentos por laboratorio":
+        if cual != "🎟️ Códigos de descuentos por laboratorio/proveedores":
             assert len(at.dataframe[-1].value) > 0, cual
 
 
