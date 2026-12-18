@@ -1043,14 +1043,6 @@ def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool
     with st.container(key=f"desplegable_{clave}"):
         st.button(titulo, key=f"btn_{clave}", use_container_width=True, on_click=cambiar, help=ayuda or None,
                   type="primary" if abierto else "secondary")
-    # 18/12/2026 (Edu): en el menú principal de Omar, link chico para abrir la sección en otra ventana.
-    # La ficha (cookie) hace que la ventana nueva entre sola, sin pedir el apodo otra vez.
-    if not PAGINA and PERFIL == "omar" and clave in _SECCION_LINK:
-        st.markdown(f'<div class="otra-ventana"><a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[clave]}"'
-                    f' target="_blank" rel="noopener">↗ Abrir en otra ventana</a></div>'
-                    "<style>.otra-ventana { text-align: right; margin: -.4rem .3rem .4rem 0; font-size: .8rem; }"
-                    ".otra-ventana a { color: #5d3a6b; text-decoration: none; font-weight: 700; }</style>",
-                    unsafe_allow_html=True)
     # Perfil de Precios (Edu, 14/12/2026): el escáner va pegado arriba de todo, sin la barra del título.
     if clave == "modo_precios" and abierto and (perfiles.PERFILES.get(PERFIL or "") or {}).get("primero") == "precios":
         st.markdown("<style>.st-key-desplegable_modo_precios { display: none !important; }</style>",
@@ -3996,6 +3988,26 @@ def ir_a_pagina(clave: str | None) -> None:
     elif clave == "modo_german":
         seccion_german.olvidar_persona()
     animacion.ir_a(f"desplegable_{clave}" if clave else "consultas")
+
+
+# 18/12/2026 (Edu): menú ☰ (barra lateral) arriba a la izquierda, solo en el perfil Omar. Lleva a Gestión de Precios,
+# Reportar a Germán, Equipo TI y las otras secciones; el inicio queda limpio (solo el Asistente). Cada sección
+# también se puede abrir en otra ventana (la ficha hace que entre sola).
+if PERFIL == "Omar" and not ESCANER:
+    with st.sidebar:
+        st.markdown("### ☰ Menú")
+        st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
+        for _c in secciones_del_perfil():
+            _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
+            st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+            st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
+                        f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
+                        f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
+                        f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
+        st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
+    if not PAGINA:  # inicio limpio: sin los botones grandes (están en el menú ☰)
+        st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
+                    unsafe_allow_html=True)
 
 
 def accesos_rapidos_abajo() -> None:
