@@ -203,3 +203,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): el reloj grande muestra segundos (HH:MM:SS), en el navegador, sin recargar.
 - PR (18/12): links propios renombrados: ?consulta-clientes, ?consulta-precios, ?planilla-trazabilidad (links_propios.py). Los viejos (?consulta, ?verificador, ?planilla) siguen andando. El botón del verificador apunta a ?consulta-clientes.
 - PR (18/12): ?consulta-clientes (título "Consulta clientes") y ?consulta-precios (título "Consulta precios"): opción de foto para escanear (📷, lee el código con la cámara), "Felices Fiestas" debajo del escáner, reloj con fecha arriba (DD/MM/AAAA) y hora abajo con "hs".
+- PR (18/12): ?consulta-clientes con menú escondido (barra lateral, arriba a la izquierda) con 3 opciones: Ingresar a App Compa IA, Consulta precios, Planilla trazabilidad; la pantalla queda solo con consultar precios.
