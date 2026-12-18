@@ -865,7 +865,7 @@ def _ingresar_a_la_app() -> None:
 if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
     # Consulta clientes va SIN menú escondido: es para clientes (Edu, 18/12/2026)
     seccion_precios.mostrar_verificador_publico(titulo="Consulta clientes", segundos=seccion_precios.SEGUNDOS_CONSULTA,
-                                                  resultado_arriba=True)
+                                                  resultado_arriba=True, con_foto=False)
     st.stop()
 if VERIFICADOR_PUBLICO:
     with st.sidebar:  # menú escondido arriba a la izquierda, igual que en Consulta clientes (Edu, 18/12/2026)

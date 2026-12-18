@@ -217,3 +217,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): planilla `?planilla-trazabilidad`: botón "Guardar los tildados" fijo abajo (acompaña al deslizar) y columna "Fecha" (día/mes en que se sacó la foto; las cuatro columnas entran en el celu con letra chica).
 - PR (18/12): ticket de WhatsApp: el botón pasó adentro de "Accesos rápidos" con el nombre "🧾 Imprimir WhatsApp Ventas Online"; los tickets (5 por defecto) salen en UNA sola hoja de 7,8 cm, con espacio y línea de puntos entre uno y otro (lector/ticket_whatsapp.alto_hoja).
 - PR (18/12): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final (app.py, session_state ventana_nueva).
+- PR (18/12): ?consulta-clientes sin "Escanear con una foto" (queda en ?consulta-precios).

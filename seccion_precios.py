@@ -3089,7 +3089,7 @@ def _escanear_con_foto() -> None:
 
 
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
-                                resultado_arriba: bool = False) -> None:
+                                resultado_arriba: bool = False, con_foto: bool = True) -> None:
     """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
     precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
@@ -3102,7 +3102,8 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     _reloj()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
-    _escanear_con_foto()  # Edu (18/12/2026): también se puede escanear con una foto
+    if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
+        _escanear_con_foto()
     _cinta()  # "Felices Fiestas" abajo del escáner
     _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
