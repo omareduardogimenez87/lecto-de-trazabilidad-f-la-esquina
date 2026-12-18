@@ -1,0 +1,105 @@
+"""📋 Planilla simple para las farmacéuticas (pedido de Edu, 18/12/2026).
+
+Link propio: la misma app con ?planilla (como ?seccion=precios). Abre directo, sin contraseña, y muestra SOLO la
+lista de trazabilidad pendiente (A Registrar): tocar el N° de serie lo copia, tildar y guardar lo pasa a Archivados.
+Edu decidió que la lista pendiente queda abierta (el link solo lo tienen ellas). Ver Archivados pide una clave
+(Secret `clave_archivados`; Edu la carga, no va en el código). Abajo, un botón lleva a la app principal.
+"""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from lector import registro
+
+QUIENES = ["Fernanda", "Claudia"]
+APP_PRINCIPAL = "https://trazabilidad-mitre.streamlit.app/"
+
+ESTILO = """<style>
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none; }
+.block-container { max-width: 720px; padding-top: 1.2rem; }
+[class*="st-key-pl_"] [data-testid="stColumn"]:last-child { min-width: 0 !important; flex: 1 1 auto !important; }
+[class*="st-key-pl_"] pre { padding: .35rem .7rem !important; margin: 0 !important; font-size: 1.15rem; }
+[class*="st-key-pl_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; align-items: center; }
+[class*="st-key-pl_"] [data-testid="stColumn"]:first-child { flex: 0 0 3rem !important; min-width: 3rem !important; width: 3rem !important; }
+[class*="st-key-pl_"] { padding: .4rem .7rem !important; gap: .2rem !important; }
+</style>"""
+
+
+def _secreto(nombre: str) -> str:
+    try:
+        return str(st.secrets.get(nombre, "") or "").strip()
+    except Exception:
+        return ""
+
+
+def _guardar(claves: list[tuple[str, str]]) -> None:
+    quien = st.session_state.get("pl_quien")
+    registro.marcar_revisados(claves, quien)
+    registro.archivar_revisados()
+    for k in [k for k in st.session_state if str(k).startswith("pl_t_")]:
+        st.session_state.pop(k, None)
+    st.session_state["pl_aviso"] = f"✅ Listo: {len(claves)} guardado(s) en Archivados."
+
+
+def _archivados() -> None:
+    clave = _secreto("clave_archivados")
+    with st.expander("📦 Ver archivados (con clave)"):
+        if not clave:
+            st.info("Falta cargar la clave de archivados. Avisale a Omar.")
+            return
+        if st.session_state.get("pl_arch_ok") is not True:
+            ingresada = st.text_input("Clave", type="password", key="pl_arch_clave")
+            if ingresada and ingresada.strip() == clave:
+                st.session_state["pl_arch_ok"] = True
+                st.rerun()
+            elif ingresada:
+                st.error("Clave incorrecta.")
+            return
+        meses = registro.meses_archivados()
+        if not meses:
+            st.caption("Todavía no hay archivados.")
+            return
+        mes = st.selectbox("Mes", meses, key="pl_mes")
+        df = registro.leer_mes(mes)
+        df = df.sort_values("revisado_el", ascending=False)
+        st.caption(f"{len(df)} archivado(s)")
+        st.dataframe(df[["serie", "gtin", "revisado_por", "revisado_el"]].rename(
+            columns={"serie": "N° de serie", "gtin": "GTIN", "revisado_por": "Revisó", "revisado_el": "Cuándo"}),
+            hide_index=True, use_container_width=True)
+
+
+def mostrar() -> None:
+    st.markdown(ESTILO, unsafe_allow_html=True)
+    st.markdown("## 📝 Trazabilidad para revisar")
+    aviso = st.session_state.pop("pl_aviso", None)
+    if aviso:
+        st.success(aviso)
+    try:
+        pendientes = registro.leer().query("revisado_por == ''")
+    except Exception:
+        st.error("⏳ La planilla de Google está ocupada. Esperá unos segundos y tocá 🔄.")
+        st.button("🔄 Actualizar")
+        pendientes = None
+    if pendientes is not None:
+        pendientes = pendientes.sort_values("fecha_registro", ascending=False)
+        if pendientes.empty:
+            st.success("🎉 No hay nada para revisar.")
+        else:
+            st.caption(f"{len(pendientes)} para revisar. Tocá el número para copiarlo. Tildá ✔ al terminar.")
+            st.radio("¿Quién sos?", QUIENES, horizontal=True, index=None, key="pl_quien")
+            tildados = []
+            for i, r in enumerate(pendientes.itertuples()):
+                with st.container(border=True, key=f"pl_{i}"):
+                    c1, c2 = st.columns([1, 6], vertical_alignment="center")
+                    if c1.checkbox("✔", key=f"pl_t_{i}_{r.gtin}_{r.serie}", label_visibility="collapsed"):
+                        tildados.append((r.gtin, r.serie))
+                    c2.code(r.serie or "—", language=None)
+            st.button(f"💾 Guardar los tildados ({len(tildados)})", type="primary", use_container_width=True,
+                      disabled=not tildados or not st.session_state.get("pl_quien"), on_click=_guardar,
+                      args=(tildados,), key="pl_guardar")
+            if tildados and not st.session_state.get("pl_quien"):
+                st.caption("☝️ Elegí quién sos para poder guardar.")
+        st.button("🔄 Actualizar", key="pl_act")
+    _archivados()
+    st.link_button("🏠 Ir a la aplicación principal", APP_PRINCIPAL, use_container_width=True)
