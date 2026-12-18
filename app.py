@@ -897,6 +897,7 @@ if ESCANER:
 # El Asistente se arma más abajo en el código, pero se dibuja en zona_asistente.
 # 4/12/2026: el orden depende del perfil con que se entró (perfiles.py, "orden"); las farmacéuticas
 # ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
+zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de una opción (Edu, 18/12/2026)
 _zonas = {que: st.container() for que in perfiles.orden(PERFIL)}
 zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas.get("trazabilidad") or st.container()
 zona_precios, zona_german = _zonas.get("precios") or st.container(), _zonas["reportes"]
@@ -4008,6 +4009,20 @@ if PERFIL == "Omar" and not ESCANER:
     if not PAGINA:  # inicio limpio: sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
+
+
+# 18/12/2026 (Edu, opción C): dentro de una opción no se ve el encabezado (título, Entraste como, Salir, dibujo,
+# Cambiar de usuario, En línea): solo "◂ Volver al menú" y el contenido. Todo eso sigue en el menú principal.
+if PAGINA:
+    st.markdown("<style>[data-testid='stElementContainer']:has(h1), [data-testid='stElementContainer']:has(h1) + "
+                "[data-testid='stElementContainer']:has([data-testid='stCaptionContainer']), .st-key-fila_perfil,"
+                " .st-key-fila_av_arriba, [class*='st-key-cambiar_activa_arriba'], .st-key-en_linea,"
+                " .st-key-quien_activa_entrada { display: none !important; }"
+                " .st-key-volver_menu_arriba button { min-height: 3.2rem; border-radius: 14px; border: 2px solid #8B5A9E66;"
+                " background: linear-gradient(180deg, #f3ecf6, #ffffff); } .st-key-volver_menu_arriba button p"
+                " { font-size: 1.15rem !important; font-weight: 800; color: #5d3a6b; }</style>", unsafe_allow_html=True)
+    with zona_volver:
+        st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
 
 
 def accesos_rapidos_abajo() -> None:

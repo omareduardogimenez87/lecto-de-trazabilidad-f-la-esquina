@@ -1782,6 +1782,7 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
     at.query_params["consulta"] = ""
     at.run()
     assert not at.exception and any("Consulta de precios" in m.value for m in at.markdown)
+    assert any("Felices Fiestas" in m.value for m in at.markdown)  # cinta navideña (Edu, 18/12/2026)
     assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)
@@ -1799,3 +1800,14 @@ def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
 def test_otros_perfiles_no_tienen_menu_lateral():
     at = _entrar(_con_perfiles(), "silvia")
     assert not at.sidebar.button
+
+
+def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje():
+    """Edu (18/12/2026): Babysec Premium Tanga G 60/3 (oferta $20.499,90, regular de Zafiro $30.499,90)."""
+    import seccion_precios as sp
+    from lector import carteles
+
+    o = sp._oferta_de_codigo("7790250042914")
+    assert o.precio and o.precio > o.precio_oferta
+    c = carteles.cartel_de(o)
+    assert c.regular == o.precio and c.oferta == o.precio_oferta and c.descuento  # sale con PRECIO REGULAR y % DTO
