@@ -520,16 +520,16 @@ if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): enca
         f"""<div style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
         {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
         <span>Farmacia La Esquina · Mitre</span></div>""", unsafe_allow_html=True)
-elif ICONO.exists():
-    st.markdown(
-        f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
-        <img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.4em;width:1.4em">
-        <span style="line-height:1.1">App Compa IA<br>F La Esquina</span></h1>""",
-        unsafe_allow_html=True,
-    )
-else:
-    st.title("💊 App Compa IA  \nF La Esquina")
-if not _PUBLICO_SIMPLE:
+elif "planilla" not in st.query_params:  # la planilla simple (?planilla) no lleva el título grande
+    if ICONO.exists():
+        st.markdown(
+            f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
+            <img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.4em;width:1.4em">
+            <span style="line-height:1.1">App Compa IA<br>F La Esquina</span></h1>""",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.title("💊 App Compa IA  \nF La Esquina")
     st.caption(f"Farmacia La Esquina · Sucursal {SUCURSAL}")
 
 
@@ -835,17 +835,6 @@ def abrir_planilla(cuenta: tuple, url: str):
 
 SECRETOS = secretos()
 
-# App con Android (en la nube): si hay una clave configurada, se pide una vez.
-CLAVE = str(SECRETOS.get("clave_acceso", "") or "")
-if CLAVE and not st.session_state.get("clave_ok"):
-    escrita = st.text_input("Clave de acceso", type="password")
-    if escrita and escrita == CLAVE:
-        st.session_state["clave_ok"] = True
-        st.rerun()
-    if escrita:
-        st.error("Clave incorrecta.")
-    st.stop()
-
 # App con Android: los registros van a Google Sheets. Sin planilla configurada
 # (app con Windows), se guardan en registros/registros.csv como siempre.
 # La cuenta de servicio de Google se pega tal cual (el archivo .json entero) en
@@ -860,6 +849,23 @@ if CUENTA and URL_PLANILLA:
     except Exception as e:
         st.error(f"No se pudo abrir la planilla de registros de Google: {e}")
         st.stop()
+
+# 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
+if "planilla" in st.query_params:
+    import planilla_simple
+    planilla_simple.mostrar()
+    st.stop()
+
+# App con Android (en la nube): si hay una clave configurada, se pide una vez.
+CLAVE = str(SECRETOS.get("clave_acceso", "") or "")
+if CLAVE and not st.session_state.get("clave_ok"):
+    escrita = st.text_input("Clave de acceso", type="password")
+    if escrita and escrita == CLAVE:
+        st.session_state["clave_ok"] = True
+        st.rerun()
+    if escrita:
+        st.error("Clave incorrecta.")
+    st.stop()
 
 st.session_state.setdefault("items", [])
 st.session_state.setdefault("ronda", 0)  # cambia después de guardar, para vaciar la carga de fotos
