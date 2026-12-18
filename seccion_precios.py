@@ -2871,7 +2871,7 @@ tic(); setInterval(tic, 1000);
 def _reloj() -> None:
     """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026)."""
     components.html(_RELOJ, height=96)
-SEGUNDOS_CONSULTA = 15  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15)
+SEGUNDOS_CONSULTA = 60  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15 → 60)
 _SCRIPT_VOLVER_AL_ESCANER = """<script>
 const doc = window.parent.document;
 const caja = doc.querySelector('.st-key-pistola input');
@@ -3054,7 +3054,8 @@ def _escanear_con_foto() -> None:
     st.rerun()
 
 
-def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR) -> None:
+def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
+                                resultado_arriba: bool = False) -> None:
     """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
     precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
@@ -3062,6 +3063,8 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
+    if resultado_arriba:  # Edu (18/12/2026): en clientes el precio aparece arriba de todo, sin tener que bajar
+        _pantalla_publica()
     _reloj()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
@@ -3070,7 +3073,8 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
-    _pantalla_publica()
+    if not resultado_arriba:
+        _pantalla_publica()
     if al_ingresar:
         # Edu (18/12/2026): el verificador también lleva al link de consulta para clientes.
         st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)

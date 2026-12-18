@@ -46,3 +46,17 @@ def test_planilla_no_pregunta_si_ya_entro(tmp_path, monkeypatch):
     at.checkbox[0].check().run()
     at.button(key="pl_guardar").click().run()
     assert registro.leer_mes(registro.meses_archivados()[0]).iloc[0]["revisado_por"] == "Fernanda"
+
+
+def test_planilla_abre_sin_contrasena_aunque_haya_perfiles(tmp_path, monkeypatch):
+    """Edu (18/12/2026): el link de la planilla no pide contraseña (solo Archivados), con los perfiles activos."""
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([_fila("AAA111")])
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.query_params["planilla-trazabilidad"] = ""
+    at.run()
+    assert not at.exception
+    assert not [t for t in at.text_input if t.key == "clave_ingresada"]
+    assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
+    assert len(at.sidebar.get("link_button")) == 3  # menú escondido
