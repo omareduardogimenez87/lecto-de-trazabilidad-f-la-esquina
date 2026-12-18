@@ -11,7 +11,7 @@ Link: https://trazabilidad-mitre.streamlit.app · Detalle completo: RESUMEN.md (
 - `app.py` — app principal (perfiles, páginas por sección, Asistente, Trazabilidad, `VERSION`).
 - `perfiles.py` (contraseña → perfil), `quien_sos.py`, `avatar_propio.py`, `en_linea.py` — personas y sesión.
 - `seccion_german.py`, `seccion_precios.py`, `informe_precios.py`, `resumen_descuentos.py` — secciones.
-- `vista_general.py`, `trabajar_excel.py`, `exportar.py` (PDF/Excel/Imprimir), `cache_seguro.py`, `animacion.py`, `frases_carga.py`, `textos_ayuda.py`.
+- `vista_general.py`, `trabajar_excel.py`, `exportar.py` (PDF/Excel/Imprimir), `cache_seguro.py`, `animacion.py`, `animaciones_carga.py`, `textos_ayuda.py`.
 - `lector/` — lógica: `gs1.py`, `imagen.py`, `calidad.py` (lectura), `registro.py` (Google Sheets/CSV), `carteles.py`, `precios.py`, `ofertas.py`, `padron.py`, `consultas.py`, `respuesta.py`, `pedidos_asistente.py`, etc.
 - `consultas/` — datos (horarios semanal, padrones cifrados mensual/fijo, ofertas mensual, precios quincenal, vademécum, cajones).
 - `usuarios.json`, `personal.json`, `areas.json` — personas fijas. `herramientas/armar_padron.py` — cifra padrones.
