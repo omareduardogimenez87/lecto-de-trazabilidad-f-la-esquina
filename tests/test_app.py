@@ -1766,6 +1766,7 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada"]  # sin contraseña
     assert [b for b in at.button if b.key == "ingresar_app"]
+    assert any("consulta" in (l.proto.url or "") for l in at.get("link_button"))  # atajo a ?consulta
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception
     assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
