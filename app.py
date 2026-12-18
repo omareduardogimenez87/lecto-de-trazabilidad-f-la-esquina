@@ -706,7 +706,8 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
     if _nombre_ficha in CLAVES_PERFILES:
         st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
-VERIFICADOR_PUBLICO = "verificador" in st.query_params and not st.session_state.get("entro")
+CONSULTA_PUBLICA = "consulta" in st.query_params and not st.session_state.get("entro")  # ?consulta: solo el precio
+VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or "verificador" in st.query_params) and not st.session_state.get("entro")
 if CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO:
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
@@ -863,6 +864,9 @@ def _ingresar_a_la_app() -> None:
     st.query_params.pop("verificador", None)
 
 
+if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
+    seccion_precios.mostrar_verificador_publico(titulo="Consulta de precios")
+    st.stop()
 if VERIFICADOR_PUBLICO:
     seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app)
     st.stop()

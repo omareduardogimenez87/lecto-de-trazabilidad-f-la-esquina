@@ -2850,18 +2850,21 @@ def _pantalla_publica() -> None:
                         unsafe_allow_html=True)
 
 
-def mostrar_verificador_publico(al_ingresar) -> None:
+def mostrar_verificador_publico(al_ingresar=None, titulo: str = "") -> None:
     """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
     precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     st.session_state["_modo_verificador"] = True
+    if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
+        st.markdown(f"## 📟 {titulo}")
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá el código o escribí el nombre y tocá Enter", al_cambiar=_al_consultar)
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
     _pantalla_publica()
-    st.button("🔐 Ingresar a App Compa IA", key="ingresar_app", type="primary", use_container_width=True,
-              on_click=al_ingresar)
+    if al_ingresar:
+        st.button("🔐 Ingresar a App Compa IA", key="ingresar_app", type="primary", use_container_width=True,
+                  on_click=al_ingresar)
 
 
 def mostrar_escaner(con_fotos: bool = True) -> None:

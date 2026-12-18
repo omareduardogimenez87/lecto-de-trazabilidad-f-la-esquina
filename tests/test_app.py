@@ -1772,3 +1772,15 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     assert not [b for b in at.button if b.key in ("vaciar_tanda", "imprimir_carteles")]  # no imprime ni lista
     at.button(key="ingresar_app").click().run()
     assert not at.exception and [t for t in at.text_input if t.key == "clave_ingresada"]  # vuelve al login
+
+
+def test_consulta_de_precios_solo_precio_sin_ingresar():
+    """Edu (18/12/2026): ?consulta = "Consulta de precios": solo escanear o buscar y ver el precio."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.query_params["consulta"] = ""
+    at.run()
+    assert not at.exception and any("Consulta de precios" in m.value for m in at.markdown)
+    assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
+    at.text_input(key="pistola_0").input("7795345125862").run()
+    assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)
