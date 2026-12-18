@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-12-17 (IOSEP Plan Insulinas; antes: Osprera, OSPE, Municipal, Jerárquicos, OSDOP)
+actualizado: 2026-12-18 (SAT: aviso del recetario oficial; antes: IOSEP Plan Insulinas, Osprera, OSPE, Municipal, Jerárquicos, OSDOP)
 ---
 
 # Instructivos del mostrador
@@ -94,6 +94,15 @@ vigencia: desde 17/12/2026
 - **La validación no se puede revertir.**
 - **Paciente sin insulinas cargadas:** que consulte su esquema en la **APP IOSEP** o vaya al **Centro de Calidad de Vida** en Casa Central de IOSEP.
 - Este plan **convive con SantiagoMED** un tiempo, hasta que se normalice la entrega de insulinas.
+
+## SAT (SATSAID): recetario oficial y avisos por afiliado
+claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
+estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Edu confirmó que el aviso es solo para ese afiliado
+1. SAT puede **avisar de un afiliado puntual** que **solo puede recibir el recetario oficial de SAT**. Vale **solo para ese afiliado** (no para todos los de SAT).
+2. Con ese afiliado: se entrega **únicamente lo que está dentro del recetario**, y se saca **en cuenta corriente**. **Lo que no esté en el recetario no se le entrega**: ni perfumería ni medicamentos.
+3. Los afiliados con aviso los pasa **Germán por el grupo del equipo**: **no se cargan en la app** (ni nombre ni CUIL).
+4. El **recetario oficial de SAT** es el **SATSAID, Serie "B"**, con número impreso. Trae lugar para los **Rp**, tamaño y cantidad de envases, precio unitario e importe; el **médico** (nombre y matrícula); la **farmacia** (nombre o sello y firma); la **firma del beneficiario**; y los totales: **total de la factura**, **a cargo del beneficiario** y **a cargo de S.A.T. Sgo.**. Hay que **adjuntar los troqueles**.
+- ⚠️ Falta confirmar el convenio y cómo se valida SAT en la Mitre (no se cargó porque no se informó).
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores

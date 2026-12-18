@@ -184,6 +184,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Boreal | ✅ Sí | Colegio | C | Zafiro · respaldo Mis Validaciones (n° 999) | Tope por renglón |
 | OSDOP | ✅ Sí | Otros convenios | B | Zafiro (n° receta = n° recetario oficial) | **El cliente firma la FACTURA** (confirmado por Edu 23/11). Se imprimen factura y preventa. No modificar este procedimiento |
 | Sancor | ❌ No | Colegio | E | Farma Observer + token → Zafiro | La Mitre ya no la trabaja (lo informó Omar el 12/12/2026). Antes: pegar debajo del observer |
+| SAT (SATSAID) | ✅ Sí | — | — | — | Recetario oficial SATSAID (Serie B), cuenta corriente. ⚠️ Falta el convenio y cómo se valida. SAT puede avisar de un afiliado puntual que solo recibe lo del recetario: buscá "sat" |
 | Swiss Medical | ✅ Sí | Directo | B | Zafiro con token | Con autorización especial se fuerza. **Desde el 1/12/2026 solo receta electrónica** (manuscritas solo magistrales o fuera de Manual Farmacéutico, por DDM). Buscá "swiss" para el paso a paso |
 | Ospatca | ✅ Sí | Colegio | C | Zafiro / Mis Validaciones | |
 | Poder Judicial | ✅ Sí | Colegio | B | IMED (70 %) | Otro % con autorización → modo local |
