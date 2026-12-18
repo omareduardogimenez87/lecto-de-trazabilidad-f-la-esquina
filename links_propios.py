@@ -26,3 +26,25 @@ def activo(nombres: tuple[str, ...]) -> bool:
 def sacar(nombres: tuple[str, ...]) -> None:
     for n in nombres:
         st.query_params.pop(n, None)
+
+
+# Fondo y letra propios de cada link para distinguirlos de un vistazo (Edu, 18/12/2026, opción A).
+TEMAS = {
+    "clientes": ("#E8F5E9", "#1B5E20", "Georgia, 'Times New Roman', serif"),
+    "precios": ("#E3F2FD", "#0D47A1", "Arial, Helvetica, sans-serif"),
+    "planilla": ("#FFF3E0", "#BF360C", "'Courier New', Courier, monospace"),
+}
+
+
+def estilo(tema: str) -> str:
+    fondo, color, letra = TEMAS[tema]
+    return (f"<style>[data-testid='stApp'], [data-testid='stAppViewContainer'], [data-testid='stHeader'] "
+            f"{{ background-color: {fondo} !important; }}"
+            f"[data-testid='stMain'] h1, [data-testid='stMain'] h2, [data-testid='stMain'] h3 "
+            f"{{ color: {color} !important; font-family: {letra} !important; }}"
+            f"[data-testid='stMain'] p, [data-testid='stMain'] label "
+            f"{{ font-family: {letra}; }}</style>")
+
+
+def aplicar(tema: str) -> None:
+    st.markdown(estilo(tema), unsafe_allow_html=True)

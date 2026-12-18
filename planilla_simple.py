@@ -89,6 +89,8 @@ def _archivados() -> None:
 
 
 def mostrar() -> None:
+    import links_propios
+    links_propios.aplicar("planilla")  # fondo naranja suave y letra de máquina (Edu, 18/12/2026)
     st.markdown(ESTILO, unsafe_allow_html=True)
     st.markdown("## 📝 Trazabilidad para revisar")
     aviso = st.session_state.pop("pl_aviso", None)
