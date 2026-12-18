@@ -410,12 +410,32 @@ def _lab_plano(texto: str) -> str:
     return re.sub(r"^(lab|laboratorios?|lab\.)\s+", "", t).strip()
 
 
-def oferta_de_linea(laboratorio: str) -> Oferta | None:
+MARCAS_POR_TAMANO = ("lysoform",)  # ofertas "MARCA X360 / Todas las referencias" que sí se aplican (Edu, 18/12/2026)
+
+
+def _oferta_de_marca(producto: str) -> Oferta | None:
+    """Lysoform X360 30%: va solo a los Lysoform de Zafiro cuyo nombre trae ese tamaño (360 ML, NX360)."""
+    nombre = zafiro.normalizar(producto or "")
+    word, excel = listas()
+    dia = hoy()
+    mejores = []
+    for o in word + excel:
+        m = re.match(r"^(\w+) x(\d+)$", zafiro.normalizar(o.producto))
+        if (not m or m.group(1) not in MARCAS_POR_TAMANO or o.codigo or not o.descuento
+                or o.vigencia(dia) != "vigente"):
+            continue
+        if nombre.startswith(m.group(1)) and re.search(r"(?<!\d)" + m.group(2) + r"(?!\d)|x" + m.group(2) + r"(?!\d)", nombre):
+            mejores.append(o)
+    return max(mejores, key=lambda o: o.descuento, default=None)
+
+
+def oferta_de_linea(laboratorio: str, producto: str = "") -> Oferta | None:
     """La oferta "Toda la línea / Todas las referencias" vigente de ese laboratorio (la de más %), si hay. Va por el
     nombre del laboratorio (ej. ENA 30%, Edu 15/12/2026: Zafiro la aplica a todos sus productos)."""
+    marca = _oferta_de_marca(producto) if producto else None
     lab = _lab_plano(laboratorio)
     if not lab:
-        return None
+        return marca
     word, excel = listas()
     dia = hoy()
     candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
@@ -425,6 +445,8 @@ def oferta_de_linea(laboratorio: str) -> Oferta | None:
                                  laboratorio=laboratorio, oferta="Descuento", descuento=bonos.DESCUENTO_LABORATORIO[lab],
                                  precio=None, desde=None, hasta=None,
                                  nota="Descuento del laboratorio: se valida en Zafiro", origen="linea"))
+    if marca:
+        candidatas.append(marca)
     return max(candidatas, key=lambda o: o.descuento, default=None)
 
 
@@ -433,7 +455,7 @@ def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio
     Vale Salud le hace descuento (código exacto del vademécum), va como oferta con el MAYOR % (un solo descuento,
     Edu, 15/12/2026); si no, como cartel de precio regular."""
     pct_vale = _vale_salud().get(str(codigo).lstrip("0"))
-    linea = oferta_de_linea(laboratorio)
+    linea = oferta_de_linea(laboratorio, producto)
     base = dict(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
                 precio=float(precio))
     if linea and (not pct_vale or linea.descuento >= pct_vale):
@@ -455,7 +477,7 @@ def con_vale_salud(o: Oferta | None) -> Oferta | None:
         return o
     z = zafiro.ficha(o.codigo) or {}
     pct_vale = _vale_salud().get(str(o.codigo).lstrip("0"), 0)
-    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio)
+    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio, o.producto)
     if max(pct_vale, linea.descuento if linea else 0) > carteles.beneficio(o):
         return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, z.get("laboratorio") or o.laboratorio, regular)
     return o
