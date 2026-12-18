@@ -30,6 +30,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from lector import pedidos_asistente
+from lector import codigos_operacion
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
 import animaciones_carga
 import animacion
@@ -567,6 +568,45 @@ def reglas_del_producto(pregunta: str, laboratorios: list[str] = ()) -> list[str
     """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado."""
     p = consultas.normalizar(" ".join([pregunta, *laboratorios]))
     return [regla[1] for regla in REGLAS_PRODUCTO if any(w in p for w in regla[0])]
+
+
+@st.cache_data(show_spinner=False)
+def codigos_de_operacion(_modificado: float) -> list:
+    return codigos_operacion.leer()
+
+
+def _mtime_codigos() -> float:
+    return codigos_operacion.ARCHIVO.stat().st_mtime if codigos_operacion.ARCHIVO.exists() else 0
+
+
+def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> None:
+    """Si el producto es de un laboratorio de la tabla del cartel naranja, muestra su código de operación de Zafiro."""
+    filas = codigos_operacion.buscar(codigos_de_operacion(_mtime_codigos()), pregunta, list(laboratorios))
+    if not filas:
+        return
+    with st.container(border=True):
+        st.markdown(f"**🧾 Código de operación de Zafiro: {filas[0].laboratorio}**")
+        for f in filas:
+            st.caption(f.operacion + ("" if f.confirmado else " · ⚠️ código a confirmar"))
+            st.code(f.codigo, language=None)  # el ícono de copiar queda a mano
+
+
+def machete_codigos_operacion() -> None:
+    """Tabla completa de códigos de operación por laboratorio, en un desplegable (copiar con un toque)."""
+    filas = codigos_de_operacion(_mtime_codigos())
+    if not filas:
+        return
+    with st.expander("🧾 Códigos de operación por laboratorio"):
+        ayuda_oculta("Para cargar en Zafiro las ofertas del mes de cada laboratorio (cartel naranja de la farmacia). "
+                     "Tocá el ícono de copiar de cada código.")
+        ultimo = None
+        for f in filas:
+            if f.laboratorio != ultimo:
+                st.markdown(f"**{f.laboratorio}**" + (f" <small>({', '.join(f.marcas)})</small>" if f.marcas else ""),
+                            unsafe_allow_html=True)
+                ultimo = f.laboratorio
+            st.caption(f.operacion + ("" if f.confirmado else " · ⚠️ a confirmar"))
+            st.code(f.codigo, language=None)
 
 
 def mostrar_reglas(pregunta: str, laboratorios: list[str] = ()) -> bool:
@@ -3836,6 +3876,7 @@ if consultas.ARCHIVO.exists():
             labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
             labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
             hubo_regla = mostrar_reglas(pregunta, labs)
+            mostrar_codigos_operacion(pregunta, labs)
             r = consultas.buscar(base, pregunta, hoy)
             if r["salud"]:
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
@@ -4117,6 +4158,9 @@ with zona_ti, st.container(key="ti_grande"):
 if PAGINA:  # en una página no van Equipo TI ni Contactos: están en el menú principal (Edu, 7/12/2026)
     st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
                 unsafe_allow_html=True)
+if EN_MENU and not ESCANER:
+    with st.sidebar:
+        machete_codigos_operacion()
 with (st.sidebar if EN_MENU else st.container()), st.container(key="contactos"), st.expander("📇 Contactos"):
     # Acceso a la página oficial, con los colores de la web (verde lima, amarillo y violeta) y la cruz de La Esquina.
     URL_WEB = "https://farmacialaesquina.com.ar/"
