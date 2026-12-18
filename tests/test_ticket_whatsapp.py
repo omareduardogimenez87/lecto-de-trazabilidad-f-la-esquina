@@ -4,8 +4,8 @@ from lector import ticket_whatsapp as t
 
 
 def test_html_trae_numero_qr_y_una_hoja_por_ticket():
-    h = t.html(10)
-    assert h.count('<div class="t">') == 10
+    h = t.html(5)
+    assert h.count('<div class="t">') == 5
     assert "385 616-7711" in h and "SIN HACER FILA" in h and "<svg" in h
 
 

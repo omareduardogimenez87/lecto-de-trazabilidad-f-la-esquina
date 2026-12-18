@@ -8,7 +8,7 @@ import exportar
 from lector import ticket_whatsapp
 
 CLAVE = "ticket_whatsapp"
-COPIAS_INICIAL = 10
+COPIAS_INICIAL = 5
 
 
 def _pedir(n_clave: str) -> None:
