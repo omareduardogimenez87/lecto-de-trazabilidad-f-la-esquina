@@ -2924,14 +2924,12 @@ def _pantalla_verificador() -> None:
     st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
     tanda = _tanda()
     mostrar = bool(tanda) and time.time() < st.session_state.get("_verif_hasta", 0)
-    with st.container(key="verificador"):
-        if mostrar:
+    if mostrar:  # sin el recuadro de espera (Edu, 18/12/2026): cuando no hay resultado, no se ve nada
+        with st.container(key="verificador"):
             st.session_state["_verif_mostrando"] = True
             st.markdown(_cuenta(st.session_state["_verif_hasta"]) + _datos_verificador(tanda[-1]), unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
-                        unsafe_allow_html=True)
-            _fin_del_cuadro()
+    else:
+        _fin_del_cuadro()
 
 
 def _consultar_codigo(codigo: str) -> None:
@@ -2958,15 +2956,13 @@ def _pantalla_publica() -> None:
 
     st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
     item = st.session_state.get("_pub_item")
-    with st.container(key="verificador"):
-        if item and time.time() < st.session_state.get("_pub_hasta", 0):
+    if item and time.time() < st.session_state.get("_pub_hasta", 0):
+        with st.container(key="verificador"):
             st.session_state["_verif_mostrando"] = True
             st.markdown(_cuenta(st.session_state["_pub_hasta"]) + _datos_verificador(item, publico=True),
                         unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
-                        unsafe_allow_html=True)
-            _fin_del_cuadro()
+    else:
+        _fin_del_cuadro()
 
 
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR) -> None:
@@ -2976,7 +2972,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     st.session_state["_modo_verificador"] = True
     st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
-        st.markdown(f"## 📟 {titulo}")
+        st.markdown(f"## {titulo}")
     _reloj()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar)
