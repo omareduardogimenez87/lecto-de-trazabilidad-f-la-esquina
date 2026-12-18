@@ -66,3 +66,9 @@ def test_fecha_corta():
     import planilla_simple
     assert planilla_simple._fecha("16/12/2026 09:30:00") == "16/12"
     assert planilla_simple._fecha("") == "—"
+
+
+def test_quien_subio():
+    import planilla_simple
+    assert planilla_simple._quien_subio("Yesi Guzmán") == "Yesi"
+    assert planilla_simple._quien_subio("") == "—"
