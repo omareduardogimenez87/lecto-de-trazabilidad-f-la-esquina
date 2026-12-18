@@ -3141,11 +3141,8 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
     if not resultado_arriba:
         _pantalla_publica()
-    if al_ingresar:
-        # Edu (18/12/2026): el verificador también lleva al link de consulta para clientes.
-        st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
-        st.button("🔐 Ingresar a App Compa IA", key="ingresar_app", type="primary", use_container_width=True,
-                  on_click=al_ingresar)
+    # Edu (18/12/2026): sin los botones grandes "Consulta clientes" ni "Ingresar a App Compa IA" en la página;
+    # quedan en el menú escondido de arriba a la izquierda (app.py).
 
 
 def mostrar_escaner(con_fotos: bool = True) -> None:

@@ -1765,16 +1765,15 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     at.run()
     assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada"]  # sin contraseña
-    assert [b for b in at.button if b.key == "ingresar_app"]
+    assert not [b for b in at.button if b.key == "ingresar_app"]  # sin botones grandes en la página
+    assert not at.main.get("link_button")
     assert any("Precios Equipo Mitre" in m.value for m in at.markdown)  # título arriba
     assert at.get("file_uploader")  # el 📷 de la caja usa este botón escondido (Edu, 18/12/2026)
-    assert any("consulta-clientes" in (l.proto.url or "") for l in at.get("link_button"))  # atajo a ?consulta
+    assert any("consulta-clientes" in (l.proto.url or "") for l in at.sidebar.get("link_button"))  # atajo en el menú
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception
     assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
     assert not [b for b in at.button if b.key in ("vaciar_tanda", "imprimir_carteles")]  # no imprime ni lista
-    at.button(key="ingresar_app").click().run()
-    assert not at.exception and [t for t in at.text_input if t.key == "clave_ingresada"]  # vuelve al login
 
 
 def test_consulta_de_precios_solo_precio_sin_ingresar():
@@ -1795,17 +1794,14 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
 
 def test_nombres_viejos_de_los_links_siguen_andando():
     """Edu (18/12/2026): ?consulta y ?verificador (nombres viejos) siguen funcionando igual que los nuevos."""
-    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "ingresar_app")):
+    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "Precios Equipo Mitre")):
         at = AppTest.from_file(APP, default_timeout=60)
         at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
         at.query_params[viejo] = ""
         at.run()
         assert not at.exception
         assert not [t for t in at.text_input if t.key == "clave_ingresada"]
-        if viejo == "consulta":
-            assert any(esperado in m.value for m in at.markdown)
-        else:
-            assert [b for b in at.button if b.key == esperado]
+        assert any(esperado in m.value for m in at.markdown)
 
 
 def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
