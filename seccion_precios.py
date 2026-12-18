@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import dataclasses
 import html
 import re
 
@@ -521,6 +522,13 @@ def _oferta_de_codigo(codigo: str):
     if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
         # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
         o = oferta_sin_oferta(codigo, z["producto"], z["presentacion"], z["laboratorio"], zafiro.precio(codigo))
+    # Oferta de precio fijo sin precio regular: el regular es el de Zafiro y el % se calcula contra ese precio
+    # (Edu, 11/12/2026, opción A; pedido del 18/12/2026 para la consulta y el escáner).
+    if (o is not None and o.precio is None and o.precio_oferta is not None
+            and o.origen not in ("precio", "vale_salud", "linea")):
+        regular = zafiro.precio(codigo) or (zafiro.precio(o.codigo) if o.codigo else None)
+        if regular and regular > o.precio_oferta:
+            o = dataclasses.replace(o, precio=regular)
     return o
 
 

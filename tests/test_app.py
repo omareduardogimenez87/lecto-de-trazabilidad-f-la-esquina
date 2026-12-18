@@ -1799,3 +1799,14 @@ def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
 def test_otros_perfiles_no_tienen_menu_lateral():
     at = _entrar(_con_perfiles(), "silvia")
     assert not at.sidebar.button
+
+
+def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje():
+    """Edu (18/12/2026): Babysec Premium Tanga G 60/3 (oferta $20.499,90, regular de Zafiro $30.499,90)."""
+    import seccion_precios as sp
+    from lector import carteles
+
+    o = sp._oferta_de_codigo("7790250042914")
+    assert o.precio and o.precio > o.precio_oferta
+    c = carteles.cartel_de(o)
+    assert c.regular == o.precio and c.oferta == o.precio_oferta and c.descuento  # sale con PRECIO REGULAR y % DTO
