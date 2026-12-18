@@ -1783,7 +1783,7 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
     at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
     at.query_params["consulta-clientes"] = ""
     at.run()
-    assert not at.exception and any("Consulta clientes" in m.value for m in at.markdown)
+    assert not at.exception and any("Clientes Mi Esquina" in m.value for m in at.markdown)
     assert any("Felices Fiestas" in m.value for m in at.markdown)  # cinta navideña (Edu, 18/12/2026)
     assert not at.sidebar.get("link_button")  # clientes: sin menú escondido
     assert not at.get("file_uploader")  # clientes: sin "Escanear con una foto"
@@ -1795,7 +1795,7 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
 
 def test_nombres_viejos_de_los_links_siguen_andando():
     """Edu (18/12/2026): ?consulta y ?verificador (nombres viejos) siguen funcionando igual que los nuevos."""
-    for viejo, esperado in (("consulta", "Consulta clientes"), ("verificador", "ingresar_app")):
+    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "ingresar_app")):
         at = AppTest.from_file(APP, default_timeout=60)
         at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
         at.query_params[viejo] = ""

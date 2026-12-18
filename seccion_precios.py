@@ -3114,7 +3114,7 @@ def _escanear_con_foto() -> None:
 
 
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
-                                resultado_arriba: bool = False, con_foto: bool = True) -> None:
+                                resultado_arriba: bool = False, con_foto: bool = True, subtitulo: str = "") -> None:
     """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
     precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
@@ -3122,6 +3122,9 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
+    if subtitulo:
+        st.markdown(f'<div style="font-size:1.15rem;font-weight:700;margin-top:-.8rem;opacity:.85">{html.escape(subtitulo)}</div>',
+                    unsafe_allow_html=True)
     if resultado_arriba:  # Edu (18/12/2026): en clientes el precio aparece arriba de todo, sin tener que bajar
         _pantalla_publica()
     if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
