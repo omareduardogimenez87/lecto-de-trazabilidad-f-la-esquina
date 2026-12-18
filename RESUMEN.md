@@ -223,3 +223,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): "Precios Equipo Mitre": en la caja lupa + micrófono + 📷 (abre el selector de foto escondido y lee el código solo; lector/barra.py cfg foto_pub). Clientes: sin lupa, micrófono ni cámara.
 - PR (18/12): ?consulta-clientes se titula "Consultar Precios" con "Clientes Mi Esquina" debajo (opción elegida por Edu).
 - PR (18/12): "Precios Equipo Mitre" sin los botones grandes "Consulta clientes" e "Ingresar a App Compa IA" en la página (quedan en el menú escondido).
+- PR (18/12): "☰ Menú" fijo arriba a la izquierda en Precios Equipo Mitre y Planilla (links_propios.rotulo_menu): se ve siempre, y al tocar el rótulo se abre o cierra el menú.

@@ -834,6 +834,7 @@ if CUENTA and URL_PLANILLA:
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
 if links_propios.activo(links_propios.PLANILLA):
     import planilla_simple
+    links_propios.rotulo_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         st.markdown("**Más opciones**")
         st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
@@ -868,7 +869,8 @@ if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o
                                                   resultado_arriba=True, con_foto=False)
     st.stop()
 if VERIFICADOR_PUBLICO:
-    with st.sidebar:  # menú escondido arriba a la izquierda, igual que en Consulta clientes (Edu, 18/12/2026)
+    links_propios.rotulo_menu()
+    with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         st.markdown("**Más opciones**")
         st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
         st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)

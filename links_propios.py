@@ -48,3 +48,21 @@ def estilo(tema: str) -> str:
 
 def aplicar(tema: str) -> None:
     st.markdown(estilo(tema), unsafe_allow_html=True)
+
+
+# Rótulo "☰ Menú" junto a la flechita de arriba a la izquierda (igual que en el perfil Omar), Edu, 18/12/2026.
+ESTILO_ROTULO_MENU = ("<style>[data-testid='stExpandSidebarButton'] { position: fixed !important; top: .6rem; left: .6rem;"
+                      " z-index: 999990; display: inline-flex; align-items: center; gap: .3rem; background: #fff !important;"
+                      " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; width: auto !important;"
+                      " box-shadow: 0 2px 6px #0003; }"
+                      "[data-testid='stExpandSidebarButton']::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
+                      " color: #5d3a6b; }"
+                      # Con el menú abierto, el mismo rótulo queda a la vista y al tocarlo se cierra.
+                      "[data-testid='stSidebarCollapseButton'] button { width: auto !important; gap: .3rem; background: #fff !important;"
+                      " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; }"
+                      "[data-testid='stSidebarCollapseButton'] button::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
+                      " color: #5d3a6b; }</style>")
+
+
+def rotulo_menu() -> None:
+    st.markdown(ESTILO_ROTULO_MENU, unsafe_allow_html=True)
