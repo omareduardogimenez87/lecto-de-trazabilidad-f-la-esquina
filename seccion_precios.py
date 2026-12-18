@@ -2740,6 +2740,10 @@ def _lista_del_escaner(con_fotos: bool = False) -> None:
 ESTILO_VERIFICADOR = """<style>
 .st-key-verificador { background: #fff; border-radius: 1.4rem; box-shadow: 0 4px 18px rgba(0,0,0,.18); overflow: hidden;
   padding: 0 !important; gap: 0 !important; }
+.verif-cuenta { position: absolute; top: .5rem; right: .7rem; min-width: 2.4rem; height: 2.4rem; border-radius: 1.2rem;
+  background: #1E9AA8; color: #fff; font-size: 1.5rem; font-weight: 900; display: flex; align-items: center;
+  justify-content: center; padding: 0 .5rem; }
+.st-key-verificador { position: relative; }
 .verif-nombre { padding: 1.1rem 1.2rem .6rem; font-size: 1.9rem; font-weight: 800; color: #111; line-height: 1.15;
   border-bottom: 3px solid #e3e8ea; }
 .verif-nombre small { display: block; font-size: 1rem; font-weight: 600; color: #6b7b80; margin-top: .35rem; }
@@ -2767,6 +2771,23 @@ ESTILO_VERIFICADOR = """<style>
 </style>"""
 
 SEGUNDOS_VERIFICADOR = 3
+SEGUNDOS_CONSULTA = 6  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026)
+_SCRIPT_VOLVER_AL_ESCANER = """<script>
+const caja = window.parent.document.querySelector('.st-key-pistola input');
+if (caja) caja.focus({preventScroll: true});
+</script>"""
+
+
+def _cuenta(hasta: float) -> str:
+    import math
+    import time
+    return f'<div class="verif-cuenta">{max(1, math.ceil(hasta - time.time()))}</div>'
+
+
+def _fin_del_cuadro() -> None:
+    """Cuando el cuadro desaparece, el cursor vuelve solo al escáner para seguir escaneando (Edu, 18/12/2026)."""
+    if st.session_state.pop("_verif_mostrando", False):
+        components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)
 
 
 def _datos_verificador(it: dict, publico: bool = False) -> str:
@@ -2806,7 +2827,7 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
             + (f'<div class="verif-vigencia">{html.escape(vig)}</div>' if vig else ""))
 
 
-@st.fragment(run_every=1)
+@st.fragment(run_every=0.5)
 def _pantalla_verificador() -> None:
     """Como un verificador de precios de supermercado (Edu, 18/12/2026): al escanear se ve 3 segundos el nombre, el
     precio enorme y el código; después vuelve a "Escaneá el código"."""
@@ -2817,16 +2838,18 @@ def _pantalla_verificador() -> None:
     mostrar = bool(tanda) and time.time() < st.session_state.get("_verif_hasta", 0)
     with st.container(key="verificador"):
         if mostrar:
-            st.markdown(_datos_verificador(tanda[-1]), unsafe_allow_html=True)
+            st.session_state["_verif_mostrando"] = True
+            st.markdown(_cuenta(st.session_state["_verif_hasta"]) + _datos_verificador(tanda[-1]), unsafe_allow_html=True)
         else:
             st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
                         unsafe_allow_html=True)
+            _fin_del_cuadro()
 
 
 def _consultar_codigo(codigo: str) -> None:
     import time
     st.session_state["_pub_item"] = {"oferta": _oferta_de_codigo(codigo), "precio": None, "codigo": codigo, "leyenda": ""}
-    st.session_state["_pub_hasta"] = time.time() + 3
+    st.session_state["_pub_hasta"] = time.time() + st.session_state.get("_pub_segundos", SEGUNDOS_VERIFICADOR)
     st.session_state.pop("_busqueda_nombre", None)
 
 
@@ -2841,7 +2864,7 @@ def _al_consultar() -> None:
         _consultar_codigo(codigo)
 
 
-@st.fragment(run_every=1)
+@st.fragment(run_every=0.5)
 def _pantalla_publica() -> None:
     import time
 
@@ -2849,17 +2872,21 @@ def _pantalla_publica() -> None:
     item = st.session_state.get("_pub_item")
     with st.container(key="verificador"):
         if item and time.time() < st.session_state.get("_pub_hasta", 0):
-            st.markdown(_datos_verificador(item, publico=True), unsafe_allow_html=True)
+            st.session_state["_verif_mostrando"] = True
+            st.markdown(_cuenta(st.session_state["_pub_hasta"]) + _datos_verificador(item, publico=True),
+                        unsafe_allow_html=True)
         else:
             st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
                         unsafe_allow_html=True)
+            _fin_del_cuadro()
 
 
-def mostrar_verificador_publico(al_ingresar=None, titulo: str = "") -> None:
+def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR) -> None:
     """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
     precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     st.session_state["_modo_verificador"] = True
+    st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## 📟 {titulo}")
     with st.container(key="pistola_verificador"):
