@@ -1782,6 +1782,7 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
     at.query_params["consulta"] = ""
     at.run()
     assert not at.exception and any("Consulta de precios" in m.value for m in at.markdown)
+    assert any("Felices Fiestas" in m.value for m in at.markdown)  # cinta navideña (Edu, 18/12/2026)
     assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)

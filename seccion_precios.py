@@ -2790,6 +2790,35 @@ ESTILO_VERIFICADOR = """<style>
 </style>"""
 
 SEGUNDOS_VERIFICADOR = 3
+# Decoración navideña (Edu, 18/12/2026): para sacarla después de las fiestas, FESTIVO = False.
+FESTIVO = True
+_CINTA_FESTIVA = ('<div style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
+                  'font-weight:800;font-size:1.25rem;border-radius:14px;margin-bottom:.5rem">🎄 ¡Felices Fiestas! 🎄</div>')
+_PIE_FESTIVO = ('<div style="text-align:center;color:#c62828;font-weight:700;margin-top:.5rem">'
+                '❄️ Una Navidad llena de salud ❄️</div>')
+# Al entrar, el cursor va solo a la caja de escanear (Edu, 18/12/2026); en el celular también.
+_SCRIPT_FOCO_INICIAL = """<script>
+const doc = window.parent.document;
+let n = 0;
+const t = setInterval(() => {
+  const caja = doc.querySelector('.st-key-pistola input');
+  const a = doc.activeElement;
+  const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  if (caja && !escribiendo) { caja.focus({preventScroll: true}); clearInterval(t); }
+  if (++n > 20) clearInterval(t);
+}, 150);
+</script>"""
+
+
+def _cinta() -> None:
+    if FESTIVO:
+        st.markdown(_CINTA_FESTIVA, unsafe_allow_html=True)
+
+
+def _foco_inicial() -> None:
+    if not st.session_state.get("_foco_inicial"):
+        st.session_state["_foco_inicial"] = True
+        components.html(_SCRIPT_FOCO_INICIAL, height=0)
 _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center;color:#156c76">
 <div id="h" style="font-size:54px;font-weight:900;letter-spacing:3px;line-height:1.05"></div>
 <div id="f" style="font-size:18px;font-weight:600;color:#6b7b80;text-transform:capitalize"></div></div>
@@ -2870,7 +2899,8 @@ def _cartel_pantalla(c, foto: str = "") -> str:
                else '<div class="pct" style="text-decoration:none">OFERTA</div>')
         cuerpo = reg + pct + f'<div class="grande">{carteles.plata(c.oferta)}</div>'
     vig = c.vigencia()
-    return (f'<div class="verif-cartel">{texto}{cuerpo}' + (f'<div class="vig">{e(vig)}</div>' if vig else "") + "</div>")
+    return (f'<div class="verif-cartel">{texto}{cuerpo}' + (f'<div class="vig">{e(vig)}</div>' if vig else "")
+            + (_PIE_FESTIVO if FESTIVO else "") + "</div>")
 
 
 def _datos_verificador(it: dict, publico: bool = False) -> str:
@@ -2973,9 +3003,11 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
+    _cinta()
     _reloj()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar)
+    _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
     _pantalla_publica()
@@ -2995,9 +3027,11 @@ def mostrar_escaner(con_fotos: bool = True) -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     _juntar_repetidos()
     st.session_state["_modo_verificador"] = True
+    _cinta()
     _reloj()
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre")
+    _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"])
     _pantalla_verificador()
