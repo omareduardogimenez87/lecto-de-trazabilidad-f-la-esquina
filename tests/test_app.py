@@ -1829,3 +1829,11 @@ def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje(
     assert o.precio and o.precio > o.precio_oferta
     c = carteles.cartel_de(o)
     assert c.regular == o.precio and c.oferta == o.precio_oferta and c.descuento  # sale con PRECIO REGULAR y % DTO
+
+
+def test_ventana_nueva_abre_la_seccion_y_no_rompe():
+    at = _entrar(_con_perfiles(), "omar1")
+    at.query_params["seccion"] = "precios"
+    at.run()
+    assert not at.exception
+    assert at.session_state["modo_precios"] and at.session_state["ventana_nueva"]
