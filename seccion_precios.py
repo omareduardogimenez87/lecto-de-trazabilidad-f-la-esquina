@@ -27,6 +27,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import animacion
+import links_propios
 from cache_seguro import cache_objetos
 
 from lector import bonos, carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, zafiro
@@ -3072,7 +3073,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     _pantalla_publica()
     if al_ingresar:
         # Edu (18/12/2026): el verificador también lleva al link de consulta para clientes.
-        st.link_button("🛒 Consulta clientes", "?consulta-clientes", use_container_width=True)
+        st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
         st.button("🔐 Ingresar a App Compa IA", key="ingresar_app", type="primary", use_container_width=True,
                   on_click=al_ingresar)
 

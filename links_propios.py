@@ -11,7 +11,11 @@ CLIENTES = ("consulta-clientes", "consulta")
 PRECIOS = ("consulta-precios", "verificador")
 PLANILLA = ("planilla-trazabilidad", "planilla")
 
-LINK_CLIENTES = "?consulta-clientes"
+# Sin el marco de streamlit.app (/~/+/): ahí el navegador deja poner el cursor solo en la caja de escanear.
+BASE = "https://trazabilidad-mitre.streamlit.app/~/+/"
+LINK_CLIENTES = BASE + "?consulta-clientes"
+LINK_PRECIOS = BASE + "?consulta-precios"
+LINK_PLANILLA = BASE + "?planilla-trazabilidad"
 
 
 def activo(nombres: tuple[str, ...]) -> bool:

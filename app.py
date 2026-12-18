@@ -854,8 +854,8 @@ if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026): la pantalla queda limpia
         st.markdown("**Más opciones**")
         st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
-        st.link_button("💲 Consulta precios", "?consulta-precios", use_container_width=True)
-        st.link_button("📋 Planilla trazabilidad", "?planilla-trazabilidad", use_container_width=True)
+        st.link_button("💲 Consulta precios", links_propios.LINK_PRECIOS, use_container_width=True)
+        st.link_button("📋 Planilla trazabilidad", links_propios.LINK_PLANILLA, use_container_width=True)
     seccion_precios.mostrar_verificador_publico(titulo="Consulta clientes", segundos=seccion_precios.SEGUNDOS_CONSULTA)
     st.stop()
 if VERIFICADOR_PUBLICO:
