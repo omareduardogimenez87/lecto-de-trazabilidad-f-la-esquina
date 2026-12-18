@@ -10,7 +10,7 @@ APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 def _fila(serie, gtin="07790000000017"):
-    return {"serie": serie, "gtin": gtin, "usuario": "Yesi", "fecha_registro": "17/12/2026 10:00:00"}
+    return {"serie": serie, "gtin": gtin, "usuario": "Yesi", "fecha_registro": "17/12/2026 10:00:00", "fecha_foto": "16/12/2026 09:30:00"}
 
 
 def test_planilla_guarda_y_archiva(tmp_path, monkeypatch):
@@ -60,3 +60,9 @@ def test_planilla_abre_sin_contrasena_aunque_haya_perfiles(tmp_path, monkeypatch
     assert not [t for t in at.text_input if t.key == "clave_ingresada"]
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
     assert len(at.sidebar.get("link_button")) == 3  # menú escondido
+
+
+def test_fecha_corta():
+    import planilla_simple
+    assert planilla_simple._fecha("16/12/2026 09:30:00") == "16/12"
+    assert planilla_simple._fecha("") == "—"
