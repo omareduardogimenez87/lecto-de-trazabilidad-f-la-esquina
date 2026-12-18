@@ -814,7 +814,6 @@ if PERFIL:
     # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
     if not perfiles.escaner(PERFIL):  # el perfil mínimo de escáner no muestra nada más (Edu, 17/12/2026)
         en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
-        ticket_ui.mostrar()  # 🧾 Ticket de WhatsApp para el cliente, en todos los perfiles (Edu, 17/12/2026)
 
 
 @st.cache_resource(show_spinner="Conectando con la planilla de registros…")
@@ -3612,6 +3611,7 @@ if consultas.ARCHIVO.exists():
             grilla_de_accesos(herramientas_de_accesos(bool(lista_ofertas), bool(items_cajones)))
             titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
+        ticket_ui.mostrar()  # 🧾 Ticket de WhatsApp para el cliente, justo debajo de Accesos rápidos (Edu, 18/12/2026)
         categoria = st.session_state.get("consulta_cat")
         aviso_de_atajo()
         if pregunta.strip() and responder_pedido(pregunta):
