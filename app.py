@@ -848,11 +848,11 @@ if CUENTA and URL_PLANILLA:
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
 if links_propios.activo(links_propios.PLANILLA):
     import planilla_simple
-    st.markdown(ROTULO_MENU, unsafe_allow_html=True)
+    links_propios.rotulo_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         st.markdown("**Más opciones**")
         st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
-        st.link_button("💲 Consulta precios", links_propios.LINK_PRECIOS, use_container_width=True)
+        st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, use_container_width=True)
         st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
     planilla_simple.mostrar()
     st.stop()
@@ -879,17 +879,25 @@ def _ingresar_a_la_app() -> None:
 
 if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
     # Consulta clientes va SIN menú escondido: es para clientes (Edu, 18/12/2026)
-    seccion_precios.mostrar_verificador_publico(titulo="Consulta clientes", segundos=seccion_precios.SEGUNDOS_CONSULTA,
-                                                  resultado_arriba=True)
+    seccion_precios.mostrar_verificador_publico(titulo="Consultar Precios", subtitulo="Clientes Mi Esquina", segundos=seccion_precios.SEGUNDOS_CONSULTA,
+                                                  resultado_arriba=True, con_foto=False)
     st.stop()
 if VERIFICADOR_PUBLICO:
-    st.markdown(ROTULO_MENU, unsafe_allow_html=True)
-    with st.sidebar:  # menú escondido arriba a la izquierda, igual que en Consulta clientes (Edu, 18/12/2026)
+    links_propios.rotulo_menu()
+    with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         st.markdown("**Más opciones**")
-        st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
+        st.link_button("🔐 Iniciar sesión", links_propios.LINK_APP, use_container_width=True, type="primary")
+        st.caption("Iniciás sesión una vez y después las opciones no piden la contraseña.")
+        st.link_button("💲 Gestión de precios", links_propios.LINK_GESTION_PRECIOS, use_container_width=True)
+        st.link_button("📨 Reportes a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
+        st.link_button("🤖 Asistente", links_propios.LINK_APP, use_container_width=True)
+        st.link_button("📇 Contactos", links_propios.LINK_APP, use_container_width=True)
+        st.link_button("🛠️ Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
+        ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
+        st.divider()
         st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
         st.link_button("📋 Planilla trazabilidad", links_propios.LINK_PLANILLA, use_container_width=True)
-    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Consulta precios")
+    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre")
     st.stop()
 
 # Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,

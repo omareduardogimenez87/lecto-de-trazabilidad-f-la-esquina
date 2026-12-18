@@ -27,6 +27,7 @@ CAJAS = [
     {"sel": '[class*="st-key-buscar_"] input'},          # 📄 Registros: GTIN, serie o lote
     {"sel": ".st-key-agrupar_buscar input"},             # 🏷️ Precios: ofertas agrupadas
     {"sel": '[class*="st-key-borr_codigo_"] input'},     # 🏷️ Precios: borrador por código
+    {"sel": ".st-key-pistola_verificador input", "foto": ".st-key-foto_pub input[type=file]"},  # Precios Equipo Mitre: con 📷
     {"sel": '[class*="st-key-pistola_"] input'},         # 🏷️ Precios: pistola
 ]
 
@@ -184,7 +185,7 @@ JS = r"""
 })();
 """
 
-VERSION = "barra-busqueda-v4"
+VERSION = "barra-busqueda-v5"
 
 SCRIPT = (
     "<script>\nconst doc = window.parent.document;\n"

@@ -2890,21 +2890,43 @@ def _foco_inicial() -> None:
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
 _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center;color:#156c76">
+<div id="h" style="font-size:clamp(40px, 12vw, 54px);font-weight:900;letter-spacing:2px;white-space:nowrap;line-height:1.05"></div>
 <div id="f" style="font-size:18px;font-weight:600;color:#6b7b80"></div>
-<div id="h" style="font-size:clamp(40px, 12vw, 54px);font-weight:900;letter-spacing:2px;white-space:nowrap;line-height:1.05"></div></div>
+<div id="c" style="font-size:20px;font-weight:700;color:#33691E;margin-top:2px"></div></div>
 <script>
 function tic() {
   const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
-  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false}) + ' hs';
-  document.getElementById('f').textContent = d.toLocaleDateString('es-AR', {...z, day: '2-digit', month: '2-digit', year: 'numeric'});
+  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
+  // "viernes 18/12/26" (Edu, 18/12/2026)
+  const dia = d.toLocaleDateString('es-AR', {...z, weekday: 'long'});
+  const fecha = d.toLocaleDateString('es-AR', {...z, day: '2-digit', month: '2-digit', year: '2-digit'});
+  document.getElementById('f').textContent = dia + ' ' + fecha;
 }
 tic(); setInterval(tic, 1000);
+__CLIMA__
 </script>"""
+# Clima de Santiago del Estero (Open-Meteo, sin clave; solo se piden las coordenadas de la ciudad) - Edu, 18/12/2026.
+_CLIMA = """
+const CODIGOS = {0:['☀️','Despejado'],1:['🌤️','Casi despejado'],2:['⛅','Parcialmente nublado'],3:['☁️','Nublado'],45:['🌫️','Niebla'],48:['🌫️','Niebla'],
+  51:['🌦️','Llovizna'],53:['🌦️','Llovizna'],55:['🌦️','Llovizna'],61:['🌧️','Lluvia'],63:['🌧️','Lluvia'],65:['🌧️','Lluvia fuerte'],
+  80:['🌦️','Chubascos'],81:['🌧️','Chubascos'],82:['⛈️','Chubascos fuertes'],95:['⛈️','Tormenta'],96:['⛈️','Tormenta'],99:['⛈️','Tormenta']};
+function clima() {
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=-27.7951&longitude=-64.2615&current=temperature_2m,weather_code&timezone=America%2FArgentina%2FBuenos_Aires')
+    .then(r => r.json()).then(j => {
+      const t = Math.round(j.current.temperature_2m), c = CODIGOS[j.current.weather_code] || ['🌡️', ''];
+      document.getElementById('c').textContent = c[0] + ' ' + t + '° ' + c[1];
+    }).catch(() => {});
+}
+clima(); setInterval(clima, 600000);
+"""
 
 
-def _reloj() -> None:
-    """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026)."""
-    components.html(_RELOJ, height=96)
+def _reloj(con_clima: bool = False) -> None:
+    """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva
+    también la fecha con el día y el clima de Santiago del Estero."""
+    components.html(_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else ""), height=126 if con_clima else 96)
+
+
 SEGUNDOS_CONSULTA = 60  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15 → 60)
 _SCRIPT_VOLVER_AL_ESCANER = """<script>
 const doc = window.parent.document;
@@ -3070,7 +3092,10 @@ def _escanear_con_foto() -> None:
     from lector.imagen import abrir, leer_codigos_de_producto
 
     ronda = st.session_state.get("_foto_pub_n", 0)
-    with st.container(key="escanear_foto_pub"):
+    # El botón de subir queda escondido: se abre con el 📷 de adentro de la caja (lector/barra.py) y se lee solo.
+    st.markdown("<style>.st-key-foto_pub { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; }</style>",
+                unsafe_allow_html=True)
+    with st.container(key="foto_pub"):
         foto = st.file_uploader("📷 Escanear con una foto", type=["jpg", "jpeg", "png", "webp", "heic", "heif"],
                                 key=f"foto_pub_{ronda}")
     if foto is None:
@@ -3089,7 +3114,7 @@ def _escanear_con_foto() -> None:
 
 
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
-                                resultado_arriba: bool = False) -> None:
+                                resultado_arriba: bool = False, con_foto: bool = True, subtitulo: str = "") -> None:
     """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
     precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
@@ -3097,23 +3122,27 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     st.session_state["_pub_segundos"] = segundos
     if titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
+    if subtitulo:
+        st.markdown(f'<div style="font-size:1.15rem;font-weight:700;margin-top:-.8rem;opacity:.85">{html.escape(subtitulo)}</div>',
+                    unsafe_allow_html=True)
     if resultado_arriba:  # Edu (18/12/2026): en clientes el precio aparece arriba de todo, sin tener que bajar
         _pantalla_publica()
-    _reloj()
+    if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
+        st.markdown("<style>.st-key-pistola_verificador .barra-lupa, .st-key-pistola_verificador .barra-mic, "
+                    ".st-key-pistola_verificador .barra-sep, .st-key-pistola_verificador .barra-foto { display: none !important; }</style>", unsafe_allow_html=True)
+    _reloj(con_clima=resultado_arriba)  # clientes: fecha con día + clima (Edu, 18/12/2026)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
-    _escanear_con_foto()  # Edu (18/12/2026): también se puede escanear con una foto
+    if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
+        _escanear_con_foto()
     _cinta()  # "Felices Fiestas" abajo del escáner
     _foco_inicial()
     if st.session_state.get("_busqueda_nombre"):
         _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
     if not resultado_arriba:
         _pantalla_publica()
-    if al_ingresar:
-        # Edu (18/12/2026): el verificador también lleva al link de consulta para clientes.
-        st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
-        st.button("🔐 Ingresar a App Compa IA", key="ingresar_app", type="primary", use_container_width=True,
-                  on_click=al_ingresar)
+    # Edu (18/12/2026): sin los botones grandes "Consulta clientes" ni "Ingresar a App Compa IA" en la página;
+    # quedan en el menú escondido de arriba a la izquierda (app.py).
 
 
 def mostrar_escaner(con_fotos: bool = True) -> None:

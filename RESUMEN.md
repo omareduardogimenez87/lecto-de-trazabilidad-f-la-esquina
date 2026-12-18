@@ -217,4 +217,13 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): planilla `?planilla-trazabilidad`: botón "Guardar los tildados" fijo abajo (acompaña al deslizar) y columna "Fecha" (día/mes en que se sacó la foto; las cuatro columnas entran en el celu con letra chica).
 - PR (18/12): ticket de WhatsApp: el botón pasó adentro de "Accesos rápidos" con el nombre "🧾 Imprimir WhatsApp Ventas Online"; los tickets (5 por defecto) salen en UNA sola hoja de 7,8 cm, con espacio y línea de puntos entre uno y otro (lector/ticket_whatsapp.alto_hoja).
 - PR (18/12): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final (app.py, session_state ventana_nueva).
+- PR (18/12): ?consulta-clientes sin "Escanear con una foto" (queda en ?consulta-precios).
+- PR (18/12): consultas: sin "Escanear con una foto" (clientes y precios); reloj con la hora arriba (sin "hs") y debajo día y fecha corta (viernes 18/12/26); en ?consulta-clientes clima de Santiago del Estero (Open-Meteo, desde el navegador) y sin lupa ni micrófono dentro de la caja.
+- PR (18/12): la pantalla ?consulta-precios (salón) se llama "Precios Equipo Mitre" (título y botones).
+- PR (18/12): "Precios Equipo Mitre": en la caja lupa + micrófono + 📷 (abre el selector de foto escondido y lee el código solo; lector/barra.py cfg foto_pub). Clientes: sin lupa, micrófono ni cámara.
+- PR (18/12): ?consulta-clientes se titula "Consultar Precios" con "Clientes Mi Esquina" debajo (opción elegida por Edu).
+- PR (18/12): "Precios Equipo Mitre" sin los botones grandes "Consulta clientes" e "Ingresar a App Compa IA" en la página (quedan en el menú escondido).
+- PR (18/12): "☰ Menú" fijo arriba a la izquierda en Precios Equipo Mitre y Planilla (links_propios.rotulo_menu): se ve siempre, y al tocar el rótulo se abre o cierra el menú.
+- PR (18/12): menú ☰ de "Precios Equipo Mitre": Iniciar sesión (app principal en /~/+/; la ficha de 12 h recuerda el perfil y las opciones ya no piden clave), Gestión de precios (?seccion=precios), Reportes a Germán (?seccion=reportes), Asistente y Contactos (app principal), más Consulta clientes y Planilla.
+- PR (18/12): el menú ☰ de "Precios Equipo Mitre" suma "Equipo TI (reportar incidencia)" y "Imprimir WhatsApp Ventas Online" (ticket_ui.mostrar adentro del menú).
 - PR (18/12): menú ☰ lateral en TODOS los perfiles (menos Consulta clientes): mismo formato (rótulo fijo "☰ Menú" + flechita » que abre/cierra, app.ROTULO_MENU), cada perfil con sus opciones; ahí van "Entraste como", ✏️, 🔄, Salir, En línea y Contactos. Solo el perfil Omar tiene el inicio limpio sin botones de sección; los demás mantienen sus botones. ?planilla y ?verificador también llevan el rótulo.
