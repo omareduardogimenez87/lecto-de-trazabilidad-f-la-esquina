@@ -481,6 +481,7 @@ if MARCA_DE_AGUA.exists():
     )
 _PUBLICO_SIMPLE = (links_propios.activo(links_propios.CLIENTES) or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
+    links_propios.aplicar("clientes" if links_propios.activo(links_propios.CLIENTES) else "precios")
     st.markdown(
         f"""<div style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
         {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
@@ -854,8 +855,8 @@ if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026): la pantalla queda limpia
         st.markdown("**Más opciones**")
         st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
-        st.link_button("💲 Consulta precios", "?consulta-precios", use_container_width=True)
-        st.link_button("📋 Planilla trazabilidad", "?planilla-trazabilidad", use_container_width=True)
+        st.link_button("💲 Consulta precios", links_propios.LINK_PRECIOS, use_container_width=True)
+        st.link_button("📋 Planilla trazabilidad", links_propios.LINK_PLANILLA, use_container_width=True)
     seccion_precios.mostrar_verificador_publico(titulo="Consulta clientes", segundos=seccion_precios.SEGUNDOS_CONSULTA)
     st.stop()
 if VERIFICADOR_PUBLICO:
