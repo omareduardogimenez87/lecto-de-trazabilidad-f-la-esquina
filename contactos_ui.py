@@ -55,7 +55,7 @@ def mostrar(secretos: dict, icono_html: str) -> None:
         f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_CORREO}" style="display:inline-flex;
         align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
         text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
-        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">{CORREO_DESTINO}</span></span></a></div>""",
+        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">Sucursal Mitre</span></span></a></div>""",
         unsafe_allow_html=True,
     )
 
@@ -73,6 +73,15 @@ def mostrar(secretos: dict, icono_html: str) -> None:
         f"""<div style="text-align:center; margin-top:.6rem;"><a href="mailto:{CORREO_ONLINE}" style="display:inline-flex;
         align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
         text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
-        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">{CORREO_ONLINE}</span></span></a></div>""",
+        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">Ventas Online</span></span></a></div>""",
         unsafe_allow_html=True,
     )
+
+    # 📋 Datos para copiar con un toque (Edu, 18/12/2026): al tocar el número o el correo queda copiado.
+    st.caption("📋 Tocá un dato y se copia solo")
+    for _rotulo, _dato in (("WhatsApp Sucursal Mitre", WHATSAPP_DESTINO.removeprefix("549")),
+                           ("Correo Sucursal Mitre", CORREO_DESTINO),
+                           ("WhatsApp Ventas Online", URL_WHATSAPP_ONLINE.rsplit("/", 1)[-1].removeprefix("549")),
+                           ("Correo Ventas Online", CORREO_ONLINE)):
+        st.caption(_rotulo)
+        st.code(_dato, language=None)

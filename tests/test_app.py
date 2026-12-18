@@ -1450,7 +1450,7 @@ def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
     at.button(key="cambio_activa_arriba_Silvia").click().run()  # cambia de usuario arriba: cambia en todas
     abrir(at, "modo_german").run()
     assert at.session_state["pedido_de"] == "Silvia"
-    assert any("💊" in m.value and "Mostrador" in m.value for m in at.markdown)  # ícono medicinal
+    assert any("Entraste como" in m.value and "Mostrador" in m.value for m in at.markdown)  # tarjeta con su dibujo (18/12)
 
 
 def test_cada_seccion_es_su_pagina_con_accesos_abajo():
@@ -1830,7 +1830,8 @@ def test_todos_los_perfiles_tienen_menu_lateral_con_sus_opciones():
     at = _entrar(_con_perfiles(), "silvia")
     claves = [b.key for b in at.sidebar.button]
     assert "menu_inicio" in claves and "salir_perfil" in claves
-    assert "menu_modo_trazabilidad" in claves and "menu_modo_precios" not in claves  # Mostrador: sin Precios
+    # Mostrador abre en Trazabilidad: esa no se ofrece (ya está ahí); Reportes sí; Precios no es de su perfil
+    assert "menu_modo_german" in claves and "menu_modo_trazabilidad" not in claves and "menu_modo_precios" not in claves
 
 
 def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje():
