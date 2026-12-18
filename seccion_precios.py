@@ -2017,7 +2017,7 @@ def _descarga(simple: bool = False) -> None:
             partes.append(f"{n} {texto}")
     st.markdown(" · ".join(partes))
     c0, c3 = st.columns(2)
-    c2 = st.container()
+    c2 = c3 if simple else st.container()  # Imprimir y Limpiar en la misma línea (Edu, 18/12/2026)
     if listos:
         # Los del mismo artículo, seguidos (uno por cada copia).
         lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
@@ -2814,7 +2814,11 @@ ESTILO_VERIFICADOR = """<style>
 .verif-precio .etiqueta.regular { color: #9fe0e8; }
 .verif-precio .importe { font-family: Arial, Helvetica, sans-serif; font-size: 3.6rem; font-weight: 900;
   letter-spacing: .04em; line-height: 1.15; word-break: break-word; }
-.verif-precio .tachado { font-size: 1.15rem; color: #bbb; text-decoration: line-through; }
+.verif-precio .tachado { font-size: 2.1rem; font-weight: 700; color: #ccc; font-family: Arial, Helvetica, sans-serif; }
+.verif-precio .tachado s { text-decoration-thickness: 3px; text-decoration-color: #ff5252; }
+.verif-precio .pct-equipo { display: inline-block; margin: .5rem 0 .3rem; padding: .15rem 1.1rem; border-radius: 1rem;
+  background: #f5b800; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 3.4rem; font-weight: 900; line-height: 1.15; }
+.verif-precio .pct-equipo small { font-size: 1.1rem; font-weight: 800; letter-spacing: .03em; }
 .verif-codigo { margin: 0 1rem .4rem; background: #eef2f4; border-radius: .8rem; text-align: center; padding: .6rem;
   font-size: 1.2rem; color: #445; }
 .verif-vigencia { text-align: center; color: #7a8a8e; font-size: .95rem; padding-bottom: .8rem; }
@@ -3009,7 +3013,7 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
     nombre = html.escape(f"{o.producto} {o.presentacion}".strip())
     lab = f"<small>{html.escape(o.laboratorio)}</small>" if o.laboratorio else ""
     cabeza = f'<div class="verif-nombre">{nombre}{lab}</div>'
-    if publico and (foto := _foto_html(o, it["codigo"])):  # ?consulta: con la foto del producto (Edu, 18/12/2026)
+    if (publico or st.session_state.get("_modo_equipo")) and (foto := _foto_html(o, it["codigo"])):  # con la foto del producto (Edu, 18/12/2026)
         cabeza = (f'<div style="display:flex;align-items:center;gap:.8rem;border-bottom:3px solid #e3e8ea">{foto}'
                   f'<div class="verif-nombre" style="flex:1;border:none">{nombre}{lab}</div></div>')
     estado = carteles.estado(o, dia, it["precio"])
@@ -3028,10 +3032,12 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
     elif c.formato == "linea":
         etiqueta, importe, tachado = '<div class="etiqueta">OFERTA</div>', html.escape(c.texto_oferta), ""
     else:
-        pct = f" · {round(c.descuento * 100):g}% DE DESCUENTO" if c.descuento else ""
-        etiqueta = f'<div class="etiqueta">OFERTA{pct}</div>'
+        # Precios Equipo Mitre (Edu, 18/12/2026): el % de descuento bien destacado y el precio anterior grande, para
+        # comparar de un vistazo.
+        pct = (f'<div class="pct-equipo">{round(c.descuento * 100):g}% <small>DE DESCUENTO</small></div>' if c.descuento else "")
+        etiqueta = f'<div class="etiqueta">OFERTA</div>{pct}'
         importe = carteles.plata(c.oferta)
-        tachado = (f'<div class="tachado">Precio regular {carteles.plata(c.regular)}</div>' if c.regular else "")
+        tachado = (f'<div class="tachado">Antes <s>{carteles.plata(c.regular)}</s></div>' if c.regular else "")
     vig = c.vigencia()
     return (cabeza + f'<div class="verif-precio">{etiqueta}<div class="importe">{importe}</div>{tachado}</div>' + pie
             + (f'<div class="verif-vigencia">{html.escape(vig)}</div>' if vig else ""))
@@ -3059,6 +3065,7 @@ def _consultar_codigo(codigo: str) -> None:
     if st.session_state.get("_modo_equipo"):  # Precios Equipo Mitre: se ve 1 minuto y se suma a la lista para imprimir
         _sumar_codigo(codigo)
         st.session_state["_verif_hasta"] = time.time() + SEGUNDOS_EQUIPO
+        st.session_state["_eq_asist_hasta"] = 0  # se escaneó: el escáner queda abierto aunque el Asistente tenga algo
         st.session_state.pop("_busqueda_nombre", None)
         return
     st.session_state["_pub_item"] = {"oferta": _oferta_de_codigo(codigo), "precio": None, "codigo": codigo, "leyenda": ""}
@@ -3078,6 +3085,22 @@ def _al_consultar() -> None:
 
 
 SEGUNDOS_EQUIPO = 60  # Precios Equipo Mitre: el precio escaneado se ve 1 minuto en el lugar del reloj (Edu, 18/12/2026)
+SEGUNDOS_EQUIPO_ASISTENTE = 60  # el escáner vuelve a abrirse tras 1 minuto sin usar el Asistente (Edu, 18/12/2026)
+
+
+@st.fragment(run_every=2)
+def plegar_escaner_si_asistente() -> None:
+    """Precios Equipo Mitre: mientras se usa el Asistente (abajo de todo), el escáner de arriba se pliega y queda un
+    botón para abrirlo; tras 1 minuto sin usar el Asistente se abre solo (Edu, 18/12/2026)."""
+    import time
+    if time.time() < st.session_state.get("_eq_asist_hasta", 0):
+        st.markdown("<style>.st-key-escaner_equipo { display: none !important; }</style>", unsafe_allow_html=True)
+        if st.button("📷 Abrir el escáner de precios", key="abrir_escaner_eq", width="stretch"):
+            st.session_state["_eq_asist_hasta"] = 0
+            st.rerun(scope="fragment")
+        st.session_state["_eq_plegado"] = True
+    elif st.session_state.pop("_eq_plegado", False):
+        components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)  # se abrió de nuevo: el cursor vuelve al escáner
 
 
 @st.fragment(run_every=0.5)

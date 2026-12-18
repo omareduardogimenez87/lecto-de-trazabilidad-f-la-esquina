@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import re
+import time
 import planilla_simple
 import links_propios
 import uuid
@@ -731,6 +732,8 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
 VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
+# Precios Equipo Mitre (Edu, 18/12/2026): escáner arriba y, al final de la página, el Asistente completo (perfil "Equipo Mitre").
+EQUIPO_PUBLICO = VERIFICADOR_PUBLICO and not CONSULTA_PUBLICA
 if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO
         and not links_propios.activo(links_propios.PLANILLA)):  # la planilla simple abre sin contraseña (Edu, 18/12/2026)
     with st.container(border=True, key="caja_clave"):
@@ -745,6 +748,8 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
     st.stop()
 
 PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
+if EQUIPO_PUBLICO:
+    PERFIL = perfiles.EQUIPO
 # Latido (12/12/2026): cada 3 minutos avisa al servidor que la pestaña sigue abierta, para que la conexión no se
 # corte por inactividad. Si igual se corta, la ficha de arriba vuelve a entrar sola.
 components.html("<script>setInterval(()=>{fetch('/_stcore/health',{cache:'no-store'}).catch(()=>{})},180000);</script>",
@@ -762,6 +767,8 @@ _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"
 
 def ve(que: str) -> bool:
     """Si el perfil con que se entró ve esa parte de la app."""
+    if EQUIPO_PUBLICO:  # Precios Equipo Mitre: solo el Asistente, abajo del escáner
+        return que == "asistente"
     if que == "farmaceuticas":  # info de trazabilidad: solo la sesión de las farmacéuticas (Edu, 7/12/2026)
         return PERFIL in (None, "Farmacéuticas", "Omar")  # Omar ve todo (Edu, 7/12); sin contraseñas (None), todo
     if que in _DUENO and _DUENO[que] not in CLAVES_PERFILES:
@@ -822,14 +829,14 @@ def _boton_salir() -> None:
 # Menú ☰ en TODOS los perfiles (Edu, 18/12/2026; solo Consulta clientes no lo lleva): "Entraste como", ✏️, 🔄, Salir,
 # En línea y Contactos van adentro del menú ☰ de la izquierda. En el perfil Omar el inicio queda solo con el título
 # y el Asistente en todos los perfiles (sin botones de sección: están en el menú).
-EN_MENU = bool(PERFIL)
+EN_MENU = bool(PERFIL) and not EQUIPO_PUBLICO
 SOLO_ASISTENTE = EN_MENU and not perfiles.escaner(PERFIL)  # inicio limpio en todos los perfiles (Edu, 18/12/2026): todo en el menú
 # La flechita » de siempre, más el rótulo "☰ Menú", fijo en un costado: queda visible al bajar la pantalla y la
 # flechita sirve para mostrar o esconder el menú.
 if EN_MENU:
     st.markdown(ROTULO_MENU, unsafe_allow_html=True)
 
-if PERFIL:
+if PERFIL and not EQUIPO_PUBLICO:
     zona_fila_perfil = st.sidebar if EN_MENU else st.container()
     _boton_salir()
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
@@ -947,32 +954,34 @@ def _ingresar_a_la_app() -> None:
 
 if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
     # Consulta clientes va SIN menú escondido: es para clientes (Edu, 18/12/2026)
-    seccion_precios.mostrar_verificador_publico(titulo="Consultar Precios", subtitulo="Clientes Mi Esquina", segundos=seccion_precios.SEGUNDOS_CONSULTA,
+    seccion_precios.mostrar_verificador_publico(titulo="Auto Consultas Clientes Mi Esquina", segundos=seccion_precios.SEGUNDOS_CONSULTA,
                                                   resultado_arriba=True, con_foto=False)
     st.stop()
 if VERIFICADOR_PUBLICO:
     links_propios.rotulo_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         st.markdown("**Más opciones**")
-        st.link_button("🔐 Iniciar sesión", links_propios.LINK_APP, use_container_width=True, type="primary")
-        st.caption("Iniciás sesión una vez y después las opciones no piden la contraseña.")
         st.link_button("💲 Gestión de precios", links_propios.LINK_GESTION_PRECIOS, use_container_width=True)
         st.link_button("📨 Reportes a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
-        st.link_button("🤖 Asistente", links_propios.LINK_APP, use_container_width=True)
-        st.link_button("📇 Contactos", links_propios.LINK_APP, use_container_width=True)
+        # 📇 Contactos se despliega ahí mismo, con todo a la vista (Edu, 18/12/2026).
+        with st.expander("📇 Contactos"):
+            import contactos_ui
+            contactos_ui.mostrar(secretos(), (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
+                                              if ICONO.exists() else ""))
         st.link_button("🛠️ Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
-        st.divider()
-        st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
-        st.link_button("📋 Planilla trazabilidad", links_propios.LINK_PLANILLA, use_container_width=True)
-    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
-                                                  segundos=seccion_precios.SEGUNDOS_EQUIPO)
-    st.stop()
+    zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
+    with st.container(key="escaner_equipo"):
+        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
+                                                      segundos=seccion_precios.SEGUNDOS_EQUIPO)
+    with zona_plegar:
+        seccion_precios.plegar_escaner_si_asistente()
+    # Sigue la página: abajo de todo, el Asistente completo (Edu, 18/12/2026).
 
 # Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,
 # debajo, el Asistente siempre a mano (Edu, 18/12/2026). Sin Equipo TI ni Contactos.
 ESCANER = perfiles.escaner(PERFIL)
-if ESCANER:
+if ESCANER or EQUIPO_PUBLICO:
     st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
                 unsafe_allow_html=True)
 
@@ -3651,6 +3660,12 @@ if consultas.ARCHIVO.exists():
         if "consulta_sugerida" in st.session_state:  # tocó una sugerencia ("¿Quisiste decir…?")
             st.session_state["consulta_txt"] = st.session_state["consulta_activa"] = st.session_state.pop("consulta_sugerida")
         pregunta = st.session_state.get("consulta_activa", "")
+        if EQUIPO_PUBLICO:  # Precios Equipo Mitre: mientras se usa el Asistente, el escáner de arriba se pliega 1 minuto
+            _uso = (pregunta.strip(), st.session_state.get("consulta_cat"))
+            if _uso != st.session_state.get("_eq_uso"):
+                st.session_state["_eq_uso"] = _uso
+                st.session_state["_eq_asist_hasta"] = (time.time() + seccion_precios.SEGUNDOS_EQUIPO_ASISTENTE
+                                                       if any(_uso) else 0)
         desde_caja, borrar_caja = bool(pregunta.strip()), False
         st.session_state.setdefault("ronda_foto_consulta", 0)
         with st.container(key="fila_buscar"):
@@ -4205,84 +4220,9 @@ if EN_MENU and not ESCANER:
     with st.sidebar:
         machete_codigos_operacion()
 with (st.sidebar if EN_MENU else st.container()), st.container(key="contactos"), st.expander("📇 Contactos"):
-    # Acceso a la página oficial, con los colores de la web (verde lima, amarillo y violeta) y la cruz de La Esquina.
-    URL_WEB = "https://farmacialaesquina.com.ar/"
-    cruz = (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
-            if ICONO.exists() else "🌐")
-    st.markdown(
-        f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_WEB}" target="_blank" rel="noopener" style="display:inline-flex;
-        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid transparent; border-radius:999px;
-        text-decoration:none; color:#31333f; font-size:1.05rem; font-weight:500;
-        background: linear-gradient(#ffffff, #ffffff) padding-box, linear-gradient(90deg, #BFCD3A, #FFF212, #8B5A9E) border-box;">
-        {cruz}<span>Página oficial <span style="color:#8B5A9E; font-weight:700;">Farmacia La Esquina</span></span></a></div>""",
-        unsafe_allow_html=True,
-    )
-
-    # WhatsApp de la sucursal Mitre, con el mensaje ya escrito.
-    # Por defecto, los de la Mitre. Para probar con otros datos, en Secrets:
-    #   whatsapp_destino = "3856210820"   (con o sin +54 9: la app agrega el 549 si falta)
-    #   correo_destino = "alguien@ejemplo.com"
-    def numero_whatsapp(texto: str) -> str:
-        """Deja el número como lo pide wa.me: 549 + característica + número. Agrega el 549 si falta."""
-        n = "".join(c for c in str(texto) if c.isdigit())
-        if n.startswith("54"):
-            n = n[2:]
-        n = n.removeprefix("9").removeprefix("0")
-        return "549" + n
-
-
-    WHATSAPP_DESTINO = numero_whatsapp(secretos().get("whatsapp_destino", "") or "3854750195")
-    CORREO_DESTINO = str(secretos().get("correo_destino", "") or "esquinamitre@fesquina.com.ar").strip()
-    URL_WHATSAPP = f"https://wa.me/{WHATSAPP_DESTINO}?text=" + quote("Te comparto un archivo para imprimir")
-    LOGO_WHATSAPP = (
-        '<svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path fill="#25D366" d="M16 3C9 3 3.3 8.7 3.3 15.7c0 2.2.6 4.4 1.7 6.3L3.2 28.8l7-1.8c1.8 1 3.8 1.5 5.8 1.5 7 0 12.7-5.7 12.7-12.7S23 3 16 3z"/>'
-        '<path fill="#fff" d="M22.6 19.1c-.4-.2-2.1-1-2.4-1.1-.3-.1-.6-.2-.8.2-.2.4-.9 1.1-1.1 1.3-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.9-1.1-1-1.9-2.2-2.1-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.3-.4.4-.6.1-.3.1-.5 0-.7l-1.1-2.6c-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-1 .5-.3.4-1.3 1.3-1.3 3.1s1.3 3.6 1.5 3.9c.2.2 2.6 4 6.3 5.6 2.2.9 3 1 4.1.8.7-.1 2.1-.9 2.4-1.7.3-.8.3-1.6.2-1.7-.1-.2-.3-.3-.7-.5z"/></svg>'
-    )
-    st.markdown(
-        f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_WHATSAPP}" target="_blank" rel="noopener" style="display:inline-flex;
-        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #25D366; border-radius:999px;
-        text-decoration:none; color:#075E54; font-size:1.05rem; font-weight:500; background:#ffffff;">
-        {LOGO_WHATSAPP}<span>WhatsApp <span style="color:#128C7E; font-weight:700;">Sucursal Mitre</span></span></a></div>""",
-        unsafe_allow_html=True,
-    )
-
-    # Correo de la sucursal, con asunto y mensaje ya escritos.
-    URL_CORREO = f"mailto:{CORREO_DESTINO}?subject=" + quote("Archivos para imprimir") + "&body=" + quote("Te adjunto archivos para imprimir")
-    st.markdown(
-        f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_CORREO}" style="display:inline-flex;
-        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
-        text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
-        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">Sucursal Mitre</span></span></a></div>""",
-        unsafe_allow_html=True,
-    )
-
-    # WhatsApp y correo de La Esquina Ventas Online (pedido de Edu, 30/11/2026).
-    URL_WHATSAPP_ONLINE = "https://wa.me/5493856167711"
-    CORREO_ONLINE = "canalesdigitales@fesquina.com.ar"
-    st.markdown(
-        f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_WHATSAPP_ONLINE}" target="_blank" rel="noopener" style="display:inline-flex;
-        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #25D366; border-radius:999px;
-        text-decoration:none; color:#075E54; font-size:1.05rem; font-weight:500; background:#ffffff;">
-        {LOGO_WHATSAPP}<span>WhatsApp <span style="color:#128C7E; font-weight:700;">Ventas Online</span></span></a></div>""",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        f"""<div style="text-align:center; margin-top:.6rem;"><a href="mailto:{CORREO_ONLINE}" style="display:inline-flex;
-        align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
-        text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
-        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">Ventas Online</span></span></a></div>""",
-        unsafe_allow_html=True,
-    )
-
-    # 📋 Datos para copiar con un toque (Edu, 18/12/2026): al tocar el número o el correo queda copiado y aparece
-    # "📋 Copiado" (SCRIPT_COPIAR, igual que los N° de serie).
-    st.caption("📋 Tocá un dato y se copia solo")
-    for _rotulo, _dato in (("WhatsApp Sucursal Mitre", WHATSAPP_DESTINO.removeprefix("549")),
-                           ("Correo Sucursal Mitre", CORREO_DESTINO),
-                           ("WhatsApp Ventas Online", URL_WHATSAPP_ONLINE.rsplit("/", 1)[-1].removeprefix("549")),
-                           ("Correo Ventas Online", CORREO_ONLINE)):
-        st.caption(_rotulo)
-        st.code(_dato, language=None)
+    import contactos_ui
+    contactos_ui.mostrar(secretos(), (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
+                                      if ICONO.exists() else ""))
 
 
 # ------------------------------------------------------------ pie de página (marca de agua)
