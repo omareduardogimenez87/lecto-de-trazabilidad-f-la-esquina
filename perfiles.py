@@ -124,9 +124,8 @@ def _limpiar(texto: str | None) -> str:
     return re.sub(r"[^a-z0-9]", "", sin.lower())
 
 
-# Nombre completo y de pila de cada una (Edu, 17/12/2026: "también con el nombre completo"). Se escriben sin
-# importar mayúsculas, tildes ni espacios: "Fernanda Caro", "fernanda caro" y "fernandacaro" valen lo mismo.
-# Germán entra con "roc" o con su nombre completo (el de pila solo no vale, pedido de Edu).
+# Nombre de pila de cada una, además del apodo (Edu, 18/12/2026: "solo el nombre", sin apellido). No importan
+# mayúsculas, tildes ni espacios. Germán entra solo con "roc" (el "german" no vale, pedido de Edu).
 _COMPLETOS = {
     "fer": ("Fernanda Caro", True), "clau": ("Claudia Spinatto", True), "silvia": ("Silvia Beltrán", True),
     "yesi": ("Yesica Guzmán", True), "joha": ("Johana Gallo", True), "flor": ("Florencia Stancampiano", True),
@@ -140,11 +139,11 @@ def _agregar_nombres() -> None:
     for apodo, (completo, con_pila) in _COMPLETOS.items():
         destino = ENTRADAS[apodo]
         pila = completo.split()[0]
-        claves = {completo, completo.replace("María José", "M. José"), completo.replace("María José", "Mariajose")}
+        claves = set()  # Edu (18/12/2026): "solo el nombre", sin apellido
         if con_pila:
             claves.add(pila)
             if apodo == "majo":
-                claves.add("Maria José")
+                claves |= {"María José", "Mariajose", "M. José"}
         for c in claves:
             ENTRADAS.setdefault(_limpiar(c), destino)
 
