@@ -2769,9 +2769,14 @@ ESTILO_VERIFICADOR = """<style>
 SEGUNDOS_VERIFICADOR = 3
 
 
-def _datos_verificador(it: dict) -> str:
+def _datos_verificador(it: dict, publico: bool = False) -> str:
     """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
     o, dia = it["oferta"], hoy()
+    if publico:  # clientes (?consulta): sin textos internos, solo "consultá en el mostrador"
+        if o is None or carteles.estado(o, dia, it["precio"]) != carteles.LISTO:
+            nom = html.escape(f"{o.producto} {o.presentacion}".strip()) if o else f"Código {html.escape(it['codigo'])}"
+            return (f'<div class="verif-nombre">{nom}</div>'
+                    '<div class="verif-aviso">Este precio no está disponible acá. Consultalo en el mostrador 🙂</div>')
     if o is None:
         return (f'<div class="verif-nombre">Código {html.escape(it["codigo"])}<small>No está en las listas</small></div>'
                 '<div class="verif-aviso">⚠️ Cargalo abajo para poder imprimirlo</div>')
@@ -2844,7 +2849,7 @@ def _pantalla_publica() -> None:
     item = st.session_state.get("_pub_item")
     with st.container(key="verificador"):
         if item and time.time() < st.session_state.get("_pub_hasta", 0):
-            st.markdown(_datos_verificador(item), unsafe_allow_html=True)
+            st.markdown(_datos_verificador(item, publico=True), unsafe_allow_html=True)
         else:
             st.markdown('<div class="verif-espera"><div class="ico">📟</div><b>Escaneá el código de barras</b></div>',
                         unsafe_allow_html=True)
