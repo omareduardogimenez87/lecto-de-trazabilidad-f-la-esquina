@@ -2867,7 +2867,7 @@ VISTAS_POR_PERFIL = {
     "Germán": ["🕒 Horarios de la semana", "🗺️ Obras sociales por sucursal", "🏥 Obras sociales en la Mitre",
                "📘 Instructivos"],
 }
-DESCUENTOS_ETIQUETA = "🎟️ Descuentos por laboratorio"
+DESCUENTOS_ETIQUETA = "🎟️ Códigos de descuentos por laboratorio/proveedores"
 
 
 def vistas_del_perfil() -> list[str]:
@@ -3018,6 +3018,9 @@ GRUPOS_ACCESOS = [
 def _al_tocar_grupo(k: str) -> None:
     """Se tocó un botón de un grupo: queda elegido ese (y se suelta el de los otros grupos)."""
     st.session_state["consulta_cat"] = st.session_state.get(k)
+    # Edu (18/12/2026): al elegir uno, el resto se repliega. La llave del desplegable cambia en cada elección,
+    # así vuelve a nacer cerrado (el título queda fijo).
+    st.session_state["accesos_vez"] = st.session_state.get("accesos_vez", 0) + 1
     for i in range(len(GRUPOS_ACCESOS)):
         if f"acc_grupo_{i}" != k:
             st.session_state[f"acc_grupo_{i}"] = None
@@ -3045,7 +3048,7 @@ def grilla_de_accesos(opciones: list[str]) -> None:
     elegida = st.session_state.get("consulta_cat")
     if elegida:
         st.markdown(f"#### {elegida}")
-        with st.expander("🔄 Ver otro", key="accesos_ver_otro"):  # título fijo: si cambia, en el celular se traba
+        with st.expander("🔄 Ver otro", key=f"accesos_ver_otro_{st.session_state.get('accesos_vez', 0)}"):  # título fijo: si cambia, en el celular se traba
             _botones_por_grupo(opciones)
     else:
         with st.container(key="categorias"):
