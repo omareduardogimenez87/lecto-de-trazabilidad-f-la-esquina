@@ -1785,3 +1785,17 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
     assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)
+
+
+def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
+    at = _entrar(_con_perfiles(), "omar1")
+    claves = [b.key for b in at.sidebar.button]
+    assert "menu_modo_precios" in claves and "menu_modo_german" in claves and "menu_inicio" in claves
+    at.sidebar.button(key="menu_modo_precios").click().run()
+    assert not at.exception
+    assert at.session_state["modo_precios"]
+
+
+def test_otros_perfiles_no_tienen_menu_lateral():
+    at = _entrar(_con_perfiles(), "silvia")
+    assert not at.sidebar.button

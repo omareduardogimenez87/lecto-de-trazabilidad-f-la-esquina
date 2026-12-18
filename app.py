@@ -19,6 +19,7 @@ import hashlib
 import io
 import json
 import re
+import planilla_simple
 import uuid
 from pathlib import Path
 
@@ -993,6 +994,11 @@ def secciones_del_perfil() -> list[str]:
     return [por_que[q] for q in perfiles.orden(PERFIL) if q in por_que and la_ve(por_que[q])]
 
 
+# Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
+_SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada"}
+if st.query_params.get("seccion") in _SEC_VENTANA:
+    st.session_state[_SEC_VENTANA[st.query_params["seccion"]]] = True
+    st.query_params.pop("seccion", None)
 PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
 
 # Fondos difuminados (pedido de Edu, 11/12/2026): una foto para el menú principal (frente de la farmacia), otra
@@ -1009,6 +1015,10 @@ if _FONDO.exists():
     st.markdown(f"""<style>[data-testid="stApp"] {{ background: linear-gradient(180deg, {_velo}),
         url("data:image/jpeg;base64,{en_base64(_FONDO)}") center top / cover no-repeat fixed !important; }}</style>""",
                 unsafe_allow_html=True)
+
+
+_SECCION_LINK = {"modo_trazabilidad": "trazabilidad", "modo_precios": "precios", "modo_german": "reportes",
+                 "modo_entrada": "entrada"}
 
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
@@ -3978,6 +3988,26 @@ def ir_a_pagina(clave: str | None) -> None:
     elif clave == "modo_german":
         seccion_german.olvidar_persona()
     animacion.ir_a(f"desplegable_{clave}" if clave else "consultas")
+
+
+# 18/12/2026 (Edu): menú ☰ (barra lateral) arriba a la izquierda, solo en el perfil Omar. Lleva a Gestión de Precios,
+# Reportar a Germán, Equipo TI y las otras secciones; el inicio queda limpio (solo el Asistente). Cada sección
+# también se puede abrir en otra ventana (la ficha hace que entre sola).
+if PERFIL == "Omar" and not ESCANER:
+    with st.sidebar:
+        st.markdown("### ☰ Menú")
+        st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
+        for _c in secciones_del_perfil():
+            _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
+            st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+            st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
+                        f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
+                        f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
+                        f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
+        st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
+    if not PAGINA:  # inicio limpio: sin los botones grandes (están en el menú ☰)
+        st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
+                    unsafe_allow_html=True)
 
 
 def accesos_rapidos_abajo() -> None:
