@@ -873,7 +873,7 @@ if VERIFICADOR_PUBLICO:
         st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
         st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
         st.link_button("📋 Planilla trazabilidad", links_propios.LINK_PLANILLA, use_container_width=True)
-    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", con_foto=False)
+    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre")
     st.stop()
 
 # Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,

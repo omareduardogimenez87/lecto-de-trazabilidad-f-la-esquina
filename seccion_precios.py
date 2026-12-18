@@ -3092,7 +3092,10 @@ def _escanear_con_foto() -> None:
     from lector.imagen import abrir, leer_codigos_de_producto
 
     ronda = st.session_state.get("_foto_pub_n", 0)
-    with st.container(key="escanear_foto_pub"):
+    # El botón de subir queda escondido: se abre con el 📷 de adentro de la caja (lector/barra.py) y se lee solo.
+    st.markdown("<style>.st-key-foto_pub { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; }</style>",
+                unsafe_allow_html=True)
+    with st.container(key="foto_pub"):
         foto = st.file_uploader("📷 Escanear con una foto", type=["jpg", "jpeg", "png", "webp", "heic", "heif"],
                                 key=f"foto_pub_{ronda}")
     if foto is None:
@@ -3123,7 +3126,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         _pantalla_publica()
     if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
         st.markdown("<style>.st-key-pistola_verificador .barra-lupa, .st-key-pistola_verificador .barra-mic, "
-                    ".st-key-pistola_verificador .barra-sep { display: none !important; }</style>", unsafe_allow_html=True)
+                    ".st-key-pistola_verificador .barra-sep, .st-key-pistola_verificador .barra-foto { display: none !important; }</style>", unsafe_allow_html=True)
     _reloj(con_clima=resultado_arriba)  # clientes: fecha con día + clima (Edu, 18/12/2026)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
