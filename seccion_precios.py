@@ -2718,7 +2718,6 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # primero y con la fecha: así se ve (Edu, 14/12/2026)
             etiqueta = _etiqueta_rigen(info_rigen, hoy())
             resto = [(c, i, etiqueta, a, col) if c == "rigen" else (c, i, n, a, col) for c, i, n, a, col in resto]
-            resto.sort(key=lambda h: h[0] != "rigen")
         suben = _suben_lista(listas()[1])
         if not suben:
             resto = [h for h in resto if h[0] != "suben"]
@@ -2730,11 +2729,28 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # el botón dice la fecha: "Vencen hoy 14/12" o "Vencieron el 14/12" (activo una semana)
             resto = [(c, i, f"{_etiqueta_vencen(info_vencen, hoy())}", a, col) if c == "vencen" else (c, i, n, a, col)
                      for c, i, n, a, col in resto]
-        for fila in range(0, len(resto), 2):
-            columnas = st.columns(2)
-            for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
-                col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
-                           on_click=_ir_a, args=(clave,))
+        # Orden de Edu (18/12/2026): 1) Ofertas OTC | Ofertas Perfu/Salón, 2) Proveedores/Laboratorio solo y centrado,
+        # 3) 2x1 | Rigen desde mañana, y después el resto de a dos.
+        por_clave = {h[0]: h for h in resto}
+        fila1 = [por_clave[c] for c in ("otc", "mes") if c in por_clave]
+        fila2 = [por_clave[c] for c in ("prov",) if c in por_clave]
+        siguen = [por_clave[c] for c in ("dosx1", "rigen") if c in por_clave]
+        siguen += [h for h in resto if h[0] not in ("otc", "mes", "prov", "dosx1", "rigen")]
+
+        def boton(sitio, h):
+            clave, icono, nombre, ayuda, _ = h
+            sitio.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
+                         on_click=_ir_a, args=(clave,))
+
+        for fila in (fila1, fila2):
+            if len(fila) == 1:  # solo: centrado, del ancho de un botón
+                boton(st.columns([1, 2, 1])[1], fila[0])
+            elif fila:
+                for col, h in zip(st.columns(2), fila):
+                    boton(col, h)
+        for i in range(0, len(siguen), 2):
+            for col, h in zip(st.columns(2), siguen[i:i + 2]):
+                boton(col, h)
     # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
     _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
