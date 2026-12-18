@@ -842,10 +842,10 @@ def _ingresar_a_la_app() -> None:
 
 
 if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
-    seccion_precios.mostrar_verificador_publico(titulo="Consulta de precios", segundos=seccion_precios.SEGUNDOS_CONSULTA)
+    seccion_precios.mostrar_verificador_publico(titulo="Consulta clientes", segundos=seccion_precios.SEGUNDOS_CONSULTA)
     st.stop()
 if VERIFICADOR_PUBLICO:
-    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app)
+    seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Consulta precios")
     st.stop()
 
 # Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,
