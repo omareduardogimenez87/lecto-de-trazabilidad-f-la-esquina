@@ -781,14 +781,30 @@ def _seguro_de_salir() -> None:
         st.rerun()
 
 
+def _cara_de(persona: str | None, usuarios: dict | None) -> str:
+    """El dibujo de la persona (o su emoji) para la tarjeta; si todavía no eligió, el ícono del perfil."""
+    if persona and usuarios and persona in usuarios:
+        import avatar_propio
+        propios = avatar_propio.con_propios({persona: usuarios[persona]})
+        dibujo = quien_sos._dibujos(propios).get(persona)
+        if dibujo:
+            return f'<img src="data:image/svg+xml;base64,{dibujo}" alt="">'
+        if propios[persona].get("avatar"):
+            return propios[persona]["avatar"]
+    return perfiles.icono(PERFIL)
+
+
 def _fila_perfil(persona: str | None = None, usuarios: dict | None = None) -> None:
-    """Arriba del menú: la tarjeta "Entraste como …" y, debajo, ✏️ y 🔄 en dos botones iguales (Edu, 18/12/2026).
-    🚪 Salir va al final del menú (_boton_salir)."""
+    """Arriba del menú: la tarjeta "Entraste como …" con el dibujo de la persona y, pegado debajo, un solo
+    desplegable con ✏️ Mi dibujo y 🔄 Cambiar de usuario (Edu, 18/12/2026). 🚪 Salir va al final (_boton_salir)."""
+    quien = quien_sos.sos(persona, usuarios) if persona and usuarios and persona in usuarios else ""
     with st.container(key="fila_perfil"):
-        st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{perfiles.icono(PERFIL)}</span><span>'
-                    f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b></span></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{_cara_de(persona, usuarios)}</span><span>'
+                    f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b>'
+                    + (f'<small>{html.escape(quien)}</small>' if quien and quien != PERFIL else "") + '</span></div>',
+                    unsafe_allow_html=True)
     if persona and usuarios:
-        with st.container(key="fila_av_arriba", horizontal=True, gap="small"):
+        with st.container(key="fila_av_arriba"):
             quien_sos.fila_de_avatares(persona, usuarios, "activa", "_arriba", en_secciones=False, compacta=True)
 
 
@@ -798,8 +814,8 @@ def _boton_salir() -> None:
         if st.button("🚪 Salir", key="salir_perfil", width="stretch"):
             _seguro_de_salir()
     st.markdown("<style>.st-key-salir_perfil { order: 99; margin-top: 1rem; }"
-                ".st-key-fila_av_arriba > div { flex: 1 1 0 !important; min-width: 0 !important; }"
-                ".st-key-fila_av_arriba button { width: 100%; }</style>", unsafe_allow_html=True)
+                ".sesion-perfil .sesion-ico img { width: 100%; height: 100%; object-fit: cover; }"
+                ".st-key-fila_perfil { margin-bottom: -.6rem; }</style>", unsafe_allow_html=True)
 
 
 # Menú ☰ en TODOS los perfiles (Edu, 18/12/2026; solo Consulta clientes no lo lleva): "Entraste como", ✏️, 🔄, Salir,
@@ -972,7 +988,7 @@ if st.query_params.get("seccion"):
 _orden_zonas = list(perfiles.orden(PERFIL))
 if st.session_state.get("ventana_nueva") and "asistente" in _orden_zonas:
     _orden_zonas = [q for q in _orden_zonas if q != "asistente"] + ["asistente"]
-_zonas = {que: st.container() for que in _orden_zonas}
+_zonas = {que: st.container(key=f"zona_{que}") for que in _orden_zonas}
 zona_asistente, zona_trazabilidad = _zonas["asistente"], _zonas.get("trazabilidad") or st.container()
 zona_precios, zona_german = _zonas.get("precios") or st.container(), _zonas["reportes"]
 zona_entrada = _zonas.get("entrada") or st.container()  # 📥 Bandeja de entrada (solo Omar)
@@ -3727,7 +3743,6 @@ if consultas.ARCHIVO.exists():
             grilla_de_accesos(herramientas_de_accesos(bool(lista_ofertas), bool(items_cajones)))
             titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
-            ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, adentro de Accesos rápidos (Edu, 18/12/2026)
         categoria = st.session_state.get("consulta_cat")
         aviso_de_atajo()
         if pregunta.strip() and responder_pedido(pregunta):
@@ -4074,6 +4089,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         st.markdown("### ☰ Menú")
         st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
         for _c in secciones_del_perfil():
+            if _c == PAGINA:  # no se ofrece la sección donde ya estás (Edu, 18/12/2026)
+                continue
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
             st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
             st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
@@ -4081,6 +4098,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
+        ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, en el menú de todos los perfiles (Edu, 18/12/2026)
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
@@ -4098,6 +4116,18 @@ if PAGINA:
                 " .st-key-volver_menu_arriba button { min-height: 3.2rem; border-radius: 14px; border: 2px solid #8B5A9E66;"
                 " background: linear-gradient(180deg, #f3ecf6, #ffffff); } .st-key-volver_menu_arriba button p"
                 " { font-size: 1.15rem !important; font-weight: 800; color: #5d3a6b; }</style>", unsafe_allow_html=True)
+    # 18/12/2026 (Edu): dentro de una sección, solo esa sección y el Asistente fijo abajo: una barra pegada al borde
+    # inferior que se desliza con la página (sticky) y queda siempre a mano. Compacta: sin título ni Accesos rápidos,
+    # y si hay resultados largos, con su propio scroll. Los cuadros "Ir a otra sección" de abajo sobran: está el menú ☰.
+    if not ESCANER:
+        st.markdown("<style>:has(> .st-key-zona_asistente) { order: 99; position: sticky; bottom: 0; z-index: 60; }"
+                    ".st-key-zona_asistente { background: #fff; border-top: 2px solid #8B5A9E66;"
+                    " box-shadow: 0 -4px 12px #0002; max-height: 55vh; overflow-y: auto; padding: .3rem .5rem; }"
+                    ".st-key-zona_asistente .st-key-encabezado_asistente, .st-key-zona_asistente .st-key-accesos_y_buscados,"
+                    " .st-key-zona_asistente .st-key-contactos { display: none !important; }"
+                    ".st-key-zona_asistente .st-key-consultas { border: none; padding: 0; }"
+                    ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
+                    "</style>", unsafe_allow_html=True)
     with zona_volver:
         st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
 
@@ -4164,8 +4194,8 @@ with zona_ti, st.container(key="ti_grande"):
 
 # Contactos: página oficial, WhatsApp y correo de la sucursal y de Ventas Online, juntos en un desplegable
 # cerrado (pedido de Edu, 30/11/2026). Germán ROC y Equipo TI quedan afuera.
-if PAGINA:  # en una página no van Equipo TI ni Contactos: están en el menú principal (Edu, 7/12/2026)
-    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
+if PAGINA:  # en una página no van Equipo TI ni Contactos grandes; en el menú ☰ sí (Edu, 18/12/2026)
+    st.markdown("<style>.st-key-ti_grande" + ("" if EN_MENU else ", .st-key-contactos") + " { display: none !important; }</style>",
                 unsafe_allow_html=True)
 if EN_MENU and not ESCANER:
     with st.sidebar:
@@ -4218,7 +4248,7 @@ with (st.sidebar if EN_MENU else st.container()), st.container(key="contactos"),
         f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_CORREO}" style="display:inline-flex;
         align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
         text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
-        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">{CORREO_DESTINO}</span></span></a></div>""",
+        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">Sucursal Mitre</span></span></a></div>""",
         unsafe_allow_html=True,
     )
 
@@ -4236,9 +4266,19 @@ with (st.sidebar if EN_MENU else st.container()), st.container(key="contactos"),
         f"""<div style="text-align:center; margin-top:.6rem;"><a href="mailto:{CORREO_ONLINE}" style="display:inline-flex;
         align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
         text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
-        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">{CORREO_ONLINE}</span></span></a></div>""",
+        <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">Ventas Online</span></span></a></div>""",
         unsafe_allow_html=True,
     )
+
+    # 📋 Datos para copiar con un toque (Edu, 18/12/2026): al tocar el número o el correo queda copiado y aparece
+    # "📋 Copiado" (SCRIPT_COPIAR, igual que los N° de serie).
+    st.caption("📋 Tocá un dato y se copia solo")
+    for _rotulo, _dato in (("WhatsApp Sucursal Mitre", WHATSAPP_DESTINO.removeprefix("549")),
+                           ("Correo Sucursal Mitre", CORREO_DESTINO),
+                           ("WhatsApp Ventas Online", URL_WHATSAPP_ONLINE.rsplit("/", 1)[-1].removeprefix("549")),
+                           ("Correo Ventas Online", CORREO_ONLINE)):
+        st.caption(_rotulo)
+        st.code(_dato, language=None)
 
 
 # ------------------------------------------------------------ pie de página (marca de agua)
