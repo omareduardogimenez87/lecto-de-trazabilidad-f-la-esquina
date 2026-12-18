@@ -2740,7 +2740,18 @@ def _lista_del_escaner(con_fotos: bool = False) -> None:
 ESTILO_VERIFICADOR = """<style>
 .st-key-verificador { background: #fff; border-radius: 1.4rem; box-shadow: 0 4px 18px rgba(0,0,0,.18); overflow: hidden;
   padding: 0 !important; gap: 0 !important; }
-.verif-cuenta { position: absolute; top: .5rem; right: .7rem; min-width: 2.4rem; height: 2.4rem; border-radius: 1.2rem;
+.verif-cartel { margin: .8rem; padding: .7rem .6rem 3rem; border-top: 6px double #000; border-bottom: 6px double #000;
+  text-align: center; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #000; }
+.verif-cartel .nom { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
+.verif-cartel .cod { font-size: 1.15rem; margin-top: .15rem; }
+.verif-cartel .reg { font-size: 1.6rem; font-weight: 700; margin-top: .5rem; }
+.verif-cartel .pct { font-size: 2.3rem; font-weight: 700; text-decoration: underline; margin-top: .2rem; }
+.verif-cartel .pct small { font-size: 1.6rem; }
+.verif-cartel .grande { font-size: clamp(2.1rem, 10.5vw, 3.6rem); font-weight: 700; letter-spacing: .03em; line-height: 1.15; white-space: nowrap; }
+.verif-cartel .chico { font-size: 1.3rem; font-weight: 700; margin-top: .4rem; }
+.verif-cartel .vig { font-size: 1rem; font-weight: 700; margin-top: .5rem; }
+.verif-cartel .con-foto { display: flex; align-items: center; gap: .7rem; text-align: left; }
+.verif-cuenta { position: absolute; bottom: .6rem; right: .7rem; top: auto; min-width: 2.4rem; height: 2.4rem; border-radius: 1.2rem;
   background: #1E9AA8; color: #fff; font-size: 1.5rem; font-weight: 900; display: flex; align-items: center;
   justify-content: center; padding: 0 .5rem; }
 .st-key-verificador { position: relative; }
@@ -2830,6 +2841,30 @@ def _foto_html(o, codigo: str) -> str:
     return f'<img src="{html.escape(str(foto))}" alt="" style="height:7.5rem;max-width:7.5rem;object-fit:contain;border-radius:.6rem">'
 
 
+def _cartel_pantalla(c, foto: str = "") -> str:
+    """El resultado con el mismo formato del cartel impreso (Edu, 18/12/2026): nombre, código, PRECIO REGULAR
+    tachado, % DTO y el precio grande, y la vigencia al pie."""
+    e = html.escape
+    texto = f'<div class="nom">{e(c.nombre)}</div><div class="cod">{e(c.linea2)}</div>'
+    if foto:
+        texto = f'<div class="con-foto">{foto}<div style="flex:1">{texto}</div></div>'
+    if c.formato == "P":
+        cuerpo = f'<div class="reg">PRECIO REGULAR</div><div class="grande">{carteles.plata(c.regular)}</div>'
+    elif c.formato == "A":  # 2x1: arriba chico "OFERTA PAGÁS C/U $mitad", abajo grande "2X1 PAGÁS $precio"
+        cuerpo = (f'<div class="chico">OFERTA PAGÁS C/U {carteles.plata(c.regular / 2)}</div>'
+                  f'<div class="pct" style="text-decoration:none">2X1 PAGÁS</div>'
+                  f'<div class="grande">{carteles.plata(c.regular)}</div>')
+    elif c.formato == "linea":
+        cuerpo = f'<div class="grande">{e(c.texto_oferta)}</div>'
+    else:
+        reg = (f'<div class="reg">PRECIO REGULAR <s>{carteles.plata(c.regular)}</s></div>' if c.regular else "")
+        pct = (f'<div class="pct">{round(c.descuento * 100):g}%<small>DTO</small></div>' if c.descuento
+               else '<div class="pct" style="text-decoration:none">OFERTA</div>')
+        cuerpo = reg + pct + f'<div class="grande">{carteles.plata(c.oferta)}</div>'
+    vig = c.vigencia()
+    return (f'<div class="verif-cartel">{texto}{cuerpo}' + (f'<div class="vig">{e(vig)}</div>' if vig else "") + "</div>")
+
+
 def _datos_verificador(it: dict, publico: bool = False) -> str:
     """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
     o, dia = it["oferta"], hoy()
@@ -2852,6 +2887,8 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
         motivo = carteles.por_que_no(o, it["precio"]) or ("Oferta vencida." if estado == carteles.VENCIDA else "Sin modelo de cartel.")
         return cabeza + f'<div class="verif-aviso">⚠️ {html.escape(motivo)} Completalo abajo.</div>'
     c = carteles.cartel_de(o, it["precio"], it["leyenda"])
+    if publico:  # clientes: el mismo formato del cartel impreso, con la foto si está
+        return _cartel_pantalla(c, _foto_html(o, it["codigo"]))
     pie = f'<div class="verif-codigo">Código: {html.escape(it["codigo"] or o.codigo or "")}</div>'
     if c.formato == "P":
         etiqueta, importe, tachado = '<div class="etiqueta regular">PRECIO REGULAR</div>', carteles.plata(c.regular), ""
