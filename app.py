@@ -495,7 +495,6 @@ elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?p
         )
     else:
         st.title("💊 App Compa IA  \nF La Esquina")
-    st.caption(f"Farmacia La Esquina · Sucursal {SUCURSAL}")
 
 
 
@@ -730,14 +729,20 @@ def _seguro_de_salir() -> None:
         st.rerun()
 
 
-if PERFIL:
+def _fila_perfil(persona: str | None = None, usuarios: dict | None = None) -> None:
+    """Una sola fila arriba: "Entraste como …", ✏️ y 🔄 (si ya eligió quién es) y 🚪 Salir (Edu, 18/12/2026)."""
     with st.container(key="fila_perfil", horizontal=True, vertical_alignment="center", gap="small"):
-        # Más grande y con el ícono del perfil, más amigable; del tamaño justo del texto (pedido de Edu, 4/12/2026).
         st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{perfiles.icono(PERFIL)}</span><span>'
                     f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b></span></div>', unsafe_allow_html=True)
+        if persona and usuarios:
+            quien_sos.fila_de_avatares(persona, usuarios, "activa", "_arriba", en_secciones=False, compacta=True)
         # Más grande, y antes de salir pregunta si está seguro (pedido de Edu, 4/12/2026).
         if st.button("🚪 Salir", key="salir_perfil"):
             _seguro_de_salir()
+
+
+if PERFIL:
+    zona_fila_perfil = st.container()
     st.markdown("<style>.st-key-salir_perfil button { min-height: 2.8rem; padding: .3rem 1.1rem; border-radius: 1rem;"
                 " border: 2px solid #D64545; color: #B91C1C; } .st-key-salir_perfil button p { font-size: 1.2rem !important;"
                 " font-weight: 800; } .st-key-fila_perfil { justify-content: space-between; flex-wrap: nowrap !important; }"
@@ -766,6 +771,8 @@ if PERFIL:
     if len(_de_entrada) == 1 and not st.session_state.get(quien_sos.ACTIVA):
         st.session_state[quien_sos.ACTIVA] = next(iter(_de_entrada))
     if _de_entrada and st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
+        with zona_fila_perfil:
+            _fila_perfil()
         with st.container(border=True, key="quien_entrada"):
             quien_sos.botones(_de_entrada, "activa_entrada", titulo="👋 ¿Quién sos? Tocá tu nombre")
         # Centrados y con los dibujos más grandes, en todos los perfiles (pedido de Edu, 7/12/2026).
@@ -783,9 +790,11 @@ if PERFIL:
         if st.session_state.get(quien_sos.ACTIVA) not in _de_entrada:
             st.stop()
     _arriba = _de_entrada or {n: _GENTE[n] for n in [perfiles.yo(PERFIL)] if n in _GENTE}
-    if st.session_state.get(quien_sos.ACTIVA) in _arriba:
-        quien_sos.fila_de_avatares(st.session_state[quien_sos.ACTIVA], _arriba, "activa", "_arriba",
-                                   en_secciones=False)
+    with zona_fila_perfil:
+        if st.session_state.get(quien_sos.ACTIVA) in _arriba:
+            _fila_perfil(st.session_state[quien_sos.ACTIVA], _arriba)
+        else:
+            _fila_perfil()
     # 🟢 En línea: los dibujos de quienes están usando la app ahora (pedido de Edu, 5/12/2026).
     if not perfiles.escaner(PERFIL):  # el perfil mínimo de escáner no muestra nada más (Edu, 17/12/2026)
         en_linea.mostrar(perfiles.yo(PERFIL), PERFIL)
