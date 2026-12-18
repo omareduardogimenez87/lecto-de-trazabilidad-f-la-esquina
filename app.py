@@ -753,9 +753,9 @@ def _fila_perfil(persona: str | None = None, usuarios: dict | None = None) -> No
 
 # Menú ☰ en TODOS los perfiles (Edu, 18/12/2026; solo Consulta clientes no lo lleva): "Entraste como", ✏️, 🔄, Salir,
 # En línea y Contactos van adentro del menú ☰ de la izquierda. En el perfil Omar el inicio queda solo con el título
-# y el Asistente; los otros perfiles mantienen sus botones de sección en el inicio.
+# y el Asistente en todos los perfiles (sin botones de sección: están en el menú).
 EN_MENU = bool(PERFIL)
-SOLO_ASISTENTE = PERFIL == "Omar" and not perfiles.escaner(PERFIL)  # inicio limpio, todo en el menú
+SOLO_ASISTENTE = EN_MENU and not perfiles.escaner(PERFIL)  # inicio limpio en todos los perfiles (Edu, 18/12/2026): todo en el menú
 # La flechita » de siempre, más el rótulo "☰ Menú", fijo en un costado: queda visible al bajar la pantalla y la
 # flechita sirve para mostrar o esconder el menú.
 if EN_MENU:
