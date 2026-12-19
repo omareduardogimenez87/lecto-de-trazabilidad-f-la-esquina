@@ -3793,7 +3793,7 @@ if consultas.ARCHIVO.exists():
                         clave_vocab = f"{len(lista_ofertas)}-{len(items_cajones)}-{len(productos)}"
                         conocidas = vocabulario_de_productos(lista_ofertas, items_cajones, productos,
                                                              todos_los_vademecum(), clave_vocab)
-                        palabras_foto = foto_consulta.producto_en_la_foto(leer_texto(img_consulta), conocidas)
+                        palabras_foto = foto_consulta.producto_en_la_foto(leer_texto(img_consulta, rapido=True), conocidas)
                     except Exception:
                         palabras_foto = []
             c_ver, c_limpiar = st.columns([3, 1], vertical_alignment="center")

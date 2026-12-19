@@ -271,3 +271,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 19/12 (Edu): animaciones de carga clásicas y genéricas sumadas (ruedita, puntos, barra, radios, pulso), sin copiar marcas. Rama claude/project-thread-934fnk-clasicas.
 - 19/12: planilla y ?mostrador: ya elegida la persona, tarjeta 'Sos X' con desplegable ✏️ y 🔄 (sin PR hasta 'pr').
 - 19/12 (Edu): en cargas largas la animación rota cada 2,5 s (antes se veía una sola); ruedita con arco más marcado.
+- 19/12: foto en el Asistente más rápida: se achica a 1600 px, prueba de lo barato a lo caro y corta a 8 s; OCR rápido (una pasada).
