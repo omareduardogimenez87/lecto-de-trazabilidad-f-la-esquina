@@ -138,9 +138,9 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v8')) {
+if (!doc.getElementById('script-cargando-v9')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v8';
+  s.id = 'script-cargando-v9';
   s.textContent = `(() => {
     const ANIMACIONES = __ANIMACIONES__;
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
@@ -197,6 +197,29 @@ if (!doc.getElementById('script-cargando-v8')) {
       {tipo: 'clic', form: CLAVES, textos: ['🔐 Verificando la clave…', '🔓 Abriendo…']},
       {tipo: 'enter', en: CLAVES, textos: ['🔐 Verificando la clave…', '🔓 Abriendo…']},
     ];
+    // Hora, clima de Santiago del Estero y mensaje de fiestas mientras carga (pedido de Edu, 19/12/2026).
+    const COD = {0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',51:'🌦️',53:'🌦️',55:'🌦️',61:'🌧️',63:'🌧️',65:'🌧️',80:'🌦️',81:'🌧️',82:'⛈️',95:'⛈️',96:'⛈️',99:'⛈️'};
+    let climaTxt = '';
+    function traerClima() {
+      fetch('https://api.open-meteo.com/v1/forecast?latitude=-27.7951&longitude=-64.2615&current=temperature_2m,weather_code&timezone=America%2FArgentina%2FBuenos_Aires')
+        .then(r => r.json()).then(j => { climaTxt = (COD[j.current.weather_code] || '🌡️') + ' ' + Math.round(j.current.temperature_2m) + '°'; }).catch(() => {});
+    }
+    traerClima(); setInterval(traerClima, 600000);
+    function fiesta() {
+      const f = new Date(), m = f.getMonth() + 1, d = f.getDate(), y = f.getFullYear();
+      const dias = (mes, dia) => Math.round((new Date(y, mes - 1, dia) - new Date(y, m - 1, d)) / 86400000);
+      if (m === 12 && d < 25) { const n = dias(12, 25); return '🎄 ' + (n === 1 ? 'Mañana es Navidad' : 'Faltan ' + n + ' días para Navidad'); }
+      if (m === 12 && d === 25) return '🎄 ¡Feliz Navidad!';
+      if (m === 12 && d < 31) { const n = dias(12, 31) + 1; return '🥂 ' + (n === 1 ? 'Mañana es Año Nuevo' : 'Faltan ' + n + ' días para Año Nuevo'); }
+      if (m === 12) return '🥂 ¡Feliz Año Nuevo!';
+      if (m === 1 && d <= 6) return '🎉 ¡Feliz ' + y + '!';
+      return '';
+    }
+    function pintarInfo() {
+      const h = document.getElementById('aviso-hora');
+      if (!h) return;
+      h.textContent = new Date().toLocaleTimeString('es-AR', {timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false}) + ' hs' + (climaTxt ? '  ·  ' + climaTxt : '');
+    }
     let reloj = null, rota = null, mira = null;
     function app() { return document.querySelector('[data-testid="stApp"]'); }
     function trabajando() { const a = app(); return !!a && a.getAttribute('data-test-script-state') === 'running'; }
@@ -228,8 +251,11 @@ if (!doc.getElementById('script-cargando-v8')) {
       // Solo una animación, sin texto ni nombre (pedido de Edu, 18/12/2026): están en animaciones_carga.py.
       // Se alternan siempre: una distinta cada vez, sin repetir hasta que pasaron todas.
       const a = siguienteAnimacion();
-      c.innerHTML = '<div class="aviso-caja"><div class="aviso-escena">' + a.html + '</div></div>';
+      c.innerHTML = '<div class="aviso-caja"><div class="aviso-escena">' + a.html + '</div>'
+        + '<div class="aviso-info"><span id="aviso-hora"></span></div>'
+        + (esNavidad() ? '<div class="aviso-fiesta">' + fiesta() + '</div>' : '') + '</div>';
       document.body.appendChild(c);
+      pintarInfo();
       // Se saca cuando la app terminó: dejó de trabajar y siguió quieta un momento
       // (a veces se vuelve a dibujar una o dos veces seguidas). Tope: 2 minutos.
       const inicio = Date.now();
@@ -239,6 +265,7 @@ if (!doc.getElementById('script-cargando-v8')) {
       if (ap) { mira = new MutationObserver(() => { if (trabajando()) empezo = true; }); mira.observe(ap, {attributes: true}); }
       clearInterval(reloj);
       reloj = setInterval(() => {
+        pintarInfo();
         if (trabajando()) { empezo = true; quieta = 0; }
         else if (empezo) { quieta += 200; }
         // Si la app nunca empezó (por ej. Enter sin cambiar nada), se saca al pasar la espera.
@@ -304,6 +331,8 @@ if (!doc.getElementById('script-cargando-v8')) {
       border: 2px solid #8B5A9E; border-radius: 1.2rem; padding: 1.4rem 1.6rem 1.1rem; font-size: 1.2rem; font-weight: 700;
       text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);
       animation: aviso-late 1.8s ease-in-out infinite; }
+    #aviso-cargando .aviso-info { font-size: 1rem; font-weight: 700; color: #156c76; margin-top: .2rem; white-space: pre; }
+    #aviso-cargando .aviso-fiesta { font-size: .95rem; font-weight: 800; color: #c62828; margin-top: .25rem; }
     #aviso-cargando .aviso-escena { position: relative; width: 12rem; height: 11rem; overflow: hidden; }
     __CSS_ANIMACIONES__
     @keyframes aviso-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
