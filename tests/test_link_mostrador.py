@@ -37,7 +37,7 @@ def test_abre_en_trazabilidad_y_menu_con_lo_pedido():
     _entrar(at, "silvia")
     assert at.session_state["modo_trazabilidad"]
     menu = [b.label for b in at.sidebar.button]
-    assert "📢 Reportar a Germán" in menu
+    assert any(b.key == "menu_modo_german" for b in at.sidebar.button) and any(b.key == "menu_reporte_0" for b in at.sidebar.button)  # desplegable de Reportes (19/12)
     assert not any("Inicio" in m or "Gestión de Precios" in m for m in menu)
     assert not any(b.key == "volver_menu_arriba" for b in at.button)
     assert any("Escáner de precios" in str(e.proto) for e in at.sidebar)
