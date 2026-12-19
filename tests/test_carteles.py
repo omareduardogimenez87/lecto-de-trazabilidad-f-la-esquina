@@ -540,13 +540,8 @@ def test_imprimir_por_marca_desde_gestion_de_precios(monkeypatch):
 
     lista = [o for o in ofertas.leer_mes() if o.rubro]
     assert len(carteles.carteles_del_mes(lista, hoy(), filtros={"Marca": ["NUTRILON"]})[0]) == 6
-    # Mal escrito: sugiere palabras parecidas, y al tocar una se busca esa
-    at.text_input(key="mes_buscar").input("nutrilom").run()
-    sug = [b for b in at.button if (b.key or "").startswith("mes_sug_")]
-    assert sug and any("nutrilon" in b.label for b in sug)
-    next(b for b in sug if "nutrilon" in b.label).click().run()
-    assert at.text_input(key="mes_buscar").value == "nutrilon"
-    assert any(e.label.startswith("NUTRILON (") for e in at.expander)
+    # Edu, 19/12/2026: se sacó "Buscar por nombre" de las ofertas
+    assert not [t for t in at.text_input if t.key == "mes_buscar"]
 
 
 def test_precios_tipo_autogestion_una_pantalla_por_vez():
@@ -1233,11 +1228,10 @@ def test_limpiar_busqueda_en_una_seccion_de_precios():
     abrir(at, "modo_precios").run()
     elegir_quien(at)
     herramienta(at, "mes")
-    at.text_input(key="mes_buscar").input("tafirol").run()
-    assert any(b.key == "mes_limpiar_busqueda" for b in at.button)
     pistola(at).input("7798140257998").run()
+    assert any(b.key == "mes_limpiar_busqueda" for b in at.button)  # Limpiar justo debajo del escáner
     at.button(key="mes_limpiar_busqueda").click().run()
-    assert not at.exception and at.text_input(key="mes_buscar").value == ""
+    assert not at.exception
     assert len(at.session_state["tanda"]) == 1  # lo escaneado sigue en la lista
     assert not any(b.key == "mes_limpiar_busqueda" for b in at.button)
 
