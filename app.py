@@ -731,14 +731,17 @@ PERFILES_LINK_PRINCIPAL = perfiles.PERFILES_LINK_PRINCIPAL if not secretos().get
 def _probar_clave(con_aviso: bool) -> None:
     escrita = st.session_state.get("clave_ingresada")
     nombre, persona = perfiles.buscar(escrita, secretos()), None
-    if links_propios.activo(links_propios.MOSTRADOR):  # link Mostrador/Ventas: solo con el nombre de las 4 personas
-        nombre = None
+    if links_propios.activo(links_propios.MOSTRADOR) or links_propios.activo(links_propios.PRECIOS):
+        nombre = None  # links propios: solo con el nombre de las personas de ese link
     if not nombre:  # entra con su nombre como contraseña (Edu, 17/12/2026)
         nombre, persona = perfiles.buscar_nombre(escrita) or (None, None)
     if nombre and links_propios.activo(links_propios.MOSTRADOR) and persona not in links_propios.PERSONAS_MOSTRADOR:
         nombre = None
+    if links_propios.activo(links_propios.PRECIOS):  # Precios Equipo Mitre: solo las 9 personas de Perfu/Caja/Repo
+        nombre = None if persona not in links_propios.PERSONAS_PRECIOS else nombre
     # Edu, 19/12/2026: en el link principal solo entran Omar y Germán ROC; los demás usan sus links propios.
-    if nombre and not links_propios.activo(links_propios.MOSTRADOR) and nombre not in PERFILES_LINK_PRINCIPAL:
+    if (nombre and not links_propios.activo(links_propios.MOSTRADOR) and not links_propios.activo(links_propios.PRECIOS)
+            and nombre not in PERFILES_LINK_PRINCIPAL):
         nombre = None
     if nombre:
         st.session_state.update(perfiles.al_entrar(nombre, persona))
@@ -777,7 +780,8 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
         if not _nombre_ficha and perfiles.leer_ficha(_origen, secretos()):
             _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
     if _nombre_ficha in CLAVES_PERFILES and (_nombre_ficha in PERFILES_LINK_PRINCIPAL
-                                             or links_propios.activo(links_propios.MOSTRADOR)):
+                                             or links_propios.activo(links_propios.MOSTRADOR)
+                                             or links_propios.activo(links_propios.PRECIOS)):
         st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
@@ -1037,11 +1041,20 @@ if VERIFICADOR_PUBLICO:
     links_propios.rotulo_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         st.markdown("**Más opciones**")
-        st.link_button("💲 Gestión de precios", links_propios.LINK_GESTION_PRECIOS, use_container_width=True)
-        st.link_button("📨 Reportes a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
+        # Edu, 19/12/2026: Gestión de precios y Reportes a Germán se abren adentro de este link, entrando con el nombre
+        # (Perfumería, Caja, Repo y Mantenimiento). La app principal es solo de Omar y Germán ROC.
+        with st.expander("Entrar con tu nombre", icon=":material/login:", key="menu_entrar_nombre"):
+            st.caption("Para Gestión de precios y Reportes a Germán. Tu nombre es tu contraseña, en minúscula.")
+            st.text_input("Tu nombre", key="clave_ingresada", on_change=_probar_clave, args=(False,),
+                          placeholder="Por ejemplo: joha. Entra sola cuando esté bien")
+            st.button("Entrar", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
+                      args=(True,))
+            if st.session_state.pop("clave_mal", False):
+                st.error("Nombre incorrecto.")
         # 📇 Contactos ya no va en este menú: está en Accesos rápidos del Asistente (Edu, 19/12/2026).
         st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
+        machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
     with st.container(key="escaner_equipo"):
         seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,

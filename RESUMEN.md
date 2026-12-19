@@ -271,3 +271,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 19/12 (Edu): animaciones de carga clásicas y genéricas sumadas (ruedita, puntos, barra, radios, pulso), sin copiar marcas. Rama claude/project-thread-934fnk-clasicas.
 - 19/12: planilla y ?mostrador: ya elegida la persona, tarjeta 'Sos X' con desplegable ✏️ y 🔄 (sin PR hasta 'pr').
 - 19/12: foto en el Asistente más rápida: se achica a 1600 px, prueba de lo barato a lo caro y corta a 8 s; OCR rápido (una pasada).
+- 19/12 (tanda 5): app principal solo Omar y Germán ROC (los demás, por su link: ?mostrador y ?consulta-precios con nombre; secreto de pruebas entran_todos_los_perfiles); Germán 'Bandeja de Entrada'; ☰ deja la opción actual marcada; 'Acceso a otras Apps'; sin huecos (bloques solo-estilo fuera del flujo); ?consulta-precios: título en la barra, ☰ con 'Entrar con tu nombre' (Gestión de precios y Reportes adentro) y Codigos Dto.; foto solo como 📷 del escáner.

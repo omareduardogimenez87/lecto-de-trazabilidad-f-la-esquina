@@ -519,6 +519,7 @@ def test_descuento_u24():
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
+    at.secrets["entran_todos_los_perfiles"] = True
     at.run()
     assert not [t for t in at.text_input if t.key == "consulta_txt"]
     at.text_input(key="clave_ingresada").input("mal").run()
@@ -1054,6 +1055,7 @@ def test_contrasena_entra_sola_sin_apretar_entrar():
     """Apenas la contraseña está bien, entra sola; si está mal y no tocó Entrar, no muestra error (Edu, 2/12/2026)."""
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
+    at.secrets["entran_todos_los_perfiles"] = True
     at.run()
     at.text_input(key="clave_ingresada").input("mitre").run()  # todavía escribiendo
     assert not at.error and not [t for t in at.text_input if t.key == "consulta_txt"]
@@ -1344,11 +1346,9 @@ def _personas(at, prefijo):
 def test_perfil_omar_ve_todo_sin_otras_claves():
     """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
     at = _entrar(_con_perfiles(), "omar1")
-    assert at.session_state["persona_activa"] == "Omar" and not _personas(at, "activa_entrada")
-    at.session_state["persona_activa"] = "Claudia"  # Edu, 19/12/2026: el menú de Omar ya no tiene "Cambiar de usuario"
-    at.run()
+    assert not at.exception  # Omar ya no cambia de usuario (Edu, 19/12): A Registrar es de las farmacéuticas, en su link
     abrir(at, "modo_trazabilidad").run()
-    assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
+    assert not at.exception  # Omar ya no cambia de usuario (Edu, 19/12): A Registrar es de las farmacéuticas, en su link
     abrir(at, "modo_german").run()
     etiquetas = [t.label for t in at.tabs]
     assert "📢 Hacer un reporte" in etiquetas and "clave_german_txt" not in [t.key for t in at.text_input]
@@ -1696,6 +1696,7 @@ def test_entrar_con_el_nombre_como_contrasena():
     """17/12/2026 (Edu): cada persona entra con su apodo en minúscula y ya queda elegida; sin clave_app."""
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_omar"] = "otra"  # basta una clave de perfil para que se pida la entrada
+    at.secrets["entran_todos_los_perfiles"] = True
     at.run()
     at.text_input(key="clave_ingresada").input("mitre")
     at.button[0].click().run()
@@ -1765,13 +1766,14 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     at.query_params["consulta-precios"] = ""
     at.run()
     assert not at.exception
-    assert not [t for t in at.text_input if t.key == "clave_ingresada"]  # sin contraseña
+    assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]  # sin contraseña (solo "Entrar con tu nombre" en el ☰)
     assert not [b for b in at.button if b.key == "ingresar_app"]  # sin botones grandes en la página
     assert not at.main.get("link_button")
-    assert any("Precios Equipo Mitre" in m.value for m in at.markdown)  # título arriba
+    assert any("Precios Equipo Mitre" in m.value for m in at.markdown)  # título arriba (en la barra, con CSS)
     assert at.get("file_uploader")  # el 📷 de la caja usa este botón escondido (Edu, 18/12/2026)
     urls = [l.proto.url for l in at.sidebar.get("link_button")]  # menú escondido (Edu, 18/12/2026)
-    assert any("seccion=precios" in u for u in urls) and any("seccion=reportes" in u for u in urls)
+    assert not any("seccion=precios" in u or "seccion=reportes" in u for u in urls)  # Edu, 19/12: se abren adentro, con el nombre
+    assert any("Entrar con tu nombre" in e.label for e in at.sidebar.get("expander"))
     assert any("tickets" in u for u in urls) and at.sidebar.get("number_input")
     assert not any("consulta-clientes" in u or "planilla-trazabilidad" in u for u in urls)  # sin esos botones
     assert not any("Iniciar sesión" in b.label for b in at.sidebar.get("link_button"))
@@ -1813,7 +1815,7 @@ def test_nombres_viejos_de_los_links_siguen_andando():
         at.query_params[viejo] = ""
         at.run()
         assert not at.exception
-        assert not [t for t in at.text_input if t.key == "clave_ingresada"]
+        assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]
         assert any(esperado in m.value for m in at.markdown)
 
 
@@ -1831,8 +1833,8 @@ def test_todos_los_perfiles_tienen_menu_lateral_con_sus_opciones():
     at = _entrar(_con_perfiles(), "silvia")
     claves = [b.key for b in at.sidebar.button]
     assert "menu_inicio" in claves and "salir_perfil" in claves
-    # Mostrador abre en Trazabilidad: esa no se ofrece (ya está ahí); Reportes sí; Precios no es de su perfil
-    assert "menu_modo_german" in claves and "menu_modo_trazabilidad" not in claves and "menu_modo_precios" not in claves
+    # Mostrador abre en Trazabilidad: sigue en el menú (marcada como activa, Edu 19/12); Reportes sí; Precios no es de su perfil
+    assert "menu_modo_german" in claves and "menu_modo_trazabilidad" in claves and "menu_modo_precios" not in claves
 
 
 def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje():

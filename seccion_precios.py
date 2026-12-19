@@ -3323,6 +3323,14 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         _juntar_repetidos()
     if resultado_arriba:  # clientes: pantalla estilo verificador de supermercado (Edu, 18/12/2026, fondo 3 "fachada clara")
         _kiosco(titulo)
+    elif titulo and equipo:
+        # Edu, 19/12/2026: el título sube a la barra de arriba, al lado del ☰ Menú, centrado y con letra más linda.
+        # Se dibuja con CSS (::after) para que el traductor del celular no lo toque.
+        st.markdown("<style>[data-testid='stHeader']::after { content: '" + titulo.replace("'", "") + "'; position: absolute;"
+                    " left: 10rem; right: 3.4rem; top: .75rem; text-align: center; white-space: nowrap; overflow: hidden;"
+                    " text-overflow: ellipsis; font-family: 'Palatino Linotype', Georgia, 'Times New Roman', serif;"
+                    " font-style: italic; font-weight: 800; font-size: 1.2rem; letter-spacing: .02em; color: #0D47A1;"
+                    " pointer-events: none; }</style>", unsafe_allow_html=True)
     elif titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
     if subtitulo and not resultado_arriba:
