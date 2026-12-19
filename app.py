@@ -1575,7 +1575,7 @@ ESTILO_BOTONES = """
   min-height: 4.5rem; font-size: 0 !important; border-radius: 0.75rem; border: 1px solid rgba(49, 51, 63, 0.2);
 }
 .st-key-galeria section button * { display: none !important; }
-.st-key-camara section button::before { content: "📷  Sacar foto"; font-size: 1.15rem; }
+.st-key-camara section button::before { content: "📷  Sacar foto a trazabilidad"; font-size: 1.05rem; font-weight: 800; white-space: normal; text-align: center; line-height: 1.2; }
 .st-key-galeria section button::before { content: "🖼️  Galería"; font-size: 1.15rem; }
 /* Los dos botones en una sola línea, también en el celular. */
 .st-key-fotos [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.5rem; }

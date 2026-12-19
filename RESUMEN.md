@@ -272,3 +272,5 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 19/12: planilla y ?mostrador: ya elegida la persona, tarjeta 'Sos X' con desplegable ✏️ y 🔄 (sin PR hasta 'pr').
 - 19/12 (Edu): en cargas largas la animación rota cada 2,5 s (antes se veía una sola); ruedita con arco más marcado.
 - 19/12: foto en el Asistente más rápida: se achica a 1600 px, prueba de lo barato a lo caro y corta a 8 s; OCR rápido (una pasada).
+- 19/12 (Edu, rama del hilo "Rehacer planilla de trazabilidad y link mostrador", espera "pr"): `?mostrador` sin nada exclusivo de las farmacéuticas (regla del 7/12): solo ¿Quién sos? (Silvia y Yessi), 📷 Agregar / 🖼️ Subir N° de Trazabilidad, menú y Asistente; sin lista de pendientes, series/GTIN, tildados, Guardar ni Archivados (planilla_simple._mostrar_mostrador).
+- 19/12 (Edu): en ?mostrador el 📷 se llama "Sacar foto a trazabilidad"; los botones de fotos se leen bien aunque estén apagados (sin elegir quién sos). Edu (19/12): vale para toda la app (planilla de farmacéuticas y botón de Trazabilidad de app.py).

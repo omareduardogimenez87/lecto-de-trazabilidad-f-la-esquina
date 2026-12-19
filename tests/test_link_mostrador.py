@@ -27,10 +27,14 @@ def test_abre_sin_contrasena_y_solo_silvia_y_yessi(tmp_path, monkeypatch):
     at = _app(tmp_path, monkeypatch)
     assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada"]  # sin contraseña
-    assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
+    # Lo exclusivo de las farmacéuticas no se ve (Edu, 19/12/2026): ni título, ni lista, ni tildados, ni archivados.
+    assert not any("para revisar" in m.value for m in at.markdown)
+    assert not ({"AAA111", "BBB222"} & {c.value for c in at.code}) and not [c for c in at.checkbox if str(c.key).startswith("pl_t_")]
+    assert not any(b.key in ("pl_guardar", "pl_act") for b in at.button)
+    assert not any("archivados" in str(e.proto).lower() for e in at.main)
     import planilla_simple
     assert planilla_simple.QUIENES_MOSTRADOR == ["Silvia", "Yessi"]
-    assert {"AAA111", "BBB222"} <= {c.value for c in at.code}
+    assert at.pills(key="pl_quien_0").options == ["Silvia", "Yessi"] or len(at.pills(key="pl_quien_0").options) == 2
 
 
 def test_menu_con_lo_pedido(tmp_path, monkeypatch):
