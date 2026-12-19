@@ -1110,7 +1110,9 @@ def test_boton_de_ofertas_que_rigen_desde_manana_con_imprimir(monkeypatch):
     at.run()
     assert not at.exception
     botones = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert botones[0] == "herr_rigen" and "desde mañana 15/12" in at.button(key="herr_rigen").label
+    assert botones[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # orden de Edu, 18/12
+    assert botones.index("herr_rigen") < botones.index("herr_agregar")
+    assert "desde mañana 15/12" in at.button(key="herr_rigen").label
     herramienta(at, "rigen")
     assert not at.exception
     opciones = at.segmented_control(key="rigen_elegir_por").options
@@ -1252,3 +1254,87 @@ def test_lista_escaner_solo_el_ultimo_abierto_y_anteriores_en_desplegable():
     at.button(key="ir_lista_menu").click().run()
     assert not at.exception
     assert [e.label for e in at.expander if (e.key or "") == "escanear_anteriores"] == ["📋 Anteriores (1)"]
+
+
+def test_boton_ofertas_otc_en_gestion_de_precios(monkeypatch):
+    """Edu, 17/12/2026: botón "Ofertas OTC" en el menú de Gestión de Precios, con las ofertas del Excel de comercial."""
+    from datetime import date
+
+    import seccion_precios
+
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    assert any(b.key == "herr_otc" for b in at.button)
+    herramienta(at, "otc")
+    assert not at.exception
+    assert any("Ofertas OTC" in m.value for m in at.markdown)
+
+
+def test_cartel_otc_lleva_otc_en_la_vigencia():
+    """Edu, 17/12/2026: en los carteles de ofertas OTC, la vigencia dice "(OTC)"."""
+    from lector import ofertas as of
+
+    assert all(o.otc for o in of.leer())  # lo que sale del Excel de ofertas OTC
+    otc = Oferta(id="", producto="X", presentacion="", codigo="1", laboratorio="", oferta="Descuento",
+                 descuento=0.3, precio=100.0, desde=None, hasta=date(2027, 1, 7), nota="", otc=True)
+    assert carteles.cartel_de(otc).vigencia() == "Oferta válida hasta el 07/01/2027 (OTC)"
+    de_word = Oferta(id="", producto="X", presentacion="", codigo="1", laboratorio="", oferta="Descuento",
+                     descuento=0.3, precio=100.0, desde=None, hasta=date(2027, 1, 3), nota="")
+    assert "(OTC)" not in carteles.cartel_de(de_word).vigencia()
+
+
+def test_orden_del_menu_de_precios(monkeypatch):
+    """Edu, 18/12/2026: OTC | Perfu/Salón, Proveedores solo y centrado, 2x1 y después el resto."""
+    from datetime import date
+
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    claves = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    assert claves[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # (18/12) luego vencen, retirar, suben
+    assert "herr_vencen" not in claves[:4] and claves.index("herr_retirar") < claves.index("herr_agregar")
+
+
+def test_cada_persona_ordena_sus_botones(monkeypatch, tmp_path):
+    """Edu, 18/12/2026: ⚙️ Ordenar mis botones guarda el orden por persona y el menú lo respeta."""
+    from datetime import date
+
+    import seccion_precios
+    from lector import registro
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    guardado = {}
+    monkeypatch.setattr(registro, "leer_orden", lambda u, t: guardado.get((u, t), []))
+    monkeypatch.setattr(registro, "guardar_orden", lambda u, t, c: guardado.__setitem__((u, t), list(c)))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    antes = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    at.button(key="ord_baja_otc").click().run()
+    assert not at.exception and guardado
+    despues = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    assert despues.index("herr_otc") == antes.index("herr_otc") + 1
+    at.button(key="ord_siempre").click().run()
+    assert [b.key for b in at.button if (b.key or "").startswith("herr_")] == antes
+
+
+def test_lysoform_x360_solo_a_los_de_360(monkeypatch):
+    """Edu, 18/12/2026: la oferta 'LYSOFORM X360' (30%) va solo a los Lysoform de 360 ml."""
+    from datetime import date
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 17))
+    o = seccion_precios.oferta_sin_oferta("7790520995285", "LYSOFORM AEROSOL ORIGINAL 360 ML", "", "SC JOHNSON", 6099.9)
+    assert o.origen == "linea" and round(o.descuento, 2) == 0.30
+    o = seccion_precios.oferta_sin_oferta("7790520990648", "LYSOFORM AEROSOL ORIGINAL 285 ML", "", "SC JOHNSON", 6156.81)
+    assert o.origen == "precio"

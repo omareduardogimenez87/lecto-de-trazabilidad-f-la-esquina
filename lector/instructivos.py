@@ -4,6 +4,7 @@ Cada instructivo: "## Título", "claves: a, b, c", "estado: ✅ ..." y los pasos
 Se muestra cuando la búsqueda contiene alguna de sus claves (sin tildes ni mayúsculas).
 Opcional: "vigencia: 07/12/2026" (un día) o "vigencia: 01/12/2026 al 31/12/2026". Pasada la
 última fecha el instructivo ya no aparece; antes de la primera sale con el aviso de cuándo rige.
+"vigencia: desde 17/12/2026" (sin fin): antes dice "Rige desde…" y después "Vigente desde…".
 """
 
 from __future__ import annotations
@@ -30,6 +31,9 @@ class Instructivo:
     def aviso(self, hoy: date) -> str:
         """'Rige solo el lunes 07/12/2026' / 'Rige hoy' (vacío si no tiene vigencia)."""
         if not self.hasta:
+            if self.desde:
+                return (f"🗓️ **Rige desde el {self.desde:%d/%m/%Y}.**" if hoy < self.desde
+                        else f"🗓️ Vigente desde el {self.desde:%d/%m/%Y}.")
             return ""
         if self.desde == self.hasta:
             return "🗓️ **Rige hoy.**" if hoy == self.hasta else f"🗓️ **Rige solo el {self.hasta:%d/%m/%Y}.**"
@@ -53,6 +57,8 @@ def leer(archivo: Path = ARCHIVO) -> list[Instructivo]:
             elif r.lower().startswith("vigencia:"):
                 fechas = re.findall(r"\d{1,2}/\d{1,2}/\d{4}", r)
                 desde, hasta = _fecha(fechas[0]) if fechas else None, _fecha(fechas[-1]) if fechas else None
+                if "desde" in r.lower() and len(fechas) == 1:
+                    hasta = None  # "vigencia: desde 17/12/2026": rige desde esa fecha, sin fin
             else:
                 resto.append(r)
         if claves:

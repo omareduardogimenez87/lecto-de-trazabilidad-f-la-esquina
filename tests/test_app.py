@@ -1357,7 +1357,7 @@ def test_perfil_german_precios_ya_elegido_y_sin_trazabilidad():
     at = _entrar(_con_perfiles(), "roc")
     abrir(at, "modo_precios").run()
     assert not at.exception and not _personas(at, "quien_precios")  # no elige dibujo
-    assert at.button(key="av_activa_arriba_Germán")  # su dibujo arriba, sin Cambiar de usuario (7/12/2026)
+    assert at.button(key="lapiz_pop_Germán_arriba")  # su lápiz arriba (18/12: sin botón de nombre), sin Cambiar de usuario (7/12/2026)
     assert "btn_modo_trazabilidad" not in [b.key for b in at.button] and "ir_modo_trazabilidad" not in [b.key for b in at.button]
 
 
@@ -1429,7 +1429,7 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     at = _entrar(_con_perfiles(), "omar1")
     abrir(at, "modo_trazabilidad").run()
     assert not at.exception and at.session_state["usuario"] == "Omar"
-    assert at.button(key="av_activa_arriba_Omar")
+    assert at.button(key="lapiz_pop_Omar_arriba")
     at = _entrar(_con_perfiles(), "farma", "Claudia")
     abrir(at, "modo_trazabilidad").run()
     at.button(key="btn_ir_menu").click().run()  # en el menú principal está Equipo TI grande
@@ -1437,7 +1437,7 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     assert at.button(key="cambio_activa_arriba_Fernanda").label == "Fernanda C."  # la otra, en 🔄 Cambiar de usuario
     at.button(key="cambio_activa_arriba_Fernanda").click().run()
     abrir(at, "modo_trazabilidad").run()
-    assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_activa_arriba_Fernanda").label == "Fernanda C."
+    assert at.session_state["usuario"] == "Fernanda" and at.button(key="lapiz_pop_Fernanda_arriba")
 
 
 def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
@@ -1450,7 +1450,7 @@ def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
     at.button(key="cambio_activa_arriba_Silvia").click().run()  # cambia de usuario arriba: cambia en todas
     abrir(at, "modo_german").run()
     assert at.session_state["pedido_de"] == "Silvia"
-    assert any("💊" in m.value and "Mostrador" in m.value for m in at.markdown)  # ícono medicinal
+    assert any("Entraste como" in m.value and "Mostrador" in m.value for m in at.markdown)  # tarjeta con su dibujo (18/12)
 
 
 def test_cada_seccion_es_su_pagina_con_accesos_abajo():
@@ -1722,11 +1722,157 @@ def test_perfil_escaner_de_precios_solo_lector_y_lista():
     assert not at.exception
     assert any("Entraste como" in m.value and "Escáner de Precios" in m.value for m in at.markdown)
     assert [t for t in at.text_input if (t.key or "").startswith("pistola_")]  # el lector
-    assert not [t for t in at.text_input if t.key == "consulta_txt"]  # sin Asistente
+    assert [t for t in at.text_input if t.key == "consulta_txt"]  # el Asistente, debajo del escáner (Edu, 18/12/2026)
     assert not [b for b in at.button if (b.key or "").startswith("herr_")]  # sin los botones de Precios
     at.text_input(key="pistola_0").input("7798112345678").run()  # un código cualquiera entra a la lista
     assert not at.exception
     assert [b for b in at.button if b.key in ("vaciar_tanda",)]
-    assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # el último, minimizable
+    assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # un desplegable por artículo
+    assert any("verif-espera" in m.value or "verif-nombre" in m.value for m in at.markdown)  # el cuadro del verificador
     at.button(key="vaciar_tanda").click().run()
     assert not at.exception and not [b for b in at.button if b.key == "vaciar_tanda"]
+
+
+def test_entrar_con_el_nombre_de_pila():
+    from perfiles import buscar_nombre
+    assert buscar_nombre("Fernanda") == ("Farmacéuticas", "Fernanda") == buscar_nombre("fer")
+    assert buscar_nombre("gaston")[1] == "Gastón" and buscar_nombre("Analía")[1] == "Analía"
+    assert buscar_nombre("María José")[1] == "Majo"
+    assert buscar_nombre("Fernanda Caro") is None and buscar_nombre("german") is None
+    assert buscar_nombre("roc")[0] == "Germán"
+
+
+def test_escaner_de_precios_busca_por_nombre_y_corrige():
+    """Edu (18/12/2026): en el verificador también se escribe el nombre: sugerencias y corrección."""
+    at = _entrar(_con_perfiles(), "precios")
+    at.text_input(key="pistola_0").input("invictus").run()
+    assert not at.exception
+    assert any(b.key and b.key.startswith("sug_") for b in at.button)  # productos sugeridos
+    sug = [b for b in at.button if b.key.startswith("sug_")][0]
+    sug.click().run()
+    assert not at.exception and not any(b.key.startswith("sug_") for b in at.button)  # se sumó y se cerró la lista
+    assert [b for b in at.button if b.key == "vaciar_tanda"]  # ya hay un artículo en la lista
+    at.text_input(key="pistola_1").input("invictuz").run()  # mal escrito: ¿Quisiste decir?
+    assert not at.exception
+    assert any((b.key or "").startswith("corr_") for b in at.button)
+
+
+def test_verificador_publico_con_enlace_propio_sin_clave():
+    """Edu (18/12/2026): ?consulta-precios abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.query_params["consulta-precios"] = ""
+    at.run()
+    assert not at.exception
+    assert not [t for t in at.text_input if t.key == "clave_ingresada"]  # sin contraseña
+    assert not [b for b in at.button if b.key == "ingresar_app"]  # sin botones grandes en la página
+    assert not at.main.get("link_button")
+    assert any("Precios Equipo Mitre" in m.value for m in at.markdown)  # título arriba
+    assert at.get("file_uploader")  # el 📷 de la caja usa este botón escondido (Edu, 18/12/2026)
+    urls = [l.proto.url for l in at.sidebar.get("link_button")]  # menú escondido (Edu, 18/12/2026)
+    assert any("seccion=precios" in u for u in urls) and any("seccion=reportes" in u for u in urls)
+    assert any("tickets" in u for u in urls) and at.sidebar.get("number_input")
+    assert not any("consulta-clientes" in u or "planilla-trazabilidad" in u for u in urls)  # sin esos botones
+    assert not any("Iniciar sesión" in b.label for b in at.sidebar.get("link_button"))
+    assert any("Contactos" in e.label for e in at.sidebar.get("expander"))  # desplegable ahí mismo
+    # Al final de la página va el Asistente completo (Edu, 18/12/2026), sin secciones de otros perfiles
+    assert any("Asistente La Esquina" in m.value for m in at.markdown)
+    assert any("st-key-desplegable_modo_trazabilidad" in m.value and "display: none" in m.value for m in at.markdown)
+    at.text_input(key="pistola_0").input("7795345125862").run()
+    assert not at.exception
+    assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
+    assert [b for b in at.button if b.key == "imprimir_carteles"]  # Precios Equipo Mitre: la lista para imprimir se va armando
+    # Mientras se usa el Asistente, el escáner de arriba se pliega y queda el botón para abrirlo
+    at.session_state["_eq_asist_hasta"] = 9e12
+    at.run()
+    assert not at.exception
+
+
+def test_consulta_de_precios_solo_precio_sin_ingresar():
+    """Edu (18/12/2026): ?consulta-clientes = "Consulta de precios": solo escanear o buscar y ver el precio."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.query_params["consulta-clientes"] = ""
+    at.run()
+    assert not at.exception and any("Clientes Mi Esquina" in m.value for m in at.markdown)
+    assert any("Felices Fiestas" in m.value for m in at.markdown)  # cinta navideña (Edu, 18/12/2026)
+    assert not at.sidebar.get("link_button")  # clientes: sin menú escondido
+    assert not at.get("file_uploader")  # clientes: sin "Escanear con una foto"
+    assert not at.main.get("link_button")
+    assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
+    at.text_input(key="pistola_0").input("7795345125862").run()
+    assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)
+
+
+def test_nombres_viejos_de_los_links_siguen_andando():
+    """Edu (18/12/2026): ?consulta y ?verificador (nombres viejos) siguen funcionando igual que los nuevos."""
+    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "Precios Equipo Mitre")):
+        at = AppTest.from_file(APP, default_timeout=60)
+        at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+        at.query_params[viejo] = ""
+        at.run()
+        assert not at.exception
+        assert not [t for t in at.text_input if t.key == "clave_ingresada"]
+        assert any(esperado in m.value for m in at.markdown)
+
+
+def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
+    at = _entrar(_con_perfiles(), "omar1")
+    claves = [b.key for b in at.sidebar.button]
+    assert "menu_modo_precios" in claves and "menu_modo_german" in claves and "menu_inicio" in claves
+    at.sidebar.button(key="menu_modo_precios").click().run()
+    assert not at.exception
+    assert at.session_state["modo_precios"]
+
+
+def test_todos_los_perfiles_tienen_menu_lateral_con_sus_opciones():
+    """Edu (18/12/2026): el menú ☰ va en todos los perfiles, cada uno con sus opciones (el formato es el mismo)."""
+    at = _entrar(_con_perfiles(), "silvia")
+    claves = [b.key for b in at.sidebar.button]
+    assert "menu_inicio" in claves and "salir_perfil" in claves
+    # Mostrador abre en Trazabilidad: esa no se ofrece (ya está ahí); Reportes sí; Precios no es de su perfil
+    assert "menu_modo_german" in claves and "menu_modo_trazabilidad" not in claves and "menu_modo_precios" not in claves
+
+
+def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje():
+    """Edu (18/12/2026): Babysec Premium Tanga G 60/3 (oferta $20.499,90, regular de Zafiro $30.499,90)."""
+    import seccion_precios as sp
+    from lector import carteles
+
+    o = sp._oferta_de_codigo("7790250042914")
+    assert o.precio and o.precio > o.precio_oferta
+    c = carteles.cartel_de(o)
+    assert c.regular == o.precio and c.oferta == o.precio_oferta and c.descuento  # sale con PRECIO REGULAR y % DTO
+
+
+def test_ventana_nueva_abre_la_seccion_y_no_rompe():
+    at = _entrar(_con_perfiles(), "omar1")
+    at.query_params["seccion"] = "precios"
+    at.run()
+    assert not at.exception
+    assert at.session_state["modo_precios"] and at.session_state["ventana_nueva"]
+
+
+def test_omar_y_german_tienen_los_links_propios_en_el_menu():
+    """Edu (19/12/2026): en el ☰ Menú de Omar y Germán, accesos a los links propios (los otros perfiles no)."""
+    import links_propios as lp
+    for clave in ("omar1", "roc"):
+        at = _entrar(_con_perfiles(), clave)
+        urls = [b.proto.url for b in at.sidebar.get("link_button")]
+        for u in (lp.LINK_CLIENTES, lp.LINK_PRECIOS, lp.LINK_PLANILLA, lp.LINK_MOSTRADOR):
+            assert u in urls, (clave, u)
+    at = _entrar(_con_perfiles(), "silvia")
+    assert lp.LINK_PLANILLA not in [b.proto.url for b in at.sidebar.get("link_button")]
+
+
+def test_menu_desplegables_abren_directo_el_reporte_y_la_herramienta():
+    """Edu (19/12/2026): en el ☰ Menú, Reportar a Germán y Gestión de Precios son desplegables; al elegir una opción
+    se abre directo esa."""
+    import seccion_german
+    at = _entrar(_con_perfiles(), "omar1")
+    at.sidebar.button(key="menu_reporte_1").click().run()
+    assert not at.exception
+    assert at.session_state["modo_german"] and at.session_state["pedido_tipo"] == seccion_german.TIPOS[1]
+    at.sidebar.button(key="menu_herr_otc").click().run()
+    assert not at.exception
+    assert at.session_state["modo_precios"] and at.session_state["herramienta_precios"] == "otc"

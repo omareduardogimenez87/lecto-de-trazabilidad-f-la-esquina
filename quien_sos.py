@@ -286,12 +286,12 @@ def sos(nombre: str, usuarios: dict[str, dict]) -> str:
     return f"{texto} ({apodo})" if apodo and apodo.strip().lower() != texto.strip().lower() else texto
 
 
-def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
+def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "", etiqueta: str = "✏️") -> None:
     """✏️ Mi dibujo y apodo, para quien ya se eligió."""
     import avatar_propio
 
     if nombre in usuarios:
-        avatar_propio.editor(nombre, usuarios[nombre], donde)
+        avatar_propio.editor(nombre, usuarios[nombre], donde, etiqueta)
 
 
 def fila(donde: str = ""):
@@ -337,7 +337,7 @@ ICONO_CAMBIO = __import__("base64").b64encode(_SVG_CAMBIO.encode()).decode()
 
 
 def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "",
-                     al_elegir=None, en_secciones: bool = True) -> None:
+                     al_elegir=None, en_secciones: bool = True, compacta: bool = False) -> None:
     """Quién está activo y cómo cambiar (pedido de Edu, 4/12/2026, igual en todas las secciones): arriba su dibujo y
     su nombre con el ✏️; debajo el desplegable "🔄 Cambiar de usuario" con los dibujos de todos, el activo en color
     y los otros en blanco y negro. Al tocar otro, queda elegido y el desplegable se cierra."""
@@ -392,13 +392,25 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
         if al_elegir:
             al_elegir(n)
 
-    with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
-                      horizontal_alignment="distribute"):
-        st.button(f"{emoji(elegido)}{sos(elegido, usuarios)}", key=f"av_{prefijo}{donde}_{elegido}")
-        lapiz(elegido, usuarios, donde)
+    if compacta:
+        # Pegado a la tarjeta "Entraste como": un solo desplegable con ✏️ Mi dibujo y 🔄 cambiar de usuario (Edu, 18/12/2026).
+        cont = st.expander(f"Mi usuario · {usuarios[elegido].get('boton') or elegido}",
+                           key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
+        with cont:
+            lapiz(elegido, usuarios, donde, "✏️ Mi dibujo y apodo")
+            if len(usuarios) > 1:
+                st.caption("🔄 Cambiar de usuario")
+    else:
+        with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
+                          horizontal_alignment="distribute"):
+            st.button(f"{emoji(elegido)}{sos(elegido, usuarios)}", key=f"av_{prefijo}{donde}_{elegido}")
+            lapiz(elegido, usuarios, donde)
+        if len(usuarios) < 2:
+            return
+        cont = st.expander("Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
     if len(usuarios) < 2:
         return
-    with st.expander("Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}"):
+    with cont:
         for sector, nombres in sectores.items():
             if len(sectores) > 1:
                 st.caption(f"{ICONOS_SECTOR.get(sector, '')} {sector}".strip())

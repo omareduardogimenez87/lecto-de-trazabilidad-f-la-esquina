@@ -73,10 +73,15 @@ PERFILES = {
     # Pedido de Edu (17/12/2026): un perfil aparte, mínimo: solo el lector de códigos de barras; cada producto
     # escaneado se suma a la lista, con Imprimir todos y Limpiar. Nada más. La contraseña ("precios") se carga en
     # Streamlit Secrets como clave_lista_precios.
-    "Escáner de Precios": {"clave": "clave_lista_precios", "ve": ["precios"], "abre": "precios",
+    "Escáner de Precios": {"clave": "clave_lista_precios", "ve": ["precios", "asistente"], "abre": None,
                            "orden": ["precios", "asistente", "reportes", "trazabilidad"], "primero": "precios",
                            "escaner": True},
 }
+
+# Perfil "Equipo Mitre" (Edu, 18/12/2026): lo toma solo el link ?consulta-precios (sin contraseña). Solo ve el
+# Asistente (al final de la página, debajo del escáner). No está en PERFILES: no tiene clave ni ficha.
+EQUIPO = "Equipo Mitre"
+_TODOS = {**PERFILES, EQUIPO: {"clave": "", "ve": ["asistente"], "abre": None, "orden": ["asistente", "reportes"]}}
 
 # Lo que ya queda desbloqueado al entrar con el perfil (así adentro no se vuelve a pedir otra clave).
 _LLAVES = {"registros": "farmaceutica_ok", "bandeja": "german_ok", "validar": "validar_ok"}
@@ -124,8 +129,39 @@ def _limpiar(texto: str | None) -> str:
     return re.sub(r"[^a-z0-9]", "", sin.lower())
 
 
+# Nombre de pila de cada una, además del apodo (Edu, 18/12/2026: "solo el nombre", sin apellido). No importan
+# mayúsculas, tildes ni espacios. Germán entra solo con "roc" (el "german" no vale, pedido de Edu).
+_COMPLETOS = {
+    "fer": ("Fernanda Caro", True), "clau": ("Claudia Spinatto", True), "silvia": ("Silvia Beltrán", True),
+    "yesi": ("Yesica Guzmán", True), "joha": ("Johana Gallo", True), "flor": ("Florencia Stancampiano", True),
+    "dai": ("Daiana Garnica", True), "sol": ("Solana Orellana", True), "blanca": ("Blanca Rueda", True),
+    "sabri": ("Sabrina Sayago", True), "majo": ("María José Sardaña", True), "gasti": ("Gastón Colucci", True),
+    "ana": ("Analía Vásquez", True), "omar": ("Omar Giménez", True), "roc": ("Germán Francavilla", False),
+}
+
+
+def _agregar_nombres() -> None:
+    for apodo, (completo, con_pila) in _COMPLETOS.items():
+        destino = ENTRADAS[apodo]
+        pila = completo.split()[0]
+        claves = set()  # Edu (18/12/2026): "solo el nombre", sin apellido
+        if con_pila:
+            claves.add(pila)
+            if apodo == "majo":
+                claves |= {"María José", "Mariajose", "M. José"}
+        for c in claves:
+            ENTRADAS.setdefault(_limpiar(c), destino)
+
+
+_agregar_nombres_hecho = False
+
+
 def buscar_nombre(escrita: str | None) -> tuple[str, str] | None:
     """(perfil, persona) de quien escribió su nombre como contraseña, o None."""
+    global _agregar_nombres_hecho
+    if not _agregar_nombres_hecho:
+        _agregar_nombres_hecho = True
+        _agregar_nombres()
     return ENTRADAS.get(_limpiar(escrita))
 
 
@@ -223,7 +259,7 @@ def icono(nombre: str | None) -> str:
 def orden(nombre: str | None) -> list[str]:
     """En qué orden van las secciones para ese perfil. El Asistente va siempre primero (Edu, 7/12/2026:
     ahora trae informes y atajos a todos los botones)."""
-    perfil = PERFILES.get(nombre or "") or {}
+    perfil = _TODOS.get(nombre or "") or {}
     lista = list(perfil.get("orden") or ORDEN_DE_SIEMPRE)
     if perfil.get("primero") == lista[0]:  # Perfu/Caja: Precios (con el escáner) antes que el Asistente
         return lista
@@ -232,36 +268,36 @@ def orden(nombre: str | None) -> list[str]:
 
 def personas(nombre: str | None, seccion: str = "") -> list[str] | None:
     """Los únicos nombres que se muestran para elegir en esa sección (None = todos)."""
-    p = (PERFILES.get(nombre or "") or {}).get("personas")
+    p = (_TODOS.get(nombre or "") or {}).get("personas")
     return p.get(seccion) if isinstance(p, dict) else p
 
 
 def yo(nombre: str | None) -> str | None:
     """El dueño del perfil (Omar, Germán): ya queda elegido en todas las secciones."""
-    return (PERFILES.get(nombre or "") or {}).get("yo")
+    return (_TODOS.get(nombre or "") or {}).get("yo")
 
 
 def escaner(nombre: str | None) -> bool:
     """Si es el perfil mínimo de solo escáner + lista (Edu, 17/12/2026)."""
-    return bool((PERFILES.get(nombre or "") or {}).get("escaner"))
+    return bool((_TODOS.get(nombre or "") or {}).get("escaner"))
 
 
 def solo_bandeja(nombre: str | None) -> bool | None:
     """Si en Reportes ve directo la bandeja (None = sin perfil: como antes)."""
-    return bool(PERFILES[nombre].get("solo_bandeja")) if nombre in PERFILES else None
+    return bool(_TODOS[nombre].get("solo_bandeja")) if nombre in _TODOS else None
 
 
 def ve(nombre: str | None, que: str) -> bool:
     """Si el perfil con que entró ve esa parte. Sin perfil (la app no pide contraseña), ve todo como siempre."""
-    if not nombre or nombre not in PERFILES:
+    if not nombre or nombre not in _TODOS:
         return True
-    return que in PERFILES[nombre]["ve"]
+    return que in _TODOS[nombre]["ve"]
 
 
 def quienes(nombre: str | None) -> list[str]:
     """Las personas que se eligen en "¿Quién sos?" apenas se pone la contraseña (pedido de Edu, 7/12/2026).
     Vacío = el perfil es de una persona ("yo") o no tiene lista: no se pregunta."""
-    p = PERFILES.get(nombre or "") or {}
+    p = _TODOS.get(nombre or "") or {}
     if p.get("yo"):
         return []
     gente = p.get("personas") or []

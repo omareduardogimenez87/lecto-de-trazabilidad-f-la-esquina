@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import base64
 import copy
+import dataclasses
+import html
 import re
 
 import hmac
@@ -25,6 +27,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import animacion
+import links_propios
 from cache_seguro import cache_objetos
 
 from lector import bonos, carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, zafiro
@@ -68,7 +71,7 @@ function enfocar() {
   const caja = doc.querySelector('.st-key-pistola input');
   if (!caja) return;
   caja.setAttribute('autocomplete', 'off');
-  caja.setAttribute('inputmode', 'numeric');  // en el celular, teclado de números (solo en esta caja)
+  caja.setAttribute('inputmode', caja.closest('.st-key-pistola_verificador') ? 'text' : 'numeric');  // en el celular, teclado de números (solo en esta caja)
   // Recién aparece (se entró a 📟 Escanear o se cargó un código): el cursor va directo ahí, también en el
   // celular, listo para escanear (pedido de Edu, 4/12/2026).
   const activo0 = doc.activeElement;
@@ -81,12 +84,12 @@ function enfocar() {
   if (ronda > 0 && w.__ronda_pistola !== ronda) {
     w.__ronda_pistola = ronda;
     w.__caja_pistola = caja;
-    if (!escribiendo) { caja.focus({preventScroll: true}); return; }
+    if (!escribiendo) { w.focus(); caja.focus({preventScroll: true}); return; }
   }
   if (w.__caja_pistola !== caja) {
     w.__caja_pistola = caja;
     if (escribiendo || Date.now() - (w.__ultima_caja || 0) < 15000) return;
-    caja.focus({preventScroll: true});
+    w.focus(); caja.focus({preventScroll: true});
     return;
   }
   if (tactil || Date.now() - (w.__ultimo_toque || 0) < 5000 || Date.now() - (w.__ultima_caja || 0) < 15000) return;
@@ -95,7 +98,7 @@ function enfocar() {
   // un botón, otro campo), se respeta. Y sin mover la pantalla: en la PC, al abrir
   // "Ver ofertas agrupadas" la pantalla saltaba arriba al campo y parecía que no se abría.
   const libre = !activo || activo === doc.body || activo === doc.documentElement;
-  if (libre) caja.focus({preventScroll: true});
+  if (libre) w.focus(); caja.focus({preventScroll: true});
 }
 // Sin Enter (pedido de Edu, 30/11): apenas el código está completo, se carga solo.
 // 13 o 14 números con el dígito verificador bien: enseguida. 8 o 12 (EAN-8, UPC): si se deja
@@ -223,6 +226,12 @@ def _borradores() -> list[dict]:
 
 def _olvidar_borradores() -> None:
     _aprobados_cache.clear()
+    try:
+        import quien_cambio
+
+        quien_cambio.olvidar()
+    except Exception:
+        pass
 
 
 def plata_md(valor: float) -> str:
@@ -401,12 +410,44 @@ def _lab_plano(texto: str) -> str:
     return re.sub(r"^(lab|laboratorios?|lab\.)\s+", "", t).strip()
 
 
-def oferta_de_linea(laboratorio: str) -> Oferta | None:
+_SIN_PESO = {"de", "la", "el", "y", "x", "sh", "ac", "pres", "viejas", "nuevas", "todas", "referencias", "linea", "toda"}
+
+
+def _tokens_oferta(texto: str) -> list[str]:
+    toks = [re.sub(r"^x(?=\d)", "", t) for t in re.findall(r"[a-z0-9]+", zafiro.normalizar(texto or ""))]
+    return [t for t in toks if t and t not in _SIN_PESO]
+
+
+def _oferta_de_marca(producto: str, precio: float | None) -> Oferta | None:
+    """Ofertas "MARCA ... X360 / Todas las referencias" sin código (ej. Lysoform X360 30%, Dove deo 150 ml): van a los
+    artículos de Zafiro que traen todas las palabras y el tamaño de la oferta Y cuyo precio regular x (1 - %) da el
+    precio de oferta de la planilla (Edu, 18/12/2026: "todas las referencias" es obvio; el precio confirma el artículo)."""
+    if not precio:
+        return None
+    nombre = zafiro.normalizar(producto or "")
+    palabras = set(re.findall(r"[a-z0-9]+", nombre))
+    word, excel = listas()
+    dia = hoy()
+    mejores = []
+    for o in word + excel:
+        if o.codigo or not o.descuento or not o.precio_oferta or o.vigencia(dia) != "vigente":
+            continue
+        toks = _tokens_oferta(o.producto)
+        if len(toks) < 2 or abs(precio * (1 - o.descuento) - o.precio_oferta) > 0.01 * o.precio_oferta + 1:
+            continue
+        if all(any(p.startswith(t) or t.startswith(p) and len(p) >= 3 or p.endswith(t) and any(c.isdigit() for c in t)
+                   for p in palabras) for t in toks):
+            mejores.append(o)
+    return max(mejores, key=lambda o: o.descuento, default=None)
+
+
+def oferta_de_linea(laboratorio: str, producto: str = "", precio: float | None = None) -> Oferta | None:
     """La oferta "Toda la línea / Todas las referencias" vigente de ese laboratorio (la de más %), si hay. Va por el
     nombre del laboratorio (ej. ENA 30%, Edu 15/12/2026: Zafiro la aplica a todos sus productos)."""
+    marca = _oferta_de_marca(producto, precio) if producto else None
     lab = _lab_plano(laboratorio)
     if not lab:
-        return None
+        return marca
     word, excel = listas()
     dia = hoy()
     candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
@@ -416,6 +457,8 @@ def oferta_de_linea(laboratorio: str) -> Oferta | None:
                                  laboratorio=laboratorio, oferta="Descuento", descuento=bonos.DESCUENTO_LABORATORIO[lab],
                                  precio=None, desde=None, hasta=None,
                                  nota="Descuento del laboratorio: se valida en Zafiro", origen="linea"))
+    if marca:
+        candidatas.append(marca)
     return max(candidatas, key=lambda o: o.descuento, default=None)
 
 
@@ -424,7 +467,7 @@ def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio
     Vale Salud le hace descuento (código exacto del vademécum), va como oferta con el MAYOR % (un solo descuento,
     Edu, 15/12/2026); si no, como cartel de precio regular."""
     pct_vale = _vale_salud().get(str(codigo).lstrip("0"))
-    linea = oferta_de_linea(laboratorio)
+    linea = oferta_de_linea(laboratorio, producto, precio)
     base = dict(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
                 precio=float(precio))
     if linea and (not pct_vale or linea.descuento >= pct_vale):
@@ -446,7 +489,7 @@ def con_vale_salud(o: Oferta | None) -> Oferta | None:
         return o
     z = zafiro.ficha(o.codigo) or {}
     pct_vale = _vale_salud().get(str(o.codigo).lstrip("0"), 0)
-    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio)
+    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio, o.producto, regular)
     if max(pct_vale, linea.descuento if linea else 0) > carteles.beneficio(o):
         return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, z.get("laboratorio") or o.laboratorio, regular)
     return o
@@ -508,26 +551,98 @@ def _estilo_botones_sueltos(k_imp: str, k_pdf: str) -> str:
     return estilo_iconos({ICONO_IMPRIMIR: [k_imp], ICONO_PDF: [k_pdf]})
 
 
-def al_escanear() -> None:
-    """Se llama cuando la pistola manda el Enter."""
-    n = st.session_state.get("pistola_n", 0)
-    codigo = ofertas.solo_digitos(st.session_state.get(f"pistola_{n}", ""))
-    # El campo se limpia solo: en vez de borrarlo, se pone uno nuevo y vacío (en el celular,
-    # borrar el texto desde la app no siempre se veía y quedaba el código anterior).
-    st.session_state["pistola_n"] = n + 1
-    if not codigo:
-        return
-    # Escaneado desde el menú: se queda en el menú y se suma a la lista de abajo (Edu, 14/12/2026).
-    # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
+def _oferta_de_codigo(codigo: str):
     del_word, del_excel = listas()
     o = con_vale_salud(carteles.buscar_oferta(codigo, del_word, del_excel, aprobados()))
     if o is None and (z := zafiro.ficha(codigo)) and zafiro.precio(codigo):
         # Sin oferta pero en Zafiro (Edu, 14/12/2026): entra solo como cartel de precio regular.
         o = oferta_sin_oferta(codigo, z["producto"], z["presentacion"], z["laboratorio"], zafiro.precio(codigo))
+    # Oferta de precio fijo sin precio regular: el regular es el de Zafiro y el % se calcula contra ese precio
+    # (Edu, 11/12/2026, opción A; pedido del 18/12/2026 para la consulta y el escáner).
+    if (o is not None and o.precio is None and o.precio_oferta is not None
+            and o.origen not in ("precio", "vale_salud", "linea")):
+        regular = zafiro.precio(codigo) or (zafiro.precio(o.codigo) if o.codigo else None)
+        if regular and regular > o.precio_oferta:
+            o = dataclasses.replace(o, precio=regular)
+    return o
+
+
+def _sumar_codigo(codigo: str) -> None:
+    """Busca el código (oferta, Vale Salud, precio regular de Zafiro) y lo suma a la lista."""
+    o = _oferta_de_codigo(codigo)
     n = agregar(o, codigo)
+    import time
+    st.session_state["_verif_hasta"] = time.time() + 3  # el verificador muestra el último 3 segundos
     _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
     if n > 1:
         st.toast(f"🏷️ Otro cartel del código {codigo}: van {n}.")
+
+
+def al_escanear() -> None:
+    """Se llama cuando la pistola manda el Enter."""
+    n = st.session_state.get("pistola_n", 0)
+    escrito = str(st.session_state.get(f"pistola_{n}", "") or "").strip()
+    # El campo se limpia solo: en vez de borrarlo, se pone uno nuevo y vacío (en el celular,
+    # borrar el texto desde la app no siempre se veía y quedaba el código anterior).
+    st.session_state["pistola_n"] = n + 1
+    # Verificador (Edu, 18/12/2026): si escriben un nombre en vez de un código, se buscan sugerencias.
+    if st.session_state.get("_modo_verificador") and re.search(r"[A-Za-zÁÉÍÓÚáéíóúÑñ]", escrito):
+        st.session_state["_busqueda_nombre"] = escrito
+        return
+    codigo = ofertas.solo_digitos(escrito)
+    if not codigo:
+        return
+    st.session_state.pop("_busqueda_nombre", None)
+    # Escaneado desde el menú: se queda en el menú y se suma a la lista de abajo (Edu, 14/12/2026).
+    # Repetido: se suma igual, sin preguntar (pedido de Edu, 30/11): un cartel más en la misma tarjeta.
+    _sumar_codigo(codigo)
+
+
+def _elegir_sugerido(codigo: str) -> None:
+    st.session_state.pop("_busqueda_nombre", None)
+    _sumar_codigo(codigo)
+
+
+def _corregir_a(texto: str) -> None:
+    st.session_state["_busqueda_nombre"] = texto
+
+
+@st.cache_data(show_spinner=False)
+def _vocabulario_zafiro(mtime: float) -> list[str]:
+    palabras: set[str] = set()
+    for _, nombre in zafiro._indice(mtime):
+        palabras.update(w for w in re.findall(r"[a-z]{4,}", nombre))
+    return sorted(palabras)
+
+
+def _sugerencias_nombre(texto: str, elegir=None) -> None:
+    """Lo escrito en el verificador: productos de Zafiro que coinciden (con su precio) y, si no hay ninguno,
+    "¿Quisiste decir…?" con palabras parecidas (corrige "ibuprofeno" mal escrito, etc.)."""
+    from difflib import get_close_matches
+
+    st.markdown(f"**🔎 \"{html.escape(texto)}\"** · tocá el producto para ver su precio y sumarlo a la lista")
+    hallados = zafiro.buscar(texto, maximo=8)
+    if hallados:
+        for z in hallados:
+            precio = f" · {carteles.plata(z['precio'])}" if z.get("precio") else ""
+            st.button(f"{z['producto']} {z['presentacion']}".strip() + (f" · {z['laboratorio']}" if z.get("laboratorio") else "")
+                      + precio, key=f"sug_{z['ean']}", use_container_width=True,
+                      on_click=elegir or _elegir_sugerido, args=(z["ean"],))
+        return
+    vocab = _vocabulario_zafiro(zafiro._mtime())
+    cambios: list[str] = []
+    palabras = zafiro.normalizar(texto).split()
+    for i, w in enumerate(palabras):
+        if len(w) >= 4 and w not in vocab:
+            for m in get_close_matches(w, vocab, n=3, cutoff=0.7):
+                cambios.append(" ".join(palabras[:i] + [m] + palabras[i + 1:]))
+    cambios = [c for c in dict.fromkeys(cambios) if zafiro.buscar(c, maximo=1)][:5]
+    if cambios:
+        st.caption("¿Quisiste decir…?")
+        for c in cambios:
+            st.button(c.upper(), key=f"corr_{c}", use_container_width=True, on_click=_corregir_a, args=(c,))
+    else:
+        st.info("No encontré ese nombre. Probá con otra parte del nombre o escaneá el código.")
 
 
 # ------------------------------------------------------------ lo que se ve
@@ -1148,6 +1263,27 @@ def _del_mes(del_excel: list[Oferta]) -> None:
     titulo = f"🛍️ {carteles.NOMBRE_MES}" + (f" (del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])})" if p else "")
     _imprimir_por_grupo("mes", lista, titulo, carteles.NOMBRE_MES, carteles.GRUPOS_MES, FILTROS_MES,
                         _mtime(ofertas.ARCHIVO_MES), "Ej. leche, nutrilon, shampoo")
+
+
+FILTROS_OTC = [("Rubro", "🗂️ Por rubro"), ("Proveedor o laboratorio", "🏭 Por laboratorio"),
+               ("% de descuento", "％ Por descuento")]
+
+
+def _otc(del_excel: list[Oferta]) -> None:
+    """💊 Ofertas OTC (Edu, 17/12/2026): las del Excel de comercial (consultas/Ofertas_OTC_completo.xlsx), vigentes,
+    con las mismas vistas que las demás: por rubro, laboratorio o %, vista general, elegir uno por uno e imprimir."""
+    dia = hoy()
+    lista = [o for o in del_excel if not o.origen and o.vigencia(dia) == "vigente"]
+    if not lista:
+        with _caja("💊 Ofertas OTC"):
+            st.info("No hay ofertas OTC vigentes cargadas.")
+        return
+    p = carteles.periodo(lista)
+    titulo = f"💊 Ofertas OTC ({len(lista)})" + (f" · del {carteles.dia_mes(p[0])} al {carteles.dia_mes(p[1])}" if p else "")
+    _imprimir_por_grupo("otc", lista, titulo, "Ofertas OTC", carteles.GRUPOS_OTC, FILTROS_OTC,
+                        _mtime(ofertas.ARCHIVO), "Ej. tafirol, ibuprofeno, vitamina",
+                        "Salen de la lista de ofertas OTC de comercial. Las de Vale Salud se validan en Zafiro con los "
+                        "fidelizados de Mi Esquina.")
 
 
 def _dosx1(del_excel: list[Oferta]) -> None:
@@ -1881,7 +2017,7 @@ def _descarga(simple: bool = False) -> None:
             partes.append(f"{n} {texto}")
     st.markdown(" · ".join(partes))
     c0, c3 = st.columns(2)
-    c2 = st.container()
+    c2 = c3 if simple else st.container()  # Imprimir y Limpiar en la misma línea (Edu, 18/12/2026)
     if listos:
         # Los del mismo artículo, seguidos (uno por cada copia).
         lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
@@ -2205,7 +2341,7 @@ def _decidir(b: dict, estado: str, precio: float | None, pct: int | None) -> Non
         cambios["precio"] = f"{float(precio):.2f}"
     if pct is not None and b.get("oferta") != "2x1":
         cambios["descuento"] = f"{pct / 100:.2f}"
-    registro.cambiar_borrador(b["id"], estado, cambios)
+    registro.cambiar_borrador(b["id"], estado, cambios, persona="Omar")
     animacion.listo('Aprobado' if estado == registro.APROBADO else 'Guardado')
     _olvidar_borradores()
 
@@ -2218,6 +2354,9 @@ def validar_en_trazabilidad(clave: str) -> None:
         import informe_precios
 
         informe_precios.mostrar("omar")
+        import quien_cambio
+
+        quien_cambio.mostrar("omar")  # 🕵️ Trazabilidad de precios (pedido de Edu, 18/12/2026)
         import comparar_zafiro  # pantalla temporal del 11/12/2026: borrar cuando Omar termine
 
         comparar_zafiro.mostrar()
@@ -2370,10 +2509,10 @@ def _quien_sos(claves: dict | None = None) -> bool:
 from exportar import ICONO_IMPRIMIR, ICONO_PDF, estilo_iconos  # noqa: E402
 
 _BOTONES_CON_ICONO = {
-    ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")]
+    ICONO_IMPRIMIR: ["imprimir_carteles"] + [f"{f}_imprimir_{k}" for f in ("mes", "otc", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")]
     + ["agrupadas_imprimir_elegidos"],
     ICONO_PDF: ["pdf_carteles", "agrupadas_pdf_elegidos"]
-    + [f"{f}_pdf_{k}" for f in ("mes", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")],
+    + [f"{f}_pdf_{k}" for f in ("mes", "otc", "prov", "vencen", "rigen") for k in ("con", "sin", "elegidos")],
 }
 ESTILO_ICONOS = estilo_iconos(_BOTONES_CON_ICONO)
 
@@ -2440,6 +2579,11 @@ ICONO_PISTOLA = """<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="
 <line x1="14" y1="15.5" x2="14" y2="20.5"/><line x1="17" y1="15.5" x2="17" y2="20.5"/><line x1="20" y1="15.5" x2="20" y2="20.5"/></g>
 <path d="M36 14 L62 6 M36 20 L62 20 M36 26 L62 34" stroke="#EF4444" stroke-width="2.4" stroke-linecap="round" class="rayo"/>
 </svg>"""
+_BARRAS = [(0,3),(5,1),(8,2),(12,1),(15,3),(21,1),(24,2),(28,1),(31,1),(34,3),(40,1),(43,2),(47,1),(50,3),(56,1),(59,2),(63,1),(66,3),(72,1),(75,2),(79,1),(82,3)]
+ICONO_BARRAS = ('<svg viewBox="0 0 88 40" width="190" height="86" aria-hidden="true" style="display:block;margin:0 auto">'
+                + "".join(f'<rect x="{x}" y="2" width="{w}" height="36" fill="#156c76"/>' for x, w in _BARRAS)
+                + '<rect x="0" y="19" width="88" height="2.4" fill="#EF4444" class="rayo"/></svg>')
+
 ESTILO_PISTOLA = """<style>
 .st-key-pistola { border: 3px solid #1E9AA8; border-radius: 1.2rem; padding: .9rem 1rem 1rem !important;
   background: linear-gradient(135deg, #e4f5f7, #ffffff); box-shadow: 0 4px 14px rgba(30, 154, 168, .25); gap: .6rem; }
@@ -2456,14 +2600,17 @@ ESTILO_PISTOLA = """<style>
 </style>"""
 
 
-def _caja_pistola() -> None:
+def _caja_pistola(placeholder: str = "▮▮▮ esperando código", al_cambiar=None, barras: bool = False) -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     with st.container(key="pistola"):
-        st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
-                    '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
+        if barras:  # consultas: el dibujo de un código de barras, grande, arriba de la caja (Edu, 18/12/2026)
+            st.markdown(f'<div class="dibujo-barras">{ICONO_BARRAS}</div>', unsafe_allow_html=True)
+        else:
+            st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
+                        '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
-                      key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_escanear,
-                      placeholder="▮▮▮ esperando código", label_visibility="collapsed")
+                      key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_cambiar or al_escanear,
+                      placeholder=placeholder, label_visibility="collapsed")
     components.html(SCRIPT_FOCO.replace("__RONDA__", str(st.session_state.get("pistola_n", 0))), height=0)
 
 
@@ -2563,6 +2710,7 @@ def _pasos_imprimir() -> None:
 HERRAMIENTAS = [
     ("escanear", "📟", "Escanear y armar carteles", "Con la pistola, uno por uno", "#1E9AA8"),
     ("mes", "🛍️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
+    ("otc", "💊", "Ofertas OTC", "Del Excel de comercial, por rubro o laboratorio", "#1565C0"),  # Edu, 17/12/2026
     ("prov", "💄💅", "Ofertas Proveedores/\u200bLaboratorio", "Por laboratorio, marca o %", "#C2185B"),
     ("dosx1", "2️⃣", "2x1", "Todos los 2x1 juntos", "#2E7D32"),  # Omar, 5/12/2026
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
@@ -2640,30 +2788,553 @@ def _lista_del_escaner(con_fotos: bool = False) -> None:
                 _tarjeta(it, con_fotos)
 
 
-def mostrar_escaner(con_fotos: bool = True) -> None:
-    """Perfil "Escáner de Precios" (Edu, 17/12/2026): solo el lector de códigos; cada producto escaneado se suma a
-    la lista (el último arriba, abierto; los anteriores en un desplegable) con Imprimir todos y Limpiar."""
-    st.markdown(ESTILO_FILAS, unsafe_allow_html=True)
-    st.markdown(ESTILO_ICONOS, unsafe_allow_html=True)
-    _juntar_repetidos()
-    _caja_pistola()
+ESTILO_VERIFICADOR = """<style>
+.st-key-verificador { background: #fff; border-radius: 1.4rem; box-shadow: 0 4px 18px rgba(0,0,0,.18); overflow: hidden;
+  padding: 0 !important; gap: 0 !important; }
+.verif-cartel { margin: .8rem; padding: .7rem .6rem 3rem; border-top: 6px double #000; border-bottom: 6px double #000;
+  text-align: center; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #000; }
+.verif-cartel .nom { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
+.verif-cartel .cod { font-size: 1.15rem; margin-top: .15rem; }
+.verif-cartel .reg { font-size: 1.6rem; font-weight: 700; margin-top: .5rem; }
+.verif-cartel .pct { font-size: 2.3rem; font-weight: 700; text-decoration: underline; margin-top: .2rem; }
+.verif-cartel .pct small { font-size: 1.6rem; }
+.verif-cartel .grande { font-size: clamp(2.1rem, 10.5vw, 3.6rem); font-weight: 700; letter-spacing: .03em; line-height: 1.15; white-space: nowrap; }
+.verif-cartel .chico { font-size: 1.3rem; font-weight: 700; margin-top: .4rem; }
+.verif-cartel .vig { font-size: 1rem; font-weight: 700; margin-top: .5rem; }
+.verif-cartel .con-foto { display: flex; align-items: center; gap: .7rem; text-align: left; }
+.verif-cuenta { position: absolute; bottom: .6rem; right: .7rem; top: auto; min-width: 2.4rem; height: 2.4rem; border-radius: 1.2rem;
+  background: #1E9AA8; color: #fff; font-size: 1.5rem; font-weight: 900; display: flex; align-items: center;
+  justify-content: center; padding: 0 .5rem; }
+.st-key-verificador { position: relative; }
+.verif-nombre { padding: 1.1rem 1.2rem .6rem; font-size: 1.9rem; font-weight: 800; color: #111; line-height: 1.15;
+  border-bottom: 3px solid #e3e8ea; }
+.verif-nombre small { display: block; font-size: 1rem; font-weight: 600; color: #6b7b80; margin-top: .35rem; }
+.verif-precio { margin: 1rem; background: #111; border-radius: 1rem; color: #fff; text-align: center; padding: 1rem .5rem; }
+.verif-precio .etiqueta { font-size: 1.1rem; font-weight: 800; color: #f5b800; letter-spacing: .02em; }
+.verif-precio .etiqueta.regular { color: #9fe0e8; }
+.verif-precio .importe { font-family: Arial, Helvetica, sans-serif; font-size: 3.6rem; font-weight: 900;
+  letter-spacing: .04em; line-height: 1.15; word-break: break-word; }
+.verif-precio .tachado { font-size: 2.1rem; font-weight: 700; color: #ccc; font-family: Arial, Helvetica, sans-serif; }
+.verif-precio .tachado s { text-decoration-thickness: 3px; text-decoration-color: #ff5252; }
+.verif-precio .pct-equipo { display: inline-block; margin: .5rem 0 .3rem; padding: .15rem 1.1rem; border-radius: 1rem;
+  background: #f5b800; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 3.4rem; font-weight: 900; line-height: 1.15; }
+.verif-precio .pct-equipo small { font-size: 1.1rem; font-weight: 800; letter-spacing: .03em; }
+.verif-codigo { margin: 0 1rem .4rem; background: #eef2f4; border-radius: .8rem; text-align: center; padding: .6rem;
+  font-size: 1.2rem; color: #445; }
+.verif-vigencia { text-align: center; color: #7a8a8e; font-size: .95rem; padding-bottom: .8rem; }
+.verif-espera { text-align: center; padding: 2.2rem 1rem; color: #156c76; }
+.verif-espera .ico { font-size: 4.5rem; line-height: 1.1; }
+.verif-espera b { display: block; font-size: 1.9rem; line-height: 1.15; margin-top: .4rem; }
+.verif-aviso { margin: 1rem; padding: 1rem; border-radius: 1rem; background: #fff4e5; color: #8a4b00; font-size: 1.3rem;
+  font-weight: 700; text-align: center; }
+.st-key-pistola_verificador .cabeza-pistola { display: none; }
+/* El escáner grande y que llame la atención (Edu, 18/12/2026) */
+/* Menos larga (no de lado a lado), más ancha/gruesa y con el dibujo del código de barras (Edu, 18/12/2026) */
+.st-key-pistola_verificador { max-width: 620px; margin-left: auto; margin-right: auto; }
+.st-key-pistola_verificador .dibujo-barras { text-align: center; padding-bottom: 1.1rem; }
+.st-key-pistola_verificador .st-key-pistola [data-baseweb="input"] { min-height: 6.5rem; }
+.st-key-pistola_verificador .st-key-pistola { border-width: 4px; padding: 1.4rem 1.2rem 1.6rem !important;
+  animation: latido 1.6s ease-in-out infinite; }
+.st-key-pistola_verificador .st-key-pistola input { font-size: 2.1rem !important; min-height: 6.5rem; }
+.st-key-pistola_verificador .st-key-pistola input::placeholder { font-size: 1.25rem; font-weight: 700; color: #156c76; }
+@keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(30,154,168,.55); } 50% { box-shadow: 0 0 0 10px rgba(30,154,168,0); } }
+</style>"""
+
+SEGUNDOS_VERIFICADOR = 3
+# Decoración navideña (Edu, 18/12/2026): para sacarla después de las fiestas, FESTIVO = False.
+FESTIVO = True
+_CINTA_FESTIVA = ('<div style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
+                  'font-weight:800;font-size:1.25rem;border-radius:14px;margin-bottom:.5rem">🎄 ¡Felices Fiestas! 🎄</div>')
+_PIE_FESTIVO = ('<div style="text-align:center;color:#c62828;font-weight:700;margin-top:.5rem">'
+                '❄️ Una Navidad llena de salud ❄️</div>')
+# Al entrar, el cursor va solo a la caja de escanear (Edu, 18/12/2026); en el celular también.
+_SCRIPT_FOCO_INICIAL = """<script>
+const doc = window.parent.document, w = window.parent;
+const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
+function caja() { return doc.querySelector('.st-key-pistola input'); }
+function libre() {
+  const a = doc.activeElement;
+  return !a || a === doc.body || a === doc.documentElement || !/^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(a.tagName);
+}
+function enfocar() { const c = caja(); if (c && libre()) { w.focus(); c.focus({preventScroll: true}); return true; } return false; }
+// Al entrar: reintenta unos 15 segundos (en la nube la caja puede tardar en aparecer).
+let n = 0;
+const t = setInterval(() => {
+  const c = caja(), a = doc.activeElement;
+  const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  if (c && !escribiendo) { w.focus(); c.focus({preventScroll: true}); if (doc.activeElement === c) clearInterval(t); }
+  if (++n > 60) clearInterval(t);
+}, 250);
+// En la PC, si el cursor quedó en el aire (se hizo clic en el fondo, o la ventana recién se abrió) y se
+// escribe o escanea, el cursor va solo a la caja (Edu, 18/12/2026: "no está el cursor para escanear").
+if (!tactil) {
+  if (w.__foco_ini) {
+    doc.removeEventListener('keydown', w.__foco_ini[0], true);
+    doc.removeEventListener('pointerup', w.__foco_ini[1], true);
+    w.removeEventListener('focus', w.__foco_ini[2], true);
+  }
+  const al_tecla = (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey) enfocar(); };
+  const al_clic = (e) => { if (!e.target.closest || !e.target.closest('input,textarea,select,button,a,[role=button],[data-testid=stFileUploader]')) setTimeout(enfocar, 0); };
+  const al_ventana = () => setTimeout(enfocar, 0);
+  w.__foco_ini = [al_tecla, al_clic, al_ventana];
+  doc.addEventListener('keydown', al_tecla, true);
+  doc.addEventListener('pointerup', al_clic, true);
+  w.addEventListener('focus', al_ventana, true);
+}
+</script>"""
+
+
+def _cinta() -> None:
+    """La cinta festiva ahora va arriba de todo, sobre el logo, en todas las pantallas (la pone app.py)."""
+    return
+
+
+def _foco_inicial() -> None:
+    if not st.session_state.get("_foco_inicial"):
+        st.session_state["_foco_inicial"] = True
+        components.html(_SCRIPT_FOCO_INICIAL, height=0)
+_RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center;color:#156c76">
+<div id="h" style="font-size:clamp(40px, 12vw, 54px);font-weight:900;letter-spacing:2px;white-space:nowrap;line-height:1.05"></div>
+<div id="f" style="font-size:18px;font-weight:600;color:#6b7b80"></div>
+<div id="c" style="font-size:20px;font-weight:700;color:#33691E;margin-top:2px"></div></div>
+<script>
+function tic() {
+  const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
+  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
+  // "viernes 18/12/26" (Edu, 18/12/2026)
+  const dia = d.toLocaleDateString('es-AR', {...z, weekday: 'long'});
+  const fecha = d.toLocaleDateString('es-AR', {...z, day: '2-digit', month: '2-digit', year: '2-digit'});
+  document.getElementById('f').textContent = dia + ' ' + fecha;
+}
+tic(); setInterval(tic, 1000);
+__CLIMA__
+</script>"""
+# Clima de Santiago del Estero (Open-Meteo, sin clave; solo se piden las coordenadas de la ciudad) - Edu, 18/12/2026.
+_CLIMA = """
+const CODIGOS = {0:['☀️','Despejado'],1:['🌤️','Casi despejado'],2:['⛅','Parcialmente nublado'],3:['☁️','Nublado'],45:['🌫️','Niebla'],48:['🌫️','Niebla'],
+  51:['🌦️','Llovizna'],53:['🌦️','Llovizna'],55:['🌦️','Llovizna'],61:['🌧️','Lluvia'],63:['🌧️','Lluvia'],65:['🌧️','Lluvia fuerte'],
+  80:['🌦️','Chubascos'],81:['🌧️','Chubascos'],82:['⛈️','Chubascos fuertes'],95:['⛈️','Tormenta'],96:['⛈️','Tormenta'],99:['⛈️','Tormenta']};
+function clima() {
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=-27.7951&longitude=-64.2615&current=temperature_2m,weather_code&timezone=America%2FArgentina%2FBuenos_Aires')
+    .then(r => r.json()).then(j => {
+      const t = Math.round(j.current.temperature_2m), c = CODIGOS[j.current.weather_code] || ['🌡️', ''];
+      document.getElementById('c').textContent = c[0] + ' ' + t + '° ' + c[1];
+    }).catch(() => {});
+}
+clima(); setInterval(clima, 600000);
+"""
+
+
+def _reloj(con_clima: bool = False) -> None:
+    """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva
+    también la fecha con el día y el clima de Santiago del Estero."""
+    components.html(_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else ""), height=126 if con_clima else 96)
+
+
+SEGUNDOS_CONSULTA = 60  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15 → 60)
+_SCRIPT_VOLVER_AL_ESCANER = """<script>
+const doc = window.parent.document;
+const caja = doc.querySelector('.st-key-pistola input');
+const a = doc.activeElement;
+// Si se está escribiendo en otra caja (por ejemplo el Asistente), no se le roba el cursor.
+const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+if (caja && !escribiendo) caja.focus({preventScroll: true});
+</script>"""
+
+
+def _cuenta(hasta: float) -> str:
+    import math
+    import time
+    return f'<div class="verif-cuenta">{max(1, math.ceil(hasta - time.time()))}</div>'
+
+
+def _fin_del_cuadro() -> None:
+    """Cuando el cuadro desaparece, el cursor vuelve solo al escáner para seguir escaneando (Edu, 18/12/2026)."""
+    if st.session_state.pop("_verif_mostrando", False):
+        components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)
+
+
+def _foto_html(o, codigo: str) -> str:
+    """La foto del producto (la misma del Asistente), si ya está; si todavía se busca, el cuadro se completa solo
+    en la próxima vuelta del reloj."""
+    try:
+        nombre = f"{o.producto} {o.presentacion}".strip()
+        foto, _ = miniaturas.foto_sin_esperar(codigo or o.codigo, nombre, o.laboratorio or "")
+    except Exception:
+        return ""
+    if not foto:
+        return ""
+    if not str(foto).startswith("http"):
+        try:
+            ruta = Path(str(foto))
+            tipo = "png" if ruta.suffix.lower() == ".png" else "jpeg"
+            foto = f"data:image/{tipo};base64," + base64.b64encode(ruta.read_bytes()).decode()
+        except OSError:
+            return ""
+    return f'<img src="{html.escape(str(foto))}" alt="" style="height:7.5rem;max-width:7.5rem;object-fit:contain;border-radius:.6rem">'
+
+
+def _cartel_pantalla(c, foto: str = "") -> str:
+    """El resultado con el mismo formato del cartel impreso (Edu, 18/12/2026): nombre, código, PRECIO REGULAR
+    tachado, % DTO y el precio grande, y la vigencia al pie."""
+    e = html.escape
+    texto = f'<div class="nom">{e(c.nombre)}</div><div class="cod">{e(c.linea2)}</div>'
+    if foto:
+        texto = f'<div class="con-foto">{foto}<div style="flex:1">{texto}</div></div>'
+    if c.formato == "P":
+        cuerpo = f'<div class="reg">PRECIO REGULAR</div><div class="grande">{carteles.plata(c.regular)}</div>'
+    elif c.formato == "A":  # 2x1: arriba chico "OFERTA PAGÁS C/U $mitad", abajo grande "2X1 PAGÁS $precio"
+        cuerpo = (f'<div class="chico">OFERTA PAGÁS C/U {carteles.plata(c.regular / 2)}</div>'
+                  f'<div class="pct" style="text-decoration:none">2X1 PAGÁS</div>'
+                  f'<div class="grande">{carteles.plata(c.regular)}</div>')
+    elif c.formato == "linea":
+        cuerpo = f'<div class="grande">{e(c.texto_oferta)}</div>'
+    else:
+        reg = (f'<div class="reg">PRECIO REGULAR <s>{carteles.plata(c.regular)}</s></div>' if c.regular else "")
+        pct = (f'<div class="pct">{round(c.descuento * 100):g}%<small>DTO</small></div>' if c.descuento
+               else '<div class="pct" style="text-decoration:none">OFERTA</div>')
+        cuerpo = reg + pct + f'<div class="grande">{carteles.plata(c.oferta)}</div>'
+    vig = c.vigencia()
+    return (f'<div class="verif-cartel">{texto}{cuerpo}' + (f'<div class="vig">{e(vig)}</div>' if vig else "")
+            + (_PIE_FESTIVO if FESTIVO else "") + "</div>")
+
+
+def _datos_verificador(it: dict, publico: bool = False) -> str:
+    """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
+    o, dia = it["oferta"], hoy()
+    if publico:  # clientes (?consulta): sin textos internos, solo "consultá en el mostrador"
+        if o is None or carteles.estado(o, dia, it["precio"]) != carteles.LISTO:
+            nom = html.escape(f"{o.producto} {o.presentacion}".strip()) if o else f"Código {html.escape(it['codigo'])}"
+            return (f'<div class="verif-nombre">{nom}</div>'
+                    '<div class="verif-aviso">Este precio no está disponible acá. Consultalo en el mostrador 🙂</div>')
+    if o is None:
+        return (f'<div class="verif-nombre">Código {html.escape(it["codigo"])}<small>No está en las listas</small></div>'
+                '<div class="verif-aviso">⚠️ Cargalo abajo para poder imprimirlo</div>')
+    nombre = html.escape(f"{o.producto} {o.presentacion}".strip())
+    lab = f"<small>{html.escape(o.laboratorio)}</small>" if o.laboratorio else ""
+    cabeza = f'<div class="verif-nombre">{nombre}{lab}</div>'
+    if (publico or st.session_state.get("_modo_equipo")) and (foto := _foto_html(o, it["codigo"])):  # con la foto del producto (Edu, 18/12/2026)
+        cabeza = (f'<div style="display:flex;align-items:center;gap:.8rem;border-bottom:3px solid #e3e8ea">{foto}'
+                  f'<div class="verif-nombre" style="flex:1;border:none">{nombre}{lab}</div></div>')
+    estado = carteles.estado(o, dia, it["precio"])
+    if estado != carteles.LISTO:
+        motivo = carteles.por_que_no(o, it["precio"]) or ("Oferta vencida." if estado == carteles.VENCIDA else "Sin modelo de cartel.")
+        return cabeza + f'<div class="verif-aviso">⚠️ {html.escape(motivo)} Completalo abajo.</div>'
+    c = carteles.cartel_de(o, it["precio"], it["leyenda"])
+    if publico:  # clientes: el mismo formato del cartel impreso, con la foto si está
+        return _cartel_pantalla(c, _foto_html(o, it["codigo"]))
+    pie = f'<div class="verif-codigo">Código: {html.escape(it["codigo"] or o.codigo or "")}</div>'
+    if c.formato == "P":
+        etiqueta, importe, tachado = '<div class="etiqueta regular">PRECIO REGULAR</div>', carteles.plata(c.regular), ""
+    elif c.formato == "A":  # 2x1: se paga el precio de una unidad (Edu, 5/12/2026)
+        etiqueta, importe = '<div class="etiqueta">2X1 · LLEVÁS 2 Y PAGÁS 1</div>', carteles.plata(c.regular)
+        tachado = ""
+    elif c.formato == "linea":
+        etiqueta, importe, tachado = '<div class="etiqueta">OFERTA</div>', html.escape(c.texto_oferta), ""
+    else:
+        # Precios Equipo Mitre (Edu, 18/12/2026): el % de descuento bien destacado y el precio anterior grande, para
+        # comparar de un vistazo.
+        pct = (f'<div class="pct-equipo">{round(c.descuento * 100):g}% <small>DE DESCUENTO</small></div>' if c.descuento else "")
+        etiqueta = f'<div class="etiqueta">OFERTA</div>{pct}'
+        importe = carteles.plata(c.oferta)
+        tachado = (f'<div class="tachado">Antes <s>{carteles.plata(c.regular)}</s></div>' if c.regular else "")
+    vig = c.vigencia()
+    return (cabeza + f'<div class="verif-precio">{etiqueta}<div class="importe">{importe}</div>{tachado}</div>' + pie
+            + (f'<div class="verif-vigencia">{html.escape(vig)}</div>' if vig else ""))
+
+
+@st.fragment(run_every=0.5)
+def _pantalla_verificador() -> None:
+    """Como un verificador de precios de supermercado (Edu, 18/12/2026): al escanear se ve 3 segundos el nombre, el
+    precio enorme y el código; después vuelve a "Escaneá el código"."""
+    import time
+
+    st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
+    tanda = _tanda()
+    mostrar = bool(tanda) and time.time() < st.session_state.get("_verif_hasta", 0)
+    if mostrar:  # sin el recuadro de espera (Edu, 18/12/2026): cuando no hay resultado, no se ve nada
+        with st.container(key="verificador"):
+            st.session_state["_verif_mostrando"] = True
+            st.markdown(_cuenta(st.session_state["_verif_hasta"]) + _datos_verificador(tanda[-1]), unsafe_allow_html=True)
+    else:
+        _fin_del_cuadro()
+
+
+def _consultar_codigo(codigo: str) -> None:
+    import time
+    if st.session_state.get("_modo_equipo"):  # Precios Equipo Mitre: se ve 1 minuto y se suma a la lista para imprimir
+        _sumar_codigo(codigo)
+        st.session_state["_verif_hasta"] = time.time() + SEGUNDOS_EQUIPO
+        st.session_state["_eq_asist_hasta"] = 0  # se escaneó: el escáner queda abierto aunque el Asistente tenga algo
+        st.session_state.pop("_busqueda_nombre", None)
+        return
+    st.session_state["_pub_item"] = {"oferta": _oferta_de_codigo(codigo), "precio": None, "codigo": codigo, "leyenda": ""}
+    st.session_state["_pub_hasta"] = time.time() + st.session_state.get("_pub_segundos", SEGUNDOS_VERIFICADOR)
+    st.session_state.pop("_busqueda_nombre", None)
+
+
+def _al_consultar() -> None:
+    n = st.session_state.get("pistola_n", 0)
+    escrito = str(st.session_state.get(f"pistola_{n}", "") or "").strip()
+    st.session_state["pistola_n"] = n + 1
+    if re.search(r"[A-Za-zÁÉÍÓÚáéíóúÑñ]", escrito):
+        st.session_state["_busqueda_nombre"] = escrito
+        return
+    if codigo := ofertas.solo_digitos(escrito):
+        _consultar_codigo(codigo)
+
+
+SEGUNDOS_EQUIPO = 60  # Precios Equipo Mitre: el precio escaneado se ve 1 minuto en el lugar del reloj (Edu, 18/12/2026)
+SEGUNDOS_EQUIPO_ASISTENTE = 60  # el escáner vuelve a abrirse tras 1 minuto sin usar el Asistente (Edu, 18/12/2026)
+
+
+@st.fragment(run_every=2)
+def plegar_escaner_si_asistente() -> None:
+    """Precios Equipo Mitre: mientras se usa el Asistente (abajo de todo), el escáner de arriba se pliega y queda un
+    botón para abrirlo; tras 1 minuto sin usar el Asistente se abre solo (Edu, 18/12/2026)."""
+    import time
+    if time.time() < st.session_state.get("_eq_asist_hasta", 0):
+        st.markdown("<style>.st-key-escaner_equipo { display: none !important; }</style>", unsafe_allow_html=True)
+        if st.button("📷 Abrir el escáner de precios", key="abrir_escaner_eq", width="stretch"):
+            st.session_state["_eq_asist_hasta"] = 0
+            st.rerun(scope="fragment")
+        st.session_state["_eq_plegado"] = True
+    elif st.session_state.pop("_eq_plegado", False):
+        components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)  # se abrió de nuevo: el cursor vuelve al escáner
+
+
+@st.fragment(run_every=0.5)
+def _reloj_o_precio(equipo: bool = True, con_clima: bool = False) -> None:
+    """El precio escaneado ocupa el lugar del reloj (Edu, 18/12/2026): el reloj desaparece mientras se ve el precio.
+    Precios Equipo Mitre: 1 minuto y se suma a la lista. Consultar Precios (clientes): el tiempo de clientes."""
+    import time
+
+    st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
+    if equipo:
+        tanda = _tanda()
+        item, hasta = (tanda[-1] if tanda else None), st.session_state.get("_verif_hasta", 0)
+    else:
+        item, hasta = st.session_state.get("_pub_item"), st.session_state.get("_pub_hasta", 0)
+    if item and time.time() < hasta:
+        with st.container(key="verificador"):
+            st.session_state["_verif_mostrando"] = True
+            st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
+    else:
+        _fin_del_cuadro()
+        _reloj(con_clima=con_clima)
+
+
+def _lista_para_imprimir(con_fotos: bool = True) -> None:
+    """Lo escaneado se va agrupando (el último arriba) con "Imprimir todos" y "Limpiar"."""
     if not _tanda():
         return
     _descarga(simple=True)
-    todos = list(reversed(_tanda()))
-    # El último escaneado va arriba, abierto, pero también se puede minimizar como los demás (Edu, 17/12/2026).
-    it, dia = todos[0], hoy()
-    o = it["oferta"]
-    icono = carteles.ICONOS[carteles.estado(o, dia, it["precio"])]
-    titulo = (f"{icono} Código {it['codigo']} · falta cargarlo" if o is None else
-              f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
-              + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
-    with st.expander(titulo, expanded=True, key=f"ultimo_{it['id']}"):
-        _tarjeta(it, con_fotos)
-    if len(todos) > 1:
-        with st.expander(f"📋 Anteriores ({len(todos) - 1})", key="escanear_anteriores"):
-            for it in todos[1:]:
-                _tarjeta(it, con_fotos)
+    dia = hoy()
+    for pos, it in enumerate(reversed(_tanda())):
+        o = it["oferta"]
+        est = carteles.estado(o, dia, it["precio"])
+        icono = carteles.ICONOS[est]
+        titulo = (f"{icono} Código {it['codigo']} · falta cargarlo" if o is None else
+                  f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
+                  + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
+        with st.expander(titulo, expanded=(pos == 0 and est != carteles.LISTO), key=f"detalle_{it['id']}"):
+            _tarjeta(it, con_fotos)
+
+
+@st.fragment(run_every=0.5)
+def _pantalla_publica() -> None:
+    import time
+
+    st.markdown(ESTILO_VERIFICADOR, unsafe_allow_html=True)
+    item = st.session_state.get("_pub_item")
+    if item and time.time() < st.session_state.get("_pub_hasta", 0):
+        with st.container(key="verificador"):
+            st.session_state["_verif_mostrando"] = True
+            st.markdown(_cuenta(st.session_state["_pub_hasta"]) + _datos_verificador(item, publico=True),
+                        unsafe_allow_html=True)
+    else:
+        _fin_del_cuadro()
+
+
+def _escanear_con_foto() -> None:
+    """Opción de foto para leer el código de barras con la cámara del celular (Edu, 18/12/2026)."""
+    from lector.imagen import abrir, leer_codigos_de_producto
+
+    ronda = st.session_state.get("_foto_pub_n", 0)
+    # El botón de subir queda escondido: se abre con el 📷 de adentro de la caja (lector/barra.py) y se lee solo.
+    st.markdown("<style>.st-key-foto_pub { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; }</style>",
+                unsafe_allow_html=True)
+    with st.container(key="foto_pub"):
+        foto = st.file_uploader("📷 Escanear con una foto", type=["jpg", "jpeg", "png", "webp", "heic", "heif"],
+                                key=f"foto_pub_{ronda}")
+    if foto is None:
+        return
+    try:
+        codigos = leer_codigos_de_producto(abrir(foto))
+    except Exception:
+        codigos = []
+    st.session_state["_foto_pub_n"] = ronda + 1  # vacía la foto para la próxima
+    if codigos:
+        _consultar_codigo(codigos[0])
+    else:
+        st.warning("No se pudo leer el código. Sacá la foto de cerca, derecha y con buena luz, o escribilo arriba.")
+        return
+    st.rerun()
+
+
+def _kiosco(titulo: str) -> None:
+    """Auto Consultas Clientes: fondo difuminado de La Esquina, "¡Bienvenido!" y "Escaneá tu producto" (Edu, 18/12/2026)."""
+    import base64
+    from pathlib import Path
+    foto = Path(__file__).parent / "imagenes" / "fondo_menu_a.jpg"
+    fondo = ""
+    if foto.exists():
+        b64 = base64.b64encode(foto.read_bytes()).decode()
+        fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: -24px; z-index: 0; pointer-events: none;"
+                 " background: linear-gradient(rgba(255,255,255,.70), rgba(255,255,255,.70)),"
+                 f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(9px); }}"
+                 "[data-testid='stAppViewContainer'], [data-testid='stHeader'] { background: transparent !important; }"
+                 "[data-testid='stAppViewContainer'] { position: relative; z-index: 1; }")
+    st.markdown(f"<style>{fondo}"
+                ".kiosco-hola { text-align: center; font-size: clamp(2.4rem, 11vw, 3.6rem); font-weight: 900; color: #0D47A1;"
+                " line-height: 1.1; margin-top: .6rem; }"
+                ".kiosco-nombre { text-align: center; font-size: 1.05rem; font-weight: 700; color: #37474f; }"
+                ".kiosco-esc { text-align: center; font-size: clamp(1.7rem, 8vw, 2.4rem); font-weight: 900; color: #0D47A1; margin-top: 1.2rem; }"
+                ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
+                "</style>"
+                f'<div class="kiosco-hola">¡Bienvenido!</div><div class="kiosco-nombre">{html.escape(titulo)}</div>'
+                '<div class="kiosco-esc">Escaneá tu producto</div>', unsafe_allow_html=True)
+
+
+def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
+                                resultado_arriba: bool = False, con_foto: bool = True, subtitulo: str = "",
+                                equipo: bool = False) -> None:
+    """Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar el
+    precio. Nada se guarda ni se imprime. Abajo, "Ingresar a App Compa IA" abre el login de siempre."""
+    st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
+    st.session_state["_modo_verificador"] = True
+    st.session_state["_pub_segundos"] = segundos
+    st.session_state["_modo_equipo"] = equipo
+    if equipo:
+        st.markdown(ESTILO_FILAS, unsafe_allow_html=True)
+        st.markdown(ESTILO_ICONOS, unsafe_allow_html=True)
+        _juntar_repetidos()
+    if resultado_arriba:  # clientes: pantalla estilo verificador de supermercado (Edu, 18/12/2026, fondo 3 "fachada clara")
+        _kiosco(titulo)
+    elif titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
+        st.markdown(f"## {titulo}")
+    if subtitulo and not resultado_arriba:
+        st.markdown(f'<div style="font-size:1.15rem;font-weight:700;margin-top:-.8rem;opacity:.85">{html.escape(subtitulo)}</div>',
+                    unsafe_allow_html=True)
+    if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
+        st.markdown("<style>.st-key-pistola_verificador .barra-lupa, .st-key-pistola_verificador .barra-mic, "
+                    ".st-key-pistola_verificador .barra-sep, .st-key-pistola_verificador .barra-foto { display: none !important; }</style>", unsafe_allow_html=True)
+    # El precio ocupa el lugar del reloj (Edu, 18/12/2026). El fragmento que se actualiza solo (cada 0,5 s) se
+    # dibuja AL FINAL, dentro de este lugar reservado: si se dibujaba acá, en una carga lenta el primer refresco
+    # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).
+    zona_reloj = st.container()
+    if resultado_arriba:
+        st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
+    with st.container(key="pistola_verificador"):
+        _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
+    if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
+        _escanear_con_foto()
+    _cinta()  # "Felices Fiestas" abajo del escáner
+    _foco_inicial()
+    if st.session_state.get("_busqueda_nombre"):
+        _sugerencias_nombre(st.session_state["_busqueda_nombre"], elegir=_consultar_codigo)
+    if equipo:
+        _lista_para_imprimir()
+    with zona_reloj:
+        _reloj_o_precio(equipo=equipo, con_clima=resultado_arriba)
+    # Edu (18/12/2026): sin los botones grandes "Consulta clientes" ni "Ingresar a App Compa IA" en la página;
+    # quedan en el menú escondido de arriba a la izquierda (app.py).
+
+
+def mostrar_escaner(con_fotos: bool = True) -> None:
+    """Perfil "Escáner de Precios" (Edu, 17/12/2026), estilo verificador de supermercado (18/12/2026): el lector,
+    el cuadro con el nombre y el precio grande 3 segundos, Imprimir todos / Limpiar y, abajo, un desplegable
+    minimizado por cada artículo escaneado (el último arriba)."""
+    st.markdown(ESTILO_FILAS, unsafe_allow_html=True)
+    st.markdown(ESTILO_ICONOS, unsafe_allow_html=True)
+    st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
+    _juntar_repetidos()
+    st.session_state["_modo_verificador"] = True
+    _cinta()
+    _reloj()
+    with st.container(key="pistola_verificador"):
+        _caja_pistola("Escaneá o escribí el nombre")
+    _foco_inicial()
+    if st.session_state.get("_busqueda_nombre"):
+        _sugerencias_nombre(st.session_state["_busqueda_nombre"])
+    _pantalla_verificador()
+    if not _tanda():
+        return
+    _descarga(simple=True)
+    dia = hoy()
+    for pos, it in enumerate(reversed(_tanda())):
+        o = it["oferta"]
+        est = carteles.estado(o, dia, it["precio"])
+        icono = carteles.ICONOS[est]
+        titulo = (f"{icono} Código {it['codigo']} · falta cargarlo" if o is None else
+                  f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
+                  + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
+        # Minimizados; solo se abre el último si falta algo para poder completarlo.
+        with st.expander(titulo, expanded=(pos == 0 and est != carteles.LISTO), key=f"detalle_{it['id']}"):
+            _tarjeta(it, con_fotos)
+
+
+TABLA_ORDEN_MENU = "menu_precios"
+
+
+def _orden_menu() -> list[str]:
+    """El orden de botones que guardó esta persona ([] = el de siempre). Se lee una vez por sesión y persona."""
+    persona = _quien()
+    cache = f"orden_menu_{persona}"
+    if cache not in st.session_state:
+        try:
+            st.session_state[cache] = registro.leer_orden(persona, TABLA_ORDEN_MENU) if persona else []
+        except Exception:
+            st.session_state[cache] = []
+    return st.session_state[cache]
+
+
+def _guardar_orden_menu(orden: list[str]) -> None:
+    persona = _quien()
+    try:
+        registro.guardar_orden(persona, TABLA_ORDEN_MENU, orden)
+    except Exception:
+        st.toast("⏳ La planilla de Google no respondió y el orden no se guardó. Probá de nuevo.")
+        return
+    st.session_state[f"orden_menu_{persona}"] = list(orden)
+
+
+def _mover_boton(orden: list[str], clave: str, paso: int) -> None:
+    i = orden.index(clave)
+    j = i + paso
+    if 0 <= j < len(orden):
+        orden = list(orden)
+        orden[i], orden[j] = orden[j], orden[i]
+        _guardar_orden_menu(orden)
+
+
+def _ordenar_botones(orden: list[str], por_clave: dict) -> None:
+    """⚙️ Cada persona ordena los botones a su gusto (Edu, 18/12/2026): lista con ⬆️ ⬇️ al lado de cada botón, queda
+    guardado para esa persona. "Orden de siempre" vuelve al de Omar."""
+    with st.popover("⚙️ Ordenar mis botones", type="tertiary"):
+        if not _quien():
+            st.info("Tocá tu nombre arriba para poder guardar tu orden.")
+            return
+        st.caption("Subí o bajá cada botón con las flechas. Queda guardado para vos.")
+        for i, c in enumerate(orden):
+            _, icono, nombre, _, _ = por_clave[c]
+            c_nom, c_sube, c_baja = st.columns([6, 1, 1], vertical_alignment="center")
+            c_nom.markdown(f"{icono} **{nombre.replace(chr(0x200b), '')}**")
+            c_sube.button("⬆️", key=f"ord_sube_{c}", disabled=i == 0, on_click=_mover_boton, args=(orden, c, -1))
+            c_baja.button("⬇️", key=f"ord_baja_{c}", disabled=i == len(orden) - 1, on_click=_mover_boton,
+                          args=(orden, c, 1))
+        st.button("↩️ Orden de siempre", key="ord_siempre", use_container_width=True,
+                  disabled=not _orden_menu(), on_click=_guardar_orden_menu, args=([],))
 
 
 def _inicio(con_fotos: bool = False) -> None:
@@ -2687,7 +3358,6 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # primero y con la fecha: así se ve (Edu, 14/12/2026)
             etiqueta = _etiqueta_rigen(info_rigen, hoy())
             resto = [(c, i, etiqueta, a, col) if c == "rigen" else (c, i, n, a, col) for c, i, n, a, col in resto]
-            resto.sort(key=lambda h: h[0] != "rigen")
         suben = _suben_lista(listas()[1])
         if not suben:
             resto = [h for h in resto if h[0] != "suben"]
@@ -2699,11 +3369,37 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # el botón dice la fecha: "Vencen hoy 14/12" o "Vencieron el 14/12" (activo una semana)
             resto = [(c, i, f"{_etiqueta_vencen(info_vencen, hoy())}", a, col) if c == "vencen" else (c, i, n, a, col)
                      for c, i, n, a, col in resto]
-        for fila in range(0, len(resto), 2):
-            columnas = st.columns(2)
-            for col, (clave, icono, nombre, ayuda, _) in zip(columnas, resto[fila:fila + 2]):
-                col.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
-                           on_click=_ir_a, args=(clave,))
+        # Orden de Edu (18/12/2026): OTC | Perfu/Salón; Proveedores/Laboratorio | 2x1; Vencieron | Carteles a retirar;
+        # Precios que suben solo y centrado; y después el resto de a dos (Rigen desde mañana va primero ahí).
+        por_clave = {h[0]: h for h in resto}
+        filas = [[c for c in fila if c in por_clave] for fila in (
+            ("otc", "mes"), ("prov", "dosx1"), ("vencen", "retirar"), ("suben",))]
+        usados = {c for fila in filas for c in fila}
+        siguen = [h for h in resto if h[0] not in usados]
+        siguen.sort(key=lambda h: h[0] != "rigen")  # la tanda nueva, primero entre el resto (Edu, 14/12)
+
+        def boton(sitio, h):
+            clave, icono, nombre, ayuda, _ = h
+            sitio.button(f"{icono} {nombre}  \n*{ayuda}*", key=f"herr_{clave}", use_container_width=True,
+                         on_click=_ir_a, args=(clave,))
+
+        propio = _orden_menu()  # el orden que armó esta persona con ⚙️ Ordenar mis botones (Edu, 18/12/2026)
+        if propio:
+            mostrados = [c for c in propio if c in por_clave] + [h[0] for h in resto if h[0] not in propio]
+            for i in range(0, len(mostrados), 2):
+                for col, c in zip(st.columns(2), mostrados[i:i + 2]):
+                    boton(col, por_clave[c])
+        else:
+            mostrados = [c for fila in filas for c in fila] + [h[0] for h in siguen]
+            for fila in filas:
+                if len(fila) == 1:  # solo: centrado, del ancho de un botón
+                    boton(st.columns([1, 2, 1])[1], por_clave[fila[0]])
+                elif fila:
+                    for col, c in zip(st.columns(2), fila):
+                        boton(col, por_clave[c])
+            for i in range(0, len(siguen), 2):
+                for col, h in zip(st.columns(2), siguen[i:i + 2]):
+                    boton(col, h)
     # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
     _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
@@ -2719,6 +3415,7 @@ def _inicio(con_fotos: bool = False) -> None:
             import resumen_descuentos
             st.markdown(resumen_descuentos.texto(hoy(), resumen_descuentos._mtime(resumen_descuentos.consultas.ARCHIVO),
                                                  _mtime(proveedores.ARCHIVO), _mtime(ofertas.ARCHIVO_MES)))
+        _ordenar_botones(mostrados, {h[0]: h for h in resto})
         st.button("📝 Notas para Omar", key="herr_notas", type="tertiary", on_click=_ir_a, args=("notas",))
 
 
@@ -2741,7 +3438,7 @@ def _trabajar_con_excel() -> None:
 
 def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Oferta], abierta: str) -> None:
     dibujar = {
-        "mes": lambda: _del_mes(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
+        "mes": lambda: _del_mes(del_excel), "otc": lambda: _otc(del_excel), "prov": lambda: _de_proveedores_seccion(del_excel),
         "dosx1": lambda: _dosx1(del_excel),
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "vencen": lambda: _vencen(del_word, del_excel), "suben": lambda: _suben(del_excel),
