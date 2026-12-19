@@ -519,6 +519,10 @@ if MARCA_DE_AGUA.exists():
         unsafe_allow_html=True,
     )
 _PUBLICO_SIMPLE = (links_propios.activo(links_propios.CLIENTES) or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
+# Edu, 19/12/2026: con la sesión iniciada en Precios Equipo Mitre, el link sigue viéndose como Precios Equipo Mitre
+# (mismo tema y encabezado chico), no como la app principal.
+_PRECIOS_CON_SESION = links_propios.activo(links_propios.PRECIOS) and bool(st.session_state.get("entro"))
+_PUBLICO_SIMPLE = _PUBLICO_SIMPLE or _PRECIOS_CON_SESION
 # "¡Felices Fiestas!" bien arriba, sobre el logo, en todas las pantallas (Edu, 18/12/2026); en las dos consultas de precios
 # va debajo del reloj (Edu, 19/12/2026).
 # Edu, 19/12/2026: los scripts invisibles (iframes de alto 0) dejaban un hueco de 1 rem cada uno arriba de la pantalla
@@ -769,6 +773,7 @@ def _entrar_por_dibujo(persona: str | None) -> None:
         st.session_state.update(perfiles.al_entrar(nombre, persona))
         for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
             st.session_state.pop(_k, None)
+        st.session_state["_cerrar_menu"] = True  # el ☰ se cierra solo al elegir el avatar (Edu, 19/12/2026)
 
 
 def _salir_del_perfil() -> None:
@@ -1115,6 +1120,13 @@ _ESTILO_ASISTENTE_ABAJO = ("<style>:has(> .st-key-zona_asistente) { order: -1; }
 if EQUIPO_PUBLICO:
     st.markdown(_ESTILO_ASISTENTE_ABAJO, unsafe_allow_html=True)
 zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de una opción (Edu, 18/12/2026)
+if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.get("persona_activa"):
+    # Edu, 19/12/2026: al elegir el avatar en Precios Equipo Mitre, "Bienvenido/a" + el nombre, arriba de todo.
+    with zona_volver:
+        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(st.session_state["persona_activa"]))}</b> 👋</div>'
+                    "<style>.bienvenida { text-align: center; font-family: 'Palatino Linotype', Georgia, serif; font-size: 1.5rem;"
+                    " color: #0D47A1; margin: .2rem 0 .4rem; } .bienvenida b { font-style: italic; }</style>",
+                    unsafe_allow_html=True)
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
     st.session_state["ventana_nueva"] = True
@@ -4351,6 +4363,10 @@ if (window.parent.innerWidth <= 800) {
   }, 150);
 }
 </script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
+    if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION:
+        # Inicio de Precios Equipo Mitre con sesión: el escáner de siempre (título en la barra, reloj, Felices Fiestas).
+        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
+                                                    segundos=seccion_precios.SEGUNDOS_EQUIPO)
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)

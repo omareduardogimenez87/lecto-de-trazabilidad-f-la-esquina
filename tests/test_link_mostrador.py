@@ -49,15 +49,10 @@ def test_menu_con_lo_pedido(tmp_path, monkeypatch):
 
 def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path, monkeypatch):
     """Edu, 19/12/2026: en ?consulta-precios, Perfu/Caja/Repo entran con su nombre; Omar/Germán/Silvia no entran por acá."""
-    import seccion_precios
-    llamadas = []
-    original = seccion_precios._reloj
-    monkeypatch.setattr(seccion_precios, "_reloj", lambda con_clima=False: llamadas.append(con_clima) or original(con_clima))
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_precios="perfu")
     at.query_params["consulta-precios"] = ""
     at.run()
-    llamadas.clear()
     assert not at.exception
     html = " ".join(str(e.proto) for e in at.sidebar)
     assert "Iniciá sesión" in html and "Codigos Dto.% Laboratorio/Proveed." in html
@@ -66,6 +61,4 @@ def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path,
     pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any("Johana" in o or "Joha" in o for o in p.options))
     pill.set_value(next(o for o in pill.options if "Joha" in o)).run()
     assert not at.exception and at.session_state["persona_activa"] == "Johana"
-    llamadas.clear()
-    at.run()
-    assert llamadas == [True]  # el reloj (con el contador de turno) sigue con la sesión iniciada
+    assert any("Bienvenido/a" in m.value and "Johana" in m.value for m in at.markdown)

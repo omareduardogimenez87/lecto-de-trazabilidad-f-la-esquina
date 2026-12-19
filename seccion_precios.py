@@ -3410,7 +3410,8 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).
     zona_reloj = st.container()
     _lector_con_barras()
-    st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
+    if not equipo:  # Precios Equipo Mitre (Edu, 19/12/2026): sin las flechas rojas, para que el escáner suba
+        st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     if not equipo:  # en Precios Equipo Mitre el reloj va adentro del recuadro del Asistente (Edu, 19/12/2026)
