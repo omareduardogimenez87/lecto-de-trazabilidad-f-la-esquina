@@ -2614,6 +2614,13 @@ def _caja_pistola(placeholder: str = "▮▮▮ esperando código", al_cambiar=N
     components.html(SCRIPT_FOCO.replace("__RONDA__", str(st.session_state.get("pistola_n", 0))), height=0)
 
 
+def _cartel_del_ultimo(it: dict) -> None:
+    """Gestión de Precios: arriba de la tarjeta de trabajo, el cartel como se ve en pantalla (foto, regular tachado, % DTO y
+    precio grande, en una línea): Edu, 19/12/2026, "todo escáner de precios"; en el Asistente, por ahora no."""
+    if it["oferta"] is not None and carteles.estado(it["oferta"], hoy(), it["precio"]) == carteles.LISTO:
+        st.markdown(ESTILO_VERIFICADOR + _datos_verificador(it), unsafe_allow_html=True)
+
+
 def _pistola_compacta(lugar: str) -> None:
     """📟 El mismo código de barras de "Escanear y armar carteles", en cada sección de Gestión de Precios
     (Omar, 5/12/2026). Lo escaneado va a la misma lista; acá se ve el último, con su ✏️ si le falta el precio."""
@@ -2621,6 +2628,7 @@ def _pistola_compacta(lugar: str) -> None:
     if not _tanda():
         return
     if st.session_state.get(f"{lugar}_oculta_en") != _cuantos():  # 🧹 Limpiar búsqueda lo esconde
+        _cartel_del_ultimo(_tanda()[-1])
         _tarjeta(_tanda()[-1], False)
     st.button(f"📋 Ver la lista e imprimir ({_cuantos()} cartel(es))", key=f"ir_lista_{lugar}",
               use_container_width=True, on_click=_ir_a, args=("escanear",))
@@ -2635,6 +2643,7 @@ def _escanear(con_fotos: bool) -> None:
     # abajo, en orden (el más reciente primero).
     todos = list(reversed(_tanda()))  # el último escaneado, arriba
     if todos:
+        _cartel_del_ultimo(todos[0])
         _tarjeta(todos[0], con_fotos)
     if len(todos) > 1:
         with st.expander(f"📋 Anteriores ({len(todos) - 1})", key="escanear_anteriores"):
@@ -3303,7 +3312,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     with st.container(key="reloj_clientes"):  # el reloj va debajo del lector (Edu, 19/12/2026), también en Precios Equipo Mitre
-        _reloj(con_clima=resultado_arriba)
+        _reloj(con_clima=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
     if FESTIVO:
         st.markdown(_CINTA_FESTIVA, unsafe_allow_html=True)
@@ -3333,7 +3342,7 @@ def mostrar_escaner(con_fotos: bool = True) -> None:
     _juntar_repetidos()
     st.session_state["_modo_verificador"] = True
     _cinta()
-    _reloj()
+    _reloj(con_clima=True)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre")
     _foco_inicial()
