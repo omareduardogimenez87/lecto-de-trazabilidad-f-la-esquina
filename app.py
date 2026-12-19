@@ -937,10 +937,12 @@ if links_propios.activo(links_propios.PLANILLA):
     import planilla_simple
     links_propios.rotulo_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
+        # Edu, 19/12/2026: menú de la planilla: Reporte a Germán, Códigos de descuento, WhatsApp Ventas Online, Equipo TI.
         st.markdown("**Más opciones**")
-        st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
-        st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, use_container_width=True)
-        st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
+        st.link_button("📢 Reporte a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
+        machete_codigos_operacion()
+        ticket_ui.mostrar()
+        st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
     zona_plegar = st.container()  # lo que pliega la planilla cuando se usa el Asistente de abajo
     with st.container(key="planilla_cuerpo"):
         planilla_simple.mostrar()
@@ -1004,15 +1006,9 @@ if ESCANER or EQUIPO_PUBLICO:  # Contactos se ve solo en Precios Equipo Mitre (d
 # El Asistente se arma más abajo en el código, pero se dibuja en zona_asistente.
 # 4/12/2026: el orden depende del perfil con que se entró (perfiles.py, "orden"); las farmacéuticas
 # ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
-# El Asistente compacto, pegado al borde de abajo, que se desliza con la página (18/12/2026; Precios Equipo Mitre, 19/12/2026).
-_ESTILO_ASISTENTE_ABAJO = ("<style>:has(> .st-key-zona_asistente) { order: 99; position: sticky; bottom: 0; z-index: 60; }"
-                           ".st-key-zona_asistente { background: #fff; border-top: 2px solid #8B5A9E66;"
-                           " box-shadow: 0 -4px 12px #0002; max-height: 55vh; overflow-y: auto; padding: .3rem .5rem; }"
-                           ".st-key-zona_asistente .st-key-encabezado_asistente, .st-key-zona_asistente .st-key-accesos_y_buscados,"
-                           " .st-key-zona_asistente .st-key-contactos { display: none !important; }"
-                           ".st-key-zona_asistente .st-key-consultas { border: none; padding: 0; }"
-                           ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
-                           "</style>")
+# 19/12/2026 (Edu): también en Precios Equipo Mitre y en la planilla, el Asistente clásico va bien arriba y no sigue la página.
+_ESTILO_ASISTENTE_ABAJO = ("<style>:has(> .st-key-zona_asistente) { order: -1; }"
+                           ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }</style>")
 if EQUIPO_PUBLICO:
     st.markdown(_ESTILO_ASISTENTE_ABAJO, unsafe_allow_html=True)
 zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de una opción (Edu, 18/12/2026)

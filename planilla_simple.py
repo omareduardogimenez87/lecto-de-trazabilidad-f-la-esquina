@@ -66,11 +66,12 @@ ESTILO = """<style>
 .st-key-pl_cargar section button { min-height: 4rem; font-size: 0 !important; border-radius: .75rem; border: 1px solid rgba(49,51,63,.25); }
 .st-key-pl_cargar section button * { display: none !important; }
 .st-key-pl_camara section button { background: #c62f3f; border-color: #c62f3f; }
-.st-key-pl_camara section button::before { content: "📷  Cámara"; font-size: 1.15rem; color: #fff; }
+.st-key-pl_camara section button::before { content: "📷 Agregar N° de Trazabilidad"; font-size: 1rem; color: #fff; white-space: normal; text-align: center; line-height: 1.2; }
 .st-key-pl_galeria section button { background: #fff; }
-.st-key-pl_galeria section button::before { content: "🖼️  Galería"; font-size: 1.15rem; color: #31333f; }
+.st-key-pl_galeria section button::before { content: "🖼️ Subir N° de Trazabilidad"; font-size: 1rem; color: #31333f; white-space: normal; text-align: center; line-height: 1.2; }
 .st-key-pl_cargar [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .5rem; }
 .st-key-pl_cargar [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
+.st-key-pl_camara, .st-key-pl_galeria, .st-key-pl_cargar [data-testid="stFileUploader"] { width: 100% !important; }
 </style>"""
 
 # Barra de avance a la derecha (Edu, 19/12/2026): muestra cuánto se bajó o subió de la planilla; al tocarla o arrastrarla
