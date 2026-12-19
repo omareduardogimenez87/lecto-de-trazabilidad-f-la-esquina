@@ -206,4 +206,15 @@ def leer_codigos_de_producto(img: Image.Image) -> list[str]:
                     codigos.append(r.text)
             if codigos:
                 return list(dict.fromkeys(codigos))
+    # Fotos torcidas (el código en diagonal): se prueba girando la foto de a poco (Edu, 19/12/2026).
+    chica = img.copy()
+    chica.thumbnail((1800, 1800))
+    for ang in (20, -20, 35, -35, 50, -50, 10, -10):
+        girada = chica.rotate(ang, expand=True, fillcolor=(128, 128, 128), resample=Image.BICUBIC)
+        res = zxingcpp.read_barcodes(girada, formats=formatos, try_rotate=True, try_invert=True, try_downscale=True)
+        codigos = [r.text if r.format != zxingcpp.BarcodeFormat.DataMatrix else parsear_gs1(r.text).gtin
+                   for r in res if r.text]
+        codigos = [c for c in codigos if c]
+        if codigos:
+            return list(dict.fromkeys(codigos))
     return []

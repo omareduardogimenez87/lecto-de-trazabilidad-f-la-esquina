@@ -3224,8 +3224,18 @@ def _escanear_con_foto(destino=None) -> None:
 
     ronda = st.session_state.get("_foto_pub_n", 0)
     # El botón de subir queda escondido: se abre con el 📷 de adentro de la caja (lector/barra.py) y se lee solo.
-    st.markdown("<style>.st-key-foto_pub { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; }</style>",
-                unsafe_allow_html=True)
+    # 19/12/2026 (Edu): "la cámara del escáner no funciona": el botón de subir ahora se ve, como el 📷 Sacar foto de
+    # Trazabilidad (que sí anda en el celular), y el 📷 de la caja sigue abriendo el mismo.
+    st.markdown("<style>.st-key-foto_pub [data-testid='stFileUploaderDropzoneInstructions'], .st-key-foto_pub [data-testid='stFileChip'],"
+                " .st-key-foto_pub [data-testid='stFileChips'] > div:not(:has(button[aria-label='Add files'])) { display: none !important; }"
+                " .st-key-foto_pub section { padding: 0; background: transparent; border: none; display: block; }"
+                " .st-key-foto_pub section > span, .st-key-foto_pub [data-testid='stFileChips'], .st-key-foto_pub [data-testid='stFileChips'] > *,"
+                " .st-key-foto_pub section button { display: block; width: 100%; max-width: none; }"
+                " .st-key-foto_pub section button { min-height: 3.2rem; font-size: 0 !important; border-radius: .75rem;"
+                " background: #c62f3f; border-color: #c62f3f; }"
+                " .st-key-foto_pub section button * { display: none !important; }"
+                " .st-key-foto_pub section button::before { content: '📷  Sacar foto del código'; font-size: 1.05rem; color: #fff; }"
+                "</style>", unsafe_allow_html=True)
     # En el celular el 📷 abre directo la cámara trasera (capture) y la foto se lee sola (Edu, 19/12/2026).
     components.html("<script>const d=window.parent.document;function aj(){d.querySelectorAll('.st-key-foto_pub input[type=file]')"
                     ".forEach(i=>{if(i.getAttribute('capture')!=='environment')i.setAttribute('capture','environment');"
