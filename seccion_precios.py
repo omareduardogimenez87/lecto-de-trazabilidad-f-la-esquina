@@ -2866,8 +2866,19 @@ SEGUNDOS_VERIFICADOR = 3
 # Decoración navideña (Edu, 18/12/2026): para sacarla después de las fiestas, FESTIVO = False.
 FESTIVO = True
 LOGO_PUBLICO = ""  # lo arma app.py: "Farmacia La Esquina · Sucursal MITRE" (va debajo del reloj en las consultas de precios)
-_CINTA_FESTIVA = ('<div class="cinta-fiestas" style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
-                  'font-weight:800;font-size:1.25rem;border-radius:14px;margin-bottom:.5rem">🎄 ¡Felices Fiestas! 🎄</div>')
+_CINTA_FESTIVA = (
+    '<style>.cinta-fiestas{position:relative;overflow:hidden;isolation:isolate;border-radius:14px;margin-bottom:.5rem;text-align:center;'
+    'padding:1rem .5rem;color:#fff;font-weight:800;font-size:1.3rem;background:#12301d;text-shadow:0 2px 6px rgba(0,0,0,.55)}'
+    # Fondo difuso, como una foto fuera de foco: luces (bokeh) rojas, doradas y verdes
+    '.cinta-fiestas:before{content:"";position:absolute;inset:-24px;z-index:-2;filter:blur(10px);'
+    'background:radial-gradient(circle at 8% 35%,#ff5252 0 16px,transparent 17px),radial-gradient(circle at 22% 75%,#ffd54f 0 12px,transparent 13px),'
+    'radial-gradient(circle at 38% 25%,#66bb6a 0 18px,transparent 19px),radial-gradient(circle at 55% 70%,#ff8a65 0 14px,transparent 15px),'
+    'radial-gradient(circle at 70% 30%,#ffd54f 0 17px,transparent 18px),radial-gradient(circle at 85% 72%,#ff5252 0 15px,transparent 16px),'
+    'radial-gradient(circle at 95% 28%,#81c784 0 13px,transparent 14px),linear-gradient(100deg,#7f1d1d,#14532d)}'
+    # Motivos navideños borrosos encima
+    '.cinta-fiestas:after{content:"🎄 ❄️ 🎁 ⭐ 🎄 ❄️ 🎁 ⭐ 🎄";position:absolute;inset:0;z-index:-1;display:flex;align-items:center;justify-content:space-around;'
+    'font-size:2.3rem;opacity:.42;filter:blur(2.5px);white-space:nowrap;overflow:hidden}</style>'
+    '<div class="cinta-fiestas">¡Felices Fiestas!</div>')
 _PIE_FESTIVO = ('<div style="text-align:center;color:#c62828;font-weight:700;margin-top:.5rem">'
                 '❄️ Una Navidad llena de salud ❄️</div>')
 # Al entrar, el cursor va solo a la caja de escanear (Edu, 18/12/2026); en el celular también.
@@ -3213,8 +3224,18 @@ def _escanear_con_foto(destino=None) -> None:
 
     ronda = st.session_state.get("_foto_pub_n", 0)
     # El botón de subir queda escondido: se abre con el 📷 de adentro de la caja (lector/barra.py) y se lee solo.
-    st.markdown("<style>.st-key-foto_pub { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; }</style>",
-                unsafe_allow_html=True)
+    # 19/12/2026 (Edu): "la cámara del escáner no funciona": el botón de subir ahora se ve, como el 📷 Sacar foto de
+    # Trazabilidad (que sí anda en el celular), y el 📷 de la caja sigue abriendo el mismo.
+    st.markdown("<style>.st-key-foto_pub [data-testid='stFileUploaderDropzoneInstructions'], .st-key-foto_pub [data-testid='stFileChip'],"
+                " .st-key-foto_pub [data-testid='stFileChips'] > div:not(:has(button[aria-label='Add files'])) { display: none !important; }"
+                " .st-key-foto_pub section { padding: 0; background: transparent; border: none; display: block; }"
+                " .st-key-foto_pub section > span, .st-key-foto_pub [data-testid='stFileChips'], .st-key-foto_pub [data-testid='stFileChips'] > *,"
+                " .st-key-foto_pub section button { display: block; width: 100%; max-width: none; }"
+                " .st-key-foto_pub section button { min-height: 3.2rem; font-size: 0 !important; border-radius: .75rem;"
+                " background: #c62f3f; border-color: #c62f3f; }"
+                " .st-key-foto_pub section button * { display: none !important; }"
+                " .st-key-foto_pub section button::before { content: '📷  Sacar foto del código'; font-size: 1.05rem; color: #fff; }"
+                "</style>", unsafe_allow_html=True)
     # En el celular el 📷 abre directo la cámara trasera (capture) y la foto se lee sola (Edu, 19/12/2026).
     components.html("<script>const d=window.parent.document;function aj(){d.querySelectorAll('.st-key-foto_pub input[type=file]')"
                     ".forEach(i=>{if(i.getAttribute('capture')!=='environment')i.setAttribute('capture','environment');"
