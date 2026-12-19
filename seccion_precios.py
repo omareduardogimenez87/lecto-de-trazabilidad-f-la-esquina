@@ -2968,7 +2968,8 @@ clima(); setInterval(clima, 600000);
 def _reloj(con_clima: bool = False) -> None:
     """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva
     también la fecha con el día y el clima de Santiago del Estero."""
-    components.html(_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else ""), height=246)
+    with st.container(key="reloj_visible"):  # el único iframe con alto: no se saca del flujo (app.py)
+        components.html(_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else ""), height=246)
 
 
 SEGUNDOS_CONSULTA = 60  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15 → 60)

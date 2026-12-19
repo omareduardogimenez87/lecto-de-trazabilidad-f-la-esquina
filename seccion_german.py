@@ -24,7 +24,7 @@ import streamlit.components.v1 as components
 import animacion
 import exportar
 
-from lector import personal, registro
+from lector import personal, registro, zafiro
 
 TIPOS_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif"]  # heic/heif: fotos de iPhone
 
@@ -166,7 +166,7 @@ def _fila_mensaje(es_repo: bool, desactivado: bool = False) -> None:
     Con `desactivado` (todavía no se eligió qué es) no se puede escribir, dictar ni adjuntar (pedido de Edu, 4/12/2026)."""
     ronda = st.session_state.setdefault("ronda_adjuntos_german", 0)
     st.markdown(ESTILO_FILA_MENSAJE, unsafe_allow_html=True)
-    st.markdown("**Comentario (opcional)**" if es_repo else "**Mensaje**",
+    st.markdown("**Agregar más detalles de tu informe**" if es_repo else "**Mensaje**",
                 help="✕ borra · 🎤 dictás · 📷 sacás o elegís una foto (si tiene código de barras o QR, lo lee solo). "
                      "Enter baja de renglón; se manda solo con 🚀 Enviar el reporte a Germán.")
     if desactivado:
@@ -176,10 +176,10 @@ def _fila_mensaje(es_repo: bool, desactivado: bool = False) -> None:
         # Sin el ➤ violeta: se confundía con 🚀 Enviar el reporte a Germán (pedido de Edu, 4/12/2026).
         c_txt, c_foto = st.columns([8, 1])
         with c_txt, st.container(key="mensaje_german"):
-            st.text_area("Comentario (opcional)" if es_repo else "Mensaje", key="pedido_texto", height=68,
+            st.text_area("Agregar más detalles de tu informe" if es_repo else "Mensaje", key="pedido_texto", height=68,
                          label_visibility="collapsed", disabled=desactivado,
                          placeholder="☝️ Primero elegí qué es" if desactivado
-                         else "Comentario (opcional)…" if es_repo
+                         else "Ej.: Producto estaba exhibido en salón" if es_repo
                          else "Escribí el mensaje… (ej.: no hay más Ibupirac 600 x 10)")
         with c_foto, st.container(key=f"g_foto_{ronda}"):
             foto = st.file_uploader("Foto o código", type=TIPOS_FOTO, key=f"foto_german_{ronda}",
@@ -257,6 +257,14 @@ def _imprimir_precio(codigo: str) -> None:
 
 
 # "Reclamo diferencias en haberes/hs extras" (pedido de Edu, 30/11/2026).
+# Cómo se VE cada tipo (Edu, 19/12/2026); lo que se guarda en la planilla sigue igual.
+ETIQUETAS_TIPO = {"🚫 Faltante": "🚫➕ Faltante / Sobrante", "🧾 Datos clientes Zafiro": "🖥️ Datos clientes Zafiro"}
+
+
+def etiqueta_tipo(tipo: str) -> str:
+    return ETIQUETAS_TIPO.get(tipo, tipo)
+
+
 TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia",
          "💰 Reclamo diferencias en haberes/hs extras", "🧾 Datos clientes Zafiro", "📝 Otro"]  # Zafiro: Edu, 4/12/2026
 
@@ -368,8 +376,8 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
 # todo en el mensaje. Se pueden cargar varios productos en el mismo pedido.
 # Mismos campos para Faltante (pedido de Edu, 30/11/2026).
 TIPOS_CON_PRODUCTOS = ("🚫 Faltante", "📦 Pedido de reposición")
-CAMPOS_REPO = [("nombre", "Nombre del producto"), ("id", "ID"), ("codigo", "Código de barras"), ("cantidad", "Cantidad (stock actual)"),
-               ("otros", "Otros")]
+CAMPOS_REPO = [("nombre", "Nombre del producto"), ("id", "ID"), ("codigo", "Código de barras"), ("cantidad", "Stock actual en Zafiro"),
+               ("no_encontrado", "Cantidad stock no encontrado"), ("otros", "Otros")]
 
 
 def linea_de_producto(item: dict) -> str:
@@ -381,6 +389,8 @@ def linea_de_producto(item: dict) -> str:
         partes.append(f"Cód. {item['codigo']}")
     if item.get("cantidad"):
         partes.append(f"Stock actual {item['cantidad']}")
+    if item.get("no_encontrado"):
+        partes.append(f"Stock no encontrado {item['no_encontrado']}")
     if item.get("otros"):
         partes.append(item["otros"].strip())
     return " · ".join(partes)
@@ -453,9 +463,30 @@ def _producto_en_carga() -> dict:
     r = st.session_state.get("ronda_repo", 0)
     valores = {c: st.session_state.get(f"repo_{c}_{r}") for c, _ in CAMPOS_REPO}
     item = {c: "" if v is None else str(v).strip() for c, v in valores.items()}  # stock 0 también cuenta
-    if item["cantidad"].endswith(".0"):
-        item["cantidad"] = item["cantidad"][:-2]
+    for campo in ("cantidad", "no_encontrado"):
+        if item[campo].endswith(".0"):
+            item[campo] = item[campo][:-2]
     return item if any(item.values()) else {}
+
+
+def _elegir_producto(r: int, z: dict) -> None:
+    nombre = f"{z['producto']} {z['presentacion']}".strip()
+    st.session_state[f"repo_nombre_{r}"] = nombre
+    st.session_state[f"repo_codigo_{r}"] = z["ean"]
+    st.session_state[f"repo_id_{r}"] = zafiro.id_interno(z["ean"])
+    st.session_state[f"repo_elegido_{r}"] = nombre
+
+
+def _sugerir_producto(r: int) -> None:
+    """Mientras se escribe el nombre, productos de la lista de Zafiro que coinciden; al tocar uno se completan
+    el nombre, el ID y el código de barras (Edu, 19/12/2026)."""
+    texto = str(st.session_state.get(f"repo_nombre_{r}") or "").strip()
+    if len(texto) < 3 or texto == st.session_state.get(f"repo_elegido_{r}"):
+        return
+    for z in zafiro.buscar(texto, maximo=5):
+        etiqueta = f"{z['producto']} {z['presentacion']}".strip() + (f" · {z['laboratorio']}" if z.get("laboratorio") else "")
+        st.button(etiqueta, key=f"repo_sug_{r}_{z['ean']}", use_container_width=True,
+                  on_click=_elegir_producto, args=(r, z))
 
 
 def _productos_reposicion(tipo: str) -> None:
@@ -468,10 +499,12 @@ def _productos_reposicion(tipo: str) -> None:
         c1, c2 = st.columns([3, 2])
         c1.text_input("Nombre del producto", key=f"repo_nombre_{r}", placeholder="Ej.: Tafirol Duo x 10")
         c2.text_input("ID", key=f"repo_id_{r}", placeholder="Ej.: 0000044505")
-        c3, c4 = st.columns([3, 2])
-        c3.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003")
-        c4.number_input("Cantidad (stock actual)", min_value=0, step=1, value=None, key=f"repo_cantidad_{r}", placeholder="Ej.: 0")
-        st.text_input("Otros", key=f"repo_otros_{r}", placeholder="Ej.: urgente, la de 20 ml, pedir 6")
+        _sugerir_producto(r)  # Edu, 19/12/2026: sugerencias al escribir el nombre; al elegir una, se completan ID y código
+        st.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003")
+        c3, c4 = st.columns(2)  # a la izquierda lo no encontrado, a su lado el stock actual en Zafiro (Edu, 19/12/2026)
+        c3.number_input("Cantidad stock no encontrado", min_value=0, step=1, value=None, key=f"repo_no_encontrado_{r}",
+                        placeholder="Ej.: 2")
+        c4.number_input("Stock actual en Zafiro", min_value=0, step=1, value=None, key=f"repo_cantidad_{r}", placeholder="Ej.: 0")
         _imprimir_precio(st.session_state.get(f"repo_codigo_{r}") or "")
         if st.button("➕ Agregar otro producto", key="repo_agregar", use_container_width=True):
             item = _producto_en_carga()
@@ -499,15 +532,16 @@ def mandar(usuarios: dict | None = None) -> None:
     if elegido:
         # Ya eligió: las opciones se esconden en un desplegable y se luce el reporte (pedido de Edu, 4/12/2026).
         fuerte, suave = color_de_tipo(elegido)
-        st.markdown(f"<style>.st-key-cambiar_tipo_pedido details {{ border: 2px solid {fuerte} !important;"
+        st.markdown(f"<style>[class*=\"st-key-cambiar_tipo_pedido\"] details {{ border: 2px solid {fuerte} !important;"
                     f" border-left: 8px solid {fuerte} !important; border-radius: 12px !important;"
                     f" background: linear-gradient(90deg, {suave}, #ffffff) !important; }}"
-                    f" .st-key-cambiar_tipo_pedido summary p {{ font-size: 1.3rem !important; font-weight: 800 !important;"
+                    f" [class*=\"st-key-cambiar_tipo_pedido\"] summary p {{ font-size: 1.3rem !important; font-weight: 800 !important;"
                     f" color: {fuerte} !important; }}</style>", unsafe_allow_html=True)
-        with st.expander(f"{elegido} · 🔄 cambiar", key="cambiar_tipo_pedido"):
-            tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo", help=ayuda)
+        # La clave lleva el tipo elegido: al cambiar de opción, el desplegable se vuelve a armar y queda plegado (Edu, 19/12/2026).
+        with st.expander(f"{etiqueta_tipo(elegido)} · 🔄 cambiar", key=f"cambiar_tipo_pedido_{TIPOS.index(elegido) if elegido in TIPOS else 0}"):
+            tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo", help=ayuda, format_func=etiqueta_tipo)
     else:
-        tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo", help=ayuda)
+        tipo = st.pills("¿Qué es?", TIPOS, selection_mode="single", key="pedido_tipo", help=ayuda, format_func=etiqueta_tipo)
     es_repo = tipo in TIPOS_CON_PRODUCTOS
     if esc := st.session_state.pop("escaneado", None):
         if es_repo:  # el código escaneado llena los campos del producto

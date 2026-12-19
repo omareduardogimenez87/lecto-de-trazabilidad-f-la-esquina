@@ -60,7 +60,7 @@ def test_planilla_abre_sin_contrasena_aunque_haya_perfiles(tmp_path, monkeypatch
     assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada"]
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
-    assert len(at.sidebar.get("link_button")) == 3  # menú escondido
+    assert len(at.sidebar.get("link_button")) == 2  # menú escondido: Reporte a Germán y Equipo TI (Edu, 19/12/2026)
 
 
 def test_fecha_corta():
