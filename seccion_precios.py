@@ -2934,7 +2934,27 @@ _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;just
 <div id="f" style="font-size:19px;font-weight:800;letter-spacing:3px;color:#37474f"></div>
 <div style="line-height:1;margin:2px 0"><span id="h" style="font-size:62px;font-weight:900;letter-spacing:1px"></span><span id="s" style="font-size:20px;font-weight:700;color:#6b7b80"></span></div>
 <div id="c" style="font-size:20px;font-weight:700;color:#33691E;min-height:26px"></div>
-<div id="t" style="line-height:1.15;margin-top:2px"><div id="te" style="font-size:12px;font-weight:700;color:#6b7b80"></div><div id="tc" style="font-size:20px;font-weight:800;color:#156c76"></div></div></div></div>
+<div id="t" style="line-height:1.15;margin-top:2px"><div id="te" style="font-size:12px;font-weight:700;color:#8a5a2b"></div>
+<div id="tf" style="display:none;align-items:center;justify-content:center;gap:6px">
+<svg id="arena" width="22" height="26" viewBox="0 0 24 28" aria-hidden="true">
+<polygon class="a-arriba" points="7.5,5 16.5,5 12,13" fill="#E8A33D"/>
+<polygon class="a-abajo" points="12,17 7,23.5 17,23.5" fill="#E8A33D"/>
+<line class="a-hilo" x1="12" y1="13" x2="12" y2="23" stroke="#E8A33D" stroke-width="1.4" stroke-dasharray="2 2"/>
+<path d="M5 3H19M5 25H19M6 4L12 14L6 24M18 4L12 14L18 24" fill="none" stroke="#C2570C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div id="tc" style="font-size:20px;font-weight:800;color:#C2570C"></div></div></div></div></div>
+<style>
+/* Arena de tiempo animada del contador de turno (Edu, 19/12/2026): la arena baja, se da vuelta y vuelve a empezar */
+#arena { animation: a-giro 5s ease-in-out infinite; }
+#arena .a-arriba, #arena .a-abajo { transform-box: fill-box; transform-origin: 50% 100%; }
+#arena .a-arriba { animation: a-sube 5s linear infinite; }
+#arena .a-abajo { animation: a-baja 5s linear infinite; }
+#arena .a-hilo { animation: a-cae 5s linear infinite; }
+@keyframes a-giro { 0%, 88% { transform: rotate(0deg); } 100% { transform: rotate(180deg); } }
+@keyframes a-sube { 0% { transform: scaleY(1); } 88%, 100% { transform: scaleY(0); } }
+@keyframes a-baja { 0% { transform: scaleY(0); } 88%, 100% { transform: scaleY(1); } }
+@keyframes a-cae { 0% { stroke-dashoffset: 0; opacity: 1; } 86% { stroke-dashoffset: -16; opacity: 1; } 88%, 100% { stroke-dashoffset: -16; opacity: 0; } }
+</style>
 <script>
 const TURNOS = __TURNOS__;  // [[inicio, fin], ...] en milisegundos: los turnos de quien se identificó (vacío si nadie)
 function dos(n) { return String(n).padStart(2, '0'); }
@@ -2944,7 +2964,9 @@ function turno() {
   const e = document.getElementById('te'), c = document.getElementById('tc');
   const actual = TURNOS.find(t => ahora >= t[0] && ahora < t[1]);
   const proximo = actual ? null : TURNOS.find(t => t[0] > ahora);
-  if (!actual && !proximo) { e.textContent = ''; c.textContent = ''; return; }
+  const fila = document.getElementById('tf');
+  if (!actual && !proximo) { e.textContent = ''; c.textContent = ''; fila.style.display = 'none'; return; }
+  fila.style.display = 'flex';
   const falta = (actual ? actual[1] : proximo[0]) - ahora;
   if (actual) e.textContent = 'Termina tu turno en';
   else e.textContent = falta >= 86400000 ? 'Tu próximo turno' : 'Empieza tu turno en';
