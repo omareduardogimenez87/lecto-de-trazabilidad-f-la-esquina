@@ -995,6 +995,17 @@ if ESCANER or EQUIPO_PUBLICO:
 # El Asistente se arma más abajo en el código, pero se dibuja en zona_asistente.
 # 4/12/2026: el orden depende del perfil con que se entró (perfiles.py, "orden"); las farmacéuticas
 # ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
+# El Asistente compacto, pegado al borde de abajo, que se desliza con la página (18/12/2026; Precios Equipo Mitre, 19/12/2026).
+_ESTILO_ASISTENTE_ABAJO = ("<style>:has(> .st-key-zona_asistente) { order: 99; position: sticky; bottom: 0; z-index: 60; }"
+                           ".st-key-zona_asistente { background: #fff; border-top: 2px solid #8B5A9E66;"
+                           " box-shadow: 0 -4px 12px #0002; max-height: 55vh; overflow-y: auto; padding: .3rem .5rem; }"
+                           ".st-key-zona_asistente .st-key-encabezado_asistente, .st-key-zona_asistente .st-key-accesos_y_buscados,"
+                           " .st-key-zona_asistente .st-key-contactos { display: none !important; }"
+                           ".st-key-zona_asistente .st-key-consultas { border: none; padding: 0; }"
+                           ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
+                           "</style>")
+if EQUIPO_PUBLICO:
+    st.markdown(_ESTILO_ASISTENTE_ABAJO, unsafe_allow_html=True)
 zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de una opción (Edu, 18/12/2026)
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
@@ -4201,14 +4212,7 @@ if PAGINA:
     # inferior que se desliza con la página (sticky) y queda siempre a mano. Compacta: sin título ni Accesos rápidos,
     # y si hay resultados largos, con su propio scroll. Los cuadros "Ir a otra sección" de abajo sobran: está el menú ☰.
     if not ESCANER:
-        st.markdown("<style>:has(> .st-key-zona_asistente) { order: 99; position: sticky; bottom: 0; z-index: 60; }"
-                    ".st-key-zona_asistente { background: #fff; border-top: 2px solid #8B5A9E66;"
-                    " box-shadow: 0 -4px 12px #0002; max-height: 55vh; overflow-y: auto; padding: .3rem .5rem; }"
-                    ".st-key-zona_asistente .st-key-encabezado_asistente, .st-key-zona_asistente .st-key-accesos_y_buscados,"
-                    " .st-key-zona_asistente .st-key-contactos { display: none !important; }"
-                    ".st-key-zona_asistente .st-key-consultas { border: none; padding: 0; }"
-                    ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
-                    "</style>", unsafe_allow_html=True)
+        st.markdown(_ESTILO_ASISTENTE_ABAJO, unsafe_allow_html=True)
     with zona_volver:
       if not LINK_MOSTRADOR:
         st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")

@@ -254,3 +254,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 19/12: test_link_mostrador ajustado: en ?mostrador "Reportar a Germán" del ☰ Menú es un desplegable (menu_modo_german + menu_reporte_N), ya no un botón suelto.
 - 19/12 (Edu): encabezado 'Farmacia La Esquina · Sucursal MITRE'; reloj nuevo en círculo translúcido (fecha 'VIE 18 DIC' arriba, hora grande, clima abajo).
 - 19/12 (Edu): Auto Consultas Clientes: orden título → flechas → lector (barras de fondo, cursor al centro) → reloj abajo; títulos dibujados con CSS para que el traductor del celular no los cambie.
+- 19/12 (Edu): Precios Equipo Mitre igual que clientes (flechas, lector con barras, reloj abajo); Asistente compacto pegado abajo que se desliza con la página; el precio grande siempre en una línea (letra según el largo), también en clientes.

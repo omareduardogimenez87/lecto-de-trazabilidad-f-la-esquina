@@ -2791,7 +2791,7 @@ def _lista_del_escaner(con_fotos: bool = False) -> None:
 ESTILO_VERIFICADOR = """<style>
 .st-key-verificador { background: #fff; border-radius: 1.4rem; box-shadow: 0 4px 18px rgba(0,0,0,.18); overflow: hidden;
   padding: 0 !important; gap: 0 !important; }
-.verif-cartel { margin: .8rem; padding: .7rem .6rem 3rem; border-top: 6px double #000; border-bottom: 6px double #000;
+.verif-cartel { container-type: inline-size; margin: .8rem; padding: .7rem .6rem 3rem; border-top: 6px double #000; border-bottom: 6px double #000;
   text-align: center; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #000; }
 .verif-cartel .nom { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
 .verif-cartel .cod { font-size: 1.15rem; margin-top: .15rem; }
@@ -2809,7 +2809,7 @@ ESTILO_VERIFICADOR = """<style>
 .verif-nombre { padding: 1.1rem 1.2rem .6rem; font-size: 1.9rem; font-weight: 800; color: #111; line-height: 1.15;
   border-bottom: 3px solid #e3e8ea; }
 .verif-nombre small { display: block; font-size: 1rem; font-weight: 600; color: #6b7b80; margin-top: .35rem; }
-.verif-precio { margin: 1rem; background: #111; border-radius: 1rem; color: #fff; text-align: center; padding: 1rem .5rem; }
+.verif-precio { container-type: inline-size; margin: 1rem; background: #111; border-radius: 1rem; color: #fff; text-align: center; padding: 1rem .5rem; }
 .verif-precio .etiqueta { font-size: 1.1rem; font-weight: 800; color: #f5b800; letter-spacing: .02em; }
 .verif-precio .etiqueta.regular { color: #9fe0e8; }
 .verif-precio .importe { font-family: Arial, Helvetica, sans-serif; font-size: 3.6rem; font-weight: 900;
@@ -2980,6 +2980,12 @@ def _foto_html(o, codigo: str) -> str:
     return f'<img src="{html.escape(str(foto))}" alt="" style="height:7.5rem;max-width:7.5rem;object-fit:contain;border-radius:.6rem">'
 
 
+def _grande(texto: str) -> str:
+    """El precio grande del cartel, siempre en una línea: la letra se achica según el largo (Edu, 19/12/2026)."""
+    letra = f"min(3.6rem, {90 / (max(len(texto), 6) * 0.62):.1f}cqw)"
+    return f'<div class="grande" style="font-size:{letra}">{texto}</div>'
+
+
 def _cartel_pantalla(c, foto: str = "") -> str:
     """El resultado con el mismo formato del cartel impreso (Edu, 18/12/2026): nombre, código, PRECIO REGULAR
     tachado, % DTO y el precio grande, y la vigencia al pie."""
@@ -2988,18 +2994,18 @@ def _cartel_pantalla(c, foto: str = "") -> str:
     if foto:
         texto = f'<div class="con-foto">{foto}<div style="flex:1">{texto}</div></div>'
     if c.formato == "P":
-        cuerpo = f'<div class="reg">PRECIO REGULAR</div><div class="grande">{carteles.plata(c.regular)}</div>'
+        cuerpo = f'<div class="reg">PRECIO REGULAR</div>{_grande(carteles.plata(c.regular))}'
     elif c.formato == "A":  # 2x1: arriba chico "OFERTA PAGÁS C/U $mitad", abajo grande "2X1 PAGÁS $precio"
         cuerpo = (f'<div class="chico">OFERTA PAGÁS C/U {carteles.plata(c.regular / 2)}</div>'
                   f'<div class="pct" style="text-decoration:none">2X1 PAGÁS</div>'
-                  f'<div class="grande">{carteles.plata(c.regular)}</div>')
+                  f'{_grande(carteles.plata(c.regular))}')
     elif c.formato == "linea":
         cuerpo = f'<div class="grande">{e(c.texto_oferta)}</div>'
     else:
         reg = (f'<div class="reg">PRECIO REGULAR <s>{carteles.plata(c.regular)}</s></div>' if c.regular else "")
         pct = (f'<div class="pct">{round(c.descuento * 100):g}%<small>DTO</small></div>' if c.descuento
                else '<div class="pct" style="text-decoration:none">OFERTA</div>')
-        cuerpo = reg + pct + f'<div class="grande">{carteles.plata(c.oferta)}</div>'
+        cuerpo = reg + pct + f'{_grande(carteles.plata(c.oferta))}'
     vig = c.vigencia()
     return (f'<div class="verif-cartel">{texto}{cuerpo}' + (f'<div class="vig">{e(vig)}</div>' if vig else "")
             + (_PIE_FESTIVO if FESTIVO else "") + "</div>")
@@ -3045,7 +3051,9 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
         importe = carteles.plata(c.oferta)
         tachado = (f'<div class="tachado">Antes <s>{carteles.plata(c.regular)}</s></div>' if c.regular else "")
     vig = c.vigencia()
-    return (cabeza + f'<div class="verif-precio">{etiqueta}<div class="importe">{importe}</div>{tachado}</div>' + pie
+    # El precio siempre en una sola línea: la letra se achica según el largo (Edu, 19/12/2026)
+    letra = f"min(3.6rem, {92 / (max(len(importe), 6) * 0.68):.1f}cqw)"
+    return (cabeza + f'<div class="verif-precio">{etiqueta}<div class="importe" style="font-size:{letra};white-space:nowrap">{importe}</div>{tachado}</div>' + pie
             + (f'<div class="verif-vigencia">{html.escape(vig)}</div>' if vig else ""))
 
 
@@ -3197,6 +3205,32 @@ def _escanear_con_foto() -> None:
     st.rerun()
 
 
+def _lector_con_barras() -> None:
+    """El lector con las barras de un código de barras de fondo, la línea roja y la caja con el cursor en el centro
+    (Edu, 19/12/2026: vale para Auto Consultas Clientes y Precios Equipo Mitre)."""
+    import base64
+    import random
+    azar, x, barras = random.Random(4), 0, []
+    while x < 360:  # barras de fondo del lector (dibujo de un código de barras)
+        w = azar.choice([2, 3, 4, 6])
+        barras.append(f'<rect x="{x}" y="0" width="{w}" height="100" fill="#156c76"/>')
+        x += w + azar.choice([2, 3, 5, 7])
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="100" preserveAspectRatio="none" viewBox="0 0 360 100">'
+           + "".join(barras) + "</svg>")
+    barras_b64 = base64.b64encode(svg.encode()).decode()
+    st.markdown("<style>"
+                ".st-key-pistola_verificador .dibujo-barras { display: none; }"
+                ".st-key-pistola_verificador .st-key-pistola { position: relative; overflow: hidden; padding: 3rem 1.4rem !important; }"
+                ".st-key-pistola_verificador .st-key-pistola::before { content: ''; position: absolute; inset: 0; opacity: .16;"
+                f" background: url(data:image/svg+xml;base64,{barras_b64}) center/100% 100%; pointer-events: none; }}"
+                ".st-key-pistola_verificador .st-key-pistola::after { content: ''; position: absolute; left: 0; right: 0; top: 50%;"
+                " height: 3px; background: rgba(229,57,53,.65); pointer-events: none; }"
+                ".st-key-pistola_verificador .st-key-pistola [data-testid='stElementContainer'] { position: relative; z-index: 2; }"
+                ".st-key-pistola_verificador .st-key-pistola input { text-align: center; }"
+                ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
+                "</style>", unsafe_allow_html=True)
+
+
 def _kiosco(titulo: str) -> None:
     """Auto Consultas Clientes: fondo difuminado de La Esquina, "¡Bienvenido!" y "Escaneá tu producto" (Edu, 18/12/2026)."""
     import base64
@@ -3210,15 +3244,6 @@ def _kiosco(titulo: str) -> None:
                  f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(9px); }}"
                  "[data-testid='stAppViewContainer'], [data-testid='stHeader'] { background: transparent !important; }"
                  "[data-testid='stAppViewContainer'] { position: relative; z-index: 1; }")
-    import random
-    azar, x, barras = random.Random(4), 0, []
-    while x < 360:  # barras de fondo del lector (dibujo de un código de barras)
-        w = azar.choice([2, 3, 4, 6])
-        barras.append(f'<rect x="{x}" y="0" width="{w}" height="100" fill="#156c76"/>')
-        x += w + azar.choice([2, 3, 5, 7])
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="100" preserveAspectRatio="none" viewBox="0 0 360 100">'
-           + "".join(barras) + "</svg>")
-    barras_b64 = base64.b64encode(svg.encode()).decode()
     # Los títulos se dibujan con CSS (::before): el traductor automático del celular no los toca (Edu, 19/12/2026).
     st.markdown(f"<style>{fondo}"
                 ".kiosco-hola::before { content: '¡Bienvenido!'; } .kiosco-esc::before { content: 'Escaneá tu producto'; }"
@@ -3228,15 +3253,6 @@ def _kiosco(titulo: str) -> None:
                 ".kiosco-nombre { text-align: center; font-size: 1.05rem; font-weight: 700; color: #37474f; }"
                 ".kiosco-esc { text-align: center; font-size: clamp(1.7rem, 8vw, 2.4rem); font-weight: 900; color: #0D47A1; margin-top: 1.2rem; }"
                 ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
-                # Lector: barras de fondo, línea roja y la caja con el cursor en el centro (Edu, 19/12/2026)
-                ".st-key-pistola_verificador .dibujo-barras { display: none; }"
-                ".st-key-pistola_verificador .st-key-pistola { position: relative; overflow: hidden; padding: 3rem 1.4rem !important; }"
-                ".st-key-pistola_verificador .st-key-pistola::before { content: ''; position: absolute; inset: 0; opacity: .16;"
-                f" background: url(data:image/svg+xml;base64,{barras_b64}) center/100% 100%; pointer-events: none; }}"
-                ".st-key-pistola_verificador .st-key-pistola::after { content: ''; position: absolute; left: 0; right: 0; top: 50%;"
-                " height: 3px; background: rgba(229,57,53,.65); pointer-events: none; }"
-                ".st-key-pistola_verificador .st-key-pistola [data-testid='stElementContainer'] { position: relative; z-index: 2; }"
-                ".st-key-pistola_verificador .st-key-pistola input { text-align: center; }"
                 "</style>"
                 '<div class="kiosco-hola" translate="no"></div><div class="kiosco-nombre" translate="no"></div>'
                 '<div class="kiosco-esc" translate="no"></div>', unsafe_allow_html=True)
@@ -3274,13 +3290,12 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     # dibuja AL FINAL, dentro de este lugar reservado: si se dibujaba acá, en una carga lenta el primer refresco
     # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).
     zona_reloj = st.container()
-    if resultado_arriba:
-        st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
+    _lector_con_barras()
+    st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
-    if resultado_arriba:  # clientes: el reloj va debajo del lector (Edu, 19/12/2026)
-        with st.container(key="reloj_clientes"):
-            _reloj(con_clima=True)
+    with st.container(key="reloj_clientes"):  # el reloj va debajo del lector (Edu, 19/12/2026), también en Precios Equipo Mitre
+        _reloj(con_clima=resultado_arriba)
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
         _escanear_con_foto()
     _cinta()  # "Felices Fiestas" abajo del escáner
@@ -3290,7 +3305,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     if equipo:
         _lista_para_imprimir()
     with zona_reloj:
-        _reloj_o_precio(equipo=equipo, con_clima=resultado_arriba, con_reloj=not resultado_arriba)
+        _reloj_o_precio(equipo=equipo, con_clima=resultado_arriba, con_reloj=False)
     # Edu (18/12/2026): sin los botones grandes "Consulta clientes" ni "Ingresar a App Compa IA" en la página;
     # quedan en el menú escondido de arriba a la izquierda (app.py).
 
