@@ -489,7 +489,7 @@ if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): enca
     st.markdown(
         f"""<div class="logo-publico" style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
         {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
-        <span>Farmacia La Esquina · Mitre</span></div>""", unsafe_allow_html=True)
+        <span>Farmacia La Esquina · Sucursal MITRE</span></div>""", unsafe_allow_html=True)
 elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?planilla) no lleva el título grande
     if ICONO.exists():
         st.markdown(
