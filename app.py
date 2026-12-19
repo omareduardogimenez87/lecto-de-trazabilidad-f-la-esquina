@@ -11,6 +11,7 @@ foto y la fecha. Se puede descargar en Excel. Las fotos NO se guardan.
 
 from __future__ import annotations
 
+import urllib.parse
 import html
 import os
 import base64
@@ -525,7 +526,7 @@ if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): enca
         f"""<div class="logo-publico" style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
         {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
         <span>Farmacia La Esquina · Sucursal MITRE</span></div>""")
-elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?planilla) no lleva el título grande
+elif not links_propios.planilla_activa():  # la planilla simple (?planilla) no lleva el título grande
     if ICONO.exists():
         st.markdown(
             f"""<h1 style="display:flex;align-items:center;gap:.5rem;padding-bottom:0">
@@ -772,11 +773,11 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
 VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
 # Precios Equipo Mitre (Edu, 18/12/2026): escáner arriba y, al final de la página, el Asistente completo (perfil "Equipo Mitre").
-PLANILLA_PUBLICA = links_propios.activo(links_propios.PLANILLA) and not st.session_state.get("entro")
+PLANILLA_PUBLICA = links_propios.planilla_activa() and not st.session_state.get("entro")
 # Planilla de trazabilidad (Edu, 19/12/2026): también lleva el Asistente fijo abajo, con el mismo perfil interno.
 EQUIPO_PUBLICO = (VERIFICADOR_PUBLICO and not CONSULTA_PUBLICA) or PLANILLA_PUBLICA
 if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO
-        and not links_propios.activo(links_propios.PLANILLA)):  # la planilla simple abre sin contraseña (Edu, 18/12/2026)
+        and not links_propios.planilla_activa()):  # la planilla simple abre sin contraseña (Edu, 18/12/2026)
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
@@ -967,23 +968,35 @@ if CUENTA and URL_PLANILLA:
         st.stop()
 
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
-if links_propios.activo(links_propios.PLANILLA):
+if links_propios.planilla_activa():
     import planilla_simple
     links_propios.rotulo_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
-        # Edu, 19/12/2026: menú de la planilla: Reporte a Germán, Códigos de descuento, WhatsApp Ventas Online, Equipo TI.
-        st.markdown("**Más opciones**")
-        st.link_button("📢 Reporte a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
+        # Edu, 19/12/2026, en este orden y con ícono: Reporte a Germán, Códigos de descuento por laboratorio, Imprimir
+        # WhatsApp Ventas Online y Equipo TI. Sin Ingresar a App, Precios Equipo Mitre ni Consulta clientes.
+        _quien_pl = planilla_simple.quien_actual()
+        _extra = f"&quien={urllib.parse.quote(_quien_pl)}" if _quien_pl else ""
+        with st.expander("Reporte a Germán", icon=":material/campaign:"):
+            for _i, _t in enumerate(seccion_german.TIPOS):
+                st.link_button(seccion_german.etiqueta_tipo(_t), f"{links_propios.LINK_REPORTES_GERMAN}{_extra}&tipo={_i}",
+                               use_container_width=True)
+            st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", use_container_width=True)
         machete_codigos_operacion()
         ticket_ui.mostrar()
-        st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:",
+                       use_container_width=True)
+        if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
+            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=":material/barcode_scanner:",
+                           use_container_width=True)
+    # El reloj con clima va justo arriba del Asistente (Edu, 19/12/2026).
+    with st.container(key="reloj_planilla"):
+        seccion_precios._reloj(con_clima=True)
+    st.markdown("<style>:has(> .st-key-reloj_planilla) { order: -2; }</style>", unsafe_allow_html=True)
     zona_plegar = st.container()  # lo que pliega la planilla cuando se usa el Asistente de abajo
     with st.container(key="planilla_cuerpo"):
         planilla_simple.mostrar()
     with zona_plegar:
         seccion_precios.plegar_escaner_si_asistente(".st-key-planilla_cuerpo", "📝 Volver a la planilla", False)
-    # Sigue la página: abajo de todo, el Asistente fijo (Edu, 19/12/2026).
-    st.markdown("<style>.st-key-pl_barra { --pl-abajo: 7rem; }</style>", unsafe_allow_html=True)
 
 # App con Android (en la nube): si hay una clave configurada, se pide una vez.
 CLAVE = str(SECRETOS.get("clave_acceso", "") or "")
@@ -1151,6 +1164,14 @@ def secciones_del_perfil() -> list[str]:
 
 # Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
 _SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada"}
+# 19/12/2026 (Edu): desde la planilla, Reporte a Germán abre con la persona ya elegida (?quien=) y el tipo (?tipo=).
+if st.query_params.get("quien"):
+    st.session_state.setdefault("pedido_de_app", st.query_params["quien"])
+    st.query_params.pop("quien", None)
+if st.query_params.get("tipo", "").isdigit():
+    if int(st.query_params["tipo"]) < len(seccion_german.TIPOS):
+        st.session_state["pedido_tipo"] = seccion_german.TIPOS[int(st.query_params["tipo"])]
+    st.query_params.pop("tipo", None)
 if st.query_params.get("seccion") in _SEC_VENTANA:
     st.session_state[_SEC_VENTANA[st.query_params["seccion"]]] = True
     st.query_params.pop("seccion", None)

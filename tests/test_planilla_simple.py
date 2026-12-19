@@ -21,12 +21,13 @@ def test_planilla_guarda_y_archiva(tmp_path, monkeypatch):
     at.run()
     assert not at.exception
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
+    assert all(c.disabled for c in at.checkbox)  # sin elegir quién sos, nada se activa (Edu, 19/12/2026)
     valores = [c.value for c in at.code]
     assert {"AAA111", "BBB222"} <= set(valores)  # serie
     assert "07790000000017" in valores  # GTIN
-    at.checkbox[0].check()
-    at.radio(key="pl_quien").set_value("Fernanda")
+    at.pills(key="pl_quien_0").set_value("Fernanda")
     at.run()
+    at.checkbox[0].check().run()
     at.button(key="pl_guardar").click().run()
     assert not at.exception
     pendientes = registro.leer().query("revisado_por == ''")
@@ -42,7 +43,7 @@ def test_planilla_no_pregunta_si_ya_entro(tmp_path, monkeypatch):
     at.query_params["planilla"] = ""
     at.run()
     assert not at.exception
-    assert not at.radio  # no pregunta "¿Quién sos?"
+    assert at.pills(key="pl_quien_0").value == "Fernanda"  # ya elegida
     assert any("N° de serie" in m.value for m in at.markdown)
     at.checkbox[0].check().run()
     at.button(key="pl_guardar").click().run()
@@ -60,7 +61,27 @@ def test_planilla_abre_sin_contrasena_aunque_haya_perfiles(tmp_path, monkeypatch
     assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada"]
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
-    assert len(at.sidebar.get("link_button")) == 2  # menú escondido: Reporte a Germán y Equipo TI (Edu, 19/12/2026)
+    html = " ".join(str(e.proto) for e in at.sidebar)
+    assert "Reporte a Germán" in html and "Equipo TI" in html and "Escáner de precios" not in html  # Edu, 19/12/2026
+
+
+def test_grupos_de_5_y_guardado_solo_al_abrir_otro(tmp_path, monkeypatch):
+    """Edu (19/12/2026): los pendientes se abren de a 5; al abrir otro grupo, lo tildado se guarda solo en Archivados."""
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    registro.guardar([_fila(f"S{i:03d}", f"0779000000{i:04d}") for i in range(12)])
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["persona_activa"] = "Claudia"
+    at.query_params["planilla-trazabilidad"] = ""
+    at.run()
+    assert not at.exception
+    assert len(at.checkbox) == 5
+    at.checkbox[0].check().run()
+    at.checkbox[1].check().run()
+    at.button(key="grp_btn_1").click().run()  # abre "6 a 10": lo tildado se guarda solo
+    assert not at.exception
+    assert len(registro.leer().query("revisado_por == ''")) == 10
+    assert len(registro.meses_archivados()) == 1
+    assert len(at.checkbox) == 5
 
 
 def test_fecha_corta():
