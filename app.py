@@ -689,8 +689,12 @@ else:
 def _probar_clave(con_aviso: bool) -> None:
     escrita = st.session_state.get("clave_ingresada")
     nombre, persona = perfiles.buscar(escrita, secretos()), None
+    if links_propios.activo(links_propios.MOSTRADOR):  # link Mostrador/Ventas: solo con el nombre de las 4 personas
+        nombre = None
     if not nombre:  # entra con su nombre como contraseña (Edu, 17/12/2026)
         nombre, persona = perfiles.buscar_nombre(escrita) or (None, None)
+    if nombre and links_propios.activo(links_propios.MOSTRADOR) and persona not in links_propios.PERSONAS_MOSTRADOR:
+        nombre = None
     if nombre:
         st.session_state.update(perfiles.al_entrar(nombre, persona))
         # 7/12/2026 (Edu): el Asistente va primero en todos los perfiles, así que la pantalla ya no baja sola a la
@@ -1100,6 +1104,10 @@ _SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", 
 if st.query_params.get("seccion") in _SEC_VENTANA:
     st.session_state[_SEC_VENTANA[st.query_params["seccion"]]] = True
     st.query_params.pop("seccion", None)
+# Link Mostrador/Ventas (Edu, 18/12/2026): la pantalla principal es Control de trazabilidad; el menú ☰ lleva al resto.
+LINK_MOSTRADOR = links_propios.activo(links_propios.MOSTRADOR) and bool(PERFIL) and "modo_trazabilidad" in secciones_del_perfil()
+if LINK_MOSTRADOR and not any(st.session_state.get(k) for k in DESPLEGABLES):
+    st.session_state["modo_trazabilidad"] = True
 PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
 
 # Fondos difuminados (pedido de Edu, 11/12/2026): una foto para el menú principal (frente de la farmacia), otra
@@ -4119,8 +4127,11 @@ def ir_a_herramienta(clave: str) -> None:
 if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py); el formato es el mismo
     with st.sidebar:
         st.markdown("### ☰ Menú")
-        st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
+        if not LINK_MOSTRADOR:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
+            st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
         for _c in secciones_del_perfil():
+            if LINK_MOSTRADOR and _c not in ("modo_german", "modo_trazabilidad"):
+                continue
             if _c == PAGINA:  # no se ofrece la sección donde ya estás (Edu, 18/12/2026)
                 continue
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
@@ -4141,10 +4152,14 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                     st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
             else:
                 st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+            if LINK_MOSTRADOR:
+                continue
             st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
                         f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
                         f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
+        if LINK_MOSTRADOR:
+            st.link_button("💲 Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, width="stretch")
         st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, en el menú de todos los perfiles (Edu, 18/12/2026)
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
@@ -4195,6 +4210,7 @@ if PAGINA:
                     ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
                     "</style>", unsafe_allow_html=True)
     with zona_volver:
+      if not LINK_MOSTRADOR:
         st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
 
 
@@ -4263,7 +4279,7 @@ with zona_ti, st.container(key="ti_grande"):
 if PAGINA:  # en una página no van Equipo TI ni Contactos grandes; en el menú ☰ sí (Edu, 18/12/2026)
     st.markdown("<style>.st-key-ti_grande" + ("" if EN_MENU else ", .st-key-contactos") + " { display: none !important; }</style>",
                 unsafe_allow_html=True)
-if EN_MENU and not ESCANER:
+if EN_MENU and not ESCANER and not LINK_MOSTRADOR:
     with st.sidebar:
         machete_codigos_operacion()
 with (st.sidebar if EN_MENU else st.container()), st.container(key="contactos"), st.expander("📇 Contactos"):
