@@ -30,7 +30,7 @@ import animacion
 import links_propios
 from cache_seguro import cache_objetos
 
-from lector import bonos, carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, zafiro
+from lector import bonos, carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, turnos, zafiro
 from lector.ofertas import Oferta
 
 AVISO_DIAS = 2  # avisar cuando falten estos días (o menos) para que venza el período
@@ -2933,8 +2933,32 @@ _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;just
  display:flex;flex-direction:column;align-items:center;justify-content:center;color:#156c76;text-align:center">
 <div id="f" style="font-size:19px;font-weight:800;letter-spacing:3px;color:#37474f"></div>
 <div style="line-height:1;margin:2px 0"><span id="h" style="font-size:62px;font-weight:900;letter-spacing:1px"></span><span id="s" style="font-size:20px;font-weight:700;color:#6b7b80"></span></div>
-<div id="c" style="font-size:20px;font-weight:700;color:#33691E;min-height:26px"></div></div></div>
+<div id="c" style="font-size:20px;font-weight:700;color:#33691E;min-height:26px"></div>
+<div id="t" style="line-height:1.15;margin-top:2px"><div id="te" style="font-size:12px;font-weight:700;color:#6b7b80"></div><div id="tc" style="font-size:20px;font-weight:800;color:#156c76"></div></div></div></div>
 <script>
+const TURNOS = __TURNOS__;  // [[inicio, fin], ...] en milisegundos: los turnos de quien se identificó (vacío si nadie)
+function dos(n) { return String(n).padStart(2, '0'); }
+// Cuánto falta para que termine el turno que está en curso o para que empiece el próximo (Edu, 19/12/2026).
+function turno() {
+  const ahora = Date.now(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
+  const e = document.getElementById('te'), c = document.getElementById('tc');
+  const actual = TURNOS.find(t => ahora >= t[0] && ahora < t[1]);
+  const proximo = actual ? null : TURNOS.find(t => t[0] > ahora);
+  if (!actual && !proximo) { e.textContent = ''; c.textContent = ''; return; }
+  const falta = (actual ? actual[1] : proximo[0]) - ahora;
+  if (actual) e.textContent = 'Termina tu turno en';
+  else e.textContent = falta >= 86400000 ? 'Tu próximo turno' : 'Empieza tu turno en';
+  if (falta >= 86400000) {
+    const d = new Date(proximo[0]);
+    c.textContent = d.toLocaleDateString('es-AR', {...z, weekday: 'short', day: 'numeric'}).replace('.', '') + ' ' +
+      d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', hour12: false});
+    c.style.fontSize = '16px';
+  } else {
+    const t = Math.floor(falta / 1000);
+    c.textContent = dos(Math.floor(t / 3600)) + ':' + dos(Math.floor(t % 3600 / 60)) + ':' + dos(t % 60);
+    c.style.fontSize = '20px';
+  }
+}
 function tic() {
   const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
   const t = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
@@ -2946,7 +2970,7 @@ function tic() {
   const mes = d.toLocaleDateString('es-AR', {...z, month: 'short'}).replace('.', '');
   document.getElementById('f').textContent = (dia + ' ' + num + ' ' + mes).toUpperCase();
 }
-tic(); setInterval(tic, 1000);
+tic(); turno(); setInterval(function () { tic(); turno(); }, 1000);
 __CLIMA__
 </script>"""
 # Clima de Santiago del Estero (Open-Meteo, sin clave; solo se piden las coordenadas de la ciudad) - Edu, 18/12/2026.
@@ -2969,7 +2993,27 @@ def _reloj(con_clima: bool = False) -> None:
     """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva
     también la fecha con el día y el clima de Santiago del Estero."""
     with st.container(key="reloj_visible"):  # el único iframe con alto: no se saca del flujo (app.py)
-        components.html(_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else ""), height=246)
+        html_reloj = _RELOJ.replace("__CLIMA__", _CLIMA if con_clima else "").replace("__TURNOS__", _turnos_de_la_sesion())
+        components.html(html_reloj, height=246)
+
+
+def _turnos_de_la_sesion() -> str:
+    """Los turnos de quien se identificó (sesión o ficha de la compu), como lista JSON para el contador del reloj.
+    "[]" si nadie se identificó o no tiene horario cargado (Edu, 19/12/2026)."""
+    import perfiles
+    persona = st.session_state.get("persona_activa")
+    if not persona:
+        try:
+            ficha = st.context.cookies.get("trz_ficha")
+            if perfiles.leer_ficha(ficha, st.secrets.to_dict()):
+                persona = perfiles.persona_de_ficha(ficha)
+                if (perfiles.leer_ficha(ficha, st.secrets.to_dict()) or "") == "Germán":
+                    persona = None
+        except Exception:
+            persona = None
+    if st.session_state.get("perfil") == "Germán":  # el ROC (Germán Ibarra) no figura en la tabla: no es Germán Francavilla
+        return "[]"
+    return turnos.para_reloj(persona)
 
 
 SEGUNDOS_CONSULTA = 60  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15 → 60)
