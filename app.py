@@ -967,11 +967,7 @@ if VERIFICADOR_PUBLICO:
         st.markdown("**Más opciones**")
         st.link_button("💲 Gestión de precios", links_propios.LINK_GESTION_PRECIOS, use_container_width=True)
         st.link_button("📨 Reportes a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
-        # 📇 Contactos se despliega ahí mismo, con todo a la vista (Edu, 18/12/2026).
-        with st.expander("📇 Contactos"):
-            import contactos_ui
-            contactos_ui.mostrar(secretos(), (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
-                                              if ICONO.exists() else ""))
+        # 📇 Contactos ya no va en este menú: está en Accesos rápidos del Asistente (Edu, 19/12/2026).
         st.link_button("🛠️ Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
@@ -985,8 +981,8 @@ if VERIFICADOR_PUBLICO:
 # Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,
 # debajo, el Asistente siempre a mano (Edu, 18/12/2026). Sin Equipo TI ni Contactos.
 ESCANER = perfiles.escaner(PERFIL)
-if ESCANER or EQUIPO_PUBLICO:
-    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
+if ESCANER or EQUIPO_PUBLICO:  # Contactos se ve solo en Precios Equipo Mitre (dentro de Accesos rápidos)
+    st.markdown("<style>.st-key-ti_grande" + (", .st-key-contactos" if ESCANER else "") + " { display: none !important; }</style>",
                 unsafe_allow_html=True)
 
 # ------------------------------------------------------------ orden de la pantalla
@@ -3768,6 +3764,10 @@ if consultas.ARCHIVO.exists():
         # Más buscados y Buscados que no se encontraron. El título es fijo (si cambia, en el celular se traba).
         with st.expander("📌 Accesos rápidos", key="accesos_y_buscados"):
             grilla_de_accesos(herramientas_de_accesos(bool(lista_ofertas), bool(items_cajones)))
+            with st.container(key="contactos"), st.popover("📇 Contactos", width="stretch"):  # Edu, 19/12/2026
+                import contactos_ui
+                contactos_ui.mostrar(secretos(), (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
+                                                  if ICONO.exists() else ""))
             titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
         categoria = st.session_state.get("consulta_cat")
@@ -4299,10 +4299,7 @@ if PAGINA:  # en una página no van Equipo TI ni Contactos grandes; en el menú 
 if EN_MENU and not ESCANER and not LINK_MOSTRADOR:
     with st.sidebar:
         machete_codigos_operacion()
-with (st.sidebar if EN_MENU else st.container()), st.container(key="contactos"), st.expander("📇 Contactos"):
-    import contactos_ui
-    contactos_ui.mostrar(secretos(), (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
-                                      if ICONO.exists() else ""))
+# 📇 Contactos ya no va en el ☰ Menú: está en el Asistente, dentro de Accesos rápidos (Edu, 19/12/2026).
 
 
 # ------------------------------------------------------------ pie de página (marca de agua)
