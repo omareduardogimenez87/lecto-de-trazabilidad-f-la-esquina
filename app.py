@@ -4168,8 +4168,25 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
             st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
             st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
+    # 19/12/2026 (Edu): al elegir algo del ☰ Menú, el menú se cierra solo (celular). Este oyente es fijo y no depende
+    # de la recarga: cierra con cada toque en un botón del menú (st-key-menu_*), también el segundo y los siguientes.
+    components.html("""<script>
+const w = window.parent, doc = w.document;
+if (!w.__cierraMenu) {
+  w.__cierraMenu = true;
+  doc.addEventListener("click", (e) => {
+    if (w.innerWidth > 800 || !e.target.closest) return;
+    if (!e.target.closest("[data-testid='stSidebar'] [class*='st-key-menu_'] button")) return;
+    setTimeout(() => {
+      const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+      if (b && b.offsetParent !== null) b.click();
+    }, 250);
+  }, true);
+}
+</script>""", height=0)
     if st.session_state.pop("_cerrar_menu", False):
         components.html("""<script>
+/* __NONCE__ */
 const doc = window.parent.document;
 if (window.parent.innerWidth <= 800) {
   let n = 0;
@@ -4179,7 +4196,7 @@ if (window.parent.innerWidth <= 800) {
     if (++n > 20) clearInterval(t);
   }, 150);
 }
-</script>""", height=0)
+</script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
