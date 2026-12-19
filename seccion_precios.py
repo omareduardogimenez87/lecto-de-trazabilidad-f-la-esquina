@@ -3202,8 +3202,13 @@ def _kiosco(titulo: str) -> None:
                 ".kiosco-esc { text-align: center; font-size: clamp(1.7rem, 8vw, 2.4rem); font-weight: 900; color: #0D47A1; margin-top: 1.2rem; }"
                 ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
                 "</style>"
-                f'<div class="kiosco-hola">¡Bienvenido!</div><div class="kiosco-nombre">{html.escape(titulo)}</div>'
-                '<div class="kiosco-esc">Escaneá tu producto</div>', unsafe_allow_html=True)
+                f'<div class="kiosco-hola" translate="no">¡Bienvenido!</div><div class="kiosco-nombre" translate="no">{html.escape(titulo)}</div>'
+                '<div class="kiosco-esc" translate="no">Escaneá tu producto</div>', unsafe_allow_html=True)
+    # El traductor automático del navegador del celular lo cambiaba a "Escaneará tu producto" (Edu, 19/12/2026): la
+    # página se marca en español y "no traducir".
+    components.html("<script>const d=window.parent.document.documentElement;d.setAttribute('lang','es');d.setAttribute('translate','no');"
+                    "if(!window.parent.document.querySelector('meta[name=google]')){const m=window.parent.document.createElement('meta');"
+                    "m.name='google';m.content='notranslate';window.parent.document.head.appendChild(m);}</script>", height=0)
 
 
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
