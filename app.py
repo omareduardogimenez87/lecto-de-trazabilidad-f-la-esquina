@@ -761,6 +761,16 @@ def _probar_clave(con_aviso: bool) -> None:
         st.session_state["clave_mal"] = con_aviso
 
 
+def _entrar_por_dibujo(persona: str | None) -> None:
+    """Precios Equipo Mitre: al tocar su dibujo, la persona inicia sesión con su perfil (Edu, 19/12/2026)."""
+    entrada = {v[1]: v[0] for v in perfiles.ENTRADAS.values()}
+    nombre = entrada.get(persona or "")
+    if nombre and persona in links_propios.PERSONAS_PRECIOS:
+        st.session_state.update(perfiles.al_entrar(nombre, persona))
+        for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
+            st.session_state.pop(_k, None)
+
+
 def _salir_del_perfil() -> None:
     st.session_state["borrar_ficha"] = True  # la compu deja de recordar el perfil
     en_linea.salir()  # deja de figurar en línea enseguida
@@ -1071,13 +1081,10 @@ if VERIFICADOR_PUBLICO:
         # Edu, 19/12/2026: "Iniciar sesión" para ver todas las opciones de la app (Gestión de precios y Reportes a Germán).
         with st.container(key="iniciar_sesion_menu"):
             st.markdown("🔐 **Iniciá sesión** para ver todas las opciones de la app")
-            st.text_input("Tu nombre", key="clave_ingresada", on_change=_probar_clave, args=(False,),
-                          placeholder="Tu nombre, en minúscula", label_visibility="collapsed")
-            st.button("🔓 Iniciar sesión", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
-                      args=(True,))
-            st.caption("Tu nombre es tu contraseña (por ejemplo: joha). Entra sola cuando esté bien.")
-            if st.session_state.pop("clave_mal", False):
-                st.error("Nombre incorrecto. Probá de nuevo.")
+            # Como en Mostrador (Edu, 19/12/2026): al tocar el dibujo ya entra, sin escribir nada.
+            _gente_p = quien_sos.cargar_usuarios()
+            _quienes_p = {n: _gente_p[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_p}
+            quien_sos.botones(_quienes_p, "pl_precios_entrar", al_elegir=_entrar_por_dibujo, titulo="Tocá tu nombre")
         st.markdown("<style>.st-key-iniciar_sesion_menu { border: 2px solid #8BC34A; border-radius: 1rem; padding: .8rem;"
                     " background: linear-gradient(180deg, #F1F8E9, #ffffff); }"
                     ".st-key-iniciar_sesion_menu button { min-height: 3rem; border-radius: .8rem; font-weight: 800; }"

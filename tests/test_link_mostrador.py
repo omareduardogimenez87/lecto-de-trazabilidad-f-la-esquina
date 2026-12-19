@@ -61,10 +61,10 @@ def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path,
     assert not at.exception
     html = " ".join(str(e.proto) for e in at.sidebar)
     assert "Iniciá sesión" in html and "Codigos Dto.% Laboratorio/Proveed." in html
-    for mal in ("silvia", "omar", "perfu", "roc"):
-        at.text_input(key="clave_ingresada").input(mal).run()
-        assert not at.session_state["entro"] if "entro" in at.session_state else True
-    at.text_input(key="clave_ingresada").input("joha").run()
+    personas = [o for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") for o in p.options]
+    assert personas and not any("Silvia" in o or "Yessi" in o or "Omar" in o or "Claudia" in o for o in personas)
+    pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any("Johana" in o or "Joha" in o for o in p.options))
+    pill.set_value(next(o for o in pill.options if "Joha" in o)).run()
     assert not at.exception and at.session_state["persona_activa"] == "Johana"
     llamadas.clear()
     at.run()
