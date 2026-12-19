@@ -195,7 +195,9 @@ claves: servicio penitenciario federal, penitenciario, spf, sinval, sin val
 estado: ✅ confirmado por Edu (18/12/2026)
 1. Primero se valida en la plataforma **SINVAL**: https://sinval.ddaval.com.ar/
 2. Convenio **Compañía** (receta manuscrita).
-- ⚠️ A confirmar con Germán: el paso a paso dentro de SINVAL y cómo se carga después en Zafiro (todavía no lo tenemos).
+3. Número de afiliado: el del carnet tiene 7 dígitos y termina en "00". En SINVAL se escribe **00** adelante, los primeros dígitos, y los **2 últimos** después de una barra "/". Ejemplo inventado: carnet 1234500 → **0012345/00**.
+- ⚠️ A confirmar con Edu: que el formato del ejemplo sea exacto y si los 2 últimos dígitos cambian en un familiar.
+- ⚠️ A confirmar con Germán: el resto del paso a paso dentro de SINVAL y cómo se carga después en Zafiro.
 
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
