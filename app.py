@@ -1119,6 +1119,13 @@ _ESTILO_ASISTENTE_ABAJO = ("<style>:has(> .st-key-zona_asistente) { order: -1; }
 if EQUIPO_PUBLICO:
     st.markdown(_ESTILO_ASISTENTE_ABAJO, unsafe_allow_html=True)
 zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de una opción (Edu, 18/12/2026)
+if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.get("persona_activa"):
+    # Edu, 19/12/2026: al elegir el avatar en Precios Equipo Mitre, "Bienvenido/a" + el nombre, arriba de todo.
+    with zona_volver:
+        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(st.session_state["persona_activa"]))}</b> 👋</div>'
+                    "<style>.bienvenida { text-align: center; font-family: 'Palatino Linotype', Georgia, serif; font-size: 1.5rem;"
+                    " color: #0D47A1; margin: .2rem 0 .4rem; } .bienvenida b { font-style: italic; }</style>",
+                    unsafe_allow_html=True)
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
     st.session_state["ventana_nueva"] = True

@@ -66,6 +66,7 @@ def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path,
     pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any("Johana" in o or "Joha" in o for o in p.options))
     pill.set_value(next(o for o in pill.options if "Joha" in o)).run()
     assert not at.exception and at.session_state["persona_activa"] == "Johana"
+    assert any("Bienvenido/a" in m.value and "Johana" in m.value for m in at.markdown)
     llamadas.clear()
     at.run()
     assert llamadas == [True]  # el reloj (con el contador de turno) sigue con la sesión iniciada
