@@ -848,17 +848,18 @@ def _fila_perfil(persona: str | None = None, usuarios: dict | None = None) -> No
     desplegable con ✏️ Mi dibujo y 🔄 Cambiar de usuario (Edu, 18/12/2026). 🚪 Salir va al final (_boton_salir)."""
     quien = quien_sos.sos(persona, usuarios) if persona and usuarios and persona in usuarios else ""
     with st.container(key="fila_perfil"):
-        st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{_cara_de(persona, usuarios)}</span><span>'
-                    f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b>'
-                    + (f'<small>{html.escape(quien)}</small>' if quien and quien != PERFIL else "") + '</span></div>',
-                    unsafe_allow_html=True)
-    if persona and usuarios and perfiles.yo(PERFIL) == "Omar":
-        # Edu, 19/12/2026: en el menú de Omar no va "Cambiar de usuario"; va cuánta gente está en línea y, con un
-        # desplegable, quiénes son.
-        en_linea.mostrar(persona, PERFIL)
-    elif persona and usuarios:
+        if not (persona and usuarios and persona in usuarios):
+            st.markdown(f'<div class="sesion-perfil"><span class="sesion-ico">{_cara_de(persona, usuarios)}</span><span>'
+                        f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b></span></div>',
+                        unsafe_allow_html=True)
+    if persona and usuarios:
+        # Edu, 19/12/2026: al tocar la tarjeta con el dibujo se abre el desplegable con ✏️ y 🔄 Cambiar de usuario.
+        _et = f"✅ Entraste como **{PERFIL}**" + (f" · {quien}" if quien and quien != PERFIL else "")
         with st.container(key="fila_av_arriba"):
-            quien_sos.fila_de_avatares(persona, usuarios, "activa", "_arriba", en_secciones=False, compacta=True)
+            quien_sos.fila_de_avatares(persona, usuarios, "activa", "_arriba", en_secciones=False, compacta=True,
+                                       etiqueta=_et)
+    if persona and usuarios and perfiles.yo(PERFIL) == "Omar":
+        en_linea.mostrar(persona, PERFIL)
 
 
 def _boton_salir() -> None:
