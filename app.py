@@ -992,8 +992,23 @@ if links_propios.planilla_activa():
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:",
                        use_container_width=True)
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
-            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=":material/barcode_scanner:",
+            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=":material/price_check:",
                            use_container_width=True)
+    # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
+    # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.
+    st.markdown("""<style>
+[data-testid="stSidebar"] a[data-testid^="stBaseLinkButton"], [data-testid="stSidebar"] button { justify-content: flex-start !important; text-align: left !important; }
+[data-testid="stSidebar"] a[data-testid^="stBaseLinkButton"] p, [data-testid="stSidebar"] button p, [data-testid="stSidebar"] summary p { text-align: left !important; }
+.st-key-ticket_wa_pop [data-testid="stPopoverButton"] { height: auto; min-height: 2.5rem; }
+.st-key-ticket_wa_pop [data-testid="stPopoverButton"] > div:first-child { flex: 1 1 auto; justify-content: flex-start !important; }
+.st-key-ticket_wa_pop [data-testid="stPopoverButton"] * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; text-align: left !important; }
+.st-key-ticket_wa_pop button p::after { content: " Ventas Online" !important; }
+body:has([data-testid="stSidebarCollapseButton"]) .cinta-fiestas { display: none !important; }
+.cinta-fiestas { position: fixed !important; top: .55rem; left: 8.6rem; right: 3.2rem; z-index: 1000001; margin: 0 !important;
+  padding: .35rem .3rem !important; font-size: 1rem !important; border-radius: 12px; }
+.cinta-fiestas:after { font-size: 1.2rem !important; }
+[data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] .cinta-fiestas) { position: absolute; height: 0; margin: 0; }
+</style>""", unsafe_allow_html=True)
     # El reloj con clima va justo arriba del Asistente (Edu, 19/12/2026).
     with st.container(key="reloj_planilla"):
         seccion_precios._reloj(con_clima=True)
