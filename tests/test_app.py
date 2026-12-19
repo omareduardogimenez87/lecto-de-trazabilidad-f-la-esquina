@@ -753,7 +753,7 @@ def _png():
 
 def test_contactos_en_un_desplegable_con_ventas_online():
     at = AppTest.from_file(APP, default_timeout=60).run()
-    contactos = [e for e in at.expander if e.label == "📇 Contactos"]
+    contactos = [e for e in at.get("popover") if any("Página oficial" in m.value for m in e.markdown)]  # Edu, 19/12/2026: en Accesos rápidos
     assert contactos and not at.exception
     textos = [m.value for m in contactos[0].markdown]
     assert any("Página oficial" in t for t in textos) and any("Sucursal Mitre" in t for t in textos)
@@ -1774,7 +1774,7 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     assert any("tickets" in u for u in urls) and at.sidebar.get("number_input")
     assert not any("consulta-clientes" in u or "planilla-trazabilidad" in u for u in urls)  # sin esos botones
     assert not any("Iniciar sesión" in b.label for b in at.sidebar.get("link_button"))
-    assert any("Contactos" in e.label for e in at.sidebar.get("expander"))  # desplegable ahí mismo
+    assert not any("Contactos" in e.label for e in at.sidebar.get("expander"))  # Edu, 19/12/2026: Contactos pasó a Accesos rápidos del Asistente
     # Al final de la página va el Asistente completo (Edu, 18/12/2026), sin secciones de otros perfiles
     assert any("Asistente La Esquina" in m.value for m in at.markdown)
     assert any("st-key-desplegable_modo_trazabilidad" in m.value and "display: none" in m.value for m in at.markdown)

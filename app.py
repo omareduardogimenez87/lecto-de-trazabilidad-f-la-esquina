@@ -969,11 +969,7 @@ if VERIFICADOR_PUBLICO:
         st.markdown("**Más opciones**")
         st.link_button("💲 Gestión de precios", links_propios.LINK_GESTION_PRECIOS, use_container_width=True)
         st.link_button("📨 Reportes a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
-        # 📇 Contactos se despliega ahí mismo, con todo a la vista (Edu, 18/12/2026).
-        with st.expander("📇 Contactos"):
-            import contactos_ui
-            contactos_ui.mostrar(secretos(), (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
-                                              if ICONO.exists() else ""))
+        # 📇 Contactos ya no va en este menú: está en Accesos rápidos del Asistente (Edu, 19/12/2026).
         st.link_button("🛠️ Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
@@ -987,8 +983,8 @@ if VERIFICADOR_PUBLICO:
 # Perfil "Escáner de Precios" (Edu, 17/12/2026): el escáner grande arriba con la lista, Imprimir todos y Limpiar y,
 # debajo, el Asistente siempre a mano (Edu, 18/12/2026). Sin Equipo TI ni Contactos.
 ESCANER = perfiles.escaner(PERFIL)
-if ESCANER or EQUIPO_PUBLICO:
-    st.markdown("<style>.st-key-ti_grande, .st-key-contactos { display: none !important; }</style>",
+if ESCANER or EQUIPO_PUBLICO:  # Contactos se ve solo en Precios Equipo Mitre (dentro de Accesos rápidos)
+    st.markdown("<style>.st-key-ti_grande" + (", .st-key-contactos" if ESCANER else "") + " { display: none !important; }</style>",
                 unsafe_allow_html=True)
 
 # ------------------------------------------------------------ orden de la pantalla
@@ -3781,6 +3777,10 @@ if consultas.ARCHIVO.exists():
         # Más buscados y Buscados que no se encontraron. El título es fijo (si cambia, en el celular se traba).
         with st.expander("📌 Accesos rápidos", key="accesos_y_buscados"):
             grilla_de_accesos(herramientas_de_accesos(bool(lista_ofertas), bool(items_cajones)))
+            with st.container(key="contactos"), st.popover("📇 Contactos", width="stretch"):  # Edu, 19/12/2026
+                import contactos_ui
+                contactos_ui.mostrar(secretos(), (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
+                                                  if ICONO.exists() else ""))
             titulo_con_ayuda("🗣️ **Pedile al Asistente informes o abrir un botón**",  # frases de este perfil (7/12/2026)
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
         categoria = st.session_state.get("consulta_cat")
@@ -4181,8 +4181,25 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
             st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
             st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
+    # 19/12/2026 (Edu): al elegir algo del ☰ Menú, el menú se cierra solo (celular). Este oyente es fijo y no depende
+    # de la recarga: cierra con cada toque en un botón del menú (st-key-menu_*), también el segundo y los siguientes.
+    components.html("""<script>
+const w = window.parent, doc = w.document;
+if (!w.__cierraMenu) {
+  w.__cierraMenu = true;
+  doc.addEventListener("click", (e) => {
+    if (w.innerWidth > 800 || !e.target.closest) return;
+    if (!e.target.closest("[data-testid='stSidebar'] [class*='st-key-menu_'] button")) return;
+    setTimeout(() => {
+      const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+      if (b && b.offsetParent !== null) b.click();
+    }, 250);
+  }, true);
+}
+</script>""", height=0)
     if st.session_state.pop("_cerrar_menu", False):
         components.html("""<script>
+/* __NONCE__ */
 const doc = window.parent.document;
 if (window.parent.innerWidth <= 800) {
   let n = 0;
@@ -4192,7 +4209,7 @@ if (window.parent.innerWidth <= 800) {
     if (++n > 20) clearInterval(t);
   }, 150);
 }
-</script>""", height=0)
+</script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
@@ -4214,9 +4231,16 @@ if PAGINA:
     # inferior que se desliza con la página (sticky) y queda siempre a mano. Compacta: sin título ni Accesos rápidos,
     # y si hay resultados largos, con su propio scroll. Los cuadros "Ir a otra sección" de abajo sobran: está el menú ☰.
     if not ESCANER:
-        st.markdown(_ESTILO_ASISTENTE_ABAJO, unsafe_allow_html=True)
+        # 19/12/2026 (Edu): el Asistente conserva su formato original (cuadro con borde, encabezado y accesos), sin
+        # barra blanca pegada ni recortes. Va al final de la opción.
+        st.markdown("<style>:has(> .st-key-zona_asistente) { order: 99; }"
+                    ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
+                    "</style>", unsafe_allow_html=True)
+    # 19/12/2026 (Edu): dentro de una opción, la protagonista es la opción: sin "Volver al menú" ni "Felices Fiestas"
+    # (el ☰ Menú tiene 🏠 Inicio). Si no hay menú ☰ (Consulta clientes, etc.) el botón se mantiene.
+    st.markdown("<style>.cinta-fiestas { display: none !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
-      if not LINK_MOSTRADOR:
+      if not LINK_MOSTRADOR and not (EN_MENU and not ESCANER):
         st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
 
 
@@ -4288,10 +4312,7 @@ if PAGINA:  # en una página no van Equipo TI ni Contactos grandes; en el menú 
 if EN_MENU and not ESCANER and not LINK_MOSTRADOR:
     with st.sidebar:
         machete_codigos_operacion()
-with (st.sidebar if EN_MENU else st.container()), st.container(key="contactos"), st.expander("📇 Contactos"):
-    import contactos_ui
-    contactos_ui.mostrar(secretos(), (f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:1.6rem; width:1.6rem;">'
-                                      if ICONO.exists() else ""))
+# 📇 Contactos ya no va en el ☰ Menú: está en el Asistente, dentro de Accesos rápidos (Edu, 19/12/2026).
 
 
 # ------------------------------------------------------------ pie de página (marca de agua)
