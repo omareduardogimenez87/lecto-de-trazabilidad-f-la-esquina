@@ -16,6 +16,7 @@ BASE = "https://trazabilidad-mitre.streamlit.app/~/+/"
 LINK_CLIENTES = BASE + "?consulta-clientes"
 LINK_PRECIOS = BASE + "?consulta-precios"
 LINK_PLANILLA = BASE + "?planilla-trazabilidad"
+LINK_MOSTRADOR = BASE + "?mostrador"  # se publica en otro hilo (Edu, 19/12/2026)
 # Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
 # (ficha de 12 horas) y entra sin volver a pedir la contraseña.
 LINK_APP = BASE

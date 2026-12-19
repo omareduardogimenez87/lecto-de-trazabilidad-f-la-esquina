@@ -4118,6 +4118,12 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, en el menú de todos los perfiles (Edu, 18/12/2026)
+        if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
+            st.markdown("**🔗 Otros accesos**")
+            st.link_button("🛒 Auto Consultas Clientes", links_propios.LINK_CLIENTES, width="stretch")
+            st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
+            st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
+            st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
