@@ -732,7 +732,7 @@ else:
     CLAVES_PERFILES = {}
 
 
-PERFILES_LINK_PRINCIPAL = perfiles.PERFILES_LINK_PRINCIPAL if not secretos().get("entran_todos_los_perfiles") else tuple(perfiles.PERFILES)  # el secreto es solo para las pruebas
+PERFILES_LINK_PRINCIPAL = getattr(perfiles, "PERFILES_LINK_PRINCIPAL", ("Omar", "Germán")) if not secretos().get("entran_todos_los_perfiles") else tuple(perfiles.PERFILES)  # el secreto es solo para las pruebas
 
 
 def _probar_clave(con_aviso: bool) -> None:
