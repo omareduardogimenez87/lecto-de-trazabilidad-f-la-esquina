@@ -139,9 +139,9 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v9')) {
+if (!doc.getElementById('script-cargando-v10')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v9';
+  s.id = 'script-cargando-v10';
   s.textContent = `(() => {
     const ANIMACIONES = __ANIMACIONES__;
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
@@ -225,7 +225,7 @@ if (!doc.getElementById('script-cargando-v9')) {
     function app() { return document.querySelector('[data-testid="stApp"]'); }
     function trabajando() { const a = app(); return !!a && a.getAttribute('data-test-script-state') === 'running'; }
     function sacar() {
-      clearInterval(reloj); clearTimeout(rota); if (mira) mira.disconnect();
+      clearInterval(reloj); clearInterval(rota); if (mira) mira.disconnect();
       reloj = rota = mira = null;
       const c = document.getElementById('aviso-cargando');
       if (c) { c.classList.add('saliendo'); setTimeout(() => c.remove(), 250); }
@@ -257,6 +257,12 @@ if (!doc.getElementById('script-cargando-v9')) {
         + (esNavidad() ? '<div class="aviso-fiesta">' + fiesta() + '</div>' : '') + '</div>';
       document.body.appendChild(c);
       pintarInfo();
+      // En una carga larga la animación va cambiando cada 2,5 segundos (Edu, 19/12/2026)
+      clearInterval(rota);
+      rota = setInterval(() => {
+        const esc = document.querySelector('#aviso-cargando .aviso-escena');
+        if (esc) esc.innerHTML = siguienteAnimacion().html;
+      }, 2500);
       // Se saca cuando la app terminó: dejó de trabajar y siguió quieta un momento
       // (a veces se vuelve a dibujar una o dos veces seguidas). Tope: 2 minutos.
       const inicio = Date.now();
