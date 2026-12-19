@@ -100,8 +100,8 @@ ANIMACIONES = [
     {"nombre": "ruedita", "navidad": False,
      "html": '<div class=\'an-ruedita\'></div>',
      "css": """
-      .an-ruedita { position: absolute; left: 50%; top: 50%; margin: -2.2rem 0 0 -2.2rem; width: 4.4rem; height: 4.4rem; border-radius: 50%;
-        border: .5rem solid rgba(139,90,158,.2); border-top-color: #8B5A9E; animation: an-gira .9s linear infinite; }
+      .an-ruedita { position: absolute; left: 50%; top: 50%; margin: -2.4rem 0 0 -2.4rem; width: 4.8rem; height: 4.8rem; border-radius: 50%; box-sizing: border-box;
+        border-style: solid; border-width: .55rem; border-color: #8B5A9E #8B5A9E rgba(139,90,158,.18) rgba(139,90,158,.18); animation: an-gira .9s linear infinite; }
       @keyframes an-gira { to { transform: rotate(360deg); } }"""},
     {"nombre": "puntos", "navidad": False,
      "html": '<div class=\'an-puntos\'><i></i><i></i><i></i></div>',
