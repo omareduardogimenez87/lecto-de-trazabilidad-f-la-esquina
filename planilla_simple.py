@@ -291,7 +291,13 @@ def _preguntar_quien() -> str | None:
     previa = _de_la_sesion()
     if previa in usuarios and st.session_state.get("pl_quien") not in usuarios:
         quien_sos._poner(usuarios, "pl_quien", previa)  # ya había entrado: queda elegida
-    quien_sos.botones(usuarios, "pl_quien", titulo="¿Quién sos? Tocá tu nombre")
+    elegida = quien_actual()
+    if elegida in usuarios:
+        # Edu, 19/12/2026: ya elegida, los dibujos se pliegan en una tarjeta; al tocarla: ✏️ y 🔄 Cambiar de usuario.
+        quien_sos.fila_de_avatares(elegida, usuarios, "pl_quien", "_pl", en_secciones=False, compacta=True,
+                                   etiqueta=f"✅ Sos **{quien_sos.sos(elegida, usuarios)}**")
+    else:
+        quien_sos.botones(usuarios, "pl_quien", titulo="¿Quién sos? Tocá tu nombre")
     return quien_actual()
 
 
