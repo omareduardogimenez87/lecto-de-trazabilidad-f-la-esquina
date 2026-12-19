@@ -481,15 +481,17 @@ if MARCA_DE_AGUA.exists():
         </style>""",
         unsafe_allow_html=True,
     )
-if seccion_precios.FESTIVO:  # "¡Felices Fiestas!" bien arriba, sobre el logo, en todas las pantallas (Edu, 18/12/2026)
-    st.markdown(seccion_precios._CINTA_FESTIVA, unsafe_allow_html=True)
 _PUBLICO_SIMPLE = (links_propios.activo(links_propios.CLIENTES) or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
+# "¡Felices Fiestas!" bien arriba, sobre el logo, en todas las pantallas (Edu, 18/12/2026); en las dos consultas de precios
+# va debajo del reloj (Edu, 19/12/2026).
+if seccion_precios.FESTIVO and not _PUBLICO_SIMPLE:
+    st.markdown(seccion_precios._CINTA_FESTIVA, unsafe_allow_html=True)
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
     links_propios.aplicar("clientes" if links_propios.activo(links_propios.CLIENTES) else "precios")
-    st.markdown(
+    seccion_precios.LOGO_PUBLICO = (
         f"""<div class="logo-publico" style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
         {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
-        <span>Farmacia La Esquina · Sucursal MITRE</span></div>""", unsafe_allow_html=True)
+        <span>Farmacia La Esquina · Sucursal MITRE</span></div>""")
 elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?planilla) no lleva el título grande
     if ICONO.exists():
         st.markdown(
@@ -991,6 +993,17 @@ if ESCANER or EQUIPO_PUBLICO:  # Contactos se ve solo en Precios Equipo Mitre (d
 # El Asistente se arma más abajo en el código, pero se dibuja en zona_asistente.
 # 4/12/2026: el orden depende del perfil con que se entró (perfiles.py, "orden"); las farmacéuticas
 # ven primero Trazabilidad, después Reportes a Germán, el Asistente y al final Precios.
+# El Asistente compacto, pegado al borde de abajo, que se desliza con la página (18/12/2026; Precios Equipo Mitre, 19/12/2026).
+_ESTILO_ASISTENTE_ABAJO = ("<style>:has(> .st-key-zona_asistente) { order: 99; position: sticky; bottom: 0; z-index: 60; }"
+                           ".st-key-zona_asistente { background: #fff; border-top: 2px solid #8B5A9E66;"
+                           " box-shadow: 0 -4px 12px #0002; max-height: 55vh; overflow-y: auto; padding: .3rem .5rem; }"
+                           ".st-key-zona_asistente .st-key-encabezado_asistente, .st-key-zona_asistente .st-key-accesos_y_buscados,"
+                           " .st-key-zona_asistente .st-key-contactos { display: none !important; }"
+                           ".st-key-zona_asistente .st-key-consultas { border: none; padding: 0; }"
+                           ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
+                           "</style>")
+if EQUIPO_PUBLICO:
+    st.markdown(_ESTILO_ASISTENTE_ABAJO, unsafe_allow_html=True)
 zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de una opción (Edu, 18/12/2026)
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
