@@ -253,3 +253,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (19/12): en el Asistente (y Precios Equipo Mitre) el 📷 del buscador abre directo la cámara trasera, como escáner, no la galería (lector/barra.py, capture=environment). Lee código de barras y, si no, el nombre impreso. Edu confirmó que sirve solo cámara.
 - 19/12: test_link_mostrador ajustado: en ?mostrador "Reportar a Germán" del ☰ Menú es un desplegable (menu_modo_german + menu_reporte_N), ya no un botón suelto.
 - 19/12 (Edu): encabezado 'Farmacia La Esquina · Sucursal MITRE'; reloj nuevo en círculo translúcido (fecha 'VIE 18 DIC' arriba, hora grande, clima abajo).
+- 19/12 (Edu): Auto Consultas Clientes: orden título → flechas → lector (barras de fondo, cursor al centro) → reloj abajo; títulos dibujados con CSS para que el traductor del celular no los cambie.

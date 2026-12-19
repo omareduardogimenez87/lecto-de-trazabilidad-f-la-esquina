@@ -3110,7 +3110,7 @@ def plegar_escaner_si_asistente() -> None:
 
 
 @st.fragment(run_every=0.5)
-def _reloj_o_precio(equipo: bool = True, con_clima: bool = False) -> None:
+def _reloj_o_precio(equipo: bool = True, con_clima: bool = False, con_reloj: bool = True) -> None:
     """El precio escaneado ocupa el lugar del reloj (Edu, 18/12/2026): el reloj desaparece mientras se ve el precio.
     Precios Equipo Mitre: 1 minuto y se suma a la lista. Consultar Precios (clientes): el tiempo de clientes."""
     import time
@@ -3126,11 +3126,12 @@ def _reloj_o_precio(equipo: bool = True, con_clima: bool = False) -> None:
             st.session_state["_verif_mostrando"] = True
             if not equipo:  # clientes: mientras dura el cartel, desde Felices Fiestas hasta "Escaneá tu producto" se esconde (Edu, 19/12/2026)
                 st.markdown("<style>[data-testid='stElementContainer']:has(.cinta-fiestas), [data-testid='stElementContainer']:has(.logo-publico),"
-                            " .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
+                            " .st-key-reloj_clientes, .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
             st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
     else:
         _fin_del_cuadro()
-        _reloj(con_clima=con_clima)
+        if con_reloj:
+            _reloj(con_clima=con_clima)
 
 
 def _lista_para_imprimir(con_fotos: bool = True) -> None:
@@ -3209,15 +3210,36 @@ def _kiosco(titulo: str) -> None:
                  f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(9px); }}"
                  "[data-testid='stAppViewContainer'], [data-testid='stHeader'] { background: transparent !important; }"
                  "[data-testid='stAppViewContainer'] { position: relative; z-index: 1; }")
+    import random
+    azar, x, barras = random.Random(4), 0, []
+    while x < 360:  # barras de fondo del lector (dibujo de un código de barras)
+        w = azar.choice([2, 3, 4, 6])
+        barras.append(f'<rect x="{x}" y="0" width="{w}" height="100" fill="#156c76"/>')
+        x += w + azar.choice([2, 3, 5, 7])
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="100" preserveAspectRatio="none" viewBox="0 0 360 100">'
+           + "".join(barras) + "</svg>")
+    barras_b64 = base64.b64encode(svg.encode()).decode()
+    # Los títulos se dibujan con CSS (::before): el traductor automático del celular no los toca (Edu, 19/12/2026).
     st.markdown(f"<style>{fondo}"
+                ".kiosco-hola::before { content: '¡Bienvenido!'; } .kiosco-esc::before { content: 'Escaneá tu producto'; }"
+                f".kiosco-nombre::before {{ content: '{titulo}'; }}"
                 ".kiosco-hola { text-align: center; font-size: clamp(2.4rem, 11vw, 3.6rem); font-weight: 900; color: #0D47A1;"
                 " line-height: 1.1; margin-top: .6rem; }"
                 ".kiosco-nombre { text-align: center; font-size: 1.05rem; font-weight: 700; color: #37474f; }"
                 ".kiosco-esc { text-align: center; font-size: clamp(1.7rem, 8vw, 2.4rem); font-weight: 900; color: #0D47A1; margin-top: 1.2rem; }"
                 ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
+                # Lector: barras de fondo, línea roja y la caja con el cursor en el centro (Edu, 19/12/2026)
+                ".st-key-pistola_verificador .dibujo-barras { display: none; }"
+                ".st-key-pistola_verificador .st-key-pistola { position: relative; overflow: hidden; padding: 3rem 1.4rem !important; }"
+                ".st-key-pistola_verificador .st-key-pistola::before { content: ''; position: absolute; inset: 0; opacity: .16;"
+                f" background: url(data:image/svg+xml;base64,{barras_b64}) center/100% 100%; pointer-events: none; }}"
+                ".st-key-pistola_verificador .st-key-pistola::after { content: ''; position: absolute; left: 0; right: 0; top: 50%;"
+                " height: 3px; background: rgba(229,57,53,.65); pointer-events: none; }"
+                ".st-key-pistola_verificador .st-key-pistola [data-testid='stElementContainer'] { position: relative; z-index: 2; }"
+                ".st-key-pistola_verificador .st-key-pistola input { text-align: center; }"
                 "</style>"
-                f'<div class="kiosco-hola" translate="no">¡Bienvenido!</div><div class="kiosco-nombre" translate="no">{html.escape(titulo)}</div>'
-                '<div class="kiosco-esc" translate="no">Escaneá tu producto</div>', unsafe_allow_html=True)
+                '<div class="kiosco-hola" translate="no"></div><div class="kiosco-nombre" translate="no"></div>'
+                '<div class="kiosco-esc" translate="no"></div>', unsafe_allow_html=True)
     # El traductor automático del navegador del celular lo cambiaba a "Escaneará tu producto" (Edu, 19/12/2026): la
     # página se marca en español y "no traducir".
     components.html("<script>const d=window.parent.document.documentElement;d.setAttribute('lang','es');d.setAttribute('translate','no');"
@@ -3256,6 +3278,9 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
+    if resultado_arriba:  # clientes: el reloj va debajo del lector (Edu, 19/12/2026)
+        with st.container(key="reloj_clientes"):
+            _reloj(con_clima=True)
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
         _escanear_con_foto()
     _cinta()  # "Felices Fiestas" abajo del escáner
@@ -3265,7 +3290,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     if equipo:
         _lista_para_imprimir()
     with zona_reloj:
-        _reloj_o_precio(equipo=equipo, con_clima=resultado_arriba)
+        _reloj_o_precio(equipo=equipo, con_clima=resultado_arriba, con_reloj=not resultado_arriba)
     # Edu (18/12/2026): sin los botones grandes "Consulta clientes" ni "Ingresar a App Compa IA" en la página;
     # quedan en el menú escondido de arriba a la izquierda (app.py).
 
