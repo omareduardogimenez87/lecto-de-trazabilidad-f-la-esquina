@@ -86,3 +86,18 @@ def test_planilla_el_contador_aparece_apenas_se_toca_el_nombre(tmp_path, monkeyp
     at.pills(key="pl_quien_0").set_value("Fernanda")
     at.run()
     assert turnos_del_reloj() and turnos_del_reloj()[0] not in ("[]", "")
+
+
+def test_un_solo_reloj_en_cada_pantalla():
+    """Edu, 19/12/2026: el reloj va adentro del recuadro del Asistente; no se repite aparte (clientes no tiene Asistente)."""
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    app = str(Path(__file__).resolve().parent.parent / "app.py")
+    for link in ("consulta-precios", "planilla-trazabilidad", "consulta-clientes"):
+        at = AppTest.from_file(app, default_timeout=60)
+        at.query_params[link] = ""
+        at.run()
+        assert not at.exception, link
+        assert len([e for e in at.get("iframe") if "const TURNOS" in e.proto.srcdoc]) == 1, link
