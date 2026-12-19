@@ -461,7 +461,7 @@ def boton(seccion: str, titulo: str, armar_hojas: Callable[[], list[Hoja]], pers
     from textos_ayuda import ayuda_oculta
 
     st.markdown(ESTILO, unsafe_allow_html=True)
-    with st.expander("📊 Trabajar con Excel", key=f"tx_{clave}", on_change="rerun") as caja:
+    with st.expander("📊 Opción trabajar con Excel", key=f"tx_{clave}", on_change="rerun") as caja:
         if not caja.open:
             return
         aviso = st.session_state.pop(f"tx_listo_{clave}", None)

@@ -1345,7 +1345,8 @@ def test_perfil_omar_ve_todo_sin_otras_claves():
     """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
     at = _entrar(_con_perfiles(), "omar1")
     assert at.session_state["persona_activa"] == "Omar" and not _personas(at, "activa_entrada")
-    at.button(key="cambio_activa_arriba_Claudia").click().run()  # 🔄 Cambiar de usuario, arriba (Edu, 7/12/2026)
+    at.session_state["persona_activa"] = "Claudia"  # Edu, 19/12/2026: el menú de Omar ya no tiene "Cambiar de usuario"
+    at.run()
     abrir(at, "modo_trazabilidad").run()
     assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
     abrir(at, "modo_german").run()
@@ -1429,7 +1430,7 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     at = _entrar(_con_perfiles(), "omar1")
     abrir(at, "modo_trazabilidad").run()
     assert not at.exception and at.session_state["usuario"] == "Omar"
-    assert at.button(key="lapiz_pop_Omar_arriba")
+    assert not [b for b in at.button if (b.key or "").startswith("cambio_activa_arriba")]  # sin Cambiar de usuario
     at = _entrar(_con_perfiles(), "farma", "Claudia")
     abrir(at, "modo_trazabilidad").run()
     at.button(key="btn_ir_menu").click().run()  # en el menú principal está Equipo TI grande

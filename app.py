@@ -604,7 +604,7 @@ def machete_codigos_operacion() -> None:
     filas = codigos_de_operacion(_mtime_codigos())
     if not filas:
         return
-    with st.expander("Códigos de descuentos por laboratorio/proveedores", icon=":material/barcode_scanner:"):
+    with st.expander("Codigos Dto.% Laboratorio/Proveed.", icon=":material/barcode_scanner:"):
         ayuda_oculta("Para cargar en Zafiro las ofertas del mes de cada laboratorio (cartel naranja de la farmacia). "
                      "Tocá un código y se copia solo.")
         ultimo = None
@@ -823,7 +823,11 @@ def _fila_perfil(persona: str | None = None, usuarios: dict | None = None) -> No
                     f'<small>✅ Entraste como</small><b>{html.escape(PERFIL)}</b>'
                     + (f'<small>{html.escape(quien)}</small>' if quien and quien != PERFIL else "") + '</span></div>',
                     unsafe_allow_html=True)
-    if persona and usuarios:
+    if persona and usuarios and perfiles.yo(PERFIL) == "Omar":
+        # Edu, 19/12/2026: en el menú de Omar no va "Cambiar de usuario"; va cuánta gente está en línea y, con un
+        # desplegable, quiénes son.
+        en_linea.mostrar(persona, PERFIL)
+    elif persona and usuarios:
         with st.container(key="fila_av_arriba"):
             quien_sos.fila_de_avatares(persona, usuarios, "activa", "_arriba", en_secciones=False, compacta=True)
 
@@ -1137,6 +1141,8 @@ _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
 if _FONDO.exists():
     _velo = ("rgba(251,248,238,.80), rgba(251,248,238,.74)" if FONDO_MENU == "a"
              else "rgba(251,248,238,.86), rgba(251,248,238,.62)")
+    if PAGINA == "modo_german":  # Edu, 19/12/2026: en Reportes el dibujo de fondo se confundía con la información: velo casi opaco
+        _velo = "rgba(251,248,238,.96), rgba(251,248,238,.93)"
     st.markdown(f"""<style>[data-testid="stApp"] {{ background: linear-gradient(180deg, {_velo}),
         url("data:image/jpeg;base64,{en_base64(_FONDO)}") center top / cover no-repeat fixed !important; }}</style>""",
                 unsafe_allow_html=True)
@@ -4188,18 +4194,17 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
             st.link_button("💲 Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, width="stretch")
-        # Edu, 19/12/2026: Equipo TI, el cartelito de WhatsApp, los links propios y los códigos de descuentos van todos
-        # adentro de un solo desplegable: "Otros accesos".
-        with st.expander("🔗 Otros accesos", key="menu_otros_accesos"):
-            st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
-            ticket_ui.mostrar()  # Imprimir Cartelito con N° de Ventas Online por WhatsApp (18-19/12/2026)
-            if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
+        # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
+        st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
+        ticket_ui.mostrar()  # Imprimí Cartel N° [logo WhatsApp] Ventas Online
+        if not ESCANER and not LINK_MOSTRADOR:
+            machete_codigos_operacion()
+        if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
+            with st.expander("🔗 Otros accesos", key="menu_otros_accesos"):
                 st.link_button("🛒 Auto Consultas Clientes", links_propios.LINK_CLIENTES, width="stretch")
                 st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
                 st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
                 st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
-            if not ESCANER and not LINK_MOSTRADOR:
-                machete_codigos_operacion()
     # 19/12/2026 (Edu): al elegir algo del ☰ Menú, el menú se cierra solo (celular). Este oyente es fijo y no depende
     # de la recarga: cierra con cada toque en un botón del menú (st-key-menu_*), también el segundo y los siguientes.
     components.html("""<script>
