@@ -1167,6 +1167,13 @@ if st.query_params.get("seccion") == "precios":
 
 
 CLAVE_FARMACEUTICAS = str(SECRETOS.get("clave_farmaceuticas", "") or "").strip()
+# 19/12/2026 (Edu): para entrar a Control de trazabilidad hay que escribir la clave de las farmacéuticas: su nombre de
+# pila (o el apodo) + el número de Secrets `clave_trazabilidad` (Edu: 999). Ej.: fer999, fernanda999, clau999, claudia999.
+# Los perfiles Farmacéuticas y Omar entran sin pedirla. Sin ese Secret no se pide nada (como antes).
+CLAVE_TRAZABILIDAD = str(SECRETOS.get("clave_trazabilidad", "") or "").strip()
+CLAVES_TRAZABILIDAD = [n + CLAVE_TRAZABILIDAD for n in ("fer", "fernanda", "clau", "claudia")] if CLAVE_TRAZABILIDAD else []
+TRZ_BLOQUEADA = bool(CLAVES_TRAZABILIDAD and PERFIL not in ("Farmacéuticas", "Omar")
+                     and not st.session_state.get("traza_ok") and not st.session_state.get("farmaceutica_ok"))
 
 
 def mostrar_precios() -> None:
@@ -1264,7 +1271,13 @@ with cuerpo_trazabilidad:
     _elegido = st.session_state.get("usuario")
     _farma_sin_clave = bool(_elegido in _de_traz and _de_traz[_elegido].get("rol", "").lower().startswith("farmac")
                             and CLAVE_FARMACEUTICAS and not st.session_state.get("farmaceutica_ok"))
-    if not ve("trazabilidad"):  # perfil sin Trazabilidad: ni siquiera se arma la lista de personas
+    if TRZ_BLOQUEADA and ve("trazabilidad"):  # sin la clave de farmacéuticas no se ve nada de la sección
+        with st.container(border=True):
+            st.markdown("🔒 **Control de trazabilidad: escribí la clave de las farmacéuticas**")
+            quien_sos.caja_clave(CLAVES_TRAZABILIDAD, "traza_ok", "clave_trazabilidad_ingresada", sin_mayusculas=True,
+                                 al_entrar=lambda: animacion.ir_a("desplegable_modo_trazabilidad"))
+        nombre = None
+    elif not ve("trazabilidad"):  # perfil sin Trazabilidad: ni siquiera se arma la lista de personas
         nombre = None
     elif _elegido in _de_traz and not _farma_sin_clave:
         # El activo con su dibujo y nombre, y abajo 🔄 Cambiar de usuario (pedido de Edu, 4/12/2026).

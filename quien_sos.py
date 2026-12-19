@@ -180,7 +180,7 @@ if (!doc.getElementById('script-clave-sola-v1')) {
 """
 
 
-def caja_clave(correcta: str, marca: str, clave: str, al_entrar=None, etiqueta: str = "Clave",
+def caja_clave(correcta: "str | list[str]", marca: str, clave: str, al_entrar=None, etiqueta: str = "Clave",
                sin_mayusculas: bool = False) -> None:
     """La caja de una clave que entra sola. Al acertar queda st.session_state[marca] = True."""
     import hmac
@@ -189,10 +189,10 @@ def caja_clave(correcta: str, marca: str, clave: str, al_entrar=None, etiqueta: 
 
     def probar(con_aviso: bool) -> None:
         escrita = (st.session_state.get(clave) or "").strip()
-        a, b = escrita, correcta.strip()
-        if sin_mayusculas:  # el celular a veces pone la primera letra en mayúscula
-            a, b = a.lower(), b.lower()
-        if escrita and hmac.compare_digest(a.encode(), b.encode()):
+        validas = [correcta] if isinstance(correcta, str) else list(correcta)  # puede haber varias claves válidas
+        a = escrita.lower() if sin_mayusculas else escrita  # el celular a veces pone la primera letra en mayúscula
+        b = [(v.strip().lower() if sin_mayusculas else v.strip()) for v in validas]
+        if escrita and any(hmac.compare_digest(a.encode(), x.encode()) for x in b):
             st.session_state[marca] = True
             st.session_state[f"_{clave}_entro"] = True
         else:
