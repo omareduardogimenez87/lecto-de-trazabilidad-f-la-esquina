@@ -21,6 +21,7 @@ import io
 import json
 import re
 import time
+_INICIO_PASADA = time.perf_counter()  # para el cronómetro de Omar (19/12/2026)
 import planilla_simple
 import links_propios
 import uuid
@@ -139,9 +140,9 @@ st.markdown(
 SCRIPT_CARGANDO = """
 <script>
 const doc = window.parent.document;
-if (!doc.getElementById('script-cargando-v9')) {
+if (!doc.getElementById('script-cargando-v10')) {
   const s = doc.createElement('script');
-  s.id = 'script-cargando-v9';
+  s.id = 'script-cargando-v10';
   s.textContent = `(() => {
     const ANIMACIONES = __ANIMACIONES__;
     // Cada lugar de la app tiene su cartel, con íconos que no se repiten (pedido de Edu, 30/11/2026).
@@ -225,7 +226,7 @@ if (!doc.getElementById('script-cargando-v9')) {
     function app() { return document.querySelector('[data-testid="stApp"]'); }
     function trabajando() { const a = app(); return !!a && a.getAttribute('data-test-script-state') === 'running'; }
     function sacar() {
-      clearInterval(reloj); clearTimeout(rota); if (mira) mira.disconnect();
+      clearInterval(reloj); clearInterval(rota); if (mira) mira.disconnect();
       reloj = rota = mira = null;
       const c = document.getElementById('aviso-cargando');
       if (c) { c.classList.add('saliendo'); setTimeout(() => c.remove(), 250); }
@@ -257,6 +258,12 @@ if (!doc.getElementById('script-cargando-v9')) {
         + (esNavidad() ? '<div class="aviso-fiesta">' + fiesta() + '</div>' : '') + '</div>';
       document.body.appendChild(c);
       pintarInfo();
+      // En una carga larga la animación va cambiando cada 2,5 segundos (Edu, 19/12/2026)
+      clearInterval(rota);
+      rota = setInterval(() => {
+        const esc = document.querySelector('#aviso-cargando .aviso-escena');
+        if (esc) esc.innerHTML = siguienteAnimacion().html;
+      }, 2500);
       // Se saca cuando la app terminó: dejó de trabajar y siguió quieta un momento
       // (a veces se vuelve a dibujar una o dos veces seguidas). Tope: 2 minutos.
       const inicio = Date.now();
@@ -270,7 +277,7 @@ if (!doc.getElementById('script-cargando-v9')) {
         if (trabajando()) { empezo = true; quieta = 0; }
         else if (empezo) { quieta += 200; }
         // Si la app nunca empezó (por ej. Enter sin cambiar nada), se saca al pasar la espera.
-        if ((empezo && quieta >= 1000) || (!empezo && Date.now() - inicio > espera) || Date.now() - inicio > 120000) sacar();
+        if ((empezo && quieta >= 500) || (!empezo && Date.now() - inicio > espera) || Date.now() - inicio > 120000) sacar();
       }, 200);
     }
     function regla(tipo, t) {
@@ -1594,7 +1601,7 @@ ESTILO_BOTONES = """
   min-height: 4.5rem; font-size: 0 !important; border-radius: 0.75rem; border: 1px solid rgba(49, 51, 63, 0.2);
 }
 .st-key-galeria section button * { display: none !important; }
-.st-key-camara section button::before { content: "📷  Sacar foto"; font-size: 1.15rem; }
+.st-key-camara section button::before { content: "📷  Sacar foto a trazabilidad"; font-size: 1.05rem; font-weight: 800; white-space: normal; text-align: center; line-height: 1.2; }
 .st-key-galeria section button::before { content: "🖼️  Galería"; font-size: 1.15rem; }
 /* Los dos botones en una sola línea, también en el celular. */
 .st-key-fotos [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.5rem; }
@@ -4439,3 +4446,9 @@ st.markdown(
 
 # ✅ Cartel de "listo" de la última operación (si hubo una): ver animacion.py.
 animacion.mostrar()
+
+# ⏱ Cronómetro solo para Omar (19/12/2026): cuánto tardó el servidor en esta pantalla y cuántas veces le preguntó a
+# Google. Sirve para medir la lentitud en la nube real; las demás personas no lo ven.
+if CLAVES_PERFILES and perfiles.yo(PERFIL) == "Omar":
+    st.caption(f"⏱ Servidor: {time.perf_counter() - _INICIO_PASADA:.2f} s · Lecturas a Google desde que se abrió la app: "
+               f"{registro.LECTURAS_GOOGLE}")
