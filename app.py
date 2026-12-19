@@ -4209,8 +4209,11 @@ if PAGINA:
                     ".st-key-zona_asistente .st-key-consultas { border: none; padding: 0; }"
                     ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
                     "</style>", unsafe_allow_html=True)
+    # 19/12/2026 (Edu): dentro de una opción, la protagonista es la opción: sin "Volver al menú" ni "Felices Fiestas"
+    # (el ☰ Menú tiene 🏠 Inicio). Si no hay menú ☰ (Consulta clientes, etc.) el botón se mantiene.
+    st.markdown("<style>.cinta-fiestas { display: none !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
-      if not LINK_MOSTRADOR:
+      if not LINK_MOSTRADOR and not (EN_MENU and not ESCANER):
         st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
 
 
