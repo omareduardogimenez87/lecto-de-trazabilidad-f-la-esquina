@@ -4351,9 +4351,6 @@ if (window.parent.innerWidth <= 800) {
   }, 150);
 }
 </script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
-    if not PAGINA and SOLO_ASISTENTE and links_propios.activo(links_propios.PRECIOS):
-        # Edu, 19/12/2026: con sesión iniciada en Precios Equipo Mitre, el reloj sigue y lleva el contador del turno de la persona.
-        seccion_precios._reloj(con_clima=True)
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
