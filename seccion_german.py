@@ -888,7 +888,7 @@ def _excel(df, nombre: str, clave: str, etiqueta: str = "⬇️ Descargar Excel"
     # El archivo se llama como el botón y con la fecha del día: "Reportes sin procesar - 02-12-2026.xlsx"
     # (pedido de Edu, 2/12/2026). Adentro, el título dice de qué días son los reportes.
     archivo = f"{nombre} - {registro.ahora():%d-%m-%Y}.xlsx"
-    st.download_button(etiqueta, registro.a_excel(tabla, titulo), archivo,
+    st.download_button(etiqueta, exportar.diferido(registro.a_excel, tabla, titulo), archivo,
                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{clave}",
                        use_container_width=True, help="Se baja una planilla de Excel (.xlsx) para abrir o imprimir")
     # 🖨️ Imprimir y PDF de la misma lista, con íconos clásicos (pedido de Omar, 4/12/2026).
