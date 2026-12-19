@@ -1230,7 +1230,7 @@ def test_filtro_que_es_agrupa_en_4():
 def _con_perfiles():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets.update(clave_app="mostra", clave_farmaceuticas="farma", clave_german="roc", clave_omar="omar1",
-                      clave_precios="perfu", clave_lista_precios="precios")
+                      clave_precios="perfu", clave_lista_precios="precios", entran_todos_los_perfiles=True)
     return at.run()
 
 
@@ -1661,7 +1661,7 @@ def test_link_de_acceso_ya_no_entra_sin_apodo():
     import perfiles
 
     at = AppTest.from_file(APP, default_timeout=60)
-    secretos = dict(clave_app="mostra", clave_omar="omar1")
+    secretos = dict(clave_app="mostra", clave_omar="omar1", entran_todos_los_perfiles=True)
     at.secrets.update(**secretos)
     at.query_params["f"] = perfiles.hacer_ficha("Mostrador", secretos)
     at.run()
@@ -1761,7 +1761,7 @@ def test_escaner_de_precios_busca_por_nombre_y_corrige():
 def test_verificador_publico_con_enlace_propio_sin_clave():
     """Edu (18/12/2026): ?consulta-precios abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
     at = AppTest.from_file(APP, default_timeout=60)
-    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
     at.query_params["consulta-precios"] = ""
     at.run()
     assert not at.exception
@@ -1792,7 +1792,7 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
 def test_consulta_de_precios_solo_precio_sin_ingresar():
     """Edu (18/12/2026): ?consulta-clientes = "Consulta de precios": solo escanear o buscar y ver el precio."""
     at = AppTest.from_file(APP, default_timeout=60)
-    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
     at.query_params["consulta-clientes"] = ""
     at.run()
     assert not at.exception and any("Clientes Mi Esquina" in m.value for m in at.markdown)
@@ -1809,7 +1809,7 @@ def test_nombres_viejos_de_los_links_siguen_andando():
     """Edu (18/12/2026): ?consulta y ?verificador (nombres viejos) siguen funcionando igual que los nuevos."""
     for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "Precios Equipo Mitre")):
         at = AppTest.from_file(APP, default_timeout=60)
-        at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios")
+        at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
         at.query_params[viejo] = ""
         at.run()
         assert not at.exception

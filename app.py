@@ -517,6 +517,9 @@ _PUBLICO_SIMPLE = (links_propios.activo(links_propios.CLIENTES) or links_propios
 # Edu, 19/12/2026: los scripts invisibles (iframes de alto 0) dejaban un hueco de 1 rem cada uno arriba de la pantalla
 # (en toda la app y en los links): se sacan del flujo, así el contenido sube. El reloj (iframe con alto) queda como está.
 st.markdown("<style>[data-testid='stElementContainer']:has(iframe):not(.st-key-reloj_visible [data-testid='stElementContainer'])"
+            " { position: absolute; width: 0; height: 0; overflow: hidden; margin: 0; }"
+            # Lo mismo con los bloques que solo traen un <style> (alto 0 pero cada uno suma el hueco): ~80 px arriba (Edu, 19/12).
+            "[data-testid='stElementContainer']:has(> [data-testid='stMarkdown'] [data-testid='stMarkdownContainer'] > style:only-child)"
             " { position: absolute; width: 0; height: 0; overflow: hidden; margin: 0; }</style>", unsafe_allow_html=True)
 if seccion_precios.FESTIVO and not _PUBLICO_SIMPLE:
     st.markdown(seccion_precios._CINTA_FESTIVA, unsafe_allow_html=True)
@@ -722,6 +725,9 @@ else:
     CLAVES_PERFILES = {}
 
 
+PERFILES_LINK_PRINCIPAL = perfiles.PERFILES_LINK_PRINCIPAL if not secretos().get("entran_todos_los_perfiles") else tuple(perfiles.PERFILES)  # el secreto es solo para las pruebas
+
+
 def _probar_clave(con_aviso: bool) -> None:
     escrita = st.session_state.get("clave_ingresada")
     nombre, persona = perfiles.buscar(escrita, secretos()), None
@@ -730,6 +736,9 @@ def _probar_clave(con_aviso: bool) -> None:
     if not nombre:  # entra con su nombre como contraseña (Edu, 17/12/2026)
         nombre, persona = perfiles.buscar_nombre(escrita) or (None, None)
     if nombre and links_propios.activo(links_propios.MOSTRADOR) and persona not in links_propios.PERSONAS_MOSTRADOR:
+        nombre = None
+    # Edu, 19/12/2026: en el link principal solo entran Omar y Germán ROC; los demás usan sus links propios.
+    if nombre and not links_propios.activo(links_propios.MOSTRADOR) and nombre not in PERFILES_LINK_PRINCIPAL:
         nombre = None
     if nombre:
         st.session_state.update(perfiles.al_entrar(nombre, persona))
@@ -767,7 +776,8 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
     for _origen in (st.context.cookies.get(_FICHA),):  # 17/12/2026 (Edu): sin links de acceso; siempre con el apodo
         if not _nombre_ficha and perfiles.leer_ficha(_origen, secretos()):
             _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
-    if _nombre_ficha in CLAVES_PERFILES:
+    if _nombre_ficha in CLAVES_PERFILES and (_nombre_ficha in PERFILES_LINK_PRINCIPAL
+                                             or links_propios.activo(links_propios.MOSTRADOR)):
         st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
@@ -907,8 +917,8 @@ if PERFIL and not EQUIPO_PUBLICO:
     _de_entrada = {n: _GENTE[n] for n in perfiles.quienes(PERFIL) if n in _GENTE}
     if perfiles.yo(PERFIL) and not st.session_state.get(quien_sos.ACTIVA):
         st.session_state[quien_sos.ACTIVA] = perfiles.yo(PERFIL)
-    if perfiles.yo(PERFIL) == "Omar":  # Omar puede pasar a ser otro (por ejemplo, una farmacéutica) para probar
-        _de_entrada = quien_sos.de_trazabilidad(_GENTE)
+    if perfiles.yo(PERFIL) == "Omar":  # Edu, 19/12/2026: sin farmacéuticas ni ventas en "Cambiar de usuario"
+        _de_entrada = {n: _GENTE[n] for n in ("Omar",) if n in _GENTE}
     elif perfiles.yo(PERFIL):
         _de_entrada = {}
     if len(_de_entrada) == 1 and not st.session_state.get(quien_sos.ACTIVA):
@@ -1148,6 +1158,8 @@ SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad
              "modo_german": ("reportes", "📢📬 Reportes a Germán ROC"),
              # 11/12/2026 (Edu): solo en el perfil de Omar, entre Precios y Reportes a Germán.
              "modo_entrada": ("entrada", "📥 Bandeja de entrada")}
+if perfiles.yo(PERFIL) == "Germán":  # Edu, 19/12/2026: para Germán su sección principal se llama Bandeja de Entrada
+    SECCIONES["modo_german"] = ("reportes", "📥 Bandeja de Entrada")
 
 
 def secciones_del_perfil() -> list[str]:
@@ -1270,7 +1282,7 @@ if st.query_params.get("seccion") == "german":
 def seccion_reportes() -> None:
     # Cada vez que se abre, primero los dibujos de todos para elegir quién reporta (pedido de Edu, 2/12/2026):
     # ya no queda elegido solo con el nombre tocado en Trazabilidad.
-    if desplegable("modo_german", "📢📬 Reportes a Germán ROC", "Faltantes, reposiciones, sugerencias, incidencias y reclamos",
+    if desplegable("modo_german", SECCIONES["modo_german"][1], "Faltantes, reposiciones, sugerencias, incidencias y reclamos",
                    al_abrir=seccion_german.olvidar_persona):
         with st.container(key="cuerpo_german"):
             seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),
@@ -4214,9 +4226,13 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         for _c in secciones_del_perfil():
             if LINK_MOSTRADOR and _c not in ("modo_german", "modo_trazabilidad"):
                 continue
-            if _c == PAGINA:  # no se ofrece la sección donde ya estás (Edu, 18/12/2026)
-                continue
+            # Edu, 19/12/2026: la opción donde estás NO desaparece del menú; queda marcada como activa.
+            _activa = _c == PAGINA
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
+            if _c == "modo_german" and perfiles.yo(PERFIL) == "Germán":
+                _nombre = SECCIONES[_c][1]
+            if _activa:
+                _nombre = "● " + _nombre
             if _c == "modo_german" and perfiles.yo(PERFIL) != "Germán":
                 # Desplegable con los tipos de reporte: al elegir uno, abre directo ese formulario (Edu, 19/12/2026).
                 with st.expander(_nombre, key=f"menu_tipos_reporte_{st.session_state.get('menu_vez', 0)}"):
@@ -4236,7 +4252,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                 st.button(_nombre.replace("💊 ", ""), key=f"menu_{_c}", icon=":material/qr_code_2:", on_click=ir_a_pagina,
                           args=(_c,), width="stretch")
             else:
-                st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+                st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch",
+                          type="primary" if _activa else "secondary")
             if LINK_MOSTRADOR:
                 continue
             st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
@@ -4251,7 +4268,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
-            with st.expander("🔗 Otros accesos", key="menu_otros_accesos"):
+            with st.expander("Acceso a otras Apps", icon=":material/shortcut:", key="menu_otros_accesos"):
                 st.link_button("🛒 Auto Consultas Clientes", links_propios.LINK_CLIENTES, width="stretch")
                 st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
                 st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")

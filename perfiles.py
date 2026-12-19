@@ -24,6 +24,9 @@ agregan o se sacan palabras de su lista "ve":
 "yo": quién es el dueño del perfil: en todas las secciones ya queda elegido él (pedido de Edu, 4/12/2026).
 """
 
+# Edu, 19/12/2026: en el link principal solo entran Omar y Germán ROC; los demás usan sus links propios.
+PERFILES_LINK_PRINCIPAL = ("Omar", "Germán")
+
 MOSTRADOR = ["asistente", "trazabilidad", "precios", "reportes"]
 TODO = MOSTRADOR + ["registros", "validar", "bandeja"]
 ORDEN_DE_SIEMPRE = ["asistente", "trazabilidad", "precios", "reportes"]
