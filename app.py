@@ -487,7 +487,7 @@ _PUBLICO_SIMPLE = (links_propios.activo(links_propios.CLIENTES) or links_propios
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
     links_propios.aplicar("clientes" if links_propios.activo(links_propios.CLIENTES) else "precios")
     st.markdown(
-        f"""<div style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
+        f"""<div class="logo-publico" style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
         {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
         <span>Farmacia La Esquina · Mitre</span></div>""", unsafe_allow_html=True)
 elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?planilla) no lleva el título grande

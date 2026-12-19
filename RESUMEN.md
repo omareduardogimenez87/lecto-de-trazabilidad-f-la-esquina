@@ -244,3 +244,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 18/12 (Edu): Auto Consultas Clientes con estilo verificador: fondo claro difuminado (fondo_menu_a), '¡Bienvenido!', 'Escaneá tu producto' y flechas rojas.
 - 19/12 (Edu): en Auto Consultas Clientes el traductor del celular cambiaba 'Escaneá' por 'Escaneará': se marca la página lang=es y translate=no.
 - 19/12 (Edu): Auto Consultas Clientes vuelve a tener el 📷 (cámara trasera directa, lee el código solo); sigue sin lupa ni micrófono.
+- 19/12 (Edu): en Auto Consultas Clientes, mientras dura el cartel del precio se esconde desde Felices Fiestas hasta 'Escaneá tu producto' (quedan el cartel y el escáner).

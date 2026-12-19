@@ -2843,7 +2843,7 @@ ESTILO_VERIFICADOR = """<style>
 SEGUNDOS_VERIFICADOR = 3
 # Decoración navideña (Edu, 18/12/2026): para sacarla después de las fiestas, FESTIVO = False.
 FESTIVO = True
-_CINTA_FESTIVA = ('<div style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
+_CINTA_FESTIVA = ('<div class="cinta-fiestas" style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
                   'font-weight:800;font-size:1.25rem;border-radius:14px;margin-bottom:.5rem">🎄 ¡Felices Fiestas! 🎄</div>')
 _PIE_FESTIVO = ('<div style="text-align:center;color:#c62828;font-weight:700;margin-top:.5rem">'
                 '❄️ Una Navidad llena de salud ❄️</div>')
@@ -3118,6 +3118,9 @@ def _reloj_o_precio(equipo: bool = True, con_clima: bool = False) -> None:
     if item and time.time() < hasta:
         with st.container(key="verificador"):
             st.session_state["_verif_mostrando"] = True
+            if not equipo:  # clientes: mientras dura el cartel, desde Felices Fiestas hasta "Escaneá tu producto" se esconde (Edu, 19/12/2026)
+                st.markdown("<style>[data-testid='stElementContainer']:has(.cinta-fiestas), [data-testid='stElementContainer']:has(.logo-publico),"
+                            " .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
             st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
     else:
         _fin_del_cuadro()
