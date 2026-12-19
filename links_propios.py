@@ -34,6 +34,12 @@ def activo(nombres: tuple[str, ...]) -> bool:
     return any(n in st.query_params for n in nombres)
 
 
+def planilla_activa() -> bool:
+    """La planilla de trazabilidad: ?planilla-trazabilidad (farmacéuticas) o ?mostrador (Silvia y Yessi), mismo formato,
+    sin contraseña (Edu, 19/12/2026)."""
+    return activo(PLANILLA) or activo(MOSTRADOR)
+
+
 def sacar(nombres: tuple[str, ...]) -> None:
     for n in nombres:
         st.query_params.pop(n, None)
