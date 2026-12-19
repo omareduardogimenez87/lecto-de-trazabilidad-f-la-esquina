@@ -1126,9 +1126,7 @@ def _rigen(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         fecha = st.segmented_control("Desde", fechas, default=fechas[0], key="rigen_fecha",
                                      format_func=lambda f: _etiqueta_rigen(f, dia)) or fechas[0]
     with _caja(f"🆕 {_etiqueta_rigen(fecha, dia)} ({len(por_fecha[fecha])})"):
-        k_buscar = "rigen_buscar"
-        buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder="Ej. leche, nutrilon, shampoo",
-                               on_change=_al_buscar, args=(k_buscar,))
+        buscar = ""  # Edu, 19/12/2026: se sacó "Buscar por nombre"
         _elegir_uno_por_uno("rigen", por_fecha[fecha], carteles.GRUPOS_MES, FILTROS_MES, {}, buscar.strip(), fecha)
 
 
@@ -1152,9 +1150,7 @@ def _vencen(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         fecha = st.segmented_control("Fecha de vencimiento", fechas, default=fechas[0], key="vencen_fecha",
                                      format_func=lambda f: _etiqueta_vencen(f, dia)) or fechas[0]
     with _caja(f"⏰ {_etiqueta_vencen(fecha, dia)} ({len(por_fecha[fecha])})"):
-        k_buscar = "vencen_buscar"
-        buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder="Ej. leche, nutrilon, shampoo",
-                               on_change=_al_buscar, args=(k_buscar,))
+        buscar = ""  # Edu, 19/12/2026: se sacó "Buscar por nombre"
         _elegir_uno_por_uno("vencen", por_fecha[fecha], carteles.GRUPOS_MES, FILTROS_MES, {}, buscar.strip(), fecha)
 
 
@@ -1242,8 +1238,11 @@ def _limpiar_busqueda(k_buscar: str, lugar: str) -> None:
 
 def _boton_limpiar_busqueda(k_buscar: str, lugar: str) -> None:
     if st.session_state.get(k_buscar) or (_tanda() and st.session_state.get(f"{lugar}_oculta_en") != _cuantos()):
-        st.button("🧹 Limpiar búsqueda", key=f"{lugar}_limpiar_busqueda", use_container_width=True,
-                  on_click=_limpiar_busqueda, args=(k_buscar, lugar))
+        st.markdown(f"<style>.st-key-{lugar}_limpiar_busqueda button {{ min-height: 2rem; padding: .1rem .8rem; width: auto;"
+                    " border: 2px solid #8B5A9E88; }}"
+                    f".st-key-{lugar}_limpiar_busqueda button p {{ font-size: .85rem !important; font-weight: 700; }}</style>",
+                    unsafe_allow_html=True)
+        st.button("🧹 Limpiar", key=f"{lugar}_limpiar_busqueda", on_click=_limpiar_busqueda, args=(k_buscar, lugar))
 
 
 def _poner_busqueda(clave: str, texto: str) -> None:
@@ -1324,13 +1323,6 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                          if o.codigo and (o.precio is not None or o.precio_oferta is not None)}
     if fuente not in ("dosx1", "vencen"):  # los sin precio están en 💲 Productos sin precio (Omar, 11/12/2026)
         lista = [o for o in lista if not (o.codigo and o.precio is None and o.precio_oferta is None)]
-    c_tit, c_ayuda = st.columns([6, 1], vertical_alignment="center")
-    c_tit.markdown("**☑️ Elegir uno por uno**")
-    with c_ayuda:
-        _ayuda("Tocá un grupo: se despliega con sus artículos y tildás los que ya retiraste o querés imprimir. "
-               "**Imprimir** los manda directo a la impresora; **PDF** es para el celular." if fuente == "vencen" else
-               "Tocá un grupo: se despliega con sus artículos y tildás los que quieras. Salen de a 6 por corte. "
-               "**Imprimir** los manda directo a la impresora; **PDF** es para el celular.")
     etiquetas = dict(filtros_def)
     # "🔑 Sistema o Valida" lo ve solo Omar (pedido de Omar, 5/12/2026).
     if not _es_omar():
@@ -1345,8 +1337,29 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         etiquetas[LISTA_SIMPLE] = "📃 Lista simple"  # Edu, 14/12/2026: solo los nombres, como Carteles a retirar
     if st.session_state.get(f"{fuente}_elegir_por") not in etiquetas:
         st.session_state.pop(f"{fuente}_elegir_por", None)
-    criterio = st.segmented_control("Ver por", list(etiquetas), format_func=lambda c: etiquetas[c],
-                                    key=f"{fuente}_elegir_por", default=filtros_def[0][0]) or filtros_def[0][0]
+    # Edu, 19/12/2026: con una opción elegida, las demás se pliegan en un botón "Más opciones"; al elegir otra se
+    # vuelven a plegar. El control sigue dibujado (solo se esconde), así conserva lo elegido.
+    k_abierto = f"{fuente}_ver_abierto"
+    abierto_ver = bool(st.session_state.get(k_abierto))
+    with st.container(key=f"{fuente}_ver_caja"):
+        criterio = st.segmented_control("Ver por", list(etiquetas), format_func=lambda c: etiquetas[c],
+                                        key=f"{fuente}_elegir_por", default=filtros_def[0][0],
+                                        on_change=lambda: st.session_state.update({k_abierto: False})) or filtros_def[0][0]
+    if not abierto_ver:
+        st.markdown(f"<style>.st-key-{fuente}_ver_caja {{ display: none !important; }}</style>", unsafe_allow_html=True)
+        with st.container(horizontal=True, vertical_alignment="center", key=f"{fuente}_ver_resumen"):
+            st.markdown(f"**Ver por:** {etiquetas.get(criterio, criterio)}")
+            st.button("➕ Más opciones", key=f"{fuente}_ver_mas",
+                      on_click=lambda: st.session_state.update({k_abierto: True}))
+    # Edu, 19/12/2026: sin el título "Elegir uno por uno"; la ayuda va chica y discreta, debajo de "Ver por".
+    with st.container(key=f"{fuente}_ayuda_chica"):
+        _ayuda("Tocá un grupo: se despliega con sus artículos y tildás los que ya retiraste o querés imprimir. "
+               "**Imprimir** los manda directo a la impresora; **PDF** es para el celular." if fuente == "vencen" else
+               "Tocá un grupo: se despliega con sus artículos y tildás los que quieras. Salen de a 6 por corte. "
+               "**Imprimir** los manda directo a la impresora; **PDF** es para el celular.")
+    st.markdown("<style>[class*='_ayuda_chica'] { opacity: .65; font-size: .8rem; margin: -.4rem 0 -.3rem; }"
+                "[class*='_ayuda_chica'] p, [class*='_ayuda_chica'] summary { font-size: .8rem !important; }</style>",
+                unsafe_allow_html=True)
     if criterio == LISTA_SIMPLE:
         claves_buscar = ofertas.normalizar(buscar) if buscar else ""
         nombres = sorted({f"{o.producto} {o.presentacion}".strip() for o in lista
@@ -1975,9 +1988,7 @@ def _imprimir_por_grupo(fuente: str, lista: list[Oferta], titulo: str, nombre: s
     with _caja(titulo):
         # Orden pedido por Omar (5/12/2026), igual en todas las secciones: búsqueda, código de barras y "Ver por".
         k_buscar = f"{fuente}_buscar"
-        buscar = st.text_input("🔎 Buscar por nombre", key=k_buscar, placeholder=ejemplo,
-                               on_change=_al_buscar, args=(k_buscar,))
-        _boton_limpiar_busqueda(k_buscar, fuente)
+        buscar = ""  # Edu, 19/12/2026: se sacó "Buscar por nombre"; Limpiar va debajo del escáner
         _pistola_compacta(fuente)
         # Los filtros se leen ya (se dibujan más abajo): así "Ver por" queda arriba y igual los respeta.
         filtros = [(c, tuple(st.session_state.get(f"{fuente}_pills_{c}") or ())) for c, _ in filtros_def]
@@ -2130,8 +2141,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     dia = hoy()
     with _caja("📊 Ver ofertas agrupadas"):
         # Mismo orden que las otras secciones (Omar, 5/12/2026): búsqueda, código de barras y "Ver por".
-        buscar = st.text_input("🔎 Buscar por nombre", key="agrupar_buscar", placeholder="Ej. tafirol")
-        _boton_limpiar_busqueda("agrupar_buscar", "agrupadas")
+        buscar = ""  # Edu, 19/12/2026: se sacó "Buscar por nombre"
         _pistola_compacta("agrupadas")
         criterio = st.selectbox("Ver por", carteles.AGRUPAR, key="agrupar_por")
         con_vencidas = st.toggle("Mostrar también las vencidas", key="agrupar_vencidas",
@@ -2612,6 +2622,8 @@ def _caja_pistola(placeholder: str = "▮▮▮ esperando código", al_cambiar=N
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_cambiar or al_escanear,
                       placeholder=placeholder, label_visibility="collapsed")
     components.html(SCRIPT_FOCO.replace("__RONDA__", str(st.session_state.get("pistola_n", 0))), height=0)
+    if not barras and al_cambiar is None:  # Gestión de Precios: 📷 para sacar foto o cargar de la galería (Edu, 19/12/2026)
+        _escanear_con_foto(_sumar_codigo)
 
 
 def _cartel_del_ultimo(it: dict) -> None:
@@ -2625,6 +2637,7 @@ def _pistola_compacta(lugar: str) -> None:
     """📟 El mismo código de barras de "Escanear y armar carteles", en cada sección de Gestión de Precios
     (Omar, 5/12/2026). Lo escaneado va a la misma lista; acá se ve el último, con su ✏️ si le falta el precio."""
     _caja_pistola()
+    _boton_limpiar_busqueda(f"{lugar}_buscar", lugar)  # justo debajo del escáner (Edu, 19/12/2026)
     if not _tanda():
         return
     if st.session_state.get(f"{lugar}_oculta_en") != _cuantos():  # 🧹 Limpiar búsqueda lo esconde
@@ -3191,8 +3204,9 @@ def _pantalla_publica() -> None:
         _fin_del_cuadro()
 
 
-def _escanear_con_foto() -> None:
-    """Opción de foto para leer el código de barras con la cámara del celular (Edu, 18/12/2026)."""
+def _escanear_con_foto(destino=None) -> None:
+    """Opción de foto para leer el código de barras con la cámara del celular (Edu, 18/12/2026).
+    destino: qué hacer con el código leído (por defecto, consultarlo; en Gestión de Precios, sumarlo a la lista)."""
     from lector.imagen import abrir, leer_codigos_de_producto
 
     ronda = st.session_state.get("_foto_pub_n", 0)
@@ -3215,7 +3229,7 @@ def _escanear_con_foto() -> None:
         codigos = []
     st.session_state["_foto_pub_n"] = ronda + 1  # vacía la foto para la próxima
     if codigos:
-        _consultar_codigo(codigos[0])
+        (destino or _consultar_codigo)(codigos[0])
     else:
         st.warning("No se pudo leer el código. Sacá la foto de cerca, derecha y con buena luz, o escribilo arriba.")
         return
@@ -3445,6 +3459,14 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # el botón dice desde cuándo rige el cambio
             resto = [(c, i, n, f"A partir del {suben[0][1].desde:%d/%m}: sacar el cartel viejo", col) if c == "suben"
                      else (c, i, n, a, col) for c, i, n, a, col in resto]
+        # Edu, 19/12/2026: los botones de ofertas dicen la vigencia ("del 09-12 al 07-01").
+        _excel = listas()[1]
+        _vig = {"otc": [o for o in _excel if not o.origen and o.vigencia(hoy()) == "vigente"],
+                "mes": [o for o in _excel if o.origen == "mes" and o.vigencia(hoy()) == "vigente"],
+                "prov": [o for o in _excel if o.origen == "proveedores" and o.vigencia(hoy()) == "vigente"]}
+        _per = {c: carteles.periodo(l) for c, l in _vig.items() if l}
+        resto = [(c, i, n, f"{a} · del {carteles.dia_mes(_per[c][0])} al {carteles.dia_mes(_per[c][1])}", col)
+                 if c in _per and _per[c] else (c, i, n, a, col) for c, i, n, a, col in resto]
         if info_vencen is None:
             resto = [h for h in resto if h[0] != "vencen"]
         else:  # el botón dice la fecha: "Vencen hoy 14/12" o "Vencieron el 14/12" (activo una semana)

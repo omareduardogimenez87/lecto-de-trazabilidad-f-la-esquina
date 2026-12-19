@@ -28,7 +28,7 @@ CAJAS = [
     {"sel": ".st-key-agrupar_buscar input"},             # 🏷️ Precios: ofertas agrupadas
     {"sel": '[class*="st-key-borr_codigo_"] input'},     # 🏷️ Precios: borrador por código
     {"sel": ".st-key-pistola_verificador input", "foto": ".st-key-foto_pub input[type=file]"},  # Precios Equipo Mitre: con 📷
-    {"sel": '[class*="st-key-pistola_"] input'},         # 🏷️ Precios: pistola
+    {"sel": '[class*="st-key-pistola_"] input', "foto": ".st-key-foto_pub input[type=file]"},  # 🏷️ Precios: pistola con 📷
 ]
 
 ICONOS = {

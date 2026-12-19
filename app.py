@@ -4233,12 +4233,20 @@ if PAGINA:
     if not ESCANER:
         # 19/12/2026 (Edu): el Asistente conserva su formato original (cuadro con borde, encabezado y accesos), sin
         # barra blanca pegada ni recortes. Va al final de la opción.
-        st.markdown("<style>:has(> .st-key-zona_asistente) { order: 99; }"
+        # 19/12/2026 (Edu): el Asistente acompaña el desplazamiento: fijo abajo (sticky), con su formato original
+        # (cuadro con borde, encabezado y Accesos rápidos); si es largo, tiene su propio scroll.
+        st.markdown("<style>:has(> .st-key-zona_asistente) { order: 99; position: sticky; bottom: 0; z-index: 60; }"
+                    ".st-key-zona_asistente { background: #fff; max-height: 55vh; overflow-y: auto;"
+                    " box-shadow: 0 -4px 12px #0002; border-radius: 14px 14px 0 0; padding: .3rem .4rem; }"
                     ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
                     "</style>", unsafe_allow_html=True)
     # 19/12/2026 (Edu): dentro de una opción, la protagonista es la opción: sin "Volver al menú" ni "Felices Fiestas"
     # (el ☰ Menú tiene 🏠 Inicio). Si no hay menú ☰ (Consulta clientes, etc.) el botón se mantiene.
-    st.markdown("<style>.cinta-fiestas { display: none !important; }</style>", unsafe_allow_html=True)
+    # También se esconde el contenedor de la cinta y se achica el aire de arriba: el título de la opción va pegado arriba.
+    st.markdown("<style>.cinta-fiestas, [data-testid='stElementContainer']:has(.cinta-fiestas) { display: none !important; }"
+                " [class*='st-key-desplegable_'] { display: none !important; }"  # la barra con el título de la sección sobra
+                " .st-key-volver_precios button { min-height: 2rem; padding: .1rem .7rem; width: auto; }"
+                " .st-key-volver_precios button p { font-size: .85rem !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
       if not LINK_MOSTRADOR and not (EN_MENU and not ESCANER):
         st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
