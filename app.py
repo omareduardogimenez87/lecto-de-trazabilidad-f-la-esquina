@@ -481,15 +481,17 @@ if MARCA_DE_AGUA.exists():
         </style>""",
         unsafe_allow_html=True,
     )
-if seccion_precios.FESTIVO:  # "¡Felices Fiestas!" bien arriba, sobre el logo, en todas las pantallas (Edu, 18/12/2026)
-    st.markdown(seccion_precios._CINTA_FESTIVA, unsafe_allow_html=True)
 _PUBLICO_SIMPLE = (links_propios.activo(links_propios.CLIENTES) or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
+# "¡Felices Fiestas!" bien arriba, sobre el logo, en todas las pantallas (Edu, 18/12/2026); en las dos consultas de precios
+# va debajo del reloj (Edu, 19/12/2026).
+if seccion_precios.FESTIVO and not _PUBLICO_SIMPLE:
+    st.markdown(seccion_precios._CINTA_FESTIVA, unsafe_allow_html=True)
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
     links_propios.aplicar("clientes" if links_propios.activo(links_propios.CLIENTES) else "precios")
-    st.markdown(
+    seccion_precios.LOGO_PUBLICO = (
         f"""<div class="logo-publico" style="display:flex;align-items:center;gap:.6rem;font-size:1.15rem;font-weight:700;color:#33691E">
         {f'<img src="data:image/png;base64,{en_base64(ICONO)}" alt="" style="height:2rem;width:2rem">' if ICONO.exists() else '💊'}
-        <span>Farmacia La Esquina · Sucursal MITRE</span></div>""", unsafe_allow_html=True)
+        <span>Farmacia La Esquina · Sucursal MITRE</span></div>""")
 elif not links_propios.activo(links_propios.PLANILLA):  # la planilla simple (?planilla) no lleva el título grande
     if ICONO.exists():
         st.markdown(

@@ -2843,6 +2843,7 @@ ESTILO_VERIFICADOR = """<style>
 SEGUNDOS_VERIFICADOR = 3
 # Decoración navideña (Edu, 18/12/2026): para sacarla después de las fiestas, FESTIVO = False.
 FESTIVO = True
+LOGO_PUBLICO = ""  # lo arma app.py: "Farmacia La Esquina · Sucursal MITRE" (va debajo del reloj en las consultas de precios)
 _CINTA_FESTIVA = ('<div class="cinta-fiestas" style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
                   'font-weight:800;font-size:1.25rem;border-radius:14px;margin-bottom:.5rem">🎄 ¡Felices Fiestas! 🎄</div>')
 _PIE_FESTIVO = ('<div style="text-align:center;color:#c62828;font-weight:700;margin-top:.5rem">'
@@ -3033,8 +3034,9 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
         motivo = carteles.por_que_no(o, it["precio"]) or ("Oferta vencida." if estado == carteles.VENCIDA else "Sin modelo de cartel.")
         return cabeza + f'<div class="verif-aviso">⚠️ {html.escape(motivo)} Completalo abajo.</div>'
     c = carteles.cartel_de(o, it["precio"], it["leyenda"])
-    if publico:  # clientes: el mismo formato del cartel impreso, con la foto si está
-        return _cartel_pantalla(c, _foto_html(o, it["codigo"]))
+    # El mismo formato del cartel impreso, con la foto si está, en TODAS las pantallas donde se ve un precio escaneado
+    # (clientes, Precios Equipo Mitre y Escáner de Precios): Edu, 19/12/2026.
+    return _cartel_pantalla(c, _foto_html(o, it["codigo"]))
     pie = f'<div class="verif-codigo">Código: {html.escape(it["codigo"] or o.codigo or "")}</div>'
     if c.formato == "P":
         etiqueta, importe, tachado = '<div class="etiqueta regular">PRECIO REGULAR</div>', carteles.plata(c.regular), ""
@@ -3227,7 +3229,7 @@ def _lector_con_barras() -> None:
                 " height: 3px; background: rgba(229,57,53,.65); pointer-events: none; }"
                 ".st-key-pistola_verificador .st-key-pistola [data-testid='stElementContainer'] { position: relative; z-index: 2; }"
                 ".st-key-pistola_verificador .st-key-pistola input { text-align: center; }"
-                ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
+                ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: -.6rem 0 1rem; }"
                 "</style>", unsafe_allow_html=True)
 
 
@@ -3251,8 +3253,8 @@ def _kiosco(titulo: str) -> None:
                 ".kiosco-hola { text-align: center; font-size: clamp(2.4rem, 11vw, 3.6rem); font-weight: 900; color: #0D47A1;"
                 " line-height: 1.1; margin-top: .6rem; }"
                 ".kiosco-nombre { text-align: center; font-size: 1.05rem; font-weight: 700; color: #37474f; }"
-                ".kiosco-esc { text-align: center; font-size: clamp(1.7rem, 8vw, 2.4rem); font-weight: 900; color: #0D47A1; margin-top: 1.2rem; }"
-                ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
+                ".kiosco-esc { text-align: center; font-size: clamp(1.7rem, 8vw, 2.4rem); font-weight: 900; color: #0D47A1; margin-top: .4rem; }"
+                ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: -.6rem 0 1rem; }"
                 "</style>"
                 '<div class="kiosco-hola" translate="no"></div><div class="kiosco-nombre" translate="no"></div>'
                 '<div class="kiosco-esc" translate="no"></div>', unsafe_allow_html=True)
@@ -3296,6 +3298,11 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     with st.container(key="reloj_clientes"):  # el reloj va debajo del lector (Edu, 19/12/2026), también en Precios Equipo Mitre
         _reloj(con_clima=resultado_arriba)
+    # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
+    if FESTIVO:
+        st.markdown(_CINTA_FESTIVA, unsafe_allow_html=True)
+    if LOGO_PUBLICO:
+        st.markdown(LOGO_PUBLICO, unsafe_allow_html=True)
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
         _escanear_con_foto()
     _cinta()  # "Felices Fiestas" abajo del escáner
