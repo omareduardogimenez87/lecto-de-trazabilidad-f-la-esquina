@@ -3752,6 +3752,10 @@ if consultas.ARCHIVO.exists():
     # Va arriba de todo, como el buscador de Google (zona_asistente).
     if not ve("asistente"):  # perfil sin Asistente
         zona_asistente.markdown("<style>.st-key-consultas { display: none !important; }</style>", unsafe_allow_html=True)
+    # El reloj con clima va arriba, junto al Asistente, en la sesión de Omar y en la de Germán ROC (Edu, 19/12/2026).
+    if PERFIL in ("Omar", "Germán") and not EQUIPO_PUBLICO:
+        with zona_asistente, st.container(key="reloj_sesion"):
+            seccion_precios._reloj(con_clima=True)
     with zona_asistente, st.container(border=True, key="consultas"):
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
