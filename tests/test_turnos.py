@@ -1,0 +1,47 @@
+"""Turnos de una persona para el contador del reloj (Edu, 19/12/2026)."""
+
+from datetime import datetime
+
+from lector import consultas, turnos
+
+
+def test_tramos_de_una_celda():
+    assert turnos.tramos("9–13 / 18–22") == [(540, 780), (1080, 1320)]
+    assert turnos.tramos("15:30–00") == [(930, 1440)]  # termina a medianoche, del día siguiente
+    assert turnos.tramos("7:30–15:30") == [(450, 930)]
+    assert turnos.tramos("VAC") == [] and turnos.tramos("—") == []
+
+
+def test_cada_uno_encuentra_su_fila_por_nombre_o_sobrenombre():
+    filas = consultas.leer().tabla_horario[1]
+    for nombre, apellido in (("Sabri", "Sayago"), ("Yessi", "Guzmán"), ("Omar", "Giménez"), ("Majo", "Sardaña"),
+                             ("Sol", "Orellana"), ("Flor", "Stancampiano"), ("Gastón", "Colucci"), ("Germán", "Francavilla")):
+        fila = turnos.fila_de(nombre, filas)
+        assert fila and apellido in fila[0], nombre
+    assert turnos.fila_de("Nadie", filas) is None
+
+
+def test_turnos_con_hora_de_argentina():
+    base = consultas.leer()
+    lista = turnos.turnos("Omar", base)
+    assert lista and all(i < f for i, f in lista)
+    inicio, fin = lista[0]
+    assert inicio.tzinfo is not None and inicio.utcoffset().total_seconds() == -3 * 3600
+    assert inicio.date() == base.periodo[0] or inicio.date() > base.periodo[0]
+    assert (fin - inicio).total_seconds() > 0
+    assert turnos.turnos("Nadie", base) == []
+
+
+def test_turno_que_cruza_la_medianoche():
+    base = consultas.leer()
+    dias = {i.date(): (i, f) for p in ("Sabri", "Heber", "Daiana") for i, f in turnos.turnos(p, base) if f.hour == 0 and f.minute == 0}
+    for (i, f) in dias.values():
+        assert f.date() > i.date()
+
+
+def test_para_reloj_es_json_o_vacio():
+    import json
+    assert turnos.para_reloj(None) == "[]" and turnos.para_reloj("Nadie") == "[]"
+    datos = json.loads(turnos.para_reloj("Omar"))
+    assert datos and all(isinstance(i, int) and f > i for i, f in datos)
+    assert datetime.fromtimestamp(datos[0][0] / 1000, turnos.TZ).hour in range(0, 24)
