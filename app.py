@@ -1080,16 +1080,16 @@ if VERIFICADOR_PUBLICO:
         # Edu, 19/12/2026: Gestión de precios y Reportes a Germán se abren adentro de este link, entrando con el nombre
         # (Perfumería, Caja, Repo y Mantenimiento). La app principal es solo de Omar y Germán ROC.
         # Edu, 19/12/2026: "Iniciar sesión" para ver todas las opciones de la app (Gestión de precios y Reportes a Germán).
-        with st.container(key="iniciar_sesion_menu"):
-            st.markdown("🔐 **Iniciá sesión** para ver todas las opciones de la app")
-            # Como en Mostrador (Edu, 19/12/2026): al tocar el dibujo ya entra, sin escribir nada.
+        # Edu, 19/12/2026: desplegable "Iniciar sesión para ver más opciones" con los avatares adentro; al elegir uno
+        # se activan las opciones del menú, el reloj y la bienvenida.
+        with st.expander("Iniciar sesión para ver más opciones", icon=":material/login:", key="iniciar_sesion_menu"):
             _gente_p = quien_sos.cargar_usuarios()
             _quienes_p = {n: _gente_p[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_p}
             quien_sos.botones(_quienes_p, "pl_precios_entrar", al_elegir=_entrar_por_dibujo, titulo="Tocá tu nombre")
-        st.markdown("<style>.st-key-iniciar_sesion_menu { border: 2px solid #8BC34A; border-radius: 1rem; padding: .8rem;"
-                    " background: linear-gradient(180deg, #F1F8E9, #ffffff); }"
-                    ".st-key-iniciar_sesion_menu button { min-height: 3rem; border-radius: .8rem; font-weight: 800; }"
-                    ".st-key-iniciar_sesion_menu p { font-size: 1rem; }</style>", unsafe_allow_html=True)
+        st.markdown("<style>.st-key-iniciar_sesion_menu details { border: 2px solid #8BC34A !important; border-radius: 1rem !important;"
+                    " background: linear-gradient(180deg, #F1F8E9, #ffffff) !important; }"
+                    ".st-key-iniciar_sesion_menu summary p { font-weight: 800; font-size: 1.05rem; color: #33691E; }</style>",
+                    unsafe_allow_html=True)
         st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
