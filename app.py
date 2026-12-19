@@ -752,10 +752,23 @@ def _probar_clave(con_aviso: bool) -> None:
         nombre = None
     if nombre:
         st.session_state.update(perfiles.al_entrar(nombre, persona))
+        if links_propios.activo(links_propios.PRECIOS):  # Edu, 19/12/2026: queda en el inicio (Asistente + reloj), no abre una sección
+            for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
+                st.session_state.pop(_k, None)
         # 7/12/2026 (Edu): el Asistente va primero en todos los perfiles, así que la pantalla ya no baja sola a la
         # sección que se abre al entrar (queda abierta, debajo del Asistente).
     else:
         st.session_state["clave_mal"] = con_aviso
+
+
+def _entrar_por_dibujo(persona: str | None) -> None:
+    """Precios Equipo Mitre: al tocar su dibujo, la persona inicia sesión con su perfil (Edu, 19/12/2026)."""
+    entrada = {v[1]: v[0] for v in perfiles.ENTRADAS.values()}
+    nombre = entrada.get(persona or "")
+    if nombre and persona in links_propios.PERSONAS_PRECIOS:
+        st.session_state.update(perfiles.al_entrar(nombre, persona))
+        for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
+            st.session_state.pop(_k, None)
 
 
 def _salir_del_perfil() -> None:
@@ -1065,15 +1078,17 @@ if VERIFICADOR_PUBLICO:
         st.markdown("**Más opciones**")
         # Edu, 19/12/2026: Gestión de precios y Reportes a Germán se abren adentro de este link, entrando con el nombre
         # (Perfumería, Caja, Repo y Mantenimiento). La app principal es solo de Omar y Germán ROC.
-        with st.expander("Entrar con tu nombre", icon=":material/login:", key="menu_entrar_nombre"):
-            st.caption("Para Gestión de precios y Reportes a Germán. Tu nombre es tu contraseña, en minúscula.")
-            st.text_input("Tu nombre", key="clave_ingresada", on_change=_probar_clave, args=(False,),
-                          placeholder="Por ejemplo: joha. Entra sola cuando esté bien")
-            st.button("Entrar", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
-                      args=(True,))
-            if st.session_state.pop("clave_mal", False):
-                st.error("Nombre incorrecto.")
-        # 📇 Contactos ya no va en este menú: está en Accesos rápidos del Asistente (Edu, 19/12/2026).
+        # Edu, 19/12/2026: "Iniciar sesión" para ver todas las opciones de la app (Gestión de precios y Reportes a Germán).
+        with st.container(key="iniciar_sesion_menu"):
+            st.markdown("🔐 **Iniciá sesión** para ver todas las opciones de la app")
+            # Como en Mostrador (Edu, 19/12/2026): al tocar el dibujo ya entra, sin escribir nada.
+            _gente_p = quien_sos.cargar_usuarios()
+            _quienes_p = {n: _gente_p[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_p}
+            quien_sos.botones(_quienes_p, "pl_precios_entrar", al_elegir=_entrar_por_dibujo, titulo="Tocá tu nombre")
+        st.markdown("<style>.st-key-iniciar_sesion_menu { border: 2px solid #8BC34A; border-radius: 1rem; padding: .8rem;"
+                    " background: linear-gradient(180deg, #F1F8E9, #ffffff); }"
+                    ".st-key-iniciar_sesion_menu button { min-height: 3rem; border-radius: .8rem; font-weight: 800; }"
+                    ".st-key-iniciar_sesion_menu p { font-size: 1rem; }</style>", unsafe_allow_html=True)
         st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
@@ -4337,6 +4352,9 @@ if (window.parent.innerWidth <= 800) {
   }, 150);
 }
 </script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
+    if not PAGINA and SOLO_ASISTENTE and links_propios.activo(links_propios.PRECIOS):
+        # Edu, 19/12/2026: con sesión iniciada en Precios Equipo Mitre, el reloj sigue y lleva el contador del turno de la persona.
+        seccion_precios._reloj(con_clima=True)
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
