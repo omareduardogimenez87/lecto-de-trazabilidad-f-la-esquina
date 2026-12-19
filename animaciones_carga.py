@@ -96,6 +96,41 @@ ANIMACIONES = [
      "css": """
       .an-probeta { position: absolute; left: 50%; top: 42%; margin-left: -2.2rem; font-size: 4.4rem; line-height: 1; transform-origin: 50% 90%; animation: an-agita 1.2s ease-in-out infinite; }
       @keyframes an-agita { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }"""},
+    # Clásicas genéricas (ruedita, puntos, barra, aro): estilo común, sin copiar logos ni diseños de marca (Edu, 19/12/2026).
+    {"nombre": "ruedita", "navidad": False,
+     "html": '<div class=\'an-ruedita\'></div>',
+     "css": """
+      .an-ruedita { position: absolute; left: 50%; top: 50%; margin: -2.2rem 0 0 -2.2rem; width: 4.4rem; height: 4.4rem; border-radius: 50%;
+        border: .5rem solid rgba(139,90,158,.2); border-top-color: #8B5A9E; animation: an-gira .9s linear infinite; }
+      @keyframes an-gira { to { transform: rotate(360deg); } }"""},
+    {"nombre": "puntos", "navidad": False,
+     "html": '<div class=\'an-puntos\'><i></i><i></i><i></i></div>',
+     "css": """
+      .an-puntos { position: absolute; left: 50%; top: 50%; margin: -.6rem 0 0 -3rem; width: 6rem; display: flex; justify-content: space-between; }
+      .an-puntos i { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #8B5A9E; animation: an-rebota 1s ease-in-out infinite; }
+      .an-puntos i:nth-child(2) { animation-delay: .15s; } .an-puntos i:nth-child(3) { animation-delay: .3s; }
+      @keyframes an-rebota { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-1.1rem); opacity: 1; } }"""},
+    {"nombre": "barra", "navidad": False,
+     "html": '<div class=\'an-barra\'><i></i></div>',
+     "css": """
+      .an-barra { position: absolute; left: 50%; top: 50%; margin: -.4rem 0 0 -4.5rem; width: 9rem; height: .8rem; border-radius: .4rem; background: rgba(139,90,158,.2); overflow: hidden; }
+      .an-barra i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: .4rem; background: #8B5A9E; animation: an-barra 1.2s ease-in-out infinite; }
+      @keyframes an-barra { 0% { left: -40%; } 100% { left: 100%; } }"""},
+    {"nombre": "radios", "navidad": False,
+     "html": '<div class=\'an-radios\'><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>',
+     "css": """
+      .an-radios { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+      .an-radios i { position: absolute; left: -.2rem; top: -2.6rem; width: .4rem; height: 1.2rem; border-radius: .2rem; background: #8B5A9E; transform-origin: 50% 2.6rem; opacity: .15; animation: an-radio .8s linear infinite; }
+      .an-radios i:nth-child(1) { transform: rotate(0deg); animation-delay: 0s; } .an-radios i:nth-child(2) { transform: rotate(45deg); animation-delay: .1s; }
+      .an-radios i:nth-child(3) { transform: rotate(90deg); animation-delay: .2s; } .an-radios i:nth-child(4) { transform: rotate(135deg); animation-delay: .3s; }
+      .an-radios i:nth-child(5) { transform: rotate(180deg); animation-delay: .4s; } .an-radios i:nth-child(6) { transform: rotate(225deg); animation-delay: .5s; }
+      .an-radios i:nth-child(7) { transform: rotate(270deg); animation-delay: .6s; } .an-radios i:nth-child(8) { transform: rotate(315deg); animation-delay: .7s; }
+      @keyframes an-radio { 0% { opacity: 1; } 100% { opacity: .15; } }"""},
+    {"nombre": "pulso", "navidad": False,
+     "html": '<div class=\'an-pulso\'></div><div class=\'an-pulso\' style=\'animation-delay:.6s\'></div>',
+     "css": """
+      .an-pulso { position: absolute; left: 50%; top: 50%; margin: -2.4rem 0 0 -2.4rem; width: 4.8rem; height: 4.8rem; border-radius: 50%; border: .3rem solid #8B5A9E; animation: an-pulso 1.4s ease-out infinite; }
+      @keyframes an-pulso { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }"""},
 ]
 
 
