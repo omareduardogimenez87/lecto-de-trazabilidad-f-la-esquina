@@ -1851,3 +1851,28 @@ def test_ventana_nueva_abre_la_seccion_y_no_rompe():
     at.run()
     assert not at.exception
     assert at.session_state["modo_precios"] and at.session_state["ventana_nueva"]
+
+
+def test_omar_y_german_tienen_los_links_propios_en_el_menu():
+    """Edu (19/12/2026): en el ☰ Menú de Omar y Germán, accesos a los links propios (los otros perfiles no)."""
+    import links_propios as lp
+    for clave in ("omar1", "roc"):
+        at = _entrar(_con_perfiles(), clave)
+        urls = [b.proto.url for b in at.sidebar.get("link_button")]
+        for u in (lp.LINK_CLIENTES, lp.LINK_PRECIOS, lp.LINK_PLANILLA, lp.LINK_MOSTRADOR):
+            assert u in urls, (clave, u)
+    at = _entrar(_con_perfiles(), "silvia")
+    assert lp.LINK_PLANILLA not in [b.proto.url for b in at.sidebar.get("link_button")]
+
+
+def test_menu_desplegables_abren_directo_el_reporte_y_la_herramienta():
+    """Edu (19/12/2026): en el ☰ Menú, Reportar a Germán y Gestión de Precios son desplegables; al elegir una opción
+    se abre directo esa."""
+    import seccion_german
+    at = _entrar(_con_perfiles(), "omar1")
+    at.sidebar.button(key="menu_reporte_1").click().run()
+    assert not at.exception
+    assert at.session_state["modo_german"] and at.session_state["pedido_tipo"] == seccion_german.TIPOS[1]
+    at.sidebar.button(key="menu_herr_otc").click().run()
+    assert not at.exception
+    assert at.session_state["modo_precios"] and at.session_state["herramienta_precios"] == "otc"

@@ -4105,7 +4105,20 @@ def ir_a_pagina(clave: str | None) -> None:
         seccion_precios.olvidar_persona()
     elif clave == "modo_german":
         seccion_german.olvidar_persona()
+    st.session_state["_cerrar_menu"] = True  # en el celular, el menú se cierra solo al elegir (Edu, 19/12/2026)
     animacion.ir_a(f"desplegable_{clave}" if clave else "consultas")
+
+
+def ir_a_reporte(tipo: str) -> None:
+    """Abre Reportes a Germán con ese tipo de reporte ya elegido (desplegable del menú ☰, Edu, 19/12/2026)."""
+    ir_a_pagina("modo_german")
+    st.session_state["pedido_tipo"] = tipo
+
+
+def ir_a_herramienta(clave: str) -> None:
+    """Abre Gestión de Precios directo en esa herramienta (desplegable del menú ☰, Edu, 19/12/2026)."""
+    ir_a_pagina("modo_precios")
+    seccion_precios._ir_a(clave)
 
 
 # 18/12/2026 (Edu): menú ☰ (barra lateral) arriba a la izquierda, solo en el perfil Omar. Lleva a Gestión de Precios,
@@ -4122,7 +4135,23 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             if _c == PAGINA:  # no se ofrece la sección donde ya estás (Edu, 18/12/2026)
                 continue
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
-            st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+            if _c == "modo_german" and perfiles.yo(PERFIL) != "Germán":
+                # Desplegable con los tipos de reporte: al elegir uno, abre directo ese formulario (Edu, 19/12/2026).
+                with st.expander(_nombre, key="menu_tipos_reporte"):
+                    for _i, _t in enumerate(seccion_german.TIPOS):
+                        st.button(_t, key=f"menu_reporte_{_i}", on_click=ir_a_reporte, args=(_t,), width="stretch")
+                    st.button("Ver todos los reportes", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+            elif _c == "modo_precios":
+                # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
+                with st.expander(_nombre, key="menu_herramientas_precios"):
+                    for _h in seccion_precios.HERRAMIENTAS:
+                        if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
+                            continue
+                        st.button(f"{_h[1]} {_h[2].replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
+                                  on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
+                    st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+            else:
+                st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
             if LINK_MOSTRADOR:
                 continue
             st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
@@ -4133,6 +4162,24 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             st.link_button("💲 Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, width="stretch")
         st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, en el menú de todos los perfiles (Edu, 18/12/2026)
+        if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
+            st.markdown("**🔗 Otros accesos**")
+            st.link_button("🛒 Auto Consultas Clientes", links_propios.LINK_CLIENTES, width="stretch")
+            st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
+            st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
+            st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
+    if st.session_state.pop("_cerrar_menu", False):
+        components.html("""<script>
+const doc = window.parent.document;
+if (window.parent.innerWidth <= 800) {
+  let n = 0;
+  const t = setInterval(() => {
+    const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+    if (b) { b.click(); clearInterval(t); }
+    if (++n > 20) clearInterval(t);
+  }, 150);
+}
+</script>""", height=0)
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
