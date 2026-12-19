@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-12-18 (SAT: aviso del recetario oficial; antes: IOSEP Plan Insulinas, Osprera, OSPE, Municipal, Jerárquicos, OSDOP)
+actualizado: 2026-12-18 (OSFATLYF Luz y Fuerza; antes: SAT,  IOSEP Plan Insulinas, Osprera, OSPE, Municipal, Jerárquicos, OSDOP)
 ---
 
 # Instructivos del mostrador
@@ -103,6 +103,14 @@ estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Edu confirmó 
 3. Los afiliados con aviso los pasa **Germán por el grupo del equipo**: **no se cargan en la app** (ni nombre ni CUIL).
 4. El **recetario oficial de SAT** es el **SATSAID, Serie "B"**, con número impreso. Trae lugar para los **Rp**, tamaño y cantidad de envases, precio unitario e importe; el **médico** (nombre y matrícula); la **farmacia** (nombre o sello y firma); la **firma del beneficiario**; y los totales: **total de la factura**, **a cargo del beneficiario** y **a cargo de S.A.T. Sgo.**. Hay que **adjuntar los troqueles**.
 - ⚠️ Falta confirmar el convenio y cómo se valida SAT en la Mitre (no se cargó porque no se informó).
+
+## OSFATLYF (Luz y Fuerza): validar en Mis Validaciones y cargar local
+claves: osfatlyf, luz y fuerza, luz fuerza
+estado: ✅ indicación de Edu (18/12/2026)
+1. **Primero** se valida en **Mis Validaciones**, con el convenio **(33) OSFATLyF (Luz y Fuerza)**.
+2. **Después** se carga en **Zafiro, en modo local**.
+3. Vale para **todos los planes**.
+- Se **fuerzan los %** (ver la tabla de forzar descuento de la base).
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores

@@ -142,3 +142,17 @@ def test_sat_recetario_oficial_solo_para_el_afiliado_avisado():
     # la Mitre trabaja SAT (Edu, 18/12): cartel y desplegable
     sat = respuesta.obra_en_la_pregunta("sat", respuesta.obras_de_la_mitre())[0]
     assert sat.estado == "si" and "recetario" in instructivo_obra.detalle(sat).lower()
+
+
+def test_luz_y_fuerza_es_osfatlyf():
+    from lector import instructivo_obra, respuesta
+
+    obras = respuesta.obras_de_la_mitre()
+    for q in ("osfatlyf", "luz y fuerza", "Luz y Fuerza", "luz fuerza"):
+        r = respuesta.obra_en_la_pregunta(q, obras)
+        assert r and r[0].nombre.startswith("Osfatlyf") and r[0].estado == "si", q
+    t = instructivo_obra.detalle(respuesta.obra_en_la_pregunta("luz y fuerza", obras)[0])
+    assert "Forzar descuento" in t and "Paso a paso (forma E" in t
+    # lo de Edu (18/12): primero Mis Validaciones, luego Zafiro local, todos los planes; va primero
+    assert t.startswith("**📋 OSFATLYF") and "modo local" in t and "todos los planes" in t
+    assert instructivos.buscar(instructivos.leer(), "osfatlyf")[0].titulo.startswith("OSFATLYF")
