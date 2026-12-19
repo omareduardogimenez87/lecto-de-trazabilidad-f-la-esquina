@@ -2843,7 +2843,7 @@ ESTILO_VERIFICADOR = """<style>
 SEGUNDOS_VERIFICADOR = 3
 # Decoración navideña (Edu, 18/12/2026): para sacarla después de las fiestas, FESTIVO = False.
 FESTIVO = True
-_CINTA_FESTIVA = ('<div style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
+_CINTA_FESTIVA = ('<div class="cinta-fiestas" style="background:linear-gradient(90deg,#c62828,#2e7d32);color:#fff;text-align:center;padding:.55rem;'
                   'font-weight:800;font-size:1.25rem;border-radius:14px;margin-bottom:.5rem">🎄 ¡Felices Fiestas! 🎄</div>')
 _PIE_FESTIVO = ('<div style="text-align:center;color:#c62828;font-weight:700;margin-top:.5rem">'
                 '❄️ Una Navidad llena de salud ❄️</div>')
@@ -2893,18 +2893,24 @@ def _foco_inicial() -> None:
     if not st.session_state.get("_foco_inicial"):
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
-_RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center;color:#156c76">
-<div id="h" style="font-size:clamp(40px, 12vw, 54px);font-weight:900;letter-spacing:2px;white-space:nowrap;line-height:1.05"></div>
-<div id="f" style="font-size:18px;font-weight:600;color:#6b7b80"></div>
-<div id="c" style="font-size:20px;font-weight:700;color:#33691E;margin-top:2px"></div></div>
+_RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center">
+<div style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
+ background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.85),rgba(255,255,255,.35));box-shadow:0 6px 18px rgba(21,108,118,.18);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;color:#156c76;text-align:center">
+<div id="f" style="font-size:19px;font-weight:800;letter-spacing:3px;color:#37474f"></div>
+<div style="line-height:1;margin:2px 0"><span id="h" style="font-size:62px;font-weight:900;letter-spacing:1px"></span><span id="s" style="font-size:20px;font-weight:700;color:#6b7b80"></span></div>
+<div id="c" style="font-size:20px;font-weight:700;color:#33691E;min-height:26px"></div></div></div>
 <script>
 function tic() {
   const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
-  document.getElementById('h').textContent = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
-  // "viernes 18/12/26" (Edu, 18/12/2026)
-  const dia = d.toLocaleDateString('es-AR', {...z, weekday: 'long'});
-  const fecha = d.toLocaleDateString('es-AR', {...z, day: '2-digit', month: '2-digit', year: '2-digit'});
-  document.getElementById('f').textContent = dia + ' ' + fecha;
+  const t = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
+  document.getElementById('h').textContent = t.slice(0, 5);
+  document.getElementById('s').textContent = ':' + t.slice(6, 8);
+  // "VIE 18 DIC" arriba y la hora abajo (Edu, 19/12/2026)
+  const dia = d.toLocaleDateString('es-AR', {...z, weekday: 'short'}).replace('.', '');
+  const num = d.toLocaleDateString('es-AR', {...z, day: 'numeric'});
+  const mes = d.toLocaleDateString('es-AR', {...z, month: 'short'}).replace('.', '');
+  document.getElementById('f').textContent = (dia + ' ' + num + ' ' + mes).toUpperCase();
 }
 tic(); setInterval(tic, 1000);
 __CLIMA__
@@ -2928,7 +2934,7 @@ clima(); setInterval(clima, 600000);
 def _reloj(con_clima: bool = False) -> None:
     """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva
     también la fecha con el día y el clima de Santiago del Estero."""
-    components.html(_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else ""), height=126 if con_clima else 96)
+    components.html(_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else ""), height=246)
 
 
 SEGUNDOS_CONSULTA = 60  # ?consulta (clientes): más tiempo para leer (Edu, 18/12/2026: 6 → 15 → 60)
@@ -3118,6 +3124,9 @@ def _reloj_o_precio(equipo: bool = True, con_clima: bool = False) -> None:
     if item and time.time() < hasta:
         with st.container(key="verificador"):
             st.session_state["_verif_mostrando"] = True
+            if not equipo:  # clientes: mientras dura el cartel, desde Felices Fiestas hasta "Escaneá tu producto" se esconde (Edu, 19/12/2026)
+                st.markdown("<style>[data-testid='stElementContainer']:has(.cinta-fiestas), [data-testid='stElementContainer']:has(.logo-publico),"
+                            " .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
             st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
     else:
         _fin_del_cuadro()
@@ -3164,6 +3173,11 @@ def _escanear_con_foto() -> None:
     # El botón de subir queda escondido: se abre con el 📷 de adentro de la caja (lector/barra.py) y se lee solo.
     st.markdown("<style>.st-key-foto_pub { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; }</style>",
                 unsafe_allow_html=True)
+    # En el celular el 📷 abre directo la cámara trasera (capture) y la foto se lee sola (Edu, 19/12/2026).
+    components.html("<script>const d=window.parent.document;function aj(){d.querySelectorAll('.st-key-foto_pub input[type=file]')"
+                    ".forEach(i=>{if(i.getAttribute('capture')!=='environment')i.setAttribute('capture','environment');"
+                    "i.setAttribute('accept','image/*');});}aj();new MutationObserver(aj).observe(d.body,{childList:true,subtree:true});</script>",
+                    height=0)
     with st.container(key="foto_pub"):
         foto = st.file_uploader("📷 Escanear con una foto", type=["jpg", "jpeg", "png", "webp", "heic", "heif"],
                                 key=f"foto_pub_{ronda}")
@@ -3202,8 +3216,13 @@ def _kiosco(titulo: str) -> None:
                 ".kiosco-esc { text-align: center; font-size: clamp(1.7rem, 8vw, 2.4rem); font-weight: 900; color: #0D47A1; margin-top: 1.2rem; }"
                 ".kiosco-flechas { text-align: center; font-size: 2.8rem; line-height: .6; color: #e53935; font-weight: 900; margin: .8rem 0 1rem; }"
                 "</style>"
-                f'<div class="kiosco-hola">¡Bienvenido!</div><div class="kiosco-nombre">{html.escape(titulo)}</div>'
-                '<div class="kiosco-esc">Escaneá tu producto</div>', unsafe_allow_html=True)
+                f'<div class="kiosco-hola" translate="no">¡Bienvenido!</div><div class="kiosco-nombre" translate="no">{html.escape(titulo)}</div>'
+                '<div class="kiosco-esc" translate="no">Escaneá tu producto</div>', unsafe_allow_html=True)
+    # El traductor automático del navegador del celular lo cambiaba a "Escaneará tu producto" (Edu, 19/12/2026): la
+    # página se marca en español y "no traducir".
+    components.html("<script>const d=window.parent.document.documentElement;d.setAttribute('lang','es');d.setAttribute('translate','no');"
+                    "if(!window.parent.document.querySelector('meta[name=google]')){const m=window.parent.document.createElement('meta');"
+                    "m.name='google';m.content='notranslate';window.parent.document.head.appendChild(m);}</script>", height=0)
 
 
 def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: int = SEGUNDOS_VERIFICADOR,
@@ -3228,7 +3247,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
                     unsafe_allow_html=True)
     if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
         st.markdown("<style>.st-key-pistola_verificador .barra-lupa, .st-key-pistola_verificador .barra-mic, "
-                    ".st-key-pistola_verificador .barra-sep, .st-key-pistola_verificador .barra-foto { display: none !important; }</style>", unsafe_allow_html=True)
+                    ".st-key-pistola_verificador .barra-sep { display: none !important; }</style>", unsafe_allow_html=True)
     # El precio ocupa el lugar del reloj (Edu, 18/12/2026). El fragmento que se actualiza solo (cada 0,5 s) se
     # dibuja AL FINAL, dentro de este lugar reservado: si se dibujaba acá, en una carga lenta el primer refresco
     # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).
