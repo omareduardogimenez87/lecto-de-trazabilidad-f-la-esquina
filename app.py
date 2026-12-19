@@ -21,6 +21,7 @@ import io
 import json
 import re
 import time
+_INICIO_PASADA = time.perf_counter()  # para el cronómetro de Omar (19/12/2026)
 import planilla_simple
 import links_propios
 import uuid
@@ -276,7 +277,7 @@ if (!doc.getElementById('script-cargando-v10')) {
         if (trabajando()) { empezo = true; quieta = 0; }
         else if (empezo) { quieta += 200; }
         // Si la app nunca empezó (por ej. Enter sin cambiar nada), se saca al pasar la espera.
-        if ((empezo && quieta >= 1000) || (!empezo && Date.now() - inicio > espera) || Date.now() - inicio > 120000) sacar();
+        if ((empezo && quieta >= 500) || (!empezo && Date.now() - inicio > espera) || Date.now() - inicio > 120000) sacar();
       }, 200);
     }
     function regla(tipo, t) {
@@ -4430,3 +4431,9 @@ st.markdown(
 
 # ✅ Cartel de "listo" de la última operación (si hubo una): ver animacion.py.
 animacion.mostrar()
+
+# ⏱ Cronómetro solo para Omar (19/12/2026): cuánto tardó el servidor en esta pantalla y cuántas veces le preguntó a
+# Google. Sirve para medir la lentitud en la nube real; las demás personas no lo ven.
+if CLAVES_PERFILES and perfiles.yo(PERFIL) == "Omar":
+    st.caption(f"⏱ Servidor: {time.perf_counter() - _INICIO_PASADA:.2f} s · Lecturas a Google desde que se abrió la app: "
+               f"{registro.LECTURAS_GOOGLE}")

@@ -56,6 +56,7 @@ FORMATO_FECHA = "%d/%m/%Y %H:%M:%S"
 
 # Planilla de Google (hoja) donde guardar en la nube. None = guardar en el CSV.
 _planilla = None
+LECTURAS_GOOGLE = 0  # cuántas veces se le pidió la planilla o las pestañas a Google (para el cronómetro de Omar)
 _cache: tuple[float, pd.DataFrame] | None = None
 SEGUNDOS_CACHE = 15  # para no pedirle a Google la planilla entera en cada toque
 
@@ -86,6 +87,8 @@ def _pestanas(libro, refrescar: bool = False) -> list:
     guardado = _pestanas_cache.get(id(libro))
     if guardado and not refrescar and time.monotonic() - guardado[0] < SEGUNDOS_PESTANAS:
         return guardado[1]
+    global LECTURAS_GOOGLE
+    LECTURAS_GOOGLE += 1
     hojas = libro.worksheets()
     _pestanas_cache[id(libro)] = (time.monotonic(), hojas)
     return hojas
@@ -144,6 +147,8 @@ def _leer_planilla(hoja) -> pd.DataFrame:
     global _cache
     if hoja is _planilla and _cache and time.monotonic() - _cache[0] < SEGUNDOS_CACHE:
         return _cache[1].copy()
+    global LECTURAS_GOOGLE
+    LECTURAS_GOOGLE += 1
     valores = hoja.get_all_values()
     if not valores:
         df = pd.DataFrame(columns=COLUMNAS)
