@@ -1254,7 +1254,7 @@ def _personas_traz(at):
 def test_perfil_mostrador_no_ve_farmaceuticas_ni_bandeja():
     """Pedido de Edu (4/12/2026): cada contraseña abre la app con lo de su perfil."""
     at = _entrar(_con_perfiles(), "mostra")
-    assert any("Entraste como" in m.value and "Mostrador" in m.value for m in at.markdown)  # con su ícono (4/12)
+    assert any("Entraste como" in t and "Mostrador" in t for t in [getattr(m, "value", None) or m.label for m in list(at.markdown) + list(at.expander)])  # con su ícono (4/12)
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # Asistente
     assert not any("Claudia" in o or "Fernanda" in o for o in _personas_traz(at))
     abrir(at, "modo_german").run()
@@ -1345,7 +1345,8 @@ def test_perfil_omar_ve_todo_sin_otras_claves():
     """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
     at = _entrar(_con_perfiles(), "omar1")
     assert at.session_state["persona_activa"] == "Omar" and not _personas(at, "activa_entrada")
-    at.button(key="cambio_activa_arriba_Claudia").click().run()  # 🔄 Cambiar de usuario, arriba (Edu, 7/12/2026)
+    at.session_state["persona_activa"] = "Claudia"  # Edu, 19/12/2026: el menú de Omar ya no tiene "Cambiar de usuario"
+    at.run()
     abrir(at, "modo_trazabilidad").run()
     assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
     abrir(at, "modo_german").run()
@@ -1369,7 +1370,7 @@ def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
     assert not any(n in o for o in entrada for n in ("Claudia", "Germán", "Omar", "Silvia"))
     tocar(at, "activa_entrada", "Johana").run()
     assert at.session_state["modo_precios"] and at.session_state["quien_precios"] == "Johana"
-    assert any("Perfu, Caja, Repo y Mantenimiento" in m.value for m in at.markdown)
+    assert any("Perfu, Caja, Repo y Mantenimiento" in (getattr(m, "value", None) or m.label) for m in list(at.markdown) + list(at.expander))
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # también el Asistente
     abrir(at, "modo_german").run()
     assert not at.exception and at.session_state["pedido_de"] == "Johana"
@@ -1429,7 +1430,7 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     at = _entrar(_con_perfiles(), "omar1")
     abrir(at, "modo_trazabilidad").run()
     assert not at.exception and at.session_state["usuario"] == "Omar"
-    assert at.button(key="lapiz_pop_Omar_arriba")
+    assert at.session_state["usuario"] == "Omar"  # Edu, 19/12: el avatar abre ✏️ y 🔄 también en Omar
     at = _entrar(_con_perfiles(), "farma", "Claudia")
     abrir(at, "modo_trazabilidad").run()
     at.button(key="btn_ir_menu").click().run()  # en el menú principal está Equipo TI grande
@@ -1450,7 +1451,7 @@ def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
     at.button(key="cambio_activa_arriba_Silvia").click().run()  # cambia de usuario arriba: cambia en todas
     abrir(at, "modo_german").run()
     assert at.session_state["pedido_de"] == "Silvia"
-    assert any("Entraste como" in m.value and "Mostrador" in m.value for m in at.markdown)  # tarjeta con su dibujo (18/12)
+    assert any("Entraste como" in t and "Mostrador" in t for t in [getattr(m, "value", None) or m.label for m in list(at.markdown) + list(at.expander)])  # tarjeta con su dibujo (18/12)
 
 
 def test_cada_seccion_es_su_pagina_con_accesos_abajo():

@@ -20,9 +20,10 @@ _WA = ("M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.1
        " 0 5.145 1.035 7.021 2.91 1.875 1.859 2.909 4.35 2.909 6.99-.004 5.444-4.46 9.885-9.935 9.885M20.52 3.449C18.24 1.245 15.24 0 12.045"
        " 0 5.463 0 .104 5.334.101 11.893c0 2.096.549 4.14 1.595 5.945L0 24l6.335-1.652c1.746.943 3.71 1.444 5.71 1.447h.006c6.585 0 11.946"
        "-5.336 11.949-11.896 0-3.176-1.24-6.165-3.495-8.411")
-_SVG_WA = ("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%2325D366' d='" + _WA + "'/></svg>")
-_ESTILO_LOGO = ("<style>.st-key-ticket_wa_pop button p::after { content: ''; display: inline-block; width: 1.3em; height: 1.3em;"
-                f" margin-left: .4em; vertical-align: -.3em; background: url(\"{_SVG_WA}\") center/contain no-repeat; }}</style>")
+_SVG_WA = ("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'>"
+           "<path fill='%2325D366' d='" + _WA + "'/></svg>")
+# Nombre: "Imprimí Cartel N° [logo WhatsApp] Ventas Online" (Edu, 19/12/2026): el logo va en el medio, dibujado con CSS.
+_ESTILO_LOGO = ("<style>.st-key-ticket_wa_pop button p::after { content: \" \" url(\"" + _SVG_WA + "\") \" Ventas Online\"; }</style>")
 
 
 def _pedir(n_clave: str) -> None:
@@ -33,7 +34,7 @@ def _pedir(n_clave: str) -> None:
 def mostrar() -> None:
     # Edu, 19/12/2026: impresora + logo de WhatsApp (el logo va dibujado al final del título, con CSS).
     st.markdown(_ESTILO_LOGO, unsafe_allow_html=True)
-    with st.container(key="ticket_wa_pop"), st.popover("Imprimir Cartelito con N° de Ventas Online por WhatsApp",
+    with st.container(key="ticket_wa_pop"), st.popover("Imprimí Cartel N°",
                                                        icon=":material/print:", use_container_width=True):
         st.caption("Para entregar al cliente: número de WhatsApp y QR. Cada ticket sale en su hoja y la impresora "
                    "corta uno por uno, como los del turno.")

@@ -1325,7 +1325,10 @@ def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False, con_bandeja
         solo_bandeja = bool(clave and st.session_state.get("german_ok"))
     if con_bandeja and (not con_reporte or solo_bandeja):
         # Germán ya puso su clave: ve solo su bandeja, sin "Hacer un reporte" (pedido de Edu, 2/12/2026).
-        c1, c2 = st.columns([3, 2], vertical_alignment="center")
+        # Edu, 19/12/2026: menos hueco entre el Asistente y el saludo.
+        st.markdown("<style>.st-key-hola_german { margin-top: -1.4rem; }</style>", unsafe_allow_html=True)
+        with st.container(key="hola_german"):
+            c1, c2 = st.columns([3, 2], vertical_alignment="center")
         c1.markdown("### 👋 Hola, Germán")
         if not st.session_state.get("perfil"):  # con perfil, el Salir es el de arriba de todo
             c2.button("🚪 Salir", key="salir_bandeja", use_container_width=True, on_click=_salir_de_la_bandeja,

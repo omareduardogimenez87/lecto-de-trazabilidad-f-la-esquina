@@ -337,7 +337,7 @@ ICONO_CAMBIO = __import__("base64").b64encode(_SVG_CAMBIO.encode()).decode()
 
 
 def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "",
-                     al_elegir=None, en_secciones: bool = True, compacta: bool = False) -> None:
+                     al_elegir=None, en_secciones: bool = True, compacta: bool = False, etiqueta: str | None = None) -> None:
     """Quién está activo y cómo cambiar (pedido de Edu, 4/12/2026, igual en todas las secciones): arriba su dibujo y
     su nombre con el ✏️; debajo el desplegable "🔄 Cambiar de usuario" con los dibujos de todos, el activo en color
     y los otros en blanco y negro. Al tocar otro, queda elegido y el desplegable se cierra."""
@@ -394,8 +394,17 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
 
     if compacta:
         # Pegado a la tarjeta "Entraste como": un solo desplegable con ✏️ Mi dibujo y 🔄 cambiar de usuario (Edu, 18/12/2026).
-        cont = st.expander(f"Mi usuario · {usuarios[elegido].get('boton') or elegido}",
+        # Edu, 19/12/2026: la tarjeta con el dibujo ES el botón: al tocarla se abre el desplegable con ✏️ y 🔄.
+        cont = st.expander(etiqueta or f"Mi usuario · {usuarios[elegido].get('boton') or elegido}",
                            key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
+        if etiqueta and elegido in dibujos:
+            st.markdown(f"<style>[class*='st-key-cambiar_{prefijo}{donde}'] summary p::before {{ width: 2.6em !important;"
+                        f" height: 2.6em !important; margin-right: .5em; vertical-align: middle; border-radius: 50%;"
+                        f" background: #fff url(\"data:image/svg+xml;base64,{dibujos[elegido]}\") center / contain no-repeat !important; }}"
+                        f"[class*='st-key-cambiar_{prefijo}{donde}'] details {{ background: #F1F8E9 !important;"
+                        f" border: 2px solid #8BC34A !important; border-radius: 2rem !important; }}"
+                        f"[class*='st-key-cambiar_{prefijo}{donde}'] summary p {{ color: #33691E; font-size: 1rem !important; }}"
+                        f"</style>", unsafe_allow_html=True)
         with cont:
             lapiz(elegido, usuarios, donde, "✏️ Mi dibujo y apodo")
             if len(usuarios) > 1:
