@@ -90,7 +90,7 @@ ESTILO = """<style>
 .st-key-cargar_fotos section button { min-height: 4rem; font-size: 0 !important; border-radius: .75rem; border: 1px solid rgba(49,51,63,.25); }
 .st-key-cargar_fotos section button * { display: none !important; }
 .st-key-cargar_camara section button { background: #c62f3f; border-color: #c62f3f; }
-.st-key-cargar_camara section button::before { content: "📷 Agregar N° de Trazabilidad"; font-size: 1rem; color: #fff; white-space: normal; text-align: center; line-height: 1.2; }
+.st-key-cargar_camara section button::before { content: "📷 Sacar foto a trazabilidad"; font-size: 1rem; color: #fff; white-space: normal; text-align: center; line-height: 1.2; }
 .st-key-cargar_galeria section button { background: #fff; }
 /* Sin elegir quién sos los botones quedan apagados, pero con letra bien legible (Edu, 19/12/2026) */
 .st-key-cargar_camara section button:disabled { background: #8E2431; border-color: #8E2431; opacity: .75; }
@@ -310,8 +310,6 @@ def _mostrar_mostrador() -> None:
     """?mostrador (Edu, 19/12/2026): Silvia y Yessi solo eligen quién son y cargan códigos con 📷 / 🖼️. Nada de lo que
     es exclusivo de las farmacéuticas: ni la lista de pendientes, ni series y GTIN, ni Archivados."""
     st.markdown("## 📝 Trazabilidad")
-    st.markdown('<style>.st-key-cargar_camara section button::before { content: "📷 Sacar foto a trazabilidad" !important; }</style>',
-                unsafe_allow_html=True)  # nombre nuevo del botón en ?mostrador (Edu, 19/12/2026)
     aviso = st.session_state.pop("pl_aviso", None)
     if aviso:
         st.success(aviso)
