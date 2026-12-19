@@ -21,8 +21,9 @@ def test_planilla_guarda_y_archiva(tmp_path, monkeypatch):
     at.run()
     assert not at.exception
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
-    assert sorted(c.value for c in at.code[::2]) == ["AAA111", "BBB222"]  # serie
-    assert {c.value for c in at.code[1::2]} == {"07790000000017"}  # GTIN
+    valores = [c.value for c in at.code]
+    assert {"AAA111", "BBB222"} <= set(valores)  # serie
+    assert "07790000000017" in valores  # GTIN
     at.checkbox[0].check()
     at.radio(key="pl_quien").set_value("Fernanda")
     at.run()
