@@ -149,8 +149,8 @@ def _acceso(at, etiqueta):
 
 def test_accesos_rapidos_por_grupo_y_se_pliegan():
     at = _app()
-    grupos = [m.value for m in at.markdown if "grupo-accesos" in m.value and "<div" in m.value]
-    assert [g.split(">")[1].split("<")[0] for g in grupos] == [
+    # Edu, 19/12/2026: cada grupo es un desplegable
+    assert [e.label for e in at.expander if (e.key or "").startswith("acc_desplegable_")] == [
         "🏷️ Precios y ofertas", "💊 Medicamentos", "🏥 Obras sociales y médicos", "📘 Personal e instructivos"]
     for cual in ["🎟️ Códigos de descuentos por laboratorio/proveedores", "🗄️ Cajones", "💊 Psicotrópicos y estupefacientes (ANMAT)",
                  "🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "🏥 Obras sociales en la Mitre",

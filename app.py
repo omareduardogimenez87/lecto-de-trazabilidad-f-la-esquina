@@ -3077,7 +3077,7 @@ def _al_tocar_grupo(k: str) -> None:
     olvidar_busqueda()
 
 
-def _botones_por_grupo(opciones: list[str]) -> None:
+def _botones_por_grupo(opciones: list[str], en_desplegables: bool = False) -> None:
     for i, (grupo, items) in enumerate(GRUPOS_ACCESOS):
         visibles = [o for o in items if o in opciones]
         if not visibles:
@@ -3085,6 +3085,10 @@ def _botones_por_grupo(opciones: list[str]) -> None:
         k = f"acc_grupo_{i}"
         if st.session_state.get(k) != st.session_state.get("consulta_cat"):
             st.session_state[k] = st.session_state.get("consulta_cat") if st.session_state.get("consulta_cat") in visibles else None
+        if en_desplegables:  # Edu, 19/12/2026: cada grupo plegado; se abre al tocarlo (título fijo)
+            with st.expander(grupo, key=f"acc_desplegable_{i}"):
+                st.pills(grupo, visibles, key=k, label_visibility="collapsed", on_change=_al_tocar_grupo, args=(k,))
+            continue
         st.markdown(f"<div class='grupo-accesos'>{grupo}</div>", unsafe_allow_html=True)
         st.pills(grupo, visibles, key=k, label_visibility="collapsed", on_change=_al_tocar_grupo, args=(k,))
 
@@ -3102,7 +3106,7 @@ def grilla_de_accesos(opciones: list[str]) -> None:
             _botones_por_grupo(opciones)
     else:
         with st.container(key="categorias"):
-            _botones_por_grupo(opciones)
+            _botones_por_grupo(opciones, en_desplegables=True)
 
 
 def ayuda_de_medicos() -> str:
@@ -4180,14 +4184,16 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
             st.link_button("💲 Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, width="stretch")
-        st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
-        ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, en el menú de todos los perfiles (Edu, 18/12/2026)
+        # Edu, 19/12/2026: Equipo TI, WhatsApp Ventas Online y Otros accesos, cada uno en su desplegable.
+        with st.expander("🛠️ Herramientas", key="menu_herramientas"):
+            st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
+            ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, en el menú de todos los perfiles (Edu, 18/12/2026)
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
-            st.markdown("**🔗 Otros accesos**")
-            st.link_button("🛒 Auto Consultas Clientes", links_propios.LINK_CLIENTES, width="stretch")
-            st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
-            st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
-            st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
+            with st.expander("🔗 Otros accesos", key="menu_otros_accesos"):
+                st.link_button("🛒 Auto Consultas Clientes", links_propios.LINK_CLIENTES, width="stretch")
+                st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
+                st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
+                st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
     # 19/12/2026 (Edu): al elegir algo del ☰ Menú, el menú se cierra solo (celular). Este oyente es fijo y no depende
     # de la recarga: cierra con cada toque en un botón del menú (st-key-menu_*), también el segundo y los siguientes.
     components.html("""<script>
