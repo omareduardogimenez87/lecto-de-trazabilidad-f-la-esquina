@@ -45,3 +45,59 @@ def test_para_reloj_es_json_o_vacio():
     datos = json.loads(turnos.para_reloj("Omar"))
     assert datos and all(isinstance(i, int) and f > i for i, f in datos)
     assert datetime.fromtimestamp(datos[0][0] / 1000, turnos.TZ).hour in range(0, 24)
+
+
+def _reloj_en_sesion(perfil):
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=60)
+    at.secrets.update(clave_omar="omar1", clave_german="german1")
+    at.run()
+    at.text_input(key="clave_ingresada").input(perfil).run()
+    assert not at.exception
+    return [e for e in at.get("iframe") if "const TURNOS" in e.proto.srcdoc]
+
+
+def test_sesion_de_omar_y_german_tiene_el_reloj_arriba_del_asistente():
+    """Edu, 19/12/2026: en la sesión de Omar y en la de Germán ROC el reloj va junto al Asistente."""
+    for clave in ("omar1", "german1"):
+        assert len(_reloj_en_sesion(clave)) == 1, clave
+
+
+def test_planilla_el_contador_aparece_apenas_se_toca_el_nombre(tmp_path, monkeypatch):
+    """Link de las farmacéuticas: sin identificarse el reloj no lleva turnos; al tocar su nombre, ya los lleva."""
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=60)
+    at.query_params["planilla-trazabilidad"] = ""
+    at.run()
+
+    def turnos_del_reloj():
+        return [e.proto.srcdoc.split("const TURNOS = ")[1].split(";")[0] for e in at.get("iframe") if "const TURNOS" in e.proto.srcdoc]
+
+    assert turnos_del_reloj() == ["[]"]
+    at.pills(key="pl_quien_0").set_value("Fernanda")
+    at.run()
+    assert turnos_del_reloj() and turnos_del_reloj()[0] not in ("[]", "")
+
+
+def test_un_solo_reloj_en_cada_pantalla():
+    """Edu, 19/12/2026: el reloj va adentro del recuadro del Asistente; no se repite aparte (clientes no tiene Asistente)."""
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    app = str(Path(__file__).resolve().parent.parent / "app.py")
+    for link in ("consulta-precios", "planilla-trazabilidad", "consulta-clientes"):
+        at = AppTest.from_file(app, default_timeout=60)
+        at.query_params[link] = ""
+        at.run()
+        assert not at.exception, link
+        assert len([e for e in at.get("iframe") if "const TURNOS" in e.proto.srcdoc]) == 1, link

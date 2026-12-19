@@ -3410,11 +3410,13 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).
     zona_reloj = st.container()
     _lector_con_barras()
-    st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
+    if not equipo:  # Precios Equipo Mitre (Edu, 19/12/2026): sin las flechas rojas, para que el escáner suba
+        st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
-    with st.container(key="reloj_clientes"):  # el reloj va debajo del lector (Edu, 19/12/2026), también en Precios Equipo Mitre
-        _reloj(con_clima=True)
+    if not equipo:  # en Precios Equipo Mitre el reloj va adentro del recuadro del Asistente (Edu, 19/12/2026)
+        with st.container(key="reloj_clientes"):  # Consulta clientes: el reloj va debajo del lector (Edu, 19/12/2026)
+            _reloj(con_clima=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
     if FESTIVO:
         st.markdown(_CINTA_FESTIVA, unsafe_allow_html=True)
@@ -3444,7 +3446,7 @@ def mostrar_escaner(con_fotos: bool = True) -> None:
     _juntar_repetidos()
     st.session_state["_modo_verificador"] = True
     _cinta()
-    _reloj(con_clima=True)
+    # El reloj va adentro del recuadro del Asistente (Edu, 19/12/2026).
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre")
     _foco_inicial()

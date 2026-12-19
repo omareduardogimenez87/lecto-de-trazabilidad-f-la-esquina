@@ -1037,10 +1037,6 @@ body:has([data-testid="stSidebarCollapseButton"]) .cinta-fiestas { display: none
 .cinta-fiestas:after { font-size: 1.2rem !important; }
 [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] .cinta-fiestas) { position: absolute; height: 0; margin: 0; }
 </style>""", unsafe_allow_html=True)
-    # El reloj con clima va justo arriba del Asistente (Edu, 19/12/2026).
-    with st.container(key="reloj_planilla"):
-        seccion_precios._reloj(con_clima=True)
-    st.markdown("<style>:has(> .st-key-reloj_planilla) { order: -2; }</style>", unsafe_allow_html=True)
     zona_plegar = st.container()  # lo que pliega la planilla cuando se usa el Asistente de abajo
     with st.container(key="planilla_cuerpo"):
         planilla_simple.mostrar()
@@ -3775,6 +3771,9 @@ if consultas.ARCHIVO.exists():
     if not ve("asistente"):  # perfil sin Asistente
         zona_asistente.markdown("<style>.st-key-consultas { display: none !important; }</style>", unsafe_allow_html=True)
     with zona_asistente, st.container(border=True, key="consultas"):
+        # El reloj con clima (y el contador de turno de quien se identificó) va adentro del recuadro del Asistente,
+        # arriba de todo, en toda la app (Edu, 19/12/2026).
+        seccion_precios._reloj(con_clima=True)
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
         todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
@@ -4359,9 +4358,6 @@ if (window.parent.innerWidth <= 800) {
   }, 150);
 }
 </script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
-    if not PAGINA and SOLO_ASISTENTE and links_propios.activo(links_propios.PRECIOS):
-        # Edu, 19/12/2026: con sesión iniciada en Precios Equipo Mitre, el reloj sigue y lleva el contador del turno de la persona.
-        seccion_precios._reloj(con_clima=True)
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
                     unsafe_allow_html=True)
