@@ -3224,18 +3224,9 @@ def _escanear_con_foto(destino=None) -> None:
 
     ronda = st.session_state.get("_foto_pub_n", 0)
     # El botón de subir queda escondido: se abre con el 📷 de adentro de la caja (lector/barra.py) y se lee solo.
-    # 19/12/2026 (Edu): "la cámara del escáner no funciona": el botón de subir ahora se ve, como el 📷 Sacar foto de
-    # Trazabilidad (que sí anda en el celular), y el 📷 de la caja sigue abriendo el mismo.
-    st.markdown("<style>.st-key-foto_pub [data-testid='stFileUploaderDropzoneInstructions'], .st-key-foto_pub [data-testid='stFileChip'],"
-                " .st-key-foto_pub [data-testid='stFileChips'] > div:not(:has(button[aria-label='Add files'])) { display: none !important; }"
-                " .st-key-foto_pub section { padding: 0; background: transparent; border: none; display: block; }"
-                " .st-key-foto_pub section > span, .st-key-foto_pub [data-testid='stFileChips'], .st-key-foto_pub [data-testid='stFileChips'] > *,"
-                " .st-key-foto_pub section button { display: block; width: 100%; max-width: none; }"
-                " .st-key-foto_pub section button { min-height: 3.2rem; font-size: 0 !important; border-radius: .75rem;"
-                " background: #c62f3f; border-color: #c62f3f; }"
-                " .st-key-foto_pub section button * { display: none !important; }"
-                " .st-key-foto_pub section button::before { content: '📷  Sacar foto del código'; font-size: 1.05rem; color: #fff; }"
-                "</style>", unsafe_allow_html=True)
+    # 19/12/2026 (Edu): la foto va solo como 📷 dentro del escáner; el botón rojo suelto abajo "no tiene sentido".
+    st.markdown("<style>.st-key-foto_pub { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }</style>",
+                unsafe_allow_html=True)
     # En el celular el 📷 abre directo la cámara trasera (capture) y la foto se lee sola (Edu, 19/12/2026).
     components.html("<script>const d=window.parent.document;function aj(){d.querySelectorAll('.st-key-foto_pub input[type=file]')"
                     ".forEach(i=>{if(i.getAttribute('capture')!=='environment')i.setAttribute('capture','environment');"
@@ -3332,6 +3323,14 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         _juntar_repetidos()
     if resultado_arriba:  # clientes: pantalla estilo verificador de supermercado (Edu, 18/12/2026, fondo 3 "fachada clara")
         _kiosco(titulo)
+    elif titulo and equipo:
+        # Edu, 19/12/2026: el título sube a la barra de arriba, al lado del ☰ Menú, centrado y con letra más linda.
+        # Se dibuja con CSS (::after) para que el traductor del celular no lo toque.
+        st.markdown("<style>[data-testid='stHeader']::after { content: '" + titulo.replace("'", "") + "'; position: absolute;"
+                    " left: 10rem; right: 3.4rem; top: .75rem; text-align: center; white-space: nowrap; overflow: hidden;"
+                    " text-overflow: ellipsis; font-family: 'Palatino Linotype', Georgia, 'Times New Roman', serif;"
+                    " font-style: italic; font-weight: 800; font-size: 1.2rem; letter-spacing: .02em; color: #0D47A1;"
+                    " pointer-events: none; }</style>", unsafe_allow_html=True)
     elif titulo:  # ?consulta: "Consulta de precios", sin botón para ingresar (Edu, 18/12/2026)
         st.markdown(f"## {titulo}")
     if subtitulo and not resultado_arriba:

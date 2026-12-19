@@ -45,3 +45,19 @@ def test_menu_con_lo_pedido(tmp_path, monkeypatch):
     assert "Precios Equipo Mitre" not in html and "Consulta clientes" not in html and "Ingresar a App" not in html
     assert html.index("Reporte a Germán") < html.index("Codigos Dto.% Laboratorio/Proveed.") < html.index("Imprimí Cartel N°") \
         < html.index("Equipo TI")
+
+
+def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path, monkeypatch):
+    """Edu, 19/12/2026: en ?consulta-precios, Perfu/Caja/Repo entran con su nombre; Omar/Germán/Silvia no entran por acá."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_precios="perfu")
+    at.query_params["consulta-precios"] = ""
+    at.run()
+    assert not at.exception
+    html = " ".join(str(e.proto) for e in at.sidebar)
+    assert "Entrar con tu nombre" in html and "Codigos Dto.% Laboratorio/Proveed." in html
+    for mal in ("silvia", "omar", "perfu", "roc"):
+        at.text_input(key="clave_ingresada").input(mal).run()
+        assert not at.session_state["entro"] if "entro" in at.session_state else True
+    at.text_input(key="clave_ingresada").input("joha").run()
+    assert not at.exception and at.session_state["persona_activa"] == "Johana"
