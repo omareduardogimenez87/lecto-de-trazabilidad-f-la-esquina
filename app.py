@@ -484,6 +484,10 @@ if MARCA_DE_AGUA.exists():
 _PUBLICO_SIMPLE = (links_propios.activo(links_propios.CLIENTES) or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
 # "¡Felices Fiestas!" bien arriba, sobre el logo, en todas las pantallas (Edu, 18/12/2026); en las dos consultas de precios
 # va debajo del reloj (Edu, 19/12/2026).
+# Edu, 19/12/2026: los scripts invisibles (iframes de alto 0) dejaban un hueco de 1 rem cada uno arriba de la pantalla
+# (en toda la app y en los links): se sacan del flujo, así el contenido sube. El reloj (iframe con alto) queda como está.
+st.markdown("<style>[data-testid='stElementContainer']:has(iframe):not(.st-key-reloj_visible [data-testid='stElementContainer'])"
+            " { position: absolute; width: 0; height: 0; overflow: hidden; margin: 0; }</style>", unsafe_allow_html=True)
 if seccion_precios.FESTIVO and not _PUBLICO_SIMPLE:
     st.markdown(seccion_precios._CINTA_FESTIVA, unsafe_allow_html=True)
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
@@ -600,7 +604,7 @@ def machete_codigos_operacion() -> None:
     filas = codigos_de_operacion(_mtime_codigos())
     if not filas:
         return
-    with st.expander("🧾 Códigos de descuentos por laboratorio/proveedores"):
+    with st.expander("Códigos de descuentos por laboratorio/proveedores", icon=":material/barcode_scanner:"):
         ayuda_oculta("Para cargar en Zafiro las ofertas del mes de cada laboratorio (cartel naranja de la farmacia). "
                      "Tocá un código y se copia solo.")
         ultimo = None
@@ -977,7 +981,7 @@ if VERIFICADOR_PUBLICO:
         st.link_button("💲 Gestión de precios", links_propios.LINK_GESTION_PRECIOS, use_container_width=True)
         st.link_button("📨 Reportes a Germán", links_propios.LINK_REPORTES_GERMAN, use_container_width=True)
         # 📇 Contactos ya no va en este menú: está en Accesos rápidos del Asistente (Edu, 19/12/2026).
-        st.link_button("🛠️ Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
+        st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
     with st.container(key="escaner_equipo"):
@@ -4123,6 +4127,7 @@ logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="he
 
 def ir_a_pagina(clave: str | None) -> None:
     """Abre esa sección como página (o el menú principal con None) y sube la pantalla al Asistente."""
+    st.session_state["menu_vez"] = st.session_state.get("menu_vez", 0) + 1  # los desplegables del ☰ vuelven plegados
     for otro in DESPLEGABLES:
         st.session_state[otro] = otro == clave
     if clave == "modo_precios":
@@ -4161,19 +4166,22 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
             if _c == "modo_german" and perfiles.yo(PERFIL) != "Germán":
                 # Desplegable con los tipos de reporte: al elegir uno, abre directo ese formulario (Edu, 19/12/2026).
-                with st.expander(_nombre, key="menu_tipos_reporte"):
+                with st.expander(_nombre, key=f"menu_tipos_reporte_{st.session_state.get('menu_vez', 0)}"):
                     for _i, _t in enumerate(seccion_german.TIPOS):
-                        st.button(_t, key=f"menu_reporte_{_i}", on_click=ir_a_reporte, args=(_t,), width="stretch")
+                        st.button(seccion_german.etiqueta_tipo(_t), key=f"menu_reporte_{_i}", on_click=ir_a_reporte, args=(_t,), width="stretch")
                     st.button("Ver todos los reportes", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
             elif _c == "modo_precios":
                 # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
-                with st.expander(_nombre, key="menu_herramientas_precios"):
+                with st.expander(_nombre, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
                     for _h in seccion_precios.HERRAMIENTAS:
                         if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
                             continue
                         st.button(f"{_h[1]} {_h[2].replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
                                   on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
                     st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+            elif _c == "modo_trazabilidad":  # ícono tipo código DataMatrix de la caja (Edu, 19/12/2026)
+                st.button(_nombre.replace("💊 ", ""), key=f"menu_{_c}", icon=":material/qr_code_2:", on_click=ir_a_pagina,
+                          args=(_c,), width="stretch")
             else:
                 st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
             if LINK_MOSTRADOR:
@@ -4184,16 +4192,18 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
             st.link_button("💲 Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, width="stretch")
-        # Edu, 19/12/2026: Equipo TI, WhatsApp Ventas Online y Otros accesos, cada uno en su desplegable.
-        with st.expander("🛠️ Herramientas", key="menu_herramientas"):
-            st.link_button("🛠️ Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
-            ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online, en el menú de todos los perfiles (Edu, 18/12/2026)
-        if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
-            with st.expander("🔗 Otros accesos", key="menu_otros_accesos"):
+        # Edu, 19/12/2026: Equipo TI, el cartelito de WhatsApp, los links propios y los códigos de descuentos van todos
+        # adentro de un solo desplegable: "Otros accesos".
+        with st.expander("🔗 Otros accesos", key="menu_otros_accesos"):
+            st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
+            ticket_ui.mostrar()  # Imprimir Cartelito con N° de Ventas Online por WhatsApp (18-19/12/2026)
+            if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
                 st.link_button("🛒 Auto Consultas Clientes", links_propios.LINK_CLIENTES, width="stretch")
                 st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
                 st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
                 st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
+            if not ESCANER and not LINK_MOSTRADOR:
+                machete_codigos_operacion()
     # 19/12/2026 (Edu): al elegir algo del ☰ Menú, el menú se cierra solo (celular). Este oyente es fijo y no depende
     # de la recarga: cierra con cada toque en un botón del menú (st-key-menu_*), también el segundo y los siguientes.
     components.html("""<script>
@@ -4248,11 +4258,11 @@ if PAGINA:
         # barra blanca pegada ni recortes. Va al final de la opción.
         # 19/12/2026 (Edu): el Asistente acompaña el desplazamiento: fijo abajo (sticky), con su formato original
         # (cuadro con borde, encabezado y Accesos rápidos); si es largo, tiene su propio scroll.
-        st.markdown("<style>:has(> .st-key-zona_asistente) { order: 99; position: sticky; bottom: 0; z-index: 60; }"
-                    ".st-key-zona_asistente { background: #fff; max-height: 55vh; overflow-y: auto;"
-                    " box-shadow: 0 -4px 12px #0002; border-radius: 14px 14px 0 0; padding: .3rem .4rem; }"
-                    ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
-                    "</style>", unsafe_allow_html=True)
+        # 19/12/2026 (Edu): el Asistente clásico (con su formato original) va bien arriba de la opción y NO sigue el
+        # desplazamiento de la página.
+        st.markdown("<style>:has(> .st-key-zona_asistente) { order: -1; }"
+                    ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }</style>",
+                    unsafe_allow_html=True)
     # 19/12/2026 (Edu): dentro de una opción, la protagonista es la opción: sin "Volver al menú" ni "Felices Fiestas"
     # (el ☰ Menú tiene 🏠 Inicio). Si no hay menú ☰ (Consulta clientes, etc.) el botón se mantiene.
     # También se esconde el contenedor de la cinta y se achica el aire de arriba: el título de la opción va pegado arriba.
@@ -4330,9 +4340,6 @@ with zona_ti, st.container(key="ti_grande"):
 if PAGINA:  # en una página no van Equipo TI ni Contactos grandes; en el menú ☰ sí (Edu, 18/12/2026)
     st.markdown("<style>.st-key-ti_grande" + ("" if EN_MENU else ", .st-key-contactos") + " { display: none !important; }</style>",
                 unsafe_allow_html=True)
-if EN_MENU and not ESCANER and not LINK_MOSTRADOR:
-    with st.sidebar:
-        machete_codigos_operacion()
 # 📇 Contactos ya no va en el ☰ Menú: está en el Asistente, dentro de Accesos rápidos (Edu, 19/12/2026).
 
 

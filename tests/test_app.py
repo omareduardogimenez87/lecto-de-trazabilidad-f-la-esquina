@@ -800,14 +800,14 @@ def test_pedido_de_reposicion_con_productos():
     at.text_input(key="repo_id_0").input("152691")
     at.text_input(key="repo_codigo_0").input("1000000047233")
     at.number_input(key="repo_cantidad_0").set_value(0)
-    at.text_input(key="repo_otros_0").input("urgente")
+    at.number_input(key="repo_no_encontrado_0").set_value(2)
     at.button(key="repo_agregar").click().run()
-    assert any("Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente" in m.value for m in at.markdown)
+    assert any("Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · Stock no encontrado 2" in m.value for m in at.markdown)
     at.text_input(key="repo_nombre_1").input("Tafirol Duo x 10")  # el segundo, sin tocar Agregar
     _boton(at, "Enviar el reporte a Germán").click().run()
     assert not at.exception
     assert registro.leer_pedidos().iloc[0]["mensaje"] == (
-        "📦 Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente\n📦 Tafirol Duo x 10")
+        "📦 Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · Stock no encontrado 2\n📦 Tafirol Duo x 10")
 
 
 def test_si_la_planilla_no_responde_el_reporte_no_se_pierde(monkeypatch):
