@@ -72,6 +72,30 @@ ANIMACIONES = [
       @keyframes an-jer { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
       @keyframes an-liq { 0%, 100% { width: 95%; } 50% { width: 20%; } }
       @keyframes an-burb { 0% { transform: translateY(0) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-4rem) scale(1.1); opacity: 0; } }"""},
+    {"nombre": "regalo", "navidad": True,
+     "html": '<div class=\'an-regalo\'>🎁</div><span class=\'an-pil\' style=\'left:40%\'>💊</span><span class=\'an-pil\' style=\'left:56%;animation-delay:.6s\'>💊</span><span class=\'an-estrella\' style=\'left:14%\'>⭐</span><span class=\'an-estrella\' style=\'left:78%;animation-delay:.7s\'>✨</span>',
+     "css": """
+      .an-regalo { position: absolute; left: 50%; top: 40%; margin-left: -2.2rem; font-size: 4.4rem; line-height: 1; transform-origin: 50% 100%; animation: an-regalo 1s ease-in-out infinite; }
+      .an-estrella { position: absolute; top: 12%; font-size: 1.3rem; animation: an-brilla 1.2s ease-in-out infinite; }
+      @keyframes an-regalo { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-8deg) scale(1.05); } 75% { transform: rotate(8deg) scale(1.05); } }
+      @keyframes an-brilla { 0%, 100% { transform: scale(.6); opacity: .3; } 50% { transform: scale(1.2); opacity: 1; } }"""},
+    {"nombre": "brindis", "navidad": True,
+     "html": '<span class=\'an-copa i\'>🥂</span><span class=\'an-chispa\'>✨</span><span class=\'an-estrella\' style=\'left:18%\'>🎆</span><span class=\'an-estrella\' style=\'left:76%;animation-delay:.6s\'>🎇</span>',
+     "css": """
+      .an-copa { position: absolute; left: 50%; top: 38%; margin-left: -2.4rem; font-size: 4.8rem; line-height: 1; animation: an-brinda 1.2s ease-in-out infinite; }
+      .an-chispa { position: absolute; left: 50%; top: 30%; margin-left: -.7rem; font-size: 1.4rem; animation: an-brilla 1.2s ease-in-out infinite; }
+      @keyframes an-brinda { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg) scale(1.08); } }"""},
+    {"nombre": "estetoscopio", "navidad": False,
+     "html": '<div class=\'an-esteto\'>🩺</div><span class=\'an-corazon\'>❤️</span>',
+     "css": """
+      .an-esteto { position: absolute; left: 50%; top: 34%; margin-left: -2.4rem; font-size: 4.8rem; line-height: 1; animation: an-late 1s ease-in-out infinite; }
+      .an-corazon { position: absolute; left: 50%; top: 12%; margin-left: -.9rem; font-size: 1.8rem; animation: an-latido 1s ease-in-out infinite; }
+      @keyframes an-latido { 0%, 100% { transform: scale(.8); } 20% { transform: scale(1.5); } 40% { transform: scale(1); } 60% { transform: scale(1.3); } }"""},
+    {"nombre": "probeta", "navidad": False,
+     "html": '<div class=\'an-probeta\'>🧪</div><span class=\'an-burb\' style=\'left:44%\'>🫧</span><span class=\'an-burb\' style=\'left:54%;animation-delay:.6s\'>🫧</span><span class=\'an-burb\' style=\'left:49%;animation-delay:1.1s\'>🫧</span>',
+     "css": """
+      .an-probeta { position: absolute; left: 50%; top: 42%; margin-left: -2.2rem; font-size: 4.4rem; line-height: 1; transform-origin: 50% 90%; animation: an-agita 1.2s ease-in-out infinite; }
+      @keyframes an-agita { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }"""},
 ]
 
 
