@@ -739,7 +739,9 @@ if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_stat
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
 VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
 # Precios Equipo Mitre (Edu, 18/12/2026): escáner arriba y, al final de la página, el Asistente completo (perfil "Equipo Mitre").
-EQUIPO_PUBLICO = VERIFICADOR_PUBLICO and not CONSULTA_PUBLICA
+PLANILLA_PUBLICA = links_propios.activo(links_propios.PLANILLA) and not st.session_state.get("entro")
+# Planilla de trazabilidad (Edu, 19/12/2026): también lleva el Asistente fijo abajo, con el mismo perfil interno.
+EQUIPO_PUBLICO = (VERIFICADOR_PUBLICO and not CONSULTA_PUBLICA) or PLANILLA_PUBLICA
 if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PUBLICO
         and not links_propios.activo(links_propios.PLANILLA)):  # la planilla simple abre sin contraseña (Edu, 18/12/2026)
     with st.container(border=True, key="caja_clave"):
@@ -935,8 +937,13 @@ if links_propios.activo(links_propios.PLANILLA):
         st.link_button("🔐 Ingresar a App Compa IA", planilla_simple.APP_PRINCIPAL, use_container_width=True)
         st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, use_container_width=True)
         st.link_button("🛒 Consulta clientes", links_propios.LINK_CLIENTES, use_container_width=True)
-    planilla_simple.mostrar()
-    st.stop()
+    zona_plegar = st.container()  # lo que pliega la planilla cuando se usa el Asistente de abajo
+    with st.container(key="planilla_cuerpo"):
+        planilla_simple.mostrar()
+    with zona_plegar:
+        seccion_precios.plegar_escaner_si_asistente(".st-key-planilla_cuerpo", "📝 Volver a la planilla", False)
+    # Sigue la página: abajo de todo, el Asistente fijo (Edu, 19/12/2026).
+    st.markdown("<style>.st-key-pl_barra { --pl-abajo: 7rem; }</style>", unsafe_allow_html=True)
 
 # App con Android (en la nube): si hay una clave configurada, se pide una vez.
 CLAVE = str(SECRETOS.get("clave_acceso", "") or "")

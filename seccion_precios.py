@@ -3133,17 +3133,18 @@ SEGUNDOS_EQUIPO_ASISTENTE = 60  # el escáner vuelve a abrirse tras 1 minuto sin
 
 
 @st.fragment(run_every=2)
-def plegar_escaner_si_asistente() -> None:
-    """Precios Equipo Mitre: mientras se usa el Asistente (abajo de todo), el escáner de arriba se pliega y queda un
-    botón para abrirlo; tras 1 minuto sin usar el Asistente se abre solo (Edu, 18/12/2026)."""
+def plegar_escaner_si_asistente(selector: str = ".st-key-escaner_equipo", rotulo: str = "📷 Abrir el escáner de precios",
+                                con_cursor: bool = True) -> None:
+    """Precios Equipo Mitre y planilla: mientras se usa el Asistente (abajo de todo), lo de arriba se pliega y queda un
+    botón para abrirlo; tras 1 minuto sin usar el Asistente se abre solo (Edu, 18-19/12/2026)."""
     import time
     if time.time() < st.session_state.get("_eq_asist_hasta", 0):
-        st.markdown("<style>.st-key-escaner_equipo { display: none !important; }</style>", unsafe_allow_html=True)
-        if st.button("📷 Abrir el escáner de precios", key="abrir_escaner_eq", width="stretch"):
+        st.markdown(f"<style>{selector} {{ display: none !important; }}</style>", unsafe_allow_html=True)
+        if st.button(rotulo, key="abrir_escaner_eq", width="stretch"):
             st.session_state["_eq_asist_hasta"] = 0
             st.rerun(scope="fragment")
         st.session_state["_eq_plegado"] = True
-    elif st.session_state.pop("_eq_plegado", False):
+    elif st.session_state.pop("_eq_plegado", False) and con_cursor:
         components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)  # se abrió de nuevo: el cursor vuelve al escáner
 
 
