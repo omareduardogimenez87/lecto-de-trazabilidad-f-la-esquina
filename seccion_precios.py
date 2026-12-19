@@ -3164,6 +3164,11 @@ def _escanear_con_foto() -> None:
     # El botón de subir queda escondido: se abre con el 📷 de adentro de la caja (lector/barra.py) y se lee solo.
     st.markdown("<style>.st-key-foto_pub { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; }</style>",
                 unsafe_allow_html=True)
+    # En el celular el 📷 abre directo la cámara trasera (capture) y la foto se lee sola (Edu, 19/12/2026).
+    components.html("<script>const d=window.parent.document;function aj(){d.querySelectorAll('.st-key-foto_pub input[type=file]')"
+                    ".forEach(i=>{if(i.getAttribute('capture')!=='environment')i.setAttribute('capture','environment');"
+                    "i.setAttribute('accept','image/*');});}aj();new MutationObserver(aj).observe(d.body,{childList:true,subtree:true});</script>",
+                    height=0)
     with st.container(key="foto_pub"):
         foto = st.file_uploader("📷 Escanear con una foto", type=["jpg", "jpeg", "png", "webp", "heic", "heif"],
                                 key=f"foto_pub_{ronda}")
@@ -3233,7 +3238,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
                     unsafe_allow_html=True)
     if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
         st.markdown("<style>.st-key-pistola_verificador .barra-lupa, .st-key-pistola_verificador .barra-mic, "
-                    ".st-key-pistola_verificador .barra-sep, .st-key-pistola_verificador .barra-foto { display: none !important; }</style>", unsafe_allow_html=True)
+                    ".st-key-pistola_verificador .barra-sep { display: none !important; }</style>", unsafe_allow_html=True)
     # El precio ocupa el lugar del reloj (Edu, 18/12/2026). El fragmento que se actualiza solo (cada 0,5 s) se
     # dibuja AL FINAL, dentro de este lugar reservado: si se dibujaba acá, en una carga lenta el primer refresco
     # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).

@@ -243,3 +243,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - PR (18/12): ticket de WhatsApp rehecho tras la prueba en la 3nStar (salió angosto y chico porque 5 en una hoja de 55 cm se achicaban): ahora UNA HOJA POR TICKET de 78 x 90 mm (corta cada uno como el turnero), a todo el ancho, Arial negrita grande y QR de 34 mm. Reemplaza lo de "una sola hoja".
 - 18/12 (Edu): Auto Consultas Clientes con estilo verificador: fondo claro difuminado (fondo_menu_a), '¡Bienvenido!', 'Escaneá tu producto' y flechas rojas.
 - 19/12 (Edu): en Auto Consultas Clientes el traductor del celular cambiaba 'Escaneá' por 'Escaneará': se marca la página lang=es y translate=no.
+- 19/12 (Edu): Auto Consultas Clientes vuelve a tener el 📷 (cámara trasera directa, lee el código solo); sigue sin lupa ni micrófono.

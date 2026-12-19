@@ -1797,7 +1797,7 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
     assert not at.exception and any("Clientes Mi Esquina" in m.value for m in at.markdown)
     assert any("Felices Fiestas" in m.value for m in at.markdown)  # cinta navideña (Edu, 18/12/2026)
     assert not at.sidebar.get("link_button")  # clientes: sin menú escondido
-    assert not at.get("file_uploader")  # clientes: sin "Escanear con una foto"
+    assert at.get("file_uploader")  # clientes: 📷 para escanear con la cámara del celu (Edu, 19/12/2026)
     assert not at.main.get("link_button")
     assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
     at.text_input(key="pistola_0").input("7795345125862").run()
