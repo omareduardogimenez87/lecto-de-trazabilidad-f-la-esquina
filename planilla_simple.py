@@ -90,8 +90,13 @@ ESTILO = """<style>
 .st-key-cargar_fotos section button { min-height: 4rem; font-size: 0 !important; border-radius: .75rem; border: 1px solid rgba(49,51,63,.25); }
 .st-key-cargar_fotos section button * { display: none !important; }
 .st-key-cargar_camara section button { background: #c62f3f; border-color: #c62f3f; }
-.st-key-cargar_camara section button::before { content: "📷 Agregar N° de Trazabilidad"; font-size: 1rem; color: #fff; white-space: normal; text-align: center; line-height: 1.2; }
+.st-key-cargar_camara section button::before { content: "📷 Sacar foto a trazabilidad"; font-size: 1rem; color: #fff; white-space: normal; text-align: center; line-height: 1.2; }
 .st-key-cargar_galeria section button { background: #fff; }
+/* Sin elegir quién sos los botones quedan apagados, pero con letra bien legible (Edu, 19/12/2026) */
+.st-key-cargar_camara section button:disabled { background: #8E2431; border-color: #8E2431; opacity: .75; }
+.st-key-cargar_camara section button:disabled::before, .st-key-cargar_camara section button::before { color: #fff !important; font-weight: 800; }
+.st-key-cargar_galeria section button:disabled { opacity: .75; }
+.st-key-cargar_galeria section button::before { font-weight: 800; color: #31333f !important; }
 .st-key-cargar_galeria section button::before { content: "🖼️ Subir N° de Trazabilidad"; font-size: 1rem; color: #31333f; white-space: normal; text-align: center; line-height: 1.2; }
 .st-key-cargar_fotos [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .5rem; }
 .st-key-cargar_fotos [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
@@ -301,10 +306,27 @@ def _preguntar_quien() -> str | None:
     return quien_actual()
 
 
+def _mostrar_mostrador() -> None:
+    """?mostrador (Edu, 19/12/2026): Silvia y Yessi solo eligen quién son y cargan códigos con 📷 / 🖼️. Nada de lo que
+    es exclusivo de las farmacéuticas: ni la lista de pendientes, ni series y GTIN, ni Archivados."""
+    st.markdown("## 📝 Trazabilidad")
+    aviso = st.session_state.pop("pl_aviso", None)
+    if aviso:
+        st.success(aviso)
+    with st.container(key="pl_fijo"):
+        quien = _preguntar_quien()
+        if not quien:
+            st.markdown('<div class="pl-elegir">☝️ Primero tocá tu nombre para empezar</div>', unsafe_allow_html=True)
+    _cargar_codigos(quien)
+
+
 def mostrar() -> None:
     import links_propios
     links_propios.aplicar("planilla")  # fondo naranja suave y letra de máquina (Edu, 18/12/2026)
     st.markdown(ESTILO, unsafe_allow_html=True)
+    if links_propios.activo(links_propios.MOSTRADOR):
+        _mostrar_mostrador()
+        return
     components.html(_BARRA_AVANCE, height=0)
     st.markdown("## 📝 Trazabilidad para revisar")
     aviso = st.session_state.pop("pl_aviso", None)
