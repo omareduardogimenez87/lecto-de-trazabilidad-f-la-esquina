@@ -238,7 +238,7 @@ def test_seccion_precios_con_la_pistola():
 def test_clave_de_precios_entra_solo_a_precios():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["clave_app"] = "general"
-    at.secrets["clave_precios"] = "perfumeria"
+    at.secrets["clave_precios"] = "perfumeria"; at.secrets["entran_todos_los_perfiles"] = True
     at.secrets["fotos_tienda"] = False
     at.run()
     at.text_input(key="clave_ingresada").input("perfumeria")
@@ -254,7 +254,7 @@ def test_clave_de_precios_entra_solo_a_precios():
 
 def test_clave_de_precios_sin_clave_general():
     at = AppTest.from_file(APP, default_timeout=90)
-    at.secrets["clave_precios"] = "perfumeria"
+    at.secrets["clave_precios"] = "perfumeria"; at.secrets["entran_todos_los_perfiles"] = True
     at.run()
     abrir(at, "modo_precios").run()
     assert not any(t.key.startswith("pistola_") for t in at.text_input)
