@@ -2991,9 +2991,15 @@ def _cartel_pantalla(c, foto: str = "") -> str:
     """El resultado con el mismo formato del cartel impreso (Edu, 18/12/2026): nombre, código, PRECIO REGULAR
     tachado, % DTO y el precio grande, y la vigencia al pie."""
     e = html.escape
-    texto = f'<div class="nom">{e(c.nombre)}</div><div class="cod">{e(c.linea2)}</div>'
-    if foto:
-        texto = f'<div class="con-foto">{foto}<div style="flex:1">{texto}</div></div>'
+    # La descripción siempre en un renglón: la letra se achica según el largo (Edu, 19/12/2026)
+    ancho = 58 if foto else 90
+    letra = f"min(1.5rem, {ancho / (max(len(c.nombre), 8) * 0.6):.1f}cqw)"
+    texto = (f'<div class="nom" style="font-size:{letra};white-space:nowrap">{e(c.nombre)}</div>'
+             f'<div class="cod">{e(c.linea2)}</div>')
+    if foto:  # con el aviso de que la foto es ilustrativa (la presentación puede ser otra)
+        foto = (f'<div style="text-align:center;line-height:1.1">{foto}<div style="font-size:.7rem;color:#666;margin-top:.15rem">'
+                'Imagen ilustrativa</div></div>')
+        texto = f'<div class="con-foto">{foto}<div style="flex:1;min-width:0">{texto}</div></div>'
     if c.formato == "P":
         cuerpo = f'<div class="reg">PRECIO REGULAR</div>{_grande(carteles.plata(c.regular))}'
     elif c.formato == "A":  # 2x1: arriba chico "OFERTA PAGÁS C/U $mitad", abajo grande "2X1 PAGÁS $precio"
