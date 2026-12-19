@@ -10,12 +10,17 @@ import streamlit as st
 CLIENTES = ("consulta-clientes", "consulta")
 PRECIOS = ("consulta-precios", "verificador")
 PLANILLA = ("planilla-trazabilidad", "planilla")
+MOSTRADOR = ("mostrador",)  # Edu, 18/12/2026: Control de trazabilidad + Asistente fijo abajo + menú ☰
+# Quiénes pueden entrar por ese link (nombres de la app): Ventas y las farmacéuticas.
+PERSONAS_MOSTRADOR = ("Silvia", "Yessi", "Claudia", "Fernanda")
 
 # Sin el marco de streamlit.app (/~/+/): ahí el navegador deja poner el cursor solo en la caja de escanear.
 BASE = "https://trazabilidad-mitre.streamlit.app/~/+/"
 LINK_CLIENTES = BASE + "?consulta-clientes"
 LINK_PRECIOS = BASE + "?consulta-precios"
 LINK_PLANILLA = BASE + "?planilla-trazabilidad"
+LINK_MOSTRADOR = BASE + "?mostrador"
+LINK_ESCANER_PRECIOS = BASE + "?consulta-precios"
 # Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
 # (ficha de 12 horas) y entra sin volver a pedir la contraseña.
 LINK_APP = BASE

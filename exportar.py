@@ -7,12 +7,15 @@ y Reportes a Germán, con los mismos íconos clásicos que Gestión de Precios (
 
 from __future__ import annotations
 
+import functools
 import html as _html
 import io
 import json
 from urllib.parse import quote
 
 import streamlit as st
+
+from lector.cache_tabla import por_tabla
 import streamlit.components.v1 as components
 
 
@@ -55,8 +58,27 @@ def estilo_iconos(botones: dict[str, list[str]]) -> str:
     return "<style>" + "\n".join(reglas) + "</style>"
 
 
+def _acepta_diferido() -> bool:
+    """st.download_button acepta una función en vez de los datos desde Streamlit 1.54 (la nube tiene 1.67)."""
+    try:
+        return tuple(int(x) for x in st.__version__.split(".")[:2]) >= (1, 54)
+    except ValueError:
+        return False
+
+
+def diferido(func, *args):
+    """Para el `data` de st.download_button: el archivo (Excel, PDF) se arma recién cuando alguien toca el botón, y no en
+    cada toque de la pantalla (17/12/2026: con 3.000 registros eran unos 6 s por toque). Las funciones ya guardan lo
+    armado mientras la tabla no cambie (lector.cache_tabla)."""
+    import functools
+
+    llamada = functools.partial(func, *args)
+    return llamada if _acepta_diferido() else llamada()
+
+
 # ------------------------------------------------------------ imprimir (en el navegador)
-def pedir_impresion(clave: str, pagina: str) -> None:
+def pedir_impresion(clave: str, pagina) -> None:
+    """`pagina` es el texto HTML o una función que lo arma (se arma recién al tocar Imprimir)."""
     st.session_state.setdefault("_para_imprimir", {})[clave] = pagina
 
 
@@ -67,6 +89,8 @@ def lanzar_impresion(clave: str) -> None:
     pagina = st.session_state.get("_para_imprimir", {}).pop(clave, None)
     if not pagina:
         return
+    if callable(pagina):
+        pagina = pagina()
     vez = st.session_state["_veces_impreso"] = st.session_state.get("_veces_impreso", 0) + 1
     components.html(f"""<!-- impresión {vez} --><script>
 const f = document.createElement('iframe');
@@ -84,6 +108,7 @@ def _texto(v) -> str:
     return "" if t in ("nan", "NaT", "None") else t
 
 
+@por_tabla()
 def tabla_html(df, titulo: str) -> str:
     """La tabla en una página para imprimir: A4 apaisada, con el título arriba y los encabezados en violeta."""
     cab = "".join(f"<th>{_html.escape(str(c))}</th>" for c in df.columns)
@@ -103,6 +128,7 @@ thead {{ display: table-header-group; }}
 </body></html>"""
 
 
+@por_tabla()
 def tabla_pdf(df, titulo: str) -> bytes:
     """La misma tabla en PDF (A4 apaisada), con los textos largos en varios renglones dentro de su celda."""
     from reportlab.lib import colors
@@ -154,8 +180,8 @@ def botones(df, titulo: str, archivo: str, clave: str, grande: bool = False) -> 
         estilo = estilo.replace("</style>", _estilo_grande(k_pdf, "#C62828", "#FDECEC")
                                 + _estilo_grande(k_imp, "#37474F", "#ECEFF1") + "</style>")
     st.markdown(estilo, unsafe_allow_html=True)
-    st.download_button("Descargar en PDF", tabla_pdf(df, titulo), f"{archivo}.pdf", "application/pdf", key=k_pdf,
+    st.download_button("Descargar en PDF", diferido(tabla_pdf, df, titulo), f"{archivo}.pdf", "application/pdf", key=k_pdf,
                        use_container_width=True, help="Baja la tabla en PDF (para el celular: abrir e imprimir o compartir)")
     st.button("Imprimir", key=k_imp, use_container_width=True, on_click=pedir_impresion,
-              args=(k_imp, tabla_html(df, titulo)), help="Abre la ventana de imprimir con esta tabla")
+              args=(k_imp, functools.partial(tabla_html, df, titulo)), help="Abre la ventana de imprimir con esta tabla")
     lanzar_impresion(k_imp)
