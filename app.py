@@ -4201,12 +4201,9 @@ if PAGINA:
     # inferior que se desliza con la página (sticky) y queda siempre a mano. Compacta: sin título ni Accesos rápidos,
     # y si hay resultados largos, con su propio scroll. Los cuadros "Ir a otra sección" de abajo sobran: está el menú ☰.
     if not ESCANER:
-        st.markdown("<style>:has(> .st-key-zona_asistente) { order: 99; position: sticky; bottom: 0; z-index: 60; }"
-                    ".st-key-zona_asistente { background: #fff; border-top: 2px solid #8B5A9E66;"
-                    " box-shadow: 0 -4px 12px #0002; max-height: 55vh; overflow-y: auto; padding: .3rem .5rem; }"
-                    ".st-key-zona_asistente .st-key-encabezado_asistente, .st-key-zona_asistente .st-key-accesos_y_buscados,"
-                    " .st-key-zona_asistente .st-key-contactos { display: none !important; }"
-                    ".st-key-zona_asistente .st-key-consultas { border: none; padding: 0; }"
+        # 19/12/2026 (Edu): el Asistente conserva su formato original (cuadro con borde, encabezado y accesos), sin
+        # barra blanca pegada ni recortes. Va al final de la opción.
+        st.markdown("<style>:has(> .st-key-zona_asistente) { order: 99; }"
                     ".st-key-ir_a_cuadros, .ir-a-titulo, .st-key-ir_menu { display: none !important; }"
                     "</style>", unsafe_allow_html=True)
     # 19/12/2026 (Edu): dentro de una opción, la protagonista es la opción: sin "Volver al menú" ni "Felices Fiestas"
