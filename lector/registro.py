@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from .cache_tabla import por_tabla
+
 try:
     from zoneinfo import ZoneInfo
 
@@ -617,6 +619,7 @@ def rango_de_fechas(fechas) -> str:
 VIOLETA = "8B5A9E"  # el mismo violeta de la app (.streamlit/config.toml)
 
 
+@por_tabla()
 def a_excel(df: pd.DataFrame, titulo: str = "") -> bytes:
     """Convierte la tabla a un archivo Excel (.xlsx) en memoria, para descargar.
     Si hay título, va en la primera fila, destacado en violeta, y la tabla empieza en la fila 3."""
