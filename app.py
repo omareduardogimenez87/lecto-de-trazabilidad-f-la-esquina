@@ -532,8 +532,9 @@ st.markdown("<style>[data-testid='stElementContainer']:has(iframe):not(.st-key-r
             # Lo mismo con los bloques que solo traen un <style> (alto 0 pero cada uno suma el hueco): ~80 px arriba (Edu, 19/12).
             "[data-testid='stElementContainer']:has(> [data-testid='stMarkdown'] [data-testid='stMarkdownContainer'] > style:only-child)"
             " { position: absolute; width: 0; height: 0; overflow: hidden; margin: 0; }</style>", unsafe_allow_html=True)
-if seccion_precios.FESTIVO and not _PUBLICO_SIMPLE:
-    st.markdown(seccion_precios._CINTA_FESTIVA, unsafe_allow_html=True)
+if seccion_precios.FESTIVO:  # Edu, 20/12/2026: "Felices Fiestas" abajo de todo (antes del número de versión), en todos los links y perfiles
+    st.markdown(seccion_precios._CINTA_FESTIVA + "<style>[data-testid='stElementContainer']:has(.cinta-fiestas) { order: 9998; }"
+                " .cinta-fiestas { margin: 1.5rem 0 .5rem !important; }</style>", unsafe_allow_html=True)
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
     links_propios.aplicar("clientes" if links_propios.activo(links_propios.CLIENTES) else "precios")
     seccion_precios.LOGO_PUBLICO = (
@@ -819,8 +820,7 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
         and not links_propios.planilla_activa()):  # la planilla simple abre sin contraseña (Edu, 18/12/2026)
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
-        st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
-                      placeholder="Por ejemplo: silvia. Entra sola cuando esté bien")
+        st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,))
         st.button("Entrar", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
                   args=(True,))
         if st.session_state.pop("clave_mal", False):
@@ -1006,10 +1006,45 @@ if CUENTA and URL_PLANILLA:
         st.error(f"No se pudo abrir la planilla de registros de Google: {e}")
         st.stop()
 
+def _oyente_cerrar_menu() -> None:
+    """Edu, 19-20/12/2026: al elegir algo del ☰ Menú, el menú se cierra solo (celular), en todos los links y sesiones.
+    Oyente fijo (no depende de la recarga): cierra con cada toque en un botón o enlace del menú (no en los desplegables
+    ni en el cartel de WhatsApp, que se abren dentro del menú)."""
+    components.html("""<script>
+const w = window.parent, doc = w.document;
+if (!w.__cierraMenu2) {
+  w.__cierraMenu2 = true;
+  doc.addEventListener("click", (e) => {
+    if (w.innerWidth > 800 || !e.target.closest) return;
+    const t = e.target.closest("[data-testid='stSidebar'] button, [data-testid='stSidebar'] a");
+    if (!t || t.closest("summary, [data-testid='stPopover'], [data-testid='stPopoverButton'], [data-testid='stSidebarCollapseButton'], [data-testid='stDownloadButton']")) return;
+    setTimeout(() => {
+      const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+      if (b && b.offsetParent !== null) b.click();
+    }, 250);
+  }, true);
+}
+</script>""", height=0)
+    if st.session_state.pop("_cerrar_menu", False):
+        components.html("""<script>
+/* __NONCE__ */
+const doc = window.parent.document;
+if (window.parent.innerWidth <= 800) {
+  let n = 0;
+  const t = setInterval(() => {
+    const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+    if (b) { b.click(); clearInterval(t); }
+    if (++n > 20) clearInterval(t);
+  }, 150);
+}
+</script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
+
+
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
 if links_propios.planilla_activa():
     import planilla_simple
     links_propios.rotulo_menu()
+    _oyente_cerrar_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         # Edu, 19/12/2026, en este orden y con ícono: Reporte a Germán, Códigos de descuento por laboratorio, Imprimir
         # WhatsApp Ventas Online y Equipo TI. Sin Ingresar a App, Precios Equipo Mitre ni Consulta clientes.
@@ -1036,11 +1071,6 @@ if links_propios.planilla_activa():
 .st-key-ticket_wa_pop [data-testid="stPopoverButton"] > div:first-child { flex: 1 1 auto; justify-content: flex-start !important; }
 .st-key-ticket_wa_pop [data-testid="stPopoverButton"] * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; text-align: left !important; }
 .st-key-ticket_wa_pop button p::after { content: " Ventas Online" !important; }
-body:has([data-testid="stSidebarCollapseButton"]) .cinta-fiestas { display: none !important; }
-.cinta-fiestas { position: fixed !important; top: .55rem; left: 8.6rem; right: 3.2rem; z-index: 1000001; margin: 0 !important;
-  padding: .35rem .3rem !important; font-size: 1rem !important; border-radius: 12px; }
-.cinta-fiestas:after { font-size: 1.2rem !important; }
-[data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] .cinta-fiestas) { position: absolute; height: 0; margin: 0; }
 </style>""", unsafe_allow_html=True)
     zona_plegar = st.container()  # lo que pliega la planilla cuando se usa el Asistente de abajo
     with st.container(key="planilla_cuerpo"):
@@ -1075,6 +1105,7 @@ if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o
     st.stop()
 if VERIFICADOR_PUBLICO:
     links_propios.rotulo_menu()
+    _oyente_cerrar_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         st.markdown("**Más opciones**")
         # Edu, 19/12/2026: Gestión de precios y Reportes a Germán se abren adentro de este link, entrando con el nombre
@@ -1090,7 +1121,7 @@ if VERIFICADOR_PUBLICO:
                     " background: linear-gradient(180deg, #F1F8E9, #ffffff) !important; }"
                     ".st-key-iniciar_sesion_menu summary p { font-weight: 800; font-size: 1.05rem; color: #33691E; }</style>",
                     unsafe_allow_html=True)
-        st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", links_propios.LINK_TI, use_container_width=True)
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:", use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
@@ -4279,6 +4310,18 @@ def ir_a_herramienta(clave: str) -> None:
 # 18/12/2026 (Edu): menú ☰ (barra lateral) arriba a la izquierda, solo en el perfil Omar. Lleva a Gestión de Precios,
 # Reportar a Germán, Equipo TI y las otras secciones; el inicio queda limpio (solo el Asistente). Cada sección
 # también se puede abrir en otra ventana (la ficha hace que entre sola).
+# Edu, 20/12/2026: un solo ícono por opción, igual en todos los menús ☰ (links y sesiones).
+_ICONO_SECCION = {"modo_trazabilidad": ":material/qr_code_2:", "modo_precios": ":material/sell:", "modo_german": ":material/campaign:",
+                  "modo_entrada": ":material/inbox:"}
+if perfiles.yo(PERFIL) == "Germán":
+    _ICONO_SECCION["modo_german"] = ":material/inbox:"  # su Bandeja de Entrada
+
+
+def _sin_emoji(texto: str) -> str:
+    """Saca los emojis del principio del rótulo (queda el ícono de línea aparte)."""
+    return re.sub(r"^[^\w●]+", "", texto).strip()
+
+
 if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py); el formato es el mismo
     with st.sidebar:
         st.markdown("### ☰ Menú")
@@ -4292,17 +4335,19 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
             if _c == "modo_german" and perfiles.yo(PERFIL) == "Germán":
                 _nombre = SECCIONES[_c][1]
+            _icono = _ICONO_SECCION.get(_c, ":material/apps:")
+            _nombre = _sin_emoji(_nombre)  # el ícono va aparte, igual en todos los menús (Edu, 20/12/2026)
             if _activa:
                 _nombre = "● " + _nombre
             if _c == "modo_german" and perfiles.yo(PERFIL) != "Germán":
                 # Desplegable con los tipos de reporte: al elegir uno, abre directo ese formulario (Edu, 19/12/2026).
-                with st.expander(_nombre, key=f"menu_tipos_reporte_{st.session_state.get('menu_vez', 0)}"):
+                with st.expander(_nombre, icon=_icono, key=f"menu_tipos_reporte_{st.session_state.get('menu_vez', 0)}"):
                     for _i, _t in enumerate(seccion_german.TIPOS):
                         st.button(seccion_german.etiqueta_tipo(_t), key=f"menu_reporte_{_i}", on_click=ir_a_reporte, args=(_t,), width="stretch")
                     st.button("Ver todos los reportes", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
             elif _c == "modo_precios":
                 # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
-                with st.expander(_nombre, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
+                with st.expander(_nombre, icon=_icono, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
                     for _h in seccion_precios.HERRAMIENTAS:
                         if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
                             continue
@@ -4310,10 +4355,10 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                                   on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
                     st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
             elif _c == "modo_trazabilidad":  # ícono tipo código DataMatrix de la caja (Edu, 19/12/2026)
-                st.button(_nombre.replace("💊 ", ""), key=f"menu_{_c}", icon=":material/qr_code_2:", on_click=ir_a_pagina,
+                st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina,
                           args=(_c,), width="stretch")
             else:
-                st.button(_nombre, key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch",
+                st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina, args=(_c,), width="stretch",
                           type="primary" if _activa else "secondary")
             if LINK_MOSTRADOR:
                 continue
@@ -4322,47 +4367,19 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
-            st.link_button("💲 Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, width="stretch")
+            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=":material/price_check:", width="stretch")
         # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
-        st.link_button("🧑‍💻 Equipo TI (reportar incidencia)", URL_TICKETS, width="stretch")
+        st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=":material/support_agent:", width="stretch")
         ticket_ui.mostrar()  # Imprimí Cartel N° [logo WhatsApp] Ventas Online
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
             with st.expander("Acceso a otras Apps", icon=":material/shortcut:", key="menu_otros_accesos"):
-                st.link_button("🛒 Auto Consultas Clientes", links_propios.LINK_CLIENTES, width="stretch")
-                st.link_button("💲 Precios Equipo Mitre", links_propios.LINK_PRECIOS, width="stretch")
-                st.link_button("📋 Planilla de trazabilidad", links_propios.LINK_PLANILLA, width="stretch")
-                st.link_button("🧑‍⚕️ Mostrador", links_propios.LINK_MOSTRADOR, width="stretch")
-    # 19/12/2026 (Edu): al elegir algo del ☰ Menú, el menú se cierra solo (celular). Este oyente es fijo y no depende
-    # de la recarga: cierra con cada toque en un botón del menú (st-key-menu_*), también el segundo y los siguientes.
-    components.html("""<script>
-const w = window.parent, doc = w.document;
-if (!w.__cierraMenu) {
-  w.__cierraMenu = true;
-  doc.addEventListener("click", (e) => {
-    if (w.innerWidth > 800 || !e.target.closest) return;
-    if (!e.target.closest("[data-testid='stSidebar'] [class*='st-key-menu_'] button")) return;
-    setTimeout(() => {
-      const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
-      if (b && b.offsetParent !== null) b.click();
-    }, 250);
-  }, true);
-}
-</script>""", height=0)
-    if st.session_state.pop("_cerrar_menu", False):
-        components.html("""<script>
-/* __NONCE__ */
-const doc = window.parent.document;
-if (window.parent.innerWidth <= 800) {
-  let n = 0;
-  const t = setInterval(() => {
-    const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
-    if (b) { b.click(); clearInterval(t); }
-    if (++n > 20) clearInterval(t);
-  }, 150);
-}
-</script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
+                st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=":material/storefront:", width="stretch")
+                st.link_button("Precios Equipo Mitre", links_propios.LINK_PRECIOS, icon=":material/price_check:", width="stretch")
+                st.link_button("Planilla de trazabilidad", links_propios.LINK_PLANILLA, icon=":material/fact_check:", width="stretch")
+                st.link_button("Mostrador", links_propios.LINK_MOSTRADOR, icon=":material/point_of_sale:", width="stretch")
+    _oyente_cerrar_menu()
     if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION:
         # Inicio de Precios Equipo Mitre con sesión: el escáner de siempre (título en la barra, reloj, Felices Fiestas).
         seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
@@ -4482,7 +4499,7 @@ if PAGINA:  # en una página no van Equipo TI ni Contactos grandes; en el menú 
 VERSION = "1.1.1"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
 st.markdown(
-    """<div style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; border-top:1px solid rgba(49,51,63,0.1);">
+    """<style>[data-testid='stElementContainer']:has(.pie-version) { order: 9999; }</style><div class="pie-version" style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; border-top:1px solid rgba(49,51,63,0.1);">
     Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code<br>
     <span style="font-size:0.72rem">Versión {VERSION}</span>
     </div>""".replace("{VERSION}", VERSION),
