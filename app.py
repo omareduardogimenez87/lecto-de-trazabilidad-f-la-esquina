@@ -4417,7 +4417,8 @@ if PAGINA:
     # 19/12/2026 (Edu): dentro de una opción, la protagonista es la opción: sin "Volver al menú" ni "Felices Fiestas"
     # (el ☰ Menú tiene 🏠 Inicio). Si no hay menú ☰ (Consulta clientes, etc.) el botón se mantiene.
     # También se esconde el contenedor de la cinta y se achica el aire de arriba: el título de la opción va pegado arriba.
-    st.markdown("<style>[class*='st-key-desplegable_'] { display: none !important; }"  # la barra con el título de la sección sobra
+    st.markdown("<style>.cinta-fiestas, [data-testid='stElementContainer']:has(.cinta-fiestas) { display: none !important; }"
+                " [class*='st-key-desplegable_'] { display: none !important; }"  # la barra con el título de la sección sobra
                 " .st-key-volver_precios button { min-height: 2rem; padding: .1rem .7rem; width: auto; }"
                 " .st-key-volver_precios button p { font-size: .85rem !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
