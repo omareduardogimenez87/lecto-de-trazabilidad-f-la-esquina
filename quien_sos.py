@@ -281,9 +281,8 @@ def sos(nombre: str, usuarios: dict[str, dict]) -> str:
     """'Claudia S. (Clau)': el nombre del botón, y el apodo si eligió uno (pedido de Edu, 2/12/2026)."""
     import avatar_propio
 
-    texto = usuarios.get(nombre, {}).get("boton", nombre)
-    apodo = avatar_propio.apodo(nombre)
-    return f"{texto} ({apodo})" if apodo and apodo.strip().lower() != texto.strip().lower() else texto
+    # Edu, 20/12/2026: los nombres se ven completos con la inicial del apellido ("Yesica G."), sin diminutivos ni apodos.
+    return usuarios.get(nombre, {}).get("boton", nombre)
 
 
 def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "", etiqueta: str = "✏️") -> None:

@@ -2927,7 +2927,7 @@ def _foco_inicial() -> None:
     if not st.session_state.get("_foco_inicial"):
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
-_RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center">
+_RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
 <div style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.85),rgba(255,255,255,.35));box-shadow:0 6px 18px rgba(21,108,118,.18);
  display:flex;flex-direction:column;align-items:center;justify-content:center;color:#156c76;text-align:center">
@@ -3016,7 +3016,7 @@ def _reloj(con_clima: bool = False) -> None:
     también la fecha con el día y el clima de Santiago del Estero."""
     with st.container(key="reloj_visible"):  # el único iframe con alto: no se saca del flujo (app.py)
         html_reloj = _RELOJ.replace("__CLIMA__", _CLIMA if con_clima else "").replace("__TURNOS__", _turnos_de_la_sesion())
-        components.html(html_reloj, height=246)
+        components.html(html_reloj, height=175)  # 29 % más chico (Edu, 20/12/2026): 246 px × 0,71
 
 
 def _turnos_de_la_sesion() -> str:
@@ -3241,6 +3241,8 @@ def _reloj_o_precio(equipo: bool = True, con_clima: bool = False, con_reloj: boo
     if item and time.time() < hasta:
         with st.container(key="verificador"):
             st.session_state["_verif_mostrando"] = True
+            if equipo:  # Edu, 20/12/2026: al mostrar un precio se esconden al instante el reloj y el Asistente (vuelven tras 1 minuto sin usar)
+                st.markdown("<style>.st-key-consultas { display: none !important; }</style>", unsafe_allow_html=True)
             if not equipo:  # clientes: mientras dura el cartel, desde Felices Fiestas hasta "Escaneá tu producto" se esconde (Edu, 19/12/2026)
                 st.markdown("<style>[data-testid='stElementContainer']:has(.cinta-fiestas), [data-testid='stElementContainer']:has(.logo-publico),"
                             " .st-key-reloj_clientes, .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)

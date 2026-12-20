@@ -1123,7 +1123,7 @@ zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de un
 if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.get("persona_activa"):
     # Edu, 19/12/2026: al elegir el avatar en Precios Equipo Mitre, "Bienvenido/a" + el nombre, arriba de todo.
     with zona_volver:
-        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(st.session_state["persona_activa"]))}</b> 👋</div>'
+        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))}</b> 👋</div>'
                     "<style>.bienvenida { text-align: center; font-family: 'Palatino Linotype', Georgia, serif; font-size: 1.5rem;"
                     " color: #0D47A1; margin: .2rem 0 .4rem; } .bienvenida b { font-style: italic; }</style>",
                     unsafe_allow_html=True)
