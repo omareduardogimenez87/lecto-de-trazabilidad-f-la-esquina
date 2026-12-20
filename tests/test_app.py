@@ -286,7 +286,7 @@ def test_cartel_se_grabaron_x_archivos(tmp_path, monkeypatch):
     elegir(at, "Omar").run()
     at.button(key="guardar_todas").click().run()
     cartel = [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
-    assert len(cartel) == 1 and "Se grabaron 2 archivos" in str(cartel[0].proto) and "Omar!" in str(cartel[0].proto)
+    assert len(cartel) == 1 and "Se grabaron 2 archivos" in str(cartel[0].proto) and "Omar G.!" in str(cartel[0].proto)
 
 
 def test_la_ayuda_se_responde_desde_el_buscador():
@@ -674,7 +674,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.button(key=f"finalizar_{id_}").click().run()  # 🏁 Finalizar / Resuelto (también guarda lo escrito)
     # En la bandeja el cartel es con Germán, no con quien mandó el reporte antes (pedido de Edu, 2/12/2026).
     cartel = [str(h.proto) for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
-    assert cartel and ("Germ\\u00e1n!" in cartel[-1] or "Germán!" in cartel[-1]) and "Yessi!" not in cartel[-1]
+    assert cartel and ("Germ\\u00e1n F.!" in cartel[-1] or "Germán F.!" in cartel[-1]) and "Yesica G.!" not in cartel[-1]
     fila = registro.leer_pedidos().loc[0]
     assert (fila["area"], fila["estado"]) == ("Otra: Droguería", registro.FINALIZADO)
     assert not any("🟢 **" in m.value for m in at.markdown)  # finalizado: sin alerta
@@ -946,7 +946,7 @@ def test_reporte_enviado_con_cartel_animado():
     # El cartel se dibuja una sola vez, con la frase, y dura menos de 3 segundos.
     cartel = [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
     # Con el nombre de quien lo mandó (pedido de Edu, 2/12): "Omar! Quedó grabado con éxito el reporte a Germán".
-    assert len(cartel) == 1 and "Omar!" in str(cartel[0].proto) and "el reporte a Germ" in str(cartel[0].proto)
+    assert len(cartel) == 1 and "Omar G.!" in str(cartel[0].proto) and "el reporte a Germ" in str(cartel[0].proto)
     assert "2600" in str(cartel[0].proto)
     at.run()
     assert not [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
@@ -1208,8 +1208,8 @@ def test_cada_uno_cambia_su_dibujo_y_apodo_hasta_2_veces_por_dia(tmp_path, monke
     at.text_input(key="av_apodo_Yessi").input("Yesita")
     at.button(key="av_guardar_apodo_Yessi").click().run()
     assert registro.cambios_de_hoy("Yessi") == 2
-    assert at.button(key="av_usuario_Yessi").label == "Yesi (Yesita)"
-    assert avatar_propio.con_propios(usuarios)["Yessi"]["boton"] == "Yesi"  # el nombre no cambia
+    assert at.button(key="av_usuario_Yessi").label == "Yesica G."
+    assert avatar_propio.con_propios(usuarios)["Yessi"]["boton"] == "Yesica G."  # el nombre no cambia
     at.button(key="lapiz_pop_Yessi").click().run()
     assert not any(b.key and b.key.startswith("av_g_Yessi_") for b in at.button)  # ya hizo los 2 del día
     assert any("2 veces hoy" in i.value for i in at.info)

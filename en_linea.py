@@ -127,8 +127,7 @@ def _nombre(g: dict, usuarios: dict) -> str:
     if g["persona"]:
         n = quien_sos.usuario_de(g["persona"], usuarios)
         if n:
-            apodo = avatar_propio.apodo(n)
-            return apodo or usuarios[n].get("boton", n)
+            return usuarios[n].get("boton", n)  # Edu, 20/12/2026: sin diminutivos
         return g["persona"]
     return f"{g['perfil']} (sin elegir)"
 

@@ -284,3 +284,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 19/12 (tanda 7): ?consulta-precios con sesión sigue viéndose como Precios Equipo Mitre (tema, título en la barra, escáner sin flechas rojas, Bienvenido/a + nombre); el ☰ se cierra solo al elegir el avatar.
 - 19/12 (tanda 8): ?consulta-precios: en el ☰, desplegable 'Iniciar sesión para ver más opciones' con los avatares adentro.
 - 20/12: Precios Equipo Mitre: al mostrar un precio se esconden al instante reloj y Asistente (vuelven tras 1 min sin uso); reloj 29 % más chico (zoom .71, alto 175).
+- 20/12: nombres visibles completos con inicial del apellido (Yesica G., María José S.), sin apodos ni diminutivos (usuarios.json boton; sos(), en línea, carteles de carga y Bienvenido/a). Las contraseñas por apodo siguen igual.
