@@ -40,6 +40,7 @@ import animacion
 import en_linea
 import ticket_ui
 import informe_precios
+import tablero
 import seccion_german
 import perfiles
 import quien_sos
@@ -60,7 +61,7 @@ import importlib
 # Si se recarga uno, se recargan también los que vienen después (usan sus clases, como Oferta), para que no
 # queden dos versiones de la misma clase (PicklingError en la bandeja de Germán, 4/12/2026).
 _recargar_resto = False
-for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, informe_precios, seccion_german, quien_sos, animacion, trabajar_excel):
+for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, catalogo, ayuda, vademecum, padron, matriculas, carteles, seccion_precios, informe_precios, seccion_german, quien_sos, animacion, trabajar_excel, tablero):
     _cambio = Path(_modulo.__file__).stat().st_mtime
     if _recargar_resto or getattr(_modulo, "_version_cargada", None) != _cambio:
         importlib.reload(_modulo)
@@ -1211,6 +1212,7 @@ COLORES_MENUS = {
     "modo_precios": ("#1E9AA8", "#e4f5f7", "#156c76", []),
     "modo_german": ("#E0773C", "#fdeee4", "#9a4a1c", ["german_roc.svg"]),
     "modo_entrada": ("#5B6ED6", "#eceefb", "#3a479a", []),
+    "modo_tablero": ("#0F8B8D", "#e3f4f4", "#0b5f61", []),
 }
 
 
@@ -1237,7 +1239,7 @@ def estilo_de_colores() -> str:
 st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 
-DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada")
+DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero")
 
 # Cada sección es su propia página (pedido de Edu, 7/12/2026): al tocarla se ve solo ella, con el Asistente
 # siempre arriba, y al final dos cuadros para ir directo a las otras secciones del perfil + 🏠 Menú principal.
@@ -1246,7 +1248,9 @@ SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad
              "modo_precios": ("precios", "🏷️ Gestión de Precios"),
              "modo_german": ("reportes", "📢📬 Reportes a Germán ROC"),
              # 11/12/2026 (Edu): solo en el perfil de Omar, entre Precios y Reportes a Germán.
-             "modo_entrada": ("entrada", "📥 Bandeja de entrada")}
+             "modo_entrada": ("entrada", "📥 Bandeja de entrada"),
+             # 20/12/2026 (Edu): tablero, alertas, uso por persona y modo rápido: solo en el ☰ Menú del perfil Omar.
+             "modo_tablero": ("tablero", "📊 Tablero de Omar")}
 if perfiles.yo(PERFIL) == "Germán":  # Edu, 19/12/2026: para Germán su sección principal se llama Bandeja de Entrada
     SECCIONES["modo_german"] = ("reportes", "📥 Bandeja de Entrada")
 
@@ -1257,6 +1261,8 @@ def secciones_del_perfil() -> list[str]:
         que = SECCIONES[clave][0]
         if que == "entrada":
             return ve("validar")
+        if que == "tablero":
+            return perfiles.yo(PERFIL) == "Omar"
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
 
     por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
@@ -1264,7 +1270,7 @@ def secciones_del_perfil() -> list[str]:
 
 
 # Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
-_SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada"}
+_SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada", "tablero": "modo_tablero"}
 # 19/12/2026 (Edu): desde la planilla, Reporte a Germán abre con la persona ya elegida (?quien=) y el tipo (?tipo=).
 if st.query_params.get("quien"):
     st.session_state.setdefault("pedido_de_app", st.query_params["quien"])
@@ -1288,7 +1294,7 @@ PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secci
 # "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
 FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
-            "modo_german": "german", "modo_entrada": "entrada"}
+            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
 if _FONDO.exists():
     _velo = ("rgba(251,248,238,.80), rgba(251,248,238,.74)" if FONDO_MENU == "a"
@@ -1301,7 +1307,7 @@ if _FONDO.exists():
 
 
 _SECCION_LINK = {"modo_trazabilidad": "trazabilidad", "modo_precios": "precios", "modo_german": "reportes",
-                 "modo_entrada": "entrada"}
+                 "modo_entrada": "entrada", "modo_tablero": "tablero"}
 
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
@@ -4312,7 +4318,7 @@ def ir_a_herramienta(clave: str) -> None:
 # también se puede abrir en otra ventana (la ficha hace que entre sola).
 # Edu, 20/12/2026: un solo ícono por opción, igual en todos los menús ☰ (links y sesiones).
 _ICONO_SECCION = {"modo_trazabilidad": ":material/qr_code_2:", "modo_precios": ":material/sell:", "modo_german": ":material/campaign:",
-                  "modo_entrada": ":material/inbox:"}
+                  "modo_entrada": ":material/inbox:", "modo_tablero": ":material/monitoring:"}
 if perfiles.yo(PERFIL) == "Germán":
     _ICONO_SECCION["modo_german"] = ":material/inbox:"  # su Bandeja de Entrada
 
@@ -4470,6 +4476,28 @@ def seccion_entrada() -> None:
 with zona_entrada:
     if ve("validar") and "modo_entrada" in secciones_del_perfil():
         seccion_entrada()
+
+
+# ------------------------------------------------------------ 📊 Tablero de Omar (20/12/2026, solo perfil Omar)
+def seccion_tablero() -> None:
+    if not desplegable("modo_tablero", "📊 Tablero de Omar", "Indicadores, alertas, uso por persona y modo rápido"):
+        return
+    with st.container(key="cuerpo_tablero"):
+        _hoy = consultas.hoy_argentina()
+        _ofs = [o for o in ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
+                                       precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
+                                       ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
+                                       proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
+                                       _hoy) if o.vigencia(_hoy) != "vencida"]
+        _vades: dict = {}
+        for _n, _c in todos_los_vademecum():
+            _vades.setdefault(_n, []).append(_c)
+        tablero.mostrar(_ofs, _vades, _hoy)
+
+
+with zona_entrada:
+    if "modo_tablero" in secciones_del_perfil():
+        seccion_tablero()
 
 if PAGINA:
     with zona_accesos:

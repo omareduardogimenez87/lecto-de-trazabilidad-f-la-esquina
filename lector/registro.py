@@ -1427,3 +1427,43 @@ def guardar_orden(usuario: str, tabla: str, columnas: list[str]) -> None:
             w.writerow(fila)
     else:
         lugar.append_row(fila, value_input_option="RAW")
+
+
+# ------------------------------------------------------------ informes cargados por Omar (ventas, stock) - 20/12/2026
+# Tablero de Omar: el informe de ventas y de stock/vencimientos de Zafiro se sube como Excel/CSV y queda guardado
+# (reemplaza al anterior). En la PC: registros/informe_<nombre>.csv · En la nube: pestaña "Informe <nombre>".
+def _lugar_informe(nombre: str, crear: bool = False):
+    if _planilla is None:
+        return CARPETA / f"informe_{nombre}.csv"
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, f"Informe {nombre}")
+    if hoja is not None or not crear:
+        return hoja
+    return _nueva_pestana(libro, title=f"Informe {nombre}", rows=1000, cols=12)
+
+
+def guardar_informe(nombre: str, df: pd.DataFrame) -> None:
+    """Guarda (reemplazando) el informe `nombre` ("ventas" o "stock")."""
+    lugar = _lugar_informe(nombre, crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(lugar, sep=";", index=False, encoding="utf-8-sig")
+        return
+    filas = [list(df.columns)] + df.astype(str).values.tolist()
+    lugar.clear()
+    if len(filas) > lugar.row_count:
+        lugar.add_rows(len(filas) - lugar.row_count)
+    lugar.update(filas, "A1", value_input_option="RAW")
+    _olvidar_cache()
+
+
+def leer_informe(nombre: str) -> pd.DataFrame:
+    lugar = _lugar_informe(nombre)
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame()
+    if isinstance(lugar, Path):
+        return pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    valores = lugar.get_all_values()
+    if len(valores) < 2:
+        return pd.DataFrame()
+    return pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)

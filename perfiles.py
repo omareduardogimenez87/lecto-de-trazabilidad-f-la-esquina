@@ -62,7 +62,7 @@ PERFILES = {
     # 11/12/2026: menú reordenado: Asistente, Gestión de Precios, Bandeja de entrada (Validar + novedades),
     # Reportes a Germán y, al final, Control de trazabilidad.
     "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None, "yo": "Omar",
-             "orden": ["asistente", "precios", "entrada", "reportes", "trazabilidad"]},
+             "orden": ["asistente", "precios", "entrada", "tablero", "reportes", "trazabilidad"]},
     # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (solo Perfumería y Caja),
     # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     # 17/12/2026 (Edu): Gastón y Analía entran con su nombre; menú: Asistente, Reportes a Germán y Equipo TI. Sin Precios.
