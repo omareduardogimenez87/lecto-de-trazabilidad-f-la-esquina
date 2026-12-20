@@ -1288,7 +1288,7 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_omar_menu_en_el_orden_pedido():
     from perfiles import orden
 
-    assert orden("Omar") == ["asistente", "precios", "entrada", "reportes", "trazabilidad"]
+    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "reportes", "trazabilidad"]
     assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
@@ -1879,3 +1879,17 @@ def test_menu_desplegables_abren_directo_el_reporte_y_la_herramienta():
     at.sidebar.button(key="menu_herr_otc").click().run()
     assert not at.exception
     assert at.session_state["modo_precios"] and at.session_state["herramienta_precios"] == "otc"
+
+
+def test_perfil_omar_abre_el_tablero_y_los_demas_no_lo_ven():
+    at = _entrar(_con_perfiles(), "omar1")
+    abrir(at, "modo_tablero").run()
+    assert not at.exception
+    for solapa in ("🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", "📥 Cargar informes"):
+        at.session_state["tab_solapa"] = solapa
+        at.run()
+        assert not at.exception, solapa
+    for clave in ("mostra", "farma", "perfu"):
+        otro = _entrar(_con_perfiles(), clave)
+        assert "btn_modo_tablero" not in [b.key for b in otro.button]
+        assert "menu_modo_tablero" not in [b.key for b in otro.button]
