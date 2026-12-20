@@ -286,3 +286,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 20/12: Precios Equipo Mitre: al mostrar un precio se esconden al instante reloj y Asistente (vuelven tras 1 min sin uso); reloj 29 % más chico (zoom .71, alto 175).
 - 20/12: nombres visibles completos con inicial del apellido (Yesica G., María José S.), sin apodos ni diminutivos (usuarios.json boton; sos(), en línea, carteles de carga y Bienvenido/a). Las contraseñas por apodo siguen igual.
 - 20/12 (hilo menús): íconos de línea iguales en todos los ☰ (_ICONO_SECCION, _sin_emoji), ☰ se cierra solo en todos los links (_oyente_cerrar_menu) y "Felices Fiestas" abajo de todo (CSS order, antes de la versión) en todos los links y perfiles.
+- 20/12: pantalla de entrada sin el texto de ejemplo en el campo Contraseña.

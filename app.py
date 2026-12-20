@@ -820,8 +820,7 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
         and not links_propios.planilla_activa()):  # la planilla simple abre sin contraseña (Edu, 18/12/2026)
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
-        st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,),
-                      placeholder="Por ejemplo: silvia. Entra sola cuando esté bien")
+        st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,))
         st.button("Entrar", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
                   args=(True,))
         if st.session_state.pop("clave_mal", False):
