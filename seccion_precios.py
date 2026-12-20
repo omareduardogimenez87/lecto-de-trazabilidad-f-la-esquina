@@ -3244,7 +3244,7 @@ def _reloj_o_precio(equipo: bool = True, con_clima: bool = False, con_reloj: boo
             if equipo:  # Edu, 20/12/2026: al mostrar un precio se esconden al instante el reloj y el Asistente (vuelven tras 1 minuto sin usar)
                 st.markdown("<style>.st-key-consultas { display: none !important; }</style>", unsafe_allow_html=True)
             if not equipo:  # clientes: mientras dura el cartel, desde Felices Fiestas hasta "Escaneá tu producto" se esconde (Edu, 19/12/2026)
-                st.markdown("<style>[data-testid='stElementContainer']:has(.cinta-fiestas), [data-testid='stElementContainer']:has(.logo-publico),"
+                st.markdown("<style>[data-testid='stElementContainer']:has(.logo-publico),"
                             " .st-key-reloj_clientes, .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
             st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
     else:
@@ -3420,8 +3420,6 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         with st.container(key="reloj_clientes"):  # Consulta clientes: el reloj va debajo del lector (Edu, 19/12/2026)
             _reloj(con_clima=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
-    if FESTIVO:
-        st.markdown(_CINTA_FESTIVA, unsafe_allow_html=True)
     if LOGO_PUBLICO:
         st.markdown(LOGO_PUBLICO, unsafe_allow_html=True)
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
