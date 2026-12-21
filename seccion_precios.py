@@ -3053,20 +3053,28 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
                       'style="width:150px;height:150px;image-rendering:pixelated"><div style="font-size:12px;font-weight:700;'
                       'margin-top:4px">Escaneá para conectarte</div></div>')
         ids.append("vista-wifi")
-    boton = ""
-    if con_imprimir:
-        pagina = json.dumps(ticket_whatsapp.html(1)).replace("</", "<\\/")
-        boton = ('<button type="button" onclick="imprimir()" style="margin-top:4px;border:2px solid #25D366;border-radius:14px;'
-                 'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button>'
-                 '<script>const PAGINA_TICKET = ' + pagina + ';\nfunction imprimir() {\n'
-                 "  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;';\n"
-                 "  document.body.appendChild(f);\n"
-                 "  f.onload = () => setTimeout(() => { const v = f.contentWindow; v.focus(); v.print(); }, 200);\n"
-                 "  f.srcdoc = PAGINA_TICKET; setTimeout(() => f.remove(), 60000);\n}</script>")
-    partes.append(f'<div id="vista-wa" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
-                  f'WhatsApp Ventas Web</div><div style="width:140px;height:140px">{ticket_whatsapp._qr_svg().replace("<svg ", "<svg width=140 height=140 ")}'
-                  f'</div><div style="font-size:13px;font-weight:800;margin-top:3px">{ticket_whatsapp.NUMERO_VISTO}</div>{boton}</div>')
+    def cara_wa(vista: str, titulo: str, numero: str, url: str, recetas: bool) -> str:
+        boton = ""
+        if con_imprimir:
+            pagina = json.dumps(ticket_whatsapp.html(1, recetas=recetas)).replace("</", "<\\/")
+            fn = "imprimir_recetas" if recetas else "imprimir"
+            boton = ('<button type="button" onclick="' + fn + '()" style="margin-top:4px;border:2px solid #25D366;border-radius:14px;'
+                     'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button>'
+                     '<script>const PAGINA_' + fn + ' = ' + pagina + ';\nfunction ' + fn + '() {\n'
+                     "  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;';\n"
+                     "  document.body.appendChild(f);\n"
+                     "  f.onload = () => setTimeout(() => { const v = f.contentWindow; v.focus(); v.print(); }, 200);\n"
+                     "  f.srcdoc = PAGINA_" + fn + "; setTimeout(() => f.remove(), 60000);\n}</script>")
+        qr = ticket_whatsapp._qr_svg(url).replace("<svg ", "<svg width=140 height=140 ")
+        return (f'<div id="{vista}" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
+                f'{titulo}</div><div style="width:140px;height:140px">{qr}</div>'
+                f'<div style="font-size:13px;font-weight:800;margin-top:3px">{numero}</div>{boton}</div>')
+
+    partes.append(cara_wa("vista-wa", "WhatsApp Ventas Web", ticket_whatsapp.NUMERO_VISTO, ticket_whatsapp.URL, False))
     ids.append("vista-wa")
+    partes.append(cara_wa("vista-recetas", "Recetas a MITRE (WhatsApp)", ticket_whatsapp.NUMERO_RECETAS_VISTO,
+                          ticket_whatsapp.URL_RECETAS, True))
+    ids.append("vista-recetas")
     return "".join(partes), json.dumps(ids)
 
 

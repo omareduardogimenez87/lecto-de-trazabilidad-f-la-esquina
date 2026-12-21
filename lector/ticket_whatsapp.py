@@ -11,6 +11,10 @@ import segno
 NUMERO = "3856167711"                 # el del volante de ventas online
 NUMERO_VISTO = "385 616-7711"
 URL = f"https://wa.me/549{NUMERO}"    # 54 9 = Argentina, celular
+# WhatsApp donde se mandan las recetas a la sucursal MITRE para que las impriman (Edu, 21/12/2026)
+NUMERO_RECETAS = "3854750195"
+NUMERO_RECETAS_VISTO = "385 475-0195"
+URL_RECETAS = f"https://wa.me/549{NUMERO_RECETAS}"
 WEB = "www.farmacialaesquina.com.ar"
 ANCHO_MM, ALTO_MM = 78.0, 90.0   # cada ticket es una hoja: la 3nStar corta al final de cada una, como el turnero
 QR_MM = 34.0
@@ -22,13 +26,13 @@ def alto_hoja(copias: int = 1) -> float:
     return ALTO_MM
 
 
-def _matriz() -> list[list[bool]]:
-    q = segno.make(URL, error="m", boost_error=False)
+def _matriz(url: str = URL) -> list[list[bool]]:
+    q = segno.make(url, error="m", boost_error=False)
     return [[bool(c) for c in fila] for fila in q.matrix]
 
 
-def _qr_svg() -> str:
-    m = _matriz()
+def _qr_svg(url: str = URL) -> str:
+    m = _matriz(url)
     n = len(m)
     celdas = "".join(f'<rect x="{x}" y="{y}" width="1" height="1"/>' for y, f in enumerate(m)
                      for x, v in enumerate(f) if v)
@@ -36,20 +40,26 @@ def _qr_svg() -> str:
             f'fill="#000">{celdas}</svg>')
 
 
-def html(copias: int = 1, imprimir_al_abrir: bool = False) -> str:
+def html(copias: int = 1, imprimir_al_abrir: bool = False, recetas: bool = False) -> str:
     """Los tickets para imprimir desde el navegador en la 3nStar (mismo método que los carteles): UNA HOJA POR TICKET,
     así la impresora corta cada uno por separado como el turnero. Arial negrita a todo el ancho (Edu, 18/12/2026: la
     primera versión salió angosta y borrosa)."""
     copias = max(1, int(copias))
     script = ("<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>"
               if imprimir_al_abrir else "")
+    if recetas:  # el ticket del WhatsApp de recetas de la sucursal MITRE
+        l1, l2, a = "Mandá tu receta", "POR WHATSAPP", "A la sucursal MITRE: la preparamos<br>para que la retires"
+        numero, url = NUMERO_RECETAS_VISTO, URL_RECETAS
+    else:
+        l1, l2, a = "Retirá tus medicamentos", "SIN HACER FILA", "Pedí por WhatsApp y retiralo<br>al instante"
+        numero, url = NUMERO_VISTO, URL
     uno = f"""<div class="t">
 <p class="marca">FARMACIA LA ESQUINA</p>
-<p class="l1">Retirá tus medicamentos</p>
-<p class="l2">SIN HACER FILA</p>
-<p class="a">Pedí por WhatsApp y retiralo<br>al instante</p>
-<p class="num">{NUMERO_VISTO}</p>
-<div class="qr">{_qr_svg()}</div>
+<p class="l1">{l1}</p>
+<p class="l2">{l2}</p>
+<p class="a">{a}</p>
+<p class="num">{numero}</p>
+<div class="qr">{_qr_svg(url)}</div>
 <p class="b">Escaneá el QR y escribinos</p>
 <p class="web">{WEB}</p>
 </div>"""
