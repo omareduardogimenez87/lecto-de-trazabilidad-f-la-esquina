@@ -644,6 +644,14 @@ def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> No
             st.code(f.codigo, language=None)  # el ícono de copiar queda a mano
 
 
+def machete_wifi() -> None:
+    """Edu, 21/12/2026: desplegable del ☰ con el cartel/QR del WiFi de la farmacia (red y contraseña a la vista)."""
+    foto = IMAGENES / "cartel_wifi.jpg"
+    if foto.exists():
+        with st.expander("WiFi de la farmacia (QR)", icon=":material/wifi:"):
+            st.image(str(foto), use_container_width=True)
+
+
 def machete_codigos_operacion() -> None:
     """Códigos de operación por laboratorio/proveedor en un desplegable: un toque en el código lo copia solo
     (SCRIPT_COPIAR copia cualquier st.code al tocarlo)."""
@@ -1057,6 +1065,7 @@ if links_propios.planilla_activa():
                                use_container_width=True)
             st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", use_container_width=True)
         machete_codigos_operacion()
+        machete_wifi()
         ticket_ui.mostrar()
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:",
                        use_container_width=True)
@@ -1125,6 +1134,8 @@ if VERIFICADOR_PUBLICO:
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:", use_container_width=True)
         ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
+        if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
+            machete_wifi()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
     with st.container(key="escaner_equipo"):
         seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
@@ -4379,6 +4390,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         ticket_ui.mostrar()  # Imprimí Cartel N° [logo WhatsApp] Ventas Online
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
+        machete_wifi()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
             with st.expander("Acceso a otras Apps", icon=":material/shortcut:", key="menu_otros_accesos"):
                 st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=":material/storefront:", width="stretch")
@@ -4526,11 +4538,11 @@ if PAGINA:  # en una página no van Equipo TI ni Contactos grandes; en el menú 
 # Número de versión (Edu, 5/12/2026): mayor.menor.arreglo. 1.0.1 = arreglos, 1.1 = funciones nuevas, 2.0 = cambio grande.
 VERSION = "1.1.1"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
+st.markdown("<style>[data-testid='stElementContainer']:has(.pie-version) { order: 9999; }</style>", unsafe_allow_html=True)
 st.markdown(
-    """<style>[data-testid='stElementContainer']:has(.pie-version) { order: 9999; }</style><div class="pie-version" style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; border-top:1px solid rgba(49,51,63,0.1);">
-    Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code<br>
-    <span style="font-size:0.72rem">Versión {VERSION}</span>
-    </div>""".replace("{VERSION}", VERSION),
+    '<div class="pie-version" style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; '
+    'border-top:1px solid rgba(49,51,63,0.1);">Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code<br>'
+    f'<span style="font-size:0.72rem">Versión {VERSION}</span></div>',
     unsafe_allow_html=True,
 )
 
