@@ -2973,6 +2973,9 @@ _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display
 </svg>
 <div id="tc" style="font-size:20px;font-weight:800;color:#C2570C"></div></div></div></div>
 __QRS__
+<button id="atras" type="button" aria-label="Volver atrás" onclick="anterior()"
+ style="display:none;position:absolute;left:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
+ background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8249;</button>
 <button id="flecha" type="button" aria-label="Cambiar: reloj, QR del WiFi, QR de WhatsApp" onclick="siguiente()"
  style="position:absolute;right:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
  background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8250;</button>
@@ -3024,6 +3027,8 @@ function mostrar(n) {
   // Con un QR a la vista el reloj se agranda (Edu, 21/12/2026) hasta que se toque otra cosa de la app.
   const grande = vista > 0, z = grande ? 1.3 : .71;
   document.getElementById('raiz').style.zoom = z;
+  document.getElementById('atras').style.display = grande ? 'block' : 'none';
+  armar();
   try {
     const fe = window.frameElement, px = Math.round(246 * z) + 'px';
     fe.style.height = px;
@@ -3031,6 +3036,11 @@ function mostrar(n) {
   } catch (e) {}
 }
 function siguiente() { mostrar((vista + 1) % VISTAS.length); }
+function anterior() { mostrar((vista + VISTAS.length - 1) % VISTAS.length); }
+// 1 minuto sin usar los QR: vuelve solo al reloj (Edu, 21/12/2026)
+let reposo = null;
+function armar() { clearTimeout(reposo); if (vista > 0) reposo = setTimeout(() => mostrar(0), 60000); }
+document.addEventListener('pointerdown', armar, true);
 // Tocar cualquier otra cosa de la app (fuera del reloj) lo vuelve a su tamaño normal.
 try {
   const w = window.parent;
@@ -3090,7 +3100,7 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
         fn = "imprimir_recetas" if recetas else "imprimir"
         # Tocar el QR de Ventas Web imprime 1 cartel, en todos los links (Edu, 21/12/2026); el botón Imprimir con el
         # selector de copias es solo del equipo. La página trae un ticket entre marcas <!--UNO-->, que se repite n veces.
-        con_script = con_imprimir or not recetas
+        con_script = not recetas  # Edu, 21/12/2026: solo el cartel de ventas online se imprime (el de recetas no)
         toca = not recetas
         pagina = json.dumps(ticket_whatsapp.html(1, recetas=recetas)).replace("</", "<\\/") if con_script else ""
         script = ('<script>const PAGINA_' + fn + ' = ' + pagina + ';\nfunction ' + fn + '(n1) {\n'
@@ -3103,7 +3113,7 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
                   "  f.onload = () => setTimeout(() => { const v = f.contentWindow; v.focus(); v.print(); }, 200);\n"
                   "  f.srcdoc = doc; setTimeout(() => f.remove(), 60000);\n}</script>") if con_script else ""
         boton = ""
-        if con_imprimir:
+        if con_imprimir and not recetas:
             boton = ('<div style="display:flex;gap:6px;align-items:center;justify-content:center;margin-top:4px">'
                      '<select id="n_' + fn + '" aria-label="Copias" style="border:2px solid #25D366;border-radius:10px;background:#fff;'
                      'color:#1a7f3c;font-weight:800;font-size:14px;padding:2px 2px">'
