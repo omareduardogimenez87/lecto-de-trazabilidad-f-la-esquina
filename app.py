@@ -3826,7 +3826,7 @@ if consultas.ARCHIVO.exists():
     with zona_asistente, st.container(border=True, key="consultas"):
         # El reloj con clima (y el contador de turno de quien se identificó) va adentro del recuadro del Asistente,
         # arriba de todo, en toda la app (Edu, 19/12/2026).
-        seccion_precios._reloj(con_clima=True)
+        seccion_precios._reloj(con_clima=True, con_wifi=True, con_imprimir=True)
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
         todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,

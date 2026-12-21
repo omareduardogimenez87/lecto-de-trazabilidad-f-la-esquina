@@ -2939,7 +2939,8 @@ def _foco_inicial() -> None:
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
 _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
-<div style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
+<div style="position:relative;width:230px;height:230px">
+<div id="vista-reloj" style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.85),rgba(255,255,255,.35));box-shadow:0 6px 18px rgba(21,108,118,.18);
  display:flex;flex-direction:column;align-items:center;justify-content:center;color:#156c76;text-align:center">
 <div id="f" style="font-size:19px;font-weight:800;letter-spacing:3px;color:#37474f"></div>
@@ -2953,7 +2954,12 @@ _RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;just
 <line class="a-hilo" x1="12" y1="13" x2="12" y2="23" stroke="#E8A33D" stroke-width="1.4" stroke-dasharray="2 2"/>
 <path d="M5 3H19M5 25H19M6 4L12 14L6 24M18 4L12 14L18 24" fill="none" stroke="#C2570C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
-<div id="tc" style="font-size:20px;font-weight:800;color:#C2570C"></div></div></div></div></div>
+<div id="tc" style="font-size:20px;font-weight:800;color:#C2570C"></div></div></div></div>
+__QRS__
+<button id="flecha" type="button" aria-label="Cambiar: reloj, QR del WiFi, QR de WhatsApp" onclick="siguiente()"
+ style="position:absolute;right:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
+ background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8250;</button>
+</div></div>
 <style>
 /* Arena de tiempo animada del contador de turno (Edu, 19/12/2026): la arena baja, se da vuelta y vuelve a empezar */
 #arena { animation: a-giro 5s ease-in-out infinite; }
@@ -2992,6 +2998,13 @@ function turno() {
     c.style.fontSize = '20px';
   }
 }
+// Flecha ›: reloj → QR del WiFi → QR de WhatsApp de ventas web → reloj (Edu, 21/12/2026)
+const VISTAS = __VISTAS__;
+let vista = 0;
+function siguiente() {
+  vista = (vista + 1) % VISTAS.length;
+  VISTAS.forEach((id, i) => { document.getElementById(id).style.display = i === vista ? 'flex' : 'none'; });
+}
 function tic() {
   const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
   const t = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
@@ -3022,11 +3035,48 @@ clima(); setInterval(clima, 600000);
 """
 
 
-def _reloj(con_clima: bool = False) -> None:
+def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
+    """Las otras caras del reloj (Edu, 21/12/2026): QR del WiFi de la sucursal y QR del WhatsApp de ventas web,
+    con la flecha ›. Devuelve (html de las caras, lista JS de ids). Clientes: solo WhatsApp; el equipo: WiFi y WhatsApp
+    (+ botón Imprimir el cartel del WhatsApp)."""
+    import json
+    from lector import ticket_whatsapp
+    cara = ("display:none;width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);"
+            "background:#fff;box-shadow:0 6px 18px rgba(21,108,118,.18);flex-direction:column;align-items:center;"
+            "justify-content:center;color:#156c76;text-align:center")
+    partes, ids = [], ["vista-reloj"]
+    foto = Path(__file__).parent / "imagenes" / "qr_wifi.png"
+    if con_wifi and foto.exists():
+        b64 = base64.b64encode(foto.read_bytes()).decode()
+        partes.append(f'<div id="vista-wifi" style="{cara}"><div style="font-size:15px;font-weight:800;color:#37474f;margin-bottom:4px">'
+                      f'&#128246; WiFi de la sucursal</div><img src="data:image/png;base64,{b64}" alt="QR del WiFi" '
+                      'style="width:150px;height:150px;image-rendering:pixelated"><div style="font-size:12px;font-weight:700;'
+                      'margin-top:4px">Escaneá para conectarte</div></div>')
+        ids.append("vista-wifi")
+    boton = ""
+    if con_imprimir:
+        pagina = json.dumps(ticket_whatsapp.html(1)).replace("</", "<\\/")
+        boton = ('<button type="button" onclick="imprimir()" style="margin-top:4px;border:2px solid #25D366;border-radius:14px;'
+                 'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button>'
+                 '<script>const PAGINA_TICKET = ' + pagina + ';\nfunction imprimir() {\n'
+                 "  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;';\n"
+                 "  document.body.appendChild(f);\n"
+                 "  f.onload = () => setTimeout(() => { const v = f.contentWindow; v.focus(); v.print(); }, 200);\n"
+                 "  f.srcdoc = PAGINA_TICKET; setTimeout(() => f.remove(), 60000);\n}</script>")
+    partes.append(f'<div id="vista-wa" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
+                  f'WhatsApp Ventas Web</div><div style="width:140px;height:140px">{ticket_whatsapp._qr_svg().replace("<svg ", "<svg width=140 height=140 ")}'
+                  f'</div><div style="font-size:13px;font-weight:800;margin-top:3px">{ticket_whatsapp.NUMERO_VISTO}</div>{boton}</div>')
+    ids.append("vista-wa")
+    return "".join(partes), json.dumps(ids)
+
+
+def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool = False) -> None:
     """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva
-    también la fecha con el día y el clima de Santiago del Estero."""
+    también la fecha con el día y el clima de Santiago del Estero. La flecha › cambia a los QR del WiFi y del WhatsApp."""
     with st.container(key="reloj_visible"):  # el único iframe con alto: no se saca del flujo (app.py)
-        html_reloj = _RELOJ.replace("__CLIMA__", _CLIMA if con_clima else "").replace("__TURNOS__", _turnos_de_la_sesion())
+        caras, ids = _vistas_reloj(con_wifi, con_imprimir)
+        html_reloj = (_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else "").replace("__TURNOS__", _turnos_de_la_sesion())
+                      .replace("__QRS__", caras).replace("__VISTAS__", ids))
         components.html(html_reloj, height=175)  # 29 % más chico (Edu, 20/12/2026): 246 px × 0,71
 
 
@@ -3261,7 +3311,7 @@ def _reloj_o_precio(equipo: bool = True, con_clima: bool = False, con_reloj: boo
     else:
         _fin_del_cuadro()
         if con_reloj:
-            _reloj(con_clima=con_clima)
+            _reloj(con_clima=con_clima, con_wifi=equipo, con_imprimir=equipo)
 
 
 def _lista_para_imprimir(con_fotos: bool = True) -> None:
@@ -3429,7 +3479,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     if not equipo:  # en Precios Equipo Mitre el reloj va adentro del recuadro del Asistente (Edu, 19/12/2026)
         with st.container(key="reloj_clientes"):  # Consulta clientes: el reloj va debajo del lector (Edu, 19/12/2026)
-            _reloj(con_clima=True)
+            _reloj(con_clima=True, con_wifi=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
     if LOGO_PUBLICO:
         st.markdown(LOGO_PUBLICO, unsafe_allow_html=True)
