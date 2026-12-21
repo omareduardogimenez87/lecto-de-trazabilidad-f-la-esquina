@@ -295,3 +295,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 21/12 (Edu): carteles de precio con dos botones: "Imprimir con térmica" (la de siempre) e "Imprimir en A4" (carteles.html_a4: 2 por renglón, 10 por hoja, borde de puntos para recortar), en los 5 lugares donde se imprimen.
 - 21/12 (hilo insumos): en Reportes a Germán, el tipo "⚠️ Incidencia" pasa a "🧴 Pedido reposición insumos" con filtro propio en la bandeja; las incidencias viejas siguen en "Otros tipos de reclamos".
 - 21/12: cara nueva del reloj "Recetas a MITRE (WhatsApp)" 385 475-0195 (wa.me/5493854750195) con QR e Imprimir (ticket_whatsapp.html(recetas=True)).
+- 21/12: al tocar la flecha del reloj, la cara (QR) se agranda (zoom 1,3) hasta tocar otra cosa de la app.

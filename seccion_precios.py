@@ -2938,7 +2938,7 @@ def _foco_inicial() -> None:
     if not st.session_state.get("_foco_inicial"):
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
-_RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
+_RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
 <div style="position:relative;width:230px;height:230px">
 <div id="vista-reloj" style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.85),rgba(255,255,255,.35));box-shadow:0 6px 18px rgba(21,108,118,.18);
@@ -3001,10 +3001,26 @@ function turno() {
 // Flecha ›: reloj → QR del WiFi → QR de WhatsApp de ventas web → reloj (Edu, 21/12/2026)
 const VISTAS = __VISTAS__;
 let vista = 0;
-function siguiente() {
-  vista = (vista + 1) % VISTAS.length;
+function mostrar(n) {
+  vista = n;
   VISTAS.forEach((id, i) => { document.getElementById(id).style.display = i === vista ? 'flex' : 'none'; });
+  // Con un QR a la vista el reloj se agranda (Edu, 21/12/2026) hasta que se toque otra cosa de la app.
+  const grande = vista > 0, z = grande ? 1.3 : .71;
+  document.getElementById('raiz').style.zoom = z;
+  try {
+    const fe = window.frameElement, px = Math.round(246 * z) + 'px';
+    fe.style.height = px;
+    for (let e = fe.parentElement; e && !e.className.includes('st-key-reloj_visible'); e = e.parentElement) { e.style.height = px; }
+  } catch (e) {}
 }
+function siguiente() { mostrar((vista + 1) % VISTAS.length); }
+// Tocar cualquier otra cosa de la app (fuera del reloj) lo vuelve a su tamaño normal.
+try {
+  const w = window.parent;
+  if (w.__relojAtras) w.document.removeEventListener('pointerdown', w.__relojAtras, true);
+  w.__relojAtras = () => { if (vista > 0) mostrar(0); };
+  w.document.addEventListener('pointerdown', w.__relojAtras, true);
+} catch (e) {}
 function tic() {
   const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
   const t = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
