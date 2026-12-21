@@ -3082,8 +3082,8 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
                      + "".join(f'<option value="{n}">{n}</option>' for n in (1, 2, 3, 5, 10, 20)) + '</select>'
                      '<button type="button" onclick="' + fn + '()" style="border:2px solid #25D366;border-radius:14px;'
                      'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button></div>'
-                     '<script>const PAGINA_' + fn + ' = ' + pagina + ';\nfunction ' + fn + '() {\n'
-                     "  const n = parseInt(document.getElementById('n_" + fn + "').value) || 1, P = PAGINA_" + fn + ";\n"
+                     '<script>const PAGINA_' + fn + ' = ' + pagina + ';\nfunction ' + fn + '(n1) {\n'
+                     "  const n = n1 || parseInt(document.getElementById('n_" + fn + "').value) || 1, P = PAGINA_" + fn + ";\n"
                      "  const i = P.indexOf('<!--UNO-->') + 10, j = P.indexOf('<!--/UNO-->');\n"
                      "  const doc = P.slice(0, j + 11) + P.slice(i, j).repeat(n - 1) + P.slice(j + 11);\n"
                      "  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;';\n"
@@ -3092,7 +3092,9 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
                      "  f.srcdoc = doc; setTimeout(() => f.remove(), 60000);\n}</script>")
         qr = ticket_whatsapp._qr_svg(url).replace("<svg ", "<svg width=140 height=140 ")
         return (f'<div id="{vista}" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
-                f'{titulo}</div><div style="width:140px;height:140px">{qr}</div>'
+                f'{titulo}</div><div style="width:140px;height:140px{";cursor:pointer" if con_imprimir and not recetas else ""}"'
+                + (f' onclick="{fn}(1)" title="Tocá el QR para imprimir 1 cartel"' if con_imprimir and not recetas else "")
+                + f'>{qr}</div>'
                 f'<div style="font-size:13px;font-weight:800;margin-top:3px">{numero}</div>{boton}</div>')
 
     partes.append(cara_wa("vista-wa", "WhatsApp Ventas Web", ticket_whatsapp.NUMERO_VISTO, ticket_whatsapp.URL, False))
