@@ -1033,6 +1033,21 @@ if (!w.__cierraMenu2) {
     }, 250);
   }, true);
 }
+// Edu, 21/12/2026: el menú abierto que no se usa se cierra solo a los 30 segundos (en todos los links y perfiles).
+if (!w.__reposoMenu) {
+  w.__reposoMenu = true;
+  let ultimo = Date.now();
+  const marca = () => { ultimo = Date.now(); };
+  ["pointerdown", "pointermove", "wheel", "keydown", "touchstart", "scroll"].forEach(
+    (ev) => doc.addEventListener(ev, (e) => {
+      if (e.target && e.target.closest && e.target.closest("[data-testid='stSidebar']")) marca();
+    }, true));
+  setInterval(() => {
+    const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+    if (!b || b.offsetParent === null) { marca(); return; }   // cerrado: se reinicia la cuenta
+    if (Date.now() - ultimo > 30000) { b.click(); marca(); }
+  }, 2000);
+}
 </script>""", height=0)
     if st.session_state.pop("_cerrar_menu", False):
         components.html("""<script>
