@@ -1375,7 +1375,7 @@ def mostrar_precios() -> None:
 
 
 # ------------------------------------------------------------ 📢📬 Reportes a Germán ROC
-# Pedido de Edu (30/11/2026): cualquiera le manda a Germán un faltante, reposición, sugerencia o incidencia;
+# Pedido de Edu (30/11/2026): cualquiera le manda a Germán un faltante, reposición, sugerencia o pedido de insumos;
 # Germán los lee, tilda, archiva y elimina con su contraseña (en Secrets:  clave_german = "la-clave").
 # 2/12/2026: el botón se llama "Reportes a Germán ROC" y también aparece al final de Gestión de Precios
 # (para quien entra solo a Precios; en la app completa ya está justo debajo).
@@ -1388,7 +1388,7 @@ if st.query_params.get("seccion") == "german":
 def seccion_reportes() -> None:
     # Cada vez que se abre, primero los dibujos de todos para elegir quién reporta (pedido de Edu, 2/12/2026):
     # ya no queda elegido solo con el nombre tocado en Trazabilidad.
-    if desplegable("modo_german", SECCIONES["modo_german"][1], "Faltantes, reposiciones, sugerencias, incidencias y reclamos",
+    if desplegable("modo_german", SECCIONES["modo_german"][1], "Faltantes, reposiciones, insumos, sugerencias y reclamos",
                    al_abrir=seccion_german.olvidar_persona):
         with st.container(key="cuerpo_german"):
             seccion_german.mostrar(USUARIOS, str(SECRETOS.get("clave_german", "") or "").strip(),

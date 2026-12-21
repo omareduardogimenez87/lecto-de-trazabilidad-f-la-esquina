@@ -1221,11 +1221,12 @@ def test_filtro_que_es_agrupa_en_4():
     """Filtro de la bandeja (pedido de Edu, 2/12/2026): 4 grupos; los tipos viejos van a Otros tipos de reclamos."""
     import seccion_german as g
 
-    assert list(g.GRUPOS) == ["🚫 Faltantes / diferencia de stock", "📦 Pedido de reposición",
+    assert list(g.GRUPOS) == ["🚫 Faltantes / diferencia de stock", "📦 Pedido de reposición", "🧴 Pedido reposición insumos",
                               "💰 Diferencias en haberes / hs extras", "🧾 Datos clientes Zafiro",
                               "📝 Otros tipos de reclamos"]
     assert g.grupo_de("🧾 Datos clientes Zafiro") == "🧾 Datos clientes Zafiro"  # Edu, 4/12/2026
     assert g.grupo_de("🚫 Faltante") == "🚫 Faltantes / diferencia de stock"
+    assert g.grupo_de("🧴 Pedido reposición insumos") == "🧴 Pedido reposición insumos"
     assert g.grupo_de("⚠️ Incidencia") == g.grupo_de("💡 Sugerencia") == "📝 Otros tipos de reclamos"
 
 
@@ -1570,12 +1571,12 @@ def test_imprimir_cartel_desde_el_asistente_de_a_uno_o_varios():
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     imp = [b for b in at.button if b.key and b.key.startswith("imp_")]
-    assert [b.label for b in imp] == ["Imprimir cartel de precio"]
+    assert [b.label for b in imp] == ["Imprimir con térmica", "Imprimir en A4"]
     imp[0].click().run()
     assert any("print()" in str(h.proto) for h in at.get("iframe"))
     at.button(key="tanda_ofertas_7798140257998_0000044505").click().run()
     lista = at.button(key="lista_suelta_imp_ofertas")
-    assert lista.label == "Imprimir la lista (1)" and not lista.disabled
+    assert lista.label == "Imprimir con térmica (1)" and not lista.disabled
     lista.click().run()
     assert not at.exception and any("print()" in str(h.proto) for h in at.get("iframe"))
 

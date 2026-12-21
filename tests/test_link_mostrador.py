@@ -33,8 +33,8 @@ def test_abre_sin_contrasena_y_solo_silvia_y_yessi(tmp_path, monkeypatch):
     assert not any(b.key in ("pl_guardar", "pl_act") for b in at.button)
     assert not any("archivados" in str(e.proto).lower() for e in at.main)
     import planilla_simple
-    assert planilla_simple.QUIENES_MOSTRADOR == ["Silvia", "Yessi"]
-    assert at.pills(key="pl_quien_0").options == ["Silvia", "Yessi"] or len(at.pills(key="pl_quien_0").options) == 2
+    assert planilla_simple.QUIENES_MOSTRADOR == ["Silvia", "Yessi", "Heber"]
+    assert at.pills(key="pl_quien_0").options == ["Silvia", "Yessi"] or len(at.pills(key="pl_quien_0").options) == 3
 
 
 def test_menu_con_lo_pedido(tmp_path, monkeypatch):

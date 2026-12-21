@@ -34,6 +34,8 @@ PERSONAS = {
     "yessi": ("Ventas", "clara", "negro", "largo", True, False, None, None),
     # Silvia y Omar tenían emoji; ahora dibujo como el resto (rasgos tomados de su emoji, a confirmar con Edu).
     "silvia": ("Ventas", "media_clara", "castano_claro", "largo", False, False, None, None),
+    # Heber (21/12/2026): rasgos a confirmar con Edu.
+    "heber": ("Ventas", "media", "castano", "varon", False, False, None, None),
     "omar": ("Ventas", "media", "castano", "varon", False, False, None, None),
     "blanca": ("Caja", "clara", "castano", "largo", False, False, BLANCO, VERDE),  # uniforme blanco como las otras cajeras (Edu, 4/12/2026)
     "sabri": ("Caja", "clara", "rubio", "largo", False, False, BLANCO, VERDE),

@@ -25,7 +25,7 @@ import perfiles
 from lector import registro
 
 QUIENES = ["Fernanda", "Claudia"]
-QUIENES_MOSTRADOR = ["Silvia", "Yessi"]  # ?mostrador: solo ellas dos (Edu, 19/12/2026)
+QUIENES_MOSTRADOR = ["Silvia", "Yessi", "Heber"]  # ?mostrador: Silvia, Yessi y Heber (Edu, 19/12/2026)
 APP_PRINCIPAL = "https://trazabilidad-mitre.streamlit.app/"
 POR_GRUPO = 5  # los pendientes se abren de a 5 (Edu, 19/12/2026)
 

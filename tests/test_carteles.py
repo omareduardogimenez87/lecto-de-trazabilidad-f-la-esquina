@@ -231,6 +231,8 @@ def test_seccion_precios_con_la_pistola():
     assert not any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="imprimir_carteles").click().run()  # la segunda vez también imprime (Omar, 4/12/2026)
     assert any("impresión 2" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
+    at.button(key="imprimir_carteles_a4").click().run()  # 🖨️ Imprimir en A4 (Edu, 21/12/2026)
+    assert not at.exception and any("Carteles A4" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
     assert at.session_state["tanda"] == [] and not any("cartel(es) listo" in m.value for m in at.markdown)  # la lista del menú se va
 
@@ -605,7 +607,7 @@ def test_elegir_uno_por_uno_por_rubro_marca_y_descuento(monkeypatch):
     tildes[0].check().run()
     tildes = [c for c in at.checkbox if c.key.startswith("mes_el_") and not c.key.endswith("_todos")]
     tildes[1].check().run()
-    assert at.button(key="mes_imprimir_elegidos").label == "Imprimir elegidos (2)"
+    assert at.button(key="mes_imprimir_elegidos").label == "Imprimir con térmica (2)"
     at.button(key="mes_imprimir_elegidos").click().run()
     assert not at.exception
     at.button(key="mes_destildar").click().run()
@@ -962,7 +964,7 @@ def test_producto_sin_oferta_del_asistente_se_puede_imprimir_con_el_precio_de_za
         at.text_input(key="consulta_txt").input(q)
         at.button(key="btn_buscar").click().run()
         assert not at.exception
-        assert any("Imprimir cartel de precio" in b.label for b in at.button), q
+        assert any("Imprimir con térmica" in b.label for b in at.button), q
     c = carteles.cartel_de(carteles.Oferta(id="", producto="QUIDEX", presentacion="gts.oft.x 5 ml", codigo="7795368054149",
                                            laboratorio="Poen", oferta="Precio", descuento=None, precio=17037.0, desde=None, hasta=None,
                                            nota="", origen="precio"))
@@ -1332,3 +1334,10 @@ def test_lysoform_x360_solo_a_los_de_360(monkeypatch):
     assert o.origen == "linea" and round(o.descuento, 2) == 0.30
     o = seccion_precios.oferta_sin_oferta("7790520990648", "LYSOFORM AEROSOL ORIGINAL 285 ML", "", "SC JOHNSON", 6156.81)
     assert o.origen == "precio"
+
+
+def test_html_a4_varios_carteles_con_borde_de_recorte():
+    """Imprimir en A4 (Edu, 21/12/2026): varios carteles en la hoja, cada uno con su borde de línea de puntos."""
+    c = carteles.cartel_de_precio("Ibuprofeno 400 mg x 10", "7798140257998", 1234.5)
+    pagina = carteles.html_a4([c, c, c])
+    assert "size: A4" in pagina and pagina.count('class="celda"') == 3 and "dashed" in pagina
