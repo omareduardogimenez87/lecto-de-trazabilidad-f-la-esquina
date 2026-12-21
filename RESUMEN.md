@@ -291,3 +291,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 21/12: pie de página (créditos + versión) ya no se ve como código HTML crudo.
 - 21/12: desplegable "WiFi de la farmacia (QR)" en el ☰ (imagenes/cartel_wifi.jpg; trae la clave): app principal, mostrador/planilla y Precios Equipo Mitre solo con sesión; NO en Auto Consultas Clientes (a confirmar con Edu).
 - 21/12 (Edu): carteles de precio con dos botones: "Imprimir con térmica" (la de siempre) e "Imprimir en A4" (carteles.html_a4: 2 por renglón, 10 por hoja, borde de puntos para recortar), en los 5 lugares donde se imprimen.
+- 21/12 (hilo insumos): en Reportes a Germán, el tipo "⚠️ Incidencia" pasa a "🧴 Pedido reposición insumos" con filtro propio en la bandeja; las incidencias viejas siguen en "Otros tipos de reclamos".
