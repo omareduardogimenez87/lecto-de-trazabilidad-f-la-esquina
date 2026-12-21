@@ -24,3 +24,10 @@ def test_una_hoja_por_ticket_para_que_corte():
     pdf = t.pdf(5)
     assert pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") == 5
     assert t.ALTO_MM >= t.ANCHO_MM  # nunca apaisada
+
+
+def test_ticket_de_recetas_trae_su_numero_y_qr():
+    assert t.URL_RECETAS == "https://wa.me/5493854750195"
+    h = t.html(1, recetas=True)
+    assert "385 475-0195" in h and "Mandá tu receta" in h and "385 616-7711" not in h
+    assert "385 616-7711" in t.html(1)  # el de ventas web sigue igual

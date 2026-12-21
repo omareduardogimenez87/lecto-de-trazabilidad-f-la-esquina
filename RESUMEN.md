@@ -294,5 +294,9 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 21/12: reloj con flecha › que cambia a QR del WiFi y QR del WhatsApp de ventas web; en la cara de WhatsApp botón Imprimir (1 cartel, solo equipo/app principal). Auto Consultas Clientes: WiFi y WhatsApp, sin Imprimir (Edu, 21/12: "para clientes que tengan el wifi y el WhatsApp").
 - 21/12 (Edu): carteles de precio con dos botones: "Imprimir con térmica" (la de siempre) e "Imprimir en A4" (carteles.html_a4: 2 por renglón, 10 por hoja, borde de puntos para recortar), en los 5 lugares donde se imprimen.
 - 21/12 (hilo insumos): en Reportes a Germán, el tipo "⚠️ Incidencia" pasa a "🧴 Pedido reposición insumos" con filtro propio en la bandeja; las incidencias viejas siguen en "Otros tipos de reclamos".
+- 21/12: cara nueva del reloj "Recetas a MITRE (WhatsApp)" 385 475-0195 (wa.me/5493854750195) con QR e Imprimir (ticket_whatsapp.html(recetas=True)).
+- 21/12: al tocar la flecha del reloj, la cara (QR) se agranda (zoom 1,3) hasta tocar otra cosa de la app.
+- 21/12: Imprimir cartel WhatsApp: 1 copia por defecto (ticket_ui.COPIAS_INICIAL=1, también en el reloj) con selector 1/2/3/5/10/20 en las caras del reloj.
+- 21/12: tocar el QR de WhatsApp Ventas Web en el reloj imprime 1 cartel (en todos los links, también Auto Consultas Clientes; el botón Imprimir con selector sigue solo para el equipo).
 - 21/12 (Edu): carteles en A4 pegados (corte por las líneas dobles): "Imprimir en A4" (2 por renglón, 14 por hoja) e "Imprimir en A4 chico" (3 por renglón, 24 por hoja, carteles.html_a4(por_renglon=3)), junto a "Imprimir con térmica". Edu elige después cuál A4 queda.
 - 21/12: Heber (Mostrador) está solo un par de semanas; dibujo con pelo negro y tez blanca. Sacarlo cuando termine.

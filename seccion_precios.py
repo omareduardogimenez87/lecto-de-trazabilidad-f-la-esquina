@@ -2955,7 +2955,7 @@ def _foco_inicial() -> None:
     if not st.session_state.get("_foco_inicial"):
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
-_RELOJ = """<div style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
+_RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
 <div style="position:relative;width:230px;height:230px">
 <div id="vista-reloj" style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.85),rgba(255,255,255,.35));box-shadow:0 6px 18px rgba(21,108,118,.18);
@@ -3018,10 +3018,26 @@ function turno() {
 // Flecha ›: reloj → QR del WiFi → QR de WhatsApp de ventas web → reloj (Edu, 21/12/2026)
 const VISTAS = __VISTAS__;
 let vista = 0;
-function siguiente() {
-  vista = (vista + 1) % VISTAS.length;
+function mostrar(n) {
+  vista = n;
   VISTAS.forEach((id, i) => { document.getElementById(id).style.display = i === vista ? 'flex' : 'none'; });
+  // Con un QR a la vista el reloj se agranda (Edu, 21/12/2026) hasta que se toque otra cosa de la app.
+  const grande = vista > 0, z = grande ? 1.3 : .71;
+  document.getElementById('raiz').style.zoom = z;
+  try {
+    const fe = window.frameElement, px = Math.round(246 * z) + 'px';
+    fe.style.height = px;
+    for (let e = fe.parentElement; e && !e.className.includes('st-key-reloj_visible'); e = e.parentElement) { e.style.height = px; }
+  } catch (e) {}
 }
+function siguiente() { mostrar((vista + 1) % VISTAS.length); }
+// Tocar cualquier otra cosa de la app (fuera del reloj) lo vuelve a su tamaño normal.
+try {
+  const w = window.parent;
+  if (w.__relojAtras) w.document.removeEventListener('pointerdown', w.__relojAtras, true);
+  w.__relojAtras = () => { if (vista > 0) mostrar(0); };
+  w.document.addEventListener('pointerdown', w.__relojAtras, true);
+} catch (e) {}
 function tic() {
   const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
   const t = d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
@@ -3070,20 +3086,41 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
                       'style="width:150px;height:150px;image-rendering:pixelated"><div style="font-size:12px;font-weight:700;'
                       'margin-top:4px">Escaneá para conectarte</div></div>')
         ids.append("vista-wifi")
-    boton = ""
-    if con_imprimir:
-        pagina = json.dumps(ticket_whatsapp.html(1)).replace("</", "<\\/")
-        boton = ('<button type="button" onclick="imprimir()" style="margin-top:4px;border:2px solid #25D366;border-radius:14px;'
-                 'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button>'
-                 '<script>const PAGINA_TICKET = ' + pagina + ';\nfunction imprimir() {\n'
-                 "  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;';\n"
-                 "  document.body.appendChild(f);\n"
-                 "  f.onload = () => setTimeout(() => { const v = f.contentWindow; v.focus(); v.print(); }, 200);\n"
-                 "  f.srcdoc = PAGINA_TICKET; setTimeout(() => f.remove(), 60000);\n}</script>")
-    partes.append(f'<div id="vista-wa" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
-                  f'WhatsApp Ventas Web</div><div style="width:140px;height:140px">{ticket_whatsapp._qr_svg().replace("<svg ", "<svg width=140 height=140 ")}'
-                  f'</div><div style="font-size:13px;font-weight:800;margin-top:3px">{ticket_whatsapp.NUMERO_VISTO}</div>{boton}</div>')
+    def cara_wa(vista: str, titulo: str, numero: str, url: str, recetas: bool) -> str:
+        fn = "imprimir_recetas" if recetas else "imprimir"
+        # Tocar el QR de Ventas Web imprime 1 cartel, en todos los links (Edu, 21/12/2026); el botón Imprimir con el
+        # selector de copias es solo del equipo. La página trae un ticket entre marcas <!--UNO-->, que se repite n veces.
+        con_script = con_imprimir or not recetas
+        toca = not recetas
+        pagina = json.dumps(ticket_whatsapp.html(1, recetas=recetas)).replace("</", "<\\/") if con_script else ""
+        script = ('<script>const PAGINA_' + fn + ' = ' + pagina + ';\nfunction ' + fn + '(n1) {\n'
+                  "  const sel = document.getElementById('n_" + fn + "');\n"
+                  "  const n = n1 || parseInt(sel && sel.value) || 1, P = PAGINA_" + fn + ";\n"
+                  "  const i = P.indexOf('<!--UNO-->') + 10, j = P.indexOf('<!--/UNO-->');\n"
+                  "  const doc = P.slice(0, j + 11) + P.slice(i, j).repeat(n - 1) + P.slice(j + 11);\n"
+                  "  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;';\n"
+                  "  document.body.appendChild(f);\n"
+                  "  f.onload = () => setTimeout(() => { const v = f.contentWindow; v.focus(); v.print(); }, 200);\n"
+                  "  f.srcdoc = doc; setTimeout(() => f.remove(), 60000);\n}</script>") if con_script else ""
+        boton = ""
+        if con_imprimir:
+            boton = ('<div style="display:flex;gap:6px;align-items:center;justify-content:center;margin-top:4px">'
+                     '<select id="n_' + fn + '" aria-label="Copias" style="border:2px solid #25D366;border-radius:10px;background:#fff;'
+                     'color:#1a7f3c;font-weight:800;font-size:14px;padding:2px 2px">'
+                     + "".join(f'<option value="{n}">{n}</option>' for n in (1, 2, 3, 5, 10, 20)) + '</select>'
+                     '<button type="button" onclick="' + fn + '()" style="border:2px solid #25D366;border-radius:14px;'
+                     'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button></div>')
+        qr = ticket_whatsapp._qr_svg(url).replace("<svg ", "<svg width=140 height=140 ")
+        toque = f' onclick="{fn}(1)" title="Tocá el QR para imprimir 1 cartel"' if toca else ""
+        return (f'<div id="{vista}" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
+                f'{titulo}</div><div style="width:140px;height:140px{";cursor:pointer" if toca else ""}"{toque}>{qr}</div>'
+                f'<div style="font-size:13px;font-weight:800;margin-top:3px">{numero}</div>{boton}{script}</div>')
+
+    partes.append(cara_wa("vista-wa", "WhatsApp Ventas Web", ticket_whatsapp.NUMERO_VISTO, ticket_whatsapp.URL, False))
     ids.append("vista-wa")
+    partes.append(cara_wa("vista-recetas", "Recetas a MITRE (WhatsApp)", ticket_whatsapp.NUMERO_RECETAS_VISTO,
+                          ticket_whatsapp.URL_RECETAS, True))
+    ids.append("vista-recetas")
     return "".join(partes), json.dumps(ids)
 
 
