@@ -4526,11 +4526,11 @@ if PAGINA:  # en una página no van Equipo TI ni Contactos grandes; en el menú 
 # Número de versión (Edu, 5/12/2026): mayor.menor.arreglo. 1.0.1 = arreglos, 1.1 = funciones nuevas, 2.0 = cambio grande.
 VERSION = "1.1.1"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
+st.markdown("<style>[data-testid='stElementContainer']:has(.pie-version) { order: 9999; }</style>", unsafe_allow_html=True)
 st.markdown(
-    """<style>[data-testid='stElementContainer']:has(.pie-version) { order: 9999; }</style><div class="pie-version" style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; border-top:1px solid rgba(49,51,63,0.1);">
-    Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code<br>
-    <span style="font-size:0.72rem">Versión {VERSION}</span>
-    </div>""".replace("{VERSION}", VERSION),
+    '<div class="pie-version" style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; '
+    'border-top:1px solid rgba(49,51,63,0.1);">Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code<br>'
+    f'<span style="font-size:0.72rem">Versión {VERSION}</span></div>',
     unsafe_allow_html=True,
 )
 
