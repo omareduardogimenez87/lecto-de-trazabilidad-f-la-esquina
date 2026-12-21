@@ -1340,4 +1340,4 @@ def test_html_a4_varios_carteles_con_borde_de_recorte():
     """Imprimir en A4 (Edu, 21/12/2026): varios carteles en la hoja, cada uno con su borde de línea de puntos."""
     c = carteles.cartel_de_precio("Ibuprofeno 400 mg x 10", "7798140257998", 1234.5)
     pagina = carteles.html_a4([c, c, c])
-    assert "size: A4" in pagina and pagina.count('class="celda"') == 3 and "dashed" in pagina
+    assert "size: A4" in pagina and pagina.count('class="celda"') == 3 and "dashed" in pagina and "padding: 4mm" not in pagina
