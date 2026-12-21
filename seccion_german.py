@@ -265,11 +265,11 @@ def etiqueta_tipo(tipo: str) -> str:
     return ETIQUETAS_TIPO.get(tipo, tipo)
 
 
-TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "⚠️ Incidencia",
+TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "🧴 Pedido reposición insumos",
          "💰 Reclamo diferencias en haberes/hs extras", "🧾 Datos clientes Zafiro", "📝 Otro"]  # Zafiro: Edu, 4/12/2026
 
 # El filtro "Qué es" de la bandeja agrupa los tipos en 5 (pedido de Edu, 2/12 y 4/12/2026). Los reportes viejos
-# (Sugerencia, Incidencia, Otro) entran en "Otros tipos de reclamos".
+# (Sugerencia, Insumos, Incidencia vieja, Otro) entran en "Otros tipos de reclamos".
 GRUPOS = {
     "🚫 Faltantes / diferencia de stock": ["🚫 Faltante"],
     "📦 Pedido de reposición": ["📦 Pedido de reposición"],
@@ -526,7 +526,7 @@ def mandar(usuarios: dict | None = None) -> None:
     quien = persona["nombre"] if persona else None
     if not persona:  # primero la persona; recién después las opciones de reporte (pedido de Edu, 2/12)
         return
-    ayuda = ("Un faltante, un pedido de reposición, una sugerencia, una incidencia o un reclamo: le llega a "
+    ayuda = ("Un faltante, un pedido de reposición, una sugerencia, un pedido de reposición de insumos o un reclamo: le llega a "
              "Germán con tu nombre, tu puesto y la fecha.")
     elegido = st.session_state.get("pedido_tipo")
     if elegido:
@@ -946,13 +946,14 @@ COLOR_TIPO = {
     "🚫 Faltante": ("#DC2626", "#FEE2E2"),
     "📦 Pedido de reposición": ("#2563EB", "#DBEAFE"),
     "💡 Sugerencia": ("#CA8A04", "#FEF9C3"),
-    "⚠️ Incidencia": ("#EA580C", "#FFEDD5"),
+    "🧴 Pedido reposición insumos": ("#EA580C", "#FFEDD5"),
+    "⚠️ Incidencia": ("#EA580C", "#FFEDD5"),  # reportes viejos
     "💰 Reclamo diferencias en haberes/hs extras": ("#059669", "#D1FAE5"),
     "🧾 Datos clientes Zafiro": ("#7C3AED", "#EDE9FE"),
     "📝 Otro": ("#475569", "#E2E8F0"),
 }
 PALABRAS_TIPO = [("falt", "🚫 Faltante"), ("repos", "📦 Pedido de reposición"), ("suger", "💡 Sugerencia"),
-                 ("incid", "⚠️ Incidencia"), ("haber", "💰 Reclamo diferencias en haberes/hs extras"),
+                 ("insumo", "🧴 Pedido reposición insumos"), ("incid", "⚠️ Incidencia"), ("haber", "💰 Reclamo diferencias en haberes/hs extras"),
                  ("reclam", "💰 Reclamo diferencias en haberes/hs extras"), ("zafiro", "🧾 Datos clientes Zafiro")]
 
 
