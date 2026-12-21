@@ -80,7 +80,7 @@ html, body {{ margin: 0; padding: 0; background: #fff; color: #000; font-family:
 .b {{ font-size: 4.3mm; line-height: 1.12; }}
 .web {{ font-size: 3.9mm; line-height: 1.2; margin-top: .6mm !important; }}
 @media screen {{ body {{ background: #eee; padding: 8px 0; }} .t {{ background: #fff; margin: 0 auto 8px; }} }}
-</style></head><body>{uno * copias}{script}</body></html>"""
+</style></head><body><!--UNO-->{uno}<!--/UNO-->{uno * (copias - 1)}{script}</body></html>"""
 
 
 def pdf(copias: int = 1) -> bytes:

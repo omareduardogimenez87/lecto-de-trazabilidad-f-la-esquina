@@ -8,7 +8,7 @@ import exportar
 from lector import ticket_whatsapp
 
 CLAVE = "ticket_whatsapp"
-COPIAS_INICIAL = 5
+COPIAS_INICIAL = 1  # Edu, 21/12/2026: por defecto 1 copia (se pueden elegir más)
 
 
 _WA = ("M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075"

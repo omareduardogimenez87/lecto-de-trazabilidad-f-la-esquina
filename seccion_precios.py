@@ -3074,13 +3074,22 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
         if con_imprimir:
             pagina = json.dumps(ticket_whatsapp.html(1, recetas=recetas)).replace("</", "<\\/")
             fn = "imprimir_recetas" if recetas else "imprimir"
-            boton = ('<button type="button" onclick="' + fn + '()" style="margin-top:4px;border:2px solid #25D366;border-radius:14px;'
-                     'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button>'
+            # Cuántas copias: 1 por defecto, y se pueden elegir más (Edu, 21/12/2026). La página trae un ticket entre
+            # marcas <!--UNO-->; acá se repite tantas veces como se pida (una hoja por ticket).
+            boton = ('<div style="display:flex;gap:6px;align-items:center;justify-content:center;margin-top:4px">'
+                     '<select id="n_' + fn + '" aria-label="Copias" style="border:2px solid #25D366;border-radius:10px;background:#fff;'
+                     'color:#1a7f3c;font-weight:800;font-size:14px;padding:2px 2px">'
+                     + "".join(f'<option value="{n}">{n}</option>' for n in (1, 2, 3, 5, 10, 20)) + '</select>'
+                     '<button type="button" onclick="' + fn + '()" style="border:2px solid #25D366;border-radius:14px;'
+                     'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button></div>'
                      '<script>const PAGINA_' + fn + ' = ' + pagina + ';\nfunction ' + fn + '() {\n'
+                     "  const n = parseInt(document.getElementById('n_" + fn + "').value) || 1, P = PAGINA_" + fn + ";\n"
+                     "  const i = P.indexOf('<!--UNO-->') + 10, j = P.indexOf('<!--/UNO-->');\n"
+                     "  const doc = P.slice(0, j + 11) + P.slice(i, j).repeat(n - 1) + P.slice(j + 11);\n"
                      "  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;';\n"
                      "  document.body.appendChild(f);\n"
                      "  f.onload = () => setTimeout(() => { const v = f.contentWindow; v.focus(); v.print(); }, 200);\n"
-                     "  f.srcdoc = PAGINA_" + fn + "; setTimeout(() => f.remove(), 60000);\n}</script>")
+                     "  f.srcdoc = doc; setTimeout(() => f.remove(), 60000);\n}</script>")
         qr = ticket_whatsapp._qr_svg(url).replace("<svg ", "<svg width=140 height=140 ")
         return (f'<div id="{vista}" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
                 f'{titulo}</div><div style="width:140px;height:140px">{qr}</div>'

@@ -296,3 +296,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 21/12 (hilo insumos): en Reportes a Germán, el tipo "⚠️ Incidencia" pasa a "🧴 Pedido reposición insumos" con filtro propio en la bandeja; las incidencias viejas siguen en "Otros tipos de reclamos".
 - 21/12: cara nueva del reloj "Recetas a MITRE (WhatsApp)" 385 475-0195 (wa.me/5493854750195) con QR e Imprimir (ticket_whatsapp.html(recetas=True)).
 - 21/12: al tocar la flecha del reloj, la cara (QR) se agranda (zoom 1,3) hasta tocar otra cosa de la app.
+- 21/12: Imprimir cartel WhatsApp: 1 copia por defecto (ticket_ui.COPIAS_INICIAL=1, también en el reloj) con selector 1/2/3/5/10/20 en las caras del reloj.
