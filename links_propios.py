@@ -12,7 +12,7 @@ PRECIOS = ("consulta-precios", "verificador")
 PLANILLA = ("planilla-trazabilidad", "planilla")
 MOSTRADOR = ("mostrador",)  # Edu, 18/12/2026: Control de trazabilidad + Asistente fijo abajo + menú ☰
 # Quiénes pueden entrar por ese link (nombres de la app): Ventas y las farmacéuticas.
-PERSONAS_MOSTRADOR = ("Silvia", "Yessi", "Claudia", "Fernanda")
+PERSONAS_MOSTRADOR = ("Silvia", "Yessi", "Heber", "Claudia", "Fernanda")
 # Edu, 19/12/2026: en ?consulta-precios entran con su nombre Perfumería, Caja, Repo y Mantenimiento (Gestión de precios y Reportes).
 PERSONAS_PRECIOS = ("Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo", "Gastón", "Analía")
 
