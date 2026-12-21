@@ -295,3 +295,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 21/12 (Edu): carteles de precio con dos botones: "Imprimir con térmica" (la de siempre) e "Imprimir en A4" (carteles.html_a4: 2 por renglón, 10 por hoja, borde de puntos para recortar), en los 5 lugares donde se imprimen.
 - 21/12 (hilo insumos): en Reportes a Germán, el tipo "⚠️ Incidencia" pasa a "🧴 Pedido reposición insumos" con filtro propio en la bandeja; las incidencias viejas siguen en "Otros tipos de reclamos".
 - 21/12 (Edu): carteles en A4 pegados (corte por las líneas dobles): "Imprimir en A4" (2 por renglón, 14 por hoja) e "Imprimir en A4 chico" (3 por renglón, 24 por hoja, carteles.html_a4(por_renglon=3)), junto a "Imprimir con térmica". Edu elige después cuál A4 queda.
+- 21/12: Heber (Mostrador) está solo un par de semanas; dibujo con pelo negro y tez blanca. Sacarlo cuando termine.
