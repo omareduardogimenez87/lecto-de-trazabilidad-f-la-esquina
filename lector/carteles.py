@@ -556,6 +556,37 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 </style></head><body>{"".join(hojas)}{script}</body></html>"""
 
 
+def html_a4(carteles: list[Cartel]) -> str:
+    """Los mismos carteles, pero en hojas A4 (pedido de Edu, 21/12/2026): varios por hoja, de a dos en cada
+    renglón y cada uno con su borde de línea de puntos para recortarlo. Mismo tamaño de cartel que en la térmica."""
+    if not carteles:
+        raise ValueError("No hay carteles para imprimir.")
+    celdas = "".join(f'<div class="celda"><div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div></div>'
+                     for c in carteles)
+    script = """<script>
+function ajustar() {
+  document.querySelectorAll('.cartel p.grande').forEach(p => {
+    for (let i = 0; i < 40 && p.scrollWidth > p.clientWidth + 1; i++)
+      p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
+  });
+}
+document.addEventListener('DOMContentLoaded', ajustar);
+</script>"""
+    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles A4</title><style>
+@page {{ size: A4 portrait; margin: 10mm; }}
+* {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+html, body {{ margin: 0; padding: 0; background: #fff; }}
+.hoja {{ display: grid; grid-template-columns: repeat(2, 95mm); justify-content: center; }}
+.celda {{ border: 0.4mm dashed #000; margin: -0.2mm; padding: 4mm; break-inside: avoid; display: flex;
+         align-items: center; justify-content: center; }}
+.cartel {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; border-top: 4.5pt double #000; border-bottom: 4.5pt double #000;
+          padding: 0.7mm 1.4mm; text-align: center; }}
+.cartel p {{ margin: 0; line-height: 1.15; }}
+.cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
+@media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; }} }}
+</style></head><body><div class="hoja">{celdas}</div>{script}</body></html>"""
+
+
 # ------------------------------------------------------------ PDF (para el celular)
 # Letras que trae el PDF sin instalar nada: Helvetica negrita (igual a Arial) y, para Arial Narrow e Impact,
 # la misma más angosta (en el PDF no hay Impact ni Arial Narrow).
