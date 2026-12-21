@@ -269,10 +269,11 @@ TIPOS = ["🚫 Faltante", "📦 Pedido de reposición", "💡 Sugerencia", "🧴
          "💰 Reclamo diferencias en haberes/hs extras", "🧾 Datos clientes Zafiro", "📝 Otro"]  # Zafiro: Edu, 4/12/2026
 
 # El filtro "Qué es" de la bandeja agrupa los tipos en 5 (pedido de Edu, 2/12 y 4/12/2026). Los reportes viejos
-# (Sugerencia, Insumos, Incidencia vieja, Otro) entran en "Otros tipos de reclamos".
+# (Sugerencia, Incidencia vieja, Otro) entran en "Otros tipos de reclamos".
 GRUPOS = {
     "🚫 Faltantes / diferencia de stock": ["🚫 Faltante"],
     "📦 Pedido de reposición": ["📦 Pedido de reposición"],
+    "🧴 Pedido reposición insumos": ["🧴 Pedido reposición insumos"],
     "💰 Diferencias en haberes / hs extras": ["💰 Reclamo diferencias en haberes/hs extras"],
     "🧾 Datos clientes Zafiro": ["🧾 Datos clientes Zafiro"],
     "📝 Otros tipos de reclamos": [],  # todo lo demás
