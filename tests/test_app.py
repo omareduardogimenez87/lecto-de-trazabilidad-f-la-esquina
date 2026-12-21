@@ -126,10 +126,10 @@ def test_avatares_en_los_botones_y_nombre_solo_en_el_registro(tmp_path, monkeypa
     at.run()
     # Cada uno tiene su dibujo (por CSS): en el botón se ve el nombre solo, agrupado por sector.
     assert at.pills(key="usuario_0").format_func("Claudia") == "Claudia S."
-    # En trazabilidad, solo los 5 de siempre; el resto del personal va en Gestión de Precios.
+    # En trazabilidad, solo los 6 (con Heber); el resto del personal va en Gestión de Precios.
     grupos = [p for p in at.pills if p.key and p.key.startswith("usuario_")]
     assert [p.label for p in grupos] == ["⚕️ Farmacéuticas", "💊 Ventas"]
-    assert sum(len(p.options) for p in grupos) == 5
+    assert sum(len(p.options) for p in grupos) == 6
     assert any("avatar" not in m.value and "data:image/svg+xml;base64," in m.value for m in at.markdown)
     elegir(at, "Omar").run()
     next(b for b in at.button if b.key == "guardar_id1").click().run()
