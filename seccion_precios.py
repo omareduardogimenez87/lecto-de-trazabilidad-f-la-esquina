@@ -3050,7 +3050,7 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
                  '<script>const PAGINA_TICKET = ' + pagina + ';\nfunction imprimir() {\n'
                  "  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;';\n"
                  "  document.body.appendChild(f);\n"
-                 "  f.onload = () => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); }, 200);\n"
+                 "  f.onload = () => setTimeout(() => { const v = f.contentWindow; v.focus(); v.print(); }, 200);\n"
                  "  f.srcdoc = PAGINA_TICKET; setTimeout(() => f.remove(), 60000);\n}</script>")
     partes.append(f'<div id="vista-wa" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
                   f'WhatsApp Ventas Web</div><div style="width:140px;height:140px">{ticket_whatsapp._qr_svg().replace("<svg ", "<svg width=140 height=140 ")}'
@@ -3468,7 +3468,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     if not equipo:  # en Precios Equipo Mitre el reloj va adentro del recuadro del Asistente (Edu, 19/12/2026)
         with st.container(key="reloj_clientes"):  # Consulta clientes: el reloj va debajo del lector (Edu, 19/12/2026)
-            _reloj(con_clima=True)
+            _reloj(con_clima=True, con_wifi=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
     if LOGO_PUBLICO:
         st.markdown(LOGO_PUBLICO, unsafe_allow_html=True)
