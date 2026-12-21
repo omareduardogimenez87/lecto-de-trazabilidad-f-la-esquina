@@ -30,7 +30,7 @@ PERFILES_LINK_PRINCIPAL = ("Omar", "Germán")
 MOSTRADOR = ["asistente", "trazabilidad", "precios", "reportes"]
 TODO = MOSTRADOR + ["registros", "validar", "bandeja"]
 ORDEN_DE_SIEMPRE = ["asistente", "trazabilidad", "precios", "reportes"]
-VENTAS = ["Silvia", "Yessi"]  # Omar entra con su propio perfil (Edu, 4/12/2026)
+VENTAS = ["Silvia", "Yessi", "Heber"]  # Omar entra con su propio perfil (Edu, 4/12/2026)
 FARMACEUTICAS = ["Claudia", "Fernanda"]
 PERFUMERIA_Y_CAJA = ["Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo"]
 
@@ -114,7 +114,7 @@ def buscar(escrita: str, secretos: dict) -> str | None:
 # nombre, se suma la inicial del apellido ("omar j", "omar g") y, si también coincide, una letra más ("omar go").
 # Cada entrada: contraseña -> (perfil, dibujo/persona de la app).
 ENTRADAS = {
-    "silvia": ("Mostrador", "Silvia"), "yesi": ("Mostrador", "Yessi"),
+    "silvia": ("Mostrador", "Silvia"), "yesi": ("Mostrador", "Yessi"), "heber": ("Mostrador", "Heber"),
     "clau": ("Farmacéuticas", "Claudia"), "fer": ("Farmacéuticas", "Fernanda"),
     "roc": ("Germán", "Germán"), "omar": ("Omar", "Omar"),
     "joha": ("Perfu, Caja, Repo y Mantenimiento", "Johana"), "flor": ("Perfu, Caja, Repo y Mantenimiento", "Flor"), "dai": ("Perfu, Caja, Repo y Mantenimiento", "Daiana"),
@@ -139,7 +139,7 @@ _COMPLETOS = {
     "yesi": ("Yesica Guzmán", True), "joha": ("Johana Gallo", True), "flor": ("Florencia Stancampiano", True),
     "dai": ("Daiana Garnica", True), "sol": ("Solana Orellana", True), "blanca": ("Blanca Rueda", True),
     "sabri": ("Sabrina Sayago", True), "majo": ("María José Sardaña", True), "gasti": ("Gastón Colucci", True),
-    "ana": ("Analía Vásquez", True), "omar": ("Omar Giménez", True), "roc": ("Germán Francavilla", False),
+    "ana": ("Analía Vásquez", True), "heber": ("Heber Bautista", True), "omar": ("Omar Giménez", True), "roc": ("Germán Francavilla", False),
 }
 
 
