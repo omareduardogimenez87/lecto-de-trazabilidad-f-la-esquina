@@ -5,6 +5,7 @@ Se imprime en la 3nStar (hoja de 7,8 cm, igual que los carteles de precios): nom
 """
 
 import io
+from urllib.parse import quote
 
 import segno
 
@@ -14,7 +15,8 @@ URL = f"https://wa.me/549{NUMERO}"    # 54 9 = Argentina, celular
 # WhatsApp donde se mandan las recetas a la sucursal MITRE para que las impriman (Edu, 21/12/2026)
 NUMERO_RECETAS = "3854750195"
 NUMERO_RECETAS_VISTO = "385 475-0195"
-URL_RECETAS = f"https://wa.me/549{NUMERO_RECETAS}"
+MENSAJE_RECETAS = "Hola, te adjunto recetas para imprimir"  # sale escrito solo al escanear el QR (Edu, 21/12/2026)
+URL_RECETAS = f"https://wa.me/549{NUMERO_RECETAS}?text={quote(MENSAJE_RECETAS)}"
 WEB = "www.farmacialaesquina.com.ar"
 ANCHO_MM, ALTO_MM = 78.0, 90.0   # cada ticket es una hoja: la 3nStar corta al final de cada una, como el turnero
 QR_MM = 34.0

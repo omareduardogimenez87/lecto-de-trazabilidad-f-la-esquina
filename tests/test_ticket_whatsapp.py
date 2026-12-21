@@ -27,7 +27,7 @@ def test_una_hoja_por_ticket_para_que_corte():
 
 
 def test_ticket_de_recetas_trae_su_numero_y_qr():
-    assert t.URL_RECETAS == "https://wa.me/5493854750195"
+    assert t.URL_RECETAS == "https://wa.me/5493854750195?text=Hola%2C%20te%20adjunto%20recetas%20para%20imprimir"
     h = t.html(1, recetas=True)
     assert "385 475-0195" in h and "Mandá tu receta" in h and "385 616-7711" not in h
     assert "385 616-7711" in t.html(1)  # el de ventas web sigue igual

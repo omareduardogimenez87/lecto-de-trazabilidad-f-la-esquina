@@ -301,3 +301,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 21/12 (Edu): carteles en A4 pegados (corte por las líneas dobles): "Imprimir en A4" (2 por renglón, 14 por hoja) e "Imprimir en A4 chico" (3 por renglón, 24 por hoja, carteles.html_a4(por_renglon=3)), junto a "Imprimir con térmica". Edu elige después cuál A4 queda.
 - 21/12: Heber (Mostrador) está solo un par de semanas; dibujo con pelo negro y tez blanca. Sacarlo cuando termine.
 - 21/12: reloj: sin Imprimir en la cara de recetas (solo ventas online imprime), flecha ‹ para volver atrás en las caras QR y vuelve solo al reloj tras 1 minuto sin usar.
+- 21/12: el QR de recetas abre el chat con el mensaje "Hola, te adjunto recetas para imprimir" ya escrito.
