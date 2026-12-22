@@ -1924,3 +1924,13 @@ def test_pantalla_equipo_no_se_actualiza_sola_sin_precio_a_la_vista():
     at.session_state["_verif_hasta"] = 0  # se terminó el tiempo del precio: la pantalla queda quieta
     at.run()
     assert not at.exception
+
+
+def test_la_pagina_le_pide_al_navegador_que_no_traduzca():
+    """Edu (22/12/2026): el traductor de Chrome rompía la pantalla (NotFoundError removeChild) y el 2º escaneo no entraba."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
+    at.query_params["consulta-precios"] = ""
+    at.run()
+    assert not at.exception
+    assert "translate', 'no'" in Path(APP).read_text(encoding="utf-8") and "notranslate" in Path(APP).read_text(encoding="utf-8")
