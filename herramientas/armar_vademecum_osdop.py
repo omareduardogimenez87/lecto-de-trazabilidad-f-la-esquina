@@ -47,13 +47,14 @@ def porcentaje(obs: str) -> str:
     return obs.strip().capitalize()
 
 
-def barras_de_vale_salud() -> dict[str, str]:
+def barras_de_vale_salud() -> dict[str, tuple[str, str]]:
+    """troquel -> (código de barras, laboratorio como lo escribe Vale Salud, con mayúsculas y tildes)."""
     ruta = CARPETA / "Vademecum_Vale_Salud.csv"
     if not ruta.exists():
         return {}
     with ruta.open(encoding="utf-8-sig", newline="") as f:
-        return {r["Troquel"].strip(): r["Código Barra"].strip() for r in csv.DictReader(f, delimiter=";")
-                if r.get("Troquel") and r.get("Código Barra")}
+        return {r["Troquel"].strip(): (r["Código Barra"].strip(), r.get("Laboratorio", "").strip())
+                for r in csv.DictReader(f, delimiter=";") if r.get("Troquel") and r.get("Código Barra")}
 
 
 def main(excel: str) -> None:
@@ -79,7 +80,8 @@ def main(excel: str) -> None:
             if p["contenido"]:
                 pres += f" x {p['contenido']}"
             pct = sorted(p["pct"], key=lambda t: (0 if "General" in t else 1, t))  # general primero
-            w.writerow([p["nombre"], pres, p["potencia"], p["lab"], p["droga"], troquel, barras.get(troquel, ""),
+            barra, lab_vs = barras.get(troquel, ("", ""))
+            w.writerow([p["nombre"], pres, p["potencia"], lab_vs or p["lab"], p["droga"], troquel, barra,
                         " · ".join(pct)])
     print(f"{len(productos)} productos; {sum(t in barras for t in productos)} con código de barras")
 

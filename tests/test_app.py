@@ -369,7 +369,8 @@ def test_cobertura_muestra_tabla_y_link_de_pami():
     at.text_input(key="consulta_txt").input("clinal cobertura")
     at.button(key="btn_buscar").click().run()
     tabla = at.dataframe[0].value
-    assert list(tabla["Obra social"]) == ["Vale Salud"] and list(tabla["Cobertura"]) == ["20 %"]
+    vale = tabla[tabla["Obra social"] == "Vale Salud"]  # desde 22/12 también figura en el vademécum de OSDOP
+    assert list(vale["Cobertura"]) == ["20 %"]
     urls = [b.proto.url for b in at.get("link_button")]
     assert "https://www.alfabeta.net/precio/clinal.html" in urls
 
@@ -410,11 +411,11 @@ def test_sugerencias_y_ficha_del_vademecum():
     sug[0].click().run()
     # Encontró: la caja queda vacía y se ve la cobertura de CLINAL.
     assert at.text_input(key="consulta_txt").value == ""
-    assert list(at.dataframe[0].value["Obra social"]) == ["Vale Salud"]
+    assert "Vale Salud" in list(at.dataframe[0].value["Obra social"])
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.text_input(key="consulta_txt").input("clinal")
     at.button(key="btn_buscar").click().run()
-    ficha = [m.value for m in at.markdown if "💊 **CLINAL" in m.value][0]
+    ficha = [m.value for m in at.markdown if "💊 **CLINAL" in m.value and "Vale Salud" in m.value][0]
     assert "Droga" in ficha and "Vale Salud 20 %" in ficha and "Ver foto" in ficha
     # El laboratorio pasó a la Ficha del producto (pedido de Edu, 30/11).
     assert any("**Laboratorio:** Andrómaco" in m.value for m in at.markdown)

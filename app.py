@@ -3722,12 +3722,14 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
     pares = filtros_de_variantes(pares, f"ficha_{consultas.normalizar(pregunta)}")
     por_producto: dict[str, list] = {}
     for nombre, c in pares:
-        por_producto.setdefault(c.producto, []).append((nombre, c))
+        # Mismo código de barras en dos vademécums (Vale Salud y OSDOP) = una sola tarjeta con las dos coberturas.
+        por_producto.setdefault(c.codigo.lstrip("0") if c.codigo else c.producto, []).append((nombre, c))
     mostrar = list(por_producto.items())[:maximo]
-    precargar_fotos([(filas[0][1].codigo, producto) for producto, filas in mostrar[:MINIATURAS_MAX]])
+    precargar_fotos([(filas[0][1].codigo, filas[0][1].producto) for _clave, filas in mostrar[:MINIATURAS_MAX]])
     st.session_state["ean_en_fichas"] = {f[0][1].codigo.lstrip("0") for _, f in mostrar if f[0][1].codigo}
-    for i, (producto, filas) in enumerate(mostrar):
+    for i, (_clave, filas) in enumerate(mostrar):
         c = filas[0][1]
+        producto = c.producto
         coberturas = " · ".join(f"{n} {x.porcentaje}" for n, x in filas)
         foto = miniatura(c.codigo, "", producto) if i < MINIATURAS_MAX else None
         web = miniaturas.web_de_la_esquina(c.codigo, producto) if FOTOS_TIENDA else None
