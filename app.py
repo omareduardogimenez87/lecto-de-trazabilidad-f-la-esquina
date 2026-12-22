@@ -675,6 +675,20 @@ def estilo_precios() -> str:
             " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::after { content:' 💲'; }</style>")
 
 
+def estilo_menu_angosto() -> str:
+    """Con el ☰ angosto (compu con la barra achicada) los dibujos extra del menú se esconden y los íconos no pisan el texto
+    (Edu, 22/12/2026)."""
+    return ("<style>[data-testid='stSidebarContent'] { container-type: inline-size; }"
+            " [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'], [data-testid='stSidebar'] button, [data-testid='stSidebar'] summary"
+            " { gap: .4rem; }"
+            " [data-testid='stSidebar'] [data-testid='stIconEmoji'], [data-testid='stSidebar'] [data-testid='stExpanderIcon']"
+            " { flex: none; }"
+            " [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'] p, [data-testid='stSidebar'] button p { min-width: 0; overflow-wrap: anywhere; }"
+            " @container (max-width: 270px) { [data-testid='stSidebar'] summary p::before, [data-testid='stSidebar'] summary p::after,"
+            " [data-testid='stSidebar'] [class*='st-key-menu_modo_'] button p::before, [data-testid='stSidebar'] [class*='st-key-menu_modo_'] button p::after"
+            " { display: none !important; } }</style>")
+
+
 def estilo_equipo_ti() -> str:
     """Botón "Equipo TI" con el estilo de la página de los técnicos (violeta con brillo, Edu, 22/12/2026)."""
     return ("<style>[data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'][href*='vercel'],"
@@ -4377,6 +4391,9 @@ def ir_a_pagina(clave: str | None) -> None:
         seccion_precios.olvidar_persona()
     elif clave == "modo_german":
         seccion_german.olvidar_persona()
+    # Edu, 22/12/2026: al elegir una opción del ☰, el resultado de la búsqueda del Asistente se cierra solo (queda el buscador
+    # arriba y la opción abajo). Si después busca estando dentro de la opción, el resultado se ve como siempre.
+    limpiar_busqueda()
     st.session_state["_cerrar_menu"] = True  # en el celular, el menú se cierra solo al elegir (Edu, 19/12/2026)
     animacion.ir_a(f"desplegable_{clave}" if clave else "consultas")
 
@@ -4411,7 +4428,7 @@ def _sin_emoji(texto: str) -> str:
 if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py); el formato es el mismo
     with st.sidebar:
         st.markdown("### ☰ Menú")
-        st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_precios(), unsafe_allow_html=True)
+        st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_precios() + estilo_menu_angosto(), unsafe_allow_html=True)
         if not LINK_MOSTRADOR:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
             st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
         for _c in secciones_del_perfil():

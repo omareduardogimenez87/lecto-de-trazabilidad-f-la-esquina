@@ -1829,6 +1829,19 @@ def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
     assert at.session_state["modo_precios"]
 
 
+def test_elegir_una_opcion_del_menu_cierra_el_resultado_del_asistente():
+    """Edu (22/12/2026): al entrar a una opción desde el ☰, el resultado de la búsqueda del Asistente se cierra solo."""
+    at = _entrar(_con_perfiles(), "omar1")
+    at.session_state["consulta_activa"] = at.session_state["consulta_txt"] = "tafirol"
+    at.sidebar.button(key="menu_modo_precios").click().run()
+    assert not at.exception
+    assert at.session_state["consulta_activa"] == "" and at.session_state["consulta_txt"] == ""
+    # buscando ya dentro de la opción, el resultado se ve como siempre
+    at.session_state["consulta_activa"] = "tafirol"
+    at.run()
+    assert at.session_state["consulta_activa"] == "tafirol"
+
+
 def test_todos_los_perfiles_tienen_menu_lateral_con_sus_opciones():
     """Edu (18/12/2026): el menú ☰ va en todos los perfiles, cada uno con sus opciones (el formato es el mismo)."""
     at = _entrar(_con_perfiles(), "silvia")
