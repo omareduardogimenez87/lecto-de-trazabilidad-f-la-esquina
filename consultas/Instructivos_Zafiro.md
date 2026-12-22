@@ -199,6 +199,18 @@ estado: ✅ confirmado por Edu (18-19/12/2026)
 - Formato confirmado por Edu (19/12/2026). Nota: no se aclaró si los 2 últimos dígitos cambian en un familiar.
 - ⚠️ A confirmar con Germán: el resto del paso a paso dentro de SINVAL y cómo se carga después en Zafiro.
 
+## Promo MODO 50 % con Tarjeta Sol (solo perfumería y OTC)
+claves: tarjeta sol, promo modo, modo 50, reintegro modo, modo 50%
+estado: ✅ aviso de la farmacia (21/12/2026): activo desde ese día, el cliente lo ve reflejado en su resumen
+vigencia: desde 21/12/2026
+1. El cliente paga con **MODO**, en **1 pago**, con la **Tarjeta Sol**.
+2. Reintegro del **50 %** que le llega al cliente en su resumen (no es un descuento en caja).
+3. **Tope de reintegro: $30.000.** **Compra mínima: $100.000.**
+- **Entra:** solo **perfumería** (incluye **OTC**).
+- Con la compra mínima de $100.000 el 50 % ya llega al tope, así que el reintegro máximo es de $30.000 (cuenta nuestra, no figura en el aviso).
+- ⚠️ A confirmar con Germán: hasta qué fecha vale, qué días rige y si se acumula con las ofertas del mes y otros descuentos. El aviso no lo dice.
+- Cualquier duda: consultar a quien mandó el aviso.
+
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
 estado: ⚠️ de tus notas
