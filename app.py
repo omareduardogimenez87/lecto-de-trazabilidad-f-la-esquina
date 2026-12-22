@@ -3951,10 +3951,13 @@ if consultas.ARCHIVO.exists():
         pregunta = st.session_state.get("consulta_activa", "")
         if EQUIPO_PUBLICO:  # Precios Equipo Mitre: mientras se usa el Asistente, el escáner de arriba se pliega 1 minuto
             _uso = (pregunta.strip(), st.session_state.get("consulta_cat"))
-            if _uso != st.session_state.get("_eq_uso"):
+            _antes = st.session_state.get("_eq_uso")
+            if _uso != _antes:
                 st.session_state["_eq_uso"] = _uso
                 st.session_state["_eq_asist_hasta"] = (time.time() + seccion_precios.SEGUNDOS_EQUIPO_ASISTENTE
                                                        if any(_uso) else 0)
+                if any(_uso) or (_antes and any(_antes)):
+                    st.rerun()  # el escáner de arriba ya se dibujó: una pasada más para que se pliegue (ya no se actualiza solo)
         desde_caja, borrar_caja = bool(pregunta.strip()), False
         st.session_state.setdefault("ronda_foto_consulta", 0)
         with st.container(key="fila_buscar"):

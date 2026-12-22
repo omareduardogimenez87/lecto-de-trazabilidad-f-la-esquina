@@ -3290,8 +3290,27 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
             + (f'<div class="verif-vigencia">{html.escape(vig)}</div>' if vig else ""))
 
 
-@st.fragment(run_every=0.5)
+def _cuadro_vigente(equipo: bool = True) -> bool:
+    """¿Hay un precio a la vista (con su cuenta regresiva)? Solo entonces la pantalla se actualiza sola."""
+    import time
+    if equipo:
+        return bool(_tanda()) and time.time() < st.session_state.get("_verif_hasta", 0)
+    return bool(st.session_state.get("_pub_item")) and time.time() < st.session_state.get("_pub_hasta", 0)
+
+
+def _actualizable(cuerpo, vivo: bool, cada: float = 0.5):
+    """Cada pantalla abierta se actualizaba sola cada medio segundo aunque no hubiera nada para mostrar: con varias PC
+    a la vez el servidor gratis se saturaba y el 2º escaneo no entraba (Edu, 22/12/2026). Ahora solo se actualiza
+    sola mientras el precio está a la vista; después se queda quieta."""
+    return st.fragment(run_every=cada if vivo else None)(cuerpo)
+
+
 def _pantalla_verificador() -> None:
+    vivo = _cuadro_vigente(True)
+    _actualizable(_pantalla_verificador_cuerpo, vivo)(vivo)
+
+
+def _pantalla_verificador_cuerpo(vivo: bool = False) -> None:
     """Como un verificador de precios de supermercado (Edu, 18/12/2026): al escanear se ve 3 segundos el nombre, el
     precio enorme y el código; después vuelve a "Escaneá el código"."""
     import time
@@ -3304,6 +3323,8 @@ def _pantalla_verificador() -> None:
             st.session_state["_verif_mostrando"] = True
             st.markdown(_cuenta(st.session_state["_verif_hasta"]) + _datos_verificador(tanda[-1]), unsafe_allow_html=True)
     else:
+        if vivo:  # se terminó el tiempo: una pasada completa y la pantalla queda quieta
+            st.rerun()
         _fin_del_cuadro()
 
 
@@ -3335,9 +3356,15 @@ SEGUNDOS_EQUIPO = 60  # Precios Equipo Mitre: el precio escaneado se ve 1 minuto
 SEGUNDOS_EQUIPO_ASISTENTE = 60  # el escáner vuelve a abrirse tras 1 minuto sin usar el Asistente (Edu, 18/12/2026)
 
 
-@st.fragment(run_every=2)
 def plegar_escaner_si_asistente(selector: str = ".st-key-escaner_equipo", rotulo: str = "📷 Abrir el escáner de precios",
                                 con_cursor: bool = True) -> None:
+    import time
+    vivo = time.time() < st.session_state.get("_eq_asist_hasta", 0)  # solo se revisa sola mientras está plegado
+    _actualizable(_plegar_escaner_cuerpo, vivo, 2)(selector, rotulo, con_cursor, vivo)
+
+
+def _plegar_escaner_cuerpo(selector: str = ".st-key-escaner_equipo", rotulo: str = "📷 Abrir el escáner de precios",
+                           con_cursor: bool = True, vivo: bool = False) -> None:
     """Precios Equipo Mitre y planilla: mientras se usa el Asistente (abajo de todo), lo de arriba se pliega y queda un
     botón para abrirlo; tras 1 minuto sin usar el Asistente se abre solo (Edu, 18-19/12/2026)."""
     import time
@@ -3347,12 +3374,21 @@ def plegar_escaner_si_asistente(selector: str = ".st-key-escaner_equipo", rotulo
             st.session_state["_eq_asist_hasta"] = 0
             st.rerun(scope="fragment")
         st.session_state["_eq_plegado"] = True
-    elif st.session_state.pop("_eq_plegado", False) and con_cursor:
-        components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)  # se abrió de nuevo: el cursor vuelve al escáner
+    elif st.session_state.get("_eq_plegado", False):
+        if vivo:  # pasó el minuto: una pasada completa y se detiene
+            st.rerun()
+        st.session_state.pop("_eq_plegado", None)
+        if con_cursor:
+            components.html(_SCRIPT_VOLVER_AL_ESCANER, height=0)  # se abrió de nuevo: el cursor vuelve al escáner
 
 
-@st.fragment(run_every=0.5)
 def _reloj_o_precio(equipo: bool = True, con_clima: bool = False, con_reloj: bool = True) -> None:
+    vivo = _cuadro_vigente(equipo)
+    _actualizable(_reloj_o_precio_cuerpo, vivo)(equipo, con_clima, con_reloj, vivo)
+
+
+def _reloj_o_precio_cuerpo(equipo: bool = True, con_clima: bool = False, con_reloj: bool = True,
+                           vivo: bool = False) -> None:
     """El precio escaneado ocupa el lugar del reloj (Edu, 18/12/2026): el reloj desaparece mientras se ve el precio.
     Precios Equipo Mitre: 1 minuto y se suma a la lista. Consultar Precios (clientes): el tiempo de clientes."""
     import time
@@ -3373,6 +3409,8 @@ def _reloj_o_precio(equipo: bool = True, con_clima: bool = False, con_reloj: boo
                             " .st-key-reloj_clientes, .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
             st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
     else:
+        if vivo:  # se terminó el tiempo: una pasada completa y la pantalla queda quieta
+            st.rerun()
         _fin_del_cuadro()
         if con_reloj:
             _reloj(con_clima=con_clima, con_wifi=equipo, con_imprimir=equipo)
