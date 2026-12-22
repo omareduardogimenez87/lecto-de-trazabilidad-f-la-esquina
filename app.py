@@ -3560,8 +3560,9 @@ def cartel_dni_y_medicamento(dni: str, medicamento: str, listas: list) -> None:
     m = respuesta.esc(medicamento.upper())
     if v.estado != "si":
         titulo = (f"⚠️ OSDOP: esa presentación de {m} no figura" if v.estado == "otra"
-                  else f"❌ {m} no figura en el vademécum de OSDOP")
+                  else f"❌ OSDOP NO cubre {m}")
         st.markdown(respuesta.cartel("otra" if v.estado == "otra" else "no", titulo,
+                                     "No figura en el vademécum de OSDOP cargado en la app. "
                                      "Confirmalo en Zafiro antes de cobrar."), unsafe_allow_html=True)
         return
     cubre = respuesta.texto_porcentaje(v.porcentajes)

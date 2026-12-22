@@ -1119,7 +1119,7 @@ def test_dni_y_medicamento_cruza_cobertura_especial_con_osdop(monkeypatch):
     texto = _buscar_dni("dni 12345678 sintrom 4 mg comp x 20")  # no es afiliado
     assert "no figura como afiliado" in texto
     texto = _buscar_dni("20111222 medicamentoinventadoxyz")
-    assert "no figura en el vademécum de OSDOP" in texto
+    assert "OSDOP NO cubre" in texto
 
 
 def test_dni_no_figura_dice_el_mes_del_padron(monkeypatch):
