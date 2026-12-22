@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from .cache_tabla import por_tabla
+
 try:
     from zoneinfo import ZoneInfo
 
@@ -54,6 +56,7 @@ FORMATO_FECHA = "%d/%m/%Y %H:%M:%S"
 
 # Planilla de Google (hoja) donde guardar en la nube. None = guardar en el CSV.
 _planilla = None
+LECTURAS_GOOGLE = 0  # cuántas veces se le pidió la planilla o las pestañas a Google (para el cronómetro de Omar)
 _cache: tuple[float, pd.DataFrame] | None = None
 SEGUNDOS_CACHE = 15  # para no pedirle a Google la planilla entera en cada toque
 
@@ -84,6 +87,8 @@ def _pestanas(libro, refrescar: bool = False) -> list:
     guardado = _pestanas_cache.get(id(libro))
     if guardado and not refrescar and time.monotonic() - guardado[0] < SEGUNDOS_PESTANAS:
         return guardado[1]
+    global LECTURAS_GOOGLE
+    LECTURAS_GOOGLE += 1
     hojas = libro.worksheets()
     _pestanas_cache[id(libro)] = (time.monotonic(), hojas)
     return hojas
@@ -142,6 +147,8 @@ def _leer_planilla(hoja) -> pd.DataFrame:
     global _cache
     if hoja is _planilla and _cache and time.monotonic() - _cache[0] < SEGUNDOS_CACHE:
         return _cache[1].copy()
+    global LECTURAS_GOOGLE
+    LECTURAS_GOOGLE += 1
     valores = hoja.get_all_values()
     if not valores:
         df = pd.DataFrame(columns=COLUMNAS)
@@ -617,6 +624,7 @@ def rango_de_fechas(fechas) -> str:
 VIOLETA = "8B5A9E"  # el mismo violeta de la app (.streamlit/config.toml)
 
 
+@por_tabla()
 def a_excel(df: pd.DataFrame, titulo: str = "") -> bytes:
     """Convierte la tabla a un archivo Excel (.xlsx) en memoria, para descargar.
     Si hay título, va en la primera fila, destacado en violeta, y la tabla empieza en la fila 3."""
@@ -836,6 +844,7 @@ def guardar_borrador(datos: dict, estado: str = BORRADOR) -> dict:
 
     fila = {c: str(datos.get(c, "") if datos.get(c) is not None else "") for c in COLUMNAS_BORRADORES}
     fila.update(id=uuid.uuid4().hex[:10], fecha=ahora().strftime(FORMATO_FECHA), estado=estado, validado_el="")
+    _anotar_cambios_de([fila], fila["propuso"], "Cargó precio" if estado == TEMPORAL else "Propuso precio")
     lugar = _lugar_borradores(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
@@ -867,6 +876,7 @@ def guardar_aprobados(lista: list[dict], valido: str) -> int:
         fila = {c: str(datos.get(c, "") if datos.get(c) is not None else "") for c in COLUMNAS_BORRADORES}
         fila.update(id=uuid.uuid4().hex[:10], fecha=ahora_, propuso=valido, estado=APROBADO, validado_el=ahora_)
         filas.append(fila)
+    _anotar_cambios_de(filas, valido, "Precio aprobado")
     lugar = _lugar_borradores(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
@@ -883,7 +893,7 @@ def guardar_aprobados(lista: list[dict], valido: str) -> int:
     return len(filas)
 
 
-def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None) -> None:
+def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None, persona: str = "") -> None:
     """Edu aprueba, rechaza o vuelve a borrador una propuesta (y puede corregirle el precio antes)."""
     lugar = _lugar_borradores()
     if lugar is None:
@@ -892,6 +902,10 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None)
     fila = df["id"] == id_borrador
     if not fila.any():
         return
+    if "precio" in (cambios or {}):
+        previo = df[fila].iloc[0]
+        _anotar_cambios_de([{**previo.to_dict(), "precio": cambios["precio"]}], persona or "Omar",
+                           "Corrigió precio", anterior=str(previo["precio"]))
     for col, valor in (cambios or {}).items():
         if col in COLUMNAS_BORRADORES:
             df.loc[fila, col] = "" if valor is None else str(valor)
@@ -1273,6 +1287,88 @@ def leer_uso() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_USO, fill_value="").fillna("").reset_index(drop=True)
 
 
+# ------------------------------------------------------------ "Quién cambió precios" (pedido de Edu, 18/12/2026)
+# Una fila por cada precio cargado o corregido en la app: quién, qué producto, precio anterior y nuevo, cuándo.
+# Para que Omar vea quién se equivocó. En la PC: registros/cambios_precio.csv · En la nube: pestaña "Cambios de precio".
+PESTANA_CAMBIOS = "Cambios de precio"
+ARCHIVO_CAMBIOS = CARPETA / "cambios_precio.csv"
+COLUMNAS_CAMBIOS = ["fecha", "usuario", "codigo", "producto", "presentacion", "anterior", "nuevo", "accion"]
+
+
+def _lugar_cambios(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_CAMBIOS
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_CAMBIOS)
+    if hoja is not None or not crear:
+        return hoja
+    hoja = _nueva_pestana(libro, title=PESTANA_CAMBIOS, rows=2000, cols=len(COLUMNAS_CAMBIOS))
+    hoja.update([COLUMNAS_CAMBIOS], "A1", value_input_option="RAW")
+    return hoja
+
+
+def _anotar_cambios_de(filas: list[dict], usuario: str, accion: str, anterior: str | None = None) -> None:
+    """Anota (sin frenar el guardado) el cambio de precio de cada fila. El precio anterior es el último
+    cargado para el mismo código; si no hay, queda vacío (es el primero)."""
+    try:
+        previos: dict[str, str] = {}
+        if anterior is None:
+            df = leer_borradores()
+            for _, f in df.iterrows():
+                if f["precio"] and f["estado"] != RECHAZADO:
+                    previos[str(f["codigo"])] = str(f["precio"])
+        ahora_ = ahora().strftime(FORMATO_FECHA)
+        nuevas = []
+        for f in filas:
+            nuevo = str(f.get("precio") or "")
+            if not nuevo:
+                continue
+            ant = anterior if anterior is not None else previos.get(str(f.get("codigo", "")), "")
+            if ant and _numero(ant) == _numero(nuevo):
+                continue
+            nuevas.append([ahora_, usuario or "—", str(f.get("codigo", "")), str(f.get("producto", "")),
+                           str(f.get("presentacion", "")), ant, nuevo, accion])
+        if nuevas:
+            _en_segundo_plano(_escribir_cambios, nuevas)
+    except Exception:
+        pass
+
+
+def _numero(texto) -> float | None:
+    try:
+        return float(str(texto).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _escribir_cambios(filas: list[list[str]]) -> None:
+    lugar = _lugar_cambios(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_CAMBIOS)
+            w.writerows(filas)
+    else:
+        lugar.append_rows(filas, value_input_option="RAW")
+
+
+def leer_cambios() -> pd.DataFrame:
+    lugar = _lugar_cambios()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_CAMBIOS)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_CAMBIOS)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_CAMBIOS, fill_value="").fillna("").reset_index(drop=True)
+
+
 # ------------------------------------------------------------ orden de columnas de "📊 Trabajar con Excel" (Edu, 7/12/2026)
 # Cada persona acomoda las columnas de cada tabla a su gusto (⚙️ Ordenar columnas) y queda guardado.
 # Una fila por cambio (fecha, usuario, tabla, columnas en JSON); vale la última de cada persona y tabla.
@@ -1331,3 +1427,43 @@ def guardar_orden(usuario: str, tabla: str, columnas: list[str]) -> None:
             w.writerow(fila)
     else:
         lugar.append_row(fila, value_input_option="RAW")
+
+
+# ------------------------------------------------------------ informes cargados por Omar (ventas, stock) - 20/12/2026
+# Tablero de Omar: el informe de ventas y de stock/vencimientos de Zafiro se sube como Excel/CSV y queda guardado
+# (reemplaza al anterior). En la PC: registros/informe_<nombre>.csv · En la nube: pestaña "Informe <nombre>".
+def _lugar_informe(nombre: str, crear: bool = False):
+    if _planilla is None:
+        return CARPETA / f"informe_{nombre}.csv"
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, f"Informe {nombre}")
+    if hoja is not None or not crear:
+        return hoja
+    return _nueva_pestana(libro, title=f"Informe {nombre}", rows=1000, cols=12)
+
+
+def guardar_informe(nombre: str, df: pd.DataFrame) -> None:
+    """Guarda (reemplazando) el informe `nombre` ("ventas" o "stock")."""
+    lugar = _lugar_informe(nombre, crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(lugar, sep=";", index=False, encoding="utf-8-sig")
+        return
+    filas = [list(df.columns)] + df.astype(str).values.tolist()
+    lugar.clear()
+    if len(filas) > lugar.row_count:
+        lugar.add_rows(len(filas) - lugar.row_count)
+    lugar.update(filas, "A1", value_input_option="RAW")
+    _olvidar_cache()
+
+
+def leer_informe(nombre: str) -> pd.DataFrame:
+    lugar = _lugar_informe(nombre)
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame()
+    if isinstance(lugar, Path):
+        return pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    valores = lugar.get_all_values()
+    if len(valores) < 2:
+        return pd.DataFrame()
+    return pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)

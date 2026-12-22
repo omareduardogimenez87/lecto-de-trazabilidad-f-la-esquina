@@ -314,12 +314,12 @@ def aplicar(seccion: str, cambios: list[Cambio], persona: str, hojas: list[Hoja]
             extra = {"precio": f"{precio:.2f}"} if precio else {}
             if decision:
                 registro.cambiar_borrador(id_b, registro.APROBADO if decision == "Aprobar" else registro.RECHAZADO,
-                                          extra)
+                                          extra, persona)
                 decididos += 1
             elif extra and borradores is not None:
                 actual = next((f for f in borradores.filas if f["id"] == id_b), {})
                 estado = "temporal" if actual.get("_estado") == "temporal" else registro.BORRADOR
-                registro.cambiar_borrador(id_b, estado, extra)
+                registro.cambiar_borrador(id_b, estado, extra, persona)
                 decididos += 1
         if decididos:
             partes.append("1 borrador guardado" if decididos == 1 else f"{decididos} borradores guardados")
@@ -461,7 +461,7 @@ def boton(seccion: str, titulo: str, armar_hojas: Callable[[], list[Hoja]], pers
     from textos_ayuda import ayuda_oculta
 
     st.markdown(ESTILO, unsafe_allow_html=True)
-    with st.expander("📊 Trabajar con Excel", key=f"tx_{clave}", on_change="rerun") as caja:
+    with st.expander("📊 Opción trabajar con Excel", key=f"tx_{clave}", on_change="rerun") as caja:
         if not caja.open:
             return
         aviso = st.session_state.pop(f"tx_listo_{clave}", None)

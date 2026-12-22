@@ -131,12 +131,15 @@ def ocr_disponible() -> bool:
         return False
 
 
-def leer_texto(img: Image.Image) -> list[str]:
+def leer_texto(img: Image.Image, rapido: bool = False) -> list[str]:
     """Lee el texto impreso. Prueba la imagen normal y la invertida
     (para letras blancas sobre fondo oscuro, como Novo Nordisk o J&J)."""
     if pytesseract is None:
         return []
     gris = _sin_marcador(img)
+    if rapido:  # foto del celu en el Asistente (Edu, 19/12/2026): a 1600 px y sin la pasada invertida; tarda segundos
+        gris.thumbnail((1600, 1600))
+        return [pytesseract.image_to_string(gris, config="--psm 11", timeout=12)]
     # Agrandar la imagen ayuda mucho al OCR con fotos chicas (ej. las de WhatsApp).
     escala = max(1.0, 2400 / gris.width)
     gris = gris.resize((int(gris.width * escala), int(gris.height * escala)), Image.LANCZOS)
@@ -189,21 +192,43 @@ def leer_codigos_de_producto(img: Image.Image) -> list[str]:
             zxingcpp.BarcodeFormat.EAN13 | zxingcpp.BarcodeFormat.EAN8 | zxingcpp.BarcodeFormat.UPCA
             | zxingcpp.BarcodeFormat.UPCE | zxingcpp.BarcodeFormat.DataMatrix
         )
-    for v in _variantes(img):
-        for binarizador in (zxingcpp.Binarizer.LocalAverage, zxingcpp.Binarizer.GlobalHistogram):
-            res = zxingcpp.read_barcodes(
-                v, formats=formatos, try_rotate=True, try_invert=True, try_downscale=True, binarizer=binarizador
-            )
-            codigos = []
-            for r in res:
-                if not r.text:
-                    continue
-                if r.format == zxingcpp.BarcodeFormat.DataMatrix:
-                    gtin = parsear_gs1(r.text).gtin
-                    if gtin:
-                        codigos.append(gtin)
-                else:
-                    codigos.append(r.text)
-            if codigos:
-                return list(dict.fromkeys(codigos))
+    import time
+
+    inicio = time.monotonic()
+    # Rápido (Edu, 19/12/2026): una foto de celu pesa 12 MP y en la nube tardaba mucho. Se achica a 1600 px (el código
+    # se sigue leyendo) y se prueba de lo más barato a lo más caro, cortando a los ~8 s.
+    base = img.copy()
+    base.thumbnail((1600, 1600))
+
+    def leer(v, binarizador=None):
+        kw = {"binarizer": binarizador} if binarizador is not None else {}
+        res = zxingcpp.read_barcodes(v, formats=formatos, try_rotate=True, try_invert=True, try_downscale=True, **kw)
+        codigos = []
+        for r in res:
+            if not r.text:
+                continue
+            c = parsear_gs1(r.text).gtin if r.format == zxingcpp.BarcodeFormat.DataMatrix else r.text
+            if c:
+                codigos.append(c)
+        return list(dict.fromkeys(codigos))
+
+    gris = _sin_marcador(base)
+    pasos = [(base, zxingcpp.Binarizer.LocalAverage), (gris, zxingcpp.Binarizer.GlobalHistogram),
+             (gris, zxingcpp.Binarizer.LocalAverage)]
+    if max(base.size) < 1000:  # fotos chicas: agrandarlas ayuda
+        pasos.append((gris.resize((gris.width * 2, gris.height * 2), Image.LANCZOS), zxingcpp.Binarizer.LocalAverage))
+    for v, binarizador in pasos:
+        codigos = leer(v, binarizador)
+        if codigos:
+            return codigos
+    # Fotos torcidas (el código en diagonal): se prueba girando la foto de a poco (Edu, 19/12/2026).
+    chica = base.copy()
+    chica.thumbnail((1200, 1200))
+    for ang in (20, -20, 35, -35, 50, -50):
+        if time.monotonic() - inicio > 8:
+            break
+        girada = chica.rotate(ang, expand=True, fillcolor=(128, 128, 128), resample=Image.BILINEAR)
+        codigos = leer(girada)
+        if codigos:
+            return codigos
     return []

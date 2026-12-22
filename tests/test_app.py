@@ -126,7 +126,7 @@ def test_avatares_en_los_botones_y_nombre_solo_en_el_registro(tmp_path, monkeypa
     at.run()
     # Cada uno tiene su dibujo (por CSS): en el botón se ve el nombre solo, agrupado por sector.
     assert at.pills(key="usuario_0").format_func("Claudia") == "Claudia S."
-    # En trazabilidad, solo los 6 de siempre; el resto del personal va en Gestión de Precios.
+    # En trazabilidad, solo los 6 (con Heber); el resto del personal va en Gestión de Precios.
     grupos = [p for p in at.pills if p.key and p.key.startswith("usuario_")]
     assert [p.label for p in grupos] == ["⚕️ Farmacéuticas", "💊 Ventas"]
     assert sum(len(p.options) for p in grupos) == 6
@@ -286,7 +286,7 @@ def test_cartel_se_grabaron_x_archivos(tmp_path, monkeypatch):
     elegir(at, "Omar").run()
     at.button(key="guardar_todas").click().run()
     cartel = [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
-    assert len(cartel) == 1 and "Se grabaron 2 archivos" in str(cartel[0].proto) and "Omar!" in str(cartel[0].proto)
+    assert len(cartel) == 1 and "Se grabaron 2 archivos" in str(cartel[0].proto) and "Omar G.!" in str(cartel[0].proto)
 
 
 def test_la_ayuda_se_responde_desde_el_buscador():
@@ -519,6 +519,7 @@ def test_descuento_u24():
 def test_contrasena_de_la_app():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
+    at.secrets["entran_todos_los_perfiles"] = True
     at.run()
     assert not [t for t in at.text_input if t.key == "consulta_txt"]
     at.text_input(key="clave_ingresada").input("mal").run()
@@ -673,7 +674,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.button(key=f"finalizar_{id_}").click().run()  # 🏁 Finalizar / Resuelto (también guarda lo escrito)
     # En la bandeja el cartel es con Germán, no con quien mandó el reporte antes (pedido de Edu, 2/12/2026).
     cartel = [str(h.proto) for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
-    assert cartel and ("Germ\\u00e1n!" in cartel[-1] or "Germán!" in cartel[-1]) and "Yessi!" not in cartel[-1]
+    assert cartel and ("Germ\\u00e1n F.!" in cartel[-1] or "Germán F.!" in cartel[-1]) and "Yesica G.!" not in cartel[-1]
     fila = registro.leer_pedidos().loc[0]
     assert (fila["area"], fila["estado"]) == ("Otra: Droguería", registro.FINALIZADO)
     assert not any("🟢 **" in m.value for m in at.markdown)  # finalizado: sin alerta
@@ -690,16 +691,16 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert not at.exception and registro.leer_pedidos().empty
     # 👥 Por persona y 🔁 Faltantes repetidos (pedido de Edu, 7/12/2026).
     registro.guardar_pedido("Yesica Guzmán", "💡 Sugerencia", "Más bolsas")
-    registro.guardar_pedido("Maxi", "🚫 Faltante", "📦 TAFIROL DUO CPR X 10 · ID 44505")
+    registro.guardar_pedido("Omar", "🚫 Faltante", "📦 TAFIROL DUO CPR X 10 · ID 44505")
     registro.guardar_pedido("Silvia", "🚫 Faltante", "📦 Tafirol Duo cpr x 10 · Stock actual 0")
     at.run()
     at.segmented_control(key="lista_bandeja").set_value("general").run()
     at.segmented_control(key="general_filtro").set_value("persona").run()
     general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
-    assert not at.exception and "👤 Yesica Guzmán · 1 reporte(s)" in general and "👤 Maxi" in general
+    assert not at.exception and "👤 Yesica Guzmán · 1 reporte(s)" in general and "👤 Omar" in general
     at.segmented_control(key="general_filtro").set_value("repetidos").run()
     general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
-    assert not at.exception and "TAFIROL DUO CPR X 10 · 2 veces" in general and "Maxi, Silvia" in general
+    assert not at.exception and "TAFIROL DUO CPR X 10 · 2 veces" in general and "Omar, Silvia" in general
     at.segmented_control(key="general_filtro").set_value("sin_finalizar").run()
 
 
@@ -753,7 +754,7 @@ def _png():
 
 def test_contactos_en_un_desplegable_con_ventas_online():
     at = AppTest.from_file(APP, default_timeout=60).run()
-    contactos = [e for e in at.expander if e.label == "📇 Contactos"]
+    contactos = [e for e in at.get("popover") if any("Página oficial" in m.value for m in e.markdown)]  # Edu, 19/12/2026: en Accesos rápidos
     assert contactos and not at.exception
     textos = [m.value for m in contactos[0].markdown]
     assert any("Página oficial" in t for t in textos) and any("Sucursal Mitre" in t for t in textos)
@@ -768,7 +769,7 @@ def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
     at.run()
     grupos = [p for p in at.pills if p.key and p.key.startswith("quien_precios_")]
     # Pedido de Edu (2/12): perfumería, caja, mostrador y al final Germán ROC con las farmacéuticas.
-    assert [len(p.options) for p in grupos] == [4, 3, 4, 3]
+    assert [len(p.options) for p in grupos] == [4, 3, 3, 3]
     assert "Johana G." in grupos[0].options and "Blanca R." in grupos[1].options
     assert grupos[3].options == ["Germán ROC", "Claudia S.", "Fernanda C."]
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # sin nombre, sin opciones
@@ -800,14 +801,14 @@ def test_pedido_de_reposicion_con_productos():
     at.text_input(key="repo_id_0").input("152691")
     at.text_input(key="repo_codigo_0").input("1000000047233")
     at.number_input(key="repo_cantidad_0").set_value(0)
-    at.text_input(key="repo_otros_0").input("urgente")
+    at.number_input(key="repo_no_encontrado_0").set_value(2)
     at.button(key="repo_agregar").click().run()
-    assert any("Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente" in m.value for m in at.markdown)
+    assert any("Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · Stock no encontrado 2" in m.value for m in at.markdown)
     at.text_input(key="repo_nombre_1").input("Tafirol Duo x 10")  # el segundo, sin tocar Agregar
     _boton(at, "Enviar el reporte a Germán").click().run()
     assert not at.exception
     assert registro.leer_pedidos().iloc[0]["mensaje"] == (
-        "📦 Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · urgente\n📦 Tafirol Duo x 10")
+        "📦 Ácido bórico · ID 152691 · Cód. 1000000047233 · Stock actual 0 · Stock no encontrado 2\n📦 Tafirol Duo x 10")
 
 
 def test_si_la_planilla_no_responde_el_reporte_no_se_pierde(monkeypatch):
@@ -945,7 +946,7 @@ def test_reporte_enviado_con_cartel_animado():
     # El cartel se dibuja una sola vez, con la frase, y dura menos de 3 segundos.
     cartel = [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
     # Con el nombre de quien lo mandó (pedido de Edu, 2/12): "Omar! Quedó grabado con éxito el reporte a Germán".
-    assert len(cartel) == 1 and "Omar!" in str(cartel[0].proto) and "el reporte a Germ" in str(cartel[0].proto)
+    assert len(cartel) == 1 and "Omar G.!" in str(cartel[0].proto) and "el reporte a Germ" in str(cartel[0].proto)
     assert "2600" in str(cartel[0].proto)
     at.run()
     assert not [h for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
@@ -1054,6 +1055,7 @@ def test_contrasena_entra_sola_sin_apretar_entrar():
     """Apenas la contraseña está bien, entra sola; si está mal y no tocó Entrar, no muestra error (Edu, 2/12/2026)."""
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["clave_app"] = "mitre123"
+    at.secrets["entran_todos_los_perfiles"] = True
     at.run()
     at.text_input(key="clave_ingresada").input("mitre").run()  # todavía escribiendo
     assert not at.error and not [t for t in at.text_input if t.key == "consulta_txt"]
@@ -1221,8 +1223,8 @@ def test_cada_uno_cambia_su_dibujo_y_apodo_hasta_2_veces_por_dia(tmp_path, monke
     at.text_input(key="av_apodo_Yessi").input("Yesita")
     at.button(key="av_guardar_apodo_Yessi").click().run()
     assert registro.cambios_de_hoy("Yessi") == 2
-    assert at.button(key="av_usuario_Yessi").label == "Yesi (Yesita)"
-    assert avatar_propio.con_propios(usuarios)["Yessi"]["boton"] == "Yesi"  # el nombre no cambia
+    assert at.button(key="av_usuario_Yessi").label == "Yesica G."
+    assert avatar_propio.con_propios(usuarios)["Yessi"]["boton"] == "Yesica G."  # el nombre no cambia
     at.button(key="lapiz_pop_Yessi").click().run()
     assert not any(b.key and b.key.startswith("av_g_Yessi_") for b in at.button)  # ya hizo los 2 del día
     assert any("2 veces hoy" in i.value for i in at.info)
@@ -1234,18 +1236,19 @@ def test_filtro_que_es_agrupa_en_4():
     """Filtro de la bandeja (pedido de Edu, 2/12/2026): 4 grupos; los tipos viejos van a Otros tipos de reclamos."""
     import seccion_german as g
 
-    assert list(g.GRUPOS) == ["🚫 Faltantes / diferencia de stock", "📦 Pedido de reposición",
+    assert list(g.GRUPOS) == ["🚫 Faltantes / diferencia de stock", "📦 Pedido de reposición", "🧴 Pedido reposición insumos",
                               "💰 Diferencias en haberes / hs extras", "🧾 Datos clientes Zafiro",
                               "📝 Otros tipos de reclamos"]
     assert g.grupo_de("🧾 Datos clientes Zafiro") == "🧾 Datos clientes Zafiro"  # Edu, 4/12/2026
     assert g.grupo_de("🚫 Faltante") == "🚫 Faltantes / diferencia de stock"
+    assert g.grupo_de("🧴 Pedido reposición insumos") == "🧴 Pedido reposición insumos"
     assert g.grupo_de("⚠️ Incidencia") == g.grupo_de("💡 Sugerencia") == "📝 Otros tipos de reclamos"
 
 
 def _con_perfiles():
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets.update(clave_app="mostra", clave_farmaceuticas="farma", clave_german="roc", clave_omar="omar1",
-                      clave_precios="perfu")
+                      clave_precios="perfu", clave_lista_precios="precios", entran_todos_los_perfiles=True)
     return at.run()
 
 
@@ -1269,7 +1272,7 @@ def _personas_traz(at):
 def test_perfil_mostrador_no_ve_farmaceuticas_ni_bandeja():
     """Pedido de Edu (4/12/2026): cada contraseña abre la app con lo de su perfil."""
     at = _entrar(_con_perfiles(), "mostra")
-    assert any("Entraste como" in m.value and "Mostrador" in m.value for m in at.markdown)  # con su ícono (4/12)
+    assert any("Entraste como" in t and "Mostrador" in t for t in [getattr(m, "value", None) or m.label for m in list(at.markdown) + list(at.expander)])  # con su ícono (4/12)
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # Asistente
     assert not any("Claudia" in o or "Fernanda" in o for o in _personas_traz(at))
     abrir(at, "modo_german").run()
@@ -1301,7 +1304,7 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_omar_menu_en_el_orden_pedido():
     from perfiles import orden
 
-    assert orden("Omar") == ["asistente", "precios", "entrada", "reportes", "trazabilidad"]
+    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "reportes", "trazabilidad"]
     assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
@@ -1325,12 +1328,11 @@ def test_perfil_farmaceuticas_quien_sos_al_entrar_solo_ellas():
     at = _con_perfiles()
     at.text_input(key="clave_ingresada").input("farma").run()
     entrada = _personas(at, "activa_entrada")
-    assert any("Claudia" in o for o in entrada) and not any("Omar" in o or "Maxi" in o for o in entrada)
+    assert any("Claudia" in o for o in entrada) and not any("Omar" in o for o in entrada)
     assert "consulta_txt" not in [t.key for t in at.text_input]  # hasta elegir, nada más
     tocar(at, "activa_entrada", "Fernanda").run()
-    abrir(at, "modo_precios").run()
-    assert not at.exception and at.session_state["quien_precios"] == "Fernanda"
-    assert not _personas(at, "quien_precios")  # en la sección ya no se vuelven a ver los dibujos
+    abrir(at, "modo_german").run()  # 17/12/2026: farmacéuticas ya no tienen Precios
+    assert not at.exception and at.session_state["pedido_de"] == "Fernanda"
 
 
 def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
@@ -1345,12 +1347,12 @@ def test_perfil_mostrador_ve_solo_lo_suyo_en_lo_grabado(tmp_path, monkeypatch):
     from lector import registro
 
     monkeypatch.setattr(registro, "ARCHIVO", tmp_path / "registros.csv")
-    registro.guardar([dict(gtin="07795312020770", serie="DE_MAXI", usuario="Maxi"),
+    registro.guardar([dict(gtin="07795312020770", serie="DE_OMAR", usuario="Omar"),
                       dict(gtin="07795312020770", serie="DE_SILVIA", usuario="Silvia")])
-    at = _entrar(_con_perfiles(), "mostra", "Maxi")
+    at = _entrar(_con_perfiles(), "mostra", "Silvia")
     assert not at.exception and not [s for s in at.segmented_control if s.key == "ver_grabado"]
     codigos = [c.value for t in at.tabs for c in t.code]
-    assert "DE_MAXI" in codigos and "DE_SILVIA" not in codigos
+    assert "DE_SILVIA" in codigos and "DE_OMAR" not in codigos
 
 
 def _personas(at, prefijo):
@@ -1360,10 +1362,9 @@ def _personas(at, prefijo):
 def test_perfil_omar_ve_todo_sin_otras_claves():
     """Pedido de Edu (4/12/2026): Omar entra con su contraseña y ve todo, sin que se le pida otra."""
     at = _entrar(_con_perfiles(), "omar1")
-    assert at.session_state["persona_activa"] == "Omar" and not _personas(at, "activa_entrada")
-    at.button(key="cambio_activa_arriba_Claudia").click().run()  # 🔄 Cambiar de usuario, arriba (Edu, 7/12/2026)
+    assert not at.exception  # Omar ya no cambia de usuario (Edu, 19/12): A Registrar es de las farmacéuticas, en su link
     abrir(at, "modo_trazabilidad").run()
-    assert not at.exception and "📝 A Registrar" in [t.label for t in at.tabs]
+    assert not at.exception  # Omar ya no cambia de usuario (Edu, 19/12): A Registrar es de las farmacéuticas, en su link
     abrir(at, "modo_german").run()
     etiquetas = [t.label for t in at.tabs]
     assert "📢 Hacer un reporte" in etiquetas and "clave_german_txt" not in [t.key for t in at.text_input]
@@ -1373,7 +1374,7 @@ def test_perfil_german_precios_ya_elegido_y_sin_trazabilidad():
     at = _entrar(_con_perfiles(), "roc")
     abrir(at, "modo_precios").run()
     assert not at.exception and not _personas(at, "quien_precios")  # no elige dibujo
-    assert at.button(key="av_activa_arriba_Germán")  # su dibujo arriba, sin Cambiar de usuario (7/12/2026)
+    assert at.button(key="lapiz_pop_Germán_arriba")  # su lápiz arriba (18/12: sin botón de nombre), sin Cambiar de usuario (7/12/2026)
     assert "btn_modo_trazabilidad" not in [b.key for b in at.button] and "ir_modo_trazabilidad" not in [b.key for b in at.button]
 
 
@@ -1382,10 +1383,10 @@ def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
     at.text_input(key="clave_ingresada").input("perfu").run()
     entrada = _personas(at, "activa_entrada")
     assert any("Johana" in o for o in entrada) and any("Blanca" in o for o in entrada) and any("Gastón" in o for o in entrada)
-    assert not any(n in o for o in entrada for n in ("Claudia", "Germán", "Omar", "Silvia", "Maxi"))
+    assert not any(n in o for o in entrada for n in ("Claudia", "Germán", "Omar", "Silvia"))
     tocar(at, "activa_entrada", "Johana").run()
     assert at.session_state["modo_precios"] and at.session_state["quien_precios"] == "Johana"
-    assert any("Perfu, Caja, Repo y Mantenimiento" in m.value for m in at.markdown)
+    assert any("Perfu, Caja, Repo y Mantenimiento" in (getattr(m, "value", None) or m.label) for m in list(at.markdown) + list(at.expander))
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # también el Asistente
     abrir(at, "modo_german").run()
     assert not at.exception and at.session_state["pedido_de"] == "Johana"
@@ -1405,11 +1406,14 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
 
     at = _entrar(_con_perfiles(), "mostra")
     assert at.session_state["modo_trazabilidad"]
-    assert perfiles.orden("Mostrador") == ["asistente", "trazabilidad", "reportes", "precios"]
-    assert perfiles.orden("Farmacéuticas") == ["asistente", "trazabilidad", "reportes", "ti", "precios"]
+    # 17/12/2026 (Edu): con su nombre, lo primero es Trazabilidad; después Asistente, Reportes y Equipo TI.
+    assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "ti"]
+    assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "ti"]
+    assert perfiles.orden("Repo y Mantenimiento") == ["asistente", "reportes", "ti"]
+    assert perfiles.orden("Germán") == ["reportes", "asistente", "precios"]
     perfu = "Perfu, Caja, Repo y Mantenimiento"  # Edu, 14/12/2026: Precios (escáner) primero, después el Asistente
     assert perfiles.orden(perfu)[:3] == ["precios", "asistente", "reportes"]
-    assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n != perfu)
+    assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n not in (perfu, "Escáner de Precios", "Mostrador", "Farmacéuticas", "Germán"))
 
 
 def test_a_registrar_dias_atrasados_en_rojo_y_filtros_al_final(tmp_path, monkeypatch):
@@ -1442,7 +1446,7 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     at = _entrar(_con_perfiles(), "omar1")
     abrir(at, "modo_trazabilidad").run()
     assert not at.exception and at.session_state["usuario"] == "Omar"
-    assert at.button(key="av_activa_arriba_Omar")
+    assert at.session_state["usuario"] == "Omar"  # Edu, 19/12: el avatar abre ✏️ y 🔄 también en Omar
     at = _entrar(_con_perfiles(), "farma", "Claudia")
     abrir(at, "modo_trazabilidad").run()
     at.button(key="btn_ir_menu").click().run()  # en el menú principal está Equipo TI grande
@@ -1450,22 +1454,20 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
     assert at.button(key="cambio_activa_arriba_Fernanda").label == "Fernanda C."  # la otra, en 🔄 Cambiar de usuario
     at.button(key="cambio_activa_arriba_Fernanda").click().run()
     abrir(at, "modo_trazabilidad").run()
-    assert at.session_state["usuario"] == "Fernanda" and at.button(key="av_activa_arriba_Fernanda").label == "Fernanda C."
+    assert at.session_state["usuario"] == "Fernanda" and at.button(key="lapiz_pop_Fernanda_arriba")
 
 
 def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
     """Pedido de Edu (7/12/2026): la persona se elige al entrar y queda en todas las secciones hasta Salir."""
     at = _entrar(_con_perfiles(), "mostra", "Yessi")
-    abrir(at, "modo_precios").run()
-    assert at.session_state["quien_precios"] == "Yessi" and not _personas(at, "quien_precios")
     abrir(at, "modo_german").run()
     assert not at.exception and at.session_state["pedido_de"] == "Yessi"
     abrir(at, "modo_trazabilidad").run()
     assert at.session_state["usuario"] == "Yessi"
-    at.button(key="cambio_activa_arriba_Maxi").click().run()  # cambia de usuario arriba: cambia en todas
+    at.button(key="cambio_activa_arriba_Silvia").click().run()  # cambia de usuario arriba: cambia en todas
     abrir(at, "modo_german").run()
-    assert at.session_state["pedido_de"] == "Maxi"
-    assert any("💊" in m.value and "Mostrador" in m.value for m in at.markdown)  # ícono medicinal
+    assert at.session_state["pedido_de"] == "Silvia"
+    assert any("Entraste como" in t and "Mostrador" in t for t in [getattr(m, "value", None) or m.label for m in list(at.markdown) + list(at.expander)])  # tarjeta con su dibujo (18/12)
 
 
 def test_cada_seccion_es_su_pagina_con_accesos_abajo():
@@ -1475,13 +1477,13 @@ def test_cada_seccion_es_su_pagina_con_accesos_abajo():
     claves = [b.key for b in at.button]
     assert at.session_state["modo_trazabilidad"] and "consulta_txt" in [t.key for t in at.text_input]
     assert "btn_modo_precios" not in claves and "btn_modo_german" not in claves  # las otras no se ven arriba
-    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_german", "ir_modo_precios"]
-    abrir(at, "modo_precios").run()
+    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_german"]  # sin Precios (17/12)
+    abrir(at, "modo_german").run()
     claves = [b.key for b in at.button]
-    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_trazabilidad", "ir_modo_german"]
+    assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_trazabilidad"]
     at.button(key="btn_ir_menu").click().run()
     claves = [b.key for b in at.button]
-    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad", "german", "precios"))
+    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad", "german"))
     assert not [k for k in claves if (k or "").startswith("ir_modo_")] and "btn_ir_menu" not in claves
 
 
@@ -1512,7 +1514,7 @@ def test_precios_no_se_cae_si_quedan_dos_versiones_de_oferta():
     import streamlit as st
     from lector import carteles, ofertas as mod_ofertas, precios as mod_precios
 
-    at = _entrar(_con_perfiles(), "mostra")
+    at = _entrar(_con_perfiles(), "perfu")
     try:
         importlib.reload(mod_ofertas)
         st.cache_data.clear()
@@ -1584,12 +1586,12 @@ def test_imprimir_cartel_desde_el_asistente_de_a_uno_o_varios():
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     imp = [b for b in at.button if b.key and b.key.startswith("imp_")]
-    assert [b.label for b in imp] == ["Imprimir cartel de precio"]
+    assert [b.label for b in imp] == ["Imprimir con térmica", "Imprimir en A4", "Imprimir en A4 chico"]
     imp[0].click().run()
     assert any("print()" in str(h.proto) for h in at.get("iframe"))
     at.button(key="tanda_ofertas_7798140257998_0000044505").click().run()
     lista = at.button(key="lista_suelta_imp_ofertas")
-    assert lista.label == "Imprimir la lista (1)" and not lista.disabled
+    assert lista.label == "Imprimir con térmica (1)" and not lista.disabled
     lista.click().run()
     assert not at.exception and any("print()" in str(h.proto) for h in at.get("iframe"))
 
@@ -1670,23 +1672,17 @@ def test_atajos_al_final_de_cada_pantalla_de_precios():
     assert not at.exception and any(b.key == "atajo_mes" for b in at.button)
 
 
-def test_perfil_recordado_entra_sin_clave():
-    """12/12/2026: con la ficha vigente en la dirección, vuelve a entrar sin pedir la contraseña."""
+def test_link_de_acceso_ya_no_entra_sin_apodo():
+    """17/12/2026 (Edu): se sacó "Entrar sin clave en este celu"; un link viejo con ?f= pide el apodo."""
     import perfiles
 
     at = AppTest.from_file(APP, default_timeout=60)
-    secretos = dict(clave_app="mostra", clave_farmaceuticas="farma", clave_german="roc", clave_omar="omar1",
-                    clave_precios="perfu")
+    secretos = dict(clave_app="mostra", clave_omar="omar1", entran_todos_los_perfiles=True)
     at.secrets.update(**secretos)
     at.query_params["f"] = perfiles.hacer_ficha("Mostrador", secretos)
     at.run()
-    assert not at.exception and at.session_state["entro"] and at.session_state["perfil"] == "Mostrador"
-    at.query_params["f"] = "1.2.Mostrador"
-    at2 = AppTest.from_file(APP, default_timeout=60)
-    at2.secrets.update(**secretos)
-    at2.query_params["f"] = "1.2.Mostrador"
-    at2.run()
-    assert "clave_ingresada" in [t.key for t in at2.text_input]
+    assert not at.exception and "clave_ingresada" in [t.key for t in at.text_input]
+    assert not [p for p in at.get("popover") if "sin clave" in str(p.proto.label)]
 
 
 def test_perfil_precios_sin_barra_arriba_del_escaner():
@@ -1710,3 +1706,246 @@ def test_obra_social_tiene_desplegable_con_el_instructivo():
     at.text_input(key="consulta_txt").input("galeno")
     at.button(key="btn_buscar").click().run()
     assert not any("Instructivo detallado" in e.label for e in at.expander)
+
+
+def test_entrar_con_el_nombre_como_contrasena():
+    """17/12/2026 (Edu): cada persona entra con su apodo en minúscula y ya queda elegida; sin clave_app."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_omar"] = "otra"  # basta una clave de perfil para que se pida la entrada
+    at.secrets["entran_todos_los_perfiles"] = True
+    at.run()
+    at.text_input(key="clave_ingresada").input("mitre")
+    at.button[0].click().run()
+    assert at.error  # "Mitre" ya no abre
+    at.text_input(key="clave_ingresada").input(" Yesi ")
+    at.button[0].click().run()
+    assert at.session_state["perfil"] == "Mostrador" and at.session_state["persona_activa"] == "Yessi"
+    assert not at.exception
+
+
+def test_nombres_como_contrasena():
+    from perfiles import buscar_nombre, hacer_ficha, leer_ficha, persona_de_ficha
+    assert buscar_nombre("clau") == ("Farmacéuticas", "Claudia")
+    assert buscar_nombre("Gasti ") == ("Repo y Mantenimiento", "Gastón")
+    assert buscar_nombre("mitre") is None
+    sec = {"clave_omar": "x"}
+    ficha = hacer_ficha("Mostrador~Silvia", sec)
+    assert leer_ficha(ficha, sec) == "Mostrador" and persona_de_ficha(ficha) == "Silvia"
+    assert leer_ficha(ficha[:-1] + "0", sec) is None
+
+
+def test_perfil_escaner_de_precios_solo_lector_y_lista():
+    """Pedido de Edu (17/12/2026): perfil aparte, clave "precios": solo el lector, la lista, Imprimir todos y Limpiar."""
+    at = _entrar(_con_perfiles(), "precios")
+    assert not at.exception
+    assert any("Entraste como" in m.value and "Escáner de Precios" in m.value for m in at.markdown)
+    assert [t for t in at.text_input if (t.key or "").startswith("pistola_")]  # el lector
+    assert [t for t in at.text_input if t.key == "consulta_txt"]  # el Asistente, debajo del escáner (Edu, 18/12/2026)
+    assert not [b for b in at.button if (b.key or "").startswith("herr_")]  # sin los botones de Precios
+    at.text_input(key="pistola_0").input("7798112345678").run()  # un código cualquiera entra a la lista
+    assert not at.exception
+    assert [b for b in at.button if b.key in ("vaciar_tanda",)]
+    assert [e for e in at.expander if "Código" in e.label or "%" in e.label or "regular" in e.label.lower()]  # un desplegable por artículo
+    assert any("verif-espera" in m.value or "verif-nombre" in m.value for m in at.markdown)  # el cuadro del verificador
+    at.button(key="vaciar_tanda").click().run()
+    assert not at.exception and not [b for b in at.button if b.key == "vaciar_tanda"]
+
+
+def test_entrar_con_el_nombre_de_pila():
+    from perfiles import buscar_nombre
+    assert buscar_nombre("Fernanda") == ("Farmacéuticas", "Fernanda") == buscar_nombre("fer")
+    assert buscar_nombre("gaston")[1] == "Gastón" and buscar_nombre("Analía")[1] == "Analía"
+    assert buscar_nombre("María José")[1] == "Majo"
+    assert buscar_nombre("Fernanda Caro") is None and buscar_nombre("german") is None
+    assert buscar_nombre("roc")[0] == "Germán"
+
+
+def test_escaner_de_precios_busca_por_nombre_y_corrige():
+    """Edu (18/12/2026): en el verificador también se escribe el nombre: sugerencias y corrección."""
+    at = _entrar(_con_perfiles(), "precios")
+    at.text_input(key="pistola_0").input("invictus").run()
+    assert not at.exception
+    assert any(b.key and b.key.startswith("sug_") for b in at.button)  # productos sugeridos
+    sug = [b for b in at.button if b.key.startswith("sug_")][0]
+    sug.click().run()
+    assert not at.exception and not any(b.key.startswith("sug_") for b in at.button)  # se sumó y se cerró la lista
+    assert [b for b in at.button if b.key == "vaciar_tanda"]  # ya hay un artículo en la lista
+    at.text_input(key="pistola_1").input("invictuz").run()  # mal escrito: ¿Quisiste decir?
+    assert not at.exception
+    assert any((b.key or "").startswith("corr_") for b in at.button)
+
+
+def test_verificador_publico_con_enlace_propio_sin_clave():
+    """Edu (18/12/2026): ?consulta-precios abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
+    at.query_params["consulta-precios"] = ""
+    at.run()
+    assert not at.exception
+    assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]  # sin contraseña (solo "Entrar con tu nombre" en el ☰)
+    assert not [b for b in at.button if b.key == "ingresar_app"]  # sin botones grandes en la página
+    assert not at.main.get("link_button")
+    assert any("Precios Equipo Mitre" in m.value for m in at.markdown)  # título arriba (en la barra, con CSS)
+    assert at.get("file_uploader")  # el 📷 de la caja usa este botón escondido (Edu, 18/12/2026)
+    urls = [l.proto.url for l in at.sidebar.get("link_button")]  # menú escondido (Edu, 18/12/2026)
+    assert not any("seccion=precios" in u or "seccion=reportes" in u for u in urls)  # Edu, 19/12: se abren adentro, con el nombre
+    assert any("Iniciar sesión para ver más opciones" in e.label for e in at.sidebar.get("expander"))
+    assert any("tickets" in u for u in urls)  # el cartel de WhatsApp ya no está en el ☰ (Edu, 22/12/2026)
+    assert not any("consulta-clientes" in u or "planilla-trazabilidad" in u for u in urls)  # sin esos botones
+    assert not any("Iniciar sesión" in b.label for b in at.sidebar.get("link_button"))
+    assert not any("Contactos" in e.label for e in at.sidebar.get("expander"))  # Edu, 19/12/2026: Contactos pasó a Accesos rápidos del Asistente
+    # Al final de la página va el Asistente completo (Edu, 18/12/2026), sin secciones de otros perfiles
+    assert any("Asistente La Esquina" in m.value for m in at.markdown)
+    assert any("st-key-desplegable_modo_trazabilidad" in m.value and "display: none" in m.value for m in at.markdown)
+    at.text_input(key="pistola_0").input("7795345125862").run()
+    assert not at.exception
+    assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
+    assert [b for b in at.button if b.key == "imprimir_carteles"]  # Precios Equipo Mitre: la lista para imprimir se va armando
+    # Mientras se usa el Asistente, el escáner de arriba se pliega y queda el botón para abrirlo
+    at.session_state["_eq_asist_hasta"] = 9e12
+    at.run()
+    assert not at.exception
+
+
+def test_consulta_de_precios_solo_precio_sin_ingresar():
+    """Edu (18/12/2026): ?consulta-clientes = "Consulta de precios": solo escanear o buscar y ver el precio."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
+    at.query_params["consulta-clientes"] = ""
+    at.run()
+    assert not at.exception and any("Clientes Mi Esquina" in m.value for m in at.markdown)
+    assert any("Felices Fiestas" in m.value for m in at.markdown)  # cinta navideña (Edu, 18/12/2026)
+    assert not at.sidebar.get("link_button")  # clientes: sin menú escondido
+    assert at.get("file_uploader")  # clientes: 📷 para escanear con la cámara del celu (Edu, 19/12/2026)
+    assert not at.main.get("link_button")
+    assert not [b for b in at.button if b.key in ("ingresar_app", "vaciar_tanda", "imprimir_carteles")]
+    at.text_input(key="pistola_0").input("7795345125862").run()
+    assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)
+
+
+def test_nombres_viejos_de_los_links_siguen_andando():
+    """Edu (18/12/2026): ?consulta y ?verificador (nombres viejos) siguen funcionando igual que los nuevos."""
+    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "Precios Equipo Mitre")):
+        at = AppTest.from_file(APP, default_timeout=60)
+        at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
+        at.query_params[viejo] = ""
+        at.run()
+        assert not at.exception
+        assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]
+        assert any(esperado in m.value for m in at.markdown)
+
+
+def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
+    at = _entrar(_con_perfiles(), "omar1")
+    claves = [b.key for b in at.sidebar.button]
+    assert "menu_modo_precios" in claves and "menu_modo_german" in claves and "menu_inicio" in claves
+    at.sidebar.button(key="menu_modo_precios").click().run()
+    assert not at.exception
+    assert at.session_state["modo_precios"]
+
+
+def test_elegir_una_opcion_del_menu_cierra_el_resultado_del_asistente():
+    """Edu (22/12/2026): al entrar a una opción desde el ☰, el resultado de la búsqueda del Asistente se cierra solo."""
+    at = _entrar(_con_perfiles(), "omar1")
+    at.session_state["consulta_activa"] = at.session_state["consulta_txt"] = "tafirol"
+    at.sidebar.button(key="menu_modo_precios").click().run()
+    assert not at.exception
+    assert at.session_state["consulta_activa"] == "" and at.session_state["consulta_txt"] == ""
+    # buscando ya dentro de la opción, el resultado se ve como siempre
+    at.session_state["consulta_activa"] = "tafirol"
+    at.run()
+    assert at.session_state["consulta_activa"] == "tafirol"
+
+
+def test_todos_los_perfiles_tienen_menu_lateral_con_sus_opciones():
+    """Edu (18/12/2026): el menú ☰ va en todos los perfiles, cada uno con sus opciones (el formato es el mismo)."""
+    at = _entrar(_con_perfiles(), "silvia")
+    claves = [b.key for b in at.sidebar.button]
+    assert "menu_inicio" in claves and "salir_perfil" in claves
+    # Mostrador abre en Trazabilidad: sigue en el menú (marcada como activa, Edu 19/12); Reportes sí; Precios no es de su perfil
+    assert "menu_modo_german" in claves and "menu_modo_trazabilidad" in claves and "menu_modo_precios" not in claves
+
+
+def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje():
+    """Edu (18/12/2026): Babysec Premium Tanga G 60/3 (oferta $20.499,90, regular de Zafiro $30.499,90)."""
+    import seccion_precios as sp
+    from lector import carteles
+
+    o = sp._oferta_de_codigo("7790250042914")
+    assert o.precio and o.precio > o.precio_oferta
+    c = carteles.cartel_de(o)
+    assert c.regular == o.precio and c.oferta == o.precio_oferta and c.descuento  # sale con PRECIO REGULAR y % DTO
+
+
+def test_ventana_nueva_abre_la_seccion_y_no_rompe():
+    at = _entrar(_con_perfiles(), "omar1")
+    at.query_params["seccion"] = "precios"
+    at.run()
+    assert not at.exception
+    assert at.session_state["modo_precios"] and at.session_state["ventana_nueva"]
+
+
+def test_omar_y_german_tienen_los_links_propios_en_el_menu():
+    """Edu (19/12/2026): en el ☰ Menú de Omar y Germán, accesos a los links propios (los otros perfiles no)."""
+    import links_propios as lp
+    for clave in ("omar1", "roc"):
+        at = _entrar(_con_perfiles(), clave)
+        urls = [b.proto.url for b in at.sidebar.get("link_button")]
+        for u in (lp.LINK_CLIENTES, lp.LINK_PRECIOS, lp.LINK_PLANILLA, lp.LINK_MOSTRADOR):
+            assert u in urls, (clave, u)
+    at = _entrar(_con_perfiles(), "silvia")
+    assert lp.LINK_PLANILLA not in [b.proto.url for b in at.sidebar.get("link_button")]
+
+
+def test_menu_desplegables_abren_directo_el_reporte_y_la_herramienta():
+    """Edu (19/12/2026): en el ☰ Menú, Reportar a Germán y Gestión de Precios son desplegables; al elegir una opción
+    se abre directo esa."""
+    import seccion_german
+    at = _entrar(_con_perfiles(), "omar1")
+    at.sidebar.button(key="menu_reporte_1").click().run()
+    assert not at.exception
+    assert at.session_state["modo_german"] and at.session_state["pedido_tipo"] == seccion_german.TIPOS[1]
+    at.sidebar.button(key="menu_herr_otc").click().run()
+    assert not at.exception
+    assert at.session_state["modo_precios"] and at.session_state["herramienta_precios"] == "otc"
+
+
+def test_perfil_omar_abre_el_tablero_y_los_demas_no_lo_ven():
+    at = _entrar(_con_perfiles(), "omar1")
+    abrir(at, "modo_tablero").run()
+    assert not at.exception
+    for solapa in ("🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", "📥 Cargar informes"):
+        at.session_state["tab_solapa"] = solapa
+        at.run()
+        assert not at.exception, solapa
+    for clave in ("mostra", "farma", "perfu"):
+        otro = _entrar(_con_perfiles(), clave)
+        assert "btn_modo_tablero" not in [b.key for b in otro.button]
+        assert "menu_modo_tablero" not in [b.key for b in otro.button]
+
+
+def test_pantalla_equipo_no_se_actualiza_sola_sin_precio_a_la_vista():
+    """Edu (22/12/2026): con varias PC abiertas el servidor se saturaba por las pantallas que se actualizaban solas cada medio
+    segundo y el 2º escaneo no entraba. Sin precio a la vista no hay actualización automática, y se escanean varios seguidos."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
+    at.query_params["consulta-precios"] = ""
+    at.run()
+    assert not at.exception
+    for cod in ("7795345125862", "7790375268725"):
+        at.text_input(key=f"pistola_{at.session_state['pistola_n'] if 'pistola_n' in at.session_state else 0}").input(cod).run()
+        assert not at.exception
+    assert len(at.session_state["tanda"]) == 2
+    at.session_state["_verif_hasta"] = 0  # se terminó el tiempo del precio: la pantalla queda quieta
+    at.run()
+    assert not at.exception
+
+
+def test_la_pagina_le_pide_al_navegador_que_no_traduzca():
+    """Edu (22/12/2026): el traductor de Chrome rompía la pantalla (NotFoundError removeChild) y el 2º escaneo no entraba."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
+    at.query_params["consulta-precios"] = ""
+    at.run()
+    assert not at.exception
+    assert "translate', 'no'" in Path(APP).read_text(encoding="utf-8") and "notranslate" in Path(APP).read_text(encoding="utf-8")

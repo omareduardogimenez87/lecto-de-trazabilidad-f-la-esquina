@@ -27,7 +27,8 @@ CAJAS = [
     {"sel": '[class*="st-key-buscar_"] input'},          # 📄 Registros: GTIN, serie o lote
     {"sel": ".st-key-agrupar_buscar input"},             # 🏷️ Precios: ofertas agrupadas
     {"sel": '[class*="st-key-borr_codigo_"] input'},     # 🏷️ Precios: borrador por código
-    {"sel": '[class*="st-key-pistola_"] input'},         # 🏷️ Precios: pistola
+    {"sel": ".st-key-pistola_verificador input", "foto": ".st-key-foto_pub input[type=file]"},  # Precios Equipo Mitre: con 📷
+    {"sel": '[class*="st-key-pistola_"] input', "foto": ".st-key-foto_pub input[type=file]"},  # 🏷️ Precios: pistola con 📷
 ]
 
 ICONOS = {
@@ -166,7 +167,14 @@ JS = r"""
         }
         if (cfg.foto) {
           const f = boton('barra-foto', ICONOS.foto, 'Buscar con foto');
-          f.onclick = () => { const i = document.querySelector(cfg.foto); if (i) i.click(); };
+          f.onclick = () => {
+            const i = document.querySelector(cfg.foto);
+            if (!i) return;
+            // En el celular, "capture" abre directo la cámara trasera (como un escáner), no la galería (Edu, 19/12/2026).
+            i.setAttribute('capture', 'environment');
+            i.setAttribute('accept', 'image/*');
+            i.click();
+          };
           derecha.push(f);
         }
         { const sep = document.createElement('span'); sep.className = 'barra-sep'; barra.append(sep, ...derecha); }
@@ -184,7 +192,7 @@ JS = r"""
 })();
 """
 
-VERSION = "barra-busqueda-v4"
+VERSION = "barra-busqueda-v6"
 
 SCRIPT = (
     "<script>\nconst doc = window.parent.document;\n"

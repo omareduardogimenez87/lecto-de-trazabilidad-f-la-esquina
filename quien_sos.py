@@ -43,7 +43,7 @@ def de_trazabilidad(usuarios: dict[str, dict]) -> dict[str, dict]:
 # Gestión de Precios (pedido de Edu, 2/12/2026): primero perfumería, después caja, después mostrador y al final
 # Germán ROC junto a Claudia y Fernanda. Gastón y Analía no van.
 ORDEN_PRECIOS = [("Perfumería", ["Johana", "Flor", "Daiana", "Sol"]), ("Caja", ["Blanca", "Sabri", "Majo"]),
-                 ("Ventas", ["Silvia", "Yessi", "Maxi", "Omar"]), ("Farmacéuticas y ROC", ["Germán", "Claudia", "Fernanda"])]
+                 ("Ventas", ["Silvia", "Yessi", "Omar"]), ("Farmacéuticas y ROC", ["Germán", "Claudia", "Fernanda"])]
 
 
 def de_precios(usuarios: dict[str, dict]) -> dict[str, dict]:
@@ -226,7 +226,7 @@ def dialogo_clave(nombre: str, correcta: str, marca: str, al_entrar=None) -> Non
 
 def _persona_exacta(texto: str, lista: list[dict]) -> dict | None:
     """Solo coincidencias seguras: nombre completo, sobrenombre, o nombre/sobrenombre + el mismo apellido
-    ("Maxi Figueroa"). "Germán Ibarra" no es "Germán Francavilla"."""
+    ("Yesi Guzmán"). "Germán Ibarra" no es "Germán Francavilla"."""
     from lector.personal import _sin_tildes
 
     t = _sin_tildes(texto)
@@ -281,17 +281,16 @@ def sos(nombre: str, usuarios: dict[str, dict]) -> str:
     """'Claudia S. (Clau)': el nombre del botón, y el apodo si eligió uno (pedido de Edu, 2/12/2026)."""
     import avatar_propio
 
-    texto = usuarios.get(nombre, {}).get("boton", nombre)
-    apodo = avatar_propio.apodo(nombre)
-    return f"{texto} ({apodo})" if apodo and apodo.strip().lower() != texto.strip().lower() else texto
+    # Edu, 20/12/2026: los nombres se ven completos con la inicial del apellido ("Yesica G."), sin diminutivos ni apodos.
+    return usuarios.get(nombre, {}).get("boton", nombre)
 
 
-def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "") -> None:
+def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "", etiqueta: str = "✏️") -> None:
     """✏️ Mi dibujo y apodo, para quien ya se eligió."""
     import avatar_propio
 
     if nombre in usuarios:
-        avatar_propio.editor(nombre, usuarios[nombre], donde)
+        avatar_propio.editor(nombre, usuarios[nombre], donde, etiqueta)
 
 
 def fila(donde: str = ""):
@@ -337,7 +336,7 @@ ICONO_CAMBIO = __import__("base64").b64encode(_SVG_CAMBIO.encode()).decode()
 
 
 def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "usuario", donde: str = "",
-                     al_elegir=None, en_secciones: bool = True) -> None:
+                     al_elegir=None, en_secciones: bool = True, compacta: bool = False, etiqueta: str | None = None) -> None:
     """Quién está activo y cómo cambiar (pedido de Edu, 4/12/2026, igual en todas las secciones): arriba su dibujo y
     su nombre con el ✏️; debajo el desplegable "🔄 Cambiar de usuario" con los dibujos de todos, el activo en color
     y los otros en blanco y negro. Al tocar otro, queda elegido y el desplegable se cierra."""
@@ -392,13 +391,34 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
         if al_elegir:
             al_elegir(n)
 
-    with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
-                      horizontal_alignment="distribute"):
-        st.button(f"{emoji(elegido)}{sos(elegido, usuarios)}", key=f"av_{prefijo}{donde}_{elegido}")
-        lapiz(elegido, usuarios, donde)
+    if compacta:
+        # Pegado a la tarjeta "Entraste como": un solo desplegable con ✏️ Mi dibujo y 🔄 cambiar de usuario (Edu, 18/12/2026).
+        # Edu, 19/12/2026: la tarjeta con el dibujo ES el botón: al tocarla se abre el desplegable con ✏️ y 🔄.
+        cont = st.expander(etiqueta or f"Mi usuario · {usuarios[elegido].get('boton') or elegido}",
+                           key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
+        if etiqueta and elegido in dibujos:
+            st.markdown(f"<style>[class*='st-key-cambiar_{prefijo}{donde}'] summary p::before {{ width: 2.6em !important;"
+                        f" height: 2.6em !important; margin-right: .5em; vertical-align: middle; border-radius: 50%;"
+                        f" background: #fff url(\"data:image/svg+xml;base64,{dibujos[elegido]}\") center / contain no-repeat !important; }}"
+                        f"[class*='st-key-cambiar_{prefijo}{donde}'] details {{ background: #F1F8E9 !important;"
+                        f" border: 2px solid #8BC34A !important; border-radius: 2rem !important; }}"
+                        f"[class*='st-key-cambiar_{prefijo}{donde}'] summary p {{ color: #33691E; font-size: 1rem !important; }}"
+                        f"</style>", unsafe_allow_html=True)
+        with cont:
+            lapiz(elegido, usuarios, donde, "✏️ Mi dibujo y apodo")
+            if len(usuarios) > 1:
+                st.caption("🔄 Cambiar de usuario")
+    else:
+        with st.container(horizontal=True, wrap=True, vertical_alignment="center", gap="small", key=f"fila_av{donde}",
+                          horizontal_alignment="distribute"):
+            st.button(f"{emoji(elegido)}{sos(elegido, usuarios)}", key=f"av_{prefijo}{donde}_{elegido}")
+            lapiz(elegido, usuarios, donde)
+        if len(usuarios) < 2:
+            return
+        cont = st.expander("Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}")
     if len(usuarios) < 2:
         return
-    with st.expander("Cambiar de usuario", key=f"cambiar_{prefijo}{donde}_{st.session_state.get(ronda, 0)}"):
+    with cont:
         for sector, nombres in sectores.items():
             if len(sectores) > 1:
                 st.caption(f"{ICONOS_SECTOR.get(sector, '')} {sector}".strip())

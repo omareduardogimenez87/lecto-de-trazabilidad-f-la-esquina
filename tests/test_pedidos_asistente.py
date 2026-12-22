@@ -36,11 +36,11 @@ def test_cada_perfil_ve_lo_suyo():
 
 def _datos():
     reg = pd.DataFrame([
-        {"fecha_registro": "06/12/2026 10:00:00", "usuario": "Maxi", "revisado_por": ""},
+        {"fecha_registro": "06/12/2026 10:00:00", "usuario": "Omar", "revisado_por": ""},
         {"fecha_registro": "07/12/2026 10:00:00", "usuario": "Claudia", "revisado_por": ""},
     ])
     ped = pd.DataFrame([
-        {"fecha": "06/12/2026 09:00:00", "usuario": "Maxi", "tipo": "🚫 Faltante", "estado": "nuevo",
+        {"fecha": "06/12/2026 09:00:00", "usuario": "Omar", "tipo": "🚫 Faltante", "estado": "nuevo",
          "mensaje": "ibu 600", "archivado_el": "", "urgente": "si"},
         {"fecha": "07/12/2026 09:00:00", "usuario": "Johana", "tipo": "📦 Pedido de reposición",
          "estado": "visto", "mensaje": "algodón", "archivado_el": "", "urgente": ""},
@@ -55,8 +55,8 @@ def test_informes():
     d = _datos()
     i = pa.informe(pa.entender("faltantes de ayer", HOY), d)
     assert i.titulo.endswith(": 1") and "ibu 600" in i.lineas[0] and i.lineas[0].startswith("🚨")
-    i = pa.informe(pa.entender("trazabilidad de ayer", HOY), d, ["Maxi", "Yessi"])
-    assert i.titulo.endswith(": 1") and "Maxi" in i.lineas[0]
+    i = pa.informe(pa.entender("trazabilidad de ayer", HOY), d, ["Omar", "Yessi"])
+    assert i.titulo.endswith(": 1") and "Omar" in i.lineas[0]
     assert pa.informe(pa.entender("a registrar", HOY), d).titulo == "📝 Faltan registrar: 2"
     assert pa.informe(pa.entender("carteles impresos de ayer", HOY), d).titulo.endswith(": 3")
     i = pa.informe(pa.entender("reportes", HOY), d, ["Johana", "Flor"])
@@ -149,16 +149,16 @@ def _acceso(at, etiqueta):
 
 def test_accesos_rapidos_por_grupo_y_se_pliegan():
     at = _app()
-    grupos = [m.value for m in at.markdown if "grupo-accesos" in m.value and "<div" in m.value]
-    assert [g.split(">")[1].split("<")[0] for g in grupos] == [
+    # Edu, 19/12/2026: cada grupo es un desplegable
+    assert [e.label for e in at.expander if (e.key or "").startswith("acc_desplegable_")] == [
         "🏷️ Precios y ofertas", "💊 Medicamentos", "🏥 Obras sociales y médicos", "📘 Personal e instructivos"]
-    for cual in ["🎟️ Descuentos por laboratorio", "🗄️ Cajones", "💊 Psicotrópicos y estupefacientes (ANMAT)",
+    for cual in ["🎟️ Códigos de descuentos por laboratorio/proveedores", "🗄️ Cajones", "💊 Psicotrópicos y estupefacientes (ANMAT)",
                  "🕒 Horarios de la semana", "👨‍⚕️ Médicos e ISSPSE", "💊 Vademécums", "🏥 Obras sociales en la Mitre",
                  "🗺️ Obras sociales por sucursal", "📘 Instructivos"]:
         _acceso(at, cual)
         assert any(m.value == f"#### {cual}" for m in at.markdown), cual
         assert any(e.label == "🔄 Ver otro" for e in at.expander)
-        if cual != "🎟️ Descuentos por laboratorio":
+        if cual != "🎟️ Códigos de descuentos por laboratorio/proveedores":
             assert len(at.dataframe[-1].value) > 0, cual
 
 

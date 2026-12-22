@@ -124,13 +124,14 @@ class Cartel:
     leyenda: str = ""
     descuento: float | None = None  # 0.5 = "50%DTO" en el cartel
     proveedor: bool = False  # acciones de proveedores: "Antes" tachado, "Ahora" y la leyenda de MI ESQUINA
+    otc: bool = False  # oferta OTC de comercial: la vigencia lleva "(OTC)" (Edu, 17/12/2026)
 
     def vigencia(self) -> str:
         """"Oferta válida hasta el 07/01/2027" al pie (Omar, 11/12/2026): solo en los carteles de salón (no en los
         de proveedores) y si la oferta trae fecha de fin real (sin fin = año 2030 o más, no se pone)."""
         if self.proveedor or not self.hasta or self.hasta.year >= 2030 or self.hasta in SIN_VIGENCIA_EN_CARTEL:
             return ""
-        return f"Oferta válida hasta el {self.hasta:%d/%m/%Y}"
+        return f"Oferta válida hasta el {self.hasta:%d/%m/%Y}" + (" (OTC)" if self.otc else "")
 
     def alto(self) -> int:
         """Alto aproximado (en dxa) del cartel con el modelo de Omar (1/12/2026), un poco de más
@@ -209,7 +210,7 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     regular = precio if precio is not None else o.precio
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
                 descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
-                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores")
+                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores", otc=o.otc)
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:
@@ -553,6 +554,39 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 .cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
 @media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; margin-bottom: 8px; }} }}
 </style></head><body>{"".join(hojas)}{script}</body></html>"""
+
+
+def html_a4(carteles: list[Cartel], por_renglon: int = 2) -> str:
+    """Los mismos carteles, pero en hojas A4 (pedido de Edu, 21/12/2026): todos los que entren, de a dos por renglón
+    y pegados uno con otro (sin márgenes): el corte se hace por las líneas dobles y los costados de puntos. Mismo tamaño de cartel que en la térmica."""
+    if not carteles:
+        raise ValueError("No hay carteles para imprimir.")
+    ancho = ANCHO_CARTEL * _MM_POR_DXA
+    zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
+    celdas = "".join(f'<div class="celda"><div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div></div>'
+                     for c in carteles)
+    script = """<script>
+function ajustar() {
+  document.querySelectorAll('.cartel p.grande').forEach(p => {
+    for (let i = 0; i < 40 && p.scrollWidth > p.clientWidth + 1; i++)
+      p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
+  });
+}
+document.addEventListener('DOMContentLoaded', ajustar);
+</script>"""
+    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles A4</title><style>
+@page {{ size: A4 portrait; margin: 10mm; }}
+* {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+html, body {{ margin: 0; padding: 0; background: #fff; }}
+.hoja {{ display: grid; grid-template-columns: repeat({por_renglon}, {ancho * zoom:.2f}mm); justify-content: center; }}
+.celda {{ break-inside: avoid; }}
+.cartel {{ zoom: {zoom:.3f}; }}
+.cartel {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; border-top: 4.5pt double #000; border-bottom: 4.5pt double #000;
+          border-left: 0.3mm dashed #000; border-right: 0.3mm dashed #000; padding: 0.7mm 1.4mm; text-align: center; }}
+.cartel p {{ margin: 0; line-height: 1.15; }}
+.cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
+@media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; }} }}
+</style></head><body><div class="hoja">{celdas}</div>{script}</body></html>"""
 
 
 # ------------------------------------------------------------ PDF (para el celular)
@@ -1129,6 +1163,14 @@ GRUPOS_PROVEEDORES = {
     "Marca o línea": lambda o: o.rubro or "—",
     "% de descuento": pct_del_mes,
     "Cómo se aplica (Sistema o Valida)": _como_se_aplica,
+}
+
+
+# 💊 Ofertas OTC (Edu, 17/12/2026): el Excel de comercial de ofertas OTC, aparte de los demás botones.
+GRUPOS_OTC = {
+    "Rubro": lambda o: _rubros.rubro(o),
+    "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
+    "% de descuento": pct_del_mes,
 }
 
 

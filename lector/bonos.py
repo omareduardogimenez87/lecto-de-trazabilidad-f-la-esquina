@@ -33,6 +33,13 @@ class Promo:
 SIN_PORCENTAJE = ("dominguez", "panalab", "casasco", "eucerin", "carolina codina", "eximia", "pierre fabre")
 
 
+# Descuentos fijos de todo un laboratorio, sin vencimiento hasta nuevo aviso (laboratorio de Zafiro sin "Lab." -> %).
+# Edu, 15/12/2026: "todo laboratorio Domínguez tiene 35% de descuento, se valida con Zafiro".
+DESCUENTO_LABORATORIO = {"dominguez": 0.35}
+# Descuento fijo por código de barras, sin fecha de fin (Edu, 22/12/2026): Dermacler emulsión x 200 ml 50%
+DESCUENTO_CODIGO = {"7795334061010": 0.5}
+
+
 @dataclass
 class Bono:
     laboratorio: str  # "Andrómaco"

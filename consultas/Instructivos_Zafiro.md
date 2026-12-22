@@ -2,7 +2,7 @@
 archivo: Instructivos_Zafiro.md
 uso: instructivos paso a paso del mostrador (Zafiro y páginas de validación). El Asistente los muestra cuando la búsqueda coincide con las "claves".
 fuentes: Contexto_Farmacia_La_Esquina.md · Circuito_Real_Mostrador.pdf · Zafiro_Atajos_Mostrador.pdf · Base_Consultas_Mostrador_Mitre.md
-actualizado: 2026-12-14 (Osprera del manual; machetes de las farmacéuticas: OSPE, Municipal, Jerárquicos, OSDOP)
+actualizado: 2026-12-18 (OSFATLYF Luz y Fuerza; antes: SAT,  IOSEP Plan Insulinas, Osprera, OSPE, Municipal, Jerárquicos, OSDOP)
 ---
 
 # Instructivos del mostrador
@@ -68,6 +68,49 @@ claves: osdop receta, osdop recetario, osdop recetario oficial, osdop recetario 
 estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 1. Solo se acepta **recetario oficial** o **recetario digital** (no escrito).
 - Lo demás de OSDOP sigue como está en la base (el cliente firma la factura).
+
+## IOSEP: Plan Insulinas por FarmaObserver (desde el 17/12/2026)
+claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf
+estado: ✅ comunicado del Colegio Farmacéutico (16/12/2026) · la Mitre está adherida (confirmado por Edu, 17/12/2026)
+vigencia: desde 17/12/2026
+**Validar la receta**
+1. El paciente se presenta con su **carnet**.
+2. En **FarmaObserver** elegir el convenio/plan **IOSEP Santiago del Estero – Plan Insulinas** e ingresar el **número de afiliado**.
+3. En el recuadro **"Consultar recetas electrónicas del afiliado"** aparecen las recetas disponibles para retirar.
+4. Seleccionar la receta de insulina y **validarla**. Con la validación termina el pedido: reemplaza al recetario que se cargaba por **SantiagoMED**.
+
+**Recepción y entrega**
+5. Las insulinas llegan **por el Colegio Farmacéutico**, en los plazos del convenio y según disponibilidad.
+6. Cuando llegan, **llamar al paciente** para entregárselas.
+7. Para entregar, FarmaObserver genera un **OPF**: se imprime **solo al momento de la entrega** y el paciente (o el tercero que retira) completa sus datos al pie.
+
+**Qué se presenta al Colegio**
+- El **OPF** completo con los datos del paciente o del tercero.
+- El **remito** que vino con las insulinas, también completo con esos datos.
+
+**Ojo**
+- **Solo insulinas:** si al consultar aparece otra medicación o un insumo, no se puede validar en este plan.
+- **Cobertura menor al 100 %:** el monto a cargo del afiliado **no se cobra en la farmacia bajo ningún concepto**. Se valida igual y se espera la reposición normal (es un error que están resolviendo).
+- **La validación no se puede revertir.**
+- **Paciente sin insulinas cargadas:** que consulte su esquema en la **APP IOSEP** o vaya al **Centro de Calidad de Vida** en Casa Central de IOSEP.
+- Este plan **convive con SantiagoMED** un tiempo, hasta que se normalice la entrega de insulinas.
+
+## SAT (SATSAID): recetario oficial y avisos por afiliado
+claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
+estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Edu confirmó que el aviso es solo para ese afiliado
+1. SAT puede **avisar de un afiliado puntual** que **solo puede recibir el recetario oficial de SAT**. Vale **solo para ese afiliado** (no para todos los de SAT).
+2. Con ese afiliado: se entrega **únicamente lo que está dentro del recetario**, y se saca **en cuenta corriente**. **Lo que no esté en el recetario no se le entrega**: ni perfumería ni medicamentos.
+3. Los afiliados con aviso los pasa **Germán por el grupo del equipo**: **no se cargan en la app** (ni nombre ni CUIL).
+4. El **recetario oficial de SAT** es el **SATSAID, Serie "B"**, con número impreso. Trae lugar para los **Rp**, tamaño y cantidad de envases, precio unitario e importe; el **médico** (nombre y matrícula); la **farmacia** (nombre o sello y firma); la **firma del beneficiario**; y los totales: **total de la factura**, **a cargo del beneficiario** y **a cargo de S.A.T. Sgo.**. Hay que **adjuntar los troqueles**.
+- ⚠️ Falta confirmar el convenio y cómo se valida SAT en la Mitre (no se cargó porque no se informó).
+
+## OSFATLYF (Luz y Fuerza): validar en Mis Validaciones y cargar local
+claves: osfatlyf, luz y fuerza, luz fuerza
+estado: ✅ indicación de Edu (18/12/2026)
+1. **Primero** se valida en **Mis Validaciones**, con el convenio **(33) OSFATLyF (Luz y Fuerza)**.
+2. **Después** se carga en **Zafiro, en modo local**.
+3. Vale para **todos los planes**.
+- Se **fuerzan los %** (ver la tabla de forzar descuento de la base).
 
 ## Sancor con receta física
 claves: sancor, sancor fisica, sancor receta fisica, farma observer, prestadores
@@ -146,6 +189,27 @@ vigencia: 07/12/2026
 - **No se acumula** con las promos de **50 %** ni **2x1**, ni con obras sociales, **bonos** de laboratorio ni **Vale Salud**. Con el resto de las ofertas vigentes sí se suma.
 - La comunicación va dirigida solo a empleados públicos.
 - ⚠️ A confirmar con Germán: en la prueba quedaron cargados también un profesional y "Receta 1" con validación Normal. No está claro si hace falta completar esos campos o si alcanza con la obra social y el plan.
+
+## Servicio Penitenciario Federal: validar en SINVAL
+claves: servicio penitenciario federal, penitenciario, spf, sinval, sin val
+estado: ✅ confirmado por Edu (18-19/12/2026)
+1. Primero se valida en la plataforma **SINVAL**: https://sinval.ddaval.com.ar/
+2. Convenio **Compañía** (receta manuscrita).
+3. Número de afiliado: el del carnet tiene 7 dígitos y termina en "00". En SINVAL se escribe **00** adelante, los primeros dígitos, y los **2 últimos** después de una barra "/". Ejemplo inventado: carnet 1234500 → **0012345/00**.
+- Formato confirmado por Edu (19/12/2026). Nota: no se aclaró si los 2 últimos dígitos cambian en un familiar.
+- ⚠️ A confirmar con Germán: el resto del paso a paso dentro de SINVAL y cómo se carga después en Zafiro.
+
+## Promo MODO 50 % con Tarjeta Sol (solo perfumería y OTC)
+claves: tarjeta sol, promo modo, modo 50, reintegro modo, modo 50%
+estado: ✅ aviso de la farmacia (21/12/2026): activo desde ese día, el cliente lo ve reflejado en su resumen
+vigencia: desde 21/12/2026
+1. El cliente paga con **MODO**, en **1 pago**, con la **Tarjeta Sol**.
+2. Reintegro del **50 %** que le llega al cliente en su resumen (no es un descuento en caja).
+3. **Tope de reintegro: $30.000.** **Compra mínima: $100.000.**
+- **Entra:** solo **perfumería** (incluye **OTC**).
+- Con la compra mínima de $100.000 el 50 % ya llega al tope, así que el reintegro máximo es de $30.000 (cuenta nuestra, no figura en el aviso).
+- ⚠️ A confirmar con Germán: hasta qué fecha vale, qué días rige y si se acumula con las ofertas del mes y otros descuentos. El aviso no lo dice.
+- Cualquier duda: consultar a quien mandó el aviso.
 
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo

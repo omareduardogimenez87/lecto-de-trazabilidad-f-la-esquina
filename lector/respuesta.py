@@ -35,7 +35,8 @@ PALABRAS_DE_TRAMITE = {
 
 
 # Cómo la llaman en el mostrador (pedido de Edu, 14/12/2026: "servicio municipal").
-ALIAS_EXTRA = {"serv. social municipal": {"servicio social municipal", "servicio municipal", "municipal"}}
+ALIAS_EXTRA = {"serv. social municipal": {"servicio social municipal", "servicio municipal", "municipal"},
+               "osfatlyf (luz y fuerza)": {"luz fuerza"}}  # Luz y Fuerza = OSFATLYF (Edu, 18/12/2026)
 
 
 @dataclass

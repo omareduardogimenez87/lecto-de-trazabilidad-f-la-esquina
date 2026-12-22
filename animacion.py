@@ -155,7 +155,7 @@ def _datos_persona(nombre: str | None) -> dict | None:
     if not u:
         return {"nombre": nombre, "img": "", "emoji": ""}
     img = "data:image/svg+xml;base64," + u["svg_propio"] if u.get("svg_propio") else ""
-    nombre = u.get("apodo") or nombre  # en los carteles, con el apodo (pedido de Edu, 2/12/2026)
+    nombre = u.get("boton") or nombre  # Edu, 20/12/2026: nombre completo con inicial del apellido, sin diminutivos
     ruta = quien_sos.IMAGENES / u["dibujo"] if u.get("dibujo") else None
     if not img and ruta and ruta.is_file():
         img = "data:image/svg+xml;base64," + base64.b64encode(ruta.read_bytes()).decode()

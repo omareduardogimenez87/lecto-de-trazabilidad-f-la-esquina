@@ -231,6 +231,8 @@ def test_seccion_precios_con_la_pistola():
     assert not any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="imprimir_carteles").click().run()  # la segunda vez también imprime (Omar, 4/12/2026)
     assert any("impresión 2" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
+    at.button(key="imprimir_carteles_a4").click().run()  # 🖨️ Imprimir en A4 (Edu, 21/12/2026)
+    assert not at.exception and any("Carteles A4" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
     assert at.session_state["tanda"] == [] and not any("cartel(es) listo" in m.value for m in at.markdown)  # la lista del menú se va
 
@@ -238,7 +240,7 @@ def test_seccion_precios_con_la_pistola():
 def test_clave_de_precios_entra_solo_a_precios():
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["clave_app"] = "general"
-    at.secrets["clave_precios"] = "perfumeria"
+    at.secrets["clave_precios"] = "perfumeria"; at.secrets["entran_todos_los_perfiles"] = True
     at.secrets["fotos_tienda"] = False
     at.run()
     at.text_input(key="clave_ingresada").input("perfumeria")
@@ -254,7 +256,7 @@ def test_clave_de_precios_entra_solo_a_precios():
 
 def test_clave_de_precios_sin_clave_general():
     at = AppTest.from_file(APP, default_timeout=90)
-    at.secrets["clave_precios"] = "perfumeria"
+    at.secrets["clave_precios"] = "perfumeria"; at.secrets["entran_todos_los_perfiles"] = True
     at.run()
     abrir(at, "modo_precios").run()
     assert not any(t.key.startswith("pistola_") for t in at.text_input)
@@ -540,13 +542,8 @@ def test_imprimir_por_marca_desde_gestion_de_precios(monkeypatch):
 
     lista = [o for o in ofertas.leer_mes() if o.rubro]
     assert len(carteles.carteles_del_mes(lista, hoy(), filtros={"Marca": ["NUTRILON"]})[0]) == 6
-    # Mal escrito: sugiere palabras parecidas, y al tocar una se busca esa
-    at.text_input(key="mes_buscar").input("nutrilom").run()
-    sug = [b for b in at.button if (b.key or "").startswith("mes_sug_")]
-    assert sug and any("nutrilon" in b.label for b in sug)
-    next(b for b in sug if "nutrilon" in b.label).click().run()
-    assert at.text_input(key="mes_buscar").value == "nutrilon"
-    assert any(e.label.startswith("NUTRILON (") for e in at.expander)
+    # Edu, 19/12/2026: se sacó "Buscar por nombre" de las ofertas
+    assert not [t for t in at.text_input if t.key == "mes_buscar"]
 
 
 def test_precios_tipo_autogestion_una_pantalla_por_vez():
@@ -610,7 +607,7 @@ def test_elegir_uno_por_uno_por_rubro_marca_y_descuento(monkeypatch):
     tildes[0].check().run()
     tildes = [c for c in at.checkbox if c.key.startswith("mes_el_") and not c.key.endswith("_todos")]
     tildes[1].check().run()
-    assert at.button(key="mes_imprimir_elegidos").label == "Imprimir elegidos (2)"
+    assert at.button(key="mes_imprimir_elegidos").label == "Imprimir con térmica (2)"
     at.button(key="mes_imprimir_elegidos").click().run()
     assert not at.exception
     at.button(key="mes_destildar").click().run()
@@ -967,7 +964,7 @@ def test_producto_sin_oferta_del_asistente_se_puede_imprimir_con_el_precio_de_za
         at.text_input(key="consulta_txt").input(q)
         at.button(key="btn_buscar").click().run()
         assert not at.exception
-        assert any("Imprimir cartel de precio" in b.label for b in at.button), q
+        assert any("Imprimir con térmica" in b.label for b in at.button), q
     c = carteles.cartel_de(carteles.Oferta(id="", producto="QUIDEX", presentacion="gts.oft.x 5 ml", codigo="7795368054149",
                                            laboratorio="Poen", oferta="Precio", descuento=None, precio=17037.0, desde=None, hasta=None,
                                            nota="", origen="precio"))
@@ -1110,7 +1107,9 @@ def test_boton_de_ofertas_que_rigen_desde_manana_con_imprimir(monkeypatch):
     at.run()
     assert not at.exception
     botones = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert botones[0] == "herr_rigen" and "desde mañana 15/12" in at.button(key="herr_rigen").label
+    assert botones[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # orden de Edu, 18/12
+    assert botones.index("herr_rigen") < botones.index("herr_agregar")
+    assert "desde mañana 15/12" in at.button(key="herr_rigen").label
     herramienta(at, "rigen")
     assert not at.exception
     opciones = at.segmented_control(key="rigen_elegir_por").options
@@ -1187,3 +1186,165 @@ def test_imprimir_elegidos_va_arriba_de_los_grupos():
 
     src = inspect.getsource(seccion_precios._elegir_uno_por_uno)
     assert src.index("zona_imprimir = st.container") < src.index("for g in grupos:") < src.index("with zona_imprimir:")
+
+
+def test_oferta_por_toda_la_linea_aplica_a_los_productos_del_laboratorio(monkeypatch):
+    """Edu, 15/12/2026: ENA 30% (toda la línea) también vale para ENA Lanzamiento Citrato de Magnesio (Zafiro)."""
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    o = seccion_precios.oferta_sin_oferta("7792981070389", "ENA LANZAMIENTO - CITRATO DE MAGNESIO", "caps.x 60",
+                                          "LAB ENA", 17200.0)
+    assert o.origen == "linea" and o.descuento == 0.3 and abs(o.paga_el_cliente() - 12040) < 0.01
+    assert seccion_precios.oferta_sin_oferta("1", "X", "", "OTRO LAB", 100.0).origen in ("precio", "vale_salud")
+
+
+def test_toda_la_linea_no_confunde_laboratorios_parecidos(monkeypatch):
+    """Edu, 15/12/2026: ENA no se aplica a otros laboratorios con nombre parecido; gana el mayor %."""
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    assert seccion_precios.oferta_de_linea("ARENA SA") is None and seccion_precios.oferta_de_linea("") is None
+    assert seccion_precios.oferta_de_linea("Lab ENA").descuento == 0.3
+    # oferta propia del 20% + toda la línea ENA 30%: gana la línea; con 40% propio, gana la propia
+    base = dict(id="", producto="ENA LANZAMIENTO - CITRATO DE MAGNESIO", presentacion="caps.x 60",
+                codigo="7792981070389", laboratorio="LAB ENA", precio=17200.0, desde=None, hasta=None, nota="")
+    assert seccion_precios.con_vale_salud(Oferta(oferta="Descuento", descuento=0.2, **base)).descuento == 0.3
+    propia = Oferta(oferta="Descuento", descuento=0.4, **base)
+    assert seccion_precios.con_vale_salud(propia) is propia
+
+
+def test_dominguez_35_en_todos_sus_productos():
+    """Edu, 15/12/2026: todo el laboratorio Domínguez tiene 35% (se valida con Zafiro)."""
+    import seccion_precios
+
+    o = seccion_precios.oferta_sin_oferta("7795327060808", "MIODOM", "comp.x 24", "Lab. Dominguez", 1000.0)
+    assert o.origen == "linea" and o.descuento == 0.35 and abs(o.paga_el_cliente() - 650) < 0.01
+
+
+def test_limpiar_busqueda_en_una_seccion_de_precios():
+    """Edu, 15/12/2026: 🧹 Limpiar búsqueda borra lo escrito y esconde el último escaneado (sigue en la lista)."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    herramienta(at, "mes")
+    pistola(at).input("7798140257998").run()
+    assert any(b.key == "mes_limpiar_busqueda" for b in at.button)  # Limpiar justo debajo del escáner
+    at.button(key="mes_limpiar_busqueda").click().run()
+    assert not at.exception
+    assert len(at.session_state["tanda"]) == 1  # lo escaneado sigue en la lista
+    assert not any(b.key == "mes_limpiar_busqueda" for b in at.button)
+
+
+def test_lista_escaner_solo_el_ultimo_abierto_y_anteriores_en_desplegable():
+    """Edu, 15/12/2026: el último agregado a la vista; los anteriores minimizados en un desplegable abajo."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    escanear(at, "7798140257998")
+    escanear(at, "7798032935096")
+    at.button(key="ir_lista_menu").click().run()
+    assert not at.exception
+    assert [e.label for e in at.expander if (e.key or "") == "escanear_anteriores"] == ["📋 Anteriores (1)"]
+
+
+def test_boton_ofertas_otc_en_gestion_de_precios(monkeypatch):
+    """Edu, 17/12/2026: botón "Ofertas OTC" en el menú de Gestión de Precios, con las ofertas del Excel de comercial."""
+    from datetime import date
+
+    import seccion_precios
+
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    assert any(b.key == "herr_otc" for b in at.button)
+    herramienta(at, "otc")
+    assert not at.exception
+    assert any("Ofertas OTC" in m.value for m in at.markdown)
+
+
+def test_cartel_otc_lleva_otc_en_la_vigencia():
+    """Edu, 17/12/2026: en los carteles de ofertas OTC, la vigencia dice "(OTC)"."""
+    from lector import ofertas as of
+
+    assert all(o.otc for o in of.leer())  # lo que sale del Excel de ofertas OTC
+    otc = Oferta(id="", producto="X", presentacion="", codigo="1", laboratorio="", oferta="Descuento",
+                 descuento=0.3, precio=100.0, desde=None, hasta=date(2027, 1, 7), nota="", otc=True)
+    assert carteles.cartel_de(otc).vigencia() == "Oferta válida hasta el 07/01/2027 (OTC)"
+    de_word = Oferta(id="", producto="X", presentacion="", codigo="1", laboratorio="", oferta="Descuento",
+                     descuento=0.3, precio=100.0, desde=None, hasta=date(2027, 1, 3), nota="")
+    assert "(OTC)" not in carteles.cartel_de(de_word).vigencia()
+
+
+def test_orden_del_menu_de_precios(monkeypatch):
+    """Edu, 18/12/2026: OTC | Perfu/Salón, Proveedores solo y centrado, 2x1 y después el resto."""
+    from datetime import date
+
+    import seccion_precios
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    claves = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    assert claves[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # (18/12) luego vencen, retirar, suben
+    assert "herr_vencen" not in claves[:4] and claves.index("herr_retirar") < claves.index("herr_agregar")
+
+
+def test_cada_persona_ordena_sus_botones(monkeypatch, tmp_path):
+    """Edu, 18/12/2026: ⚙️ Ordenar mis botones guarda el orden por persona y el menú lo respeta."""
+    from datetime import date
+
+    import seccion_precios
+    from lector import registro
+
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 16))
+    guardado = {}
+    monkeypatch.setattr(registro, "leer_orden", lambda u, t: guardado.get((u, t), []))
+    monkeypatch.setattr(registro, "guardar_orden", lambda u, t, c: guardado.__setitem__((u, t), list(c)))
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    antes = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    at.button(key="ord_baja_otc").click().run()
+    assert not at.exception and guardado
+    despues = [b.key for b in at.button if (b.key or "").startswith("herr_")]
+    assert despues.index("herr_otc") == antes.index("herr_otc") + 1
+    at.button(key="ord_siempre").click().run()
+    assert [b.key for b in at.button if (b.key or "").startswith("herr_")] == antes
+
+
+def test_lysoform_x360_solo_a_los_de_360(monkeypatch):
+    """Edu, 18/12/2026: la oferta 'LYSOFORM X360' (30%) va solo a los Lysoform de 360 ml."""
+    from datetime import date
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 17))
+    o = seccion_precios.oferta_sin_oferta("7790520995285", "LYSOFORM AEROSOL ORIGINAL 360 ML", "", "SC JOHNSON", 6099.9)
+    assert o.origen == "linea" and round(o.descuento, 2) == 0.30
+    o = seccion_precios.oferta_sin_oferta("7790520990648", "LYSOFORM AEROSOL ORIGINAL 285 ML", "", "SC JOHNSON", 6156.81)
+    assert o.origen == "precio"
+
+
+def test_html_a4_varios_carteles_con_borde_de_recorte():
+    """Imprimir en A4 (Edu, 21/12/2026): varios carteles en la hoja, cada uno con su borde de línea de puntos."""
+    c = carteles.cartel_de_precio("Ibuprofeno 400 mg x 10", "7798140257998", 1234.5)
+    pagina = carteles.html_a4([c, c, c])
+    assert "size: A4" in pagina and pagina.count('class="celda"') == 3 and "dashed" in pagina and "padding: 4mm" not in pagina
+
+
+def test_dermacler_50_sin_fecha_de_fin():
+    """Edu, 22/12/2026: 7795334061010 (Dermacler emulsión 200 ml) tiene 50% sin fecha de fin."""
+    import seccion_precios
+    o = seccion_precios.oferta_sin_oferta("7795334061010", "DERMACLER EMULSION", "x 200 ml", "Monserrat", 20650.0)
+    assert o.descuento == 0.5 and o.hasta is None and o.vigencia(seccion_precios.hoy()) == "vigente"

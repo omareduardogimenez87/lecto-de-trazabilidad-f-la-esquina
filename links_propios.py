@@ -1,0 +1,104 @@
+"""Nombres de los links propios de la app (Edu, 18/12/2026).
+
+Nombres nuevos: ?consulta-clientes, ?consulta-precios, ?planilla-trazabilidad.
+Los nombres viejos (?consulta, ?verificador, ?planilla) siguen andando, así los accesos guardados no se rompen.
+"""
+from __future__ import annotations
+
+import streamlit as st
+
+CLIENTES = ("consulta-clientes", "consulta")
+PRECIOS = ("consulta-precios", "verificador")
+PLANILLA = ("planilla-trazabilidad", "planilla")
+MOSTRADOR = ("mostrador",)  # Edu, 18/12/2026: Control de trazabilidad + Asistente fijo abajo + menú ☰
+# Quiénes pueden entrar por ese link (nombres de la app): Ventas y las farmacéuticas.
+PERSONAS_MOSTRADOR = ("Silvia", "Yessi", "Heber", "Claudia", "Fernanda")
+# Edu, 19/12/2026: en ?consulta-precios entran con su nombre Perfumería, Caja, Repo y Mantenimiento (Gestión de precios y Reportes).
+PERSONAS_PRECIOS = ("Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo", "Gastón", "Analía")
+
+# Sin el marco de streamlit.app (/~/+/): ahí el navegador deja poner el cursor solo en la caja de escanear.
+BASE = "https://trazabilidad-mitre.streamlit.app/~/+/"
+LINK_CLIENTES = BASE + "?consulta-clientes"
+LINK_PRECIOS = BASE + "?consulta-precios"
+LINK_PLANILLA = BASE + "?planilla-trazabilidad"
+LINK_MOSTRADOR = BASE + "?mostrador"
+LINK_ESCANER_PRECIOS = BASE + "?consulta-precios"
+# Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
+# (ficha de 12 horas) y entra sin volver a pedir la contraseña.
+LINK_APP = BASE
+LINK_TI = "https://area-t-i-tickets.vercel.app/"  # Equipo TI: reportar una incidencia
+LINK_GESTION_PRECIOS = BASE + "?seccion=precios"
+LINK_REPORTES_GERMAN = BASE + "?seccion=reportes"
+
+
+def activo(nombres: tuple[str, ...]) -> bool:
+    """True si el link abierto usa cualquiera de los nombres (nuevo o viejo)."""
+    return any(n in st.query_params for n in nombres)
+
+
+def planilla_activa() -> bool:
+    """La planilla de trazabilidad: ?planilla-trazabilidad (farmacéuticas) o ?mostrador (Silvia y Yessi), mismo formato,
+    sin contraseña (Edu, 19/12/2026)."""
+    return activo(PLANILLA) or activo(MOSTRADOR)
+
+
+def sacar(nombres: tuple[str, ...]) -> None:
+    for n in nombres:
+        st.query_params.pop(n, None)
+
+
+# Fondo y letra propios de cada link para distinguirlos de un vistazo (Edu, 18/12/2026, opción A).
+TEMAS = {
+    "clientes": ("#E8F5E9", "#1B5E20", "Georgia, 'Times New Roman', serif"),
+    "precios": ("#E3F2FD", "#0D47A1", "Arial, Helvetica, sans-serif"),
+    "planilla": ("#FFF3E0", "#BF360C", "'Courier New', Courier, monospace"),
+}
+
+
+def estilo(tema: str) -> str:
+    fondo, color, letra = TEMAS[tema]
+    return (f"<style>[data-testid='stApp'], [data-testid='stAppViewContainer'], [data-testid='stHeader'] "
+            f"{{ background-color: {fondo} !important; }}"
+            f"[data-testid='stMain'] h1, [data-testid='stMain'] h2, [data-testid='stMain'] h3 "
+            f"{{ color: {color} !important; font-family: {letra} !important; }}"
+            f"[data-testid='stMain'] p, [data-testid='stMain'] label "
+            f"{{ font-family: {letra}; }}</style>")
+
+
+def aplicar(tema: str) -> None:
+    st.markdown(estilo(tema), unsafe_allow_html=True)
+
+
+# Rótulo "☰ Menú" junto a la flechita de arriba a la izquierda (igual que en el perfil Omar), Edu, 18/12/2026.
+ESTILO_ROTULO_MENU = ("<style>[data-testid='stExpandSidebarButton'] { position: fixed !important; top: .6rem; left: .6rem;"
+                      " z-index: 999990; display: inline-flex; align-items: center; gap: .3rem; background: #fff !important;"
+                      " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; width: auto !important;"
+                      " box-shadow: 0 2px 6px #0003; }"
+                      "[data-testid='stExpandSidebarButton']::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
+                      " color: #5d3a6b; }"
+                      # Con el menú abierto, el mismo rótulo queda a la vista y al tocarlo se cierra.
+                      "[data-testid='stSidebarCollapseButton'] button { width: auto !important; gap: .3rem; background: #fff !important;"
+                      " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; }"
+                      "[data-testid='stSidebarCollapseButton'] button::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
+                      " color: #5d3a6b; }</style>")
+
+
+_CERRAR_MENU = """<script>
+const doc = window.parent.document;
+let n = 0;
+const t = setInterval(() => {
+  const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+  if (b) { b.click(); clearInterval(t); }   // el menú arranca cerrado: solo se ve el rótulo "☰ Menú"
+  if (++n > 20) clearInterval(t);
+}, 150);
+</script>"""
+
+
+def rotulo_menu() -> None:
+    """Rótulo "☰ Menú" y menú cerrado al abrir la página (Streamlit recuerda si se había dejado abierto)."""
+    import streamlit.components.v1 as components
+
+    st.markdown(ESTILO_ROTULO_MENU, unsafe_allow_html=True)
+    if not st.session_state.get("_menu_cerrado_al_abrir"):
+        st.session_state["_menu_cerrado_al_abrir"] = True
+        components.html(_CERRAR_MENU, height=0)

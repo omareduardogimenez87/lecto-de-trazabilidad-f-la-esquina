@@ -3,7 +3,7 @@ archivo: Base_Consultas_Mostrador_Mitre.md
 uso: base de conocimiento para la app de consultas del mostrador
 sucursal: Farmacia La Esquina · Sucursal Mitre (n° 2)
 version: 1.0
-actualizado: 2026-12-11
+actualizado: 2026-12-18
 fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras Sociales (07/09/2026) · Guia_Obras_Sociales · Planes_Especiales_y_Autorizaciones · Obras_Sociales_por_Sucursal.xlsx (cartel viejo) · Zafiro_Atajos · Circuito_Real · Paginas_y_Procedimientos · Revision_Anexos_23-11-2026.xlsx
 ---
 
@@ -49,7 +49,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 |---|---|
 | ROC (encargado) | Germán Ibarra ✅ · arma los horarios |
 | Farmacéuticas | Claudia Spinatto · Fernanda Caro ✅ |
-| Mostrador | Silvia Beltrán · Maxi Figueroa · Yessi Guzmán · Edu ✅ |
+| Mostrador | Silvia Beltrán · Yessi Guzmán · Edu ✅ |
 | Caja | Sabrina Sayago · Majo (M. José Sardaña) · Blanca Rueda ✅ |
 | Perfumería | Flor Stancampiano · Daiana Garnica · Johana/Yohana Gallo · Solana Orellana ✅ |
 | Carga (ingreso de medicamentos) | Germán Francavilla ✅ (no confundir con Germán Ibarra) |
@@ -73,42 +73,41 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 
 ### 2.1 Período vigente
 
-- **Período:** sábado 12/12/2026 al viernes 18/12/2026
-- **Cargado el:** 11/12/2026
-- **Fuente:** horario de Germán Ibarra (ROC), 2 imágenes: fin de semana (sáb 12/12 y dom 13/12) y semana 14/12 al 18/12
-- **Feriados en el período:** ninguno
+- **Período:** sábado 19/12/2026 al viernes 25/12/2026
+- **Cargado el:** 18/12/2026
+- **Fuente:** horario de Germán Ibarra (ROC), 2 imágenes: fin de semana (sáb 19/12 y dom 20/12) y semana 21/12 al 24/12 ("25 no se trabaja")
+- **Feriados en el período:** viernes 25/12/2026 (Navidad: no se trabaja)
 - **Leyenda:** `—` = no figura en el horario de ese día (franco o no programado). `VAC` = vacaciones. `COMP` = franco compensatorio.
 
-| Persona | Puesto | Sáb 12 | Dom 13 | Lun 14 | Mar 15 | Mié 16 | Jue 17 | Vie 18 |
+| Persona | Puesto | Sáb 19 | Dom 20 | Lun 21 | Mar 22 | Mié 23 | Jue 24 | Vie 25 (Navidad) |
 |---|---|---|---|---|---|---|---|---|
-| Claudia Spinatto | Farmacéutica (Ventas) | — | — | VAC | VAC | VAC | VAC | VAC |
-| Fernanda Caro | Farmacéutica (Ventas) | 7:30–15:30 | 7:30–15:30 | 7–15 | 7–15 | 7–15 | 7–15 | 7–15 |
+| Claudia Spinatto | Farmacéutica (Ventas) | — | — | VAC | VAC | VAC | VAC | — |
+| Fernanda Caro | Farmacéutica (Ventas) | — | — | 7–15 | 7–15 | 7–15 | 7–15 | — |
 | Germán Ibarra | ROC | — | — | — | — | — | — | — |
-| Silvia Beltrán | Mostrador | — | — | 8–16 | 8–16 | 8–16 | 8–16 | 8–16 |
-| Maxi Figueroa | Mostrador | 15:30–23:30 | 9:30–13:30 / 18–22 | 15:30–00 | 15:30–00 | 15:30–00 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 |
-| Yessi Guzmán | Mostrador | — | 15:30–23:30 | VAC | VAC | VAC | 16–00 | 16–00 |
-| Edu (Omar Giménez) | Mostrador | 9–14 / 18–22 | — | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 | 9–13 / 17–21 |
-| Sabrina Sayago | Caja | 15:30–23:30 | 15:30–23:30 | 15:30–00 | 15:30–00 | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 |
-| Majo (M. José Sardaña) | Caja | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 |
-| Blanca Rueda | Caja | — | — | VAC | VAC | 15:30–00 | 15:30–00 | 15:30–00 |
-| Flor Stancampiano | Perfumería | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 |
-| Daiana Garnica | Perfumería | 15:30–23:30 | 15:30–23:30 | 15–23:30 | 15–23:30 | 15–23:30 | 15–23:30 | 15–23:30 |
-| Johana Gallo | Perfumería (asesora de salón) | — | — | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 |
-| Solana Orellana | Perfumería (asesora de salón) | — | — | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 |
-| Germán Francavilla | Carga/Repo | 8:30–13:30 | — | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 |
-| Gastón Colucci | Carga/Repo | 8–13 | — | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 |
-| Analía Vásquez | Mantenimiento | — | — | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 |
+| Silvia Beltrán | Mostrador | 15:30–23:30 | 15:30–23:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | — |
+| Yessi Guzmán | Mostrador | 7:30–15:30 | 7:30–15:30 | 9–17:30 | 9–17:30 | 9–17:30 | 9–17:30 | — |
+| Heber Bautista | Mostrador | — | — | 16–00 | 16–00 | 16–00 | 16–00 | — |
+| Edu (Omar Giménez) | Mostrador | — | — | 8–13 / 18–21 | 8–13 / 18–21 | 8–13 / 18–21 | 8–13 / 18–21 | — |
+| Sabrina Sayago | Caja | — | — | 15:30–00 | 15:30–00 | 15:30–00 | 15:30–00 | — |
+| Majo (M. José Sardaña) | Caja | — | — | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | — |
+| Blanca Rueda | Caja | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | — |
+| Rosalía Paz (cubre) | Caja | 15:30–23:30 | 15:30–23:30 | — | — | — | — | — |
+| Flor Stancampiano | Perfumería | — | — | 15:30–23:30 | 15:30–23:30 | 15:30–23:30 | 15:30–23:30 | — |
+| Daiana Garnica | Perfumería | — | — | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | — |
+| Johana Gallo | Perfumería (asesora de salón) | 15:30–23:30 | 15:30–23:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | — |
+| Solana Orellana | Perfumería (asesora de salón) | 7:30–15:30 | 7:30–15:30 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | — |
+| Germán Francavilla | Carga/Repo | 8–13 | — | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | — |
+| Gastón Colucci | Carga/Repo | 8–13 | — | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | — |
+| Analía Vásquez | Mantenimiento | 8–11 | — | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | — |
 
 **Notas de esta semana:**
-- ✅ La planilla de semana trae un solo horario para 14/12 al 18/12: vale para los 5 días, salvo lo que dicen las observaciones.
-- ✅ Blanca Rueda: vacaciones hasta el 15/12 inclusive (saldo). Vuelve el miércoles 16.
-- ✅ Claudia Spinatto: vacaciones hasta el 30/12 inclusive. Las consultas de farmacéutica esta semana van a Fernanda.
-- ✅ Yessi Guzmán: vacaciones del 14 al 16 inclusive (saldo). Vuelve el jueves 17.
-- ✅ Sabrina Sayago: lunes y martes 15:30 a 00; el resto de la semana 10 a 14 y 18 a 22.
-- ✅ Maxi Figueroa: lunes a miércoles 15:30 a 00; jueves y viernes 9 a 13:30 y 18:30 a 22:30.
-- ✅ Sábado 12/12: Analía figura sin horario (—).
-- ⚠️ La foto del domingo 13/12 termina en Perfumería: si había más filas abajo (repo, carga, mantenimiento), no se ven. El domingo anterior Edu confirmó que no había nadie más; a confirmar si es igual.
-- ⚠️ El sábado 19/12 en adelante no está en estas planillas: llega con el horario del viernes 18/12.
+- ✅ El viernes 25/12 (Navidad) **no se trabaja**: la planilla dice "25 no se trabaja".
+- ✅ La planilla de semana trae un solo horario para 21/12 al 24/12: vale para los 4 días.
+- ✅ Claudia Spinatto: vacaciones hasta el 30/12 inclusive (la planilla le pone 9 a 17:30, pero está de vacaciones).
+- ✅ Persona nueva: **Heber Bautista** (Mostrador, 16 a 00). **Rosalía Paz** cubre Caja el fin de semana (como en el feriado del 23/11).
+- ✅ Maxi Figueroa ya no está en la sucursal: no figura en el horario.
+- ⚠️ La foto del domingo 20/12 termina en Perfumería: si había más filas abajo (repo, carga, mantenimiento), no se ven. Los domingos anteriores no había nadie más.
+- ⚠️ El sábado 26/12 en adelante no está en estas planillas: llega con el horario siguiente.
 
 > Si el horario de Germán trae personas que no están en la tabla, se agregan como filas nuevas.
 
@@ -178,7 +177,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Obra social | ¿Mitre? | Convenio | Forma | Página / clave | Nota |
 |---|---|---|---|---|---|
 | PAMI | ✅ Sí | FACAF | A | Zafiro (Ctrl+V lista) | Preimpreso: no se venden insulinas ni tiras ✅ |
-| IOSEP | ✅ Sí | Colegio | A | Zafiro · Farma Observer | Plan Ambulatorio 35/50 % (PMI 35/100 %) |
+| IOSEP | ✅ Sí | Colegio | A | Zafiro · Farma Observer | Plan Ambulatorio 35/50 % (PMI 35/100 %). **Insulinas: desde el 17/12/2026 por FarmaObserver (Plan Insulinas), no por Zafiro.** Buscá "iosep insulinas" |
 | Serv. Social Municipal | ✅ Sí | Colegio | A | Zafiro (igual que IOSEP, 50 %) | Combinable con UPCN (F8) |
 | OSDE | ✅ Sí | Directo | A digital / B | Zafiro · nuvalidfarmacia | Pide token del paciente |
 | OSPE | ✅ Sí | Colegio | B | Zafiro · respaldo farmaciasnet.gmssa | Autorización paralela: modo local |
@@ -186,6 +185,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Boreal | ✅ Sí | Colegio | C | Zafiro · respaldo Mis Validaciones (n° 999) | Tope por renglón |
 | OSDOP | ✅ Sí | Otros convenios | B | Zafiro (n° receta = n° recetario oficial) | **El cliente firma la FACTURA** (confirmado por Edu 23/11). Se imprimen factura y preventa. No modificar este procedimiento |
 | Sancor | ❌ No | Colegio | E | Farma Observer + token → Zafiro | La Mitre ya no la trabaja (lo informó Omar el 12/12/2026). Antes: pegar debajo del observer |
+| SAT (SATSAID) | ✅ Sí | — | — | — | Recetario oficial SATSAID (Serie B), cuenta corriente. ⚠️ Falta el convenio y cómo se valida. SAT puede avisar de un afiliado puntual que solo recibe lo del recetario: buscá "sat" |
 | Swiss Medical | ✅ Sí | Directo | B | Zafiro con token | Con autorización especial se fuerza. **Desde el 1/12/2026 solo receta electrónica** (manuscritas solo magistrales o fuera de Manual Farmacéutico, por DDM). Buscá "swiss" para el paso a paso |
 | Ospatca | ✅ Sí | Colegio | C | Zafiro / Mis Validaciones | |
 | Poder Judicial | ✅ Sí | Colegio | B | IMED (70 %) | Otro % con autorización → modo local |
@@ -205,7 +205,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Red de Seguro | ✅ Sí | Directo | E | Mis Validaciones → Zafiro | El Instructivo la lista para la Mitre ✅ |
 | Unimed | ✅ Sí | Directo | C | Zafiro | |
 | Jerárquicos | ✅ Sí | Directo | SIN VAL | Modo local | Abrochar con la autorización |
-| Osfatlyf | ✅ Sí | Directo | E | Mis Validaciones | Forzar los % |
+| Osfatlyf (Luz y Fuerza) | ✅ Sí | Directo | E | Mis Validaciones | Forzar los %. Es la obra social "Luz y Fuerza" |
 | Ospim | ✅ Sí | Directo | C | Zafiro / Mis Validaciones | |
 | MPN | ✅ Sí | FACAF | E | Mis Validaciones | Plan A = AUH · Plan J = jubilados +65 |
 | Gerdanna Salud | ✅ Sí | Otros convenios ⚠️ | C | Zafiro / Mis Validaciones | |
@@ -221,7 +221,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Ospedyc | ✅ Sí | Compañía | D | Plataforma CSF | Membrete obligatorio |
 | UPCN | ✅ Sí | Coseguro/descuento | F8 | Zafiro (F8) | Es el coseguro UPCN, no la O.S. Unión Personal |
 | Vale Salud | ✅ Sí | — | ⚠️ | Zafiro con DNI como n° de afiliado | ⚠️ Contradicción: el Contexto la pone "sin imprimir", el Instructivo dice que **se imprime la validación** y la factura no se adjunta |
-| Servicio Penitenciario Federal | ⚠️ | Compañía (manuscrito) | SIN VAL ⚠️ | — | Nota a mano "sin val" en el cartel. A confirmar |
+| Servicio Penitenciario Federal | ✅ Sí | Compañía (manuscrito) | SIN VAL | Plataforma SINVAL (https://sinval.ddaval.com.ar/) | Confirmado por Edu 18/12/2026: primero se valida en la plataforma SINVAL |
 | **Galeno** | ❌ No | — | — | — | Hasta nuevo aviso |
 | **Policía Federal** | ❌ No | — | — | — | Suspendida hasta nuevo aviso |
 | **OSPIF** | ❌ No | — | — | — | Por ahora no. Desde 01/09/2026 solo La Esquina SRL, Norte, Chasqui, Belgrano, Termas 1 y Fernández |
@@ -454,7 +454,7 @@ Del Sud · Monroe · Suizo. (Medidor de glucosa PAMI: Monroe Córdoba ⚠️ bor
 3. Vale Salud: ¿se imprime la validación?
 4. Medicus: alcance del "no autoriza".
 5. Bloque Gerdanna–Bramed: ¿es convenio directo?
-6. Servicio Penitenciario Federal "sin val" (la hoja del Instructivo no vino impresa).
+6. Servicio Penitenciario Federal "sin val": resuelto 18/12/2026 (se valida en SINVAL); falta solo el paso a paso detallado.
 7. ¿La Mitre atiende alguna ART?
 8. PAMI/MPN por FACAF vs Colegio/COFA: qué cambia.
 9. OSCOCA y MPN: ¿factura + preventa?
@@ -477,3 +477,4 @@ Del Sud · Monroe · Suizo. (Medidor de glucosa PAMI: Monroe Córdoba ⚠️ bor
 | 27/11/2026 | Horario cargado: sáb 28/11 al vie 04/12 (vacaciones de Majo hasta 07/12) | Claude con Edu |
 | 04/12/2026 | Horario cargado: sáb 05/12 al vie 11/12 (feriado martes 08/12, vacaciones de Claudia hasta 30/12) | Claude con Edu |
 | 11/12/2026 | Horario cargado: sáb 12/12 al vie 18/12 (vacaciones de Blanca hasta 15/12, Yessi 14 al 16 y Claudia hasta 30/12) | Claude con Edu |
+| 18/12/2026 | Horario cargado: sáb 19/12 al vie 25/12 (el 25 no se trabaja; Heber Bautista y Rosalía Paz nuevos; Claudia de vacaciones hasta 30/12) | Claude con Edu |

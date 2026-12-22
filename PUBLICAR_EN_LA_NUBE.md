@@ -67,7 +67,7 @@ Si ves un cartel rojo **"No se pudo abrir la planilla de registros"**, casi siem
 
 1. En <https://share.streamlit.io/>, al lado de la app tocá **⋮** → **Settings** → **Sharing**.
 2. En "Who can view this app" elegí **Only specific people can view this app**.
-3. Escribí el mail de cada persona (Claudia, Fernanda, Silvia, Yessi, Maxi, Omar) y guardá. A cada una le llega una invitación.
+3. Escribí el mail de cada persona (Claudia, Fernanda, Silvia, Yessi, Omar) y guardá. A cada una le llega una invitación.
 4. La primera vez, cada una entra con su cuenta de Google o con el link que le llega al mail. Después queda recordado en ese celular.
 
 > El plan gratis permite una app privada. Para esta app alcanza.

@@ -43,6 +43,7 @@ class Oferta:
     precio_oferta: float | None = None  # precio final ya calculado (lista de precios de la quincena)
     rubro: str = ""  # título de la tabla del Word (Capilares, Pañales...)
     origen: str = ""  # "mes" (Descuentos comerciales OTC) o "proveedores" (acciones de proveedores)
+    otc: bool = False  # viene del Excel de ofertas OTC de comercial: el cartel dice "(OTC)" en la vigencia
 
     def tipo(self) -> str:
         """La oferta normalizada. "2x1 / 50%" cuenta como "2x1" solo si MITAD_COMO_2X1."""
@@ -192,6 +193,7 @@ def leer(archivo: Path | None = None) -> list[Oferta]:
             desde=_a_fecha(dato(fila, "desde")),
             hasta=_a_fecha(dato(fila, "hasta")),
             nota=str(dato(fila, "nota") or "").strip(),
+            otc=True,
         ))
     return ofertas
 
