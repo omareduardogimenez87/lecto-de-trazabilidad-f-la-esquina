@@ -357,6 +357,9 @@ SCRIPT_CARGANDO = (SCRIPT_CARGANDO
                    .replace("__CSS_ANIMACIONES__", "\n".join(a["css"] for a in animaciones_carga.ANIMACIONES)))
 components.html(SCRIPT_CARGANDO, height=0)
 
+import sin_traductor
+sin_traductor.aplicar()  # corrige el index.html de Streamlit (lang="es", notranslate) para las próximas visitas
+
 # Sin traductor del navegador (Edu, 22/12/2026): Chrome ofrecía traducir la página (Streamlit la publica con lang="en") y al
 # cambiar los textos React fallaba con "removeChild": la pantalla dejaba de actualizarse y el 2º escaneo no entraba.
 SCRIPT_NO_TRADUCIR = """<script>
