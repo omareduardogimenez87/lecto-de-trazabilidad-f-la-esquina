@@ -303,3 +303,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 21/12: reloj: sin Imprimir en la cara de recetas (solo ventas online imprime), flecha ‹ para volver atrás en las caras QR y vuelve solo al reloj tras 1 minuto sin usar.
 - 21/12: el QR de recetas abre el chat con el mensaje "Hola, te adjunto recetas para imprimir" ya escrito.
 - 21/12: el ☰ abierto sin usar se cierra solo a los 30 s (_oyente_cerrar_menu, todos los links y perfiles).
+- PR (22/12): Promo MODO 50% con Tarjeta Sol (solo perfumería y OTC, tope $30.000, compra mínima $100.000, desde 21/12): instructivo nuevo. Pendiente con Germán: fecha de fin, días y acumulación.
