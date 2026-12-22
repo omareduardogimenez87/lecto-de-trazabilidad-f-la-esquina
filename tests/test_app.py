@@ -1775,7 +1775,7 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     urls = [l.proto.url for l in at.sidebar.get("link_button")]  # menú escondido (Edu, 18/12/2026)
     assert not any("seccion=precios" in u or "seccion=reportes" in u for u in urls)  # Edu, 19/12: se abren adentro, con el nombre
     assert any("Iniciar sesión para ver más opciones" in e.label for e in at.sidebar.get("expander"))
-    assert any("tickets" in u for u in urls) and at.sidebar.get("number_input")
+    assert any("tickets" in u for u in urls)  # el cartel de WhatsApp ya no está en el ☰ (Edu, 22/12/2026)
     assert not any("consulta-clientes" in u or "planilla-trazabilidad" in u for u in urls)  # sin esos botones
     assert not any("Iniciar sesión" in b.label for b in at.sidebar.get("link_button"))
     assert not any("Contactos" in e.label for e in at.sidebar.get("expander"))  # Edu, 19/12/2026: Contactos pasó a Accesos rápidos del Asistente

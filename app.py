@@ -643,11 +643,66 @@ def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> No
             st.code(f.codigo, language=None)  # el ícono de copiar queda a mano
 
 
+# Edu, 22/12/2026: íconos de colores y con gracia en todos los ☰ (iguales en todos los links y sesiones).
+IC = {"precios": "🖥️", "entrada": "📥", "tablero": "📊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
+      "codigos": "🧾", "wifi": "📶", "escaner": "🔎", "sesion": "🔑", "clientes": "🛒", "equipo": "💲",
+      "planilla": "📋", "mostrador": "🧑‍⚕️"}
+
+
+def estilo_trazabilidad() -> str:
+    """"Control de trazabilidad" con los dibujos de Fernanda y Claudia, una cámara (ícono) y un anotador (Edu, 22/12/2026)."""
+    def dibujo(nombre: str) -> str:
+        ruta = IMAGENES / "avatares" / nombre
+        return "data:image/svg+xml;base64," + base64.b64encode(ruta.read_bytes()).decode() if ruta.exists() else ""
+    return ("<style>[data-testid='stSidebar'] .st-key-menu_modo_trazabilidad button p::before {"
+            " content:''; display:inline-block; width:3.1em; height:1.7em; vertical-align:middle; margin-right:.45em;"
+            " background: url(" + dibujo("fernanda.svg") + ") left center/1.7em 1.7em no-repeat,"
+            " url(" + dibujo("claudia.svg") + ") right center/1.7em 1.7em no-repeat; }"
+            " [data-testid='stSidebar'] .st-key-menu_modo_trazabilidad button p::after { content:' 📝'; }</style>")
+
+
+def estilo_precios() -> str:
+    """"Gestión de Precios": una PC (ícono), la pistola de precios dibujada y un 💲 al final (Edu, 22/12/2026)."""
+    pistola = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40'>"
+               "<path d='M4 6h30a6 6 0 0 1 6 6v6H4z' fill='%233b82f6'/><rect x='4' y='6' width='30' height='6' rx='3' fill='%2360a5fa'/>"
+               "<path d='M22 18h14l-4 18a3 3 0 0 1-3 2h-4a3 3 0 0 1-3-3z' fill='%23475569'/>"
+               "<rect x='1' y='9' width='5' height='7' rx='1.5' fill='%23ef4444'/>"
+               "<path d='M0 12.5h-0' stroke='%23ef4444'/><path d='M0 4l6 4M0 21l6-4' stroke='%23ef4444' stroke-width='2' stroke-linecap='round'/>"
+               "</svg>")
+    return ("<style>[data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::before {"
+            " content:''; display:inline-block; width:1.7em; height:1.4em; vertical-align:middle; margin-right:.4em;"
+            " background:url(\"data:image/svg+xml;utf8," + pistola + "\") center/contain no-repeat; }"
+            " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::after { content:' 💲'; }</style>")
+
+
+def estilo_equipo_ti() -> str:
+    """Botón "Equipo TI" con el estilo de la página de los técnicos (violeta con brillo, Edu, 22/12/2026)."""
+    return ("<style>[data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'][href*='vercel'],"
+            " [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'][href*='ticket']"
+            " { background: linear-gradient(135deg,#8b5cf6,#6d4be8) !important; border: 2px solid #c4b5fd !important;"
+            " box-shadow: 0 0 14px rgba(139,92,246,.55); color: #fff !important; border-radius: 14px !important; }"
+            " [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'][href*='vercel'] p,"
+            " [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'][href*='ticket'] p { color: #fff !important; font-weight: 800; }</style>")
+
+
+def estilo_reporte_german() -> str:
+    """CSS del desplegable "Reportar a Germán": junto al megáfono va el dibujo de Germán ROC al principio del nombre
+    y un anotador al final (Edu, 22/12/2026)."""
+    ruta = IMAGENES / "avatares" / "german_roc.svg"
+    dibujo = base64.b64encode(ruta.read_bytes()).decode() if ruta.exists() else ""
+    return ("<style>[data-testid='stSidebar'] [class*='st-key-menu_tipos_reporte'] summary p::before,"
+            " [data-testid='stSidebar'] .st-key-menu_reporte_german_pl summary p::before {"
+            " content:''; display:inline-block; width:1.7em; height:1.7em; border-radius:50%; margin-right:.45em;"
+            " vertical-align:middle; background:url(data:image/svg+xml;base64," + dibujo + ") center/cover no-repeat; }"
+            " [data-testid='stSidebar'] [class*='st-key-menu_tipos_reporte'] summary p::after,"
+            " [data-testid='stSidebar'] .st-key-menu_reporte_german_pl summary p::after { content:' 📝'; }</style>")
+
+
 def machete_wifi() -> None:
     """Edu, 21/12/2026: desplegable del ☰ con el cartel/QR del WiFi de la farmacia (red y contraseña a la vista)."""
     foto = IMAGENES / "cartel_wifi.jpg"
     if foto.exists():
-        with st.expander("WiFi de la farmacia (QR)", icon=":material/wifi:"):
+        with st.expander("WiFi de la farmacia (QR)", icon=IC["wifi"]):
             st.image(str(foto), use_container_width=True)
 
 
@@ -657,7 +712,7 @@ def machete_codigos_operacion() -> None:
     filas = codigos_de_operacion(_mtime_codigos())
     if not filas:
         return
-    with st.expander("Codigos Dto.% Laboratorio/Proveed.", icon=":material/barcode_scanner:"):
+    with st.expander("Codigos Dto.% Laboratorio/Proveed.", icon=IC["codigos"]):
         ayuda_oculta("Para cargar en Zafiro las ofertas del mes de cada laboratorio (cartel naranja de la farmacia). "
                      "Tocá un código y se copia solo.")
         ultimo = None
@@ -1071,19 +1126,20 @@ if links_propios.planilla_activa():
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
         # Edu, 19/12/2026, en este orden y con ícono: Reporte a Germán, Códigos de descuento por laboratorio, Imprimir
         # WhatsApp Ventas Online y Equipo TI. Sin Ingresar a App, Precios Equipo Mitre ni Consulta clientes.
+        st.markdown(estilo_reporte_german() + estilo_equipo_ti(), unsafe_allow_html=True)
         _quien_pl = planilla_simple.quien_actual()
         _extra = f"&quien={urllib.parse.quote(_quien_pl)}" if _quien_pl else ""
-        with st.expander("Reporte a Germán", icon=":material/campaign:"):
+        with st.expander("Reporte a Germán", icon=IC["german"], key="menu_reporte_german_pl"):
             for _i, _t in enumerate(seccion_german.TIPOS):
                 st.link_button(seccion_german.etiqueta_tipo(_t), f"{links_propios.LINK_REPORTES_GERMAN}{_extra}&tipo={_i}",
                                use_container_width=True)
             st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", use_container_width=True)
         machete_codigos_operacion()
         machete_wifi()
-        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:",
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"],
                        use_container_width=True)
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
-            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=":material/price_check:",
+            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"],
                            use_container_width=True)
     # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
     # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.
@@ -1136,7 +1192,7 @@ if VERIFICADOR_PUBLICO:
         # Edu, 19/12/2026: "Iniciar sesión" para ver todas las opciones de la app (Gestión de precios y Reportes a Germán).
         # Edu, 19/12/2026: desplegable "Iniciar sesión para ver más opciones" con los avatares adentro; al elegir uno
         # se activan las opciones del menú, el reloj y la bienvenida.
-        with st.expander("Iniciar sesión para ver más opciones", icon=":material/login:", key="iniciar_sesion_menu"):
+        with st.expander("Iniciar sesión para ver más opciones", icon=IC["sesion"], key="iniciar_sesion_menu"):
             _gente_p = quien_sos.cargar_usuarios()
             _quienes_p = {n: _gente_p[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_p}
             quien_sos.botones(_quienes_p, "pl_precios_entrar", al_elegir=_entrar_por_dibujo, titulo="Tocá tu nombre")
@@ -1144,7 +1200,8 @@ if VERIFICADOR_PUBLICO:
                     " background: linear-gradient(180deg, #F1F8E9, #ffffff) !important; }"
                     ".st-key-iniciar_sesion_menu summary p { font-weight: 800; font-size: 1.05rem; color: #33691E; }</style>",
                     unsafe_allow_html=True)
-        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:", use_container_width=True)
+        st.markdown(estilo_equipo_ti(), unsafe_allow_html=True)
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], use_container_width=True)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
         if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
             machete_wifi()
@@ -4340,10 +4397,10 @@ def ir_a_herramienta(clave: str) -> None:
 # Reportar a Germán, Equipo TI y las otras secciones; el inicio queda limpio (solo el Asistente). Cada sección
 # también se puede abrir en otra ventana (la ficha hace que entre sola).
 # Edu, 20/12/2026: un solo ícono por opción, igual en todos los menús ☰ (links y sesiones).
-_ICONO_SECCION = {"modo_trazabilidad": ":material/qr_code_2:", "modo_precios": ":material/sell:", "modo_german": ":material/campaign:",
-                  "modo_entrada": ":material/inbox:", "modo_tablero": ":material/monitoring:"}
+_ICONO_SECCION = {"modo_trazabilidad": IC["trazabilidad"], "modo_precios": IC["precios"], "modo_german": IC["german"],
+                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"]}
 if perfiles.yo(PERFIL) == "Germán":
-    _ICONO_SECCION["modo_german"] = ":material/inbox:"  # su Bandeja de Entrada
+    _ICONO_SECCION["modo_german"] = IC["entrada"]  # su Bandeja de Entrada
 
 
 def _sin_emoji(texto: str) -> str:
@@ -4354,6 +4411,7 @@ def _sin_emoji(texto: str) -> str:
 if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py); el formato es el mismo
     with st.sidebar:
         st.markdown("### ☰ Menú")
+        st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_precios(), unsafe_allow_html=True)
         if not LINK_MOSTRADOR:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
             st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
         for _c in secciones_del_perfil():
@@ -4364,7 +4422,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
             if _c == "modo_german" and perfiles.yo(PERFIL) == "Germán":
                 _nombre = SECCIONES[_c][1]
-            _icono = _ICONO_SECCION.get(_c, ":material/apps:")
+            _icono = _ICONO_SECCION.get(_c, "📌")
             _nombre = _sin_emoji(_nombre)  # el ícono va aparte, igual en todos los menús (Edu, 20/12/2026)
             if _activa:
                 _nombre = "● " + _nombre
@@ -4396,18 +4454,18 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
-            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=":material/price_check:", width="stretch")
+            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
         # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
-        st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=":material/support_agent:", width="stretch")
+        st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         machete_wifi()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
-            with st.expander("Acceso a otras Apps", icon=":material/shortcut:", key="menu_otros_accesos"):
-                st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=":material/storefront:", width="stretch")
-                st.link_button("Precios Equipo Mitre", links_propios.LINK_PRECIOS, icon=":material/price_check:", width="stretch")
-                st.link_button("Planilla de trazabilidad", links_propios.LINK_PLANILLA, icon=":material/fact_check:", width="stretch")
-                st.link_button("Mostrador", links_propios.LINK_MOSTRADOR, icon=":material/point_of_sale:", width="stretch")
+            with st.expander("Acceso a otras Apps", icon=IC["apps"], key="menu_otros_accesos"):
+                st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
+                st.link_button("Precios Equipo Mitre", links_propios.LINK_PRECIOS, icon=IC["equipo"], width="stretch")
+                st.link_button("Planilla de trazabilidad", links_propios.LINK_PLANILLA, icon=IC["planilla"], width="stretch")
+                st.link_button("Mostrador", links_propios.LINK_MOSTRADOR, icon=IC["mostrador"], width="stretch")
     _oyente_cerrar_menu()
     if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION:
         # Inicio de Precios Equipo Mitre con sesión: el escáner de siempre (título en la barra, reloj, Felices Fiestas).
