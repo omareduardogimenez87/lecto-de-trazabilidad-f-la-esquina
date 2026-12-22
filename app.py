@@ -357,6 +357,20 @@ SCRIPT_CARGANDO = (SCRIPT_CARGANDO
                    .replace("__CSS_ANIMACIONES__", "\n".join(a["css"] for a in animaciones_carga.ANIMACIONES)))
 components.html(SCRIPT_CARGANDO, height=0)
 
+# Sin traductor del navegador (Edu, 22/12/2026): Chrome ofrecía traducir la página (Streamlit la publica con lang="en") y al
+# cambiar los textos React fallaba con "removeChild": la pantalla dejaba de actualizarse y el 2º escaneo no entraba.
+SCRIPT_NO_TRADUCIR = """<script>
+const d = window.parent.document;
+d.documentElement.setAttribute('lang', 'es');
+d.documentElement.setAttribute('translate', 'no');
+d.documentElement.classList.add('notranslate');
+if (d.body) { d.body.setAttribute('translate', 'no'); d.body.classList.add('notranslate'); }
+if (!d.querySelector('meta[name=google][content=notranslate]')) {
+  const m = d.createElement('meta'); m.name = 'google'; m.content = 'notranslate'; d.head.appendChild(m);
+}
+</script>"""
+components.html(SCRIPT_NO_TRADUCIR, height=0)
+
 # 📋 Copiar con un toque (pedido de Edu, 2/12/2026): en Trazabilidad, en la bandeja de Germán y en el Asistente,
 # apenas se toca un número o un dato (los recuadros de st.code) queda copiado y aparece "📋 Copiado".
 # Si el navegador no deja usar el portapapeles (página sin https, en la red de la farmacia), copia a la vieja usanza.
