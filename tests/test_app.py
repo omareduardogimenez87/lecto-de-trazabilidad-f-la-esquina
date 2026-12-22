@@ -1088,12 +1088,12 @@ def _buscar_dni(texto):
 def test_dni_cartel_afiliado_osdop_activo(monkeypatch):
     _padron_de_prueba(monkeypatch)
     texto = _buscar_dni("dni 20111222")
-    assert "afiliado OSDOP activo" in texto and "Cobertura especial" in texto
+    assert "OSDOP Cobertura Especial · OSDOP Afiliados Generales" in texto
 
 
 def test_dni_cartel_monotributista(monkeypatch):
     _padron_de_prueba(monkeypatch)
-    assert "afiliado OSDOP Monotributista" in _buscar_dni("30111222")
+    assert "DNI 30111222: OSDOP Monotributista" in _buscar_dni("30111222")
 
 
 def test_dni_cartel_isspse_es_medico(monkeypatch):

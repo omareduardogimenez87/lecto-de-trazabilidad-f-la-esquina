@@ -3510,15 +3510,17 @@ def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
     """
     meses = datos_padron.get("meses", {})
     mes = lambda n: f" (padrón {meses[n]})" if meses.get(n) else ""
+    # Edu, 22/12/2026: siempre decir a qué grupo pertenece el DNI (puede estar en más de uno).
+    nombres_grupos = {"Cobertura especial": "OSDOP Cobertura Especial", "OSDOP Monotributo": "OSDOP Monotributista",
+                      "OSDOP": "OSDOP Afiliados Generales"}
+    grupos = [nombres_grupos[n] for n in ("Cobertura especial", "OSDOP Monotributo", "OSDOP") if n in listas]
     afiliado = [n for n in listas if n in ("OSDOP", "OSDOP Monotributo")]
-    if afiliado:
-        tipo = "Monotributista" if "OSDOP Monotributo" in afiliado and "OSDOP" not in afiliado else "activo"
-        detalle = [f"Figura en el padrón de {' y '.join(afiliado)}{mes(afiliado[0])}."]
-        if "Cobertura especial" in listas:
-            detalle.append("También está en <b>Cobertura especial (crónico)</b>.")
+    if grupos:
+        detalle = [f"Figura en el padrón de {' y '.join(afiliado)}{mes(afiliado[0])}." if afiliado
+                   else "Figura solo en Cobertura especial: confirmá la afiliación en Zafiro."]
         if "ISSPSE" in listas:
             detalle.append("Además está cargado en el <b>convenio ISSPSE</b> (descuento extra).")
-        st.markdown(respuesta.cartel("si", f"✅ DNI {dni}: afiliado OSDOP {tipo}", " ".join(detalle)),
+        st.markdown(respuesta.cartel("si", f"✅ DNI {dni}: {' · '.join(grupos)}", " ".join(detalle)),
                     unsafe_allow_html=True)
     elif listas:
         nombres = [{"Cobertura especial": "Cobertura especial (crónico)",
