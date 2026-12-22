@@ -368,6 +368,22 @@ d.documentElement.setAttribute('lang', 'es');
 d.documentElement.setAttribute('translate', 'no');
 d.documentElement.classList.add('notranslate');
 if (d.body) { d.body.setAttribute('translate', 'no'); d.body.classList.add('notranslate'); }
+// Si el traductor o una extensión del navegador (Grammarly, gestores de claves, etc.) envuelve o mueve una caja, al
+// cambiarla React falla con "removeChild" y la pantalla deja de actualizarse (Edu, 22/12/2026: en incógnito andaba y en su
+// Chrome no). Arreglo conocido: que sacar o poner un nodo que ya no está donde React cree no corte la pantalla.
+const W = window.parent;
+if (!W.__nodos_tolerantes) {
+  W.__nodos_tolerantes = true;
+  const quitar = W.Node.prototype.removeChild, poner = W.Node.prototype.insertBefore;
+  W.Node.prototype.removeChild = function (hijo) {
+    if (hijo.parentNode !== this) { return hijo; }
+    return quitar.apply(this, arguments);
+  };
+  W.Node.prototype.insertBefore = function (nuevo, referencia) {
+    if (referencia && referencia.parentNode !== this) { return nuevo; }
+    return poner.apply(this, arguments);
+  };
+}
 if (!d.querySelector('meta[name=google][content=notranslate]')) {
   const m = d.createElement('meta'); m.name = 'google'; m.content = 'notranslate'; d.head.appendChild(m);
 }

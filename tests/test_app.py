@@ -1934,3 +1934,22 @@ def test_la_pagina_le_pide_al_navegador_que_no_traduzca():
     at.run()
     assert not at.exception
     assert "translate', 'no'" in Path(APP).read_text(encoding="utf-8") and "notranslate" in Path(APP).read_text(encoding="utf-8")
+
+
+def test_pistola_no_pierde_lecturas_si_el_aviso_llega_con_la_caja_ya_renovada():
+    """Edu (22/12/2026): con la nube lenta el aviso de una lectura llegaba cuando ya se había pasado a la caja siguiente, se
+    leía la caja vacía y el producto se perdía. Ahora se leen todas las cajas con texto que no se procesaron."""
+    def app():
+        import streamlit as st
+        import seccion_precios as sp
+        st.session_state.setdefault("pistola_n", 3)
+        st.session_state["pistola_2"] = "7795345125862"   # la caja de la lectura anterior, todavía sin procesar
+        st.session_state["pistola_3"] = ""                 # la caja nueva, vacía
+        st.session_state["salida"] = [sp._textos_de_la_pistola(), sp._textos_de_la_pistola(), st.session_state["pistola_n"]]
+
+    at = AppTest.from_function(app, default_timeout=30).run()
+    assert not at.exception
+    primera, segunda, n = at.session_state["salida"]
+    assert primera == ["7795345125862"]  # se recupera la lectura
+    assert segunda == []                 # y no se procesa dos veces
+    assert n == 4                        # la caja siguiente queda libre
