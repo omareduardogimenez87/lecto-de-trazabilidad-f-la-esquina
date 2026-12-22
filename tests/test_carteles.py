@@ -1341,3 +1341,10 @@ def test_html_a4_varios_carteles_con_borde_de_recorte():
     c = carteles.cartel_de_precio("Ibuprofeno 400 mg x 10", "7798140257998", 1234.5)
     pagina = carteles.html_a4([c, c, c])
     assert "size: A4" in pagina and pagina.count('class="celda"') == 3 and "dashed" in pagina and "padding: 4mm" not in pagina
+
+
+def test_dermacler_50_sin_fecha_de_fin():
+    """Edu, 22/12/2026: 7795334061010 (Dermacler emulsión 200 ml) tiene 50% sin fecha de fin."""
+    import seccion_precios
+    o = seccion_precios.oferta_sin_oferta("7795334061010", "DERMACLER EMULSION", "x 200 ml", "Monserrat", 20650.0)
+    assert o.descuento == 0.5 and o.hasta is None and o.vigencia(seccion_precios.hoy()) == "vigente"

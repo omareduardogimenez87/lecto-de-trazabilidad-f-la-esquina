@@ -480,6 +480,10 @@ def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio
     linea = oferta_de_linea(laboratorio, producto, precio)
     base = dict(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
                 precio=float(precio))
+    fijo = bonos.DESCUENTO_CODIGO.get(str(codigo).lstrip("0"))
+    if fijo and fijo >= max(pct_vale or 0, linea.descuento if linea else 0):
+        return Oferta(oferta="Descuento", descuento=fijo, desde=None, hasta=None,
+                      nota="Descuento vigente, se valida en Zafiro", origen="linea", **base)
     if linea and (not pct_vale or linea.descuento >= pct_vale):
         return Oferta(oferta="Descuento", descuento=linea.descuento, desde=linea.desde, hasta=linea.hasta,
                       nota=f"Oferta por toda la línea {linea.producto}", origen="linea", **base)
@@ -500,6 +504,7 @@ def con_vale_salud(o: Oferta | None) -> Oferta | None:
     z = zafiro.ficha(o.codigo) or {}
     pct_vale = _vale_salud().get(str(o.codigo).lstrip("0"), 0)
     linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio, o.producto, regular)
+    pct_vale = max(pct_vale, bonos.DESCUENTO_CODIGO.get(str(o.codigo).lstrip("0"), 0))
     if max(pct_vale, linea.descuento if linea else 0) > carteles.beneficio(o):
         return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, z.get("laboratorio") or o.laboratorio, regular)
     return o
