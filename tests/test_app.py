@@ -1105,6 +1105,21 @@ def test_dni_cartel_no_esta_en_la_base(monkeypatch):
     assert "no está en la base de datos" in texto and "OSDOP" in texto and "ISSPSE" in texto
 
 
+def test_dni_y_medicamento_cruza_cobertura_especial_con_osdop(monkeypatch):
+    """22/12/2026: DNI + medicamento. Padrón de mentira con clave de prueba (20111222: afiliado + especial)."""
+    _padron_de_prueba(monkeypatch)
+    texto = _buscar_dni("20111222 sintrom 4 mg comp x 20")
+    assert "se puede cubrir como CRÓNICO" in texto and "Crónicos del 70 %" in texto
+    assert "confirmá la autorización en Zafiro" in texto
+    texto = _buscar_dni("dni 30111222 sintrom 4 mg comp x 20")  # monotributista, sin cobertura especial
+    assert "Cobertura General del 40 %" in texto and "no figura en Cobertura especial" in texto
+    assert "CRÓNICO" not in texto
+    texto = _buscar_dni("dni 12345678 sintrom 4 mg comp x 20")  # no es afiliado
+    assert "no figura como afiliado" in texto
+    texto = _buscar_dni("20111222 medicamentoinventadoxyz")
+    assert "no figura en el vademécum de OSDOP" in texto
+
+
 def test_dni_no_figura_dice_el_mes_del_padron(monkeypatch):
     from lector import padron
 
