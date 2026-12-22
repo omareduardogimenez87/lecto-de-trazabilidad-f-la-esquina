@@ -38,7 +38,6 @@ from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, inst
 import animaciones_carga
 import animacion
 import en_linea
-import ticket_ui
 import informe_precios
 import tablero
 import seccion_german
@@ -1081,7 +1080,6 @@ if links_propios.planilla_activa():
             st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", use_container_width=True)
         machete_codigos_operacion()
         machete_wifi()
-        ticket_ui.mostrar()
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:",
                        use_container_width=True)
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
@@ -1147,7 +1145,6 @@ if VERIFICADOR_PUBLICO:
                     ".st-key-iniciar_sesion_menu summary p { font-weight: 800; font-size: 1.05rem; color: #33691E; }</style>",
                     unsafe_allow_html=True)
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=":material/support_agent:", use_container_width=True)
-        ticket_ui.mostrar()  # 🧾 Imprimir WhatsApp Ventas Online (Edu, 18/12/2026)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
         if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
             machete_wifi()
@@ -4402,7 +4399,6 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=":material/price_check:", width="stretch")
         # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
         st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=":material/support_agent:", width="stretch")
-        ticket_ui.mostrar()  # Imprimí Cartel N° [logo WhatsApp] Ventas Online
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         machete_wifi()

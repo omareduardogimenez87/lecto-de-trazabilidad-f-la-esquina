@@ -40,11 +40,11 @@ def test_abre_sin_contrasena_y_solo_silvia_y_yessi(tmp_path, monkeypatch):
 def test_menu_con_lo_pedido(tmp_path, monkeypatch):
     at = _app(tmp_path, monkeypatch)
     html = " ".join(str(e.proto) for e in at.sidebar)
-    for esperado in ("Reporte a Germán", "Codigos Dto.% Laboratorio/Proveed.", "Imprimí Cartel N°", "Equipo TI", "Escáner de precios"):
+    for esperado in ("Reporte a Germán", "Codigos Dto.% Laboratorio/Proveed.", "Equipo TI", "Escáner de precios"):
         assert esperado in html
     assert "Precios Equipo Mitre" not in html and "Consulta clientes" not in html and "Ingresar a App" not in html
-    assert html.index("Reporte a Germán") < html.index("Codigos Dto.% Laboratorio/Proveed.") < html.index("Imprimí Cartel N°") \
-        < html.index("Equipo TI")
+    assert "Imprimí Cartel N°" not in html  # el cartel de ventas se imprime desde el reloj (Edu, 22/12/2026)
+    assert html.index("Reporte a Germán") < html.index("Codigos Dto.% Laboratorio/Proveed.") < html.index("Equipo TI")
 
 
 def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path, monkeypatch):
