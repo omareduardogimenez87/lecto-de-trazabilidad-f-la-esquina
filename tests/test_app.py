@@ -1907,3 +1907,20 @@ def test_perfil_omar_abre_el_tablero_y_los_demas_no_lo_ven():
         otro = _entrar(_con_perfiles(), clave)
         assert "btn_modo_tablero" not in [b.key for b in otro.button]
         assert "menu_modo_tablero" not in [b.key for b in otro.button]
+
+
+def test_pantalla_equipo_no_se_actualiza_sola_sin_precio_a_la_vista():
+    """Edu (22/12/2026): con varias PC abiertas el servidor se saturaba por las pantallas que se actualizaban solas cada medio
+    segundo y el 2º escaneo no entraba. Sin precio a la vista no hay actualización automática, y se escanean varios seguidos."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
+    at.query_params["consulta-precios"] = ""
+    at.run()
+    assert not at.exception
+    for cod in ("7795345125862", "7790375268725"):
+        at.text_input(key=f"pistola_{at.session_state['pistola_n'] if 'pistola_n' in at.session_state else 0}").input(cod).run()
+        assert not at.exception
+    assert len(at.session_state["tanda"]) == 2
+    at.session_state["_verif_hasta"] = 0  # se terminó el tiempo del precio: la pantalla queda quieta
+    at.run()
+    assert not at.exception
