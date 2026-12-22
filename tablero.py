@@ -1,4 +1,4 @@
-"""📊 Tablero de Omar (pedido de Edu, 20/12/2026): solo el perfil Omar, en el ☰ Menú.
+"""📊 Tablero de información (pedido de Edu, 20/12/2026): solo el perfil Omar, en el ☰ Menú.
 
 Cuatro solapas: Indicadores, Alertas, Uso por persona y Modo rápido de mostrador. Ventas y stock/vencimientos no
 salen de la app: Omar sube el informe de Zafiro (Excel o CSV) en "Cargar informes" y queda guardado. Hasta
@@ -387,7 +387,7 @@ def _solapa_cargar() -> None:
 
 def mostrar(lista_ofertas, vademecums: dict, hoy: date) -> None:
     """Pantalla del tablero. vademecums = {nombre de obra: lista de Cobertura}."""
-    st.markdown("### 📊 Tablero de Omar")
+    st.markdown("### 📊 Tablero de información")
     nombres = ["📈 Indicadores", "🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", "📥 Cargar informes"]
     sel = st.segmented_control("Tablero", nombres, default=nombres[0], key="tab_solapa", label_visibility="collapsed") or nombres[0]
     if sel == nombres[0]:
