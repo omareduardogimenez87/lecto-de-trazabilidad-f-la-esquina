@@ -54,3 +54,15 @@ def test_texto_porcentaje_varios():
 
     assert respuesta.texto_porcentaje(["40 %", "70 %"]) == "de 40 % a 70 % según la presentación"
     assert "Requiere autorización" in respuesta.texto_porcentaje(["Cobertura General del 40 %", "Requiere autorización"])
+
+
+def test_dni_con_medicamento():
+    from lector import padron
+
+    assert padron.dni_con_medicamento("25333620 sintrom 4 mg") == ("25333620", "sintrom 4 mg")
+    assert padron.dni_con_medicamento("dni 25.333.620 sintrom") == ("25333620", "sintrom")
+    assert padron.dni_con_medicamento("osdop 25333620 cronico sintrom")[1] == "sintrom"
+    assert padron.dni_con_medicamento("25333620") is None
+    assert padron.dni_con_medicamento("dni 25333620") is None
+    assert padron.dni_con_medicamento("troquel 4155803 sintrom") is None
+    assert padron.dni_con_medicamento("7795328053595 sintrom") is None

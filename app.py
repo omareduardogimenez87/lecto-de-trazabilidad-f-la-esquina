@@ -3089,6 +3089,48 @@ def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
         st.warning(AVISO_ISSPSE)
 
 
+def cartel_dni_y_medicamento(dni: str, medicamento: str, listas: list) -> None:
+    """DNI + medicamento (pedido de Edu, 22/12/2026): ¿OSDOP lo cubre y con qué %? Cruza la lista de Cobertura
+    especial del padrón con el vademécum de OSDOP (General 40 % / Crónicos 70 %). El padrón no guarda por qué
+    está en Cobertura especial, así que nunca se afirma que corresponda a este medicamento."""
+    fuente = vademecum.fuentes().get("osdop")
+    if not fuente:
+        st.info("💊 Todavía no está cargado el vademécum de OSDOP.")
+        return
+    lista = vademecum_cargado(str(fuente[1]), fuente[1].stat().st_mtime)
+    v = respuesta.cobertura(lista, medicamento)
+    m = respuesta.esc(medicamento.upper())
+    if v.estado != "si":
+        titulo = (f"⚠️ OSDOP: esa presentación de {m} no figura" if v.estado == "otra"
+                  else f"❌ {m} no figura en el vademécum de OSDOP")
+        st.markdown(respuesta.cartel("otra" if v.estado == "otra" else "no", titulo,
+                                     "Confirmalo en Zafiro antes de cobrar."), unsafe_allow_html=True)
+        return
+    cubre = respuesta.texto_porcentaje(v.porcentajes)
+    cronico = "Crónicos" in cubre
+    especial = "Cobertura especial" in listas
+    afiliado = any(n in listas for n in ("OSDOP", "OSDOP Monotributo"))
+    if especial and cronico:
+        titulo = f"✅ {m}: se puede cubrir como CRÓNICO (DNI {dni} en Cobertura especial)"
+        detalle = (f"{respuesta.esc(cubre)}. El padrón no dice por qué medicamento tiene la cobertura especial: "
+                   "confirmá la autorización en Zafiro.")
+        tipo = "si"
+    elif especial:
+        titulo = f"✅ {m}: {respuesta.esc(cubre)} (DNI {dni} en Cobertura especial)"
+        detalle = "Este producto no figura como crónico en el vademécum de OSDOP."
+        tipo = "si"
+    elif afiliado:
+        titulo = f"✅ {m}: {respuesta.esc(cubre)}"
+        detalle = ("El DNI no figura en Cobertura especial, así que el % crónico no se aplica."
+                   if cronico else "")
+        tipo = "si"
+    else:
+        titulo = f"⚠️ {m} está en el vademécum de OSDOP, pero el DNI {dni} no figura como afiliado"
+        detalle = f"{respuesta.esc(cubre)} (si fuera afiliado). Validalo en Zafiro."
+        tipo = "otra"
+    st.markdown(respuesta.cartel(tipo, titulo, detalle), unsafe_allow_html=True)
+
+
 def cartel_de_sucursal(suc: dict) -> None:
     """"bramed bolivia" -> ✅ SÍ / ❌ NO se trabaja en Bolivia, y en cuáles sí. Siempre con el aviso de referencia."""
     obra, dato, mitre, sucursal = respuesta.esc(suc["obra"]), suc["dato"], suc["mitre"], suc["sucursal"]
@@ -3626,7 +3668,8 @@ if consultas.ARCHIVO.exists():
                                              "No figura en el listado de médicos de la provincia cargado en la app."),
                             unsafe_allow_html=True)
             pregunta = ""
-        dni = padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None
+        dni_med = padron.dni_con_medicamento(pregunta) if pregunta.strip() else None
+        dni = dni_med[0] if dni_med else (padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None)
         if dni:
             # "25333620", "dni ..." o "issp ...": en qué listas figura (OSDOP, ISSPSE...) (sin nombre ni enfermedad).
             datos_padron, clave = padron.leer(), clave_del_padron()
@@ -3645,6 +3688,8 @@ if consultas.ARCHIVO.exists():
                              "Hasta corregirla, el resultado de esas listas no es confiable.")
                 listas = padron.consultar(datos_padron, dni, clave)
                 cartel_de_dni(dni, listas, datos_padron)
+                if dni_med:
+                    cartel_dni_y_medicamento(dni, dni_med[1], listas)
             pregunta, borrar_caja = "", True  # no buscar el número en el resto de la base
         cargadas = vademecum.fuentes()  # {"vale": ("Vale Salud", ruta)}
         cobertura = (consultas.medicamento_de_cobertura(pregunta, {k: (k,) for k in cargadas})
