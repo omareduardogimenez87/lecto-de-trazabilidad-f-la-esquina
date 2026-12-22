@@ -143,7 +143,11 @@ def _porcentajes(filas: list) -> list[str]:
     for c in filas:
         if c.porcentaje and c.porcentaje not in salida:
             salida.append(c.porcentaje)
-    return sorted(salida, key=lambda p: float(re.sub(r"[^\d.]", "", p.replace(",", ".")) or 0))
+    def primero(p: str) -> float:  # "40 % general · 70 % crónicos" -> 40; "Requiere autorización" -> 0
+        m = re.search(r"\d+(?:[.,]\d+)?", p)
+        return float(m.group().replace(",", ".")) if m else 0
+
+    return sorted(salida, key=primero)
 
 
 def texto_porcentaje(porcentajes: list[str]) -> str:
@@ -151,7 +155,9 @@ def texto_porcentaje(porcentajes: list[str]) -> str:
         return "sin % cargado"
     if len(porcentajes) == 1:
         return porcentajes[0]
-    return f"de {porcentajes[0]} a {porcentajes[-1]} según la presentación"
+    if all(re.fullmatch(r"\d+(?:[.,]\d+)? ?%", p) for p in porcentajes):
+        return f"de {porcentajes[0]} a {porcentajes[-1]} según la presentación"
+    return " / ".join(porcentajes[:3]) + (" …" if len(porcentajes) > 3 else "") + " (según la presentación)"
 
 
 COLORES = {

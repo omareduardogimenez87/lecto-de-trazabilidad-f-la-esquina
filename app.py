@@ -2772,7 +2772,7 @@ def tabla_de_vista(cual: str):
                              for m in medicos])
     if cual == "💊 Vademécums":
         filas = [{"Obra social": obra, "Producto": c.producto, "Laboratorio": c.laboratorio, "Droga": c.droga,
-                  "Cobertura": f"{c.porcentaje} %" if c.porcentaje else "", "Código": c.codigo}
+                  "Cobertura": c.porcentaje, "Código": c.codigo}
                  for obra, c in todos_los_vademecum()]
         return pd.DataFrame(filas) if filas else None
     if cual.startswith("🏥"):
