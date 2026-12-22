@@ -1330,7 +1330,7 @@ SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad
              # 11/12/2026 (Edu): solo en el perfil de Omar, entre Precios y Reportes a Germán.
              "modo_entrada": ("entrada", "📥 Bandeja de entrada"),
              # 20/12/2026 (Edu): tablero, alertas, uso por persona y modo rápido: solo en el ☰ Menú del perfil Omar.
-             "modo_tablero": ("tablero", "📊 Tablero de Omar")}
+             "modo_tablero": ("tablero", "📊 Tablero de información")}
 if perfiles.yo(PERFIL) == "Germán":  # Edu, 19/12/2026: para Germán su sección principal se llama Bandeja de Entrada
     SECCIONES["modo_german"] = ("reportes", "📥 Bandeja de Entrada")
 
@@ -4559,9 +4559,9 @@ with zona_entrada:
         seccion_entrada()
 
 
-# ------------------------------------------------------------ 📊 Tablero de Omar (20/12/2026, solo perfil Omar)
+# ------------------------------------------------------------ 📊 Tablero de información (20/12/2026, solo perfil Omar)
 def seccion_tablero() -> None:
-    if not desplegable("modo_tablero", "📊 Tablero de Omar", "Indicadores, alertas, uso por persona y modo rápido"):
+    if not desplegable("modo_tablero", "📊 Tablero de información", "Indicadores, alertas, uso por persona y modo rápido"):
         return
     with st.container(key="cuerpo_tablero"):
         _hoy = consultas.hoy_argentina()
