@@ -1,5 +1,6 @@
 """Consultas rápidas: busca en el archivo .md y sigue sus reglas (sin IA)."""
 
+import re
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -85,7 +86,9 @@ def test_la_app_muestra_consultas():
     at.text_input(key="consulta_txt").input(""); at.button(key="btn_buscar").click().run()
     # Accesos rápidos por grupo (Edu, 7/12/2026): Precios y ofertas, Medicamentos, Obras sociales, Personal.
     opciones = [o for p in at.pills if (p.key or "").startswith("acc_grupo_") for o in p.options]
-    assert {"🏷️ Ofertas", "🗄️ Cajones", "💊 Psicotrópicos y estupefacientes (ANMAT)"} <= set(opciones)
+    # Según la versión de Streamlit, las opciones de los botones vienen con o sin el emoji del principio.
+    sin_emoji = {re.sub(r"^[^\w]+", "", o) for o in opciones}
+    assert {"Ofertas", "Cajones", "Psicotrópicos y estupefacientes (ANMAT)"} <= sin_emoji
     at.session_state["consulta_cat"] = "🗄️ Cajones"
     at.run()
     assert not at.exception and any("CAJON 2-A" in str(d.value.values.tolist()) for d in at.dataframe)
