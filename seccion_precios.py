@@ -2430,6 +2430,9 @@ def validar_en_trazabilidad(clave: str) -> None:
         import quien_cambio
 
         quien_cambio.mostrar("omar")  # 🕵️ Trazabilidad de precios (pedido de Edu, 18/12/2026)
+        import experiencia
+
+        experiencia.mostrar("omar")  # 😊 Experiencia de clientes (pedido de Edu, 23/12/2026)
         import comparar_zafiro  # pantalla temporal del 11/12/2026: borrar cuando Omar termine
 
         comparar_zafiro.mostrar()
@@ -3661,6 +3664,10 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
     if LOGO_PUBLICO:
         st.markdown(LOGO_PUBLICO, unsafe_allow_html=True)
+    if not equipo and resultado_arriba:  # Edu, 23/12/2026: los clientes cuentan su experiencia con 5 caritas
+        import experiencia
+
+        experiencia.pedir()
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
         _escanear_con_foto()
     _cinta()  # "Felices Fiestas" abajo del escáner
