@@ -181,3 +181,51 @@ def test_osdop_pide_los_tres_y_la_clave():
     assert not av.revisar_osdop(_tres_excel()[:2], "c", "2027-01", None).ok
     assert not av.revisar_osdop(_tres_excel(), "", "2027-01", None).ok
     assert not av.revisar_osdop(_tres_excel(100), "c", "2027-01", None).ok  # incompleto
+
+
+def _otc_comercial(n=30):
+    return _xlsx([("Id", "Descripción", "Cod. Barra", "Proveedor", "OFERTA", "TIPO DE OFERTAS")]
+                 + [(f"{i:010d}", f"PRODUCTO {i}|comp.x 30", 7790000000000 + i, "Laboratorio X", 0.25 if i % 2 else 0.5, "NEGOCIADO") for i in range(n)])
+
+
+def test_otc_de_comercial_pide_fechas_y_se_convierte():
+    d = _otc_comercial()
+    assert av.revisar_ofertas_otc(d, "o.xlsx", None).pide_vigencia
+    rev = av.revisar_ofertas_otc(d, "o.xlsx", None, (date(2026, 12, 23), date(2027, 1, 7)))
+    assert rev.ok, rev.errores
+    assert "30** ofertas leídas" in " ".join(rev.resumen) and "2027-01-07" in " ".join(rev.resumen)
+    assert not av.revisar_ofertas_otc(d, "o.xlsx", None, (date(2027, 1, 7), date(2026, 12, 23))).ok
+
+
+def test_otc_ya_convertido_no_pide_fechas():
+    a = av.ARCHIVOS["ofertas_otc"]
+    assert not av.revisar_ofertas_otc((av.CONSULTAS / a.destino).read_bytes(), "x.xlsx", None).pide_vigencia
+
+
+def test_sucursales_sin_fecha_en_fila_1_se_la_pone(tmp_path):
+    from openpyxl import load_workbook
+    real = load_workbook(av.CONSULTAS / "Ofertas_Mes_Sucursales.xlsx")
+    real.worksheets[0].delete_rows(1)  # como llega de comercial: sin la fila de vigencia
+    b = io.BytesIO()
+    real.save(b)
+    assert av.revisar_ofertas_sucursales(b.getvalue(), "s.xlsx", None).pide_vigencia
+    hoy = date.today()
+    rev = av.revisar_ofertas_sucursales(b.getvalue(), "s.xlsx", None, (hoy, date(hoy.year + 1, 1, 3)))
+    assert rev.ok, rev.errores
+
+
+def test_zafiro_mas_vieja_pide_confirmar():
+    nueva = _zafiro_crudo()
+    vieja = av.revisar_zafiro(nueva.to_csv(index=False).encode(), "a.csv", None).datos
+    mas_vieja = nueva.copy()
+    mas_vieja.iloc[:, 5] = "01/11/2026"
+    rev = av.revisar_zafiro(mas_vieja.to_csv(index=False).encode(), "b.csv", vieja)
+    assert rev.ok and "MÁS VIEJA" in rev.confirmar
+    assert not av.revisar_zafiro(nueva.to_csv(index=False).encode(), "a.csv", vieja).confirmar
+
+
+def test_etiqueta_muestra_la_fecha_con_el_boton_cerrado(aislado):
+    assert av.etiqueta("zafiro").startswith("⚪") and "sin fecha de carga" in av.etiqueta("zafiro")
+    av._guardar_indice({"zafiro": {"clave": "zafiro", "fecha": "2026-12-20 10:00", "quien": "Omar", "nombre": "", "huella": "x", "resumen": ""}})
+    av.limpiar()
+    assert "Actualizado el 20/12/2026" in av.etiqueta("zafiro", date(2026, 12, 23)) and av.etiqueta("zafiro", date(2026, 12, 23)).startswith("🟢")

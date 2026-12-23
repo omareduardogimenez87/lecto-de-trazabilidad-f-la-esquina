@@ -45,6 +45,8 @@ class Revision:
     avisos: list[str] = field(default_factory=list)
     resumen: list[str] = field(default_factory=list)  # qué trae y qué cambia
     datos: bytes = b""
+    pide_vigencia: bool = False  # el archivo no trae fechas: Omar las pone en pantalla
+    confirmar: str = ""  # si no está vacío, hay que tildar "guardar igual" antes de guardar
 
     @property
     def ok(self) -> bool:
@@ -61,7 +63,7 @@ class Archivo:
     cada_dias: int  # cada cuántos días toca de nuevo
     que_subir: str
     tipos: tuple[str, ...]
-    revisar: Callable[[bytes, str, bytes | None], Revision] | None  # None = tiene su propia pantalla (OSDOP)
+    revisar: Callable[..., Revision] | None  # None = tiene su propia pantalla (OSDOP)
 
 
 # ------------------------------------------------------------ lector de tablas (Excel o CSV)
@@ -92,6 +94,10 @@ def _columna(df: pd.DataFrame, *claves: str, exacto: bool = False) -> str | None
             if p == clave or (not exacto and re.search(rf"(^| ){re.escape(clave)}( |$)", p)):
                 return c
     return None
+
+
+def _dmy(iso: str) -> str:
+    return f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}"
 
 
 def _fecha_iso(valor) -> str:
@@ -164,6 +170,13 @@ def revisar_zafiro(datos: bytes, nombre: str, actual: bytes | None) -> Revision:
             rev.resumen.append(f"Contra la lista cargada: **{len(nvo.index.difference(ant.index))}** artículos nuevos, "
                                f"**{len(ant.index.difference(nvo.index))}** que ya no figuran, **{sube}** subieron de precio "
                                f"y **{baja}** bajaron.")
+            f_nueva = nuevo["fecha"].replace("", pd.NA).dropna().max()
+            f_vieja = ant["fecha"].replace("", pd.NA).dropna().max()
+            if pd.notna(f_nueva) and pd.notna(f_vieja):
+                rev.resumen.append(f"Último cambio de precio en el archivo: {_dmy(f_nueva)} (la lista cargada llega al {_dmy(f_vieja)}).")
+                if f_nueva < f_vieja:
+                    rev.confirmar = ("⚠️ Esta lista es MÁS VIEJA que la que está cargada: los precios \"bajarían\" porque son de antes. "
+                                     "Si la subís por error, pisás precios nuevos con viejos.")
             if len(ant) and len(nuevo) < 0.8 * len(ant):
                 rev.avisos.append("Trae más de un 20% menos artículos que la lista actual: revisá que sea la completa.")
         except Exception:
@@ -192,18 +205,159 @@ def _revisar_excel(datos: bytes, minimo_filas: int, buscar: tuple[str, ...], que
     return rev
 
 
-def revisar_ofertas_sucursales(datos: bytes, nombre: str, actual: bytes | None) -> Revision:
-    rev = _revisar_excel(datos, 20, ("vigencia",), "el Excel de ofertas de sucursales (la fila 1 dice la vigencia)")
+# ------------------------------------------------------------ Ofertas OTC: el Excel tal como llega de comercial
+TIPO_OTC = {"NEGOCIADO": "Negociado", "POR LIQUIDACION": "Por liquidación", "VALIDACION": "Se valida",
+            "VALE SALUD": "Vale Salud: venta libre, para todos los clientes; en Zafiro se valida con los fidelizados de Mi Esquina"}
+
+
+def _partir(d: str) -> tuple[str, str]:
+    d = " ".join(str(d).split())
+    if "|" in d:
+        a, b = d.split("|", 1)
+        return a.strip(), b.strip()
+    w = d.split(" ")
+    for i, x in enumerate(w):
+        if re.search(r"[a-z]", x):
+            if i > 0 and re.fullmatch(r"[\d.,]+", w[i - 1]) and re.match(r"(mg|g|ml|mcg)\b", x):
+                i -= 1
+            return " ".join(w[:i]), " ".join(w[i:])
+    return d, ""
+
+
+def _laboratorio(s) -> str:
+    s = re.sub(r"\s+0$", "", str(s or "")).strip().replace("¢", "ó")
+    s = " ".join(s.split())
+    return {"Biosintex Retai0": "Biosintex", "GlaxoSmithKline0": "GlaxoSmithKline", "Opella Healthca0": "Opella Healthcare"}.get(s, s)
+
+
+def es_otc_de_comercial(datos: bytes) -> bool:
+    """True si es el Excel crudo de comercial (Id, Descripción, Cod. Barra, Proveedor, OFERTA, TIPO DE OFERTAS)."""
+    from openpyxl import load_workbook
+    fila = next(load_workbook(io.BytesIO(datos), read_only=True, data_only=True).worksheets[0].iter_rows(max_row=1, values_only=True), ())
+    cols = [_plano(c) for c in fila]
+    return "cod barra" in cols and "oferta" in cols and "hasta" not in cols
+
+
+def convertir_otc(datos: bytes, desde: date, hasta: date) -> bytes:
+    """Pasa el Excel de comercial al formato de consultas/Ofertas_OTC_completo.xlsx (el mismo de herramientas/convertir_ofertas_otc.py)."""
+    from openpyxl import Workbook, load_workbook
+    from openpyxl.styles import Font, PatternFill
+    filas = [r for r in load_workbook(io.BytesIO(datos), data_only=True).worksheets[0].iter_rows(min_row=2, values_only=True) if r[1]]
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Ofertas OTC"
+    ws.append([f"OFERTAS OTC – FARMACIA LA ESQUINA (vigencia {desde:%d-%m} al {hasta:%d-%m})"])
+    ws.append(['Celdas amarillas = precio regular a completar. "Paga el cliente" y "Precio por unidad" se calculan solas. Hasta nuevo aviso '
+               'los 50% se muestran como -50% (no 2x1). Fuente: Excel "Ofertas Otc" de comercial. La nota dice el tipo de oferta del Excel.'])
+    ws.append([])
+    ws.append(["Id", "Producto", "Presentación", "Cod. Barra", "Laboratorio", "Oferta", "% Desc.", "Precio regular", "Unidades",
+               "Paga el cliente", "Precio por unidad", "Desde", "Hasta", "Nota"])
+    for c in ws[4]:
+        c.font = Font(bold=True)
+    amarillo = PatternFill("solid", fgColor="FFFF00")
+    for r in filas:
+        idp, desc, cod, prov, of, tipo = (list(r) + [None] * 6)[:6]
+        prod, pres = _partir(desc)
+        if isinstance(of, str) and of.replace(" ", "").lower() == "2x1":
+            oferta, pct = "2x1", None
+        elif of is not None and abs(float(of) - 0.5) < 0.005:
+            oferta, pct = "2x1 / 50%", 0.5
+        else:
+            oferta, pct = "Descuento", float(of)
+        n = ws.max_row + 1
+        ws.append([idp, prod, pres, str(cod) if cod else None, _laboratorio(prov), oferta, pct, None,
+                   f'=IF(OR(F{n}="2x1",F{n}="2x1 / 50%"),2,IF(F{n}="3x2",3,1))',
+                   f'=IF(H{n}="","",IF(OR(F{n}="2x1",F{n}="2x1 / 50%"),H{n},IF(F{n}="3x2",H{n}*2,IF(F{n}="2da unidad",H{n}+H{n}*(1-G{n}),H{n}*(1-G{n})))))',
+                   f'=IF(J{n}="","",J{n}/I{n})', datetime.combine(desde, datetime.min.time()),
+                   datetime.combine(hasta, datetime.min.time()), TIPO_OTC.get(str(tipo).strip(), tipo)])
+        ws[f"G{n}"].number_format = "0%"
+        ws[f"H{n}"].fill = amarillo
+        for k in "HJK":
+            ws[f"{k}{n}"].number_format = '"$"#,##0.00'
+        for k in "LM":
+            ws[f"{k}{n}"].number_format = "dd/mm/yyyy"
+    for k, w in zip("ABCDEFGHIJKLMN", [12, 38, 30, 16, 20, 12, 8, 14, 9, 14, 14, 11, 11, 18]):
+        ws.column_dimensions[k].width = w
+    salida = io.BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+_VIGENCIA = re.compile(r"vigencia\D*\d{1,2}[-/]\d{1,2}\D+\d{1,2}[-/]\d{1,2}", re.I)
+
+
+def _tiene_vigencia(datos: bytes) -> bool:
+    from openpyxl import load_workbook
+    filas = load_workbook(io.BytesIO(datos), read_only=True, data_only=True).worksheets[0].iter_rows(max_row=5, values_only=True)
+    return any(_VIGENCIA.search(str(c or "")) for f in filas for c in f)
+
+
+def con_vigencia(datos: bytes, desde: date, hasta: date, titulo: str) -> bytes:
+    """Agrega arriba la fila "TITULO (vigencia dd-mm al dd-mm)" que lee el lector de ofertas del mes."""
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(datos))
+    wb.worksheets[0].insert_rows(1)
+    wb.worksheets[0]["A1"] = f"{titulo} (vigencia {desde:%d-%m} al {hasta:%d-%m})"
+    salida = io.BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+def _chequear_fechas(rev: Revision, vigencia) -> bool:
+    if vigencia and vigencia[1] < vigencia[0]:
+        rev.errores.append("La fecha \"hasta\" es anterior a la \"desde\".")
+        return False
+    return True
+
+
+def revisar_ofertas_sucursales(datos: bytes, nombre: str, actual: bytes | None, vigencia=None) -> Revision:
+    """Excel de ofertas de sucursales tal como llega de comercial. Si no trae la fila "vigencia dd-mm al dd-mm", se piden las fechas."""
+    rev = Revision()
+    try:
+        tiene = _tiene_vigencia(datos)
+    except Exception as e:
+        rev.errores.append(f"No pude abrir el Excel: {e}")
+        return rev
+    if not tiene:
+        if not vigencia:
+            rev.pide_vigencia = True
+            rev.resumen.append("Este Excel no trae las fechas de vigencia: poné desde cuándo y hasta cuándo valen las ofertas.")
+            return rev
+        if not _chequear_fechas(rev, vigencia):
+            return rev
+        datos = con_vigencia(datos, *vigencia, "OFERTAS SUCURSALES")
+    rev = _revisar_excel(datos, 20, ("vigencia",), "el Excel de ofertas de sucursales")
     if rev.ok:
         _ofertas_comparar(rev, datos, actual, mes=True)
     return rev
 
 
-def revisar_ofertas_otc(datos: bytes, nombre: str, actual: bytes | None) -> Revision:
-    rev = _revisar_excel(datos, 20, ("cod", "barra", "ean"), "el Excel de ofertas OTC")
-    if rev.ok:
-        _ofertas_comparar(rev, datos, actual, mes=False)
-    return rev
+def revisar_ofertas_otc(datos: bytes, nombre: str, actual: bytes | None, vigencia=None) -> Revision:
+    """Excel de ofertas OTC tal como llega de comercial (se convierte solo) o ya convertido."""
+    rev = Revision()
+    try:
+        crudo = es_otc_de_comercial(datos)
+    except Exception as e:
+        rev.errores.append(f"No pude abrir el Excel: {e}")
+        return rev
+    if crudo:
+        if not vigencia:
+            rev.pide_vigencia = True
+            rev.resumen.append("Es el Excel de comercial: no trae fechas. Poné desde cuándo y hasta cuándo valen las ofertas.")
+            return rev
+        if not _chequear_fechas(rev, vigencia):
+            return rev
+        try:
+            datos = convertir_otc(datos, *vigencia)
+        except Exception as e:
+            rev.errores.append(f"No pude convertir el Excel de comercial: {e}")
+            return rev
+        rev.resumen.append("Convertido del formato de comercial. Sin precios regulares: salen de Zafiro por código de barras.")
+    rev2 = _revisar_excel(datos, 20, ("cod", "barra", "ean"), "el Excel de ofertas OTC")
+    rev2.resumen = rev.resumen + rev2.resumen
+    if rev2.ok:
+        _ofertas_comparar(rev2, datos, actual, mes=False)
+    return rev2
 
 
 def _ofertas_comparar(rev: Revision, datos: bytes, actual: bytes | None, mes: bool) -> None:
@@ -344,10 +498,10 @@ ARCHIVOS: dict[str, Archivo] = {a.clave: a for a in (
     Archivo("zafiro", "Lista de precios de Zafiro", "💲", "Zafiro_Precios.csv", "cuando hay lista nueva", 30,
             "La lista de precios de venta de Zafiro Mitre (Excel o CSV, completa).", ("xlsx", "xls", "csv"), revisar_zafiro),
     Archivo("ofertas_sucursales", "Ofertas de sucursales", "🏷️", "Ofertas_Mes_Sucursales.xlsx", "cada quincena", 15,
-            "El Excel de descuentos comerciales que manda comercial (la fila 1 dice la vigencia).", ("xlsx",),
+            "El Excel de descuentos comerciales de comercial, tal como llega (si no trae fechas, las ponés).", ("xlsx",),
             revisar_ofertas_sucursales),
     Archivo("ofertas_otc", "Ofertas OTC", "💊", "Ofertas_OTC_completo.xlsx", "cada mes", 30,
-            "El Excel de ofertas OTC ya armado (el que sale de convertir_ofertas_otc).", ("xlsx",), revisar_ofertas_otc),
+            "El Excel de ofertas OTC de comercial, tal como llega (después ponés las fechas).", ("xlsx",), revisar_ofertas_otc),
     Archivo("proveedores", "Acciones de proveedores", "🧴", "Acciones_Proveedores_Mes.xlsx", "cada mes", 30,
             "El Excel con una solapa por proveedor (Loreal, Isdin, Cetaphil...).", ("xlsx",), revisar_proveedores),
     Archivo("osdop", "Padrón de OSDOP", "🪪", "padron_osdop.json", "cada mes", 30,
@@ -559,3 +713,13 @@ def estado(clave: str, hoy: date | None = None) -> tuple[str, str]:
     if dias >= a.cada_dias - 5:
         return "naranja", texto + f" · toca en {a.cada_dias - dias} días"
     return "verde", texto
+
+
+def etiqueta(clave: str, hoy: date | None = None) -> str:
+    """Título del botón cerrado: punto de color + nombre + 'Actualizado el dd/mm/aaaa' (o 'sin fecha de carga')."""
+    a = ARCHIVOS[clave]
+    color, _ = estado(clave, hoy)
+    punto = {"verde": "🟢", "naranja": "🟠", "rojo": "🔴", "gris": "⚪"}[color]
+    u = ultima_carga(clave)
+    cuando = f"Actualizado el {u['fecha']:%d/%m/%Y}" if u else "sin fecha de carga"
+    return f"{punto} {a.icono} {a.titulo} · {cuando}"

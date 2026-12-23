@@ -455,11 +455,11 @@ def _archivos_periodicos() -> None:
     av.sincronizar()
     for clave, a in av.ARCHIVOS.items():
         color, texto = av.estado(clave)
-        with st.expander(f"{a.icono} {a.titulo} · {a.frecuencia}", expanded=False):
+        with st.expander(av.etiqueta(clave), expanded=False):
             st.markdown(f"<span style='color:{_COLOR[color]};font-weight:bold'>●</span> {texto}", unsafe_allow_html=True)
             if st.session_state.get("av_aviso", ("", ""))[0] == clave:
                 st.success(st.session_state["av_aviso"][1])
-            st.caption(a.que_subir)
+            st.caption(f"{a.que_subir} · {a.frecuencia.capitalize()}.")
             if clave == "osdop":
                 _osdop(av, a)
                 continue
@@ -468,6 +468,13 @@ def _archivos_periodicos() -> None:
                 datos = arch.getvalue()
                 try:
                     rev = a.revisar(datos, arch.name, av.actual(clave))
+                    if rev.pide_vigencia:
+                        for linea in rev.resumen:
+                            st.info(linea)
+                        c1, c2 = st.columns(2)
+                        desde = c1.date_input("Vigente desde", value=date.today(), format="DD/MM/YYYY", key=f"av_d_{clave}")
+                        hasta = c2.date_input("Vigente hasta", value=date.today() + timedelta(days=14), format="DD/MM/YYYY", key=f"av_h_{clave}")
+                        rev = a.revisar(datos, arch.name, av.actual(clave), vigencia=(desde, hasta))
                 except Exception as e:
                     rev = av.Revision(errores=[f"No pude revisar el archivo: {e}"])
                 for e in rev.errores:
@@ -476,7 +483,11 @@ def _archivos_periodicos() -> None:
                     st.markdown("- " + linea)
                 for w in rev.avisos:
                     st.warning(w)
-                if rev.ok and st.button("💾 Guardar", key=f"av_g_{clave}", type="primary"):
+                seguro = True
+                if rev.confirmar:
+                    st.error(rev.confirmar)
+                    seguro = st.checkbox("Sé lo que hago, guardar igual", key=f"av_c_{clave}")
+                if rev.ok and seguro and st.button("💾 Guardar", key=f"av_g_{clave}", type="primary"):
                     try:
                         av.guardar(clave, rev, arch.name, "Omar")
                         olvidar()
