@@ -111,7 +111,16 @@ function verificador_ok(c) {
   return (10 - suma % 10) % 10 === ult;
 }
 let espera = null;
-function cargar(caja) {
+// Edu, 22/12/2026: la pistola manda su propio Enter enseguida; el Enter automático (150 ms después) llegaba cuando la
+// pantalla todavía no había cambiado la caja y mandaba el mismo código dos veces: se perdían escaneos. Ahora el Enter
+// automático solo va si no hubo uno de verdad, y solo en la caja actual.
+function al_enter(e) { if (e.isTrusted && e.key === 'Enter') w.__enter_real = Date.now(); }
+if (w.__al_enter_pistola) doc.removeEventListener('keydown', w.__al_enter_pistola, true);
+w.__al_enter_pistola = al_enter;
+doc.addEventListener('keydown', al_enter, true);
+function cargar(caja, desde) {
+  if (!caja.isConnected || caja !== doc.querySelector('.st-key-pistola input')) return;
+  if ((w.__enter_real || 0) >= desde) return;  // ya lo mandó la pistola con su Enter
   caja.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true}));
 }
 function al_tipear(e) {
@@ -120,8 +129,9 @@ function al_tipear(e) {
   clearTimeout(espera);
   const c = (caja.value || '').replace(/\\D/g, '');
   if (c.length !== (caja.value || '').trim().length || !verificador_ok(c || '0')) return;
-  if (c.length === 13 || c.length === 14) espera = setTimeout(() => cargar(caja), 150);
-  else if (c.length === 8 || c.length === 12) espera = setTimeout(() => cargar(caja), 1000);
+  const desde = Date.now();
+  if (c.length === 13 || c.length === 14) espera = setTimeout(() => cargar(caja, desde), 150);
+  else if (c.length === 8 || c.length === 12) espera = setTimeout(() => cargar(caja, desde), 1000);
 }
 // Un solo "escuchador" aunque la pantalla se dibuje muchas veces: se saca el anterior.
 if (window.parent.__pistola_auto) doc.removeEventListener('input', window.parent.__pistola_auto, true);
@@ -597,13 +607,33 @@ def _sumar_codigo(codigo: str) -> None:
         st.toast(f"🏷️ Otro cartel del código {codigo}: van {n}.")
 
 
+def _textos_de_la_pistola() -> list[str]:
+    """Lo que se escribió en la caja de escanear y todavía no se procesó, en orden.
+
+    Edu, 22/12/2026: la caja se renueva tras cada lectura (clave pistola_N). Con la nube lenta, el aviso de una lectura
+    llegaba cuando ya se había pasado a la caja siguiente, se leía la caja vacía y el producto se perdía. Ahora se
+    miran todas las cajas con texto que no se procesaron, sin depender de cuál es la actual."""
+    hechas = st.session_state.setdefault("_pistola_hechas", set())
+    claves = sorted(int(k[8:]) for k in list(st.session_state.keys()) if re.fullmatch(r"pistola_\d+", str(k)))
+    textos = []
+    for k in claves:
+        if k in hechas:
+            continue
+        texto = str(st.session_state.get(f"pistola_{k}", "") or "").strip()
+        if texto:
+            hechas.add(k)
+            textos.append(texto)
+    st.session_state["pistola_n"] = max([st.session_state.get("pistola_n", 0)] + [k + 1 for k in claves])
+    return textos
+
+
 def al_escanear() -> None:
     """Se llama cuando la pistola manda el Enter."""
-    n = st.session_state.get("pistola_n", 0)
-    escrito = str(st.session_state.get(f"pistola_{n}", "") or "").strip()
-    # El campo se limpia solo: en vez de borrarlo, se pone uno nuevo y vacío (en el celular,
-    # borrar el texto desde la app no siempre se veía y quedaba el código anterior).
-    st.session_state["pistola_n"] = n + 1
+    for escrito in _textos_de_la_pistola():
+        _procesar_escaneo(escrito)
+
+
+def _procesar_escaneo(escrito: str) -> None:
     # Verificador (Edu, 18/12/2026): si escriben un nombre en vez de un código, se buscan sugerencias.
     if st.session_state.get("_modo_verificador") and re.search(r"[A-Za-zÁÉÍÓÚáéíóúÑñ]", escrito):
         st.session_state["_busqueda_nombre"] = escrito
@@ -3347,9 +3377,11 @@ def _consultar_codigo(codigo: str) -> None:
 
 
 def _al_consultar() -> None:
-    n = st.session_state.get("pistola_n", 0)
-    escrito = str(st.session_state.get(f"pistola_{n}", "") or "").strip()
-    st.session_state["pistola_n"] = n + 1
+    for escrito in _textos_de_la_pistola():
+        _procesar_consulta(escrito)
+
+
+def _procesar_consulta(escrito: str) -> None:
     if re.search(r"[A-Za-zÁÉÍÓÚáéíóúÑñ]", escrito):
         st.session_state["_busqueda_nombre"] = escrito
         return
