@@ -61,7 +61,7 @@ class Archivo:
     cada_dias: int  # cada cuántos días toca de nuevo
     que_subir: str
     tipos: tuple[str, ...]
-    revisar: Callable[[bytes, str, bytes | None], Revision]
+    revisar: Callable[[bytes, str, bytes | None], Revision] | None  # None = tiene su propia pantalla (OSDOP)
 
 
 # ------------------------------------------------------------ lector de tablas (Excel o CSV)
@@ -119,7 +119,7 @@ def revisar_zafiro(datos: bytes, nombre: str, actual: bytes | None) -> Revision:
     c_desc = _columna(df, "descripcion", "producto", "nombre")
     c_lab = _columna(df, "laboratorio", "laborat")
     c_fecha = _columna(df, "fecha")
-    c_id = _columna(df, "id", exacto=True) or _columna(df, "codigo articulo", "cod articulo", "codigo art", "articulo")
+    c_id = _columna(df, "id", exacto=True) or _columna(df, "codigo id", "codigo articulo", "cod articulo", "codigo art", "articulo")
     faltan = [n for n, c in (("código de barras", c_ean), ("precio", c_precio), ("descripción", c_desc)) if not c]
     if faltan:
         rev.errores.append("Este archivo no parece la lista de precios de Zafiro: no encuentro la columna de "
@@ -259,6 +259,87 @@ def revisar_proveedores(datos: bytes, nombre: str, actual: bytes | None) -> Revi
     return rev
 
 
+# ------------------------------------------------------------ Padrón OSDOP (3 Excel, solo códigos cifrados)
+def _filas_osdop(datos: bytes) -> list[dict]:
+    from openpyxl import load_workbook
+    todas = list(load_workbook(io.BytesIO(datos), read_only=True, data_only=True).worksheets[0].iter_rows(values_only=True))
+    if not todas:
+        return []
+    enc = [str(c or "").split(",")[0].strip().upper() for c in todas[0]]
+    return [dict(zip(enc, f)) for f in todas[1:]]
+
+
+def _tipo_osdop(nombre: str, filas: list[dict]) -> str:
+    """'osdop', 'mono' (monotributo) o 'especial' (cobertura especial, sin DOC) según el archivo."""
+    cols = set(filas[0]) if filas else set()
+    if "DOC" not in cols:
+        return "especial"
+    return "mono" if "mono" in nombre.lower() else "osdop"
+
+
+def revisar_osdop(archivos: list[tuple[str, bytes]], clave: str, mes: str, actual: bytes | None) -> Revision:
+    """Arma el padrón de OSDOP del mes con los 3 Excel (afiliados, monotributistas y cobertura especial).
+    Guarda solo un código cifrado de cada DNI (sin nombres, domicilios ni enfermedades)."""
+    from lector import padron
+    rev = Revision()
+    if not clave:
+        rev.errores.append("Falta la clave del padrón (padron_clave) en Secrets.")
+        return rev
+    if len(archivos) != 3:
+        rev.errores.append(f"Subí los 3 Excel juntos (afiliados, monotributistas y cobertura especial); subiste {len(archivos)}.")
+        return rev
+    por_tipo: dict[str, list[dict]] = {}
+    try:
+        for nombre, datos in archivos:
+            filas = _filas_osdop(datos)
+            tipo = _tipo_osdop(nombre, filas)
+            if tipo in por_tipo:
+                rev.errores.append("Dos de los archivos parecen ser el mismo tipo. El de monotributistas tiene que llevar "
+                                   "\"mono\" en el nombre.")
+                return rev
+            por_tipo[tipo] = filas
+    except Exception as e:
+        rev.errores.append(f"No pude leer uno de los Excel: {e}")
+        return rev
+    if set(por_tipo) != {"osdop", "mono", "especial"}:
+        rev.errores.append("No reconozco los 3 archivos. Tienen que ser: afiliados (columna DOC), monotributistas "
+                           "(columna DOC y \"mono\" en el nombre) y cobertura especial (sin DOC).")
+        return rev
+    nro_a_dni, listas = {}, {}
+    for nombre_lista, tipo in (("OSDOP", "osdop"), ("OSDOP Monotributo", "mono")):
+        cods = set()
+        for f in por_tipo[tipo]:
+            if f.get("DOC"):
+                dni = str(int(float(f["DOC"])))
+                nro_a_dni[str(f.get("NROSDOP") or "").split(".")[0]] = dni
+                cods.add(padron.codigo(dni, clave))
+        listas[nombre_lista] = sorted(cods)
+    esp = set()
+    for f in por_tipo["especial"]:
+        dni = nro_a_dni.get(str(f.get("NROSDOP") or "").split(".")[0])
+        if dni:
+            esp.add(padron.codigo(dni, clave))
+    listas["Cobertura especial"] = sorted(esp)
+    if len(listas["OSDOP"]) < 1000:
+        rev.errores.append(f"El padrón de afiliados trae solo {len(listas['OSDOP'])} DNI: parece incompleto. No lo guardo.")
+        return rev
+    rev.datos = json.dumps({"mes": mes, "control": padron.control(clave), "listas": listas}, ensure_ascii=False).encode("utf-8")
+    ant = {}
+    if actual:
+        try:
+            ant = json.loads(actual).get("listas", {})
+        except Exception:
+            ant = {}
+    for nombre_lista, cods in listas.items():
+        linea = f"**{nombre_lista}:** {len(cods)} DNI"
+        if nombre_lista in ant:
+            viejo = set(ant[nombre_lista])
+            linea += f" · altas {len(set(cods) - viejo)} · bajas {len(viejo - set(cods))}"
+        rev.resumen.append(linea)
+    rev.resumen.append(f"Mes: {mes}. Se guardan solo códigos cifrados: no queda ningún DNI ni nombre.")
+    return rev
+
+
 ARCHIVOS: dict[str, Archivo] = {a.clave: a for a in (
     Archivo("zafiro", "Lista de precios de Zafiro", "💲", "Zafiro_Precios.csv", "cuando hay lista nueva", 30,
             "La lista de precios de venta de Zafiro Mitre (Excel o CSV, completa).", ("xlsx", "xls", "csv"), revisar_zafiro),
@@ -269,6 +350,9 @@ ARCHIVOS: dict[str, Archivo] = {a.clave: a for a in (
             "El Excel de ofertas OTC ya armado (el que sale de convertir_ofertas_otc).", ("xlsx",), revisar_ofertas_otc),
     Archivo("proveedores", "Acciones de proveedores", "🧴", "Acciones_Proveedores_Mes.xlsx", "cada mes", 30,
             "El Excel con una solapa por proveedor (Loreal, Isdin, Cetaphil...).", ("xlsx",), revisar_proveedores),
+    Archivo("osdop", "Padrón de OSDOP", "🪪", "padron_osdop.json", "cada mes", 30,
+            "Los 3 Excel del mes juntos: afiliados, monotributistas (con \"mono\" en el nombre) y cobertura especial.",
+            ("xlsx",), None),
 )}
 
 

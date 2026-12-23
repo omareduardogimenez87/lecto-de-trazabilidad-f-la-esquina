@@ -383,6 +383,7 @@ def _padron_isspse(clave: str) -> None:
 
 
 def _solapa_cargar(clave: str = "") -> None:
+    _CLAVE_PADRON[0] = clave
     _archivos_periodicos()
     st.divider()
     _ayuda("Subí el informe de Zafiro como Excel o CSV. La app adivina las columnas; si alguna está mal, cambiala acá. "
@@ -419,6 +420,29 @@ def _solapa_cargar(clave: str = "") -> None:
     _padron_isspse(clave)
 
 
+def _osdop(av, a) -> None:
+    clave = _CLAVE_PADRON[0]
+    arch = st.file_uploader("Los 3 Excel", type=list(a.tipos), accept_multiple_files=True, key="av_osdop", label_visibility="collapsed")
+    if arch:
+        mes = st.text_input("Mes", value=date.today().strftime("%Y-%m"), key="av_osdop_mes")
+        rev = av.revisar_osdop([(f.name, f.getvalue()) for f in arch], clave, mes.strip(), av.actual("osdop"))
+        for e in rev.errores:
+            st.error(e)
+        for linea in rev.resumen:
+            st.markdown("- " + linea)
+        if rev.ok and st.button("💾 Guardar", key="av_g_osdop", type="primary"):
+            av.guardar("osdop", rev, ", ".join(f.name for f in arch), "Omar")
+            st.session_state["av_aviso"] = ("osdop", "Listo: guardado. Ya se usa en el Asistente.")
+            st.session_state.pop("av_osdop", None)
+            st.rerun()
+    if av.hay_anterior("osdop") and st.button("↩️ Volver a la versión anterior", key="av_v_osdop"):
+        if av.volver_a_anterior("osdop", "Omar"):
+            st.session_state["av_aviso"] = ("osdop", "Listo, volvió a la versión anterior.")
+            st.rerun()
+        st.error("No hay versión anterior.")
+
+
+_CLAVE_PADRON = [""]
 _COLOR = {"verde": "#2e9e44", "naranja": "#e8900c", "rojo": "#d33", "gris": "#999"}
 
 
@@ -433,7 +457,12 @@ def _archivos_periodicos() -> None:
         color, texto = av.estado(clave)
         with st.expander(f"{a.icono} {a.titulo} · {a.frecuencia}", expanded=False):
             st.markdown(f"<span style='color:{_COLOR[color]};font-weight:bold'>●</span> {texto}", unsafe_allow_html=True)
+            if st.session_state.get("av_aviso", ("", ""))[0] == clave:
+                st.success(st.session_state["av_aviso"][1])
             st.caption(a.que_subir)
+            if clave == "osdop":
+                _osdop(av, a)
+                continue
             arch = st.file_uploader("Archivo", type=list(a.tipos), key=f"av_{clave}", label_visibility="collapsed")
             if arch:
                 datos = arch.getvalue()
@@ -451,11 +480,16 @@ def _archivos_periodicos() -> None:
                     try:
                         av.guardar(clave, rev, arch.name, "Omar")
                         olvidar()
-                        st.success("Listo: guardado. Ya se usa en toda la app.")
+                        st.session_state["av_aviso"] = (clave, "Listo: guardado. Ya se usa en toda la app.")
+                        st.session_state.pop(f"av_{clave}", None)
+                        st.rerun()
                     except Exception as e:
                         st.error(f"No se pudo guardar: {e}")
             if av.hay_anterior(clave) and st.button("↩️ Volver a la versión anterior", key=f"av_v_{clave}"):
-                st.success("Listo, volvió a la versión anterior.") if av.volver_a_anterior(clave, "Omar") else st.error("No hay versión anterior.")
+                if av.volver_a_anterior(clave, "Omar"):
+                    st.session_state["av_aviso"] = (clave, "Listo, volvió a la versión anterior.")
+                    st.rerun()
+                st.error("No hay versión anterior.")
 
 
 def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "") -> None:

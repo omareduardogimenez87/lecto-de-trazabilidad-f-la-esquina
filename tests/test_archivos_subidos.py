@@ -145,3 +145,39 @@ def test_nube_guarda_en_la_planilla_y_vuelve_tras_reiniciar(aislado, monkeypatch
     av.sincronizar(forzar=True)
     assert (aislado / "Zafiro_Precios.csv").read_bytes() == rev.datos
     assert datetime.fromtimestamp((aislado / "Zafiro_Precios.csv").stat().st_mtime).date() == registro.ahora().date()
+
+
+def _xlsx(filas):
+    from openpyxl import Workbook
+    wb = Workbook()
+    for f in filas:
+        wb.active.append(f)
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def _tres_excel(n=1200):
+    osdop = _xlsx([("NROSDOP", "DOC", "NOMBRE")] + [(str(i), 20000000 + i, "X") for i in range(n)])
+    mono = _xlsx([("NROSDOP", "DOC")] + [(str(5000 + i), 30000000 + i) for i in range(50)])
+    esp = _xlsx([("NROSDOP", "DETALLE")] + [(str(i), "enfermedad") for i in range(10)])
+    return [("osdop.xlsx", osdop), ("osdop_monotrib.xlsx", mono), ("cobertura.xlsx", esp)]
+
+
+def test_osdop_arma_solo_codigos_y_no_guarda_datos_personales(aislado):
+    import json
+    rev = av.revisar_osdop(_tres_excel(), "clave-secreta", "2027-01", None)
+    assert rev.ok, rev.errores
+    texto = rev.datos.decode()
+    assert "20000005" not in texto and "enfermedad" not in texto
+    listas = json.loads(texto)["listas"]
+    assert len(listas["OSDOP"]) == 1200 and len(listas["OSDOP Monotributo"]) == 50 and len(listas["Cobertura especial"]) == 10
+    av.guardar("osdop", rev, "x", "Omar")
+    nuevo = av.revisar_osdop(_tres_excel(1300), "clave-secreta", "2027-02", av.actual("osdop"))
+    assert "altas 100" in " ".join(nuevo.resumen)
+
+
+def test_osdop_pide_los_tres_y_la_clave():
+    assert not av.revisar_osdop(_tres_excel()[:2], "c", "2027-01", None).ok
+    assert not av.revisar_osdop(_tres_excel(), "", "2027-01", None).ok
+    assert not av.revisar_osdop(_tres_excel(100), "c", "2027-01", None).ok  # incompleto
