@@ -37,6 +37,14 @@ def _limpio(codigo: str) -> str:
     return "".join(ch for ch in str(codigo or "") if ch.isdigit()).lstrip("0")
 
 
+def id_escrito(texto: str) -> str:
+    """"id 46942", "ID 46942", "id46942" o "ID: 46942" -> "0000046942" (el ID interno de Zafiro, de 10 cifras).
+    Edu, 23/12/2026: los IDs cortos (5 cifras o menos) se buscan con el prefijo "id". Otro texto vuelve igual."""
+    import re
+    m = re.fullmatch(r"\s*id\s*[:#.\-]?\s*(\d{1,10})\s*", texto or "", re.IGNORECASE)
+    return m.group(1).zfill(10) if m else texto
+
+
 def ficha(codigo: str) -> dict | None:
     """Nombre, presentación, laboratorio y precio regular de un código EXACTO de la lista de Zafiro."""
     r = _filas(_mtime()).get(_de_zafiro(codigo))
