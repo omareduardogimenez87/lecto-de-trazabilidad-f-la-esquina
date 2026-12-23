@@ -369,7 +369,8 @@ def test_cobertura_muestra_tabla_y_link_de_pami():
     at.text_input(key="consulta_txt").input("clinal cobertura")
     at.button(key="btn_buscar").click().run()
     tabla = at.dataframe[0].value
-    assert list(tabla["Obra social"]) == ["Vale Salud"] and list(tabla["Cobertura"]) == ["20 %"]
+    vale = tabla[tabla["Obra social"] == "Vale Salud"]  # desde 22/12 también figura en el vademécum de OSDOP
+    assert list(vale["Cobertura"]) == ["20 %"]
     urls = [b.proto.url for b in at.get("link_button")]
     assert "https://www.alfabeta.net/precio/clinal.html" in urls
 
@@ -410,11 +411,11 @@ def test_sugerencias_y_ficha_del_vademecum():
     sug[0].click().run()
     # Encontró: la caja queda vacía y se ve la cobertura de CLINAL.
     assert at.text_input(key="consulta_txt").value == ""
-    assert list(at.dataframe[0].value["Obra social"]) == ["Vale Salud"]
+    assert "Vale Salud" in list(at.dataframe[0].value["Obra social"])
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.text_input(key="consulta_txt").input("clinal")
     at.button(key="btn_buscar").click().run()
-    ficha = [m.value for m in at.markdown if "💊 **CLINAL" in m.value][0]
+    ficha = [m.value for m in at.markdown if "💊 **CLINAL" in m.value and "Vale Salud" in m.value][0]
     assert "Droga" in ficha and "Vale Salud 20 %" in ficha and "Ver foto" in ficha
     # El laboratorio pasó a la Ficha del producto (pedido de Edu, 30/11).
     assert any("**Laboratorio:** Andrómaco" in m.value for m in at.markdown)
@@ -1088,12 +1089,12 @@ def _buscar_dni(texto):
 def test_dni_cartel_afiliado_osdop_activo(monkeypatch):
     _padron_de_prueba(monkeypatch)
     texto = _buscar_dni("dni 20111222")
-    assert "afiliado OSDOP activo" in texto and "Cobertura especial" in texto
+    assert "OSDOP Cobertura Especial · OSDOP Afiliados Generales" in texto
 
 
 def test_dni_cartel_monotributista(monkeypatch):
     _padron_de_prueba(monkeypatch)
-    assert "afiliado OSDOP Monotributista" in _buscar_dni("30111222")
+    assert "DNI 30111222: OSDOP Monotributista" in _buscar_dni("30111222")
 
 
 def test_dni_cartel_isspse_es_medico(monkeypatch):
@@ -1105,6 +1106,21 @@ def test_dni_cartel_no_esta_en_la_base(monkeypatch):
     _padron_de_prueba(monkeypatch)
     texto = _buscar_dni("dni 12345678")
     assert "no está en la base de datos" in texto and "OSDOP" in texto and "ISSPSE" in texto
+
+
+def test_dni_y_medicamento_cruza_cobertura_especial_con_osdop(monkeypatch):
+    """22/12/2026: DNI + medicamento. Padrón de mentira con clave de prueba (20111222: afiliado + especial)."""
+    _padron_de_prueba(monkeypatch)
+    texto = _buscar_dni("20111222 sintrom 4 mg comp x 20")
+    assert "se puede cubrir como CRÓNICO" in texto and "Crónicos del 70 %" in texto
+    assert "confirmá la autorización en Zafiro" in texto
+    texto = _buscar_dni("dni 30111222 sintrom 4 mg comp x 20")  # monotributista, sin cobertura especial
+    assert "Cobertura General del 40 %" in texto and "no figura en Cobertura especial" in texto
+    assert "CRÓNICO" not in texto
+    texto = _buscar_dni("dni 12345678 sintrom 4 mg comp x 20")  # no es afiliado
+    assert "no figura como afiliado" in texto
+    texto = _buscar_dni("20111222 medicamentoinventadoxyz")
+    assert "OSDOP NO cubre" in texto
 
 
 def test_dni_no_figura_dice_el_mes_del_padron(monkeypatch):
@@ -1934,3 +1950,22 @@ def test_la_pagina_le_pide_al_navegador_que_no_traduzca():
     at.run()
     assert not at.exception
     assert "translate', 'no'" in Path(APP).read_text(encoding="utf-8") and "notranslate" in Path(APP).read_text(encoding="utf-8")
+
+
+def test_pistola_no_pierde_lecturas_si_el_aviso_llega_con_la_caja_ya_renovada():
+    """Edu (22/12/2026): con la nube lenta el aviso de una lectura llegaba cuando ya se había pasado a la caja siguiente, se
+    leía la caja vacía y el producto se perdía. Ahora se leen todas las cajas con texto que no se procesaron."""
+    def app():
+        import streamlit as st
+        import seccion_precios as sp
+        st.session_state.setdefault("pistola_n", 3)
+        st.session_state["pistola_2"] = "7795345125862"   # la caja de la lectura anterior, todavía sin procesar
+        st.session_state["pistola_3"] = ""                 # la caja nueva, vacía
+        st.session_state["salida"] = [sp._textos_de_la_pistola(), sp._textos_de_la_pistola(), st.session_state["pistola_n"]]
+
+    at = AppTest.from_function(app, default_timeout=30).run()
+    assert not at.exception
+    primera, segunda, n = at.session_state["salida"]
+    assert primera == ["7795345125862"]  # se recupera la lectura
+    assert segunda == []                 # y no se procesa dos veces
+    assert n == 4                        # la caja siguiente queda libre

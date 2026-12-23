@@ -52,6 +52,23 @@ def dni_de_la_pregunta(pregunta: str) -> str | None:
     return m.group(1).replace(".", "") if m else None
 
 
+def dni_con_medicamento(pregunta: str) -> tuple[str, str] | None:
+    """"25333620 sintrom 4 mg" o "dni 25.333.620 sintrom" -> ("25333620", "sintrom 4 mg").
+
+    Solo si además del DNI hay un medicamento (letras). Un troquel ("troquel 4155803") no es un DNI."""
+    texto = pregunta.lower()
+    if "troquel" in texto:
+        return None
+    m = re.search(r"(?<![\d.])(\d{1,2}\.?\d{3}\.?\d{3})(?![\d.]*\d)", texto)
+    if not m:
+        return None
+    resto = (texto[:m.start()] + " " + texto[m.end():])
+    resto = re.sub(r"\b(dni|osdop|issp|isspse|documento|cobertura|especial|cronico|cronicos|crónico|crónicos|"
+                   r"de|del|la|el|para|con|y)\b", " ", resto)
+    resto = " ".join(resto.split())
+    return (m.group(1).replace(".", ""), resto) if re.search(r"[a-záéíóúñ]{3,}", resto) else None
+
+
 CONTROL = "control-de-clave"
 
 

@@ -200,7 +200,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Medicus | ✅ Sí ⚠️ | Directo | B | Zafiro · respaldo IMED | ⚠️ "Ex IOSFA: no autoriza": alcance a confirmar. No se fuerza descuento |
 | Medife | ✅ Sí | Directo | B | Zafiro · respaldo IMED | |
 | Osmata | ✅ Sí | Directo | C | Zafiro / Mis Validaciones | Recetario oficial |
-| Ospecon / UOCRA | ✅ Sí | Directo | C | Zafiro (n° receta 999) | Diabetes 100 % solo con certificado |
+| Ospecon / UOCRA | ✅ Sí | Directo | C | Mis Validaciones (obligatorio, comunicado Lafken 22/12/2026) · Zafiro (n° receta 999) ⚠️ | Diabetes 100 % solo con certificado. Autorizaciones: el n° de expediente va como n° de receta. Buscá "uocra" |
 | Ospes | ✅ Sí | Directo | B | Zafiro · digital por Lignum | |
 | Red de Seguro | ✅ Sí | Directo | E | Mis Validaciones → Zafiro | El Instructivo la lista para la Mitre ✅ |
 | Unimed | ✅ Sí | Directo | C | Zafiro | |
