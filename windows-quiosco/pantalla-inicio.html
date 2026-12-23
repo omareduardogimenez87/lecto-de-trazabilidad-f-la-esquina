@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Consultas Mi Esquina</title>
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#e8f5ee;font-family:Georgia,serif;color:#25523b;text-align:center}
+h1{font-size:3rem;margin:.2em}p{font-size:1.5rem;margin:.2em}
+</style></head><body>
+<h1>Farmacia La Esquina</h1>
+<p id="m">Abriendo las consultas…</p>
+<script>
+var URL="https://trazabilidad-mitre.streamlit.app/~/+/?consulta-clientes";
+var intentos=0;
+function probar(){
+  intentos++;
+  var c=new AbortController();setTimeout(function(){c.abort()},8000);
+  fetch("https://trazabilidad-mitre.streamlit.app/",{mode:"no-cors",cache:"no-store",signal:c.signal})
+   .then(function(){location.replace(URL)})
+   .catch(function(){
+     document.getElementById("m").textContent="Sin conexión. Reintentando… (intento "+intentos+")";
+     setTimeout(probar,10000);
+   });
+}
+probar();
+</script></body></html>
