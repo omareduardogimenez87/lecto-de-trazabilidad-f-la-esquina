@@ -113,10 +113,11 @@ vigencia: desde 17/12/2026
 
 ## IOSEP: Plan Materno (mostrar la autorización con la fecha de vigencia)
 claves: iosep materno, iosep plan materno, plan materno, materno infantil, plan materno iosep
-estado: ✅ nota de Edu (23/12/2026) · el resto del procedimiento todavía no está cargado
+estado: ✅ notas de Edu (23/12/2026) · falta qué cubre y qué se presenta
 1. El afiliado tiene que **mostrar sí o sí la autorización** del plan materno, **con la fecha de vigencia del plan**.
 2. Sin la autorización con la vigencia a la vista, no se avanza con la dispensa.
-- ⚠️ A confirmar con Germán: cómo se valida y se carga el plan materno (FarmaObserver, Zafiro u otro), qué cubre y qué se presenta después. No está cargado y no se inventa.
+3. La validación es **directa por Zafiro** (confirmado por Edu, 23/12/2026): en "Cliente/OS" la obra social, cargar los artículos y validar con **Ctrl+V**.
+- ⚠️ A confirmar con Germán: qué cubre el plan materno y qué más hay que presentar después. No está cargado y no se inventa.
 
 ## SAT (SATSAID): recetario oficial y avisos por afiliado
 claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
