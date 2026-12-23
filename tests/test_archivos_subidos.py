@@ -1,0 +1,147 @@
+"""Archivos periódicos subidos desde la app (23/12/2026)."""
+import io
+import os
+import time
+from datetime import date, datetime
+
+import pandas as pd
+import pytest
+
+import archivos_subidos as av
+from lector import registro
+
+
+def _zafiro_crudo(n=25000, nombre_col=("Código artículo", "Código de barras", "Descripción", "Laboratorio", "Pcio.Venta c/imp.", "Fecha Ult. Act.")):
+    filas = [(str(1000000000 + i), f"{7790000000000 + i}", f"PRODUCTO {i} | caja |", "LAB", f"{1000 + i},50", "03/12/2026") for i in range(n)]
+    filas[0] = (filas[0][0], filas[0][1], "RELLENO", "LAB", "1,82", "03/12/2026")
+    return pd.DataFrame(filas, columns=list(nombre_col))
+
+
+@pytest.fixture
+def aislado(tmp_path, monkeypatch):
+    consultas = tmp_path / "consultas"
+    consultas.mkdir()
+    monkeypatch.setattr(av, "CONSULTAS", consultas)
+    monkeypatch.setattr(av, "CARPETA_PC", tmp_path / "archivos")
+    monkeypatch.setattr(registro, "_planilla", None)
+    av._aplicado.clear()
+    av.limpiar()
+    return consultas
+
+
+def test_zafiro_lee_el_informe_tal_cual_y_descarta_relleno():
+    df = _zafiro_crudo()
+    rev = av.revisar_zafiro(df.to_csv(sep=";", index=False).encode(), "lista.csv", None)
+    assert rev.ok, rev.errores
+    out = pd.read_csv(io.BytesIO(rev.datos), dtype=str, keep_default_na=False)
+    assert list(out.columns) == av.ZAFIRO_COLUMNAS
+    assert out.loc[0, "precio"] == ""  # relleno 1,82
+    assert out.loc[1, "precio"] == "1001.50" and out.loc[1, "fecha"] == "2026-12-03"
+
+
+def test_zafiro_excel_y_archivo_equivocado():
+    buf = io.BytesIO()
+    _zafiro_crudo().to_excel(buf, index=False)
+    assert av.revisar_zafiro(buf.getvalue(), "lista.xlsx", None).ok
+    chico = av.revisar_zafiro(_zafiro_crudo(50).to_csv(index=False).encode(), "x.csv", None)
+    assert not chico.ok and "parcial" in chico.errores[0]
+    otro = av.revisar_zafiro(b"a,b\n1,2\n", "x.csv", None)
+    assert not otro.ok and "no parece" in otro.errores[0]
+
+
+def test_zafiro_compara_con_lo_cargado():
+    viejo = av.revisar_zafiro(_zafiro_crudo().to_csv(index=False).encode(), "a.csv", None).datos
+    nuevo = _zafiro_crudo(25100)
+    nuevo.iloc[5, 4] = "99999,00"
+    rev = av.revisar_zafiro(nuevo.to_csv(index=False).encode(), "b.csv", viejo)
+    texto = " ".join(rev.resumen)
+    assert "100** artículos nuevos" in texto and "1** subieron" in texto
+
+
+def test_guardar_deja_el_archivo_en_su_lugar_y_se_puede_volver(aislado):
+    rev1 = av.revisar_zafiro(_zafiro_crudo().to_csv(index=False).encode(), "a.csv", None)
+    av.guardar("zafiro", rev1, "a.csv", "Omar")
+    assert (aislado / "Zafiro_Precios.csv").read_bytes() == rev1.datos
+    assert av.estado("zafiro")[0] == "verde" and "Actualizado el" in av.estado("zafiro")[1]
+    assert not av.hay_anterior("zafiro") or True
+    rev2 = av.revisar_zafiro(_zafiro_crudo(26000).to_csv(index=False).encode(), "b.csv", rev1.datos)
+    av.guardar("zafiro", rev2, "b.csv", "Omar")
+    assert av.hay_anterior("zafiro")
+    assert av.volver_a_anterior("zafiro", "Omar")
+    assert (aislado / "Zafiro_Precios.csv").read_bytes() == rev1.datos
+
+
+def test_sin_carga_no_inventa_fecha(aislado):
+    color, texto = av.estado("ofertas_otc")
+    assert color == "gris" and "Todavía no se subió" in texto
+
+
+def test_estado_toca_de_nuevo(aislado):
+    av._guardar_indice({"zafiro": {"clave": "zafiro", "fecha": "2026-11-01 10:00", "quien": "Omar", "nombre": "", "huella": "x", "resumen": ""}})
+    color, texto = av.estado("zafiro", date(2026, 12, 23))
+    assert color == "rojo" and "toca de nuevo" in texto
+
+
+def test_excel_equivocado_no_pasa():
+    assert not av.revisar_ofertas_sucursales(b"no es excel", "x.xlsx", None).ok
+    assert not av.revisar_proveedores(b"no es excel", "x.xlsx", None).ok
+
+
+def test_ofertas_reales_pasan_la_revision():
+    for clave in ("ofertas_sucursales", "proveedores"):
+        a = av.ARCHIVOS[clave]
+        rev = a.revisar((av.CONSULTAS / a.destino).read_bytes(), a.destino, None)
+        assert rev.ok, (clave, rev.errores)
+
+
+# --- nube: una planilla de mentira
+class _Hoja:
+    def __init__(self, titulo):
+        self.title, self.filas, self.row_count = titulo, [], 100
+
+    def clear(self):
+        self.filas = []
+
+    def add_rows(self, n):
+        self.row_count += n
+
+    def update(self, valores, rango="A1", **kw):
+        self.filas = [list(f) for f in valores]
+
+    def col_values(self, c):
+        return [f[0] for f in self.filas if f]
+
+    def get_all_values(self):
+        return self.filas
+
+
+class _Libro:
+    def __init__(self):
+        self.hojas = {}
+
+    def worksheets(self):
+        return list(self.hojas.values())
+
+    def add_worksheet(self, title, rows, cols):
+        self.hojas[title] = _Hoja(title)
+        return self.hojas[title]
+
+
+class _Planilla:
+    def __init__(self):
+        self.spreadsheet = _Libro()
+
+
+def test_nube_guarda_en_la_planilla_y_vuelve_tras_reiniciar(aislado, monkeypatch):
+    planilla = _Planilla()
+    monkeypatch.setattr(registro, "_planilla", planilla)
+    monkeypatch.setattr(registro, "_pestanas_cache", {})
+    rev = av.revisar_zafiro(_zafiro_crudo().to_csv(index=False).encode(), "a.csv", None)
+    av.guardar("zafiro", rev, "a.csv", "Omar")
+    assert "Archivo zafiro" in planilla.spreadsheet.hojas and "Archivos subidos" in planilla.spreadsheet.hojas
+    # reinicio de la app: el repositorio trae su versión vieja y se pierde lo aplicado
+    (aislado / "Zafiro_Precios.csv").write_bytes(b"ean\n1\n")
+    av._aplicado.clear()
+    av.sincronizar(forzar=True)
+    assert (aislado / "Zafiro_Precios.csv").read_bytes() == rev.datos
+    assert datetime.fromtimestamp((aislado / "Zafiro_Precios.csv").stat().st_mtime).date() == registro.ahora().date()

@@ -39,6 +39,7 @@ import animaciones_carga
 import animacion
 import en_linea
 import informe_precios
+import archivos_subidos
 import tablero
 import seccion_german
 import perfiles
@@ -1112,6 +1113,7 @@ if CUENTA and URL_PLANILLA:
         if isinstance(CUENTA, str):
             CUENTA = json.loads(CUENTA)
         registro.usar_planilla(abrir_planilla(tuple(sorted(CUENTA.items())), URL_PLANILLA))
+        archivos_subidos.sincronizar()  # archivos que Omar subió desde la app (Zafiro, ofertas...) vuelven a su lugar
     except Exception as e:
         st.error(f"No se pudo abrir la planilla de registros de Google: {e}")
         st.stop()

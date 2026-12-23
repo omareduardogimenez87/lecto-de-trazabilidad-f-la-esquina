@@ -383,6 +383,8 @@ def _padron_isspse(clave: str) -> None:
 
 
 def _solapa_cargar(clave: str = "") -> None:
+    _archivos_periodicos()
+    st.divider()
     _ayuda("Subí el informe de Zafiro como Excel o CSV. La app adivina las columnas; si alguna está mal, cambiala acá. "
            "Al guardar, reemplaza el informe anterior.")
     for tipo, titulo in (("ventas", "💰 Informe de ventas"), ("stock", "📦 Informe de stock y vencimientos")):
@@ -415,6 +417,45 @@ def _solapa_cargar(clave: str = "") -> None:
             st.success(f"Listo: {len(df)} filas guardadas.")
     st.divider()
     _padron_isspse(clave)
+
+
+_COLOR = {"verde": "#2e9e44", "naranja": "#e8900c", "rojo": "#d33", "gris": "#999"}
+
+
+def _archivos_periodicos() -> None:
+    """Un botón por archivo que Omar sube cada tanto (Zafiro, ofertas...): dice qué subir y cuándo se cargó por última vez."""
+    import archivos_subidos as av
+    st.markdown("##### 📂 Archivos periódicos")
+    _ayuda("Tocá el archivo que quieras actualizar. La app lo revisa y te muestra qué cambia antes de guardar. "
+           "Si algo no cuadra, no guarda nada. Siempre podés volver a la versión anterior.")
+    av.sincronizar()
+    for clave, a in av.ARCHIVOS.items():
+        color, texto = av.estado(clave)
+        with st.expander(f"{a.icono} {a.titulo} · {a.frecuencia}", expanded=False):
+            st.markdown(f"<span style='color:{_COLOR[color]};font-weight:bold'>●</span> {texto}", unsafe_allow_html=True)
+            st.caption(a.que_subir)
+            arch = st.file_uploader("Archivo", type=list(a.tipos), key=f"av_{clave}", label_visibility="collapsed")
+            if arch:
+                datos = arch.getvalue()
+                try:
+                    rev = a.revisar(datos, arch.name, av.actual(clave))
+                except Exception as e:
+                    rev = av.Revision(errores=[f"No pude revisar el archivo: {e}"])
+                for e in rev.errores:
+                    st.error(e)
+                for linea in rev.resumen:
+                    st.markdown("- " + linea)
+                for w in rev.avisos:
+                    st.warning(w)
+                if rev.ok and st.button("💾 Guardar", key=f"av_g_{clave}", type="primary"):
+                    try:
+                        av.guardar(clave, rev, arch.name, "Omar")
+                        olvidar()
+                        st.success("Listo: guardado. Ya se usa en toda la app.")
+                    except Exception as e:
+                        st.error(f"No se pudo guardar: {e}")
+            if av.hay_anterior(clave) and st.button("↩️ Volver a la versión anterior", key=f"av_v_{clave}"):
+                st.success("Listo, volvió a la versión anterior.") if av.volver_a_anterior(clave, "Omar") else st.error("No hay versión anterior.")
 
 
 def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "") -> None:
