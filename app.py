@@ -24,6 +24,7 @@ import time
 _INICIO_PASADA = time.perf_counter()  # para el cronómetro de Omar (19/12/2026)
 import planilla_simple
 import links_propios
+import papa_noel
 import uuid
 from pathlib import Path
 
@@ -39,6 +40,7 @@ import animaciones_carga
 import animacion
 import en_linea
 import informe_precios
+import archivos_subidos
 import tablero
 import seccion_german
 import perfiles
@@ -118,6 +120,8 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
+if papa_noel.activo():  # ?papa-noel: solo la videollamada de Papá Noel, sin la app (Edu, 23/12/2026)
+    papa_noel.pagina()
 
 # Fondo de la app: degradado lima-crema-lila (colores de la marca, más cálido que el blanco).
 st.markdown(
@@ -753,6 +757,13 @@ def machete_wifi() -> None:
             st.image(str(foto), use_container_width=True)
 
 
+def machete_papa_noel() -> None:
+    """Edu, 23/12/2026: botón del ☰ que abre la videollamada con Papá Noel en otra pestaña (pantalla completa y sonido).
+    Se saca con papa_noel.PAPA_NOEL = False después de las fiestas."""
+    if papa_noel.PAPA_NOEL:
+        st.link_button("Papá Noel (videollamada)", links_propios.LINK_PAPA_NOEL, icon="🎅", width="stretch")
+
+
 def machete_codigos_operacion() -> None:
     """Códigos de operación por laboratorio/proveedor en un desplegable: un toque en el código lo copia solo
     (SCRIPT_COPIAR copia cualquier st.code al tocarlo)."""
@@ -1112,6 +1123,7 @@ if CUENTA and URL_PLANILLA:
         if isinstance(CUENTA, str):
             CUENTA = json.loads(CUENTA)
         registro.usar_planilla(abrir_planilla(tuple(sorted(CUENTA.items())), URL_PLANILLA))
+        archivos_subidos.sincronizar()  # archivos que Omar subió desde la app (Zafiro, ofertas...) vuelven a su lugar
     except Exception as e:
         st.error(f"No se pudo abrir la planilla de registros de Google: {e}")
         st.stop()
@@ -1183,6 +1195,7 @@ if links_propios.planilla_activa():
             st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", use_container_width=True)
         machete_codigos_operacion()
         machete_wifi()
+        machete_papa_noel()
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"],
                        use_container_width=True)
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
@@ -1252,6 +1265,7 @@ if VERIFICADOR_PUBLICO:
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
         if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
             machete_wifi()
+            machete_papa_noel()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
     with st.container(key="escaner_equipo"):
         seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
@@ -3989,6 +4003,9 @@ if consultas.ARCHIVO.exists():
     with zona_asistente, st.container(border=True, key="consultas"):
         # El reloj con clima (y el contador de turno de quien se identificó) va adentro del recuadro del Asistente,
         # arriba de todo, en toda la app (Edu, 19/12/2026).
+        # Edu, 23/12/2026: el reloj (chico) y el encabezado del Asistente van en un mismo renglón; abajo, el buscador a todo el ancho.
+        st.markdown(seccion_precios.ESTILO_RELOJ_Y_ASISTENTE, unsafe_allow_html=True)
+        seccion_precios.reloj_se_esconde()
         seccion_precios._reloj(con_clima=True, con_wifi=True, con_imprimir=True)
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
@@ -4028,7 +4045,7 @@ if consultas.ARCHIVO.exists():
         # y los resultados siguen a la vista. Si no encontró nada, el texto queda en la caja para corregirlo (pedido de Edu).
         if "consulta_sugerida" in st.session_state:  # tocó una sugerencia ("¿Quisiste decir…?")
             st.session_state["consulta_txt"] = st.session_state["consulta_activa"] = st.session_state.pop("consulta_sugerida")
-        pregunta = st.session_state.get("consulta_activa", "")
+        pregunta = zafiro.id_escrito(st.session_state.get("consulta_activa", ""))  # "id 46942" (Edu, 23/12/2026)
         if EQUIPO_PUBLICO:  # Precios Equipo Mitre: mientras se usa el Asistente, el escáner de arriba se pliega 1 minuto
             _uso = (pregunta.strip(), st.session_state.get("consulta_cat"))
             _antes = st.session_state.get("_eq_uso")
@@ -4563,6 +4580,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         machete_wifi()
+        machete_papa_noel()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
             with st.expander("Acceso a otras Apps", icon=IC["apps"], key="menu_otros_accesos"):
                 st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
@@ -4676,7 +4694,7 @@ def seccion_tablero() -> None:
         _vades: dict = {}
         for _n, _c in todos_los_vademecum():
             _vades.setdefault(_n, []).append(_c)
-        tablero.mostrar(_ofs, _vades, _hoy)
+        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron())
 
 
 with zona_entrada:

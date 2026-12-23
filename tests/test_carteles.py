@@ -1348,3 +1348,28 @@ def test_dermacler_50_sin_fecha_de_fin():
     import seccion_precios
     o = seccion_precios.oferta_sin_oferta("7795334061010", "DERMACLER EMULSION", "x 200 ml", "Monserrat", 20650.0)
     assert o.descuento == 0.5 and o.hasta is None and o.vigencia(seccion_precios.hoy()) == "vigente"
+
+
+def test_buscar_por_id_con_prefijo():
+    """Edu (23/12/2026): "id 46942" busca por el ID interno de Zafiro (5 cifras o menos), en el Asistente y el escáner."""
+    from lector import zafiro
+    for t in ("id 46942", "ID 46942", "id46942", "Id: 46942", " ID#0000046942 "):
+        assert zafiro.id_escrito(t) == "0000046942"
+    for t in ("46942", "ibuprofeno 600", "idebenona 30", "109"):
+        assert zafiro.id_escrito(t) == t
+    assert zafiro.ficha(zafiro.id_escrito("ID 46942")) is not None
+
+    def pagina(entrada):
+        at = AppTest.from_file(APP, default_timeout=90)
+        at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios",
+                          entran_todos_los_perfiles=True)
+        at.query_params["consulta-precios"] = ""
+        at.run()
+        entrada(at)
+        return " ".join(m.value for m in at.markdown)
+
+    assert "ARTROSTOP" in pagina(lambda at: at.text_input(key="pistola_0").input("ID 46942").run())
+    def asistente(at):
+        at.text_input(key="consulta_txt").input("id 46942")
+        at.button(key="btn_buscar").click().run()
+    assert "ARTROSTOP" in pagina(asistente)

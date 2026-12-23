@@ -23,6 +23,7 @@ LINK_PRECIOS = BASE + "?consulta-precios"
 LINK_PLANILLA = BASE + "?planilla-trazabilidad"
 LINK_MOSTRADOR = BASE + "?mostrador"
 LINK_ESCANER_PRECIOS = BASE + "?consulta-precios"
+LINK_PAPA_NOEL = "https://trazabilidad-mitre.streamlit.app/?papa-noel"  # Navidad 2026: para clientes y equipo
 # Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
 # (ficha de 12 horas) y entra sin volver a pedir la contraseña.
 LINK_APP = BASE

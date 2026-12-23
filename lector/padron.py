@@ -23,6 +23,52 @@ def codigo(dni: str, clave: str) -> str:
     return hmac.new(clave.encode(), dni.encode(), hashlib.sha256).hexdigest()[:20]
 
 
+INFORME = "padron_isspse"  # pestaña "Informe padron_isspse" (nube) o registros/informe_padron_isspse.csv (PC)
+_guardado: dict = {"hasta": 0.0, "datos": None}
+
+
+def _isspse_guardado() -> dict | None:
+    """ISSPSE subido desde la app (solo códigos, sin DNI). Se relee cada 5 minutos; si falla, se usa el .json."""
+    import time
+    if time.time() < _guardado["hasta"]:
+        return _guardado["datos"]
+    datos = None
+    try:
+        from lector import registro
+        df = registro.leer_informe(INFORME)
+        if not df.empty and {"codigo", "mes", "control"} <= set(df.columns):
+            datos = {"codigos": sorted(set(df["codigo"]) - {""}), "mes": df["mes"].iloc[0], "control": df["control"].iloc[0]}
+    except Exception:
+        datos = None
+    _guardado.update(hasta=time.time() + 300, datos=datos)
+    return datos
+
+
+def olvidar_guardado() -> None:
+    _guardado.update(hasta=0.0, datos=None)
+
+
+def dnis_de_excel(contenido: bytes) -> list[str]:
+    """DNI distintos de la columna "Documento" del Excel (una persona sale varias veces: se cuenta una vez)."""
+    import io
+    from openpyxl import load_workbook
+    filas = list(load_workbook(io.BytesIO(contenido), read_only=True, data_only=True).worksheets[0].iter_rows(values_only=True))
+    col = next((i for i, c in enumerate(filas[0]) if str(c or "").strip().lower().startswith("documento")), None)
+    if col is None:
+        raise ValueError("No encontré la columna 'Documento' en la primera fila.")
+    return sorted({re.sub(r"\D", "", str(int(f[col]))).lstrip("0") for f in filas[1:] if len(f) > col and f[col] not in (None, "")})
+
+
+def guardar_isspse(dnis: list[str], clave: str, mes: str) -> int:
+    """Guarda el ISSPSE del mes como códigos, reemplazando la lista anterior (las bajas dejan de figurar)."""
+    import pandas as pd
+    from lector import registro
+    codigos = sorted({codigo(d, clave) for d in dnis})
+    registro.guardar_informe(INFORME, pd.DataFrame({"codigo": codigos, "mes": mes, "control": control(clave)}))
+    olvidar_guardado()
+    return len(codigos)
+
+
 def leer(archivo: Path = ARCHIVO) -> dict:
     """Junta todos los consultas/padron_*.json (OSDOP, ISSPSE...). Con archivo distinto, solo ese."""
     rutas = sorted(archivo.parent.glob("padron_*.json")) if archivo == ARCHIVO else [archivo]
@@ -35,6 +81,10 @@ def leer(archivo: Path = ARCHIVO) -> dict:
             if datos.get("control"):
                 junto.setdefault("controles", {})[nombre] = datos["control"]
         junto.setdefault("mes", datos.get("mes", ""))
+    if archivo == ARCHIVO and (subido := _isspse_guardado()):  # el subido desde la app reemplaza al .json
+        junto["listas"]["ISSPSE"] = subido["codigos"]
+        junto["meses"]["ISSPSE"] = subido["mes"]
+        junto.setdefault("controles", {})["ISSPSE"] = subido["control"]
     return junto if junto["listas"] else {}
 
 
