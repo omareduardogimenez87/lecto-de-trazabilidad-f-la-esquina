@@ -165,3 +165,11 @@ def test_cronograma_de_vales_de_las_fiestas():
     lista = instructivos.leer()
     assert any("fiestas" in i.titulo for i in instructivos.buscar(lista, "vales", date(2026, 12, 24)))
     assert not any("fiestas" in i.titulo for i in instructivos.buscar(lista, "vales", date(2026, 12, 29)))
+
+
+def test_iosep_plan_materno_pide_la_autorizacion_con_vigencia():
+    from datetime import date
+
+    hallados = instructivos.buscar(instructivos.leer(), "plan materno", date(2026, 12, 24))
+    assert any("Materno" in i.titulo for i in hallados)
+    assert any("vigencia" in i.texto.lower() for i in hallados if "Materno" in i.titulo)
