@@ -4031,7 +4031,7 @@ if consultas.ARCHIVO.exists():
         # y los resultados siguen a la vista. Si no encontró nada, el texto queda en la caja para corregirlo (pedido de Edu).
         if "consulta_sugerida" in st.session_state:  # tocó una sugerencia ("¿Quisiste decir…?")
             st.session_state["consulta_txt"] = st.session_state["consulta_activa"] = st.session_state.pop("consulta_sugerida")
-        pregunta = st.session_state.get("consulta_activa", "")
+        pregunta = zafiro.id_escrito(st.session_state.get("consulta_activa", ""))  # "id 46942" (Edu, 23/12/2026)
         if EQUIPO_PUBLICO:  # Precios Equipo Mitre: mientras se usa el Asistente, el escáner de arriba se pliega 1 minuto
             _uso = (pregunta.strip(), st.session_state.get("consulta_cat"))
             _antes = st.session_state.get("_eq_uso")

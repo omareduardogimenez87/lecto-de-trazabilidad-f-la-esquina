@@ -622,7 +622,7 @@ def _textos_de_la_pistola() -> list[str]:
         texto = str(st.session_state.get(f"pistola_{k}", "") or "").strip()
         if texto:
             hechas.add(k)
-            textos.append(texto)
+            textos.append(zafiro.id_escrito(texto))  # "id 46942" -> ID interno de Zafiro (Edu, 23/12/2026)
     st.session_state["pistola_n"] = max([st.session_state.get("pistola_n", 0)] + [k + 1 for k in claves])
     return textos
 
