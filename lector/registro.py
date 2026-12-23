@@ -1292,7 +1292,7 @@ def leer_uso() -> pd.DataFrame:
 # En la PC: registros/experiencia_clientes.csv · En la nube: pestaña "Experiencia clientes".
 PESTANA_EXPERIENCIA = "Experiencia clientes"
 ARCHIVO_EXPERIENCIA = CARPETA / "experiencia_clientes.csv"
-COLUMNAS_EXPERIENCIA = ["fecha", "puntaje", "comentario"]
+COLUMNAS_EXPERIENCIA = ["fecha", "puntaje", "comentario", "celular", "dni", "contactar", "tipo"]
 
 
 def _lugar_experiencia(crear: bool = False):
@@ -1309,12 +1309,18 @@ def _lugar_experiencia(crear: bool = False):
     return hoja
 
 
-def anotar_experiencia(puntaje: int, comentario: str = "") -> None:
-    _en_segundo_plano(_anotar_experiencia, puntaje, comentario)
+def anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", dni: str = "",
+                       contactar: bool = False, tipo: str = "carita") -> None:
+    """tipo "carita": el toque en la carita. tipo "detalle": lo que el cliente suma después (sugerencia y contacto,
+    todo opcional); no cuenta como una opinión más."""
+    _en_segundo_plano(_anotar_experiencia, puntaje, comentario, celular, dni, contactar, tipo)
 
 
-def _anotar_experiencia(puntaje: int, comentario: str = "") -> None:
-    fila = [ahora().strftime(FORMATO_FECHA), str(max(1, min(5, int(puntaje)))), " ".join(str(comentario or "").split())[:300]]
+def _anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", dni: str = "",
+                        contactar: bool = False, tipo: str = "carita") -> None:
+    fila = [ahora().strftime(FORMATO_FECHA), str(max(1, min(5, int(puntaje)))), " ".join(str(comentario or "").split())[:500],
+            "".join(c for c in str(celular) if c.isdigit())[:15], "".join(c for c in str(dni) if c.isdigit())[:9],
+            "SI" if contactar else "", tipo]
     lugar = _lugar_experiencia(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)

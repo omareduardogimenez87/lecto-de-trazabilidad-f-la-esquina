@@ -26,26 +26,46 @@ def test_carita_feliz_se_anota_sin_preguntar(tmp_path, monkeypatch):
     at.button(key="exp_4").click().run()
     assert not at.exception and any("Gracias" in m.value for m in at.markdown)
     df = registro.leer_experiencia()
-    assert list(df["puntaje"]) == ["4"] and list(df["comentario"]) == [""]
+    assert list(df["puntaje"]) == ["4"]
 
 
-def test_carita_enojada_pide_comentario_opcional(tmp_path, monkeypatch):
+def test_sugerencia_y_contacto_opcionales(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
     at = _app()
     at.run()
-    at.button(key="exp_1").click().run()
-    assert not at.exception and not (tmp_path / "exp.csv").exists()  # todavía no se anotó
-    at.text_input(key="_exp_comentario").input("Tardaron mucho").run()
+    at.button(key="exp_1").click().run()  # se anota al toque
+    assert list(registro.leer_experiencia()["puntaje"]) == ["1"]
+    at.button(key="exp_abrir").click().run()
+    at.text_input(key="_exp_celular").input("3851234567").run()
+    at.button(key="exp_enviar").click().run()  # sin aceptar: no guarda
+    assert any("aceptás" in e.value for e in at.error) and len(registro.leer_experiencia()) == 1
+    at.checkbox(key="_exp_acepta").check().run()
+    at.text_area(key="_exp_comentario").input("Tardaron mucho").run()
     at.button(key="exp_enviar").click().run()
     df = registro.leer_experiencia()
-    assert list(df["puntaje"]) == ["1"] and list(df["comentario"]) == ["Tardaron mucho"]
+    assert len(df) == 2 and df.iloc[1]["tipo"] == "detalle" and df.iloc[1]["celular"] == "3851234567" and df.iloc[1]["contactar"] == "SI"
+    assert "_exp_celular" not in at.session_state  # se borró lo escrito
+    r = experiencia.resumen(df.assign(fecha=registro.ahora().strftime(registro.FORMATO_FECHA)), "hoy", registro.ahora())
+    assert r["cantidad"] == 1 and r["comentarios"][0]["celular"] == "3851234567"
+
+
+def test_cancelar_borra_lo_escrito(tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    at = _app()
+    at.run()
+    at.button(key="exp_4").click().run()
+    at.button(key="exp_abrir").click().run()
+    at.text_input(key="_exp_celular").input("3851234567").run()
+    at.button(key="exp_cancelar").click().run()
+    assert "_exp_celular" not in at.session_state and len(registro.leer_experiencia()) == 1
 
 
 def test_resumen_promedio_y_periodos():
     df = pd.DataFrame({"fecha": ["20/12/2026 10:00:00", "23/12/2026 09:00:00", "23/12/2026 11:00:00"],
-                       "puntaje": ["5", "2", "4"], "comentario": ["", "Mucha espera", ""]})
+                       "puntaje": ["5", "2", "4"], "comentario": ["", "Mucha espera", ""],
+                       "celular": ["", "", ""], "dni": ["", "", ""], "contactar": ["", "", ""], "tipo": ["", "", ""]})
     hoy = datetime(2026, 12, 23, 12, 0)
     r = experiencia.resumen(df, "hoy", hoy)
-    assert r["cantidad"] == 2 and r["promedio"] == 3.0 and r["comentarios"][0][2] == "Mucha espera"
+    assert r["cantidad"] == 2 and r["promedio"] == 3.0 and r["comentarios"][0]["texto"] == "Mucha espera"
     assert experiencia.resumen(df, "todo", hoy)["cantidad"] == 3
     assert experiencia.resumen(df.iloc[0:0], "hoy", hoy)["promedio"] is None
