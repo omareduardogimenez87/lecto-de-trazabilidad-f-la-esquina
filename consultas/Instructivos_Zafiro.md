@@ -70,30 +70,46 @@ estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 - Lo demás de OSDOP sigue como está en la base (el cliente firma la factura).
 
 ## IOSEP: Plan Insulinas por FarmaObserver (desde el 17/12/2026)
-claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf
-estado: ✅ comunicado del Colegio Farmacéutico (16/12/2026) · la Mitre está adherida (confirmado por Edu, 17/12/2026)
+claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf, farmaobserver
+estado: ✅ comunicado del Colegio Farmacéutico, versión actualizada del 19/12/2026 (reemplaza al del 16/12) · la Mitre está adherida (confirmado por Edu, 17/12/2026)
 vigencia: desde 17/12/2026
 **Validar la receta**
 1. El paciente se presenta con su **carnet**.
 2. En **FarmaObserver** elegir el convenio/plan **IOSEP Santiago del Estero – Plan Insulinas** e ingresar el **número de afiliado**.
 3. En el recuadro **"Consultar recetas electrónicas del afiliado"** aparecen las recetas disponibles para retirar.
-4. Seleccionar la receta de insulina y **validarla**. Con la validación termina el pedido: reemplaza al recetario que se cargaba por **SantiagoMED**.
+4. Seleccionar la receta de insulina y **validarla**.
+5. Al validar, abajo aparece **Complementos**: hay que cargar **obligatoriamente** el complemento **"IOSEP Santiago del Estero – Plan Insulinas Coseguro Crédito Iosep"**.
+- Con la validación termina el pedido. Reemplaza al recetario de **SantiagoMED**, que convive un tiempo.
+- Si da el error **"PRODUCTO NO RECONOCIDO"**: doble clic en la casilla del producto y elegir uno de los habilitados (**tilde verde** = tiene cobertura). Confirmarlo con el afiliado. Los OPF **no se pueden anular**: si necesita otra marca por recomendación médica, que llame al **Centro de Calidad de Vida de IOSEP** o use la **APP IOSEP**.
+
+**Qué pasa al validar (se generan 2 OPF: el del plan y el del coseguro)**
+- **A. Requiere coseguro:** el primer OPF sale con un monto a cargar y el segundo (coseguro) con a cargo del afiliado de **$0**.
+- **B. Se aprueba al 100 %:** se aprueba el OPF del plan y se rechaza el coseguro. No hay que hacer nada más.
+- **C. Se rechazan el plan y el coseguro:** el afiliado debe comunicarse con el **Centro de Calidad de Vida** en Casa Central de IOSEP o por la **APP IOSEP**.
 
 **Recepción y entrega**
-5. Las insulinas llegan **por el Colegio Farmacéutico**, en los plazos del convenio y según disponibilidad.
-6. Cuando llegan, **llamar al paciente** para entregárselas.
-7. Para entregar, FarmaObserver genera un **OPF**: se imprime **solo al momento de la entrega** y el paciente (o el tercero que retira) completa sus datos al pie.
+6. Las insulinas llegan **por el Colegio Farmacéutico**, en los plazos del convenio y según disponibilidad.
+7. Cuando llegan, **llamar al paciente** para entregárselas.
+8. Para entregar, FarmaObserver genera un **OPF**: se imprime **solo al momento de la entrega** y el paciente (o el tercero que retira) completa sus datos al pie. Si se aprobaron plan y coseguro, se completan **los dos OPF** y el **remito**.
 
 **Qué se presenta al Colegio**
-- El **OPF** completo con los datos del paciente o del tercero.
-- El **remito** que vino con las insulinas, también completo con esos datos.
+- El **OPF** (o los dos, si hubo coseguro) completo con los datos del paciente o del tercero.
+- El **remito** que vino con las insulinas, también completo.
+- Las **carátulas de los cierres** (plan y coseguro), impresas desde FarmaObserver.
+- La **factura de las dispensas a nombre del Colegio Farmacéutico**: **$15.000 por receta** dispensada. Si la receta tiene plan y coseguro, se factura **una sola vez**. El plan se incluye en la planilla de cierres de obras sociales.
+
+**Cierre de la presentación (FarmaObserver)**
+1. Menú lateral → **Cierre de presentación**.
+2. Completar obra social, plan y la fecha hasta la que se incluyen las recetas.
+3. Incluir **solo las insulinas ya retiradas**: las que el Colegio no despachó o el paciente no retiró se **excluyen**.
+4. Repetir para **IOSEP – Plan Insulinas** y para el **coseguro**.
+5. Imprimir las **carátulas** desde el menú lateral.
 
 **Ojo**
-- **Solo insulinas:** si al consultar aparece otra medicación o un insumo, no se puede validar en este plan.
-- **Cobertura menor al 100 %:** el monto a cargo del afiliado **no se cobra en la farmacia bajo ningún concepto**. Se valida igual y se espera la reposición normal (es un error que están resolviendo).
+- **Solo insulinas:** si aparece otra medicación o un insumo, no se puede validar en este plan.
+- **Cobertura menor al 100 %:** el monto a cargo del afiliado **no se cobra en la farmacia bajo ningún concepto**. El coseguro se resuelve con el complemento obligatorio.
 - **La validación no se puede revertir.**
 - **Paciente sin insulinas cargadas:** que consulte su esquema en la **APP IOSEP** o vaya al **Centro de Calidad de Vida** en Casa Central de IOSEP.
-- Este plan **convive con SantiagoMED** un tiempo, hasta que se normalice la entrega de insulinas.
 
 ## SAT (SATSAID): recetario oficial y avisos por afiliado
 claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
