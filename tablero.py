@@ -383,6 +383,9 @@ def _padron_isspse(clave: str) -> None:
 
 
 def _solapa_cargar(clave: str = "") -> None:
+    _CLAVE_PADRON[0] = clave
+    _archivos_periodicos()
+    st.divider()
     _ayuda("Subí el informe de Zafiro como Excel o CSV. La app adivina las columnas; si alguna está mal, cambiala acá. "
            "Al guardar, reemplaza el informe anterior.")
     for tipo, titulo in (("ventas", "💰 Informe de ventas"), ("stock", "📦 Informe de stock y vencimientos")):
@@ -415,6 +418,89 @@ def _solapa_cargar(clave: str = "") -> None:
             st.success(f"Listo: {len(df)} filas guardadas.")
     st.divider()
     _padron_isspse(clave)
+
+
+def _osdop(av, a) -> None:
+    clave = _CLAVE_PADRON[0]
+    arch = st.file_uploader("Los 3 Excel", type=list(a.tipos), accept_multiple_files=True, key="av_osdop", label_visibility="collapsed")
+    if arch:
+        mes = st.text_input("Mes", value=date.today().strftime("%Y-%m"), key="av_osdop_mes")
+        rev = av.revisar_osdop([(f.name, f.getvalue()) for f in arch], clave, mes.strip(), av.actual("osdop"))
+        for e in rev.errores:
+            st.error(e)
+        for linea in rev.resumen:
+            st.markdown("- " + linea)
+        if rev.ok and st.button("💾 Guardar", key="av_g_osdop", type="primary"):
+            av.guardar("osdop", rev, ", ".join(f.name for f in arch), "Omar")
+            st.session_state["av_aviso"] = ("osdop", "Listo: guardado. Ya se usa en el Asistente.")
+            st.session_state.pop("av_osdop", None)
+            st.rerun()
+    if av.hay_anterior("osdop") and st.button("↩️ Volver a la versión anterior", key="av_v_osdop"):
+        if av.volver_a_anterior("osdop", "Omar"):
+            st.session_state["av_aviso"] = ("osdop", "Listo, volvió a la versión anterior.")
+            st.rerun()
+        st.error("No hay versión anterior.")
+
+
+_CLAVE_PADRON = [""]
+_COLOR = {"verde": "#2e9e44", "naranja": "#e8900c", "rojo": "#d33", "gris": "#999"}
+
+
+def _archivos_periodicos() -> None:
+    """Un botón por archivo que Omar sube cada tanto (Zafiro, ofertas...): dice qué subir y cuándo se cargó por última vez."""
+    import archivos_subidos as av
+    st.markdown("##### 📂 Archivos periódicos")
+    _ayuda("Tocá el archivo que quieras actualizar. La app lo revisa y te muestra qué cambia antes de guardar. "
+           "Si algo no cuadra, no guarda nada. Siempre podés volver a la versión anterior.")
+    av.sincronizar()
+    for clave, a in av.ARCHIVOS.items():
+        color, texto = av.estado(clave)
+        with st.expander(av.etiqueta(clave), expanded=False):
+            st.markdown(f"<span style='color:{_COLOR[color]};font-weight:bold'>●</span> {texto}", unsafe_allow_html=True)
+            if st.session_state.get("av_aviso", ("", ""))[0] == clave:
+                st.success(st.session_state["av_aviso"][1])
+            st.caption(f"{a.que_subir} · {a.frecuencia.capitalize()}.")
+            if clave == "osdop":
+                _osdop(av, a)
+                continue
+            arch = st.file_uploader("Archivo", type=list(a.tipos), key=f"av_{clave}", label_visibility="collapsed")
+            if arch:
+                datos = arch.getvalue()
+                try:
+                    rev = a.revisar(datos, arch.name, av.actual(clave))
+                    if rev.pide_vigencia:
+                        for linea in rev.resumen:
+                            st.info(linea)
+                        c1, c2 = st.columns(2)
+                        desde = c1.date_input("Vigente desde", value=date.today(), format="DD/MM/YYYY", key=f"av_d_{clave}")
+                        hasta = c2.date_input("Vigente hasta", value=date.today() + timedelta(days=14), format="DD/MM/YYYY", key=f"av_h_{clave}")
+                        rev = a.revisar(datos, arch.name, av.actual(clave), vigencia=(desde, hasta))
+                except Exception as e:
+                    rev = av.Revision(errores=[f"No pude revisar el archivo: {e}"])
+                for e in rev.errores:
+                    st.error(e)
+                for linea in rev.resumen:
+                    st.markdown("- " + linea)
+                for w in rev.avisos:
+                    st.warning(w)
+                seguro = True
+                if rev.confirmar:
+                    st.error(rev.confirmar)
+                    seguro = st.checkbox("Sé lo que hago, guardar igual", key=f"av_c_{clave}")
+                if rev.ok and seguro and st.button("💾 Guardar", key=f"av_g_{clave}", type="primary"):
+                    try:
+                        av.guardar(clave, rev, arch.name, "Omar")
+                        olvidar()
+                        st.session_state["av_aviso"] = (clave, "Listo: guardado. Ya se usa en toda la app.")
+                        st.session_state.pop(f"av_{clave}", None)
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"No se pudo guardar: {e}")
+            if av.hay_anterior(clave) and st.button("↩️ Volver a la versión anterior", key=f"av_v_{clave}"):
+                if av.volver_a_anterior(clave, "Omar"):
+                    st.session_state["av_aviso"] = (clave, "Listo, volvió a la versión anterior.")
+                    st.rerun()
+                st.error("No hay versión anterior.")
 
 
 def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "") -> None:
