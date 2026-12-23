@@ -3989,6 +3989,9 @@ if consultas.ARCHIVO.exists():
     with zona_asistente, st.container(border=True, key="consultas"):
         # El reloj con clima (y el contador de turno de quien se identificó) va adentro del recuadro del Asistente,
         # arriba de todo, en toda la app (Edu, 19/12/2026).
+        # Edu, 23/12/2026: el reloj (chico) y el encabezado del Asistente van en un mismo renglón; abajo, el buscador a todo el ancho.
+        st.markdown(seccion_precios.ESTILO_RELOJ_Y_ASISTENTE, unsafe_allow_html=True)
+        seccion_precios.reloj_se_esconde()
         seccion_precios._reloj(con_clima=True, con_wifi=True, con_imprimir=True)
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
