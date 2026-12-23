@@ -24,7 +24,6 @@ import time
 _INICIO_PASADA = time.perf_counter()  # para el cronómetro de Omar (19/12/2026)
 import planilla_simple
 import links_propios
-import papa_noel
 import uuid
 from pathlib import Path
 
@@ -120,8 +119,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-if papa_noel.activo():  # ?papa-noel: solo la videollamada de Papá Noel, sin la app (Edu, 23/12/2026)
-    papa_noel.pagina()
 
 # Fondo de la app: degradado lima-crema-lila (colores de la marca, más cálido que el blanco).
 st.markdown(
@@ -757,13 +754,6 @@ def machete_wifi() -> None:
             st.image(str(foto), use_container_width=True)
 
 
-def machete_papa_noel() -> None:
-    """Edu, 23/12/2026: botón del ☰ que abre la videollamada con Papá Noel en otra pestaña (pantalla completa y sonido).
-    Se saca con papa_noel.PAPA_NOEL = False después de las fiestas."""
-    if papa_noel.PAPA_NOEL:
-        st.link_button("Papá Noel (videollamada)", links_propios.LINK_PAPA_NOEL, icon="🎅", width="stretch")
-
-
 def machete_codigos_operacion() -> None:
     """Códigos de operación por laboratorio/proveedor en un desplegable: un toque en el código lo copia solo
     (SCRIPT_COPIAR copia cualquier st.code al tocarlo)."""
@@ -1195,7 +1185,6 @@ if links_propios.planilla_activa():
             st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", use_container_width=True)
         machete_codigos_operacion()
         machete_wifi()
-        machete_papa_noel()
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"],
                        use_container_width=True)
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
@@ -1265,7 +1254,6 @@ if VERIFICADOR_PUBLICO:
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
         if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
             machete_wifi()
-            machete_papa_noel()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
     with st.container(key="escaner_equipo"):
         seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
@@ -4580,7 +4568,6 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         machete_wifi()
-        machete_papa_noel()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
             with st.expander("Acceso a otras Apps", icon=IC["apps"], key="menu_otros_accesos"):
                 st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
