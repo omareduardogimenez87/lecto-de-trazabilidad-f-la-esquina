@@ -2990,6 +2990,42 @@ def _foco_inicial() -> None:
     if not st.session_state.get("_foco_inicial"):
         st.session_state["_foco_inicial"] = True
         components.html(_SCRIPT_FOCO_INICIAL, height=0)
+# Edu, 23/12/2026: reloj y encabezado del Asistente en una sola línea (también en el celular); con un QR a la vista el
+# reloj vuelve a ocupar todo el ancho (clase "grande", la pone el propio reloj).
+ESTILO_RELOJ_Y_ASISTENTE = """<style>
+.st-key-consultas { flex-flow: row wrap !important; align-items: center; column-gap: .4rem; }
+.st-key-consultas > * { flex: 1 1 100%; min-width: 0; }
+.st-key-consultas > :has(> .st-key-reloj_visible) { flex: 0 0 auto; width: auto !important; }
+.st-key-consultas > :has(> .st-key-encabezado_asistente) { flex: 1 1 0; width: auto !important; }
+.st-key-consultas .st-key-reloj_visible [data-testid="stElementContainer"] { flex: 0 0 auto !important; height: auto !important; }
+.st-key-consultas .st-key-reloj_visible iframe { width: 112px !important; height: 112px !important; }
+.st-key-consultas > :has(> .st-key-reloj_visible.grande) { flex: 1 1 100%; }
+.st-key-consultas .st-key-reloj_visible.grande iframe { width: 100% !important; height: 320px !important; }
+/* Mientras se usa el Asistente el reloj se esconde; vuelve solo tras 1 minuto sin usarlo (lo marca el script de abajo) */
+body.asistente-en-uso .st-key-consultas > :has(> .st-key-reloj_visible) { display: none !important; }
+.st-key-consultas .st-key-encabezado_asistente img { height: 2.2rem !important; width: 2.2rem !important; }
+body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size: 1.05rem !important; }
+body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
+</style>"""
+def reloj_se_esconde() -> None:
+    """Edu, 23/12/2026: si se usa el Asistente, el reloj se esconde; si no se usa por 1 minuto, vuelve solo. Es todo del lado del
+    navegador (una marca en <body>), así no hay recargas que le roben el foco al escáner."""
+    components.html("""<script>
+const w = window.parent, doc = w.document;
+if (!w.__relojEsconde) {
+  w.__relojEsconde = true;
+  let t = null;
+  const uso = (e) => {
+    if (!e.target || !e.target.closest || !e.target.closest('.st-key-consultas')) return;
+    doc.body.classList.add('asistente-en-uso');
+    clearTimeout(t);
+    t = setTimeout(() => doc.body.classList.remove('asistente-en-uso'), 60000);
+  };
+  ['pointerdown', 'keydown', 'input'].forEach((ev) => doc.addEventListener(ev, uso, true));
+}
+</script>""", height=0)
+
+
 _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
 <div style="position:relative;width:230px;height:230px">
 <div id="vista-reloj" style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
@@ -3060,15 +3096,17 @@ function mostrar(n) {
   vista = n;
   VISTAS.forEach((id, i) => { document.getElementById(id).style.display = i === vista ? 'flex' : 'none'; });
   // Con un QR a la vista el reloj se agranda (Edu, 21/12/2026) hasta que se toque otra cosa de la app.
-  const grande = vista > 0, z = grande ? 1.3 : .71;
+  const grande = vista > 0;
+  let caja = null, enAsistente = false;
+  try { caja = window.frameElement.closest('.st-key-reloj_visible'); enAsistente = !!(caja && caja.closest('.st-key-consultas')); } catch (e) {}
+  const z = grande ? 1.3 : (enAsistente ? .45 : .71);  // en el recuadro del Asistente va chico, en el mismo renglón
   document.getElementById('raiz').style.zoom = z;
   document.getElementById('atras').style.display = grande ? 'block' : 'none';
-  armar();
   try {
-    const fe = window.frameElement, px = Math.round(246 * z) + 'px';
-    fe.style.height = px;
-    for (let e = fe.parentElement; e && !e.className.includes('st-key-reloj_visible'); e = e.parentElement) { e.style.height = px; }
+    if (caja) { caja.classList.toggle('grande', grande); }
+    if (!enAsistente) { window.frameElement.style.height = Math.round(246 * z) + 'px'; }  // reloj suelto (Consulta clientes)
   } catch (e) {}
+  armar();
 }
 function siguiente() { mostrar((vista + 1) % VISTAS.length); }
 function anterior() { mostrar((vista + VISTAS.length - 1) % VISTAS.length); }
@@ -3095,6 +3133,7 @@ function tic() {
   document.getElementById('f').textContent = (dia + ' ' + num + ' ' + mes).toUpperCase();
 }
 tic(); turno(); setInterval(function () { tic(); turno(); }, 1000);
+mostrar(0);
 __CLIMA__
 </script>"""
 # Clima de Santiago del Estero (Open-Meteo, sin clave; solo se piden las coordenadas de la ciudad) - Edu, 18/12/2026.
