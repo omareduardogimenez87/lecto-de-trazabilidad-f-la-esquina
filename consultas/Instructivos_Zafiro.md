@@ -227,6 +227,18 @@ vigencia: desde 21/12/2026
 - ⚠️ A confirmar con Germán: hasta qué fecha vale, qué días rige y si se acumula con las ofertas del mes y otros descuentos. El aviso no lo dice.
 - Cualquier duda: consultar a quien mandó el aviso.
 
+## UOCRA - OSPECON (Construcción): autorizaciones por expediente (Lafken)
+claves: uocra, ospecon, construccion, lafken, expediente, autorizacion expediente
+estado: ✅ comunicado de Lafken (auditoría) a las farmacias, escaneado el 22/12/2026 · el escaneo no trae fecha de emisión
+1. La obra social avisa por **SMS o email** al afiliado cuando su **autorización (expediente)** fue aprobada. Con el aviso **no hace falta** que traiga el mail ni la autorización impresa (si la trae impresa también vale).
+2. Alcanza con que el afiliado **muestre el número de expediente** desde el celular o lo lleve **escrito en la receta**.
+3. Ese **número de expediente se ingresa en el validador como número de receta** y se valida la medicación autorizada.
+4. La validación **online en "Mis Validaciones" es obligatoria**.
+5. La **receta puede ser digital, pero tiene que estar impresa**: ahí se pegan los **troqueles** y se hace firmar la **conformidad**, en esa única hoja.
+- **No rechazar recetas ni mandar al afiliado de vuelta al centro médico**: la medida es para agilizar y usar menos papel.
+- Consultas: Lafken (011) 5263-8939 internos 202-214 · contrataciones@lafken.com
+- ⚠️ A confirmar con Germán: la base decía "Zafiro (n° receta 999)" y este comunicado pide validar por **Mis Validaciones**. Falta saber si Zafiro se sigue usando después y para qué.
+
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
 estado: ⚠️ de tus notas
