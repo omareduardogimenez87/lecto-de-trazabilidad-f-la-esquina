@@ -352,7 +352,37 @@ def _solapa_rapido(lista, vademecums, hoy: date) -> None:
             st.markdown("  \n".join(cubre) if cubre else "🩺 Ninguna obra social cargada lo cubre (o no está en sus vademécum).")
 
 
-def _solapa_cargar() -> None:
+def _padron_isspse(clave: str) -> None:
+    """Sube el Excel mensual de ISSPSE: cifra los DNI con padron_clave y reemplaza la lista (las bajas dejan de figurar)."""
+    from lector import padron
+    st.markdown("##### 🪪 Padrón ISSPSE del mes")
+    _ayuda("Subí el Excel de afiliados al día que manda el ISSPSE (una persona puede salir varias veces: se cuenta una vez). "
+           "La app guarda solo códigos cifrados, nunca DNI ni nombres, y reemplaza la lista anterior: "
+           "quien no figura en el nuevo deja de dar ISSPSE al buscar.")
+    datos = padron.leer()
+    actual = datos.get("listas", {}).get("ISSPSE", [])
+    st.caption(f"Cargado: {len(actual)} DNI (mes {datos.get('meses', {}).get('ISSPSE', '—')})." if actual
+               else "Todavía no hay padrón ISSPSE cargado.")
+    if not clave:
+        st.error("🔑 Falta la clave del padrón (padron_clave) en Secrets.")
+        return
+    arch = st.file_uploader("Excel ISSPSE", type=["xlsx"], key="tab_isspse", label_visibility="collapsed")
+    if not arch:
+        return
+    try:
+        dnis = padron.dnis_de_excel(arch.getvalue())
+    except Exception as e:
+        st.error(f"No pude leer el archivo: {e}")
+        return
+    nuevos = {padron.codigo(d, clave) for d in dnis}
+    st.info(f"El Excel tiene **{len(dnis)}** DNI distintos. Altas: **{len(nuevos - set(actual))}** · "
+            f"Bajas (dejan de dar ISSPSE): **{len(set(actual) - nuevos)}**.")
+    mes = st.text_input("Mes", value=date.today().strftime("%Y-%m"), key="tab_isspse_mes")
+    if st.button("💾 Guardar padrón ISSPSE", key="tab_isspse_guardar", type="primary"):
+        st.success(f"Listo: {padron.guardar_isspse(dnis, clave, mes.strip())} DNI guardados.")
+
+
+def _solapa_cargar(clave: str = "") -> None:
     _ayuda("Subí el informe de Zafiro como Excel o CSV. La app adivina las columnas; si alguna está mal, cambiala acá. "
            "Al guardar, reemplaza el informe anterior.")
     for tipo, titulo in (("ventas", "💰 Informe de ventas"), ("stock", "📦 Informe de stock y vencimientos")):
@@ -383,9 +413,11 @@ def _solapa_cargar() -> None:
             registro.guardar_informe(tipo, normalizar_informe(df, tipo, elegidas))
             olvidar()
             st.success(f"Listo: {len(df)} filas guardadas.")
+    st.divider()
+    _padron_isspse(clave)
 
 
-def mostrar(lista_ofertas, vademecums: dict, hoy: date) -> None:
+def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "") -> None:
     """Pantalla del tablero. vademecums = {nombre de obra: lista de Cobertura}."""
     st.markdown("### 📊 Tablero de información")
     nombres = ["📈 Indicadores", "🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", "📥 Cargar informes"]
@@ -399,4 +431,4 @@ def mostrar(lista_ofertas, vademecums: dict, hoy: date) -> None:
     elif sel == nombres[3]:
         _solapa_rapido(lista_ofertas, vademecums, hoy)
     else:
-        _solapa_cargar()
+        _solapa_cargar(clave_padron)

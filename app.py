@@ -4679,7 +4679,7 @@ def seccion_tablero() -> None:
         _vades: dict = {}
         for _n, _c in todos_los_vademecum():
             _vades.setdefault(_n, []).append(_c)
-        tablero.mostrar(_ofs, _vades, _hoy)
+        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron())
 
 
 with zona_entrada:
