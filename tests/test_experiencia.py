@@ -63,7 +63,7 @@ def test_cancelar_borra_lo_escrito(tmp_path, monkeypatch):
 def test_resumen_promedio_y_periodos():
     df = pd.DataFrame({"fecha": ["20/12/2026 10:00:00", "23/12/2026 09:00:00", "23/12/2026 11:00:00"],
                        "puntaje": ["5", "2", "4"], "comentario": ["", "Mucha espera", ""],
-                       "celular": ["", "", ""], "dni": ["", "", ""], "contactar": ["", "", ""], "tipo": ["", "", ""]})
+                       "celular": ["", "", ""], "nombre": ["", "", ""], "contactar": ["", "", ""], "tipo": ["", "", ""]})
     hoy = datetime(2026, 12, 23, 12, 0)
     r = experiencia.resumen(df, "hoy", hoy)
     assert r["cantidad"] == 2 and r["promedio"] == 3.0 and r["comentarios"][0]["texto"] == "Mucha espera"

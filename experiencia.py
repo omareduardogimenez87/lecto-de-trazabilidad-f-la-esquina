@@ -1,7 +1,7 @@
 """😊 Experiencia de los clientes (pedido de Edu, 23/12/2026).
 
 En ?consulta-clientes, abajo del escáner, el cliente toca una de 5 caritas (enojada, triste, neutral, feliz,
-encantada). Después puede dejar una sugerencia y, si quiere, celular y DNI para que lo contacten (todo opcional, con aviso
+encantada). Después puede dejar una sugerencia y, si quiere, nombre y celular para que lo contacten (todo opcional, con aviso
 de aceptación; lo escrito se borra al enviar, al cancelar o a los 3 minutos). Solo Omar lo ve.
 Omar ve el promedio y los comentarios en ✅ Validar (experiencia.mostrar).
 """
@@ -29,9 +29,8 @@ ESTILO = """<style>
 </style>"""
 
 
-PEDIR_DNI = True  # Edu (23/12/2026): el DNI es opcional; poner False para dejar de pedirlo (alcanza con el celular)
 SEGUNDOS_FORMULARIO = 180  # si el cliente se va sin terminar, lo escrito se borra solo
-_CAMPOS = ("_exp_comentario", "_exp_celular", "_exp_dni", "_exp_acepta")
+_CAMPOS = ("_exp_comentario", "_exp_celular", "_exp_nombre", "_exp_acepta")
 
 
 def _borrar_campos() -> None:
@@ -57,28 +56,26 @@ def _cancelar() -> None:
     _borrar_campos()
 
 
-def _validar(comentario: str, celular: str, dni: str, acepta: bool) -> str:
-    cel, doc = "".join(c for c in celular if c.isdigit()), "".join(c for c in dni if c.isdigit())
-    if not (comentario.strip() or cel or doc):
+def _validar(comentario: str, celular: str, nombre: str, acepta: bool) -> str:
+    cel = "".join(c for c in celular if c.isdigit())
+    if not (comentario.strip() or cel or nombre.strip()):
         return "Escribí algo o tocá Cancelar."
     if cel and not 8 <= len(cel) <= 13:
         return "Revisá el celular: parece que le faltan o le sobran números."
-    if doc and not 6 <= len(doc) <= 9:
-        return "Revisá el DNI: tiene que tener entre 6 y 9 números."
-    if (cel or doc) and not acepta:
+    if (cel or nombre.strip()) and not acepta:
         return "Para dejar tus datos tildá que aceptás que te contactemos."
     return ""
 
 
 def _enviar() -> None:
     ss = st.session_state
-    comentario, celular, dni = ss.get("_exp_comentario", ""), ss.get("_exp_celular", ""), ss.get("_exp_dni", "") if PEDIR_DNI else ""
-    error = _validar(comentario, celular, dni, bool(ss.get("_exp_acepta")))
+    comentario, celular, nombre = ss.get("_exp_comentario", ""), ss.get("_exp_celular", ""), ss.get("_exp_nombre", "")
+    error = _validar(comentario, celular, nombre, bool(ss.get("_exp_acepta")))
     if error:
         ss["_exp_error"] = error
         return
-    registro.anotar_experiencia(ss.get("_exp_puntaje", 3), comentario, celular, dni,
-                                bool(ss.get("_exp_acepta")) and bool("".join(c for c in celular + dni if c.isdigit())),
+    registro.anotar_experiencia(ss.get("_exp_puntaje", 3), comentario, celular, nombre,
+                                bool(ss.get("_exp_acepta")) and bool("".join(c for c in celular if c.isdigit()) or nombre.strip()),
                                 tipo="detalle")
     olvidar()
     _borrar_campos()
@@ -113,8 +110,7 @@ def pedir() -> None:
                      placeholder="Tu sugerencia o lo que quieras contarnos")
         st.caption("Si querés que te contactemos, dejá tu celular. Es opcional.")
         st.text_input("Celular", key="_exp_celular", max_chars=15, placeholder="Ej: 385 1234567")
-        if PEDIR_DNI:
-            st.text_input("DNI (opcional)", key="_exp_dni", max_chars=10, placeholder="Solo números")
+        st.text_input("Tu nombre (opcional)", key="_exp_nombre", max_chars=60)
         st.checkbox("Acepto que la farmacia me contacte por este mensaje. Mis datos solo los ve el equipo.",
                     key="_exp_acepta")
         if ss.get("_exp_error"):
@@ -153,10 +149,10 @@ def resumen(df: pd.DataFrame, periodo: str, hoy: datetime) -> dict:
     por = {n: int((puntos == n).sum()) for n in CARITAS}
     com = []
     for (_, f), (_, r) in zip(fechas.items(), df.iterrows()):
-        if pd.isna(f) or not (str(r["comentario"]).strip() or str(r["celular"]).strip() or str(r["dni"]).strip()):
+        if pd.isna(f) or not (str(r["comentario"]).strip() or str(r["celular"]).strip() or str(r["nombre"]).strip()):
             continue
         com.append({"cuando": f.strftime("%d/%m %H:%M"), "puntaje": int(r["puntaje"] or 3), "texto": str(r["comentario"]).strip(),
-                    "celular": str(r["celular"]).strip(), "dni": str(r["dni"]).strip(), "contactar": r["contactar"] == "SI"})
+                    "celular": str(r["celular"]).strip(), "nombre": str(r["nombre"]).strip(), "contactar": r["contactar"] == "SI"})
     return {"cantidad": len(puntos), "promedio": (round(float(puntos.mean()), 1) if len(puntos) else None),
             "por_puntaje": por, "comentarios": list(reversed(com))}
 
@@ -179,7 +175,7 @@ def mostrar(donde: str) -> None:
             st.markdown("**💬 Comentarios**")
             for c in r["comentarios"][:30]:
                 datos = " · ".join(x for x in (("📱 " + c["celular"]) if c["celular"] else "",
-                                               ("🪪 DNI " + c["dni"]) if c["dni"] else "") if x)
+                                               ("🙂 " + html.escape(c["nombre"])) if c["nombre"] else "") if x)
                 aviso = " · ✅ pidió que lo contacten" if c["contactar"] else ""
                 st.markdown(f"- {CARITAS[c['puntaje']]} {html.escape(c['texto'])}  \n  <small>{c['cuando']}"
                             f"{' · ' + datos if datos else ''}{aviso}</small>", unsafe_allow_html=True)
