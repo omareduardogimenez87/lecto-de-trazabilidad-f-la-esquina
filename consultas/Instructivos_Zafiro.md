@@ -111,6 +111,13 @@ vigencia: desde 17/12/2026
 - **La validación no se puede revertir.**
 - **Paciente sin insulinas cargadas:** que consulte su esquema en la **APP IOSEP** o vaya al **Centro de Calidad de Vida** en Casa Central de IOSEP.
 
+## IOSEP: Plan Materno (mostrar la autorización con la fecha de vigencia)
+claves: iosep materno, iosep plan materno, plan materno, materno infantil, plan materno iosep
+estado: ✅ nota de Edu (23/12/2026) · el resto del procedimiento todavía no está cargado
+1. El afiliado tiene que **mostrar sí o sí la autorización** del plan materno, **con la fecha de vigencia del plan**.
+2. Sin la autorización con la vigencia a la vista, no se avanza con la dispensa.
+- ⚠️ A confirmar con Germán: cómo se valida y se carga el plan materno (FarmaObserver, Zafiro u otro), qué cubre y qué se presenta después. No está cargado y no se inventa.
+
 ## SAT (SATSAID): recetario oficial y avisos por afiliado
 claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
 estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Edu confirmó que el aviso es solo para ese afiliado
