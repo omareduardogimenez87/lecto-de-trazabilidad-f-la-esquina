@@ -3240,7 +3240,7 @@ def tabla_de_vista(cual: str):
                              for m in medicos])
     if cual == "💊 Vademécums":
         filas = [{"Obra social": obra, "Producto": c.producto, "Laboratorio": c.laboratorio, "Droga": c.droga,
-                  "Cobertura": f"{c.porcentaje} %" if c.porcentaje else "", "Código": c.codigo}
+                  "Cobertura": c.porcentaje, "Código": c.codigo}
                  for obra, c in todos_los_vademecum()]
         return pd.DataFrame(filas) if filas else None
     if cual.startswith("🏥"):
@@ -3529,15 +3529,17 @@ def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
     """
     meses = datos_padron.get("meses", {})
     mes = lambda n: f" (padrón {meses[n]})" if meses.get(n) else ""
+    # Edu, 22/12/2026: siempre decir a qué grupo pertenece el DNI (puede estar en más de uno).
+    nombres_grupos = {"Cobertura especial": "OSDOP Cobertura Especial", "OSDOP Monotributo": "OSDOP Monotributista",
+                      "OSDOP": "OSDOP Afiliados Generales"}
+    grupos = [nombres_grupos[n] for n in ("Cobertura especial", "OSDOP Monotributo", "OSDOP") if n in listas]
     afiliado = [n for n in listas if n in ("OSDOP", "OSDOP Monotributo")]
-    if afiliado:
-        tipo = "Monotributista" if "OSDOP Monotributo" in afiliado and "OSDOP" not in afiliado else "activo"
-        detalle = [f"Figura en el padrón de {' y '.join(afiliado)}{mes(afiliado[0])}."]
-        if "Cobertura especial" in listas:
-            detalle.append("También está en <b>Cobertura especial (crónico)</b>.")
+    if grupos:
+        detalle = [f"Figura en el padrón de {' y '.join(afiliado)}{mes(afiliado[0])}." if afiliado
+                   else "Figura solo en Cobertura especial: confirmá la afiliación en Zafiro."]
         if "ISSPSE" in listas:
             detalle.append("Además está cargado en el <b>convenio ISSPSE</b> (descuento extra).")
-        st.markdown(respuesta.cartel("si", f"✅ DNI {dni}: afiliado OSDOP {tipo}", " ".join(detalle)),
+        st.markdown(respuesta.cartel("si", f"✅ DNI {dni}: {' · '.join(grupos)}", " ".join(detalle)),
                     unsafe_allow_html=True)
     elif listas:
         nombres = [{"Cobertura especial": "Cobertura especial (crónico)",
@@ -3562,6 +3564,49 @@ def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
                    f"{mes_osdop}. Hasta que se cargue, confirmá la afiliación en Zafiro.")
     if "ISSPSE" in listas:
         st.warning(AVISO_ISSPSE)
+
+
+def cartel_dni_y_medicamento(dni: str, medicamento: str, listas: list) -> None:
+    """DNI + medicamento (pedido de Edu, 22/12/2026): ¿OSDOP lo cubre y con qué %? Cruza la lista de Cobertura
+    especial del padrón con el vademécum de OSDOP (General 40 % / Crónicos 70 %). El padrón no guarda por qué
+    está en Cobertura especial, así que nunca se afirma que corresponda a este medicamento."""
+    fuente = vademecum.fuentes().get("osdop")
+    if not fuente:
+        st.info("💊 Todavía no está cargado el vademécum de OSDOP.")
+        return
+    lista = vademecum_cargado(str(fuente[1]), fuente[1].stat().st_mtime)
+    v = respuesta.cobertura(lista, medicamento)
+    m = respuesta.esc(medicamento.upper())
+    if v.estado != "si":
+        titulo = (f"⚠️ OSDOP: esa presentación de {m} no figura" if v.estado == "otra"
+                  else f"❌ OSDOP NO cubre {m}")
+        st.markdown(respuesta.cartel("otra" if v.estado == "otra" else "no", titulo,
+                                     "No figura en el vademécum de OSDOP cargado en la app. "
+                                     "Confirmalo en Zafiro antes de cobrar."), unsafe_allow_html=True)
+        return
+    cubre = respuesta.texto_porcentaje(v.porcentajes)
+    cronico = "Crónicos" in cubre
+    especial = "Cobertura especial" in listas
+    afiliado = any(n in listas for n in ("OSDOP", "OSDOP Monotributo"))
+    if especial and cronico:
+        titulo = f"✅ {m}: se puede cubrir como CRÓNICO (DNI {dni} en Cobertura especial)"
+        detalle = (f"{respuesta.esc(cubre)}. El padrón no dice por qué medicamento tiene la cobertura especial: "
+                   "confirmá la autorización en Zafiro.")
+        tipo = "si"
+    elif especial:
+        titulo = f"✅ {m}: {respuesta.esc(cubre)} (DNI {dni} en Cobertura especial)"
+        detalle = "Este producto no figura como crónico en el vademécum de OSDOP."
+        tipo = "si"
+    elif afiliado:
+        titulo = f"✅ {m}: {respuesta.esc(cubre)}"
+        detalle = ("El DNI no figura en Cobertura especial, así que el % crónico no se aplica."
+                   if cronico else "")
+        tipo = "si"
+    else:
+        titulo = f"⚠️ {m} está en el vademécum de OSDOP, pero el DNI {dni} no figura como afiliado"
+        detalle = f"{respuesta.esc(cubre)} (si fuera afiliado). Validalo en Zafiro."
+        tipo = "otra"
+    st.markdown(respuesta.cartel(tipo, titulo, detalle), unsafe_allow_html=True)
 
 
 def cartel_de_sucursal(suc: dict) -> None:
@@ -3696,12 +3741,14 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
     pares = filtros_de_variantes(pares, f"ficha_{consultas.normalizar(pregunta)}")
     por_producto: dict[str, list] = {}
     for nombre, c in pares:
-        por_producto.setdefault(c.producto, []).append((nombre, c))
+        # Mismo código de barras en dos vademécums (Vale Salud y OSDOP) = una sola tarjeta con las dos coberturas.
+        por_producto.setdefault(c.codigo.lstrip("0") if c.codigo else c.producto, []).append((nombre, c))
     mostrar = list(por_producto.items())[:maximo]
-    precargar_fotos([(filas[0][1].codigo, producto) for producto, filas in mostrar[:MINIATURAS_MAX]])
+    precargar_fotos([(filas[0][1].codigo, filas[0][1].producto) for _clave, filas in mostrar[:MINIATURAS_MAX]])
     st.session_state["ean_en_fichas"] = {f[0][1].codigo.lstrip("0") for _, f in mostrar if f[0][1].codigo}
-    for i, (producto, filas) in enumerate(mostrar):
+    for i, (_clave, filas) in enumerate(mostrar):
         c = filas[0][1]
+        producto = c.producto
         coberturas = " · ".join(f"{n} {x.porcentaje}" for n, x in filas)
         foto = miniatura(c.codigo, "", producto) if i < MINIATURAS_MAX else None
         web = miniaturas.web_de_la_esquina(c.codigo, producto) if FOTOS_TIENDA else None
@@ -4124,7 +4171,8 @@ if consultas.ARCHIVO.exists():
                                              "No figura en el listado de médicos de la provincia cargado en la app."),
                             unsafe_allow_html=True)
             pregunta = ""
-        dni = padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None
+        dni_med = padron.dni_con_medicamento(pregunta) if pregunta.strip() else None
+        dni = dni_med[0] if dni_med else (padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None)
         if dni:
             # "25333620", "dni ..." o "issp ...": en qué listas figura (OSDOP, ISSPSE...) (sin nombre ni enfermedad).
             datos_padron, clave = padron.leer(), clave_del_padron()
@@ -4143,6 +4191,8 @@ if consultas.ARCHIVO.exists():
                              "Hasta corregirla, el resultado de esas listas no es confiable.")
                 listas = padron.consultar(datos_padron, dni, clave)
                 cartel_de_dni(dni, listas, datos_padron)
+                if dni_med:
+                    cartel_dni_y_medicamento(dni, dni_med[1], listas)
             pregunta, borrar_caja = "", True  # no buscar el número en el resto de la base
         cargadas = vademecum.fuentes()  # {"vale": ("Vale Salud", ruta)}
         cobertura = (consultas.medicamento_de_cobertura(pregunta, {k: (k,) for k in cargadas})

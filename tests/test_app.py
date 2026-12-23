@@ -369,7 +369,8 @@ def test_cobertura_muestra_tabla_y_link_de_pami():
     at.text_input(key="consulta_txt").input("clinal cobertura")
     at.button(key="btn_buscar").click().run()
     tabla = at.dataframe[0].value
-    assert list(tabla["Obra social"]) == ["Vale Salud"] and list(tabla["Cobertura"]) == ["20 %"]
+    vale = tabla[tabla["Obra social"] == "Vale Salud"]  # desde 22/12 también figura en el vademécum de OSDOP
+    assert list(vale["Cobertura"]) == ["20 %"]
     urls = [b.proto.url for b in at.get("link_button")]
     assert "https://www.alfabeta.net/precio/clinal.html" in urls
 
@@ -410,11 +411,11 @@ def test_sugerencias_y_ficha_del_vademecum():
     sug[0].click().run()
     # Encontró: la caja queda vacía y se ve la cobertura de CLINAL.
     assert at.text_input(key="consulta_txt").value == ""
-    assert list(at.dataframe[0].value["Obra social"]) == ["Vale Salud"]
+    assert "Vale Salud" in list(at.dataframe[0].value["Obra social"])
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.text_input(key="consulta_txt").input("clinal")
     at.button(key="btn_buscar").click().run()
-    ficha = [m.value for m in at.markdown if "💊 **CLINAL" in m.value][0]
+    ficha = [m.value for m in at.markdown if "💊 **CLINAL" in m.value and "Vale Salud" in m.value][0]
     assert "Droga" in ficha and "Vale Salud 20 %" in ficha and "Ver foto" in ficha
     # El laboratorio pasó a la Ficha del producto (pedido de Edu, 30/11).
     assert any("**Laboratorio:** Andrómaco" in m.value for m in at.markdown)
@@ -1088,12 +1089,12 @@ def _buscar_dni(texto):
 def test_dni_cartel_afiliado_osdop_activo(monkeypatch):
     _padron_de_prueba(monkeypatch)
     texto = _buscar_dni("dni 20111222")
-    assert "afiliado OSDOP activo" in texto and "Cobertura especial" in texto
+    assert "OSDOP Cobertura Especial · OSDOP Afiliados Generales" in texto
 
 
 def test_dni_cartel_monotributista(monkeypatch):
     _padron_de_prueba(monkeypatch)
-    assert "afiliado OSDOP Monotributista" in _buscar_dni("30111222")
+    assert "DNI 30111222: OSDOP Monotributista" in _buscar_dni("30111222")
 
 
 def test_dni_cartel_isspse_es_medico(monkeypatch):
@@ -1105,6 +1106,21 @@ def test_dni_cartel_no_esta_en_la_base(monkeypatch):
     _padron_de_prueba(monkeypatch)
     texto = _buscar_dni("dni 12345678")
     assert "no está en la base de datos" in texto and "OSDOP" in texto and "ISSPSE" in texto
+
+
+def test_dni_y_medicamento_cruza_cobertura_especial_con_osdop(monkeypatch):
+    """22/12/2026: DNI + medicamento. Padrón de mentira con clave de prueba (20111222: afiliado + especial)."""
+    _padron_de_prueba(monkeypatch)
+    texto = _buscar_dni("20111222 sintrom 4 mg comp x 20")
+    assert "se puede cubrir como CRÓNICO" in texto and "Crónicos del 70 %" in texto
+    assert "confirmá la autorización en Zafiro" in texto
+    texto = _buscar_dni("dni 30111222 sintrom 4 mg comp x 20")  # monotributista, sin cobertura especial
+    assert "Cobertura General del 40 %" in texto and "no figura en Cobertura especial" in texto
+    assert "CRÓNICO" not in texto
+    texto = _buscar_dni("dni 12345678 sintrom 4 mg comp x 20")  # no es afiliado
+    assert "no figura como afiliado" in texto
+    texto = _buscar_dni("20111222 medicamentoinventadoxyz")
+    assert "OSDOP NO cubre" in texto
 
 
 def test_dni_no_figura_dice_el_mes_del_padron(monkeypatch):
