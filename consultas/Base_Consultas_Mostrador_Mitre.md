@@ -3,7 +3,7 @@ archivo: Base_Consultas_Mostrador_Mitre.md
 uso: base de conocimiento para la app de consultas del mostrador
 sucursal: Farmacia La Esquina · Sucursal Mitre (n° 2)
 version: 1.0
-actualizado: 2026-12-18
+actualizado: 2026-12-23
 fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras Sociales (07/09/2026) · Guia_Obras_Sociales · Planes_Especiales_y_Autorizaciones · Obras_Sociales_por_Sucursal.xlsx (cartel viejo) · Zafiro_Atajos · Circuito_Real · Paginas_y_Procedimientos · Revision_Anexos_23-11-2026.xlsx
 ---
 
@@ -74,9 +74,9 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 ### 2.1 Período vigente
 
 - **Período:** sábado 19/12/2026 al viernes 25/12/2026
-- **Cargado el:** 18/12/2026
+- **Cargado el:** 18/12/2026 · jueves 24/12 actualizado el 23/12/2026
 - **Fuente:** horario de Germán Ibarra (ROC), 2 imágenes: fin de semana (sáb 19/12 y dom 20/12) y semana 21/12 al 24/12 ("25 no se trabaja")
-- **Feriados en el período:** viernes 25/12/2026 (Navidad: no se trabaja)
+- **Feriados en el período:** jueves 24/12 (Nochebuena: todas las sucursales cierran a las 22, salvo las de 24 hs) y viernes 25/12/2026 (Navidad: no se trabaja)
 - **Leyenda:** `—` = no figura en el horario de ese día (franco o no programado). `VAC` = vacaciones. `COMP` = franco compensatorio.
 
 | Persona | Puesto | Sáb 19 | Dom 20 | Lun 21 | Mar 22 | Mié 23 | Jue 24 | Vie 25 (Navidad) |
@@ -84,23 +84,24 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 | Claudia Spinatto | Farmacéutica (Ventas) | — | — | VAC | VAC | VAC | VAC | — |
 | Fernanda Caro | Farmacéutica (Ventas) | — | — | 7–15 | 7–15 | 7–15 | 7–15 | — |
 | Germán Ibarra | ROC | — | — | — | — | — | — | — |
-| Silvia Beltrán | Mostrador | 15:30–23:30 | 15:30–23:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | — |
-| Yessi Guzmán | Mostrador | 7:30–15:30 | 7:30–15:30 | 9–17:30 | 9–17:30 | 9–17:30 | 9–17:30 | — |
-| Heber Bautista | Mostrador | — | — | 16–00 | 16–00 | 16–00 | 16–00 | — |
-| Edu (Omar Giménez) | Mostrador | — | — | 8–13 / 18–21 | 8–13 / 18–21 | 8–13 / 18–21 | 8–13 / 18–21 | — |
-| Sabrina Sayago | Caja | — | — | 15:30–00 | 15:30–00 | 15:30–00 | 15:30–00 | — |
-| Majo (M. José Sardaña) | Caja | — | — | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | — |
-| Blanca Rueda | Caja | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | — |
+| Silvia Beltrán | Mostrador | 15:30–23:30 | 15:30–23:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–13:30 / 18:30–22:30 | 9–17:30 | — |
+| Yessi Guzmán | Mostrador | 7:30–15:30 | 7:30–15:30 | 9–17:30 | 9–17:30 | 9–17:30 | 8–16:30 | — |
+| Heber Bautista | Mostrador | — | — | 16–00 | 16–00 | 16–00 | 14–22 | — |
+| Edu (Omar Giménez) | Mostrador | — | — | 8–13 / 18–21 | 8–13 / 18–21 | 8–13 / 18–21 | 12:30–20:30 | — |
+| Sabrina Sayago | Caja | — | — | 15:30–00 | 15:30–00 | 15:30–00 | 14–22 | — |
+| Majo (M. José Sardaña) | Caja | — | — | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | 11–19 | — |
+| Blanca Rueda | Caja | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15 | — |
 | Rosalía Paz (cubre) | Caja | 15:30–23:30 | 15:30–23:30 | — | — | — | — | — |
-| Flor Stancampiano | Perfumería | — | — | 15:30–23:30 | 15:30–23:30 | 15:30–23:30 | 15:30–23:30 | — |
-| Daiana Garnica | Perfumería | — | — | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | — |
+| Flor Stancampiano | Perfumería | — | — | 15:30–23:30 | 15:30–23:30 | 15:30–23:30 | 14–22 | — |
+| Daiana Garnica | Perfumería | — | — | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 10–14 / 18:30–22:30 | 11–19 | — |
 | Johana Gallo | Perfumería (asesora de salón) | 15:30–23:30 | 15:30–23:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | — |
-| Solana Orellana | Perfumería (asesora de salón) | 7:30–15:30 | 7:30–15:30 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | — |
-| Germán Francavilla | Carga/Repo | 8–13 | — | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | — |
-| Gastón Colucci | Carga/Repo | 8–13 | — | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | — |
-| Analía Vásquez | Mantenimiento | 8–11 | — | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | — |
+| Solana Orellana | Perfumería (asesora de salón) | 7:30–15:30 | 7:30–15:30 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | 8:30–13 / 18–22 | 8–16 | — |
+| Germán Francavilla | Carga/Repo | 8–13 | — | 9:30–17:30 | 9:30–17:30 | 9:30–17:30 | 7–15 | — |
+| Gastón Colucci | Carga/Repo | 8–13 | — | 7–12 / 17–20 | 7–12 / 17–20 | 7–12 / 17–20 | 7–15 | — |
+| Analía Vásquez | Mantenimiento | 8–11 | — | 8:30–14:30 | 8:30–14:30 | 8:30–14:30 | 7–13 | — |
 
 **Notas de esta semana:**
+- ✅ **Jueves 24/12 (Nochebuena): horario nuevo** que mandó Germán el 23/12 (reemplaza el de la semana). La sucursal cierra a las **22:00**. Solana trabaja ese día en Ecommerce. Claudia sigue de vacaciones hasta el 30/12 (la planilla le pone 9 a 17:30, pero está de vacaciones).
 - ✅ El viernes 25/12 (Navidad) **no se trabaja**: la planilla dice "25 no se trabaja".
 - ✅ La planilla de semana trae un solo horario para 21/12 al 24/12: vale para los 4 días.
 - ✅ Claudia Spinatto: vacaciones hasta el 30/12 inclusive (la planilla le pone 9 a 17:30, pero está de vacaciones).
@@ -478,3 +479,4 @@ Del Sud · Monroe · Suizo. (Medidor de glucosa PAMI: Monroe Córdoba ⚠️ bor
 | 04/12/2026 | Horario cargado: sáb 05/12 al vie 11/12 (feriado martes 08/12, vacaciones de Claudia hasta 30/12) | Claude con Edu |
 | 11/12/2026 | Horario cargado: sáb 12/12 al vie 18/12 (vacaciones de Blanca hasta 15/12, Yessi 14 al 16 y Claudia hasta 30/12) | Claude con Edu |
 | 18/12/2026 | Horario cargado: sáb 19/12 al vie 25/12 (el 25 no se trabaja; Heber Bautista y Rosalía Paz nuevos; Claudia de vacaciones hasta 30/12) | Claude con Edu |
+| 23/12/2026 | Horario del jueves 24/12 (Nochebuena, cierre a las 22) reemplazado con el nuevo de Germán | Claude con Edu |
