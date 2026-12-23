@@ -1287,6 +1287,61 @@ def leer_uso() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_USO, fill_value="").fillna("").reset_index(drop=True)
 
 
+# ------------------------------------------------------------ experiencia de los clientes (pedido de Edu, 23/12/2026)
+# El cliente toca una carita (1 enojada ... 5 encantada) en ?consulta-clientes. No se pide ningún dato personal.
+# En la PC: registros/experiencia_clientes.csv · En la nube: pestaña "Experiencia clientes".
+PESTANA_EXPERIENCIA = "Experiencia clientes"
+ARCHIVO_EXPERIENCIA = CARPETA / "experiencia_clientes.csv"
+COLUMNAS_EXPERIENCIA = ["fecha", "puntaje", "comentario"]
+
+
+def _lugar_experiencia(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_EXPERIENCIA
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_EXPERIENCIA)
+    if hoja is not None:
+        return hoja
+    if not crear:
+        return None
+    hoja = _nueva_pestana(libro, title=PESTANA_EXPERIENCIA, rows=2000, cols=len(COLUMNAS_EXPERIENCIA))
+    hoja.update([COLUMNAS_EXPERIENCIA], "A1", value_input_option="RAW")
+    return hoja
+
+
+def anotar_experiencia(puntaje: int, comentario: str = "") -> None:
+    _en_segundo_plano(_anotar_experiencia, puntaje, comentario)
+
+
+def _anotar_experiencia(puntaje: int, comentario: str = "") -> None:
+    fila = [ahora().strftime(FORMATO_FECHA), str(max(1, min(5, int(puntaje)))), " ".join(str(comentario or "").split())[:300]]
+    lugar = _lugar_experiencia(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_EXPERIENCIA)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
+
+
+def leer_experiencia() -> pd.DataFrame:
+    lugar = _lugar_experiencia()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_EXPERIENCIA)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_EXPERIENCIA)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_EXPERIENCIA, fill_value="").fillna("").reset_index(drop=True)
+
+
 # ------------------------------------------------------------ "Quién cambió precios" (pedido de Edu, 18/12/2026)
 # Una fila por cada precio cargado o corregido en la app: quién, qué producto, precio anterior y nuevo, cuándo.
 # Para que Omar vea quién se equivocó. En la PC: registros/cambios_precio.csv · En la nube: pestaña "Cambios de precio".
