@@ -49,3 +49,28 @@ def test_mes_en_curso_y_al_dia():
     assert padron.esta_al_dia("Diciembre 2026", date(2026, 12, 31))
     assert not padron.esta_al_dia("noviembre 2026", date(2026, 12, 1))
     assert not padron.esta_al_dia("", date(2026, 12, 1))
+
+
+def test_isspse_subido_desde_la_app_reemplaza_la_lista_y_las_bajas_no_figuran(tmp_path, monkeypatch):
+    import io
+    from openpyxl import Workbook
+    from lector import padron, registro
+    monkeypatch.setattr(registro, "CARPETA", tmp_path)
+    monkeypatch.setattr(registro, "_planilla", None)
+    padron.olvidar_guardado()
+    libro = Workbook()
+    hoja = libro.active
+    hoja.append(["Aporte", "Concepto", "Apellido y Nombre", "Documento Nro."])
+    for dni in (20111222, 20111222, 27333444):  # la misma persona sale dos veces
+        hoja.append(["APORTE PREVISIONAL", "X", "NOMBRE", dni])
+    pie = io.BytesIO()
+    libro.save(pie)
+    dnis = padron.dnis_de_excel(pie.getvalue())
+    assert dnis == ["20111222", "27333444"]
+    assert padron.guardar_isspse(dnis, "clave", "2026-12") == 2
+    datos = padron.leer()
+    assert padron.consultar(datos, "20111222", "clave") == ["ISSPSE"]
+    assert padron.consultar(datos, "99999999", "clave") == []
+    assert datos["meses"]["ISSPSE"] == "2026-12"
+    assert "ISSPSE" not in padron.listas_con_otra_clave(datos, "clave")
+    padron.olvidar_guardado()
