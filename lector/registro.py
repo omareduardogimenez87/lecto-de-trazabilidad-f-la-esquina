@@ -1357,7 +1357,7 @@ def leer_notas_reloj() -> pd.DataFrame:
 # En la PC: registros/experiencia_clientes.csv · En la nube: pestaña "Experiencia clientes".
 PESTANA_EXPERIENCIA = "Experiencia clientes"
 ARCHIVO_EXPERIENCIA = CARPETA / "experiencia_clientes.csv"
-COLUMNAS_EXPERIENCIA = ["fecha", "puntaje", "comentario", "celular", "nombre", "contactar", "tipo"]
+COLUMNAS_EXPERIENCIA = ["fecha", "puntaje", "comentario", "celular", "nombre", "contactar", "tipo", "punto"]
 
 
 def _lugar_experiencia(crear: bool = False):
@@ -1375,17 +1375,17 @@ def _lugar_experiencia(crear: bool = False):
 
 
 def anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", nombre: str = "",
-                       contactar: bool = False, tipo: str = "carita") -> None:
+                       contactar: bool = False, tipo: str = "carita", punto: str = "") -> None:
     """tipo "carita": el toque en la carita. tipo "detalle": lo que el cliente suma después (sugerencia y contacto,
     todo opcional); no cuenta como una opinión más."""
-    _en_segundo_plano(_anotar_experiencia, puntaje, comentario, celular, nombre, contactar, tipo)
+    _en_segundo_plano(_anotar_experiencia, puntaje, comentario, celular, nombre, contactar, tipo, punto)
 
 
 def _anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", nombre: str = "",
-                        contactar: bool = False, tipo: str = "carita") -> None:
+                        contactar: bool = False, tipo: str = "carita", punto: str = "") -> None:
     fila = [ahora().strftime(FORMATO_FECHA), str(max(1, min(5, int(puntaje)))), " ".join(str(comentario or "").split())[:500],
             "".join(c for c in str(celular) if c.isdigit())[:15], " ".join(str(nombre or "").split())[:60],
-            "SI" if contactar else "", tipo]
+            "SI" if contactar else "", tipo, " ".join(str(punto or "").split())[:40]]
     lugar = _lugar_experiencia(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
@@ -1396,6 +1396,11 @@ def _anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", n
                 w.writerow(COLUMNAS_EXPERIENCIA)
             w.writerow(fila)
     else:
+        try:  # la planilla ya existía sin la columna "punto" (Edu, 24/12/2026): se le agrega al encabezado
+            if "punto" not in lugar.row_values(1):
+                lugar.update([COLUMNAS_EXPERIENCIA], "A1", value_input_option="RAW")
+        except Exception:
+            pass
         lugar.append_row(fila, value_input_option="RAW")
 
 
@@ -1409,7 +1414,9 @@ def leer_experiencia() -> pd.DataFrame:
         valores = lugar.get_all_values()
         if len(valores) < 2:
             return pd.DataFrame(columns=COLUMNAS_EXPERIENCIA)
-        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+        ancho = max(len(valores[0]), len(COLUMNAS_EXPERIENCIA))
+        cab = valores[0] + [c for c in COLUMNAS_EXPERIENCIA[len(valores[0]):]]
+        df = pd.DataFrame([f + [""] * (ancho - len(f)) for f in valores[1:]], columns=cab[:ancho] if len(cab) >= ancho else cab + [""] * (ancho - len(cab)), dtype=str)
     return df.reindex(columns=COLUMNAS_EXPERIENCIA, fill_value="").fillna("").reset_index(drop=True)
 
 
