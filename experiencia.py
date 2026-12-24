@@ -38,7 +38,7 @@ ESTILO = """<style>
 .st-key-encuesta button { min-height: 4.2rem; font-size: 1.25rem !important; font-family: Georgia, serif; }
 .st-key-encuesta textarea { font-size: 1.2rem !important; }
 .st-key-encuesta input { font-size: 1.2rem !important; min-height: 3.2rem; }
-.st-key-exp_vencio { position: absolute !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.st-key-exp_vencio, .st-key-exp_volver { position: absolute !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .st-key-encuesta label p { font-size: 1.1rem !important; }
 </style>"""
 
@@ -54,17 +54,37 @@ def _borrar_campos() -> None:
 
 def activa() -> bool:
     """True mientras la encuesta está a pantalla completa (después de tocar una carita)."""
-    return bool(st.session_state.get("_exp_listo"))
+    return bool(st.session_state.get("_exp_listo")) and not st.session_state.get("_exp_gracias")
+
+
+def agradeciendo() -> bool:
+    """True durante los 10 segundos de "¡Gracias por responder!" (la pantalla normal, con el escáner listo)."""
+    return bool(st.session_state.get("_exp_gracias"))
+
+
+def cortar_gracias() -> None:
+    """Alguien empezó a escanear el siguiente producto: el agradecimiento se corta y las caritas vuelven."""
+    if agradeciendo():
+        _limpiar()
+
+
+def _limpiar() -> None:
+    """Vuelve la pantalla normal con el escáner listo y las caritas para el próximo cliente."""
+    _borrar_campos()
+    for k in ("_exp_listo", "_exp_puntaje", "_exp_ultimo", "_exp_gracias"):
+        st.session_state.pop(k, None)
+    st.session_state.pop("_foco_inicial", None)  # el cursor vuelve a la caja de escanear
 
 
 def _terminar(aviso: bool = True) -> None:
-    """Vuelve la pantalla normal con el escáner listo."""
-    _borrar_campos()
-    for k in ("_exp_listo", "_exp_puntaje", "_exp_ultimo"):
-        st.session_state.pop(k, None)
-    st.session_state.pop("_foco_inicial", None)  # el cursor vuelve a la caja de escanear
+    """Con "Listo" o "Enviar" (aviso=True): 10 segundos de "¡Gracias por responder!" con reloj de arena, y vuelve.
+    Con el minuto sin uso (aviso=False) nadie respondió: vuelve directo."""
     if aviso:
-        st.toast("¡Gracias por tu opinión! 💚")
+        _borrar_campos()
+        st.session_state["_exp_gracias"] = True
+        st.session_state.pop("_foco_inicial", None)  # el cursor vuelve ya a la caja de escanear
+    else:
+        _limpiar()
 
 
 def _tocar(puntaje: int) -> None:
@@ -88,6 +108,10 @@ def _cancelar() -> None:
 
 def _terminar_sin_aviso() -> None:
     _terminar(aviso=False)
+
+
+def _volver() -> None:
+    _limpiar()
 
 
 def _validar(comentario: str, celular: str, nombre: str, acepta: bool) -> str:
@@ -131,8 +155,53 @@ def _vigilar() -> None:
     import time
 
     if time.time() - st.session_state.get("_exp_ultimo", time.time()) > SEGUNDOS_RESPALDO:
-        _terminar(aviso=False)
+        _limpiar()
         st.rerun()
+
+
+SEGUNDOS_GRACIAS = 10
+_ESTILO_GRACIAS = """<style>
+.st-key-gracias { text-align: center; margin: .6rem auto 0; max-width: 30rem; font-family: Georgia, serif; color: #2f6b4f; }
+.st-key-gracias .g-t { font-size: 1.6rem; font-weight: 700; margin-bottom: .6rem; }
+.st-key-gracias #exp_n { font-size: 2.6rem; font-weight: 800; color: #156c76; line-height: 1; margin-top: .4rem; }
+.st-key-gracias [data-testid='stMarkdownContainer'], .st-key-gracias .g-t, .st-key-gracias .g-h { text-align: center; }
+.st-key-gracias .g-fila { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
+.st-key-gracias .g-h { font-size: 1.1rem; color: #4b5b60; margin-top: .6rem; }
+.st-key-gracias svg { width: 70px; height: 82px; animation: g-giro 5s ease-in-out infinite; }
+.st-key-gracias svg .arr, .st-key-gracias svg .aba { transform-box: fill-box; transform-origin: 50% 100%; }
+.st-key-gracias .arr { animation: g-sube 5s linear infinite; } .st-key-gracias .aba { animation: g-baja 5s linear infinite; }
+.st-key-gracias .hilo { animation: g-cae 5s linear infinite; }
+@keyframes g-giro { 0%, 88% { transform: rotate(0deg); } 100% { transform: rotate(180deg); } }
+@keyframes g-sube { 0% { transform: scaleY(1); } 88%, 100% { transform: scaleY(0); } }
+@keyframes g-baja { 0% { transform: scaleY(0); } 88%, 100% { transform: scaleY(1); } }
+@keyframes g-cae { 0% { stroke-dashoffset: 0; opacity: 1; } 86% { stroke-dashoffset: -16; opacity: 1; } 88%, 100% { stroke-dashoffset: -16; opacity: 0; } }
+</style>"""
+_HTML_GRACIAS = """<div class="g-t">¡Gracias por responder!</div>
+<div class="g-fila"><svg viewBox="0 0 24 28" aria-hidden="true">
+<polygon class="arr" points="7.5,5 16.5,5 12,13" fill="#E8A33D"/><polygon class="aba" points="12,17 7,23.5 17,23.5" fill="#E8A33D"/>
+<line class="hilo" x1="12" y1="13" x2="12" y2="23" stroke="#E8A33D" stroke-width="1.4" stroke-dasharray="2 2"/>
+<path d="M5 3H19M5 25H19M6 4L12 14L6 24M18 4L12 14L18 24" fill="none" stroke="#C2570C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div id="exp_n">__N__</div></div><div class="g-h">Podés escanear el siguiente producto</div>"""
+_SCRIPT_GRACIAS = """<script>
+const w = window.parent, d = w.document;
+if (w.__exp_vigia) { clearInterval(w.__exp_vigia[0]); for (const e of w.__exp_vigia[2]) d.removeEventListener(e, w.__exp_vigia[1], true); w.__exp_vigia = null; }
+if (w.__exp_gracias) clearInterval(w.__exp_gracias);
+let falta = __N__, listo = false;
+function volver() { if (listo) return; listo = true; clearInterval(w.__exp_gracias); const b = d.querySelector('.st-key-exp_volver button'); if (b) b.click(); }
+w.__exp_gracias = setInterval(() => { falta -= 1; const n = d.getElementById('exp_n'); if (n) n.textContent = Math.max(falta, 0); if (falta <= 0) volver(); }, 1000);
+setTimeout(() => { d.addEventListener('pointerdown', volver, {once: true, capture: true}); }, 600);  // un toque lo saltea
+</script>"""
+
+
+def agradecer() -> None:
+    """Cuenta regresiva de 10 s con reloj de arena animado (Edu, 24/12/2026), en el lugar de las caritas y con el escáner
+    ya listo. Escanear otro producto o tocar la pantalla la corta; al terminar vuelven las caritas."""
+    n = str(SEGUNDOS_GRACIAS)
+    st.markdown(ESTILO + _ESTILO_GRACIAS, unsafe_allow_html=True)
+    with st.container(key="gracias"):
+        st.markdown(_HTML_GRACIAS.replace("__N__", n), unsafe_allow_html=True)
+        st.button("volver", key="exp_volver", on_click=_volver)
+    components.html(_SCRIPT_GRACIAS.replace("__N__", n), height=0)
 
 
 def pantalla() -> None:
