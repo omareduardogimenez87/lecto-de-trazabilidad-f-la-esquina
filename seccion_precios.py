@@ -3011,31 +3011,15 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas .st-key-reloj_visible iframe { width: 166px !important; height: 222px !important; }  /* reloj más grande + mini íconos y nota "Tocá › para ver más" abajo (Edu, 24/12/2026) */
 .st-key-consultas > :has(> .st-key-reloj_visible.grande) { flex: 1 1 100%; }
 .st-key-consultas .st-key-reloj_visible.grande iframe { width: 100% !important; height: 320px !important; }
-/* Mientras se usa el Asistente el reloj se esconde; vuelve solo tras 1 minuto sin usarlo (lo marca el script de abajo) */
-body.asistente-en-uso .st-key-consultas > :has(> .st-key-reloj_visible) { display: none !important; }
-body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente img { height: 1.6rem !important; width: 1.6rem !important; padding: .15rem !important; }
-body.asistente-en-uso .st-key-consultas .st-key-encabezado_asistente img { height: 2.2rem !important; width: 2.2rem !important; }
-body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [data-testid="stMarkdownContainer"] > div { margin-bottom: 0 !important; gap: .45rem !important; }
-body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size: .95rem !important; }
-body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
+.st-key-consultas .st-key-encabezado_asistente img { height: 1.6rem !important; width: 1.6rem !important; padding: .15rem !important; }
+.st-key-consultas .st-key-encabezado_asistente [data-testid="stMarkdownContainer"] > div { margin-bottom: 0 !important; gap: .45rem !important; }
+.st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size: .95rem !important; }
+.st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
 </style>"""
 def reloj_se_esconde() -> None:
-    """Edu, 23/12/2026: si se usa el Asistente, el reloj se esconde; si no se usa por 1 minuto, vuelve solo. Es todo del lado del
-    navegador (una marca en <body>), así no hay recargas que le roben el foco al escáner."""
-    components.html("""<script>
-const w = window.parent, doc = w.document;
-if (!w.__relojEsconde) {
-  w.__relojEsconde = true;
-  let t = null;
-  const uso = (e) => {
-    if (!e.target || !e.target.closest || !e.target.closest('.st-key-consultas') || e.target.closest('.st-key-nota_envio, .st-key-icono_qr')) return;  // ni la caja escondida de las notas ni el ícono de los QR cuentan como usar el Asistente
-    doc.body.classList.add('asistente-en-uso');
-    clearTimeout(t);
-    t = setTimeout(() => doc.body.classList.remove('asistente-en-uso'), 60000);
-  };
-  ['pointerdown', 'keydown', 'input'].forEach((ev) => doc.addEventListener(ev, uso, true));
-}
-</script>""", height=0)
+    """Edu, 24/12/2026: el reloj ya NO se esconde al usar el Asistente (ni al tocar el QR): con el encabezado en un renglón
+    finito hay lugar de sobra. Queda la función vacía porque app.py la llama."""
+    return
 
 
 _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
@@ -3117,6 +3101,7 @@ try { guardada = JSON.parse(window.parent.sessionStorage.getItem('relojCara') ||
 function mostrar(n) {
   const veniaDeHerramienta = VISTAS[vista] === 'vista-calculadora' || VISTAS[vista] === 'vista-calendario';
   vista = n;
+  if (VISTAS[n] === 'vista-calculadora') calcUso = Date.now();  // abierta: el teclado ya responde
   VISTAS.forEach((id, i) => { document.getElementById(id).style.display = i === vista ? 'flex' : 'none'; });
   // Con un QR a la vista el reloj se agranda (Edu, 21/12/2026) hasta que se toque otra cosa de la app.
   const grande = vista > 0;
@@ -3228,6 +3213,7 @@ _CARAS_HERRAMIENTAS = """<div id="vista-calculadora" style="display:none;width:2
 </style>
 <script>
 // ---- Calculadora ----
+let calcUso = 0, ultimaTecla = 0;  // calcUso: última vez que se abrió o usó la calculadora (para el teclado)
 let cA = '0', cOp = null, cPrev = null, cNuevo = true, cResultado = false;
 function cMostrar() { document.getElementById('calc-pantalla').textContent = cA.replace('.', ','); }
 function cNum(x) {
@@ -3252,6 +3238,7 @@ function cIgual() {
   cA = cCalcular(cPrev, cA, cOp); cOp = null; cNuevo = true; cMostrar();
 }
 function cTecla(t) {
+  calcUso = Date.now();
   if (cA === 'Error' && t !== 'C') return;
   if (t === 'C') { cA = '0'; cOp = null; cPrev = null; cNuevo = true; cMostrar(); }
   else if (t === '<') { cA = (cNuevo || cA.length <= 1 || (cA.length === 2 && cA[0] === '-')) ? '0' : cA.slice(0, -1); cNuevo = cA === '0'; cMostrar(); }
@@ -3276,6 +3263,44 @@ function devolverFoco() {
   document.getElementById('calc-pie').innerHTML = boton('0') + boton('.') + boton('=', 'ig');
   cMostrar();
 })();
+
+// ---- Teclado (PC): números (también el numérico), coma o punto, + - * /, Enter, Backspace y Esc ----
+// Solo responde mientras la calculadora está a la vista y se abrió o usó hace menos de 45 s, y nunca si se escribe en otra caja
+// (Asistente, notas). El lector de códigos escribe como un teclado muy rápido (menos de 40 ms entre teclas): esas teclas pasan de
+// largo y siguen yendo al escáner.
+function calcActiva() { return typeof VISTAS !== 'undefined' && VISTAS[vista] === 'vista-calculadora' && Date.now() - calcUso < 45000; }
+let pendiente = null;
+function teclaCalc(e, doc) {
+  const ahora = Date.now(), rapido = ahora - ultimaTecla < 40; ultimaTecla = ahora;
+  if (rapido && pendiente) {  // era el lector de códigos: la primera tecla que se retuvo vuelve a la caja donde iba
+    clearTimeout(pendiente.timer);
+    const p = pendiente; pendiente = null;
+    if (p.caja && p.tecla.length === 1 && p.caja.tagName === 'INPUT') {
+      try {
+        Object.getOwnPropertyDescriptor(doc.defaultView.HTMLInputElement.prototype, 'value').set.call(p.caja, p.caja.value + p.tecla);
+        p.caja.dispatchEvent(new Event('input', {bubbles: true}));
+      } catch (x) {}
+    }
+    return;
+  }
+  if (rapido || !calcActiva() || e.ctrlKey || e.metaKey || e.altKey) return;
+  const a = doc.activeElement;
+  if (a && a !== doc.body && !(a.closest && a.closest('.st-key-pistola')) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  const k = e.key; let t = null;
+  if (/^[0-9]$/.test(k)) t = k; else if (k === '.' || k === ',') t = '.'; else if ('+-*/'.includes(k) && k.length === 1) t = k;
+  else if (k === 'Enter' || k === '=') t = '='; else if (k === 'Backspace') t = '<'; else if (k === 'Escape' || k === 'Delete') t = 'C'; else if (k === '%') t = '%';
+  if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  // Se espera 45 ms: si enseguida llega otra tecla rápida, era el lector y la tecla se devuelve (ver arriba).
+  pendiente = {tecla: k, caja: a, timer: setTimeout(() => { pendiente = null; cTecla(t); }, 45)};
+}
+document.addEventListener('keydown', (e) => teclaCalc(e, document), true);
+try {
+  const w = window.parent;
+  if (w.__calcTeclado) w.document.removeEventListener('keydown', w.__calcTeclado, true);
+  w.__calcTeclado = (e) => teclaCalc(e, w.document);
+  w.document.addEventListener('keydown', w.__calcTeclado, true);
+} catch (e) {}
 // ---- Calendario ----
 const MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
 let calMes = null;  // {a, m}

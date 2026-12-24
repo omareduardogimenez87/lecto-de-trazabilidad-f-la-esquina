@@ -86,3 +86,15 @@ def test_sesion_de_omar_trae_calculadora_calendario_y_notas_y_el_icono_qr():
     assert "vista-wifi" not in reloj  # los QR van en su ícono
     assert any("vista-wifi" in e.proto.srcdoc for e in at.get("iframe"))
     assert at.text_input(key="nota_envio").value == ""  # la caja escondida de las notas
+
+
+def test_calculadora_con_teclado_y_sin_robarle_teclas_al_lector():
+    """Edu, 24/12/2026: la calculadora responde al teclado (probado en navegador con el escáner de por medio); el lector de
+    códigos (teclas con menos de 40 ms) y las otras cajas siguen recibiendo sus teclas."""
+    js = seccion_precios._CARAS_HERRAMIENTAS
+    assert "function teclaCalc" in js and "ahora - ultimaTecla < 40" in js and "st-key-pistola" in js
+    assert "Backspace" in js and "Escape" in js
+
+
+def test_el_reloj_ya_no_se_esconde_al_usar_el_asistente():
+    assert "asistente-en-uso" not in seccion_precios.ESTILO_RELOJ_Y_ASISTENTE
