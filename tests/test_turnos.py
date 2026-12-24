@@ -97,7 +97,11 @@ def test_un_solo_reloj_en_cada_pantalla():
     app = str(Path(__file__).resolve().parent.parent / "app.py")
     for link in ("consulta-precios", "planilla-trazabilidad", "consulta-clientes"):
         at = AppTest.from_file(app, default_timeout=60)
+        at.secrets.update(clave_app="mostra", clave_omar="omar1", entran_todos_los_perfiles=True)
         at.query_params[link] = ""
         at.run()
+        if link == "consulta-precios":  # primero se inicia sesión (Edu, 24/12/2026)
+            pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any("Johana" in o for o in p.options))
+            pill.set_value(next(o for o in pill.options if "Johana" in o)).run()
         assert not at.exception, link
         assert len([e for e in at.get("iframe") if "const TURNOS" in e.proto.srcdoc]) == 1, link
