@@ -566,7 +566,24 @@ st.markdown("<style>[data-testid='stElementContainer']:has(iframe):not(.st-key-r
             # Lo mismo con los bloques que solo traen un <style> (alto 0 pero cada uno suma el hueco): ~80 px arriba (Edu, 19/12).
             "[data-testid='stElementContainer']:has(> [data-testid='stMarkdown'] [data-testid='stMarkdownContainer'] > style:only-child)"
             " { position: absolute; width: 0; height: 0; overflow: hidden; margin: 0; }</style>", unsafe_allow_html=True)
-if seccion_precios.FESTIVO:  # Edu, 20/12/2026: "Felices Fiestas" abajo de todo (antes del número de versión), en todos los links y perfiles
+_FIESTA_FONDO = ("<style>[data-testid='stElementContainer']:has(.fiesta-fondo) { position: absolute; width: 0; height: 0; margin: 0; }"
+                 " .fiesta-fondo { position: fixed; left: 0; right: 0; bottom: 0; height: 16vh; z-index: 0; pointer-events: none;"
+                 " display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }"
+                 # las luces van difusas; el texto, suave pero legible
+                 " .fiesta-fondo::before { content: ''; position: absolute; inset: -20px; filter: blur(9px); opacity: .35;"
+                 " background: radial-gradient(circle at 10% 80%,#ff5252 0 26px,transparent 27px), radial-gradient(circle at 32% 60%,#ffd54f 0 20px,transparent 21px),"
+                 " radial-gradient(circle at 54% 85%,#66bb6a 0 28px,transparent 29px), radial-gradient(circle at 74% 55%,#ffd54f 0 22px,transparent 23px),"
+                 " radial-gradient(circle at 92% 82%,#ff5252 0 24px,transparent 25px); }"
+                 " .fiesta-fondo span { position: relative; font-size: 1.5rem; font-weight: 800; color: rgba(127,29,29,.55);"
+                 " padding-bottom: .5rem; font-family: Georgia, serif; text-shadow: 0 0 6px rgba(255,255,255,.8); }"
+                 # PC / pantalla grande: va a un costado libre (arriba a la izquierda), sin quedar detrás de las caritas
+                 " @media (min-width: 900px) { .fiesta-fondo { right: auto; left: 2vw; top: 22vh; bottom: auto; width: 20vw; height: 22vh; overflow: visible;"
+                 " align-items: center; text-align: center; } .fiesta-fondo span { font-size: 2rem; padding: 0; line-height: 1.3; } }</style>"
+                 "<div class='fiesta-fondo' translate='no'><span>🎄 ¡Felices Fiestas! 🎁</span></div>")
+if seccion_precios.FESTIVO and links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro"):
+    # Edu, 24/12/2026: en Auto Consultas Clientes "Felices Fiestas" pasa a fondo difuso, sin ocupar lugar
+    st.markdown(_FIESTA_FONDO, unsafe_allow_html=True)
+elif seccion_precios.FESTIVO:  # Edu, 20/12/2026: "Felices Fiestas" abajo de todo (antes del número de versión), en todos los links y perfiles
     st.markdown(seccion_precios._CINTA_FESTIVA + "<style>[data-testid='stElementContainer']:has(.cinta-fiestas) { order: 9998; }"
                 " .cinta-fiestas { margin: 1.5rem 0 .5rem !important; }</style>", unsafe_allow_html=True)
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
