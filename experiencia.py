@@ -42,7 +42,7 @@ ESTILO = """<style>
   .st-key-experiencia .exp-cabeza .exp-t { padding-bottom: .3rem; margin: 0; } }
 .st-key-exp_estrellas button { background: transparent !important; border: 0 !important; box-shadow: none !important;
   min-height: clamp(3.2rem, min(12vw, 9vh), 5.6rem); touch-action: none; }
-.st-key-exp_estrellas button p, .st-key-exp_estrellas button span { color: #cfd8dc; font-size: clamp(2.6rem, min(11vw, 8vh), 4.8rem) !important; }
+.st-key-exp_estrellas button p, .st-key-exp_estrellas button span { color: #b0bec5; font-size: clamp(2.6rem, min(11vw, 8vh), 4.8rem) !important; }
 .st-key-exp_estrellas .on button p, .st-key-exp_estrellas .on button span { color: #f5b301; text-shadow: 0 0 10px rgba(245,179,1,.5); }
 /* Encuesta a pantalla completa (Edu, 24/12/2026): ocupa el lugar del escáner, todo más grande */
 .st-key-encuesta { margin: 1rem auto 0; max-width: 32rem; text-align: center; }
