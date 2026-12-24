@@ -1287,6 +1287,71 @@ def leer_uso() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_USO, fill_value="").fillna("").reset_index(drop=True)
 
 
+# ------------------------------------------------------------ notas rápidas del reloj (pedido de Edu, 24/12/2026)
+# Cada nota es una fila "nueva"; borrar es otra fila "borrar" con el mismo id (así solo se agregan filas).
+# alcance "personal": la ve solo quien la escribió · "equipo": la ve todo el equipo, con el nombre de quien la escribió.
+# En la PC: registros/notas_rapidas.csv · En la nube: pestaña "Notas rapidas".
+PESTANA_NOTAS_RELOJ = "Notas rapidas"
+ARCHIVO_NOTAS_RELOJ = CARPETA / "notas_rapidas.csv"
+COLUMNAS_NOTAS_RELOJ = ["id", "fecha", "autor", "alcance", "texto", "accion"]
+
+
+def _lugar_notas_reloj(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_NOTAS_RELOJ
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_NOTAS_RELOJ)
+    if hoja is not None:
+        return hoja
+    if not crear:
+        return None
+    hoja = _nueva_pestana(libro, title=PESTANA_NOTAS_RELOJ, rows=2000, cols=len(COLUMNAS_NOTAS_RELOJ))
+    hoja.update([COLUMNAS_NOTAS_RELOJ], "A1", value_input_option="RAW")
+    return hoja
+
+
+def _agregar_fila_notas_reloj(fila: list[str]) -> None:
+    lugar = _lugar_notas_reloj(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_NOTAS_RELOJ)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
+
+
+def anotar_nota_reloj(autor: str, alcance: str, texto: str) -> str:
+    """Guarda una nota nueva y devuelve su id."""
+    import uuid
+    id_nota = uuid.uuid4().hex[:10]
+    texto = str(texto or "").strip()[:300]
+    _agregar_fila_notas_reloj([id_nota, ahora().strftime(FORMATO_FECHA), str(autor)[:60],
+                         "equipo" if alcance == "equipo" else "personal", texto, "nueva"])
+    return id_nota
+
+
+def borrar_nota_reloj(id_nota: str, autor: str) -> None:
+    _agregar_fila_notas_reloj([str(id_nota)[:20], ahora().strftime(FORMATO_FECHA), str(autor)[:60], "", "", "borrar"])
+
+
+def leer_notas_reloj() -> pd.DataFrame:
+    lugar = _lugar_notas_reloj()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_NOTAS_RELOJ)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_NOTAS_RELOJ)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_NOTAS_RELOJ, fill_value="").fillna("").reset_index(drop=True)
+
+
 # ------------------------------------------------------------ experiencia de los clientes (pedido de Edu, 23/12/2026)
 # El cliente toca una carita (1 enojada ... 5 encantada) en ?consulta-clientes. No se pide ningún dato personal.
 # En la PC: registros/experiencia_clientes.csv · En la nube: pestaña "Experiencia clientes".

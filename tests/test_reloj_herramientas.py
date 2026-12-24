@@ -1,0 +1,88 @@
+"""Calculadora, calendario y notas rápidas del reloj; ícono de QR aparte (Edu, 24/12/2026)."""
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+import notas_rapidas
+import seccion_precios
+from lector import registro
+
+
+def _df(filas):
+    return pd.DataFrame(filas, columns=registro.COLUMNAS_NOTAS_RELOJ)
+
+
+def test_cada_uno_ve_sus_notas_personales_y_las_del_equipo():
+    df = _df([["1", "24/12/2026 10:00:00", "Omar", "personal", "mía", "nueva"],
+              ["2", "24/12/2026 10:01:00", "Fer", "personal", "de Fer", "nueva"],
+              ["3", "24/12/2026 10:02:00", "Fer", "equipo", "para todos", "nueva"]])
+    omar = notas_rapidas.vigentes(df, "Omar")
+    assert [n["texto"] for n in omar] == ["para todos", "mía"]  # la más nueva primero; la personal de Fer no se ve
+    assert [n["mia"] for n in omar] == [False, True]
+    assert omar[0]["autor"] == "Fer" and omar[0]["alcance"] == "equipo"
+
+
+def test_nota_borrada_no_aparece():
+    df = _df([["1", "24/12/2026 10:00:00", "Omar", "equipo", "x", "nueva"],
+              ["1", "24/12/2026 10:05:00", "Omar", "", "", "borrar"]])
+    assert notas_rapidas.vigentes(df, "Omar") == []
+
+
+@pytest.fixture
+def en_csv(tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "_planilla", None)
+    monkeypatch.setattr(registro, "ARCHIVO_NOTAS_RELOJ", tmp_path / "notas.csv")
+    notas_rapidas.olvidar()
+    yield
+    notas_rapidas.olvidar()
+
+
+def test_guardar_leer_y_borrar_solo_las_propias(en_csv):
+    id1 = registro.anotar_nota_reloj("Omar", "personal", "pedir turno\nsegunda línea")
+    registro.anotar_nota_reloj("Fer", "equipo", "vales hasta el 28")
+    df = registro.leer_notas_reloj()
+    assert len(df) == 2 and "segunda línea" in df.iloc[0]["texto"]
+    assert [n["texto"] for n in notas_rapidas.vigentes(df, "Omar")] == ["vales hasta el 28", "pedir turno\nsegunda línea"]
+    registro.borrar_nota_reloj(id1, "Omar")
+    assert [n["texto"] for n in notas_rapidas.vigentes(registro.leer_notas_reloj(), "Omar")] == ["vales hasta el 28"]
+
+
+def test_las_caras_del_reloj():
+    caras, ids = seccion_precios._vistas_reloj(None)
+    assert json.loads(ids) == ["vista-reloj", "vista-calculadora", "vista-calendario"]  # clientes: sin notas
+    assert "vista-notas" not in caras
+    caras, ids = seccion_precios._vistas_reloj(notas_rapidas.para_reloj.__doc__ and "[]")
+    assert json.loads(ids)[-1] == "vista-notas" and "nota_envio" in caras
+
+
+def test_los_qr_salieron_del_reloj():
+    caras, _ = seccion_precios._vistas_reloj("[]")
+    assert "vista-wifi" not in caras and "vista-wa" not in caras
+    qr, ids = seccion_precios._caras_qr(True, True)
+    assert ids == ["vista-wifi", "vista-wa", "vista-recetas"] and "imprimir" in qr
+
+
+def test_script_de_notas_no_trae_comillas_rotas():
+    """El JS va dentro de un texto de Python: una comilla mal escapada rompe todo el reloj (probado en navegador)."""
+    assert "notaBorrar(\\'' + n.id + '\\')" in seccion_precios._JS_NOTAS
+
+
+def _reloj_srcdoc(at):
+    return [e.proto.srcdoc for e in at.get("iframe") if "const TURNOS" in e.proto.srcdoc]
+
+
+def test_sesion_de_omar_trae_calculadora_calendario_y_notas_y_el_icono_qr():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=60)
+    at.secrets.update(clave_omar="omar1", clave_german="german1")
+    at.run()
+    at.text_input(key="clave_ingresada").input("omar1").run()
+    assert not at.exception
+    (reloj,) = _reloj_srcdoc(at)
+    assert "vista-calculadora" in reloj and "vista-calendario" in reloj and "vista-notas" in reloj
+    assert "vista-wifi" not in reloj  # los QR van en su ícono
+    assert any("vista-wifi" in e.proto.srcdoc for e in at.get("iframe"))
+    assert at.text_input(key="nota_envio").value == ""  # la caja escondida de las notas
