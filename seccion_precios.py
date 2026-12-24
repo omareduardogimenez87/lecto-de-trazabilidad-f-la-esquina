@@ -3000,17 +3000,23 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas { flex-flow: row wrap !important; align-items: center; column-gap: .4rem; }
 .st-key-consultas > * { flex: 1 1 100%; min-width: 0; }
 .st-key-consultas > :has(> .st-key-reloj_visible) { flex: 0 0 auto; width: auto !important; }
-.st-key-consultas > :has(> .st-key-encabezado_asistente) { flex: 1 1 0; width: auto !important; }
+.st-key-consultas > :has(> .st-key-encabezado_asistente) { flex: 1 1 100%; width: auto !important; }  /* renglón finito arriba del buscador (Edu, 24/12/2026) */
 .st-key-consultas > :has(> .st-key-icono_qr) { flex: 0 0 auto; width: auto !important; }  /* ícono de los QR (Edu, 24/12/2026): entre el reloj y el encabezado */
 .st-key-icono_qr button { padding: .15rem .5rem; min-height: 0; }
+.st-key-consultas .st-key-icono_qr button { padding: .4rem .8rem; font-size: 1.15rem; }
+.st-key-consultas .st-key-icono_qr button::before { width: 3.6rem !important; height: 2rem !important; }
+.st-key-consultas .st-key-icono_qr .qr-iconos svg { width: 1.7rem; height: 1.7rem; }
+.st-key-consultas .st-key-icono_qr .qr-texto { font-size: .8rem; }
 .st-key-consultas .st-key-reloj_visible [data-testid="stElementContainer"] { flex: 0 0 auto !important; height: auto !important; }
-.st-key-consultas .st-key-reloj_visible iframe { width: 112px !important; height: 130px !important; }  /* +18 px para la nota "Tocá › para ver más" (Edu, 24/12/2026) */
+.st-key-consultas .st-key-reloj_visible iframe { width: 166px !important; height: 222px !important; }  /* reloj más grande + mini íconos y nota "Tocá › para ver más" abajo (Edu, 24/12/2026) */
 .st-key-consultas > :has(> .st-key-reloj_visible.grande) { flex: 1 1 100%; }
 .st-key-consultas .st-key-reloj_visible.grande iframe { width: 100% !important; height: 320px !important; }
 /* Mientras se usa el Asistente el reloj se esconde; vuelve solo tras 1 minuto sin usarlo (lo marca el script de abajo) */
 body.asistente-en-uso .st-key-consultas > :has(> .st-key-reloj_visible) { display: none !important; }
-.st-key-consultas .st-key-encabezado_asistente img { height: 2.2rem !important; width: 2.2rem !important; }
-body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size: 1.05rem !important; }
+body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente img { height: 1.6rem !important; width: 1.6rem !important; padding: .15rem !important; }
+body.asistente-en-uso .st-key-consultas .st-key-encabezado_asistente img { height: 2.2rem !important; width: 2.2rem !important; }
+body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [data-testid="stMarkdownContainer"] > div { margin-bottom: 0 !important; gap: .45rem !important; }
+body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size: .95rem !important; }
 body:not(.asistente-en-uso) .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
 </style>"""
 def reloj_se_esconde() -> None:
@@ -3050,7 +3056,6 @@ _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display
 </svg>
 <div id="tc" style="font-size:20px;font-weight:800;color:#C2570C"></div></div></div></div>
 __QRS__
-<div id="minis" style="position:absolute;left:44px;bottom:10px;display:flex;gap:5px"></div>
 <button id="atras" type="button" aria-label="Volver atrás" onclick="anterior()"
  style="display:none;position:absolute;left:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
  background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8249;</button>
@@ -3058,6 +3063,7 @@ __QRS__
  style="position:absolute;right:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
  background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8250;</button>
 </div></div>
+<div id="minis" style="display:flex;justify-content:center;gap:10px;margin-top:5px"></div>
 <div id="pista" style="text-align:center;font:700 11px Arial,Helvetica,sans-serif;color:#4f6b70;margin-top:3px;white-space:nowrap">Tocá &#8250; para ver más</div>
 <style>
 /* Arena de tiempo animada del contador de turno (Edu, 19/12/2026): la arena baja, se da vuelta y vuelve a empezar */
@@ -3103,8 +3109,8 @@ let vista = 0;
 // Mini íconos de lo que hay detrás de la flecha (Edu, 24/12/2026): tocar uno va directo a esa cara.
 const MINI = {'vista-calculadora': ['🧮', 'Calculadora'], 'vista-calendario': ['📅', 'Calendario'], 'vista-notas': ['📝', 'Notas']};
 document.getElementById('minis').innerHTML = VISTAS.map((id, i) => MINI[id] ? '<button type="button" title="' + MINI[id][1] + '" aria-label="' + MINI[id][1] +
-  '" onmousedown="event.preventDefault()" onclick="mostrar(' + i + ')" style="width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(21,108,118,.45);' +
-  'background:#fff;font-size:14px;line-height:1;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(21,108,118,.25)">' + MINI[id][0] + '</button>' : '').join('');
+  '" onmousedown="event.preventDefault()" onclick="mostrar(' + i + ')" style="width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(21,108,118,.45);' +
+  'background:#fff;font-size:16px;line-height:1;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(21,108,118,.25)">' + MINI[id][0] + '</button>' : '').join('');
 // Si la app vuelve a dibujar el reloj (por ejemplo al guardar una nota) se queda en la misma cara (hasta 1 minuto después).
 let guardada = null;
 try { guardada = JSON.parse(window.parent.sessionStorage.getItem('relojCara') || 'null'); } catch (e) {}
@@ -3122,14 +3128,14 @@ function mostrar(n) {
   // En la esquina (Consulta clientes) se achica para entrar en el hueco de la derecha de las flechas: se ajusta al ancho
   // de la columna (celular o PC a pantalla completa).
   const zEsquina = Math.max(.42, Math.min(.7, (window.innerWidth || 120) / 236));
-  const z = grande ? (esquina ? 1.15 : 1.3) : (enAsistente ? .45 : (esquina ? zEsquina : .71));  // en el recuadro del Asistente va chico, en el mismo renglón
+  const z = grande ? (esquina ? 1.15 : 1.3) : (enAsistente ? .7 : (esquina ? zEsquina : .71));  // en el recuadro del Asistente va chico, en el mismo renglón
   document.getElementById('raiz').style.zoom = z;
   document.getElementById('atras').style.display = grande ? 'block' : 'none';
   document.getElementById('pista').style.display = grande ? 'none' : 'block';  // Edu, 24/12/2026: la nota va solo con el reloj a la vista
   document.getElementById('minis').style.display = grande ? 'none' : 'flex';
   try {
     if (caja) { caja.classList.toggle('grande', grande); }
-    if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 252 : 246) * z) + (grande ? 0 : 16) + 'px'; }  // reloj suelto (Consulta clientes)
+    if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 252 : 246) * z) + (grande ? 0 : 56) + 'px'; }  // reloj suelto (Consulta clientes)
   } catch (e) {}
   armar();
   if (n === 0 && veniaDeHerramienta && typeof devolverFoco === 'function') devolverFoco();  // el cursor vuelve al escáner
