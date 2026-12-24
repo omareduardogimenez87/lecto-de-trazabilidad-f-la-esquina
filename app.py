@@ -561,7 +561,7 @@ _PUBLICO_SIMPLE = _PUBLICO_SIMPLE or _PRECIOS_CON_SESION
 # va debajo del reloj (Edu, 19/12/2026).
 # Edu, 19/12/2026: los scripts invisibles (iframes de alto 0) dejaban un hueco de 1 rem cada uno arriba de la pantalla
 # (en toda la app y en los links): se sacan del flujo, así el contenido sube. El reloj (iframe con alto) queda como está.
-st.markdown("<style>[data-testid='stElementContainer']:has(iframe):not(.st-key-reloj_visible [data-testid='stElementContainer'])"
+st.markdown("<style>[data-testid='stElementContainer']:has(iframe):not(.st-key-reloj_visible [data-testid='stElementContainer']):not(.st-key-qr_cuerpo [data-testid='stElementContainer'])"
             " { position: absolute; width: 0; height: 0; overflow: hidden; margin: 0; }"
             # Lo mismo con los bloques que solo traen un <style> (alto 0 pero cada uno suma el hueco): ~80 px arriba (Edu, 19/12).
             "[data-testid='stElementContainer']:has(> [data-testid='stMarkdown'] [data-testid='stMarkdownContainer'] > style:only-child)"
@@ -4011,7 +4011,7 @@ if consultas.ARCHIVO.exists():
         # Edu, 23/12/2026: el reloj (chico) y el encabezado del Asistente van en un mismo renglón; abajo, el buscador a todo el ancho.
         st.markdown(seccion_precios.ESTILO_RELOJ_Y_ASISTENTE, unsafe_allow_html=True)
         seccion_precios.reloj_se_esconde()
-        seccion_precios._reloj(con_clima=True, con_wifi=True, con_imprimir=True)
+        seccion_precios._reloj(con_clima=True, con_wifi=True, con_imprimir=True, con_notas=True)
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
         todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,

@@ -79,7 +79,7 @@ function enfocar() {
   // Si la persona está escribiendo en otra caja (por ejemplo "🔎 Buscar en esta lista" del Asistente) o recién
   // tocó algo, no se le roba el cursor (Edu, 7/12/2026: al buscar en Médicos e ISSPSE lo llevaba al escáner).
   const escribiendo = activo0 && activo0 !== doc.body && !activo0.closest('.st-key-pistola')
-                      && /^(INPUT|TEXTAREA|SELECT)$/.test(activo0.tagName);
+                      && /^(INPUT|TEXTAREA|SELECT)$/.test(activo0.tagName) || !!w.__notasEscribiendo;  // escribiendo una nota del reloj
   // Recién se escaneó un código (Edu, 14/12/2026): el cursor vuelve directo al escáner, aunque se haya tocado otra
   // cosa hace un rato; solo se respeta si la persona está escribiendo en otra caja en este momento.
   if (ronda > 0 && w.__ronda_pistola !== ronda) {
@@ -2954,6 +2954,7 @@ const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
 function caja() { return doc.querySelector('.st-key-pistola input'); }
 function libre() {
   const a = doc.activeElement;
+  if (w.__notasEscribiendo) return false;
   return !a || a === doc.body || a === doc.documentElement || !/^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(a.tagName);
 }
 function enfocar() { const c = caja(); if (c && libre()) { w.focus(); c.focus({preventScroll: true}); return true; } return false; }
@@ -2961,7 +2962,7 @@ function enfocar() { const c = caja(); if (c && libre()) { w.focus(); c.focus({p
 let n = 0;
 const t = setInterval(() => {
   const c = caja(), a = doc.activeElement;
-  const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  const escribiendo = (a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!w.__notasEscribiendo;
   if (c && !escribiendo) { w.focus(); c.focus({preventScroll: true}); if (doc.activeElement === c) clearInterval(t); }
   if (++n > 60) clearInterval(t);
 }, 250);
@@ -3000,6 +3001,8 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas > * { flex: 1 1 100%; min-width: 0; }
 .st-key-consultas > :has(> .st-key-reloj_visible) { flex: 0 0 auto; width: auto !important; }
 .st-key-consultas > :has(> .st-key-encabezado_asistente) { flex: 1 1 0; width: auto !important; }
+.st-key-consultas > :has(> .st-key-icono_qr) { flex: 0 0 auto; width: auto !important; }  /* ícono de los QR (Edu, 24/12/2026): entre el reloj y el encabezado */
+.st-key-icono_qr button { padding: .15rem .5rem; min-height: 0; }
 .st-key-consultas .st-key-reloj_visible [data-testid="stElementContainer"] { flex: 0 0 auto !important; height: auto !important; }
 .st-key-consultas .st-key-reloj_visible iframe { width: 112px !important; height: 112px !important; }
 .st-key-consultas > :has(> .st-key-reloj_visible.grande) { flex: 1 1 100%; }
@@ -3019,7 +3022,7 @@ if (!w.__relojEsconde) {
   w.__relojEsconde = true;
   let t = null;
   const uso = (e) => {
-    if (!e.target || !e.target.closest || !e.target.closest('.st-key-consultas')) return;
+    if (!e.target || !e.target.closest || !e.target.closest('.st-key-consultas') || e.target.closest('.st-key-nota_envio, .st-key-icono_qr')) return;  // ni la caja escondida de las notas ni el ícono de los QR cuentan como usar el Asistente
     doc.body.classList.add('asistente-en-uso');
     clearTimeout(t);
     t = setTimeout(() => doc.body.classList.remove('asistente-en-uso'), 60000);
@@ -3050,7 +3053,7 @@ __QRS__
 <button id="atras" type="button" aria-label="Volver atrás" onclick="anterior()"
  style="display:none;position:absolute;left:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
  background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8249;</button>
-<button id="flecha" type="button" aria-label="Cambiar: reloj, QR del WiFi, QR de WhatsApp" onclick="siguiente()"
+<button id="flecha" type="button" aria-label="Cambiar: reloj, calculadora, calendario, notas" onclick="siguiente()"
  style="position:absolute;right:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
  background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8250;</button>
 </div></div>
@@ -3092,14 +3095,19 @@ function turno() {
     c.style.fontSize = '20px';
   }
 }
-// Flecha ›: reloj → QR del WiFi → QR de WhatsApp de ventas web → reloj (Edu, 21/12/2026)
+// Flecha ›: reloj → calculadora → calendario → notas rápidas → reloj (Edu, 24/12/2026; los QR pasaron a su propio ícono)
 const VISTAS = __VISTAS__;
 let vista = 0;
+// Si la app vuelve a dibujar el reloj (por ejemplo al guardar una nota) se queda en la misma cara (hasta 1 minuto después).
+let guardada = null;
+try { guardada = JSON.parse(window.parent.sessionStorage.getItem('relojCara') || 'null'); } catch (e) {}
 function mostrar(n) {
+  const veniaDeHerramienta = VISTAS[vista] === 'vista-calculadora' || VISTAS[vista] === 'vista-calendario';
   vista = n;
   VISTAS.forEach((id, i) => { document.getElementById(id).style.display = i === vista ? 'flex' : 'none'; });
   // Con un QR a la vista el reloj se agranda (Edu, 21/12/2026) hasta que se toque otra cosa de la app.
   const grande = vista > 0;
+  try { if (grande) window.parent.sessionStorage.setItem('relojCara', JSON.stringify({id: VISTAS[vista], t: Date.now()})); else window.parent.sessionStorage.removeItem('relojCara'); } catch (e) {}
   let caja = null, enAsistente = false;
   try { caja = window.frameElement.closest('.st-key-reloj_visible'); enAsistente = !!(caja && caja.closest('.st-key-consultas')); } catch (e) {}
   let esquina = false;
@@ -3115,6 +3123,7 @@ function mostrar(n) {
     if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 252 : 246) * z) + 'px'; }  // reloj suelto (Consulta clientes)
   } catch (e) {}
   armar();
+  if (n === 0 && veniaDeHerramienta && typeof devolverFoco === 'function') devolverFoco();  // el cursor vuelve al escáner
 }
 function siguiente() { mostrar((vista + 1) % VISTAS.length); }
 function anterior() { mostrar((vista + VISTAS.length - 1) % VISTAS.length); }
@@ -3122,6 +3131,7 @@ function anterior() { mostrar((vista + VISTAS.length - 1) % VISTAS.length); }
 let reposo = null;
 function armar() { clearTimeout(reposo); if (vista > 0) reposo = setTimeout(() => mostrar(0), 60000); }
 document.addEventListener('pointerdown', armar, true);
+document.addEventListener('keydown', armar, true);
 // Tocar cualquier otra cosa de la app (fuera del reloj) lo vuelve a su tamaño normal.
 try {
   const w = window.parent;
@@ -3142,6 +3152,7 @@ function tic() {
 }
 tic(); turno(); setInterval(function () { tic(); turno(); }, 1000);
 mostrar(0);
+if (guardada && Date.now() - guardada.t < 60000 && VISTAS.indexOf(guardada.id) > 0) mostrar(VISTAS.indexOf(guardada.id));
 // El reloj de la esquina se re-mide un instante después (el celular termina de acomodar las columnas)
 setTimeout(() => { if (vista === 0) mostrar(0); }, 400); setTimeout(() => { if (vista === 0) mostrar(0); }, 1500);
 __CLIMA__
@@ -3161,8 +3172,202 @@ function clima() {
 clima(); setInterval(clima, 600000);
 """
 
+# Calculadora y calendario del mes: dos caras más del reloj (Edu, 24/12/2026), solo del equipo. Todo corre en el navegador
+# (sin pedidos al servidor). Los botones no le sacan el cursor al escáner: se evita el foco y, si el celular igual se lo
+# lleva, se devuelve a la caja de la pistola.
+_CARAS_HERRAMIENTAS = """<div id="vista-calculadora" style="display:none;width:230px;height:230px;border-radius:28px;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
+ background:#fff;box-shadow:0 6px 18px rgba(21,108,118,.18);flex-direction:column;align-items:stretch;padding:6px 8px 0;color:#156c76;position:relative">
+<div id="calc-pantalla" style="height:30px;background:#eef6f7;border-radius:8px;text-align:right;font-size:22px;font-weight:800;color:#263238;
+ line-height:30px;padding:0 8px;overflow:hidden;white-space:nowrap">0</div>
+<div id="calc-teclas" style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:3px"></div>
+<div id="calc-pie" style="position:absolute;left:50px;right:50px;bottom:7px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px"></div>
+</div>
+<div id="vista-calendario" style="display:none;width:230px;height:230px;border-radius:28px;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
+ background:#fff;box-shadow:0 6px 18px rgba(21,108,118,.18);flex-direction:column;align-items:stretch;padding:8px 8px 0;color:#156c76;position:relative">
+<div style="display:flex;align-items:center;justify-content:space-between;height:26px">
+<button type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="mesCal(-1)" aria-label="Mes anterior">&#8249;</button>
+<div id="cal-titulo" onclick="mesCal(0)" title="Volver a este mes" style="font-size:14px;font-weight:800;color:#37474f;cursor:pointer;letter-spacing:.5px"></div>
+<button type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="mesCal(1)" aria-label="Mes siguiente">&#8250;</button></div>
+<div id="cal-grilla" style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;margin-top:3px;text-align:center"></div>
+</div>
+<style>
+.ct-grande { width:100%; height:34px; border:1px solid rgba(21,108,118,.4); border-radius:10px; background:#156c76; color:#fff; font-size:15px; font-weight:800; cursor:pointer; padding:0; font-family:inherit; }
+.al { flex:1; height:26px; border:1px solid rgba(21,108,118,.35); border-radius:8px; background:#f6fafb; color:#37474f; font-size:11px; font-weight:800; padding:0; cursor:pointer; font-family:inherit; }
+.al.on { background:#e1f1f3; border-color:#156c76; color:#156c76; }
+.nota { border-left:4px solid #156c76; background:#f6fafb; border-radius:6px; padding:3px 6px; margin-bottom:3px; font-size:12px; color:#263238; white-space:pre-wrap; word-break:break-word; }
+.nota.eq { border-left-color:#1a7f3c; }
+.nota .nc { display:flex; justify-content:space-between; font-size:10px; color:#6b7b80; font-weight:700; }
+.nota .nx { border:0; background:none; color:#c62828; font-weight:900; font-size:11px; cursor:pointer; padding:0 2px; }
+#vista-calculadora button.ct { height:25px; border:1px solid rgba(21,108,118,.3); border-radius:8px; background:#f6fafb; color:#263238;
+  font-size:15px; font-weight:800; padding:0; cursor:pointer; font-family:inherit; }
+#vista-calculadora button.ct.op { background:#e1f1f3; color:#156c76; }
+#vista-calculadora button.ct.ig { background:#156c76; color:#fff; }
+#vista-calculadora #calc-pie button.ct { height:34px; font-size:17px; }
+#vista-calculadora button.ct:active { filter:brightness(.9); }
+.cal-nav { width:30px; height:26px; border:1px solid rgba(21,108,118,.3); border-radius:8px; background:#f6fafb; color:#156c76;
+  font-size:20px; font-weight:900; line-height:1; padding:0; cursor:pointer; }
+.cal-d { font-size:12px; line-height:21px; height:21px; font-weight:700; color:#37474f; border-radius:50%; }
+.cal-sem { font-size:11px; font-weight:800; color:#6b7b80; line-height:16px; }
+.cal-dom { color:#C2570C; }
+.cal-hoy { background:#156c76; color:#fff !important; }
+</style>
+<script>
+// ---- Calculadora ----
+let cA = '0', cOp = null, cPrev = null, cNuevo = true, cResultado = false;
+function cMostrar() { document.getElementById('calc-pantalla').textContent = cA.replace('.', ','); }
+function cNum(x) {
+  if (cNuevo) { cA = x === '.' ? '0.' : x; cNuevo = false; }
+  else if (x === '.') { if (!cA.includes('.')) cA += '.'; }
+  else if (cA.replace(/[-.]/g, '').length < 12) cA = cA === '0' ? x : cA + x;
+  cMostrar();
+}
+function cCalcular(a, b, op) {
+  a = parseFloat(a); b = parseFloat(b);
+  let r = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : (b === 0 ? NaN : a / b);
+  if (!isFinite(r)) return 'Error';
+  return String(parseFloat(r.toPrecision(12)));
+}
+function cOperar(op) {
+  if (cA === 'Error') return;
+  if (cOp && !cNuevo) { cA = cCalcular(cPrev, cA, cOp); }
+  cPrev = cA; cOp = op; cNuevo = true; cMostrar();
+}
+function cIgual() {
+  if (!cOp || cA === 'Error') return;
+  cA = cCalcular(cPrev, cA, cOp); cOp = null; cNuevo = true; cMostrar();
+}
+function cTecla(t) {
+  if (cA === 'Error' && t !== 'C') return;
+  if (t === 'C') { cA = '0'; cOp = null; cPrev = null; cNuevo = true; cMostrar(); }
+  else if (t === '<') { cA = (cNuevo || cA.length <= 1 || (cA.length === 2 && cA[0] === '-')) ? '0' : cA.slice(0, -1); cNuevo = cA === '0'; cMostrar(); }
+  else if (t === '%') { cA = String(parseFloat((parseFloat(cA) / 100).toPrecision(12))); cNuevo = true; cMostrar(); }
+  else if (['+', '-', '*', '/'].includes(t)) cOperar(t);
+  else if (t === '=') cIgual();
+  else cNum(t);
+  devolverFoco();
+}
+// El cursor vuelve a la caja del escáner si el celular se lo llevó (no si se está escribiendo en otra caja).
+function devolverFoco() {
+  try {
+    const d = window.parent.document, a = d.activeElement;
+    if (!a || a === d.body || a.tagName === 'IFRAME') { const c = d.querySelector('.st-key-pistola input'); if (c) c.focus({preventScroll: true}); }
+  } catch (e) {}
+}
+(function () {
+  const filas = [['C','op'],['<','op'],['%','op'],['/','op'],['7'],['8'],['9'],['*','op'],['4'],['5'],['6'],['-','op'],['1'],['2'],['3'],['+','op']];
+  const nombre = {'<': '⌫', '*': '×', '/': '÷', '-': '−', '+': '+', '.': ','};
+  const boton = (t, k) => '<button type="button" class="ct ' + (k || '') + '" onmousedown="event.preventDefault()" onclick="cTecla(\\'' + t + '\\')">' + (nombre[t] || t) + '</button>';
+  document.getElementById('calc-teclas').innerHTML = filas.map(f => boton(f[0], f[1])).join('');
+  document.getElementById('calc-pie').innerHTML = boton('0') + boton('.') + boton('=', 'ig');
+  cMostrar();
+})();
+// ---- Calendario ----
+const MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+let calMes = null;  // {a, m}
+function hoyAR() {
+  const p = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()).split('-');
+  return {a: +p[0], m: +p[1] - 1, d: +p[2]};
+}
+function mesCal(n) {
+  const h = hoyAR();
+  if (n === 0 || !calMes) calMes = {a: h.a, m: h.m};
+  else { let m = calMes.m + n, a = calMes.a; if (m < 0) { m = 11; a--; } if (m > 11) { m = 0; a++; } calMes = {a: a, m: m}; }
+  const primero = new Date(Date.UTC(calMes.a, calMes.m, 1)), dias = new Date(Date.UTC(calMes.a, calMes.m + 1, 0)).getUTCDate();
+  const desfase = (primero.getUTCDay() + 6) % 7;  // la semana empieza el lunes
+  let t = ['L','M','M','J','V','S','D'].map((x, i) => '<div class="cal-sem' + (i === 6 ? ' cal-dom' : '') + '">' + x + '</div>').join('');
+  for (let i = 0; i < desfase; i++) t += '<div class="cal-d"></div>';
+  for (let d = 1; d <= dias; d++) {
+    const esHoy = d === h.d && calMes.m === h.m && calMes.a === h.a, dom = (desfase + d - 1) % 7 === 6;
+    t += '<div class="cal-d' + (dom ? ' cal-dom' : '') + (esHoy ? ' cal-hoy' : '') + '">' + d + '</div>';
+  }
+  document.getElementById('cal-grilla').innerHTML = t;
+  document.getElementById('cal-titulo').textContent = MESES[calMes.m] + ' ' + calMes.a;
+}
+mesCal(0);
 
-def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
+</script>"""
+
+_CARA_NOTAS = """<div id="vista-notas" style="display:none;width:230px;height:230px;border-radius:28px;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
+ background:#fff;box-shadow:0 6px 18px rgba(21,108,118,.18);flex-direction:column;align-items:stretch;padding:8px 8px 0;color:#156c76;position:relative">
+<div style="display:flex;align-items:center;justify-content:space-between;height:24px">
+<div style="font-size:14px;font-weight:800;color:#37474f;letter-spacing:.5px">&#128221; NOTAS</div>
+<button id="nota-cancelar" type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="notaVer()" style="display:none;width:auto;padding:0 8px;font-size:12px;font-weight:800">Cancelar</button></div>
+<div id="nota-lista" style="margin-top:3px;height:138px;overflow-y:auto"></div>
+<div id="nota-nueva" style="display:none;margin-top:3px">
+<textarea id="nota-texto" maxlength="300" placeholder="Escribí tu nota..." style="width:100%;box-sizing:border-box;height:76px;font-size:14px;font-family:inherit;resize:none;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:4px 6px"></textarea>
+<div style="display:flex;gap:4px;margin-top:4px">
+<button id="al-personal" type="button" class="al on" onmousedown="event.preventDefault()" onclick="notaAlcance('personal')">&#128274; Solo para m&iacute;</button>
+<button id="al-equipo" type="button" class="al" onmousedown="event.preventDefault()" onclick="notaAlcance('equipo')">&#128101; Para el equipo</button></div></div>
+<div id="nota-error" style="display:none;position:absolute;left:8px;right:8px;bottom:50px;font-size:11px;font-weight:700;color:#c62828;text-align:center"></div>
+<div style="position:absolute;left:50px;right:50px;bottom:7px"><button id="nota-boton" type="button" class="ct-grande" onmousedown="event.preventDefault()" onclick="notaBoton()">&#65291; Nueva</button></div>
+</div>
+"""
+
+_JS_NOTAS = """<script>
+// ---- Notas rápidas (solo si la sesión tiene nombre; las guarda la app por la caja escondida "nota_envio") ----
+let NOTAS = __NOTAS__, notaModo = 'ver', notaAlc = 'personal', notaBorrando = null;
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function notaVer(conservar) {
+  notaModo = 'ver'; if (conservar !== true) notaBorrando = null;
+  document.getElementById('nota-lista').style.display = 'block';
+  document.getElementById('nota-nueva').style.display = 'none';
+  document.getElementById('nota-cancelar').style.display = 'none';
+  document.getElementById('nota-error').style.display = 'none';
+  document.getElementById('nota-boton').textContent = '＋ Nueva';
+  const l = document.getElementById('nota-lista');
+  l.innerHTML = NOTAS.length ? NOTAS.map(n => '<div class="nota' + (n.alcance === 'equipo' ? ' eq' : '') + '"><div class="nc"><span>' +
+    (n.alcance === 'equipo' ? '&#128101; ' + esc(n.autor || 'Yo') : '&#128274; Solo yo') + ' · ' + esc(n.fecha.slice(0, 5) + ' ' + n.fecha.slice(11, 16)) +
+    '</span>' + (n.mia ? '<button type="button" class="nx" onmousedown="event.preventDefault()" onclick="notaBorrar(\\'' + n.id + '\\')">' +
+    (notaBorrando === n.id ? '¿Borrar?' : '&#10005;') + '</button>' : '') + '</div>' + esc(n.texto) + '</div>').join('')
+    : '<div style="font-size:12px;color:#6b7b80;text-align:center;margin-top:30px">Sin notas todavía.<br>Tocá ＋ Nueva.</div>';
+}
+function notaAlcance(a) {
+  notaAlc = a;
+  document.getElementById('al-personal').classList.toggle('on', a === 'personal');
+  document.getElementById('al-equipo').classList.toggle('on', a === 'equipo');
+}
+function notaEnviar(orden) {
+  try {
+    const d = window.parent.document, i = d.querySelector('.st-key-nota_envio input');
+    if (!i) return false;
+    Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, 'value').set.call(i, JSON.stringify(orden) + '#' + Date.now());
+    i.dispatchEvent(new Event('input', {bubbles: true}));
+    i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true}));
+    return true;
+  } catch (e) { return false; }
+}
+function notaBoton() {
+  const err = document.getElementById('nota-error');
+  if (notaModo === 'ver') {
+    notaModo = 'nueva'; notaAlcance('personal');  // siempre arranca "Solo para mí"
+    document.getElementById('nota-lista').style.display = 'none';
+    document.getElementById('nota-nueva').style.display = 'block';
+    document.getElementById('nota-cancelar').style.display = 'block';
+    document.getElementById('nota-boton').textContent = 'Guardar';
+    const t = document.getElementById('nota-texto'); t.value = ''; t.focus();
+    return;
+  }
+  const texto = document.getElementById('nota-texto').value.trim();
+  if (!texto) { err.textContent = 'Escribí algo para guardar.'; err.style.display = 'block'; return; }
+  if (!notaEnviar({op: 'add', alcance: notaAlc, texto: texto})) { err.textContent = 'No se pudo guardar. Probá de nuevo.'; err.style.display = 'block'; return; }
+  const d = new Date(), z = {timeZone: 'America/Argentina/Buenos_Aires'};
+  const f = d.toLocaleDateString('es-AR', {...z, day: '2-digit', month: '2-digit', year: 'numeric'}) + ' ' + d.toLocaleTimeString('es-AR', {...z, hour: '2-digit', minute: '2-digit', hour12: false});
+  NOTAS.unshift({id: 'nueva' + Date.now(), fecha: f, autor: '', alcance: notaAlc, texto: texto, mia: false});
+  notaVer(); devolverFoco();
+}
+function notaBorrar(id) {
+  if (notaBorrando !== id) { notaBorrando = id; notaVer(true); return; }  // primer toque: pregunta; segundo: borra
+  if (notaEnviar({op: 'del', id: id})) NOTAS = NOTAS.filter(n => n.id !== id);
+  notaVer();
+}
+document.getElementById('nota-texto').addEventListener('focus', () => { try { window.parent.__notasEscribiendo = true; } catch (e) {} });
+document.getElementById('nota-texto').addEventListener('blur', () => { try { window.parent.__notasEscribiendo = false; } catch (e) {} });
+notaVer();
+</script>"""
+
+
+
+def _caras_qr(con_wifi: bool, con_imprimir: bool) -> tuple[str, list[str]]:
     """Las otras caras del reloj (Edu, 21/12/2026): QR del WiFi de la sucursal y QR del WhatsApp de ventas web,
     con la flecha ›. Devuelve (html de las caras, lista JS de ids). Clientes: solo WhatsApp; el equipo: WiFi y WhatsApp
     (+ botón Imprimir el cartel del WhatsApp)."""
@@ -3171,7 +3376,7 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
     cara = ("display:none;width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);"
             "background:#fff;box-shadow:0 6px 18px rgba(21,108,118,.18);flex-direction:column;align-items:center;"
             "justify-content:center;color:#156c76;text-align:center")
-    partes, ids = [], ["vista-reloj"]
+    partes, ids = [], []
     foto = Path(__file__).parent / "imagenes" / "qr_wifi.png"
     if con_wifi and foto.exists():
         b64 = base64.b64encode(foto.read_bytes()).decode()
@@ -3215,22 +3420,69 @@ def _vistas_reloj(con_wifi: bool, con_imprimir: bool) -> tuple[str, str]:
     partes.append(cara_wa("vista-recetas", "Recetas a MITRE (WhatsApp)", ticket_whatsapp.NUMERO_RECETAS_VISTO,
                           ticket_whatsapp.URL_RECETAS, True))
     ids.append("vista-recetas")
-    return "".join(partes), json.dumps(ids)
+    return "".join(partes), ids
 
 
-def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool = False) -> None:
-    """Reloj grande con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva
-    también la fecha con el día y el clima de Santiago del Estero. La flecha › cambia a los QR del WiFi y del WhatsApp."""
+def _vistas_reloj(notas_json: str | None) -> tuple[str, str]:
+    """Las caras del reloj a las que se llega con la flecha (Edu, 24/12/2026): calculadora, calendario y, si la sesión tiene
+    nombre, notas rápidas. Devuelve (html de las caras, lista JS de ids)."""
+    import json
+    caras, ids = _CARAS_HERRAMIENTAS, ["vista-reloj", "vista-calculadora", "vista-calendario"]
+    if notas_json is not None:
+        caras += _CARA_NOTAS + _JS_NOTAS.replace("__NOTAS__", notas_json)
+        ids.append("vista-notas")
+    return caras, json.dumps(ids)
+
+
+_PANEL_QR = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center">
+<div id="tabs" style="display:flex;gap:6px;justify-content:center;margin-bottom:6px">__TABS__</div>
+<div style="display:flex;justify-content:center">__CARAS__</div></div>
+<style>.tq { border:2px solid rgba(21,108,118,.55); border-radius:14px; background:#fff; color:#156c76; font-weight:800; font-size:12px; padding:4px 8px; cursor:pointer; white-space:nowrap; }
+.tq.on { background:#156c76; color:#fff; }</style>
+<script>
+const IDS = __IDS__;
+function ver(n) {
+  IDS.forEach((id, i) => { document.getElementById(id).style.display = i === n ? 'flex' : 'none'; document.getElementById('t_' + id).classList.toggle('on', i === n); });
+  try { window.frameElement.style.height = (document.body.scrollHeight + 4) + 'px'; } catch (e) {}
+}
+ver(0);
+</script>"""
+_TITULOS_QR = {"vista-wifi": "&#128246; WiFi", "vista-wa": "WhatsApp ventas", "vista-recetas": "Recetas"}
+
+
+def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
+    """Los QR (WiFi, WhatsApp de ventas web y recetas) salieron del reloj y van en un ícono aparte con su desplegable
+    (Edu, 24/12/2026). Tocar el QR de ventas imprime 1 cartel; el botón Imprimir con copias es solo del equipo."""
+    caras, ids = _caras_qr(con_wifi, con_imprimir)
+    tabs = "".join(f'<button type="button" class="tq" id="t_{i}" onclick="ver({n})">{_TITULOS_QR.get(i, i)}</button>' for n, i in enumerate(ids))
+    import json
+    panel = _PANEL_QR.replace("__TABS__", tabs).replace("__CARAS__", caras).replace("__IDS__", json.dumps(ids))
+    with st.container(key="icono_qr"):
+        with st.popover("📱 QR"):
+            with st.container(key="qr_cuerpo"):  # app.py no esconde el iframe de esta caja (scripts de alto 0 sí)
+                components.html(panel, height=320)
+
+
+def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool = False, con_notas: bool = False,
+           con_qr: bool = True) -> None:
+    """Reloj con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva también la fecha con el
+    día y el clima de Santiago del Estero. La flecha › pasa a la calculadora, al calendario del mes y (con sesión) a las notas
+    rápidas; los QR van en un ícono aparte."""
+    import notas_rapidas
+    autor = _autor_notas() if con_notas else None
     with st.container(key="reloj_visible"):  # el único iframe con alto: no se saca del flujo (app.py)
-        caras, ids = _vistas_reloj(con_wifi, con_imprimir)
+        caras, ids = _vistas_reloj(notas_rapidas.para_reloj(autor) if autor else None)
         html_reloj = (_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else "").replace("__TURNOS__", _turnos_de_la_sesion())
                       .replace("__QRS__", caras).replace("__VISTAS__", ids))
         components.html(html_reloj, height=175)  # 29 % más chico (Edu, 20/12/2026): 246 px × 0,71
+    if autor:
+        notas_rapidas.caja_oculta(autor)
+    if con_qr:
+        _icono_qr(con_wifi, con_imprimir)
 
 
-def _turnos_de_la_sesion() -> str:
-    """Los turnos de quien se identificó (sesión o ficha de la compu), como lista JSON para el contador del reloj.
-    "[]" si nadie se identificó o no tiene horario cargado (Edu, 19/12/2026)."""
+def _persona_de_la_sesion() -> str | None:
+    """Quien se identificó (sesión o ficha de la compu), o None."""
     import perfiles
     persona = st.session_state.get("persona_activa")
     if not persona:
@@ -3242,6 +3494,21 @@ def _turnos_de_la_sesion() -> str:
                     persona = None
         except Exception:
             persona = None
+    return persona
+
+
+def _autor_notas() -> str | None:
+    """Quién firma las notas: la persona identificada; el ROC (Germán Ibarra) entra como "Germán ROC". Sin sesión, nadie
+    (Auto Consultas Clientes no tiene notas)."""
+    if st.session_state.get("perfil") == "Germán":
+        return "Germán ROC"
+    return _persona_de_la_sesion()
+
+
+def _turnos_de_la_sesion() -> str:
+    """Los turnos de quien se identificó (sesión o ficha de la compu), como lista JSON para el contador del reloj.
+    "[]" si nadie se identificó o no tiene horario cargado (Edu, 19/12/2026)."""
+    persona = _persona_de_la_sesion()
     if st.session_state.get("perfil") == "Germán":  # el ROC (Germán Ibarra) no figura en la tabla: no es Germán Francavilla
         return "[]"
     return turnos.para_reloj(persona)
@@ -3254,7 +3521,7 @@ const caja = doc.querySelector('.st-key-pistola input');
 const a = doc.activeElement;
 // Si se está escribiendo en otra caja (por ejemplo el Asistente), no se le roba el cursor.
 const escribiendo = a && a !== doc.body && !a.closest('.st-key-pistola') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-if (caja && !escribiendo) caja.focus({preventScroll: true});
+if (caja && !escribiendo && !doc.defaultView.__notasEscribiendo) caja.focus({preventScroll: true});
 </script>"""
 
 
@@ -3503,7 +3770,7 @@ def _reloj_o_precio_cuerpo(equipo: bool = True, con_clima: bool = False, con_rel
             st.rerun()
         _fin_del_cuadro()
         if con_reloj:
-            _reloj(con_clima=con_clima, con_wifi=equipo, con_imprimir=equipo)
+            _reloj(con_clima=con_clima, con_wifi=equipo, con_imprimir=equipo, con_notas=equipo)
 
 
 def _lista_para_imprimir(con_fotos: bool = True) -> None:
@@ -3691,10 +3958,12 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         st.markdown(ESTILO_FILA_RELOJ, unsafe_allow_html=True)
         with st.container(key="fila_flechas"):
             _izq, _centro, _der = st.columns(3)
+            with _izq:  # el ícono de los QR va a la izquierda de las flechas rojas (Edu, 24/12/2026)
+                _icono_qr(True, False)
             _centro.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
             with _der:
                 with st.container(key="reloj_clientes"):
-                    _reloj(con_clima=True, con_wifi=True)
+                    _reloj(con_clima=True, con_qr=False)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
