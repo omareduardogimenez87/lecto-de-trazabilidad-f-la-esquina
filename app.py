@@ -11,6 +11,14 @@ foto y la fecha. Se puede descargar en Excel. Las fotos NO se guardan.
 
 from __future__ import annotations
 
+# Si algo falla, en vez del recuadro rojo se ve el cartel "Aplicación en mantenimiento" (mantenimiento.py);
+# el error queda en los logs. El programa corre adentro de ese resguardo y la segunda pasada sigue con el resto.
+if "_dentro_del_resguardo" not in globals():
+    import mantenimiento as _mant
+    _mant.correr_con_resguardo(__file__, globals())
+    import streamlit as _st
+    _st.stop()
+
 import urllib.parse
 import html
 import os
