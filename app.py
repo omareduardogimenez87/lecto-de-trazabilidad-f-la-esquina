@@ -1203,9 +1203,66 @@ if (window.parent.innerWidth <= 800) {
 </script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
 
 
+def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_precios_entrar", al_elegir=None) -> None:
+    """Precios Equipo Mitre (Edu, 24/12/2026): lo primero que pide es iniciar sesión. Atrás, la pantalla difusa y
+    quieta con el ícono 🔑; al tocar el avatar (sin clave) arranca todo: escáner, Asistente y menú."""
+    import base64
+    from pathlib import Path
+    # Otra imagen y otros colores que Auto Consultas Clientes (verde menta / luces rojas y doradas), para distinguirlas de un vistazo
+    foto = Path(__file__).parent / "imagenes" / "fondo_precios_a.jpg"
+    fondo = ""
+    if foto.exists():
+        b64 = base64.b64encode(foto.read_bytes()).decode()
+        fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: -24px; z-index: 0; pointer-events: none;"
+                 " background: linear-gradient(rgba(225,238,250,.62), rgba(225,238,250,.62)),"
+                 f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(14px); }}")
+    if seccion_precios.FESTIVO:  # Edu, 24/12/2026: motivos navideños difusos, en azul y plata con copos (se apaga con FESTIVO = False)
+        fondo += (".fiesta-nieve { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }"
+                  ".fiesta-nieve::before { content: ''; position: absolute; inset: -30px; filter: blur(10px); opacity: .55;"
+                  " background: radial-gradient(circle at 12% 12%,#ffffff 0 34px,transparent 35px), radial-gradient(circle at 80% 8%,#90caf9 0 40px,transparent 41px),"
+                  " radial-gradient(circle at 28% 38%,#b0bec5 0 26px,transparent 27px), radial-gradient(circle at 90% 35%,#ffffff 0 30px,transparent 31px),"
+                  " radial-gradient(circle at 8% 62%,#64b5f6 0 36px,transparent 37px), radial-gradient(circle at 70% 70%,#e3f2fd 0 44px,transparent 45px),"
+                  " radial-gradient(circle at 40% 90%,#90caf9 0 38px,transparent 39px), radial-gradient(circle at 92% 92%,#ffffff 0 32px,transparent 33px); }"
+                  ".fiesta-nieve span { position: absolute; filter: blur(3px); opacity: .6; font-size: 3.4rem; }")
+        fondo_html = ('<div class="fiesta-nieve" translate="no"><span style="left:6%;top:8%">\u2744\ufe0f</span>'
+                      '<span style="right:8%;top:20%">\U0001F384</span><span style="left:14%;bottom:12%">\u2B50</span>'
+                      '<span style="right:12%;bottom:8%">\u2744\ufe0f</span><span style="left:46%;top:52%;font-size:2.4rem">\u2744\ufe0f</span></div>')
+    else:
+        fondo_html = ""
+    st.markdown("<style>" + fondo +
+                "[data-testid='stAppViewContainer'], [data-testid='stHeader'] { background: transparent !important; }"
+                "[data-testid='stAppViewContainer'] { position: relative; z-index: 1; }"
+                "[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'], [data-testid='stExpandSidebarButton'],"
+                " [data-testid='stHeader'] { display: none !important; }"
+                ".sesion-llave { text-align: center; font-size: 4.6rem; line-height: 1; margin-top: 1.5rem; }"
+                ".sesion-titulo { text-align: center; font-size: clamp(1.9rem, 8vw, 2.6rem); font-weight: 900; color: #0D47A1; margin: .2rem 0 .1rem; }"
+                ".sesion-sub { text-align: center; font-size: 1.05rem; font-weight: 700; color: #37474f; margin-bottom: .8rem; }"
+                ".st-key-sesion_caja { background: rgba(255,255,255,.88); border-radius: 1.4rem; padding: .6rem 1rem 1rem;"
+                " box-shadow: 0 6px 24px rgba(0,0,0,.18); }"
+                "</style>"
+                + fondo_html +
+                '<div class="sesion-llave" translate="no">\U0001F511</div>'
+                '<div class="sesion-titulo" translate="no">Iniciar sesión</div>'
+                '<div class="sesion-sub" translate="no">Tocá tu nombre para empezar</div>', unsafe_allow_html=True)
+    with st.sidebar:  # el menú ya existe (escondido) para que aparezca solo al iniciar sesión
+        st.markdown("&nbsp;", unsafe_allow_html=True)
+    with st.container(key="sesion_caja"):
+        if quienes is None:  # Precios Equipo Mitre
+            _gente_s = quien_sos.cargar_usuarios()
+            quienes = {n: _gente_s[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_s}
+            al_elegir = _entrar_por_dibujo
+        quien_sos.botones(quienes, prefijo, al_elegir=al_elegir, titulo="Tocá tu nombre")
+
+
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
 if links_propios.planilla_activa():
     import planilla_simple
+    # Edu, 24/12/2026: igual que Precios Equipo Mitre, primero iniciar sesión tocando el avatar (sin clave) y recién
+    # ahí aparecen las opciones. Cada link muestra solo a sus personas: farmacéuticas en ?planilla-trazabilidad,
+    # Silvia, Yessi y Heber en ?mostrador. La lista de trazabilidad no se ve hasta elegir.
+    if not planilla_simple.quien_actual():
+        _pantalla_iniciar_sesion(planilla_simple._usuarios(), "pl_quien")
+        st.stop()
     links_propios.rotulo_menu()
     _oyente_cerrar_menu()
     with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
@@ -1267,55 +1324,6 @@ if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o
     seccion_precios.mostrar_verificador_publico(titulo="Auto Consultas Clientes Mi Esquina", segundos=seccion_precios.SEGUNDOS_CONSULTA,
                                                   resultado_arriba=True)
     st.stop()
-def _pantalla_iniciar_sesion() -> None:
-    """Precios Equipo Mitre (Edu, 24/12/2026): lo primero que pide es iniciar sesión. Atrás, la pantalla difusa y
-    quieta con el ícono 🔑; al tocar el avatar (sin clave) arranca todo: escáner, Asistente y menú."""
-    import base64
-    from pathlib import Path
-    # Otra imagen y otros colores que Auto Consultas Clientes (verde menta / luces rojas y doradas), para distinguirlas de un vistazo
-    foto = Path(__file__).parent / "imagenes" / "fondo_precios_a.jpg"
-    fondo = ""
-    if foto.exists():
-        b64 = base64.b64encode(foto.read_bytes()).decode()
-        fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: -24px; z-index: 0; pointer-events: none;"
-                 " background: linear-gradient(rgba(225,238,250,.62), rgba(225,238,250,.62)),"
-                 f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(14px); }}")
-    if seccion_precios.FESTIVO:  # Edu, 24/12/2026: motivos navideños difusos, en azul y plata con copos (se apaga con FESTIVO = False)
-        fondo += (".fiesta-nieve { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }"
-                  ".fiesta-nieve::before { content: ''; position: absolute; inset: -30px; filter: blur(10px); opacity: .55;"
-                  " background: radial-gradient(circle at 12% 12%,#ffffff 0 34px,transparent 35px), radial-gradient(circle at 80% 8%,#90caf9 0 40px,transparent 41px),"
-                  " radial-gradient(circle at 28% 38%,#b0bec5 0 26px,transparent 27px), radial-gradient(circle at 90% 35%,#ffffff 0 30px,transparent 31px),"
-                  " radial-gradient(circle at 8% 62%,#64b5f6 0 36px,transparent 37px), radial-gradient(circle at 70% 70%,#e3f2fd 0 44px,transparent 45px),"
-                  " radial-gradient(circle at 40% 90%,#90caf9 0 38px,transparent 39px), radial-gradient(circle at 92% 92%,#ffffff 0 32px,transparent 33px); }"
-                  ".fiesta-nieve span { position: absolute; filter: blur(3px); opacity: .6; font-size: 3.4rem; }")
-        fondo_html = ('<div class="fiesta-nieve" translate="no"><span style="left:6%;top:8%">\u2744\ufe0f</span>'
-                      '<span style="right:8%;top:20%">\U0001F384</span><span style="left:14%;bottom:12%">\u2B50</span>'
-                      '<span style="right:12%;bottom:8%">\u2744\ufe0f</span><span style="left:46%;top:52%;font-size:2.4rem">\u2744\ufe0f</span></div>')
-    else:
-        fondo_html = ""
-    st.markdown("<style>" + fondo +
-                "[data-testid='stAppViewContainer'], [data-testid='stHeader'] { background: transparent !important; }"
-                "[data-testid='stAppViewContainer'] { position: relative; z-index: 1; }"
-                "[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'], [data-testid='stExpandSidebarButton'],"
-                " [data-testid='stHeader'] { display: none !important; }"
-                ".sesion-llave { text-align: center; font-size: 4.6rem; line-height: 1; margin-top: 1.5rem; }"
-                ".sesion-titulo { text-align: center; font-size: clamp(1.9rem, 8vw, 2.6rem); font-weight: 900; color: #0D47A1; margin: .2rem 0 .1rem; }"
-                ".sesion-sub { text-align: center; font-size: 1.05rem; font-weight: 700; color: #37474f; margin-bottom: .8rem; }"
-                ".st-key-sesion_caja { background: rgba(255,255,255,.88); border-radius: 1.4rem; padding: .6rem 1rem 1rem;"
-                " box-shadow: 0 6px 24px rgba(0,0,0,.18); }"
-                "</style>"
-                + fondo_html +
-                '<div class="sesion-llave" translate="no">\U0001F511</div>'
-                '<div class="sesion-titulo" translate="no">Iniciar sesión</div>'
-                '<div class="sesion-sub" translate="no">Tocá tu nombre para empezar</div>', unsafe_allow_html=True)
-    with st.sidebar:  # el menú ya existe (escondido) para que aparezca solo al iniciar sesión
-        st.markdown("&nbsp;", unsafe_allow_html=True)
-    with st.container(key="sesion_caja"):
-        _gente_s = quien_sos.cargar_usuarios()
-        _quienes_s = {n: _gente_s[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_s}
-        quien_sos.botones(_quienes_s, "pl_precios_entrar", al_elegir=_entrar_por_dibujo, titulo="Tocá tu nombre")
-
-
 if VERIFICADOR_PUBLICO and not CONSULTA_PUBLICA:  # Precios Equipo Mitre: primero iniciar sesión (Edu, 24/12/2026)
     _pantalla_iniciar_sesion()
     if not st.session_state.get("entro"):
