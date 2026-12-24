@@ -8,6 +8,7 @@ Omar ve el promedio y los comentarios en ✅ Validar (experiencia.mostrar).
 from __future__ import annotations
 
 import html
+import unicodedata
 from datetime import datetime
 
 import pandas as pd
@@ -293,6 +294,99 @@ def resumen(df: pd.DataFrame, periodo: str, hoy: datetime) -> dict:
             "por_puntaje": por, "comentarios": list(reversed(com))}
 
 
+# ------------------------------------------------------------------------------- qué mejorar (sin IA)
+# Edu, 24/12/2026: resumen de qué mejorar, con la ATENCIÓN como lo principal. Se arma con palabras clave: no usa IA.
+# Cada tema lleva sus palabras (sin tildes, en minúscula); un comentario puede caer en más de un tema.
+TEMAS_ATENCION = {
+    "trato": ("🤝 Trato y amabilidad", ("atencion", "atendi", "atienden", "trato", "trataron", "amabl", "maltrat", "mala cara", "cara de",
+                                         "educacion", "actitud", "grosero", "malhumor", "mal humor", "sonrisa", "simpatic", "ignor",
+                                         "no saludaron", "saludo", "respeto", "empleado", "vendedor", "personal")),
+    "espera": ("⏱️ Tiempo de espera", ("espera", "espere", "esperando", "cola", "fila", "demora", "demoraron", "tard", "lento", "lenta",
+                                        "mucho tiempo", "minutos", "rapido", "apurar")),
+    "asesoramiento": ("💬 Asesoramiento e información", ("asesor", "explic", "informacion", "informaron", "no sabia", "no sabian",
+                                                        "orient", "consulta", "pregunt", "no me dijeron", "no supieron")),
+}
+TEMAS_OTROS = {
+    "precios": ("💲 Precios y ofertas", ("precio", "caro ", "caros", "carisim", "muy cara", "es cara", "barato", "descuento", "oferta", "promo", "plata", "costo", "cobr")),
+    "stock": ("📦 Stock y faltantes", ("stock", "no habia", "no tenian", "no tienen", "faltante", "falta ", "agotado", "no conseguia",
+                                       "conseguir", "surtido", "variedad", "no encontr")),
+    "local": ("🏪 El local", ("limpi", "sucio", "orden", "ambiente", "calor", "aire", "musica", "espacio", "baño", "estacionamiento", "luz")),
+}
+
+
+def _plano(texto: str) -> str:
+    sin = "".join(c for c in unicodedata.normalize("NFD", str(texto).lower()) if unicodedata.category(c) != "Mn")
+    return " " + sin + " "
+
+
+def temas_de(texto: str) -> list[str]:
+    """Claves de los temas que aparecen en un comentario (puede ser más de uno; vacío si no cae en ninguno)."""
+    plano = _plano(texto)
+    return [k for k, (_, palabras) in {**TEMAS_ATENCION, **TEMAS_OTROS}.items() if any(p in plano for p in palabras)]
+
+
+def que_mejorar(r: dict) -> dict:
+    """Resume `resumen()` en: cuántas caritas bajas hubo y los comentarios agrupados por tema. La atención va primero y,
+    dentro de cada tema, las caritas bajas (😡🙁) antes que las altas."""
+    por_tema: dict[str, list[dict]] = {k: [] for k in {**TEMAS_ATENCION, **TEMAS_OTROS}}
+    sin_tema = []
+    for c in r["comentarios"]:
+        if not c["texto"].strip():
+            continue
+        claves = temas_de(c["texto"])
+        for k in claves:
+            por_tema[k].append(c)
+        if not claves:
+            sin_tema.append(c)
+
+    def orden(lista):  # bajas primero, y adentro lo más nuevo primero (ya vienen del más nuevo al más viejo)
+        return sorted(lista, key=lambda c: c["puntaje"] > 2)
+
+    def armar(temas):
+        filas = [{"clave": k, "titulo": titulo, "comentarios": orden(por_tema[k]),
+                  "bajas": sum(c["puntaje"] <= 2 for c in por_tema[k])} for k, (titulo, _) in temas.items() if por_tema[k]]
+        return sorted(filas, key=lambda f: (-f["bajas"], -len(f["comentarios"])))
+
+    bajas = r["por_puntaje"][1] + r["por_puntaje"][2]
+    return {"cantidad": r["cantidad"], "bajas": bajas,
+            "pct_bajas": (round(100 * bajas / r["cantidad"]) if r["cantidad"] else 0),
+            "atencion": armar(TEMAS_ATENCION), "otros": armar(TEMAS_OTROS), "sin_tema": orden(sin_tema)}
+
+
+def _linea_comentario(c: dict) -> str:
+    datos = " · ".join(x for x in (("📱 " + c["celular"]) if c["celular"] else "",
+                                   ("🙂 " + html.escape(c["nombre"])) if c["nombre"] else "") if x)
+    aviso = " · ✅ pidió que lo contacten" if c["contactar"] else ""
+    return (f"- {CARITAS[c['puntaje']]} {html.escape(c['texto'])}  \n  <small>{c['cuando']}"
+            f"{' · ' + datos if datos else ''}{aviso}</small>")
+
+
+def _mostrar_que_mejorar(r: dict) -> None:
+    m = que_mejorar(r)
+    st.markdown("### 🎯 Qué mejorar en la atención")
+    if m["bajas"]:
+        st.markdown(f"**{m['bajas']} de {m['cantidad']} calificaciones fueron bajas (😡🙁), el {m['pct_bajas']} %.**")
+    else:
+        st.markdown("**Ninguna calificación baja en este período. 👏**")
+    if not m["atencion"]:
+        st.caption("Todavía no hay sugerencias sobre la atención en este período.")
+    for f in m["atencion"]:
+        with st.expander(f"{f['titulo']} · {len(f['comentarios'])} " + ("comentario" if len(f["comentarios"]) == 1 else "comentarios")
+                         + (f" ({f['bajas']} de caritas bajas)" if f["bajas"] else ""), expanded=bool(f["bajas"])):
+            for c in f["comentarios"][:10]:
+                st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+    if m["otros"] or m["sin_tema"]:
+        st.markdown("##### Otros temas")
+        for f in m["otros"]:
+            with st.expander(f"{f['titulo']} · {len(f['comentarios'])}" + (f" ({f['bajas']} bajas)" if f["bajas"] else "")):
+                for c in f["comentarios"][:10]:
+                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+        if m["sin_tema"]:
+            with st.expander(f"📝 Otras sugerencias · {len(m['sin_tema'])}"):
+                for c in m["sin_tema"][:10]:
+                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+
+
 def mostrar(donde: str, abierto: bool = False) -> None:
     """Resultados para Omar: desplegable 😊 Experiencia de clientes (o a la vista, en su propia sección del ☰)."""
     with st.expander("😊 Experiencia de clientes", key=f"experiencia_{donde}", expanded=abierto):
@@ -307,11 +401,8 @@ def mostrar(donde: str, abierto: bool = False) -> None:
             return
         st.markdown(f"**{r['cantidad']} opiniones · promedio {str(r['promedio']).replace('.', ',')} de 5**")
         st.markdown("  ".join(f"{CARITAS[n]} **{r['por_puntaje'][n]}**" for n in CARITAS))
+        _mostrar_que_mejorar(r)
         if r["comentarios"]:
-            st.markdown("**💬 Comentarios**")
-            for c in r["comentarios"][:30]:
-                datos = " · ".join(x for x in (("📱 " + c["celular"]) if c["celular"] else "",
-                                               ("🙂 " + html.escape(c["nombre"])) if c["nombre"] else "") if x)
-                aviso = " · ✅ pidió que lo contacten" if c["contactar"] else ""
-                st.markdown(f"- {CARITAS[c['puntaje']]} {html.escape(c['texto'])}  \n  <small>{c['cuando']}"
-                            f"{' · ' + datos if datos else ''}{aviso}</small>", unsafe_allow_html=True)
+            with st.expander(f"💬 Todos los comentarios · {len(r['comentarios'])}"):
+                for c in r["comentarios"][:30]:
+                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
