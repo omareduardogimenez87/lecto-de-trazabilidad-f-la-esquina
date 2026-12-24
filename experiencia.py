@@ -32,6 +32,18 @@ ESTILO = """<style>
 .st-key-experiencia button { padding: .1rem .2rem !important; min-height: clamp(5rem, 14vw, 7rem); }
 .st-key-experiencia button p, .st-key-experiencia button span { font-size: clamp(2.6rem, 9vw, 4.6rem) !important; line-height: 1.1 !important; }
 .st-key-experiencia [data-testid='stVerticalBlock'] { gap: .8rem; }
+/* Estrellas (Edu, 24/12/2026): se pintan hasta la que tocás o señalás y aparece la carita de ese puntaje */
+.st-key-experiencia .exp-prev { font-family: Georgia, serif; font-weight: 700; color: #37474f; min-height: clamp(3.2rem, 9vh, 4.6rem); display: flex;
+  align-items: center; justify-content: center; gap: .6rem; font-size: 1.4rem; }
+.st-key-experiencia .exp-prev .cara { font-size: clamp(2.6rem, 7vh, 3.6rem); line-height: 1; }
+.st-key-exp_estrellas { touch-action: none; }
+.st-key-experiencia .exp-cabeza { display: flex; flex-direction: column; }
+@media (min-width: 900px) { .st-key-experiencia .exp-cabeza { flex-direction: row; align-items: center; justify-content: center; gap: 2rem; }
+  .st-key-experiencia .exp-cabeza .exp-t { padding-bottom: .3rem; margin: 0; } }
+.st-key-exp_estrellas button { background: transparent !important; border: 0 !important; box-shadow: none !important;
+  min-height: clamp(3.2rem, min(12vw, 9vh), 5.6rem); touch-action: none; }
+.st-key-exp_estrellas button p, .st-key-exp_estrellas button span { color: #cfd8dc; font-size: clamp(2.6rem, min(11vw, 8vh), 4.8rem) !important; }
+.st-key-exp_estrellas .on button p, .st-key-exp_estrellas .on button span { color: #f5b301; text-shadow: 0 0 10px rgba(245,179,1,.5); }
 /* Encuesta a pantalla completa (Edu, 24/12/2026): ocupa el lugar del escáner, todo más grande */
 .st-key-encuesta { margin: 1rem auto 0; max-width: 32rem; text-align: center; }
 .st-key-encuesta .exp-t { font-family: Georgia, serif; font-weight: 700; color: #2f6b4f; font-size: 1.7rem; line-height: 1.4; padding: .6rem 0 1rem; }
@@ -140,14 +152,54 @@ def _enviar() -> None:
     _terminar()
 
 
+_SCRIPT_ESTRELLAS = """<script>
+const w = window.parent, d = w.document;
+const CARAS = {1: ['😡', 'Muy mal'], 2: ['🙁', 'Mal'], 3: ['😐', 'Regular'], 4: ['🙂', 'Bien'], 5: ['😍', 'Muy bien']};
+const AYUDA = 'Tocá o deslizá por las estrellas';
+function estrella(n) { return d.querySelector('.st-key-exp_' + n); }
+function pintar(n) {   // estrellas hasta n y la carita de ese puntaje (n = 0: nada elegido)
+  for (let i = 1; i <= 5; i++) { const e = estrella(i); if (e) e.classList.toggle('on', i <= n); }
+  const v = d.querySelector('.exp-prev');
+  if (v) v.innerHTML = n ? '<span class="cara">' + CARAS[n][0] + '</span><span>' + CARAS[n][1] + '</span>' : AYUDA;
+}
+function cual(x, y) {  // qué estrella hay bajo ese punto (0 si ninguna)
+  const el = d.elementFromPoint(x, y), e = el && el.closest ? el.closest('[class*="st-key-exp_"]') : null;
+  const m = e && /st-key-exp_([1-5])(\s|$)/.exec(e.className);
+  return m ? +m[1] : 0;
+}
+if (w.__exp_est) { for (const [t, f] of w.__exp_est) d.removeEventListener(t, f, true); }
+let tactil = false, ultimo = 0, quitar = null;
+const oyentes = [
+  ['pointerover', (e) => { if (e.pointerType === 'mouse') { const n = cual(e.clientX, e.clientY); if (n) pintar(n); } }],
+  ['pointerout', (e) => { if (e.pointerType === 'mouse' && !cual(e.clientX, e.clientY)) pintar(0); }],   // solo pasar el mouse no graba nada
+  ['pointerdown', (e) => { if (e.pointerType !== 'mouse') { tactil = !!cual(e.clientX, e.clientY); ultimo = cual(e.clientX, e.clientY); if (ultimo) pintar(ultimo); } }],
+  ['pointermove', (e) => { if (e.pointerType !== 'mouse' && tactil) { const n = cual(e.clientX, e.clientY); if (n) { ultimo = n; pintar(n); } } }],
+  ['pointerup', (e) => {   // al soltar el dedo se graba la última estrella señalada
+    if (e.pointerType !== 'mouse' && tactil) {
+      tactil = false; const b = ultimo && estrella(ultimo) && estrella(ultimo).querySelector('button');
+      quitar = Date.now(); if (b) b.click();
+    }
+  }],
+  ['click', (e) => {     // el toque ya se grabó arriba: se descarta el clic nativo para no grabar dos veces
+    if (quitar && Date.now() - quitar < 600 && cual(e.clientX, e.clientY)) { quitar = null; e.stopPropagation(); e.preventDefault(); }
+  }],
+];
+for (const [t, f] of oyentes) d.addEventListener(t, f, true);
+w.__exp_est = oyentes;
+</script>"""
+
+
 def pedir() -> None:
-    """Las 5 caritas, en la pantalla normal (abajo del escáner)."""
+    """Las 5 estrellas (abajo del escáner). Al señalar o deslizar por una se ve la carita de ese puntaje; el toque graba."""
     st.markdown(ESTILO, unsafe_allow_html=True)
     with st.container(key="experiencia"):
-        st.markdown('<div class="exp-t">¿Cómo fue tu experiencia hoy?</div>', unsafe_allow_html=True)
-        cols = st.columns(5)
-        for n, col in zip(CARITAS, cols):
-            col.button(CARITAS[n], key=f"exp_{n}", on_click=_tocar, args=(n,), help=NOMBRES[n], use_container_width=True)
+        st.markdown('<div class="exp-cabeza"><div class="exp-t">¿Cómo fue tu experiencia hoy?</div>'
+                    '<div class="exp-prev">Tocá o deslizá por las estrellas</div></div>', unsafe_allow_html=True)
+        with st.container(key="exp_estrellas"):
+            cols = st.columns(5)
+            for n, col in zip(CARITAS, cols):
+                col.button("★", key=f"exp_{n}", on_click=_tocar, args=(n,), help=f"{NOMBRES[n]} {CARITAS[n]}", use_container_width=True)
+    components.html(_SCRIPT_ESTRELLAS, height=0)
 
 
 @st.fragment(run_every=15)
