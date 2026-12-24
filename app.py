@@ -575,7 +575,10 @@ _FIESTA_FONDO = ("<style>[data-testid='stElementContainer']:has(.fiesta-fondo) {
                  " radial-gradient(circle at 54% 85%,#66bb6a 0 28px,transparent 29px), radial-gradient(circle at 74% 55%,#ffd54f 0 22px,transparent 23px),"
                  " radial-gradient(circle at 92% 82%,#ff5252 0 24px,transparent 25px); }"
                  " .fiesta-fondo span { position: relative; font-size: 1.5rem; font-weight: 800; color: rgba(127,29,29,.55);"
-                 " padding-bottom: .5rem; font-family: Georgia, serif; text-shadow: 0 0 6px rgba(255,255,255,.8); }</style>"
+                 " padding-bottom: .5rem; font-family: Georgia, serif; text-shadow: 0 0 6px rgba(255,255,255,.8); }"
+                 # PC / pantalla grande: va a un costado libre (arriba a la izquierda), sin quedar detrás de las caritas
+                 " @media (min-width: 900px) { .fiesta-fondo { right: auto; left: 2vw; top: 22vh; bottom: auto; width: 20vw; height: 22vh; overflow: visible;"
+                 " align-items: center; text-align: center; } .fiesta-fondo span { font-size: 2rem; padding: 0; line-height: 1.3; } }</style>"
                  "<div class='fiesta-fondo' translate='no'><span>🎄 ¡Felices Fiestas! 🎁</span></div>")
 if seccion_precios.FESTIVO and links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro"):
     # Edu, 24/12/2026: en Auto Consultas Clientes "Felices Fiestas" pasa a fondo difuso, sin ocupar lugar
