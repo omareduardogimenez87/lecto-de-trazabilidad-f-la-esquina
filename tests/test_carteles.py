@@ -1365,6 +1365,8 @@ def test_buscar_por_id_con_prefijo():
                           entran_todos_los_perfiles=True)
         at.query_params["consulta-precios"] = ""
         at.run()
+        pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any("Johana" in o for o in p.options))
+        pill.set_value(next(o for o in pill.options if "Johana" in o)).run()  # primero se inicia sesión (Edu, 24/12/2026)
         entrada(at)
         return " ".join(m.value for m in at.markdown)
 
