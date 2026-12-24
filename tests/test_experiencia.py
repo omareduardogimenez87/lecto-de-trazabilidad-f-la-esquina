@@ -69,3 +69,28 @@ def test_resumen_promedio_y_periodos():
     assert r["cantidad"] == 2 and r["promedio"] == 3.0 and r["comentarios"][0]["texto"] == "Mucha espera"
     assert experiencia.resumen(df, "todo", hoy)["cantidad"] == 3
     assert experiencia.resumen(df.iloc[0:0], "hoy", hoy)["promedio"] is None
+
+
+def test_listo_vuelve_el_escaner_y_la_encuesta_tapa_el_escaner(tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    at = _app()
+    at.run()
+    assert at.text_input(key="pistola_0")  # pantalla normal con escáner
+    at.button(key="exp_5").click().run()
+    assert not [t for t in at.text_input if t.key == "pistola_0"]  # la encuesta ocupa su lugar
+    assert not at.exception and at.button(key="exp_listo")
+    at.button(key="exp_listo").click().run()
+    assert [t for t in at.text_input if t.key == "pistola_0"] and not [b for b in at.button if b.key == "exp_listo"]
+    assert len(registro.leer_experiencia()) == 1
+
+
+def test_sin_tocar_un_minuto_vuelve_el_escaner(tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    at = _app()
+    at.run()
+    at.button(key="exp_2").click().run()
+    at.button(key="exp_abrir").click().run()
+    at.text_input(key="_exp_celular").input("3851234567").run()
+    at.button(key="exp_vencio").click().run()  # lo aprieta el navegador al pasar 1 minuto sin actividad
+    assert [t for t in at.text_input if t.key == "pistola_0"] and "_exp_celular" not in at.session_state
+    assert len(registro.leer_experiencia()) == 1 and experiencia.SEGUNDOS_INACTIVO == 60

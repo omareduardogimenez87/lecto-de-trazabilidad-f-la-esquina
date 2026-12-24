@@ -2,7 +2,7 @@
 
 En ?consulta-clientes, abajo del escáner, el cliente toca una de 5 caritas (enojada, triste, neutral, feliz,
 encantada). Después puede dejar una sugerencia y, si quiere, nombre y celular para que lo contacten (todo opcional, con aviso
-de aceptación; lo escrito se borra al enviar, al cancelar o a los 3 minutos). Solo Omar lo ve.
+de aceptación; lo escrito se borra al enviar, al cancelar o con 1 minuto sin tocar nada). Solo Omar lo ve.
 Omar ve el promedio y los comentarios en ✅ Validar (experiencia.mostrar).
 """
 from __future__ import annotations
@@ -12,6 +12,7 @@ from datetime import datetime
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from lector import registro
 
@@ -22,38 +23,69 @@ DIAS = {"hoy": 0, "semana": 6, "mes": 29}
 
 ESTILO = """<style>
 .st-key-experiencia { margin: .6rem auto 0; max-width: 28rem; text-align: center; }
-.st-key-experiencia .exp-t { font-family: Georgia, serif; font-weight: 700; color: #2f6b4f; font-size: 1.05rem; }
-.st-key-experiencia button { font-size: 1.9rem !important; padding: .1rem .2rem !important; min-height: 3rem; }
+.st-key-experiencia .exp-t { font-family: Georgia, serif; font-weight: 700; color: #2f6b4f; font-size: 1.25rem;
+  line-height: 1.6; padding: .3rem 0 .9rem; margin-bottom: .3rem; overflow: visible; }
 .st-key-experiencia [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .3rem; }
 .st-key-experiencia [data-testid='stColumn'] { min-width: 0 !important; }
+.st-key-experiencia button { font-size: 2.6rem !important; padding: .1rem .2rem !important; min-height: 4.6rem; }
+.st-key-experiencia [data-testid='stVerticalBlock'] { gap: .8rem; }
+/* Encuesta a pantalla completa (Edu, 24/12/2026): ocupa el lugar del escáner, todo más grande */
+.st-key-encuesta { margin: 1rem auto 0; max-width: 32rem; text-align: center; }
+.st-key-encuesta .exp-t { font-family: Georgia, serif; font-weight: 700; color: #2f6b4f; font-size: 1.7rem; line-height: 1.4; padding: .6rem 0 1rem; }
+.st-key-encuesta .exp-c { font-family: Georgia, serif; color: #37474f; font-size: 1.1rem; padding-bottom: .6rem; }
+.st-key-encuesta button { min-height: 4.2rem; font-size: 1.25rem !important; font-family: Georgia, serif; }
+.st-key-encuesta textarea { font-size: 1.2rem !important; }
+.st-key-encuesta input { font-size: 1.2rem !important; min-height: 3.2rem; }
+.st-key-exp_vencio { position: absolute !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.st-key-encuesta label p { font-size: 1.1rem !important; }
 </style>"""
 
-
-SEGUNDOS_FORMULARIO = 180  # si el cliente se va sin terminar, lo escrito se borra solo
+SEGUNDOS_INACTIVO = 60  # Edu, 24/12/2026: un minuto sin tocar ni escribir nada y vuelve solo el escáner
+SEGUNDOS_RESPALDO = 300  # por si el aviso del navegador no llega: el servidor también la cierra
 _CAMPOS = ("_exp_comentario", "_exp_celular", "_exp_nombre", "_exp_acepta")
 
 
 def _borrar_campos() -> None:
-    for k in _CAMPOS + ("_exp_abierto",):
+    for k in _CAMPOS + ("_exp_abierto", "_exp_error"):
         st.session_state.pop(k, None)
+
+
+def activa() -> bool:
+    """True mientras la encuesta está a pantalla completa (después de tocar una carita)."""
+    return bool(st.session_state.get("_exp_listo"))
+
+
+def _terminar(aviso: bool = True) -> None:
+    """Vuelve la pantalla normal con el escáner listo."""
+    _borrar_campos()
+    for k in ("_exp_listo", "_exp_puntaje", "_exp_ultimo"):
+        st.session_state.pop(k, None)
+    st.session_state.pop("_foco_inicial", None)  # el cursor vuelve a la caja de escanear
+    if aviso:
+        st.toast("¡Gracias por tu opinión! 💚")
 
 
 def _tocar(puntaje: int) -> None:
     """Se anota al toque (un solo toque alcanza). Lo demás es opcional."""
+    import time
+
     registro.anotar_experiencia(puntaje)
     olvidar()
     st.session_state["_exp_puntaje"] = puntaje
     st.session_state["_exp_listo"] = True
+    st.session_state["_exp_ultimo"] = time.time()
 
 
 def _abrir() -> None:
-    import time
-
-    st.session_state["_exp_abierto"] = time.time()
+    st.session_state["_exp_abierto"] = True
 
 
 def _cancelar() -> None:
     _borrar_campos()
+
+
+def _terminar_sin_aviso() -> None:
+    _terminar(aviso=False)
 
 
 def _validar(comentario: str, celular: str, nombre: str, acepta: bool) -> str:
@@ -78,46 +110,79 @@ def _enviar() -> None:
                                 bool(ss.get("_exp_acepta")) and bool("".join(c for c in celular if c.isdigit()) or nombre.strip()),
                                 tipo="detalle")
     olvidar()
-    _borrar_campos()
-    ss["_exp_enviado"] = True
+    _terminar()
 
 
 def pedir() -> None:
-    """Las 5 caritas para el cliente; después, opcional, una sugerencia y datos de contacto."""
+    """Las 5 caritas, en la pantalla normal (abajo del escáner)."""
+    st.markdown(ESTILO, unsafe_allow_html=True)
+    with st.container(key="experiencia"):
+        st.markdown('<div class="exp-t">¿Cómo fue tu experiencia hoy?</div>', unsafe_allow_html=True)
+        cols = st.columns(5)
+        for n, col in zip(CARITAS, cols):
+            col.button(CARITAS[n], key=f"exp_{n}", on_click=_tocar, args=(n,), help=NOMBRES[n], use_container_width=True)
+
+
+@st.fragment(run_every=15)
+def _vigilar() -> None:
+    """Sin que nadie toque nada por unos minutos, vuelve la pantalla normal con el escáner."""
     import time
 
-    st.markdown(ESTILO, unsafe_allow_html=True)
+    if time.time() - st.session_state.get("_exp_ultimo", time.time()) > SEGUNDOS_RESPALDO:
+        _terminar(aviso=False)
+        st.rerun()
+
+
+def pantalla() -> None:
+    """La encuesta a pantalla completa: ocupa el lugar del escáner y las caritas."""
+    import time
+
     ss = st.session_state
-    if ss.get("_exp_abierto") and time.time() - ss["_exp_abierto"] > SEGUNDOS_FORMULARIO:
-        _borrar_campos()  # se fue sin terminar: nada de lo escrito queda
-    with st.container(key="experiencia"):
-        if not ss.get("_exp_listo"):
-            st.markdown('<div class="exp-t">¿Cómo fue tu experiencia hoy?</div>', unsafe_allow_html=True)
-            cols = st.columns(5)
-            for n, col in zip(CARITAS, cols):
-                col.button(CARITAS[n], key=f"exp_{n}", on_click=_tocar, args=(n,), help=NOMBRES[n],
-                           use_container_width=True)
-            return
-        if ss.get("_exp_enviado"):
-            st.markdown('<div class="exp-t">¡Gracias! Lo leemos con atención 💚</div>', unsafe_allow_html=True)
-            return
+    ss["_exp_ultimo"] = time.time()  # cada toque renueva el tiempo
+    st.markdown(ESTILO, unsafe_allow_html=True)
+    with st.container(key="encuesta"):
         st.markdown(f'<div class="exp-t">{CARITAS[ss.get("_exp_puntaje", 3)]} ¡Gracias por tu opinión!</div>',
                     unsafe_allow_html=True)
         if not ss.get("_exp_abierto"):
             st.button("💬 Dejar una sugerencia (opcional)", key="exp_abrir", on_click=_abrir, use_container_width=True)
-            return
-        st.text_area("¿En qué podemos mejorar?", key="_exp_comentario", max_chars=500, height=90,
-                     placeholder="Tu sugerencia o lo que quieras contarnos")
-        st.caption("Si querés que te contactemos, dejá tu celular. Es opcional.")
-        st.text_input("Celular", key="_exp_celular", max_chars=15, placeholder="Ej: 385 1234567")
-        st.text_input("Tu nombre (opcional)", key="_exp_nombre", max_chars=60)
-        st.checkbox("Acepto que la farmacia me contacte por este mensaje. Mis datos solo los ve el equipo.",
-                    key="_exp_acepta")
-        if ss.get("_exp_error"):
-            st.error(ss.pop("_exp_error"))
-        c1, c2 = st.columns(2)
-        c1.button("Enviar", type="primary", key="exp_enviar", on_click=_enviar, use_container_width=True)
-        c2.button("Cancelar", key="exp_cancelar", on_click=_cancelar, use_container_width=True)
+            st.button("✅ Listo", key="exp_listo", type="primary", on_click=_terminar, use_container_width=True)
+        else:
+            st.markdown('<div class="exp-c">Contanos en qué podemos mejorar. Si querés que te contactemos, dejá tu celular.</div>',
+                        unsafe_allow_html=True)
+            st.text_area("¿En qué podemos mejorar?", key="_exp_comentario", max_chars=500, height=150,
+                         placeholder="Tu sugerencia o lo que quieras contarnos")
+            st.text_input("Tu nombre (opcional)", key="_exp_nombre", max_chars=60)
+            st.text_input("Celular (opcional)", key="_exp_celular", max_chars=15, placeholder="Ej: 385 1234567")
+            st.checkbox("Acepto que la farmacia me contacte por este mensaje. Mis datos solo los ve el equipo.",
+                        key="_exp_acepta")
+            if ss.get("_exp_error"):
+                st.error(ss.pop("_exp_error"))
+            c1, c2 = st.columns(2)
+            c1.button("Enviar", type="primary", key="exp_enviar", on_click=_enviar, use_container_width=True)
+            c2.button("Cancelar", key="exp_cancelar", on_click=_cancelar, use_container_width=True)
+    _vigilar()
+    # Cada toque o tecla reinicia el minuto (escribir no avisa al servidor hasta soltar la caja, por eso se mide acá,
+    # del lado del navegador). Al vencer, "aprieta" el botón escondido que cierra la encuesta y borra lo escrito.
+    st.button("vencio", key="exp_vencio", on_click=_terminar_sin_aviso)
+    components.html(_SCRIPT_INACTIVIDAD.replace("__MS__", str(SEGUNDOS_INACTIVO * 1000)), height=0)
+
+
+_SCRIPT_INACTIVIDAD = """<script>
+const w = window.parent, d = w.document;
+if (w.__exp_vigia) { clearInterval(w.__exp_vigia[0]); for (const e of w.__exp_vigia[2]) d.removeEventListener(e, w.__exp_vigia[1], true); }
+let ultimo = Date.now();
+const mover = () => { ultimo = Date.now(); };
+const eventos = ['keydown', 'input', 'pointerdown', 'touchstart', 'click', 'scroll'];
+for (const e of eventos) d.addEventListener(e, mover, true);
+const t = setInterval(() => {
+  if (Date.now() - ultimo >= __MS__) {
+    clearInterval(t);
+    const b = d.querySelector('.st-key-exp_vencio button');
+    if (b) b.click();
+  }
+}, 2000);
+w.__exp_vigia = [t, mover, eventos];
+</script>"""
 
 
 # ------------------------------------------------------------------------------- para Omar

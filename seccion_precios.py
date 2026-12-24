@@ -3102,12 +3102,17 @@ function mostrar(n) {
   const grande = vista > 0;
   let caja = null, enAsistente = false;
   try { caja = window.frameElement.closest('.st-key-reloj_visible'); enAsistente = !!(caja && caja.closest('.st-key-consultas')); } catch (e) {}
-  const z = grande ? 1.3 : (enAsistente ? .45 : .71);  // en el recuadro del Asistente va chico, en el mismo renglón
+  let esquina = false;
+  try { esquina = !!(caja && caja.closest('.st-key-fila_flechas')); } catch (e) {}
+  // En la esquina (Consulta clientes) se achica para entrar en el hueco de la derecha de las flechas: se ajusta al ancho
+  // de la columna (celular o PC a pantalla completa).
+  const zEsquina = Math.max(.42, Math.min(.7, (window.innerWidth || 120) / 236));
+  const z = grande ? (esquina ? 1.15 : 1.3) : (enAsistente ? .45 : (esquina ? zEsquina : .71));  // en el recuadro del Asistente va chico, en el mismo renglón
   document.getElementById('raiz').style.zoom = z;
   document.getElementById('atras').style.display = grande ? 'block' : 'none';
   try {
     if (caja) { caja.classList.toggle('grande', grande); }
-    if (!enAsistente) { window.frameElement.style.height = Math.round(246 * z) + 'px'; }  // reloj suelto (Consulta clientes)
+    if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 240 : 246) * z) + 'px'; }  // reloj suelto (Consulta clientes)
   } catch (e) {}
   armar();
 }
@@ -3586,6 +3591,18 @@ def _lector_con_barras() -> None:
                 "</style>", unsafe_allow_html=True)
 
 
+ESTILO_FILA_RELOJ = """<style>
+.st-key-fila_flechas [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; align-items: flex-start; gap: .3rem; }
+.st-key-fila_flechas [data-testid='stColumn'] { min-width: 0 !important; }
+.st-key-fila_flechas .kiosco-flechas { margin: 0 0 .2rem; }
+.st-key-fila_flechas .st-key-reloj_visible { margin-top: -.4rem; }
+/* con un QR a la vista, el reloj se abre grande en el centro de la pantalla (vuelve al tocar cualquier otra cosa) */
+.st-key-fila_flechas .st-key-reloj_visible.grande iframe { position: fixed !important; z-index: 1000; left: 4vw; right: 4vw; top: 8vh;
+  width: 92vw !important; max-width: 40rem; margin: 0 auto; height: 70vh !important; background: rgba(255,255,255,.96); border-radius: 1.2rem;
+  box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+</style>"""
+
+
 def _kiosco(titulo: str) -> None:
     """Auto Consultas Clientes: fondo difuminado de La Esquina, "¡Bienvenido!" y "Escaneá tu producto" (Edu, 18/12/2026)."""
     import base64
@@ -3652,15 +3669,27 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     # El precio ocupa el lugar del reloj (Edu, 18/12/2026). El fragmento que se actualiza solo (cada 0,5 s) se
     # dibuja AL FINAL, dentro de este lugar reservado: si se dibujaba acá, en una carga lenta el primer refresco
     # cortaba la pantalla y la caja de escanear no aparecía (Edu, 18/12/2026).
+    if not equipo and resultado_arriba:  # Edu, 24/12/2026: al tocar una carita, la encuesta ocupa el lugar del escáner
+        import experiencia
+
+        if experiencia.activa():
+            st.markdown("<style>.kiosco-hola, .kiosco-esc, .kiosco-nombre { display: none !important; }</style>",
+                        unsafe_allow_html=True)
+            experiencia.pantalla()
+            return
     zona_reloj = st.container()
     _lector_con_barras()
     if not equipo:  # Precios Equipo Mitre (Edu, 19/12/2026): sin las flechas rojas, para que el escáner suba
-        st.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
+        # Edu, 24/12/2026: el reloj sube al hueco de la derecha de las flechas rojas y deja lugar a las caritas
+        st.markdown(ESTILO_FILA_RELOJ, unsafe_allow_html=True)
+        with st.container(key="fila_flechas"):
+            _izq, _centro, _der = st.columns(3)
+            _centro.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
+            with _der:
+                with st.container(key="reloj_clientes"):
+                    _reloj(con_clima=True, con_wifi=True)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
-    if not equipo:  # en Precios Equipo Mitre el reloj va adentro del recuadro del Asistente (Edu, 19/12/2026)
-        with st.container(key="reloj_clientes"):  # Consulta clientes: el reloj va debajo del lector (Edu, 19/12/2026)
-            _reloj(con_clima=True, con_wifi=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
     if LOGO_PUBLICO:
         st.markdown(LOGO_PUBLICO, unsafe_allow_html=True)
