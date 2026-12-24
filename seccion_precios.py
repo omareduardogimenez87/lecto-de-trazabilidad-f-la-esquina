@@ -3004,7 +3004,7 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas > :has(> .st-key-icono_qr) { flex: 0 0 auto; width: auto !important; }  /* ícono de los QR (Edu, 24/12/2026): entre el reloj y el encabezado */
 .st-key-icono_qr button { padding: .15rem .5rem; min-height: 0; }
 .st-key-consultas .st-key-reloj_visible [data-testid="stElementContainer"] { flex: 0 0 auto !important; height: auto !important; }
-.st-key-consultas .st-key-reloj_visible iframe { width: 112px !important; height: 112px !important; }
+.st-key-consultas .st-key-reloj_visible iframe { width: 112px !important; height: 130px !important; }  /* +18 px para la nota "Tocá › para ver más" (Edu, 24/12/2026) */
 .st-key-consultas > :has(> .st-key-reloj_visible.grande) { flex: 1 1 100%; }
 .st-key-consultas .st-key-reloj_visible.grande iframe { width: 100% !important; height: 320px !important; }
 /* Mientras se usa el Asistente el reloj se esconde; vuelve solo tras 1 minuto sin usarlo (lo marca el script de abajo) */
@@ -3058,6 +3058,7 @@ __QRS__
  style="position:absolute;right:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
  background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8250;</button>
 </div></div>
+<div id="pista" style="text-align:center;font:700 11px Arial,Helvetica,sans-serif;color:#4f6b70;margin-top:3px;white-space:nowrap">Tocá &#8250; para ver más</div>
 <style>
 /* Arena de tiempo animada del contador de turno (Edu, 19/12/2026): la arena baja, se da vuelta y vuelve a empezar */
 #arena { animation: a-giro 5s ease-in-out infinite; }
@@ -3124,10 +3125,11 @@ function mostrar(n) {
   const z = grande ? (esquina ? 1.15 : 1.3) : (enAsistente ? .45 : (esquina ? zEsquina : .71));  // en el recuadro del Asistente va chico, en el mismo renglón
   document.getElementById('raiz').style.zoom = z;
   document.getElementById('atras').style.display = grande ? 'block' : 'none';
+  document.getElementById('pista').style.display = grande ? 'none' : 'block';  // Edu, 24/12/2026: la nota va solo con el reloj a la vista
   document.getElementById('minis').style.display = grande ? 'none' : 'flex';
   try {
     if (caja) { caja.classList.toggle('grande', grande); }
-    if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 252 : 246) * z) + 'px'; }  // reloj suelto (Consulta clientes)
+    if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 252 : 246) * z) + (grande ? 0 : 16) + 'px'; }  // reloj suelto (Consulta clientes)
   } catch (e) {}
   armar();
   if (n === 0 && veniaDeHerramienta && typeof devolverFoco === 'function') devolverFoco();  // el cursor vuelve al escáner
