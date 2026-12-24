@@ -309,7 +309,7 @@ TEMAS_ATENCION = {
 TEMAS_OTROS = {
     "precios": ("💲 Precios y ofertas", ("precio", "caro ", "caros", "carisim", "muy cara", "es cara", "barato", "descuento", "oferta", "promo", "plata", "costo", "cobr")),
     "stock": ("📦 Stock y faltantes", ("stock", "no habia", "no tenian", "no tienen", "faltante", "falta ", "agotado", "no conseguia",
-                                       "conseguir", "surtido", "variedad", "medicamento")),
+                                       "conseguir", "surtido", "variedad", "no encontr")),
     "local": ("🏪 El local", ("limpi", "sucio", "orden", "ambiente", "calor", "aire", "musica", "espacio", "baño", "estacionamiento", "luz")),
 }
 
