@@ -1305,7 +1305,7 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_omar_menu_en_el_orden_pedido():
     from perfiles import orden
 
-    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "reportes", "trazabilidad"]
+    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "experiencia", "reportes", "trazabilidad"]
     assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
