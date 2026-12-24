@@ -80,6 +80,8 @@ def test_listo_vuelve_el_escaner_y_la_encuesta_tapa_el_escaner(tmp_path, monkeyp
     assert not [t for t in at.text_input if t.key == "pistola_0"]  # la encuesta ocupa su lugar
     assert not at.exception and at.button(key="exp_listo")
     at.button(key="exp_listo").click().run()
+    assert at.button(key="exp_volver") and [t for t in at.text_input if t.key == "pistola_0"]  # 10 s de gracias, con el escáner listo
+    at.button(key="exp_volver").click().run()
     assert [t for t in at.text_input if t.key == "pistola_0"] and not [b for b in at.button if b.key == "exp_listo"]
     assert len(registro.leer_experiencia()) == 1
 
@@ -108,13 +110,28 @@ def test_las_caritas_vuelven_solas_por_los_tres_caminos_varias_veces(tmp_path, m
     for _ in range(2):  # dos vueltas seguidas, sin recargar
         at.button(key="exp_4").click().run()  # camino 1: Listo
         at.button(key="exp_listo").click().run()
+        at.button(key="exp_volver").click().run()  # termina la cuenta de 10 s (o un toque la saltea)
         assert hay_caritas() and "_exp_listo" not in at.session_state
         at.button(key="exp_3").click().run()  # camino 2: Enviar con sugerencia
         at.button(key="exp_abrir").click().run()
         at.text_area(key="_exp_comentario").input("Todo bien").run()
         at.button(key="exp_enviar").click().run()
+        at.button(key="exp_volver").click().run()
         assert hay_caritas() and "_exp_listo" not in at.session_state
         at.button(key="exp_2").click().run()  # camino 3: un minuto sin uso
         at.button(key="exp_vencio").click().run()
         assert hay_caritas() and "_exp_listo" not in at.session_state
     assert len(registro.leer_experiencia()) == 8  # 6 caritas + 2 sugerencias
+
+
+def test_escanear_durante_el_gracias_lo_corta_y_muestra_el_precio(tmp_path, monkeypatch):
+    """Edu (24/12/2026): al empezar a escanear el siguiente producto, las caritas vuelven solas."""
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    at = _app()
+    at.run()
+    at.button(key="exp_5").click().run()
+    at.button(key="exp_listo").click().run()
+    assert [b for b in at.button if b.key == "exp_volver"]  # agradeciendo
+    at.text_input(key="pistola_0").input("7795345125862").run()  # escanea otro producto
+    assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)  # no se pierde el código
+    assert [b for b in at.button if b.key == "exp_5"] and not [b for b in at.button if b.key == "exp_volver"]

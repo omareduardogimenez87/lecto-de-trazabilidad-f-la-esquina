@@ -3426,6 +3426,10 @@ def _consultar_codigo(codigo: str) -> None:
 
 
 def _al_consultar() -> None:
+    if not st.session_state.get("_modo_equipo"):  # Consulta clientes: al escanear, se corta el "¡Gracias por responder!"
+        import experiencia
+
+        experiencia.cortar_gracias()
     for escrito in _textos_de_la_pistola():
         _procesar_consulta(escrito)
 
@@ -3699,7 +3703,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     if not equipo and resultado_arriba:  # Edu, 23/12/2026: los clientes cuentan su experiencia con 5 caritas
         import experiencia
 
-        experiencia.pedir()
+        (experiencia.agradecer if experiencia.agradeciendo() else experiencia.pedir)()
     if con_foto:  # Edu (18/12/2026): en Consulta clientes no va "Escanear con una foto"
         _escanear_con_foto()
     _cinta()  # "Felices Fiestas" abajo del escáner
