@@ -131,6 +131,14 @@ st.set_page_config(
 import mantenimiento
 mantenimiento.mostrar_si_corresponde()  # cartel "Aplicación en mantenimiento" (Secrets: mantenimiento = "si")
 
+# QR del salón (Edu, 24/12/2026): ?opinion[&punto=...] abre SOLO las estrellas en el celular del cliente, sin ingreso ni menú.
+import links_propios
+if links_propios.activo(links_propios.OPINION) and not st.session_state.get("entro"):
+    import experiencia
+
+    experiencia.abrir_y_mostrar(str(st.query_params.get("punto", "")))
+    st.stop()
+
 # Fondo de la app: degradado lima-crema-lila (colores de la marca, más cálido que el blanco).
 st.markdown(
     """<style>

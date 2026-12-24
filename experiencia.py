@@ -104,7 +104,7 @@ def _tocar(puntaje: int) -> None:
     """Se anota al toque (un solo toque alcanza). Lo demás es opcional."""
     import time
 
-    registro.anotar_experiencia(puntaje)
+    registro.anotar_experiencia(puntaje, punto=st.session_state.get("_exp_punto", ""))
     olvidar()
     st.session_state["_exp_puntaje"] = puntaje
     st.session_state["_exp_listo"] = True
@@ -147,7 +147,7 @@ def _enviar() -> None:
         return
     registro.anotar_experiencia(ss.get("_exp_puntaje", 3), comentario, celular, nombre,
                                 bool(ss.get("_exp_acepta")) and bool("".join(c for c in celular if c.isdigit()) or nombre.strip()),
-                                tipo="detalle")
+                                tipo="detalle", punto=ss.get("_exp_punto", ""))
     olvidar()
     _terminar()
 
@@ -342,8 +342,15 @@ def resumen(df: pd.DataFrame, periodo: str, hoy: datetime) -> dict:
             continue
         com.append({"cuando": f.strftime("%d/%m %H:%M"), "puntaje": int(r["puntaje"] or 3), "texto": str(r["comentario"]).strip(),
                     "celular": str(r["celular"]).strip(), "nombre": str(r["nombre"]).strip(), "contactar": r["contactar"] == "SI"})
+    por_punto = {}
+    carita = df.loc[~es_detalle].copy()
+    carita["_p"] = pd.to_numeric(carita["puntaje"], errors="coerce")
+    for nombre_punto, g in carita[carita["punto"].astype(str).str.strip() != ""].groupby("punto"):
+        v = g["_p"].dropna()
+        if len(v):
+            por_punto[str(nombre_punto)] = (len(v), round(float(v.mean()), 1))
     return {"cantidad": len(puntos), "promedio": (round(float(puntos.mean()), 1) if len(puntos) else None),
-            "por_puntaje": por, "comentarios": list(reversed(com))}
+            "por_puntaje": por, "comentarios": list(reversed(com)), "por_punto": por_punto}
 
 
 # ------------------------------------------------------------------------------- qué mejorar (sin IA)
@@ -439,6 +446,77 @@ def _mostrar_que_mejorar(r: dict) -> None:
                     st.markdown(_linea_comentario(c), unsafe_allow_html=True)
 
 
+def _cartel_qr(donde: str) -> None:
+    """Cartel con el QR para pegar en el salón (Edu, 24/12/2026). Cada punto lleva su propio QR."""
+    import cartel_opinion
+
+    with st.expander("🔳 QR para pegar en el salón"):
+        st.caption("El cliente lo escanea con su celular y puntúa con estrellas. Si ponés un punto (ej: Mostrador, Entrada), "
+                   "sabés dónde opinó.")
+        k = f"exp_puntos_{donde}"
+        if k not in st.session_state:
+            st.session_state[k] = "Caja, Mostrador, Perfumería"
+        puntos = st.text_input("Puntos del salón (separados por coma; podés cambiarlos o sumar)", key=k)
+        lista = [""] + [x.strip() for x in puntos.split(",") if x.strip()]  # primero el QR general, sin punto
+        st.caption("El PDF trae un cartel general y uno por punto. Link general: " + cartel_opinion.url(""))
+        st.download_button("⬇️ Bajar carteles (PDF)", cartel_opinion.pdf(lista), file_name="qr_experiencia_clientes.pdf",
+                           mime="application/pdf", key=f"exp_pdf_{donde}")
+
+
+_ESTILO_PUBLICA = """<style>
+[data-testid='stHeader'], [data-testid='stSidebar'], [data-testid='stToolbar'] { display: none !important; }
+.stApp { background: #eef7f1; }
+.block-container { max-width: 30rem !important; padding-top: 1.2rem !important; }
+.pub-marca { text-align: center; font-family: Georgia, serif; color: #2f6b4f; font-weight: 700; font-size: 1.05rem; letter-spacing: .04em; }
+.pub-sub { text-align: center; color: #4b5b60; font-size: .85rem; margin-bottom: .8rem; }
+.pub-gracias { text-align: center; font-family: Georgia, serif; color: #2f6b4f; font-size: 1.7rem; font-weight: 700; padding: 2rem 0 .6rem; }
+.pub-gracias small { display: block; font-size: 1rem; font-weight: 400; color: #4b5b60; margin-top: .6rem; }
+</style>"""
+
+
+def pagina_publica(punto: str = "") -> None:
+    """Página para el celular del cliente (QR del salón, Edu 24/12/2026): sin ingreso, solo las estrellas y lo opcional."""
+    ss = st.session_state
+    ss["_exp_punto"] = " ".join(str(punto or "").split())[:40]
+    st.markdown(_ESTILO_PUBLICA, unsafe_allow_html=True)
+    st.markdown('<div class="pub-marca">FARMACIA LA ESQUINA</div><div class="pub-sub">Sucursal MITRE</div>', unsafe_allow_html=True)
+    if ss.get("_exp_gracias"):
+        st.markdown('<div class="pub-gracias">¡Gracias por responder! 💚<small>Tu opinión nos ayuda a mejorar.</small></div>',
+                    unsafe_allow_html=True)
+    elif activa():
+        pantalla()
+    else:
+        pedir()
+
+
+def abrir_y_mostrar(punto: str = "") -> None:
+    """Conecta con la planilla de Google (igual que la app) y muestra la página pública del QR."""
+    import json
+
+    try:
+        secretos = st.secrets.to_dict()
+    except Exception:
+        secretos = {}
+    cuenta = secretos.get("gcp_service_account") or secretos.get("cuenta_google")
+    url = secretos.get("planilla_url") or secretos.get("planilla", {}).get("url", "")
+    if cuenta and url:
+        try:
+            if isinstance(cuenta, str):
+                cuenta = json.loads(cuenta)
+            registro.usar_planilla(_planilla(tuple(sorted(dict(cuenta).items())), url))
+        except Exception:
+            st.info("Estamos con un problema técnico. Probá de nuevo en un rato.")
+            return
+    pagina_publica(punto)
+
+
+@st.cache_resource(show_spinner=False)
+def _planilla(cuenta: tuple, url: str):
+    import gspread
+
+    return gspread.service_account_from_dict(dict(cuenta)).open_by_url(url).sheet1
+
+
 def mostrar(donde: str, abierto: bool = False) -> None:
     """Resultados para Omar: desplegable 😊 Experiencia de clientes (o a la vista, en su propia sección del ☰)."""
     with st.expander("😊 Experiencia de clientes", key=f"experiencia_{donde}", expanded=abierto):
@@ -453,7 +531,12 @@ def mostrar(donde: str, abierto: bool = False) -> None:
             return
         st.markdown(f"**{r['cantidad']} opiniones · promedio {str(r['promedio']).replace('.', ',')} de 5**")
         st.markdown("  ".join(f"{CARITAS[n]} **{r['por_puntaje'][n]}**" for n in CARITAS))
+        if r.get("por_punto"):  # QR en distintos puntos del salón (Edu, 24/12/2026)
+            st.markdown("**📍 Por punto del salón (QR)**")
+            for nombre_punto, (cant, prom) in sorted(r["por_punto"].items(), key=lambda x: -x[1][0]):
+                st.markdown(f"- {html.escape(nombre_punto)}: {cant} opiniones · promedio {str(prom).replace('.', ',')}")
         _mostrar_que_mejorar(r)
+        _cartel_qr(donde)
         if r["comentarios"]:
             with st.expander(f"💬 Todos los comentarios · {len(r['comentarios'])}"):
                 for c in r["comentarios"][:30]:

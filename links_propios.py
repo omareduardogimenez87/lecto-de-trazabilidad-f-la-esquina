@@ -102,3 +102,6 @@ def rotulo_menu() -> None:
     if not st.session_state.get("_menu_cerrado_al_abrir"):
         st.session_state["_menu_cerrado_al_abrir"] = True
         components.html(_CERRAR_MENU, height=0)
+
+OPINION = ("opinion",)  # QR del salón: encuesta de estrellas en el celular del cliente (Edu, 24/12/2026)
+LINK_OPINION = BASE + "?opinion"
