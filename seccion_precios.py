@@ -3050,6 +3050,7 @@ _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display
 </svg>
 <div id="tc" style="font-size:20px;font-weight:800;color:#C2570C"></div></div></div></div>
 __QRS__
+<div id="minis" style="position:absolute;left:44px;bottom:10px;display:flex;gap:5px"></div>
 <button id="atras" type="button" aria-label="Volver atrás" onclick="anterior()"
  style="display:none;position:absolute;left:2px;top:176px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(21,108,118,.55);
  background:#fff;color:#156c76;font-size:30px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(21,108,118,.3);padding:0">&#8249;</button>
@@ -3098,6 +3099,11 @@ function turno() {
 // Flecha ›: reloj → calculadora → calendario → notas rápidas → reloj (Edu, 24/12/2026; los QR pasaron a su propio ícono)
 const VISTAS = __VISTAS__;
 let vista = 0;
+// Mini íconos de lo que hay detrás de la flecha (Edu, 24/12/2026): tocar uno va directo a esa cara.
+const MINI = {'vista-calculadora': ['🧮', 'Calculadora'], 'vista-calendario': ['📅', 'Calendario'], 'vista-notas': ['📝', 'Notas']};
+document.getElementById('minis').innerHTML = VISTAS.map((id, i) => MINI[id] ? '<button type="button" title="' + MINI[id][1] + '" aria-label="' + MINI[id][1] +
+  '" onmousedown="event.preventDefault()" onclick="mostrar(' + i + ')" style="width:26px;height:26px;border-radius:50%;border:1.5px solid rgba(21,108,118,.45);' +
+  'background:#fff;font-size:14px;line-height:1;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(21,108,118,.25)">' + MINI[id][0] + '</button>' : '').join('');
 // Si la app vuelve a dibujar el reloj (por ejemplo al guardar una nota) se queda en la misma cara (hasta 1 minuto después).
 let guardada = null;
 try { guardada = JSON.parse(window.parent.sessionStorage.getItem('relojCara') || 'null'); } catch (e) {}
@@ -3118,6 +3124,7 @@ function mostrar(n) {
   const z = grande ? (esquina ? 1.15 : 1.3) : (enAsistente ? .45 : (esquina ? zEsquina : .71));  // en el recuadro del Asistente va chico, en el mismo renglón
   document.getElementById('raiz').style.zoom = z;
   document.getElementById('atras').style.display = grande ? 'block' : 'none';
+  document.getElementById('minis').style.display = grande ? 'none' : 'flex';
   try {
     if (caja) { caja.classList.toggle('grande', grande); }
     if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 252 : 246) * z) + 'px'; }  // reloj suelto (Consulta clientes)
@@ -3450,7 +3457,25 @@ ver(0);
 _TITULOS_QR = {"vista-wifi": "&#128246; WiFi", "vista-wa": "WhatsApp ventas", "vista-recetas": "Recetas"}
 
 
-_ESTILO_ICONO_QR = """<style>.st-key-icono_qr button::before { content: ''; display: inline-block; width: 2.6rem; height: 1.5rem; margin-right: .35rem; vertical-align: middle; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 52 30%22%3E%3Crect x=%222%22 y=%224%22 width=%2211%22 height=%2222%22 rx=%222.5%22 fill=%22%2337474f%22/%3E%3Crect x=%224%22 y=%227%22 width=%227%22 height=%2214%22 rx=%221%22 fill=%22%2390caf9%22/%3E%3Ccircle cx=%227.5%22 cy=%2223.5%22 r=%221%22 fill=%22%2390caf9%22/%3E%3Cpath d=%22M14 11 L29 6 M14 17 L29 24%22 stroke=%22%23156c76%22 stroke-width=%221.6%22 stroke-dasharray=%222.5 2%22 stroke-linecap=%22round%22 fill=%22none%22/%3E%3Crect x=%2230%22 y=%223%22 width=%2220%22 height=%2224%22 rx=%222%22 fill=%22%23fff%22 stroke=%22%23263238%22 stroke-width=%221.6%22/%3E%3Crect x=%2233%22 y=%226%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%226%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2233%22 y=%2218%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%2215%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2244.5%22 y=%2218%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%2221%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2245%22 y=%2214.5%22 width=%222%22 height=%222%22 fill=%22%23263238%22/%3E%3C/svg%3E") center/contain no-repeat; }</style>"""
+_ESTILO_ICONO_QR = """<style>.st-key-icono_qr button::before { content: ''; display: inline-block; width: 2.6rem; height: 1.5rem; margin-right: .35rem; vertical-align: middle; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 52 30%22%3E%3Crect x=%222%22 y=%224%22 width=%2211%22 height=%2222%22 rx=%222.5%22 fill=%22%2337474f%22/%3E%3Crect x=%224%22 y=%227%22 width=%227%22 height=%2214%22 rx=%221%22 fill=%22%2390caf9%22/%3E%3Ccircle cx=%227.5%22 cy=%2223.5%22 r=%221%22 fill=%22%2390caf9%22/%3E%3Cpath d=%22M14 11 L29 6 M14 17 L29 24%22 stroke=%22%23156c76%22 stroke-width=%221.6%22 stroke-dasharray=%222.5 2%22 stroke-linecap=%22round%22 fill=%22none%22/%3E%3Crect x=%2230%22 y=%223%22 width=%2220%22 height=%2224%22 rx=%222%22 fill=%22%23fff%22 stroke=%22%23263238%22 stroke-width=%221.6%22/%3E%3Crect x=%2233%22 y=%226%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%226%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2233%22 y=%2218%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%2215%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2244.5%22 y=%2218%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%2221%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2245%22 y=%2214.5%22 width=%222%22 height=%222%22 fill=%22%23263238%22/%3E%3C/svg%3E") center/contain no-repeat; }
+ .st-key-icono_qr [data-testid="stPopoverButton"] [data-testid="stIconMaterial"], .st-key-icono_qr [data-testid="stPopoverButton"] svg:not(.x) { display: none !important; }
+ .st-key-icono_qr, .st-key-icono_qr [data-testid="stVerticalBlock"] { gap: 0 !important; }
+ .st-key-icono_qr .qr-rotulo { text-align: center; line-height: 1.1; margin-top: .15rem; }
+ .st-key-icono_qr .qr-iconos { display: flex; gap: .3rem; justify-content: center; align-items: center; }
+ .st-key-icono_qr .qr-iconos svg { width: 1.25rem; height: 1.25rem; }
+ .st-key-icono_qr .qr-texto { font-size: .68rem; font-weight: 800; color: #156c76; }</style>"""
+
+
+_ROTULO_QR = (
+    '<div class="qr-rotulo" translate="no"><div class="qr-iconos">'
+    # logo del WiFi
+    '<svg viewBox="0 0 24 24" aria-label="WiFi"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0" '
+    'fill="none" stroke="#156c76" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="20" r="1.8" fill="#156c76"/></svg>'
+    # icono de WhatsApp
+    '<svg viewBox="0 0 24 24" aria-label="WhatsApp"><circle cx="12" cy="12" r="11" fill="#25D366"/>'
+    '<path d="M12 5.2a6.8 6.8 0 0 0-5.8 10.3L5.2 18.8l3.4-1a6.8 6.8 0 1 0 3.4-12.6z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>'
+    '<path d="M9.3 8.8c.3 2.2 2.6 4.6 5 5.2l1-1.2-1.7-.9-.7.6c-.9-.4-1.6-1.1-2-2l.6-.7-.9-1.7z" fill="#fff"/></svg>'
+    '</div><div class="qr-texto">Ventas Web</div><div class="qr-texto">Sucursal Mitre</div></div>')
 
 
 def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
@@ -3463,9 +3488,11 @@ def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
     with st.container(key="icono_qr"):
         # Edu, 24/12/2026: el dibujo del ícono es un celular apuntando a un QR (SVG por CSS; el texto es solo "QR")
         st.markdown(_ESTILO_ICONO_QR, unsafe_allow_html=True)
-        with st.popover("QR"):
+        with st.popover("QR", help=None):
             with st.container(key="qr_cuerpo"):  # app.py no esconde el iframe de esta caja (scripts de alto 0 sí)
                 components.html(panel, height=320)
+        # Edu, 24/12/2026: sin flecha en el botón; abajo el logo del WiFi, el de WhatsApp y "Ventas Web · Sucursal Mitre"
+        st.markdown(_ROTULO_QR, unsafe_allow_html=True)
 
 
 def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool = False, con_notas: bool = False,
@@ -3875,7 +3902,8 @@ ESTILO_FILA_RELOJ = """<style>
 .st-key-fila_flechas .kiosco-flechas { margin: 0; }
 .st-key-fila_flechas .st-key-icono_qr { width: 100%; display: flex; justify-content: center; margin-top: 1.1rem; }
 .st-key-fila_flechas .st-key-icono_qr button { padding: .15rem .5rem; min-height: 0; }
-@media (max-width: 640px) { .st-key-fila_flechas { margin-bottom: -1.9rem; } }
+@media (max-width: 640px) { .st-key-fila_flechas { margin-bottom: .4rem; } }  /* lugar para el rótulo bajo el ícono de QR */
+.st-key-fila_flechas { margin-bottom: .4rem; }
 .st-key-fila_flechas .st-key-reloj_visible { margin-top: -.4rem; }
 /* con un QR a la vista, el reloj se abre grande en el centro de la pantalla (vuelve al tocar cualquier otra cosa) */
 .st-key-fila_flechas .st-key-reloj_visible.grande iframe { position: fixed !important; z-index: 1000; left: 4vw; right: 4vw; top: 8vh;
