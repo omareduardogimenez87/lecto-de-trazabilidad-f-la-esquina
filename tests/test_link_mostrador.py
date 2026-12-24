@@ -55,7 +55,7 @@ def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path,
     at.run()
     assert not at.exception
     html = " ".join(str(e.proto) for e in at.sidebar)
-    assert "Iniciar sesión para ver más opciones" in html and "Codigos Dto.% Laboratorio/Proveed." in html
+    assert "Iniciar sesión" in html or any("Iniciar sesión" in m.value for m in at.markdown)  # primero pide iniciar sesión (Edu, 24/12/2026)
     personas = [o for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") for o in p.options]
     assert personas and not any("Silvia" in o or "Yessi" in o or "Omar" in o or "Claudia" in o for o in personas)
     pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any("Johana" in o or "Joha" in o for o in p.options))

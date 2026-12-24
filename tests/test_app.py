@@ -1776,12 +1776,24 @@ def test_escaner_de_precios_busca_por_nombre_y_corrige():
     assert any((b.key or "").startswith("corr_") for b in at.button)
 
 
+def entrar_por_avatar(at, nombre="Johana"):
+    """Precios Equipo Mitre (Edu, 24/12/2026): lo primero es iniciar sesión; se elige el avatar y recién ahí arranca todo."""
+    pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any(nombre in o for o in p.options))
+    pill.set_value(next(o for o in pill.options if nombre in o)).run()
+    return at
+
+
 def test_verificador_publico_con_enlace_propio_sin_clave():
     """Edu (18/12/2026): ?consulta-precios abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
     at.query_params["consulta-precios"] = ""
     at.run()
+    assert not at.exception
+    # Lo primero que pide es iniciar sesión: pantalla difusa con 🔑 y los avatares, sin escáner ni menú a la vista
+    assert any("Iniciar sesión" in m.value and "sesion-titulo" in m.value for m in at.markdown)
+    assert not at.get("file_uploader")
+    entrar_por_avatar(at)
     assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]  # sin contraseña (solo "Entrar con tu nombre" en el ☰)
     assert not [b for b in at.button if b.key == "ingresar_app"]  # sin botones grandes en la página
@@ -1790,14 +1802,12 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     assert at.get("file_uploader")  # el 📷 de la caja usa este botón escondido (Edu, 18/12/2026)
     urls = [l.proto.url for l in at.sidebar.get("link_button")]  # menú escondido (Edu, 18/12/2026)
     assert not any("seccion=precios" in u or "seccion=reportes" in u for u in urls)  # Edu, 19/12: se abren adentro, con el nombre
-    assert any("Iniciar sesión para ver más opciones" in e.label for e in at.sidebar.get("expander"))
-    assert any("tickets" in u for u in urls)  # el cartel de WhatsApp ya no está en el ☰ (Edu, 22/12/2026)
-    assert not any("consulta-clientes" in u or "planilla-trazabilidad" in u for u in urls)  # sin esos botones
-    assert not any("Iniciar sesión" in b.label for b in at.sidebar.get("link_button"))
+    assert any("Entraste como" in e.label for e in at.sidebar.get("expander"))
+    assert any("consulta-clientes" in u for u in urls)  # Edu, 24/12/2026: el ☰ trae el acceso a Auto Consultas Clientes
+    assert not any("planilla-trazabilidad" in u for u in urls)
     assert not any("Contactos" in e.label for e in at.sidebar.get("expander"))  # Edu, 19/12/2026: Contactos pasó a Accesos rápidos del Asistente
     # Al final de la página va el Asistente completo (Edu, 18/12/2026), sin secciones de otros perfiles
     assert any("Asistente La Esquina" in m.value for m in at.markdown)
-    assert any("st-key-desplegable_modo_trazabilidad" in m.value and "display: none" in m.value for m in at.markdown)
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception
     assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
@@ -1831,6 +1841,8 @@ def test_nombres_viejos_de_los_links_siguen_andando():
         at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
         at.query_params[viejo] = ""
         at.run()
+        if viejo == "verificador":  # primero pide iniciar sesión (Edu, 24/12/2026)
+            entrar_por_avatar(at)
         assert not at.exception
         assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]
         assert any(esperado in m.value for m in at.markdown)
@@ -1932,6 +1944,7 @@ def test_pantalla_equipo_no_se_actualiza_sola_sin_precio_a_la_vista():
     at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
     at.query_params["consulta-precios"] = ""
     at.run()
+    entrar_por_avatar(at)
     assert not at.exception
     for cod in ("7795345125862", "7790375268725"):
         at.text_input(key=f"pistola_{at.session_state['pistola_n'] if 'pistola_n' in at.session_state else 0}").input(cod).run()
