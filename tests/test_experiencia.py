@@ -135,3 +135,19 @@ def test_escanear_durante_el_gracias_lo_corta_y_muestra_el_precio(tmp_path, monk
     at.text_input(key="pistola_0").input("7795345125862").run()  # escanea otro producto
     assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)  # no se pierde el código
     assert [b for b in at.button if b.key == "exp_5"] and not [b for b in at.button if b.key == "exp_volver"]
+
+
+def test_omar_ve_los_resultados_a_un_toque_en_el_menu_y_los_demas_no(tmp_path, monkeypatch):
+    """Edu (24/12/2026): ☰ Menú → 😊 Experiencia de clientes, sin pedir otra clave; solo el perfil Omar."""
+    from test_app import _con_perfiles, _entrar, abrir
+
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    registro.anotar_experiencia(5)
+    registro.anotar_experiencia(2, "Mucha espera", "3851234567", "Ana", True, "detalle")
+    at = _entrar(_con_perfiles(), "omar1")
+    assert "menu_modo_experiencia" in [b.key for b in at.sidebar.button]
+    abrir(at, "modo_experiencia").run()
+    assert not at.exception and any("Mucha espera" in m.value and "3851234567" in m.value for m in at.markdown)
+    for clave in ("mostra", "farma", "perfu"):
+        otro = _entrar(_con_perfiles(), clave)
+        assert "menu_modo_experiencia" not in [b.key for b in otro.button]

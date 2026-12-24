@@ -293,9 +293,9 @@ def resumen(df: pd.DataFrame, periodo: str, hoy: datetime) -> dict:
             "por_puntaje": por, "comentarios": list(reversed(com))}
 
 
-def mostrar(donde: str) -> None:
-    """Desplegable 😊 Experiencia de clientes, para Omar."""
-    with st.expander("😊 Experiencia de clientes", key=f"experiencia_{donde}"):
+def mostrar(donde: str, abierto: bool = False) -> None:
+    """Resultados para Omar: desplegable 😊 Experiencia de clientes (o a la vista, en su propia sección del ☰)."""
+    with st.expander("😊 Experiencia de clientes", key=f"experiencia_{donde}", expanded=abierto):
         k = f"exp_periodo_{donde}"
         if not st.session_state.get(k):
             st.session_state[k] = "hoy"
