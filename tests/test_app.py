@@ -1841,6 +1841,8 @@ def test_nombres_viejos_de_los_links_siguen_andando():
         at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
         at.query_params[viejo] = ""
         at.run()
+        if viejo == "verificador":  # primero pide iniciar sesión (Edu, 24/12/2026)
+            entrar_por_avatar(at)
         assert not at.exception
         assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]
         assert any(esperado in m.value for m in at.markdown)
