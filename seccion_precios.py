@@ -3127,7 +3127,7 @@ function mostrar(n) {
   try { esquina = !!window.frameElement.closest('.st-key-fila_flechas'); } catch (e) {}
   // En la esquina (Consulta clientes) se achica para entrar en el hueco de la derecha de las flechas: se ajusta al ancho
   // de la columna (celular o PC a pantalla completa).
-  const zEsquina = Math.max(.42, Math.min(.7, (window.innerWidth || 120) / 236));
+  const zEsquina = Math.max(.42, Math.min(.85, (window.innerWidth || 120) / 236));
   const z = grande ? (esquina ? 1.15 : 1.3) : (enAsistente ? .7 : (esquina ? zEsquina : .71));  // en el recuadro del Asistente va chico, en el mismo renglón
   document.getElementById('raiz').style.zoom = z;
   document.getElementById('atras').style.display = grande ? 'block' : 'none';
@@ -3908,11 +3908,17 @@ ESTILO_FILA_RELOJ = """<style>
 .st-key-fila_flechas [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; align-items: flex-start; gap: .3rem; }
 .st-key-fila_flechas [data-testid='stColumn'] { min-width: 0 !important; }
 .st-key-fila_flechas .kiosco-flechas { margin: 0; }
-.st-key-fila_flechas .st-key-icono_qr { width: 100%; display: flex; justify-content: center; margin-top: 1.1rem; }
-.st-key-fila_flechas .st-key-icono_qr button { padding: .15rem .5rem; min-height: 0; }
+.st-key-fila_flechas .st-key-icono_qr { width: 100%; display: flex; flex-direction: column; align-items: center; margin-top: .8rem; }
+.st-key-fila_flechas .st-key-icono_qr button { padding: .4rem .8rem; min-height: 0; font-size: 1.15rem; }
+.st-key-fila_flechas .st-key-icono_qr button::before { width: 3.6rem !important; height: 2rem !important; }
+.st-key-fila_flechas .st-key-icono_qr .qr-iconos svg { width: 1.8rem; height: 1.8rem; }
+.st-key-fila_flechas .st-key-icono_qr .qr-texto { font-size: .85rem; }
+.st-key-fila_flechas [data-testid='stColumn'] { display: flex; align-items: center; }
+.st-key-fila_flechas [data-testid='stColumn'] > div { width: 100%; }
 @media (max-width: 640px) { .st-key-fila_flechas { margin-bottom: .4rem; } }  /* lugar para el rótulo bajo el ícono de QR */
-.st-key-fila_flechas { margin-bottom: .4rem; }
+.st-key-fila_flechas { margin-bottom: .4rem; max-width: 40rem; margin-left: auto; margin-right: auto; }  /* en PC, QR y reloj junto al ancho del escáner */
 .st-key-fila_flechas .st-key-reloj_visible { margin-top: -.4rem; }
+.st-key-fila_flechas .st-key-reloj_visible [data-testid="stElementContainer"] { height: auto !important; }  /* que la fila ocupe todo el reloj, con los mini íconos y la nota */
 /* con un QR a la vista, el reloj se abre grande en el centro de la pantalla (vuelve al tocar cualquier otra cosa) */
 .st-key-fila_flechas .st-key-reloj_visible.grande iframe { position: fixed !important; z-index: 1000; left: 4vw; right: 4vw; top: 8vh;
   width: 92vw !important; max-width: 40rem; margin: 0 auto; height: 70vh !important; background: rgba(255,255,255,.96); border-radius: 1.2rem;
@@ -4000,9 +4006,9 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         # Edu, 24/12/2026: el reloj sube al hueco de la derecha de las flechas rojas y deja lugar a las caritas
         st.markdown(ESTILO_FILA_RELOJ, unsafe_allow_html=True)
         with st.container(key="fila_flechas"):
-            _izq, _centro, _der = st.columns(3)
-            _centro.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
-            with _centro:  # el ícono de los QR va debajo de las flechas rojas (Edu, 24/12/2026)
+            # Edu, 24/12/2026: sin las flechas rojas; el QR a la izquierda y el reloj a la derecha, parejos y completos
+            _izq, _der = st.columns(2)
+            with _izq:
                 _icono_qr(True, False)
             with _der:
                 with st.container(key="reloj_clientes"):
