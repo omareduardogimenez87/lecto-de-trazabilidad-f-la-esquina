@@ -3450,6 +3450,9 @@ ver(0);
 _TITULOS_QR = {"vista-wifi": "&#128246; WiFi", "vista-wa": "WhatsApp ventas", "vista-recetas": "Recetas"}
 
 
+_ESTILO_ICONO_QR = """<style>.st-key-icono_qr button::before { content: ''; display: inline-block; width: 2.6rem; height: 1.5rem; margin-right: .35rem; vertical-align: middle; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 52 30%22%3E%3Crect x=%222%22 y=%224%22 width=%2211%22 height=%2222%22 rx=%222.5%22 fill=%22%2337474f%22/%3E%3Crect x=%224%22 y=%227%22 width=%227%22 height=%2214%22 rx=%221%22 fill=%22%2390caf9%22/%3E%3Ccircle cx=%227.5%22 cy=%2223.5%22 r=%221%22 fill=%22%2390caf9%22/%3E%3Cpath d=%22M14 11 L29 6 M14 17 L29 24%22 stroke=%22%23156c76%22 stroke-width=%221.6%22 stroke-dasharray=%222.5 2%22 stroke-linecap=%22round%22 fill=%22none%22/%3E%3Crect x=%2230%22 y=%223%22 width=%2220%22 height=%2224%22 rx=%222%22 fill=%22%23fff%22 stroke=%22%23263238%22 stroke-width=%221.6%22/%3E%3Crect x=%2233%22 y=%226%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%226%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2233%22 y=%2218%22 width=%226%22 height=%226%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%2215%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2244.5%22 y=%2218%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2241%22 y=%2221%22 width=%222.5%22 height=%222.5%22 fill=%22%23263238%22/%3E%3Crect x=%2245%22 y=%2214.5%22 width=%222%22 height=%222%22 fill=%22%23263238%22/%3E%3C/svg%3E") center/contain no-repeat; }</style>"""
+
+
 def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
     """Los QR (WiFi, WhatsApp de ventas web y recetas) salieron del reloj y van en un ícono aparte con su desplegable
     (Edu, 24/12/2026). Tocar el QR de ventas imprime 1 cartel; el botón Imprimir con copias es solo del equipo."""
@@ -3458,7 +3461,9 @@ def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
     import json
     panel = _PANEL_QR.replace("__TABS__", tabs).replace("__CARAS__", caras).replace("__IDS__", json.dumps(ids))
     with st.container(key="icono_qr"):
-        with st.popover("📱 QR"):
+        # Edu, 24/12/2026: el dibujo del ícono es un celular apuntando a un QR (SVG por CSS; el texto es solo "QR")
+        st.markdown(_ESTILO_ICONO_QR, unsafe_allow_html=True)
+        with st.popover("QR"):
             with st.container(key="qr_cuerpo"):  # app.py no esconde el iframe de esta caja (scripts de alto 0 sí)
                 components.html(panel, height=320)
 
