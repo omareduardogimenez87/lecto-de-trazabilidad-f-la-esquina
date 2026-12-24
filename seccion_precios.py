@@ -3868,6 +3868,8 @@ ESTILO_FILA_RELOJ = """<style>
 .st-key-fila_flechas [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; align-items: flex-start; gap: .3rem; }
 .st-key-fila_flechas [data-testid='stColumn'] { min-width: 0 !important; }
 .st-key-fila_flechas .kiosco-flechas { margin: 0; }
+.st-key-fila_flechas .st-key-icono_qr { width: 100%; display: flex; justify-content: center; margin-top: 1.1rem; }
+.st-key-fila_flechas .st-key-icono_qr button { padding: .15rem .5rem; min-height: 0; }
 @media (max-width: 640px) { .st-key-fila_flechas { margin-bottom: -1.9rem; } }
 .st-key-fila_flechas .st-key-reloj_visible { margin-top: -.4rem; }
 /* con un QR a la vista, el reloj se abre grande en el centro de la pantalla (vuelve al tocar cualquier otra cosa) */
@@ -3958,9 +3960,9 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         st.markdown(ESTILO_FILA_RELOJ, unsafe_allow_html=True)
         with st.container(key="fila_flechas"):
             _izq, _centro, _der = st.columns(3)
-            with _izq:  # el ícono de los QR va a la izquierda de las flechas rojas (Edu, 24/12/2026)
-                _icono_qr(True, False)
             _centro.markdown('<div class="kiosco-flechas">⌄<br>⌄<br>⌄</div>', unsafe_allow_html=True)
+            with _centro:  # el ícono de los QR va debajo de las flechas rojas (Edu, 24/12/2026)
+                _icono_qr(True, False)
             with _der:
                 with st.container(key="reloj_clientes"):
                     _reloj(con_clima=True, con_qr=False)
