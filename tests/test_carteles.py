@@ -1375,3 +1375,18 @@ def test_buscar_por_id_con_prefijo():
         at.text_input(key="consulta_txt").input("id 46942")
         at.button(key="btn_buscar").click().run()
     assert "ARTROSTOP" in pagina(asistente)
+
+
+def test_suerox_sin_oferta_y_a_retirar(monkeypatch):
+    """Edu, 24/12/2026: Suerox (todas las presentaciones) vuelve al precio regular; sus carteles van a retirar."""
+    from datetime import date
+    import seccion_precios
+    from lector import carteles, ofertas
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 24))
+    word, excel = seccion_precios.listas()
+    assert not [o for o in word + excel if "suerox" in o.producto.lower()]
+    assert ofertas.suspendida("SUEROX | Manzana bot.x630 ml |")
+    o = seccion_precios.oferta_sin_oferta("7798140257424", "SUEROX", "Manzana bot.x630 ml", "LAB GENOMMA", 3342.08)
+    assert o.origen == "precio" and not o.descuento
+    grupos = carteles.retirar_por_fecha(word + excel, carteles.tanda_anterior(), date(2026, 12, 24), 3)
+    assert any(f == date(2026, 12, 24) and any("SUEROX" in n for n in n_) for f, n_ in grupos)
