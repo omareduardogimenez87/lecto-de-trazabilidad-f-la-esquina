@@ -27,7 +27,9 @@ ESTILO = """<style>
   line-height: 1.6; padding: .3rem 0 .9rem; margin-bottom: .3rem; overflow: visible; }
 .st-key-experiencia [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .3rem; }
 .st-key-experiencia [data-testid='stColumn'] { min-width: 0 !important; }
-.st-key-experiencia button { font-size: 2.6rem !important; padding: .1rem .2rem !important; min-height: 4.6rem; }
+.st-key-experiencia { max-width: 44rem; }
+.st-key-experiencia button { padding: .1rem .2rem !important; min-height: clamp(5rem, 14vw, 7rem); }
+.st-key-experiencia button p, .st-key-experiencia button span { font-size: clamp(2.6rem, 9vw, 4.6rem) !important; line-height: 1.1 !important; }
 .st-key-experiencia [data-testid='stVerticalBlock'] { gap: .8rem; }
 /* Encuesta a pantalla completa (Edu, 24/12/2026): ocupa el lugar del escáner, todo más grande */
 .st-key-encuesta { margin: 1rem auto 0; max-width: 32rem; text-align: center; }

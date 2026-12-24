@@ -3103,7 +3103,7 @@ function mostrar(n) {
   let caja = null, enAsistente = false;
   try { caja = window.frameElement.closest('.st-key-reloj_visible'); enAsistente = !!(caja && caja.closest('.st-key-consultas')); } catch (e) {}
   let esquina = false;
-  try { esquina = !!(caja && caja.closest('.st-key-fila_flechas')); } catch (e) {}
+  try { esquina = !!window.frameElement.closest('.st-key-fila_flechas'); } catch (e) {}
   // En la esquina (Consulta clientes) se achica para entrar en el hueco de la derecha de las flechas: se ajusta al ancho
   // de la columna (celular o PC a pantalla completa).
   const zEsquina = Math.max(.42, Math.min(.7, (window.innerWidth || 120) / 236));
@@ -3112,7 +3112,7 @@ function mostrar(n) {
   document.getElementById('atras').style.display = grande ? 'block' : 'none';
   try {
     if (caja) { caja.classList.toggle('grande', grande); }
-    if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 240 : 246) * z) + 'px'; }  // reloj suelto (Consulta clientes)
+    if (!enAsistente && !(esquina && grande)) { window.frameElement.style.height = Math.round((esquina ? 252 : 246) * z) + 'px'; }  // reloj suelto (Consulta clientes)
   } catch (e) {}
   armar();
 }
@@ -3142,6 +3142,8 @@ function tic() {
 }
 tic(); turno(); setInterval(function () { tic(); turno(); }, 1000);
 mostrar(0);
+// El reloj de la esquina se re-mide un instante después (el celular termina de acomodar las columnas)
+setTimeout(() => { if (vista === 0) mostrar(0); }, 400); setTimeout(() => { if (vista === 0) mostrar(0); }, 1500);
 __CLIMA__
 </script>"""
 # Clima de Santiago del Estero (Open-Meteo, sin clave; solo se piden las coordenadas de la ciudad) - Edu, 18/12/2026.
@@ -3594,7 +3596,8 @@ def _lector_con_barras() -> None:
 ESTILO_FILA_RELOJ = """<style>
 .st-key-fila_flechas [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; align-items: flex-start; gap: .3rem; }
 .st-key-fila_flechas [data-testid='stColumn'] { min-width: 0 !important; }
-.st-key-fila_flechas .kiosco-flechas { margin: 0 0 .2rem; }
+.st-key-fila_flechas .kiosco-flechas { margin: 0; }
+@media (max-width: 640px) { .st-key-fila_flechas { margin-bottom: -1.9rem; } }
 .st-key-fila_flechas .st-key-reloj_visible { margin-top: -.4rem; }
 /* con un QR a la vista, el reloj se abre grande en el centro de la pantalla (vuelve al tocar cualquier otra cosa) */
 .st-key-fila_flechas .st-key-reloj_visible.grande iframe { position: fixed !important; z-index: 1000; left: 4vw; right: 4vw; top: 8vh;
