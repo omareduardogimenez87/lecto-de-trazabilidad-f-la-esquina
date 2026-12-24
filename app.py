@@ -11,6 +11,14 @@ foto y la fecha. Se puede descargar en Excel. Las fotos NO se guardan.
 
 from __future__ import annotations
 
+# Si algo falla, en vez del recuadro rojo se ve el cartel "Aplicación en mantenimiento" (mantenimiento.py);
+# el error queda en los logs. El programa corre adentro de ese resguardo y la segunda pasada sigue con el resto.
+if "_dentro_del_resguardo" not in globals():
+    import mantenimiento as _mant
+    _mant.correr_con_resguardo(__file__, globals())
+    import streamlit as _st
+    _st.stop()
+
 import urllib.parse
 import html
 import os
@@ -68,7 +76,7 @@ for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, cat
         _modulo._version_cargada = _cambio
         _recargar_resto = _recargar_resto or _modulo in (ofertas, precios, carteles)
 # registro no se recarga siempre (las pruebas lo cambian por dentro); solo si quedó la versión de antes de Pedidos.
-if not hasattr(registro, "aplicar_cambios_pedidos"):
+if not hasattr(registro, "aplicar_cambios_pedidos") or not hasattr(registro, "leer_notas_reloj"):
     importlib.reload(registro)
 seccion_precios.nueva_pasada()  # "🧾 Imprimir la lista" una sola vez por pantalla
 from lector.calidad import ESTADO_OK, ESTADO_OTRA_FOTO, estado, medir
@@ -119,6 +127,9 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
+
+import mantenimiento
+mantenimiento.mostrar_si_corresponde()  # cartel "Aplicación en mantenimiento" (Secrets: mantenimiento = "si")
 
 # Fondo de la app: degradado lima-crema-lila (colores de la marca, más cálido que el blanco).
 st.markdown(
