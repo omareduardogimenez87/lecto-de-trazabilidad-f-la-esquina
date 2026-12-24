@@ -39,6 +39,7 @@ def test_abre_sin_contrasena_y_solo_silvia_y_yessi(tmp_path, monkeypatch):
 
 def test_menu_con_lo_pedido(tmp_path, monkeypatch):
     at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia").run()  # primero iniciar sesión con el avatar (Edu, 24/12/2026)
     html = " ".join(str(e.proto) for e in at.sidebar)
     for esperado in ("Reporte a Germán", "Codigos Dto.% Laboratorio/Proveed.", "Equipo TI", "Escáner de precios"):
         assert esperado in html

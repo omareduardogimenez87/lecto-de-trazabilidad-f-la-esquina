@@ -20,13 +20,16 @@ def test_planilla_guarda_y_archiva(tmp_path, monkeypatch):
     at.query_params["planilla-trazabilidad"] = ""
     at.run()
     assert not at.exception
+    # Edu, 24/12/2026: primero iniciar sesión con el avatar; antes no se ve nada de la trazabilidad
+    assert any("sesion-titulo" in m.value for m in at.markdown)
+    assert not any("Trazabilidad para revisar" in m.value for m in at.markdown) and not at.checkbox
+    assert not ({"AAA111", "BBB222"} & {c.value for c in at.code})
+    at.pills(key="pl_quien_0").set_value("Fernanda")
+    at.run()
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
-    assert all(c.disabled for c in at.checkbox)  # sin elegir quién sos, nada se activa (Edu, 19/12/2026)
     valores = [c.value for c in at.code]
     assert {"AAA111", "BBB222"} <= set(valores)  # serie
     assert "07790000000017" in valores  # GTIN
-    at.pills(key="pl_quien_0").set_value("Fernanda")
-    at.run()
     at.checkbox[0].check().run()
     at.button(key="pl_guardar").click().run()
     assert not at.exception
@@ -61,6 +64,8 @@ def test_planilla_abre_sin_contrasena_aunque_haya_perfiles(tmp_path, monkeypatch
     at.run()
     assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada"]
+    at.pills(key="pl_quien_0").set_value("Fernanda")
+    at.run()
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
     html = " ".join(str(e.proto) for e in at.sidebar)
     assert "Reporte a Germán" in html and "Equipo TI" in html and "Escáner de precios" not in html  # Edu, 19/12/2026

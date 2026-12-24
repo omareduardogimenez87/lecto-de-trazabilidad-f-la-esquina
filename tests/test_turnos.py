@@ -82,7 +82,7 @@ def test_planilla_el_contador_aparece_apenas_se_toca_el_nombre(tmp_path, monkeyp
     def turnos_del_reloj():
         return [e.proto.srcdoc.split("const TURNOS = ")[1].split(";")[0] for e in at.get("iframe") if "const TURNOS" in e.proto.srcdoc]
 
-    assert turnos_del_reloj() == ["[]"]
+    assert turnos_del_reloj() == []  # Edu, 24/12/2026: antes de tocar el avatar solo se ve el inicio de sesión
     at.pills(key="pl_quien_0").set_value("Fernanda")
     at.run()
     assert turnos_del_reloj() and turnos_del_reloj()[0] not in ("[]", "")
@@ -100,6 +100,8 @@ def test_un_solo_reloj_en_cada_pantalla():
         at.secrets.update(clave_app="mostra", clave_omar="omar1", entran_todos_los_perfiles=True)
         at.query_params[link] = ""
         at.run()
+        if link == "planilla-trazabilidad":
+            at.pills(key="pl_quien_0").set_value("Fernanda").run()
         if link == "consulta-precios":  # primero se inicia sesión (Edu, 24/12/2026)
             pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any("Johana" in o for o in p.options))
             pill.set_value(next(o for o in pill.options if "Johana" in o)).run()
