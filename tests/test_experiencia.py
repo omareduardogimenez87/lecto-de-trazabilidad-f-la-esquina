@@ -135,3 +135,62 @@ def test_escanear_durante_el_gracias_lo_corta_y_muestra_el_precio(tmp_path, monk
     at.text_input(key="pistola_0").input("7795345125862").run()  # escanea otro producto
     assert not at.exception and any("INVICTUS" in m.value for m in at.markdown)  # no se pierde el código
     assert [b for b in at.button if b.key == "exp_5"] and not [b for b in at.button if b.key == "exp_volver"]
+
+
+def test_omar_ve_los_resultados_a_un_toque_en_el_menu_y_los_demas_no(tmp_path, monkeypatch):
+    """Edu (24/12/2026): ☰ Menú → 😊 Experiencia de clientes, sin pedir otra clave; solo el perfil Omar."""
+    from test_app import _con_perfiles, _entrar, abrir
+
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    registro.anotar_experiencia(5)
+    registro.anotar_experiencia(2, "Mucha espera", "3851234567", "Ana", True, "detalle")
+    experiencia.olvidar()
+    at = _entrar(_con_perfiles(), "omar1")
+    assert "menu_modo_experiencia" in [b.key for b in at.sidebar.button]
+    abrir(at, "modo_experiencia").run()
+    assert not at.exception and any("Mucha espera" in m.value and "3851234567" in m.value for m in at.markdown)
+    for clave in ("mostra", "farma", "perfu"):
+        otro = _entrar(_con_perfiles(), clave)
+        assert "menu_modo_experiencia" not in [b.key for b in otro.button]
+
+
+def _comentarios(*pares):
+    return {"cantidad": 6, "promedio": 3.0, "por_puntaje": {1: 1, 2: 1, 3: 1, 4: 1, 5: 2},
+            "comentarios": [{"cuando": "24/12 10:00", "puntaje": p, "texto": t, "celular": "", "nombre": "", "contactar": False}
+                            for p, t in pares]}
+
+
+def test_temas_de_los_comentarios():
+    assert "trato" in experiencia.temas_de("Me atendieron con mala cara")
+    assert "espera" in experiencia.temas_de("Esperé muchísimo, había una cola enorme")
+    assert "asesoramiento" in experiencia.temas_de("No me explicaron cómo tomarlo")
+    assert "precios" in experiencia.temas_de("Todo muy caro, falta una oferta")
+    assert "stock" in experiencia.temas_de("No tenían el medicamento")
+    assert experiencia.temas_de("Gracias por todo") == []
+    assert "precios" not in experiencia.temas_de("Me atendieron con mala cara")  # "cara" de rostro no es de precio
+    assert "stock" not in experiencia.temas_de("Me explicaron cómo tomar el medicamento")
+
+
+def test_que_mejorar_pone_la_atencion_primero_y_las_bajas_adelante():
+    r = _comentarios((5, "Excelente atención de Silvia"), (2, "Esperé mucho en la fila"), (1, "Me trataron mal, mala cara"),
+                      (4, "Los precios podrían ser mejores"), (3, "Quiero más variedad"), (4, "Gracias"))
+    m = experiencia.que_mejorar(r)
+    assert m["bajas"] == 2 and m["pct_bajas"] == 33
+    titulos = [f["clave"] for f in m["atencion"]]
+    assert titulos[0] == "trato" and "espera" in titulos  # trato: 1 baja + 1 alta; espera: 1 baja
+    assert m["atencion"][0]["comentarios"][0]["puntaje"] == 1  # la baja va antes que la alta
+    assert [f["clave"] for f in m["otros"]] == ["precios", "stock"] or {"precios", "stock"} <= {f["clave"] for f in m["otros"]}
+    assert [c["texto"] for c in m["sin_tema"]] == ["Gracias"]
+
+
+def test_omar_ve_el_resumen_de_que_mejorar(tmp_path, monkeypatch):
+    from test_app import _con_perfiles, _entrar, abrir
+
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    registro.anotar_experiencia(1)
+    registro.anotar_experiencia(1, "Mala atención, me trataron mal", tipo="detalle")
+    experiencia.olvidar()  # la lectura se guarda 60 s: que no traiga datos de otra prueba
+    at = _entrar(_con_perfiles(), "omar1")
+    abrir(at, "modo_experiencia").run()
+    assert not at.exception and any("Qué mejorar en la atención" in m.value for m in at.markdown)
+    assert any("Trato y amabilidad" in e.label for e in at.expander)
