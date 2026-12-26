@@ -250,7 +250,7 @@ doc.addEventListener('input', al_escribir, true);
 
 def _html(e: dict) -> str:
     burbujas = "".join(f'<div class="wa-b wa-{q}">{html.escape(t)}</div>' for q, t in e["hist"])
-    aviso = ("" if GUARDAR_REAL else '<div class="wa-aviso">🧪 PRUEBA: lo que mandes acá no llega a la bandeja real</div>')
+    aviso = ("" if GUARDAR_REAL else '<div class="wa-aviso">🧪 PRUEBA: este reporte NO le llega a Germán (no se guarda en su bandeja)</div>')
     return (f'{ESTILO.replace("{AVATAR}", "")}<div class="wa-caja"><div class="wa-cab"><img src="{_avatar_uri()}"><div><b>Germán ROC</b>'
             f'<small>🤖 asistente automático · Germán lo lee después en su bandeja</small></div></div>{aviso}'
             f'<div class="wa-fondo"><div class="wa-in">{burbujas}</div></div></div>')
