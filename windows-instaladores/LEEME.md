@@ -1,13 +1,16 @@
 # Instaladores independientes de La Esquina (Windows 10/11)
-1. Descomprimí en una carpeta fija (ej. `C:\LaEsquina`) y NO la muevas ni borres `_nucleo`.
-2. Elegí el instalador que corresponde a esa PC (doble clic):
-   - `Instalar-Mostrador.bat`
-   - `Instalar-Mostrador-Web.bat` (usa `?mostrador-web`, puede no estar publicado todavía)
-   - `Instalar-Caja.bat` (usa `?caja`, puede no estar publicado todavía)
-   - `Instalar-Trazabilidad.bat` (planilla de trazabilidad)
-   - `Instalar-Precios-Salon-Repo.bat`
-   - `Instalar-Clientes.bat` (pantalla completa para clientes; salir con Alt+F4)
-   - `Instalar-Precios-Salon-Repo-y-Clientes.bat` (los dos juntos)
-3. Todos dejan un ícono de color en el Escritorio y **se abren solos al prender la PC**.
-4. Se pueden instalar varios en la misma PC: no se pisan. Cada `Desinstalar-*.bat` saca solo el suyo.
-Usa Edge o, si no está, Chrome. Consulta Clientes muestra "Sin conexión. Reintentando…" si no hay internet.
+Todo viene en esta carpeta comprimida. Elegís qué instalar y en qué PC.
+Cada `Instalar-*.bat` es **autónomo**: lleva adentro todo lo que necesita (ícono, lanzador y página de inicio). Se puede copiar uno solo a un pendrive o a otra PC.
+
+- `Instalar-Mostrador.bat`
+- `Instalar-Mostrador-Web.bat`
+- `Instalar-Caja.bat`
+- `Instalar-Trazabilidad.bat` (planilla de trazabilidad)
+- `Instalar-Precios-Salon-Repo.bat`
+- `Instalar-Clientes.bat` (pantalla completa para clientes; salir con Alt+F4)
+- `Instalar-Precios-Salon-Repo-y-Clientes.bat` (los dos juntos)
+
+Qué hace: copia lo necesario a `%LOCALAPPDATA%\LaEsquina` (la PC queda andando aunque borres esta carpeta), deja un ícono de color en el Escritorio y lo pone para que **se abra solo al prender la PC**.
+Se pueden instalar varios en la misma PC sin pisarse. Cada `Desinstalar-*.bat` saca solo el suyo (los accesos).
+Usa Edge o, si no está, Chrome. Clientes muestra "Sin conexión. Reintentando…" si no hay internet.
+Para el equipo técnico: `_fuente/generar.py` vuelve a generar los instaladores.
