@@ -67,7 +67,8 @@ def test_mostrador_no_ve_campanitas_de_la_bandeja_de_german():
     assert all("🔔" not in b.label for b in at.sidebar.button)
 
 
-def test_campanita_de_precios_por_cambio_de_precio_de_hoy():
+def test_campanita_de_precios_por_cambio_de_precio_de_hoy(tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "ARCHIVO_CAMBIOS", tmp_path / "cambios_precio.csv")
     registro._escribir_cambios([[registro.ahora().strftime(registro.FORMATO_FECHA), "Yessi", "7790000000001", "X", "",
                                  "100", "120", "corrigio"]])
     import quien_cambio

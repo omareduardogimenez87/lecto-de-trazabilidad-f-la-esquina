@@ -29,3 +29,4 @@ __pycache__/
 *cob*especial*.xlsx
 !static/
 !static/*.png
+!imagenes/iconos_links/*.png
