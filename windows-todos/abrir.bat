@@ -1,9 +1,10 @@
 @echo off
-rem Uso: abrir.bat mostrador | mostrador-web | precios | planilla | clientes
+rem Uso: abrir.bat mostrador | mostrador-web | caja | precios | planilla | clientes
 set "BASE=https://trazabilidad-mitre.streamlit.app/~/+/"
 set "MODO=app"
 if /i "%~1"=="mostrador" set "URL=%BASE%?mostrador"
 if /i "%~1"=="mostrador-web" set "URL=%BASE%?mostrador-web"
+if /i "%~1"=="caja" set "URL=%BASE%?caja"
 if /i "%~1"=="precios" set "URL=%BASE%?consulta-precios"
 if /i "%~1"=="planilla" set "URL=%BASE%?planilla-trazabilidad"
 if /i "%~1"=="clientes" set "URL=%BASE%?consulta-clientes"

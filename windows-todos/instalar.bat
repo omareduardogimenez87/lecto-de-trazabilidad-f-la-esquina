@@ -7,7 +7,8 @@ echo Para cada uno, contesta S (si) o N (no).
 echo.
 call :uno mostrador "Mostrador La Esquina"
 call :uno mostrador-web "Mostrador Web"
-call :uno precios "Precios Equipo Mitre"
+call :uno caja "Caja"
+call :uno precios "Precios Salon-Repo"
 call :uno planilla "Planilla de Trazabilidad"
 call :uno clientes "Consulta Clientes"
 echo.
