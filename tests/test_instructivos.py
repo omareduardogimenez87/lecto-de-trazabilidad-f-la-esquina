@@ -207,3 +207,13 @@ def test_ospif_e_iosfa_no_se_reciben_salvo_alto_costo():
     for q in ("ospif", "iosfa"):
         hallados = instructivos.buscar(lista, q, date(2026, 12, 27))
         assert any("alto costo" in i.texto and "planes especiales" in i.texto for i in hallados), q
+
+
+def test_osde_panales_tope_de_180():
+    from datetime import date
+
+    lista = instructivos.leer()
+    for q in ("osde pañales", "osde panales", "pañales osde"):
+        hallados = [i for i in instructivos.buscar(lista, q, date(2026, 12, 27)) if "pañales" in i.titulo]
+        assert hallados and "180" in hallados[0].texto, q
+    assert not any("pañales" in i.titulo for i in instructivos.buscar(lista, "pañales", date(2026, 12, 27)))  # solo con OSDE

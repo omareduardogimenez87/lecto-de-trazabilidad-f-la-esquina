@@ -40,6 +40,13 @@ estado: ✅ verificado (manual de la farmacia, página 26)
 2. En caja se saca la factura y se le hace **firmar al cliente** (debe firmar **la misma persona que firmó la receta**).
 3. Después se **pega el extremo superior** de la factura **justo debajo de donde está pegado el observer**.
 
+## OSDE: pañales con autorización (tope de 180)
+claves: osde panales, osde pañales, panales osde, pañales osde, osde panal, osde autorizacion panales
+estado: ✅ nota de Edu (26/12/2026)
+1. Los pañales de OSDE se dan **con autorización** (autorizado).
+2. El **máximo es de 180 pañales**: si la receta indica más, el tope igual es **180**.
+- ⚠️ A confirmar con Germán: si el tope de 180 es **por mes o por receta**, cómo se pide la autorización y cómo se carga en Zafiro. No se afirma.
+
 ## OSPE: tiras reactivas e insulina (planes especiales)
 claves: ospe tiras, ospe insulina, ospe insulinas, tiras ospe, insulina ospe, ospe planes especiales
 estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
