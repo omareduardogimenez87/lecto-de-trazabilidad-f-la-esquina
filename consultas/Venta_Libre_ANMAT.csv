@@ -1,0 +1,88 @@
+id;codigo_barras;producto;presentacion;laboratorio;verificado
+0000016012;7795378003618;AGIRAX;comp.x 10;Montpellier;código e ID coinciden con Zafiro
+0000016013;7795378003625;AGIRAX;comp.x 20;Montpellier;código e ID coinciden con Zafiro
+0000004238;7791909291233;ALERCAS;120 mg comp.x 10;Casasco;código e ID coinciden con Zafiro
+0000004240;7791909291318;ALERCAS;120 mg comp.x 30;Casasco;código e ID coinciden con Zafiro
+0000004243;7791909291011;ALERCAS;60 mg comp.x 10;Casasco;código e ID coinciden con Zafiro
+0000004244;7791909291554;ALERCAS;susp. x 150 ml;Casasco;código e ID coinciden con Zafiro
+0000004245;7791909291530;ALERCAS;susp. x 90 ml;Casasco;código e ID coinciden con Zafiro
+0000002328;7795338002842;ALERTIAL;120 mg comp.rec.x 10;Baliarda;código e ID coinciden con Zafiro
+0000002328;7795338018690;ALERTIAL;120 mg comp.rec.x 10;Baliarda;ID coincide con Zafiro (código de barras alternativo)
+0000002329;7795338018706;ALERTIAL;120 mg comp.rec.x 30;Baliarda;no está en la lista de Zafiro
+0000162449;7798129418167;ALIDIAL L;5 mg comp.x 10;Siegfried;código e ID coinciden con Zafiro
+0000162450;7798129418174;ALIDIAL L;5 mg comp.x 30;Siegfried;código e ID coinciden con Zafiro
+0000162451;7798129418150;ALIDIAL L;gtas.x 20 ml;Siegfried;ID coincide con Zafiro (código de barras alternativo)
+0000049644;7795312001359;ALLEGRA;120 mg comp.x 10;Opella Healthcare;no está en la lista de Zafiro
+0000049644;7795315000595;ALLEGRA;120 mg comp.x 10;Opella Healthcare;no está en la lista de Zafiro
+0000049645;7795312001366;ALLEGRA;120 mg comp.x 30;Opella Healthcare;no está en la lista de Zafiro
+0000049645;7795315000601;ALLEGRA;120 mg comp.x 30;Opella Healthcare;no está en la lista de Zafiro
+0000049649;7795312100090;ALLEGRA;susp.x 150 ml;Opella Healthcare;código e ID coinciden con Zafiro
+0000049649;7798389330148;ALLEGRA;susp.x 150 ml;Opella Healthcare;ID coincide con Zafiro (código de barras alternativo)
+0000049643;3664798051711;ALLEGRA;120 mg comp.rec.x 10;Opella Healthcare;código e ID coinciden con Zafiro
+0000049646;3664798056037;ALLEGRA;120 mg comp.x 30;Opella Healthcare;no está en la lista de Zafiro
+0000049648;3664798065237;ALLEGRA;60 mg comp.x 20;Opella Healthcare;no está en la lista de Zafiro
+0000049648;7795312109130;ALLEGRA;60 mg comp.x 20;Opella Healthcare;no está en la lista de Zafiro
+0000045388;7795312020138;ALLEGRA;60 mg comp.x 20;Sanofi-Aventis;no está en la lista de Zafiro
+0000049777;7795380042094;ALUMPAK;loc.x 30 ml;Siegfried;código e ID coinciden con Zafiro
+0000049777;7798129415548;ALUMPAK;loc.x 30 ml;Siegfried;ID coincide con Zafiro (código de barras alternativo)
+0000049776;7795380042087;ALUMPAK;barra desod.x 42 g;Siegfried;ID coincide con Zafiro (código de barras alternativo)
+0000049776;7798009277772;ALUMPAK;barra desod.x 42 g;Siegfried;ID coincide con Zafiro (código de barras alternativo)
+0000049776;7798129417771;ALUMPAK;barra desod.x 42 g;Siegfried;código e ID coinciden con Zafiro
+0000049778;7795380042100;ALUMPAK;roll-on antitransp.x50ml;Siegfried;código e ID coinciden con Zafiro
+0000049778;7798009279789;ALUMPAK;roll-on antitransp.x50ml;Siegfried;ID coincide con Zafiro (código de barras alternativo)
+0000049778;7798129417788;ALUMPAK;roll-on antitransp.x50ml;Siegfried;ID coincide con Zafiro (código de barras alternativo)
+0000020685;7798239770339;ANALERG;5 mg comp.rec.x 10;Rontag;código e ID coinciden con Zafiro
+0000020686;7798239770315;ANALERG;5 mg comp.rec.x 30;Rontag;código e ID coinciden con Zafiro
+0000005004;7795373002234;ATOPIX L;comp.x 20;Cassar;código e ID coinciden con Zafiro
+0000028651;7798028620036;BOLUS OLIGOPL;pvo.x 50 g;Dr.Madaus;código e ID coinciden con Zafiro
+0000147135;7795347913740;CETIZINE L;5 mg comp.rec.x 10;Lazar;código e ID coinciden con Zafiro
+0000147136;7795347913757;CETIZINE L;5 mg comp.rec.x 30;Lazar;código e ID coinciden con Zafiro
+0000029484;7790010003353;DRAMAMINE;comp.x 12;Johnson & Johnson;código e ID coinciden con Zafiro
+0000029484;7791824117960;DRAMAMINE;comp.x 12;Johnson & Johnson;ID coincide con Zafiro (código de barras alternativo)
+0000029484;7798029233761;DRAMAMINE;comp.x 12;Johnson & Johnson;ID coincide con Zafiro (código de barras alternativo)
+0000029485;7790010003360;DRAMAMINE;comp.x 24;Johnson & Johnson;código e ID coinciden con Zafiro
+0000029485;7791824117953;DRAMAMINE;comp.x 24;Johnson & Johnson;ID coincide con Zafiro (código de barras alternativo)
+0000029485;7798029233754;DRAMAMINE;comp.x 24;Johnson & Johnson;ID coincide con Zafiro (código de barras alternativo)
+0000002592;7795338014463;EUMOTIL;100 mg comp.x 40;Baliarda;no está en la lista de Zafiro
+0000002591;7795338014456;EUMOTIL;100 mg comp.x 20;Baliarda;no está en la lista de Zafiro
+0000040058;7798103390502;KEIM ALER;0.1% sol.oft.ester.x5 ml;PharmaDorf;código e ID coinciden con Zafiro
+0000000681;7793742000256;LEVOMINE;5 mg comp.x 10;Andrómaco;código e ID coinciden con Zafiro
+0000000681;7798075400506;LEVOMINE;5 mg comp.x 10;Andrómaco;ID coincide con Zafiro (código de barras alternativo)
+0000000682;7793742000263;LEVOMINE;5 mg comp.x 30;Andrómaco;código e ID coinciden con Zafiro
+0000000682;7798075400469;LEVOMINE;5 mg comp.x 30;Andrómaco;ID coincide con Zafiro (código de barras alternativo)
+0000000683;7793742000034;LEVOMINE;gts.x 20 ml;Andrómaco;código e ID coinciden con Zafiro
+0000005123;7795373013209;LICEND;0.5% loción x 60 g;Cassar;código e ID coinciden con Zafiro
+0000015764;7792175000192;MIOPROPAN;comp.x 20;Laboratorios Bernal;código e ID coinciden con Zafiro
+0000015765;7792175000642;MIOPROPAN;comp.x 40;Laboratorios Bernal;código e ID coinciden con Zafiro
+0000006553;7795360000643;MIRA KLONAL;fco.gotero x 5 ml;Klonal;código e ID coinciden con Zafiro
+0000006553;7795360006443;MIRA KLONAL;fco.gotero x 5 ml;Klonal;ID coincide con Zafiro (código de barras alternativo)
+0000000293;3000482311021;MIRUS;sol.oft.x 15 ml;Alcon;ID coincide con Zafiro (código de barras alternativo)
+0000000293;7792086057803;MIRUS;sol.oft.x 15 ml;Alcon;código e ID coinciden con Zafiro
+0000000293;7792086750490;MIRUS;sol.oft.x 15 ml;Alcon;ID coincide con Zafiro (código de barras alternativo)
+0000021591;7795345123660;MUCOLITIC;Infantil jbe.x 100 ml;Roemmers;código e ID coinciden con Zafiro
+0000021591;7798129410543;MUCOLITIC;Infantil jbe.x 100 ml;Roemmers;ID coincide con Zafiro (código de barras alternativo)
+0000021593;7795345123653;MUCOLITIC;jbe.x 150 ml;Roemmers;código e ID coinciden con Zafiro
+0000035596;7791848387011;OLOPAT;0.1% sol.oft.x 5 ml;Elea;código e ID coinciden con Zafiro
+0000035596;7796285255077;OLOPAT;0.1% sol.oft.x 5 ml;Elea;ID coincide con Zafiro (código de barras alternativo)
+0000035597;7796285275068;OLOPAT F;0.2% sol.oft.x 2.5 ml;Elea;código e ID coinciden con Zafiro
+0000000313;7792086416365;PATANOL;0.1% fco.gotero x 5 ml;Novartis;código e ID coinciden con Zafiro
+0000000313;7795306417593;PATANOL;0.1% fco.gotero x 5 ml;Novartis;ID coincide con Zafiro (código de barras alternativo)
+0000000313;7896548158838;PATANOL;0.1% fco.gotero x 5 ml;Novartis;ID coincide con Zafiro (código de barras alternativo)
+0000164787;7613421221539;PATANOL S LDM;2 mg/ml 2.5 ml;Novartis;código e ID coinciden con Zafiro
+0000021655;7795345120669;PLIDEX 100;comp.x 30;Roemmers;código e ID coinciden con Zafiro
+0000015414;7795334000231;REFENAX COLIRIO;sol.oft.x 15 ml;Monserrat;código e ID coinciden con Zafiro
+0000039341;7798090768186;SALVITOS;jbe.x 120 ml;Ronnet;código e ID coinciden con Zafiro
+0000164145;7791763338549;SECURO LOCION;0.5% loción x 60 g;Raymos-Megalabs;código e ID coinciden con Zafiro
+0000033354;7798051850707;SUPRALER;5 mg comp.x 10;Panalab;código e ID coinciden con Zafiro
+0000033355;7798051850714;SUPRALER;5 mg comp.x 30;Panalab;código e ID coinciden con Zafiro
+0000033356;7798051851254;SUPRALER;5 mg gtas.x 20 ml;Panalab;código e ID coinciden con Zafiro
+0000033364;7798051853326;SUPRALER RAPID;5 mg caps.x 10;Panalab;código e ID coinciden con Zafiro
+0000033365;7798051853319;SUPRALER RAPID;5 mg caps.x 30;Panalab;código e ID coinciden con Zafiro
+0000159682;7798137190369;TIMALERG;0.2% sol.oft.x 2.5 ml;Max Vision;código e ID coinciden con Zafiro
+0000010022;7791171001295;VAGRAN 120;120 mg comp.x 10;Finadiet;código e ID coinciden con Zafiro
+0000010023;7791171001301;VAGRAN 120;120 mg comp.x 30;Finadiet;código e ID coinciden con Zafiro
+0000031070;7798021296979;VERTIGMINE;50 mg comp.x 12;Lafedar;código e ID coinciden con Zafiro
+0000031071;7798021297044;VERTIGMINE;50 mg comp.x 24;Lafedar;código e ID coinciden con Zafiro
+0000045908;7795373011977;ZEPIKEN;0.2% sol.oft.x 5 ml;Novoplos;código e ID coinciden con Zafiro
+0000047322;7793569007025;ZOLOATLAS;fco.gotero x 2.5 ml;Lab Internacional;código e ID coinciden con Zafiro
+0000047322;7798097890965;ZOLOATLAS;fco.gotero x 2.5 ml;Lab Internacional;ID coincide con Zafiro (código de barras alternativo)
