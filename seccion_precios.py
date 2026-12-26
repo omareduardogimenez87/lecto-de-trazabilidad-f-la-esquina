@@ -2735,6 +2735,22 @@ def _como_imprimir() -> None:
         _pasos_imprimir()
 
 
+def _gondola() -> None:
+    """📸 Góndolas (Edu, 26/12/2026): artículos de una foto agrupados para los carteles, y el croquis de armado
+    (lo ve todo el equipo de Gestión de Precios)."""
+    import gondola
+
+    with _caja("📸 Góndolas"):
+        def a_mano(codigo: str, nombre: str, precio: float) -> None:
+            agregar(oferta_sin_oferta(codigo, nombre, "", "", precio), codigo)
+
+        foto, armado = st.tabs(["📷 Desde foto", "🧭 Armado"])
+        with foto:
+            gondola.mostrar(_sumar_codigo, zafiro.ficha, carteles.plata, a_mano)
+        with armado:
+            gondola.mostrar_armado()
+
+
 def _lista_a_confirmar() -> None:
     """📝 Lista a confirmar (Omar, 11/12/2026): los precios que no cerraban con Zafiro, todos tildados."""
     import lista_confirmar
@@ -2800,6 +2816,7 @@ HERRAMIENTAS = [
     ("mes", "🛍️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
     ("otc", "💊", "Ofertas OTC", "Del Excel de comercial, por rubro o laboratorio", "#1565C0"),  # Edu, 17/12/2026
     ("prov", "💄💅", "Ofertas Proveedores/\u200bLaboratorio", "Por laboratorio, marca o %", "#C2185B"),
+    ("gondola", "📸", "Góndolas", "Artículos de una foto, agrupados", "#6A1B9A"),  # Edu, 26/12/2026
     ("dosx1", "2️⃣", "2x1", "Todos los 2x1 juntos", "#2E7D32"),  # Omar, 5/12/2026
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
     # Omar, 5/12/2026: se sacó "📊 Ofertas agrupadas"; "Cómo imprimir" pasó a un ❓ chico y "Notas" a un
@@ -3180,6 +3197,7 @@ _CARAS_HERRAMIENTAS = """<div id="vista-calculadora" style="display:none;width:2
 <div id="calc-pantalla" style="height:30px;background:#eef6f7;border-radius:8px;text-align:right;font-size:22px;font-weight:800;color:#263238;
  line-height:30px;padding:0 8px;overflow:hidden;white-space:nowrap">0</div>
 <div id="calc-teclas" style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:3px"></div>
+<div id="calc-desc" style="text-align:center;font-size:12px;font-weight:800;color:#C2570C;line-height:1.25;margin-top:5px;min-height:30px"></div>
 <div id="calc-pie" style="position:absolute;left:50px;right:50px;bottom:7px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px"></div>
 </div>
 <div id="vista-calendario" style="display:none;width:230px;height:230px;border-radius:28px;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
@@ -3216,6 +3234,24 @@ _CARAS_HERRAMIENTAS = """<div id="vista-calculadora" style="display:none;width:2
 let calcUso = 0, ultimaTecla = 0;  // calcUso: última vez que se abrió o usó la calculadora (para el teclado)
 let cA = '0', cOp = null, cPrev = null, cNuevo = true, cResultado = false;
 function cMostrar() { document.getElementById('calc-pantalla').textContent = cA.replace('.', ','); }
+// Tecla % de comercio (Edu, 26/12/2026): 50 − 25 % da 37,50 y 50 + 25 % da 62,50 (el % se aplica sobre el número que venía);
+// con × y ÷ el % es "por ciento de" (50 × 10 % = 5); sola, divide por 100. Se muestra cuánto se sumó o restó.
+function cPlata(n) { return n.toFixed(2).replace('.', ','); }
+function cDescuento(texto) { document.getElementById('calc-desc').innerHTML = texto || ''; }
+function cPorciento() {
+  const b = parseFloat(cA);
+  if (cOp && cPrev !== null && cA !== 'Error' && !cNuevo) {
+    const a = parseFloat(cPrev), monto = a * b / 100;
+    if (cOp === '+' || cOp === '-') {
+      const final = cOp === '+' ? a + monto : a - monto;
+      cDescuento((cOp === '+' ? 'Recargo +' : 'Descuento −') + cPlata(Math.abs(monto)) + ' (' + String(b).replace('.', ',') + ' %)<br>Precio final: ' + cPlata(final));
+      cA = String(parseFloat(final.toFixed(2))); cOp = null; cPrev = null; cNuevo = true; cMostrar(); return;
+    }
+    const r = cOp === '*' ? monto : (b ? a / (b / 100) : NaN);  // × y ÷: 50 × 10 % = 5 ; 50 ÷ 10 % = 500
+    cA = isNaN(r) ? 'Error' : String(parseFloat(r.toPrecision(12))); cOp = null; cPrev = null; cNuevo = true; cMostrar(); return;
+  }
+  cA = String(parseFloat((b / 100).toPrecision(12))); cNuevo = true; cMostrar();
+}
 function cNum(x) {
   if (cNuevo) { cA = x === '.' ? '0.' : x; cNuevo = false; }
   else if (x === '.') { if (!cA.includes('.')) cA += '.'; }
@@ -3240,9 +3276,10 @@ function cIgual() {
 function cTecla(t) {
   calcUso = Date.now();
   if (cA === 'Error' && t !== 'C') return;
+  if (t !== '%' && t !== '=') cDescuento('');  // el aviso del descuento queda hasta tocar otra cosa
   if (t === 'C') { cA = '0'; cOp = null; cPrev = null; cNuevo = true; cMostrar(); }
   else if (t === '<') { cA = (cNuevo || cA.length <= 1 || (cA.length === 2 && cA[0] === '-')) ? '0' : cA.slice(0, -1); cNuevo = cA === '0'; cMostrar(); }
-  else if (t === '%') { cA = String(parseFloat((parseFloat(cA) / 100).toPrecision(12))); cNuevo = true; cMostrar(); }
+  else if (t === '%') cPorciento();
   else if (['+', '-', '*', '/'].includes(t)) cOperar(t);
   else if (t === '=') cIgual();
   else cNum(t);
@@ -4264,6 +4301,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "confirmar": _lista_a_confirmar,
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "agregar": _agregar_articulo,
+        "gondola": _gondola,
         "notas": _notas,
         "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
