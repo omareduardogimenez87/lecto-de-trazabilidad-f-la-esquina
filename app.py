@@ -49,6 +49,7 @@ import en_linea
 import informe_precios
 import archivos_subidos
 import tablero
+import novedades
 import seccion_german
 import perfiles
 import quien_sos
@@ -4680,6 +4681,7 @@ logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="he
 
 def ir_a_pagina(clave: str | None) -> None:
     """Abre esa sección como página (o el menú principal con None) y sube la pantalla al Asistente."""
+    novedades.marcar_visto(clave)  # 🔔 se apaga la campanita de esa sección (Edu, 26/12/2026)
     st.session_state["menu_vez"] = st.session_state.get("menu_vez", 0) + 1  # los desplegables del ☰ vuelven plegados
     for otro in DESPLEGABLES:
         st.session_state[otro] = otro == clave
@@ -4721,9 +4723,24 @@ def _sin_emoji(texto: str) -> str:
     return re.sub(r"^[^\w●]+", "", texto).strip()
 
 
+def _campanitas() -> None:
+    """🔔 Calcula qué hay de nuevo en cada sección que ve esta persona (una lectura a Google por minuto para toda la app)."""
+    _hoy = consultas.hoy_argentina()
+    _secs = secciones_del_perfil()
+    _ofs: list = []
+    if "modo_precios" in _secs:
+        _ofs = [o for o in ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
+                                       precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
+                                       ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
+                                       proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
+                                       _hoy) if o.vigencia(_hoy) == "vigente"]
+    novedades.guardar(novedades.avisos(_secs, perfiles.yo(PERFIL) == "Germán", _ofs, _hoy))
+
+
 if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py); el formato es el mismo
     with st.sidebar:
         st.markdown("### ☰ Menú")
+        _campanitas()
         st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_precios() + estilo_menu_angosto(), unsafe_allow_html=True)
         if not LINK_MOSTRADOR and not WEB_LINK:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
             st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
@@ -4737,6 +4754,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                 _nombre = SECCIONES[_c][1]
             _icono = _ICONO_SECCION.get(_c, "📌")
             _nombre = _sin_emoji(_nombre)  # el ícono va aparte, igual en todos los menús (Edu, 20/12/2026)
+            if _c != "modo_german" or perfiles.yo(PERFIL) == "Germán":  # 🔔 también en la opción activa: se apaga al volver a abrirla
+                _nombre = novedades.con_campanita(_nombre, _c, con_numero=_c != "modo_precios")
             if _activa:
                 _nombre = "● " + _nombre
             if _c == "modo_german" and perfiles.yo(PERFIL) != "Germán":
