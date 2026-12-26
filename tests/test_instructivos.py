@@ -193,8 +193,8 @@ def test_cierres_de_cuentas_corrientes():
     assert "Esquina I y Esquina II" in texto and "Día 26" in texto
 
 
-def test_dimol_sin_monto_seguro():
+def test_dimol_con_limite_de_compra():
     from datetime import date
 
     hallados = instructivos.buscar(instructivos.leer(), "dimol", date(2026, 12, 27))
-    assert hallados and "solo con el DNI" in hallados[0].texto and "a confirmar con Edu" in hallados[0].texto
+    assert hallados and "solo con el DNI" in hallados[0].texto and "$25.000" in hallados[0].texto and "$15.000" not in hallados[0].texto

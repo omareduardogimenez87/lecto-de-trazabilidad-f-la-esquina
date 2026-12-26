@@ -283,7 +283,7 @@ estado: ⚠️ tabla impresa de la farmacia pasada por Edu (26/12/2026), sin fec
 - **Día 10:** Poder Judicial: **sin orden de compra**.
 - **Día 15:** SAT: **con orden de compra para medicamentos** · EDESE: sin orden de compra · Hamburgo: sin orden de compra · Sindicato OSPES: con orden de compra.
 - **Día 20:** Dir. Asunt. Int.: sin orden de compra · ENRESE: sin orden de compra · Col. Bioq.: sin orden de compra · MOEMF: con orden de compra (Fernández) · Recursos Hídricos: con orden de compra.
-- **Día 25:** **DIMOL SRL** (nota a mano de la farmacia, no figura en la tabla impresa): cuenta corriente para **afiliados cargados en el sistema**, **medicamentos y perfumería**, **sin orden ni autorización: solo con el DNI**. Tiene un **límite de compra**; ⚠️ el monto está corregido a mano y no se lee con seguridad ($25.000 o $15.000), a confirmar con Edu: no usar ningún monto hasta confirmarlo.
+- **Día 25:** **DIMOL SRL** (nota a mano de la farmacia, no figura en la tabla impresa): cuenta corriente para **afiliados cargados en el sistema**, **medicamentos y perfumería**, **sin orden ni autorización: solo con el DNI**. Tiene un **límite de compra de $25.000** (confirmado por Edu, 26/12/2026).
 - **Día 26:** Produnoa: con orden de compra.
 - **Último día del mes:** Gremio Municipal: con orden de compra · Gremio Jubilados: con orden de compra · UTEPSE: con orden de compra · **UTEFARMA: solo se acepta en Esquina I y Esquina II** · Clínica Yunes: sin orden de compra · **APOPS:** se hace **copia de la receta** y se **adjunta el ticket facturado**; se envía **todos los días a Administración**.
 - **Todas estas entidades se aceptan en todas las sucursales, excepto UTEFARMA** (solo Esquina I y Esquina II).
