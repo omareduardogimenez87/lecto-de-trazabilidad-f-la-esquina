@@ -42,11 +42,11 @@ PERSONAS = {
     "cecilia": ("Ventas", "clara", "negro", "largo", True, False, None, None),
     "agustin": ("Ventas", "media", "negro", "corto", False, False, None, None, True),
     "nicolas": ("Ventas", "muy_clara", "negro", "varon", False, False, None, None),
-    # Provisorios (26/12/2026, a confirmar con Edu): distintos entre sí, sobre todo los dos Juan.
-    "juan_ca": ("Ventas", "media_clara", "castano", "corto", False, True, None, None),
-    "juan_cr": ("Ventas", "clara", "rubio", "varon", True, False, None, None),
-    "ignacio": ("Ventas", "media_clara", "colorado", "varon", False, "poca", None, None),
-    "yasmin": ("Ventas", "morena", "castano", "colita", False, False, None, None),
+    # Rasgos que pasó Edu (26/12/2026). Piel de Ignacio no dicha: a confirmar. Última columna: True = flaco, "ancho" = morrudo.
+    "juan_ca": ("Ventas", "clara", "castano_claro", "corto", False, False, None, None, True),  # flaco
+    "juan_cr": ("Ventas", "clara", "castano_claro", "varon", False, False, None, None, "ancho"),  # un poco más morrudo
+    "ignacio": ("Ventas", "media_clara", "negro", "varon", True, False, None, None),
+    "yasmin": ("Ventas", "clara", "negro", "largo", False, False, None, None),
     "omar": ("Ventas", "media", "castano", "varon", False, False, None, None),
     "blanca": ("Caja", "clara", "castano", "largo", False, False, BLANCO, VERDE),  # uniforme blanco como las otras cajeras (Edu, 4/12/2026)
     "sabri": ("Caja", "clara", "rubio", "largo", False, False, BLANCO, VERDE),
@@ -115,7 +115,7 @@ def avatar(sector: str, piel: str, pelo: str, peinado: str, anteojos: bool, barb
 <path d="M15.5 28.6l4.5 6.5 4.5-6.5c-1.4-.4-2.9-.6-4.5-.6s-3.1.2-4.5.6z" fill="{s["cuello"]}"/>
 {cuello_polo}
 <rect x="17.5" y="22" width="5" height="6.5" fill="{c_piel}" opacity=".9"/>
-<ellipse cx="20" cy="17" rx="{6 if flaco else 7}" ry="7" fill="{c_piel}"/>
+<ellipse cx="20" cy="17" rx="{6 if flaco is True else 7.8 if flaco == 'ancho' else 7}" ry="7" fill="{c_piel}"/>
 {barba_svg}
 {adelante}
 <circle cx="17" cy="17.6" r=".9" fill="#3a3a3a"/><circle cx="23" cy="17.6" r=".9" fill="#3a3a3a"/>
