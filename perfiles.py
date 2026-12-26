@@ -178,6 +178,7 @@ def _firma(clave: str, nombre: str, vence: int) -> str:
     return hmac.new(clave.encode(), f"{nombre}|{vence}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
+DIAS_RECORDAR_CELU = 90  # "Recordarme en este celular" (Edu, 26/12/2026): dura hasta Salir o 90 días
 DIAS_ENLACE = 30  # el link personal para el celular dura más (Edu, 14/12/2026: las cookies no llegan en su celu)
 
 
