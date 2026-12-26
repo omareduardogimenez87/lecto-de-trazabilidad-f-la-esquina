@@ -152,3 +152,41 @@ def con_zafiro(funcion):
             r.ofertas = completar(r.ofertas)
         return r
     return envuelta
+
+
+# Cambios de precio de Zafiro (Edu, 26/12/2026): cada vez que se carga un reporte de cambios queda anotada la fecha de
+# CARGA (cuándo entró a la app) y el período de los cambios (cuándo cambió el precio en Zafiro). No se confunden.
+ARCHIVO_CARGAS = ARCHIVO.parent / "Zafiro_Cargas.json"
+ARCHIVO_CAMBIOS = ARCHIVO.parent / "Zafiro_Cambios.csv"
+
+
+def cargas() -> list[dict]:
+    """Las cargas de cambios de precio, la más nueva primero: carga, desde, hasta (fechas ISO), cantidad, nota."""
+    import json
+
+    if not ARCHIVO_CARGAS.exists():
+        return []
+    datos = json.loads(ARCHIVO_CARGAS.read_text(encoding="utf-8")).get("cargas", [])
+    return sorted(datos, key=lambda c: c["carga"], reverse=True)
+
+
+def cambios(carga: str = "") -> list[dict]:
+    """Artículos con precio nuevo de una carga (la última si no se dice): ean, id, descripcion, laboratorio,
+    anterior, nuevo y fecha_cambio."""
+    if not ARCHIVO_CAMBIOS.exists():
+        return []
+    if not carga:
+        todas = cargas()
+        carga = todas[0]["carga"] if todas else ""
+    with open(ARCHIVO_CAMBIOS, encoding="utf-8") as f:
+        return [r for r in csv.DictReader(f) if r["carga"] == carga]
+
+
+def rotulo_carga(c: dict) -> str:
+    """"Cargados el 26/12 · cambios del 21/12 al 24/12"."""
+    from datetime import date
+
+    f = lambda s: date.fromisoformat(s).strftime("%d/%m")
+    desde, hasta = f(c["desde"]), f(c["hasta"])
+    periodo = desde if desde == hasta else f"{desde} al {hasta}"
+    return f"Cargados el {f(c['carga'])} · cambios del {periodo}"

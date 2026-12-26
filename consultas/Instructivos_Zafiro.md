@@ -40,6 +40,13 @@ estado: ✅ verificado (manual de la farmacia, página 26)
 2. En caja se saca la factura y se le hace **firmar al cliente** (debe firmar **la misma persona que firmó la receta**).
 3. Después se **pega el extremo superior** de la factura **justo debajo de donde está pegado el observer**.
 
+## OSDE: pañales con autorización (tope de 180)
+claves: osde panales, osde pañales, panales osde, pañales osde, osde panal, osde autorizacion panales
+estado: ✅ nota de Edu (26/12/2026)
+1. Los pañales de OSDE se dan **con autorización** (autorizado).
+2. El **máximo es de 180 pañales**: si la receta indica más, el tope igual es **180**.
+- ⚠️ A confirmar con Germán: si el tope de 180 es **por mes o por receta**, cómo se pide la autorización y cómo se carga en Zafiro. No se afirma.
+
 ## OSPE: tiras reactivas e insulina (planes especiales)
 claves: ospe tiras, ospe insulina, ospe insulinas, tiras ospe, insulina ospe, ospe planes especiales
 estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
@@ -50,9 +57,9 @@ estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 claves: serv social municipal, servicio social municipal, servicio municipal, municipal roacutan, roacutan, isotretinoina, oleofin, orlistat
 estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 1. Para estos medicamentos hay que **pedir autorización con firma y sello**:
-- **Roacután**
+- **Roacután** (marca de isotretinoína)
 - **Isotretinoína**
-- **Oleofin**
+- **Oleofin** (de Casasco; el vademécum lo lista con la droga orlistat)
 - **Orlistat**
 2. Se **imprime la primera factura con firma**.
 3. En la **parte de atrás de nuestra factura** hay que hacer **firmar y sellar en la obra social**.
@@ -68,6 +75,13 @@ claves: osdop receta, osdop recetario, osdop recetario oficial, osdop recetario 
 estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 1. Solo se acepta **recetario oficial** o **recetario digital** (no escrito).
 - Lo demás de OSDOP sigue como está en la base (el cliente firma la factura).
+
+## OSPIF e IOSFA: no se reciben, salvo alto costo y planes especiales
+claves: ospif, iosfa
+estado: ✅ machete de las farmacéuticas, anotado por Edu (14/12/2026; la excepción de alto costo y planes especiales, 26/12/2026)
+1. La Mitre **no recibe OSPIF ni IOSFA**.
+2. La única excepción son los medicamentos de **alto costo** y los **planes especiales**.
+- ⚠️ A confirmar con Germán: cómo se validan y se cargan esos casos de alto costo y planes especiales. No se inventa.
 
 ## IOSEP: Plan Insulinas por FarmaObserver (desde el 17/12/2026)
 claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf, farmaobserver
@@ -257,6 +271,39 @@ Para que organicen bien los envíos, tené en cuenta este cronograma:
 3. Vales generados **después de las 11:00 hs del jueves 24** → **se envían el lunes 28 por la mañana** y se reciben **esa misma tarde**.
 - Para hacer el vale en Zafiro: **Ctrl+E** (ver "Pedido con vale de entrega").
 - ⚠️ A confirmar con Germán: de qué droguería/proveedor es este cronograma, y si el viernes 25 y el domingo 27 no hay envíos (el aviso no lo aclara).
+
+## Convenio con Central Córdoba (socios): descuentos
+claves: central cordoba, club central cordoba, socio central cordoba, convenio central cordoba, cacentralcordoba
+estado: ⚠️ hoja de la farmacia pasada por Edu (26/12/2026), sin fecha y gastada: a confirmar con Edu y Germán que siga vigente
+**Cuánto se descuenta**
+1. **Perfumería:** 10 % en todos los productos.
+2. **Medicamentos sin obra social:** 15 %.
+3. **Medicamentos con obra social:** 10 %, **excepto PAMI** (con PAMI no hay descuento).
+- **La cuenta en medicamentos:** el descuento se aplica sobre el **monto neto que queda después de la obra social (o prepaga)**, no sobre el precio de lista. Ejemplo inventado: medicamento de $10.000 con obra social que cubre el 40 % → el socio paga $6.000 → el 10 % se calcula sobre esos $6.000 ($600) → paga **$5.400**.
+
+**Cuándo NO se aplica**
+- Si el producto **está en oferta**, no se aplica el descuento del convenio.
+- Solo se aplica pagando en **efectivo (contado) o con tarjeta de débito**.
+
+**Antes de descontar**
+4. El socio tiene que **acreditar que es socio** mostrando su **tarjeta de identificación o el DNI**. El beneficio es **personal e intransferible**.
+5. **Verificar que esté al día con la cuota:** entrar a la página del club (https://cacentralcordoba.com/#/loginautogestion), poner el **DNI del socio** y ver si figura con alguna cuota vencida. Si tiene cuota vencida, **no está al día y no corresponde aplicarle los descuentos**.
+- ⚠️ A confirmar con Germán: cómo se carga el descuento en Zafiro (qué plan o bono se usa) y si sigue vigente el convenio. No se inventa.
+
+## Cuentas corrientes de entidades agrupadoras: día de cierre y orden de compra
+claves: cuenta corriente, cuentas corrientes, entidades agrupadoras, orden de compra, cierre de cuenta corriente, edese, hamburgo, enrese, produnoa, utepse, utefarma, apops, clinica yunes, moemf, recursos hidricos, gremio jubilados, gremio municipal, sindicato ospes, dir asunt int, dimol, dimol srl
+estado: ⚠️ tabla impresa de la farmacia pasada por Edu (26/12/2026), sin fecha; la foto está cortada a los costados (ver las notas con ⚠️)
+**Día de cierre de cada cuenta corriente y cómo se trabaja**
+- **Día 10:** Poder Judicial: **sin orden de compra**.
+- **Día 15:** SAT: **con orden de compra para medicamentos** · EDESE: sin orden de compra · Hamburgo: sin orden de compra · Sindicato OSPES: con orden de compra.
+- **Día 20:** Dir. Asunt. Int.: sin orden de compra · ENRESE: sin orden de compra · Col. Bioq.: sin orden de compra · MOEMF: con orden de compra (Fernández) · Recursos Hídricos: con orden de compra.
+- **Día 25:** **DIMOL SRL** (nota a mano de la farmacia, no figura en la tabla impresa): cuenta corriente para **afiliados cargados en el sistema**, **medicamentos y perfumería**, **sin orden ni autorización: solo con el DNI**. Tiene un **límite de compra de $25.000** (confirmado por Edu, 26/12/2026).
+- **Día 26:** Produnoa: con orden de compra.
+- **Último día del mes:** Gremio Municipal: con orden de compra · Gremio Jubilados: con orden de compra · UTEPSE: con orden de compra · **UTEFARMA: solo se acepta en Esquina I y Esquina II** · Clínica Yunes: sin orden de compra · **APOPS:** se hace **copia de la receta** y se **adjunta el ticket facturado**; se envía **todos los días a Administración**.
+- **Todas estas entidades se aceptan en todas las sucursales, excepto UTEFARMA** (solo Esquina I y Esquina II).
+- Con la **orden de compra**, el cliente la presenta antes de facturar. En los papelitos pegados al costado de la tabla (Produnoa, Gremio Municipal y Gremio Jubilados) dice que el cliente **se acerca a pedir presupuesto y luego presenta la orden de compra** para que se facture; para Produnoa aclara de qué entidad es la orden.
+- ⚠️ A confirmar con Edu: los papelitos están cortados en la foto; falta leer el final de cada uno (sobre todo de qué entidad tiene que ser la orden de Produnoa) y confirmar a cuáles de las tres aplica el texto del presupuesto.
+- ⚠️ A confirmar con Edu (notas a mano, no cargadas como seguras): UTEPSE trae a mano un "solo Esq 1 y Esq 2" que contradice el pie (todas menos Utefarma); una nota a mano debajo de Gremio Municipal (parece "SUDEM"); una nota a mano sobre Unión Personal y sucursales y otra sobre TARMET; y arriba, cortado, algo sobre "...PCN" con cualquier obra social.
 
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
