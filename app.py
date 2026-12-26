@@ -46,6 +46,7 @@ from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, inst
 import animaciones_carga
 import animacion
 import en_linea
+import instaladores_ui
 import informe_precios
 import archivos_subidos
 import tablero
@@ -4794,6 +4795,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         machete_wifi()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026; con íconos de colores el 26/12/2026)
             menu_otros_links(None, con_planilla=True, clave="menu_otros_accesos")
+            if PERFIL == "Omar":  # instaladores de Windows para las PC (Edu, 26/12/2026)
+                instaladores_ui.menu_instaladores()
         elif _PRECIOS_CON_SESION:  # Precios Salón/Repo, Mostrador Web y Caja (Edu, 26/12/2026)
             menu_otros_links(links_propios.clave_del_link())
     _oyente_cerrar_menu()
