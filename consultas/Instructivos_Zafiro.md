@@ -50,9 +50,9 @@ estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 claves: serv social municipal, servicio social municipal, servicio municipal, municipal roacutan, roacutan, isotretinoina, oleofin, orlistat
 estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 1. Para estos medicamentos hay que **pedir autorización con firma y sello**:
-- **Roacután**
+- **Roacután** (marca de isotretinoína)
 - **Isotretinoína**
-- **Oleofin**
+- **Oleofin** (de Casasco; el vademécum lo lista con la droga orlistat)
 - **Orlistat**
 2. Se **imprime la primera factura con firma**.
 3. En la **parte de atrás de nuestra factura** hay que hacer **firmar y sellar en la obra social**.
