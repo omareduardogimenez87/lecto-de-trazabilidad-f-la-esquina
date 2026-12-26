@@ -2781,6 +2781,44 @@ def _productos_sin_precio(del_word: list[Oferta], del_excel: list[Oferta]) -> No
                                 clave="sinprecio", marca=lista_confirmar.MARCA_SIN)
 
 
+def _cambios_zafiro() -> None:
+    """💲 Cambios de precio de Zafiro (Edu, 26/12/2026): cada carga con su fecha (cuándo entró a la app) y el período
+    en que cambiaron en Zafiro, y los artículos de la última carga, de los que más subieron a los que bajaron."""
+    import pandas as pd
+
+    import vista_general
+
+    with _caja("💲 Cambios de precio de Zafiro"):
+        todas = zafiro.cargas()
+        if not todas:
+            st.info("Todavía no se cargó ningún reporte de cambios de precio.")
+            return
+        for c in todas:
+            st.markdown(f"**{zafiro.rotulo_carga(c)}** · {c['cantidad']:,} precios".replace(",", "."))
+        st.caption("La fecha de carga es cuando entraron a la app; el período es cuando cambiaron en Zafiro.")
+        ultima = todas[0]
+        filas = zafiro.cambios(ultima["carga"])
+        st.markdown(f"#### Última carga: {zafiro.rotulo_carga(ultima)}")
+        if not filas:
+            st.info("No hay detalle de artículos para esta carga.")
+            return
+        tabla = pd.DataFrame({
+            "Artículo": [f["descripcion"] for f in filas],
+            "Laboratorio": [f["laboratorio"] for f in filas],
+            "Antes $": [float(f["anterior"]) if f["anterior"] else None for f in filas],
+            "Ahora $": [float(f["nuevo"]) for f in filas],
+            "Cambió en Zafiro": [f["fecha_cambio"][8:10] + "/" + f["fecha_cambio"][5:7] for f in filas],
+        })
+        tabla["Cambio %"] = ((tabla["Ahora $"] / tabla["Antes $"] - 1) * 100).round(1)
+        tabla = tabla.sort_values("Cambio %", ascending=False, na_position="last").reset_index(drop=True)
+        tabla = tabla[["Artículo", "Cambio %", "Antes $", "Ahora $", "Cambió en Zafiro", "Laboratorio"]]
+        vista = vista_general.buscador(tabla, ["Artículo", "Laboratorio"], "cambiosz", "ibuprofeno")
+        st.dataframe(vista, hide_index=True, use_container_width=True,
+                     column_config={"Antes $": st.column_config.NumberColumn(format="%.2f"),
+                                    "Ahora $": st.column_config.NumberColumn(format="%.2f"),
+                                    "Cambio %": st.column_config.NumberColumn(format="%.1f %%")})
+
+
 def _faltan() -> None:
     """📋 Precios que faltan (Omar, 5/12/2026): los carteles del mes que nadie imprimió, por rubro, y lo que
     hizo cada persona con su dibujo. Es lo mismo del Seguimiento de Precios de Omar y Germán."""
@@ -2829,6 +2867,7 @@ HERRAMIENTAS = [
     ("agregar", "➕", "Agregar artículo", "Uno nuevo, a mano", "#F57C00"),  # Edu, 11/12/2026
     ("rigen", "🆕", "Ofertas que rigen desde mañana", "La tanda nueva, para preparar los carteles", "#00897B"),  # Edu, 14/12/2026
     ("vencen", "⏰", "Carteles que vencen", "Los de hoy, para retirar", "#5D4037"),  # Edu, 14/12/2026
+    ("cambiosz", "💲", "Cambios de precio de Zafiro", "Los precios que cambiaron, con la fecha en que se cargaron", "#3949AB"),  # Edu, 26/12/2026
     ("suben", "📈", "Precios que suben", "Sacar el cartel viejo y poner el nuevo", "#B26A00"),  # Edu, 14/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
@@ -4337,6 +4376,11 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # primero y con la fecha: así se ve (Edu, 14/12/2026)
             etiqueta = _etiqueta_rigen(info_rigen, hoy())
             resto = [(c, i, etiqueta, a, col) if c == "rigen" else (c, i, n, a, col) for c, i, n, a, col in resto]
+        if zafiro.cargas():  # el botón dice cuándo se cargaron los últimos cambios (Edu, 26/12/2026)
+            rotulo = zafiro.rotulo_carga(zafiro.cargas()[0])
+            resto = [(c, i, n, rotulo, col) if c == "cambiosz" else (c, i, n, a, col) for c, i, n, a, col in resto]
+        else:
+            resto = [h for h in resto if h[0] != "cambiosz"]
         suben = _suben_lista(listas()[1])
         if not suben:
             resto = [h for h in resto if h[0] != "suben"]
@@ -4430,6 +4474,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "retirar": lambda: _retirar(del_word, del_excel), "faltan": _faltan,
         "vencen": lambda: _vencen(del_word, del_excel), "suben": lambda: _suben(del_excel),
         "rigen": lambda: _rigen(del_word, del_excel),
+        "cambiosz": _cambios_zafiro,
         "confirmar": _lista_a_confirmar,
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "agregar": _agregar_articulo,
