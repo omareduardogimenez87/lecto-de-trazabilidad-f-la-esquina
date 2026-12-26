@@ -10,7 +10,7 @@ from pathlib import Path
 
 CARPETA = Path(__file__).parent
 
-PIEL = {"clara": "#f6d9c4", "media_clara": "#efc6a4", "media": "#e8b994", "morena": "#c98e63"}
+PIEL = {"muy_clara": "#fbe6d6", "clara": "#f6d9c4", "media_clara": "#efc6a4", "media": "#e8b994", "morena": "#c98e63"}
 PELO = {"rubio": "#f1cb5a", "colorado": "#d2552a", "castano": "#7a4a2a", "castano_claro": "#a0703f",
         "negro": "#2e2522", "canoso": "#c9c4bf"}
 
@@ -36,6 +36,12 @@ PERSONAS = {
     "silvia": ("Ventas", "media_clara", "castano_claro", "largo", False, False, None, None),
     # Heber (21/12/2026): pelo negro, tez blanca (Edu). Está solo un par de semanas.
     "heber": ("Ventas", "clara", "negro", "varon", False, False, None, None),
+    # Mostrador Web (Edu, 26/12/2026): Anita pelo castaño claro; Cecilia tez blanca, pelo negro y anteojos;
+    # Agustín (más flaco, un poco más morocho) y Nicolás (bien blanco): pelo negro corto, peinados distintos.
+    "anita": ("Ventas", "clara", "castano_claro", "largo", False, False, None, None),
+    "cecilia": ("Ventas", "clara", "negro", "largo", True, False, None, None),
+    "agustin": ("Ventas", "media", "negro", "corto", False, False, None, None, True),
+    "nicolas": ("Ventas", "muy_clara", "negro", "varon", False, False, None, None),
     "omar": ("Ventas", "media", "castano", "varon", False, False, None, None),
     "blanca": ("Caja", "clara", "castano", "largo", False, False, BLANCO, VERDE),  # uniforme blanco como las otras cajeras (Edu, 4/12/2026)
     "sabri": ("Caja", "clara", "rubio", "largo", False, False, BLANCO, VERDE),
@@ -72,7 +78,7 @@ def _detalle(tipo: str) -> str:
     return fondo + figura
 
 
-def avatar(sector: str, piel: str, pelo: str, peinado: str, anteojos: bool, barba, ropa=None, detalle=None) -> str:
+def avatar(sector: str, piel: str, pelo: str, peinado: str, anteojos: bool, barba, ropa=None, detalle=None, flaco=False) -> str:
     s, c_piel, c_pelo = dict(SECTOR[sector]), PIEL[piel], PELO[pelo]
     s["ropa"] = ropa or s["ropa"]
     s["cuello"] = detalle or s["cuello"]
@@ -104,7 +110,7 @@ def avatar(sector: str, piel: str, pelo: str, peinado: str, anteojos: bool, barb
 <path d="M15.5 28.6l4.5 6.5 4.5-6.5c-1.4-.4-2.9-.6-4.5-.6s-3.1.2-4.5.6z" fill="{s["cuello"]}"/>
 {cuello_polo}
 <rect x="17.5" y="22" width="5" height="6.5" fill="{c_piel}" opacity=".9"/>
-<circle cx="20" cy="17" r="7" fill="{c_piel}"/>
+<ellipse cx="20" cy="17" rx="{6 if flaco else 7}" ry="7" fill="{c_piel}"/>
 {barba_svg}
 {adelante}
 <circle cx="17" cy="17.6" r=".9" fill="#3a3a3a"/><circle cx="23" cy="17.6" r=".9" fill="#3a3a3a"/>

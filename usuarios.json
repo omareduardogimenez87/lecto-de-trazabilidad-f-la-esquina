@@ -16,6 +16,10 @@
     {"nombre": "Sol", "solo_precios": true, "boton": "Solana O.", "rol": "Perfumería", "sector": "Perfumería", "dibujo": "avatares/sol.svg"},
     {"nombre": "Gastón", "solo_precios": true, "boton": "Gastón C.", "rol": "Repo/Carga", "sector": "Repo/Carga", "dibujo": "avatares/gaston.svg"},
     {"nombre": "Germán", "solo_precios": true, "boton": "Germán F.", "rol": "ROC", "sector": "Repo/Carga", "dibujo": "avatares/german_roc.svg"},
-    {"nombre": "Analía", "solo_precios": true, "boton": "Analía V.", "rol": "Mantenimiento", "sector": "Mantenimiento", "dibujo": "avatares/analia.svg"}
+    {"nombre": "Analía", "solo_precios": true, "boton": "Analía V.", "rol": "Mantenimiento", "sector": "Mantenimiento", "dibujo": "avatares/analia.svg"},
+    {"nombre": "Anita", "boton": "Anita", "rol": "Mostrador Web", "sector": "Ventas", "dibujo": "avatares/anita.svg", "solo_precios": true},
+    {"nombre": "Cecilia", "boton": "Cecilia", "rol": "Mostrador Web", "sector": "Ventas", "dibujo": "avatares/cecilia.svg", "solo_precios": true},
+    {"nombre": "Agustín", "boton": "Agustín", "rol": "Mostrador Web", "sector": "Ventas", "dibujo": "avatares/agustin.svg", "solo_precios": true},
+    {"nombre": "Nicolás", "boton": "Nicolás", "rol": "Mostrador Web", "sector": "Ventas", "dibujo": "avatares/nicolas.svg", "solo_precios": true}
   ]
 }

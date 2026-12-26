@@ -8,7 +8,8 @@ from __future__ import annotations
 import streamlit as st
 
 CLIENTES = ("consulta-clientes", "consulta")
-PRECIOS = ("consulta-precios", "verificador")
+PRECIOS = ("consulta-precios", "verificador", "mostrador-web")  # mostrador-web: igual formato, otras personas (Edu, 26/12/2026)
+WEB = ("mostrador-web",)  # Mostrador Web: Anita, Cecilia, Agustín y Nicolás; sin Trazabilidad
 PLANILLA = ("planilla-trazabilidad", "planilla")
 MOSTRADOR = ("mostrador",)  # Edu, 18/12/2026: Control de trazabilidad + Asistente fijo abajo + menú ☰
 # Quiénes pueden entrar por ese link (nombres de la app): Ventas y las farmacéuticas.
@@ -16,12 +17,25 @@ PERSONAS_MOSTRADOR = ("Silvia", "Yessi", "Heber", "Claudia", "Fernanda")
 # Edu, 19/12/2026: en ?consulta-precios entran con su nombre Perfumería, Caja, Repo y Mantenimiento (Gestión de precios y Reportes).
 PERSONAS_PRECIOS = ("Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo", "Gastón", "Analía")
 
+PERSONAS_WEB = ("Anita", "Cecilia", "Agustín", "Nicolás")
+
+
+def personas_precios() -> tuple[str, ...]:
+    """Quiénes pueden iniciar sesión en este link: las 4 del Mostrador Web o el equipo de Precios."""
+    return PERSONAS_WEB if activo(WEB) else PERSONAS_PRECIOS
+
+
+def titulo_precios() -> str:
+    return "Mostrador Web" if activo(WEB) else "Precios Equipo Mitre"
+
+
 # Sin el marco de streamlit.app (/~/+/): ahí el navegador deja poner el cursor solo en la caja de escanear.
 BASE = "https://trazabilidad-mitre.streamlit.app/~/+/"
 LINK_CLIENTES = BASE + "?consulta-clientes"
 LINK_PRECIOS = BASE + "?consulta-precios"
 LINK_PLANILLA = BASE + "?planilla-trazabilidad"
 LINK_MOSTRADOR = BASE + "?mostrador"
+LINK_MOSTRADOR_WEB = BASE + "?mostrador-web"
 LINK_ESCANER_PRECIOS = BASE + "?consulta-precios"
 # Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
 # (ficha de 12 horas) y entra sin volver a pedir la contraseña.

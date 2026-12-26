@@ -38,6 +38,10 @@ PERFILES = {
     # Pedido de Edu (4/12/2026): los chicos de mostrador no ven lo de las farmacéuticas, y en cada opción
     # solo aparecen sus dibujos. El resto queda como siempre.
     # 4/12/2026 (más tarde): apenas entran, Trazabilidad abierta; después Asistente, Reportes y Precios.
+    # Edu, 26/12/2026: link ?mostrador-web (Anita, Cecilia, Agustín y Nicolás): como Mostrador pero SIN Trazabilidad
+    # (es solo de las farmacéuticas). Entran por el avatar; Asistente, Reportes a Germán y Equipo TI.
+    "Mostrador Web": {"clave": "clave_mostrador_web", "ve": ["asistente", "reportes"], "abre": None,
+                      "orden": ["asistente", "reportes", "ti"], "personas": ["Anita", "Cecilia", "Agustín", "Nicolás"]},
     "Mostrador": {"clave": "clave_app", "ve": ["asistente", "trazabilidad", "reportes"], "abre": "trazabilidad",
                   # 17/12/2026 (Edu): al entrar con su nombre, lo primero es Trazabilidad (sacar o cargar la foto);
                   # después el Asistente, el reporte a Germán y contactar a Equipo TI. Sin Precios.
@@ -115,6 +119,8 @@ def buscar(escrita: str, secretos: dict) -> str | None:
 # Cada entrada: contraseña -> (perfil, dibujo/persona de la app).
 ENTRADAS = {
     "silvia": ("Mostrador", "Silvia"), "yesi": ("Mostrador", "Yessi"), "heber": ("Mostrador", "Heber"),
+    "anita": ("Mostrador Web", "Anita"), "cecilia": ("Mostrador Web", "Cecilia"),
+    "agustin": ("Mostrador Web", "Agustín"), "nicolas": ("Mostrador Web", "Nicolás"),
     "clau": ("Farmacéuticas", "Claudia"), "fer": ("Farmacéuticas", "Fernanda"),
     "roc": ("Germán", "Germán"), "omar": ("Omar", "Omar"),
     "joha": ("Perfu, Caja, Repo y Mantenimiento", "Johana"), "flor": ("Perfu, Caja, Repo y Mantenimiento", "Flor"), "dai": ("Perfu, Caja, Repo y Mantenimiento", "Daiana"),
@@ -251,7 +257,7 @@ def al_entrar(nombre: str, persona: str | None = None) -> dict:
 
 # Un ícono por perfil para "Entraste como" (pedido de Edu, 4/12/2026).
 # Íconos de un solo dibujo: 🧑‍💻 en algunas PCs salía como dos dibujos encimados (4/12/2026).
-ICONOS = {"Mostrador": "💊", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
+ICONOS = {"Mostrador": "💊", "Mostrador Web": "💊", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
           "Perfu, Caja, Repo y Mantenimiento": "🌸", "Repo y Mantenimiento": "📦", "Escáner de Precios": "📟"}
 
 

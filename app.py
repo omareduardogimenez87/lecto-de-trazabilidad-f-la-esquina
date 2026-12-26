@@ -897,7 +897,7 @@ def _probar_clave(con_aviso: bool) -> None:
     if nombre and links_propios.activo(links_propios.MOSTRADOR) and persona not in links_propios.PERSONAS_MOSTRADOR:
         nombre = None
     if links_propios.activo(links_propios.PRECIOS):  # Precios Equipo Mitre: solo las 9 personas de Perfu/Caja/Repo
-        nombre = None if persona not in links_propios.PERSONAS_PRECIOS else nombre
+        nombre = None if persona not in links_propios.personas_precios() else nombre
     # Edu, 19/12/2026: en el link principal solo entran Omar y Germán ROC; los demás usan sus links propios.
     if (nombre and not links_propios.activo(links_propios.MOSTRADOR) and not links_propios.activo(links_propios.PRECIOS)
             and nombre not in PERFILES_LINK_PRINCIPAL):
@@ -917,7 +917,7 @@ def _entrar_por_dibujo(persona: str | None) -> None:
     """Precios Equipo Mitre: al tocar su dibujo, la persona inicia sesión con su perfil (Edu, 19/12/2026)."""
     entrada = {v[1]: v[0] for v in perfiles.ENTRADAS.values()}
     nombre = entrada.get(persona or "")
-    if nombre and persona in links_propios.PERSONAS_PRECIOS:
+    if nombre and persona in links_propios.personas_precios():
         st.session_state.update(perfiles.al_entrar(nombre, persona))
         for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
             st.session_state.pop(_k, None)
@@ -1249,7 +1249,7 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
     with st.container(key="sesion_caja"):
         if quienes is None:  # Precios Equipo Mitre
             _gente_s = quien_sos.cargar_usuarios()
-            quienes = {n: _gente_s[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_s}
+            quienes = {n: _gente_s[n] for n in links_propios.personas_precios() if n in _gente_s}
             al_elegir = _entrar_por_dibujo
         quien_sos.botones(quienes, prefijo, al_elegir=al_elegir, titulo="Tocá tu nombre")
 
@@ -1342,7 +1342,7 @@ if VERIFICADOR_PUBLICO:
         # se activan las opciones del menú, el reloj y la bienvenida.
         with st.expander("Iniciar sesión para ver más opciones", icon=IC["sesion"], key="iniciar_sesion_menu"):
             _gente_p = quien_sos.cargar_usuarios()
-            _quienes_p = {n: _gente_p[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_p}
+            _quienes_p = {n: _gente_p[n] for n in links_propios.personas_precios() if n in _gente_p}
             quien_sos.botones(_quienes_p, "pl_precios_entrar", al_elegir=_entrar_por_dibujo, titulo="Tocá tu nombre")
         st.markdown("<style>.st-key-iniciar_sesion_menu details { border: 2px solid #8BC34A !important; border-radius: 1rem !important;"
                     " background: linear-gradient(180deg, #F1F8E9, #ffffff) !important; }"
@@ -1355,7 +1355,7 @@ if VERIFICADOR_PUBLICO:
             machete_wifi()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
     with st.container(key="escaner_equipo"):
-        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
+        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo=links_propios.titulo_precios(), equipo=True,
                                                       segundos=seccion_precios.SEGUNDOS_EQUIPO)
     with zona_plegar:
         seccion_precios.plegar_escaner_si_asistente()
@@ -4682,7 +4682,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
     _oyente_cerrar_menu()
     if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION:
         # Inicio de Precios Equipo Mitre con sesión: el escáner de siempre (título en la barra, reloj, Felices Fiestas).
-        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
+        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo=links_propios.titulo_precios(), equipo=True,
                                                     segundos=seccion_precios.SEGUNDOS_EQUIPO)
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
