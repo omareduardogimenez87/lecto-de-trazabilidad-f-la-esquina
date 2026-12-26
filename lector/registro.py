@@ -1352,6 +1352,62 @@ def leer_notas_reloj() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_NOTAS_RELOJ, fill_value="").fillna("").reset_index(drop=True)
 
 
+# ------------------------------------------------------------ "Otro": personas temporales del link Mostrador (Edu, 26/12/2026)
+# Una persona que no está en la lista escribe su nombre y queda como avatar 1 semana. Cada cambio es una fila nueva:
+# "nuevo" (alta), "sigue" (Omar la renueva otra semana) o "borrar". En la PC: registros/otros_temporales.csv ·
+# En la nube: pestaña "Otros temporales".
+PESTANA_OTROS = "Otros temporales"
+ARCHIVO_OTROS = CARPETA / "otros_temporales.csv"
+COLUMNAS_OTROS = ["id", "fecha", "nombre", "accion"]
+
+
+def _lugar_otros(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_OTROS
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_OTROS)
+    if hoja is not None:
+        return hoja
+    if not crear:
+        return None
+    hoja = _nueva_pestana(libro, title=PESTANA_OTROS, rows=500, cols=len(COLUMNAS_OTROS))
+    hoja.update([COLUMNAS_OTROS], "A1", value_input_option="RAW")
+    return hoja
+
+
+def anotar_otro(nombre: str, accion: str, id_otro: str | None = None) -> str:
+    """Anota un cambio ("nuevo", "sigue" o "borrar") y devuelve el id de esa persona."""
+    import uuid
+    id_otro = id_otro or uuid.uuid4().hex[:10]
+    fila = [str(id_otro)[:20], ahora().strftime(FORMATO_FECHA), str(nombre)[:40], accion]
+    lugar = _lugar_otros(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_OTROS)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
+    return id_otro
+
+
+def leer_otros() -> pd.DataFrame:
+    lugar = _lugar_otros()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_OTROS)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_OTROS)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_OTROS, fill_value="").fillna("").reset_index(drop=True)
+
+
 # ------------------------------------------------------------ experiencia de los clientes (pedido de Edu, 23/12/2026)
 # El cliente toca una carita (1 enojada ... 5 encantada) en ?consulta-clientes. No se pide ningún dato personal.
 # En la PC: registros/experiencia_clientes.csv · En la nube: pestaña "Experiencia clientes".

@@ -11,6 +11,7 @@ delante del nombre; si el dibujo no está, queda el emoji.
 from __future__ import annotations
 
 import base64
+import re
 import json
 from pathlib import Path
 
@@ -351,7 +352,7 @@ def fila_de_avatares(elegido: str, usuarios: dict[str, dict], prefijo: str = "us
     sectores: dict[str, list[str]] = {}
     for n, u in usuarios.items():
         sectores.setdefault(u.get("sector") or u.get("rol", ""), []).append(n)
-    activo = f".st-key-av_{prefijo}{donde}_{elegido} button"
+    activo = f".st-key-av_{prefijo}{donde}_{re.sub(r'[^a-zA-Z0-9_-]', '-', str(elegido))} button"
     reglas = (f".st-key-fila_av{donde} {{ align-items: center; }}"
               f"{activo} {{ border-radius: 2rem; padding: .25rem .9rem .25rem .3rem; min-height: 3rem;"
               f" border: 2px solid #2E9E6B !important; background: #E6F6EE !important; cursor: default; }}"
