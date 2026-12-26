@@ -29,7 +29,9 @@ def lab(s):
     s=re.sub(r"\s+0$","",str(s or "")).strip().replace("¢","ó")
     s=" ".join(s.split())
     return {"Biosintex Retai0":"Biosintex","GlaxoSmithKline0":"GlaxoSmithKline","Opella Healthca0":"Opella Healthcare"}.get(s,s)
-filas=[r for r in openpyxl.load_workbook(src,data_only=True).worksheets[0].iter_rows(min_row=2,values_only=True) if r[1]]
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from lector.ofertas import suspendida  # Suerox y otros sin oferta a pedido de Edu (24/12/2026)
+filas=[r for r in openpyxl.load_workbook(src,data_only=True).worksheets[0].iter_rows(min_row=2,values_only=True) if r[1] and not suspendida(str(r[1]))]
 wb=openpyxl.Workbook(); ws=wb.active; ws.title="Ofertas OTC"
 ws.append([f"OFERTAS OTC – FARMACIA LA ESQUINA (vigencia {DESDE:%d-%m} al {HASTA:%d-%m})"])
 ws.append(['Celdas amarillas = precio regular a completar. "Paga el cliente" y "Precio por unidad" se calculan solas. Hasta nuevo aviso los 50% se muestran como -50% (no 2x1). Fuente: Excel "Ofertas Otc" de comercial. La nota dice el tipo de oferta del Excel.'])

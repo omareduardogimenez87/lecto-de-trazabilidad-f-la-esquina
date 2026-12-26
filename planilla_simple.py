@@ -25,14 +25,17 @@ import perfiles
 from lector import registro
 
 QUIENES = ["Fernanda", "Claudia"]
-QUIENES_MOSTRADOR = ["Silvia", "Yessi", "Heber"]  # ?mostrador: Silvia, Yessi y Heber (Edu, 19/12/2026)
+QUIENES_MOSTRADOR = ["Silvia", "Yessi", "Heber", "Omar"]  # ?mostrador (Edu, 19/12/2026; Omar se suma el 26/12/2026)
 APP_PRINCIPAL = "https://trazabilidad-mitre.streamlit.app/"
 POR_GRUPO = 5  # los pendientes se abren de a 5 (Edu, 19/12/2026)
 
 
 def quienes() -> list[str]:
     import links_propios
-    return QUIENES_MOSTRADOR if links_propios.activo(links_propios.MOSTRADOR) else QUIENES
+    if links_propios.activo(links_propios.MOSTRADOR):
+        import otros_temporales  # los nombres temporales de la semana (Edu, 26/12/2026)
+        return QUIENES_MOSTRADOR + otros_temporales.nombres()
+    return QUIENES
 
 ESTILO = """<style>
 .block-container { max-width: 720px; padding-top: 1.2rem; padding-right: 1.6rem !important; }
@@ -147,7 +150,20 @@ def _usuarios() -> dict[str, dict]:
     """Las personas que pueden usar esta planilla, con su dibujo (usuarios.json)."""
     import quien_sos
     todos = quien_sos.cargar_usuarios()
-    return {n: todos[n] for n in quienes() if n in todos}
+    usuarios = {n: todos[n] for n in quienes() if n in todos}
+    import links_propios
+    if links_propios.activo(links_propios.MOSTRADOR):  # "Otro" y los temporales de la semana (Edu, 26/12/2026)
+        import otros_temporales
+        usuarios.update(otros_temporales.usuarios_extra())
+    return usuarios
+
+
+def formulario_otro() -> None:
+    """Si se tocó "Otro" (solo en ?mostrador), pide el nombre (otros_temporales)."""
+    import links_propios
+    if links_propios.activo(links_propios.MOSTRADOR):
+        import otros_temporales
+        otros_temporales.formulario(tuple(QUIENES_MOSTRADOR))
 
 
 def _de_la_sesion() -> str | None:
@@ -303,6 +319,7 @@ def _preguntar_quien() -> str | None:
                                    etiqueta=f"✅ Sos **{quien_sos.sos(elegida, usuarios)}**")
     else:
         quien_sos.botones(usuarios, "pl_quien", titulo="¿Quién sos? Tocá tu nombre")
+        formulario_otro()
     return quien_actual()
 
 

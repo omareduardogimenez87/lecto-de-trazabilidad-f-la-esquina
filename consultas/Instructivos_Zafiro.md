@@ -111,6 +111,14 @@ vigencia: desde 17/12/2026
 - **La validación no se puede revertir.**
 - **Paciente sin insulinas cargadas:** que consulte su esquema en la **APP IOSEP** o vaya al **Centro de Calidad de Vida** en Casa Central de IOSEP.
 
+## IOSEP: Plan Materno (mostrar la autorización con la fecha de vigencia)
+claves: iosep materno, iosep plan materno, plan materno, materno infantil, plan materno iosep
+estado: ✅ notas de Edu (23/12/2026) · falta qué cubre y qué se presenta
+1. El afiliado tiene que **mostrar sí o sí la autorización** del plan materno, **con la fecha de vigencia del plan**.
+2. Sin la autorización con la vigencia a la vista, no se avanza con la dispensa.
+3. La validación es **directa por Zafiro** (confirmado por Edu, 23/12/2026): en "Cliente/OS" la obra social, cargar los artículos y validar con **Ctrl+V**.
+- ⚠️ A confirmar con Germán: qué cubre el plan materno y qué más hay que presentar después. No está cargado y no se inventa.
+
 ## SAT (SATSAID): recetario oficial y avisos por afiliado
 claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
 estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Edu confirmó que el aviso es solo para ese afiliado
@@ -238,6 +246,17 @@ estado: ✅ comunicado de Lafken (auditoría) a las farmacias, escaneado el 22/1
 - **No rechazar recetas ni mandar al afiliado de vuelta al centro médico**: la medida es para agilizar y usar menos papel.
 - Consultas: Lafken (011) 5263-8939 internos 202-214 · contrataciones@lafken.com
 - ⚠️ A confirmar con Germán: la base decía "Zafiro (n° receta 999)" y este comunicado pide validar por **Mis Validaciones**. Falta saber si Zafiro se sigue usando después y para qué.
+
+## Vales de entrega de las fiestas: cronograma de envíos (23 al 28/12/2026)
+claves: vales, cronograma de vales, operatoria de vales, envio de vales, vales fiestas, vale de entrega navidad
+estado: ✅ comunicado compartido por Edu (23/12/2026) · el aviso no dice de qué droguería es: ⚠️ a confirmar con Germán
+vigencia: 23/12/2026 al 28/12/2026
+Para que organicen bien los envíos, tené en cuenta este cronograma:
+1. Vales generados **hasta el miércoles 23/12 a las 19:00 hs** → llegan el **jueves 24 por la mañana**.
+2. Vales generados **hasta las 11:00 hs del jueves 24** → llegan recién el **sábado 26**.
+3. Vales generados **después de las 11:00 hs del jueves 24** → **se envían el lunes 28 por la mañana** y se reciben **esa misma tarde**.
+- Para hacer el vale en Zafiro: **Ctrl+E** (ver "Pedido con vale de entrega").
+- ⚠️ A confirmar con Germán: de qué droguería/proveedor es este cronograma, y si el viernes 25 y el domingo 27 no hay envíos (el aviso no lo aclara).
 
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo

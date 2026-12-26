@@ -1287,6 +1287,195 @@ def leer_uso() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_USO, fill_value="").fillna("").reset_index(drop=True)
 
 
+# ------------------------------------------------------------ notas rápidas del reloj (pedido de Edu, 24/12/2026)
+# Cada nota es una fila "nueva"; borrar es otra fila "borrar" con el mismo id (así solo se agregan filas).
+# alcance "personal": la ve solo quien la escribió · "equipo": la ve todo el equipo, con el nombre de quien la escribió.
+# En la PC: registros/notas_rapidas.csv · En la nube: pestaña "Notas rapidas".
+PESTANA_NOTAS_RELOJ = "Notas rapidas"
+ARCHIVO_NOTAS_RELOJ = CARPETA / "notas_rapidas.csv"
+COLUMNAS_NOTAS_RELOJ = ["id", "fecha", "autor", "alcance", "texto", "accion"]
+
+
+def _lugar_notas_reloj(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_NOTAS_RELOJ
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_NOTAS_RELOJ)
+    if hoja is not None:
+        return hoja
+    if not crear:
+        return None
+    hoja = _nueva_pestana(libro, title=PESTANA_NOTAS_RELOJ, rows=2000, cols=len(COLUMNAS_NOTAS_RELOJ))
+    hoja.update([COLUMNAS_NOTAS_RELOJ], "A1", value_input_option="RAW")
+    return hoja
+
+
+def _agregar_fila_notas_reloj(fila: list[str]) -> None:
+    lugar = _lugar_notas_reloj(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_NOTAS_RELOJ)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
+
+
+def anotar_nota_reloj(autor: str, alcance: str, texto: str) -> str:
+    """Guarda una nota nueva y devuelve su id."""
+    import uuid
+    id_nota = uuid.uuid4().hex[:10]
+    texto = str(texto or "").strip()[:300]
+    _agregar_fila_notas_reloj([id_nota, ahora().strftime(FORMATO_FECHA), str(autor)[:60],
+                         "equipo" if alcance == "equipo" else "personal", texto, "nueva"])
+    return id_nota
+
+
+def borrar_nota_reloj(id_nota: str, autor: str) -> None:
+    _agregar_fila_notas_reloj([str(id_nota)[:20], ahora().strftime(FORMATO_FECHA), str(autor)[:60], "", "", "borrar"])
+
+
+def leer_notas_reloj() -> pd.DataFrame:
+    lugar = _lugar_notas_reloj()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_NOTAS_RELOJ)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_NOTAS_RELOJ)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_NOTAS_RELOJ, fill_value="").fillna("").reset_index(drop=True)
+
+
+# ------------------------------------------------------------ "Otro": personas temporales del link Mostrador (Edu, 26/12/2026)
+# Una persona que no está en la lista escribe su nombre y queda como avatar 1 semana. Cada cambio es una fila nueva:
+# "nuevo" (alta), "sigue" (Omar la renueva otra semana) o "borrar". En la PC: registros/otros_temporales.csv ·
+# En la nube: pestaña "Otros temporales".
+PESTANA_OTROS = "Otros temporales"
+ARCHIVO_OTROS = CARPETA / "otros_temporales.csv"
+COLUMNAS_OTROS = ["id", "fecha", "nombre", "accion"]
+
+
+def _lugar_otros(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_OTROS
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_OTROS)
+    if hoja is not None:
+        return hoja
+    if not crear:
+        return None
+    hoja = _nueva_pestana(libro, title=PESTANA_OTROS, rows=500, cols=len(COLUMNAS_OTROS))
+    hoja.update([COLUMNAS_OTROS], "A1", value_input_option="RAW")
+    return hoja
+
+
+def anotar_otro(nombre: str, accion: str, id_otro: str | None = None) -> str:
+    """Anota un cambio ("nuevo", "sigue" o "borrar") y devuelve el id de esa persona."""
+    import uuid
+    id_otro = id_otro or uuid.uuid4().hex[:10]
+    fila = [str(id_otro)[:20], ahora().strftime(FORMATO_FECHA), str(nombre)[:40], accion]
+    lugar = _lugar_otros(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_OTROS)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
+    return id_otro
+
+
+def leer_otros() -> pd.DataFrame:
+    lugar = _lugar_otros()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_OTROS)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_OTROS)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_OTROS, fill_value="").fillna("").reset_index(drop=True)
+
+
+# ------------------------------------------------------------ experiencia de los clientes (pedido de Edu, 23/12/2026)
+# El cliente toca una carita (1 enojada ... 5 encantada) en ?consulta-clientes. No se pide ningún dato personal.
+# En la PC: registros/experiencia_clientes.csv · En la nube: pestaña "Experiencia clientes".
+PESTANA_EXPERIENCIA = "Experiencia clientes"
+ARCHIVO_EXPERIENCIA = CARPETA / "experiencia_clientes.csv"
+COLUMNAS_EXPERIENCIA = ["fecha", "puntaje", "comentario", "celular", "nombre", "contactar", "tipo", "punto"]
+
+
+def _lugar_experiencia(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_EXPERIENCIA
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_EXPERIENCIA)
+    if hoja is not None:
+        return hoja
+    if not crear:
+        return None
+    hoja = _nueva_pestana(libro, title=PESTANA_EXPERIENCIA, rows=2000, cols=len(COLUMNAS_EXPERIENCIA))
+    hoja.update([COLUMNAS_EXPERIENCIA], "A1", value_input_option="RAW")
+    return hoja
+
+
+def anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", nombre: str = "",
+                       contactar: bool = False, tipo: str = "carita", punto: str = "") -> None:
+    """tipo "carita": el toque en la carita. tipo "detalle": lo que el cliente suma después (sugerencia y contacto,
+    todo opcional); no cuenta como una opinión más."""
+    _en_segundo_plano(_anotar_experiencia, puntaje, comentario, celular, nombre, contactar, tipo, punto)
+
+
+def _anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", nombre: str = "",
+                        contactar: bool = False, tipo: str = "carita", punto: str = "") -> None:
+    fila = [ahora().strftime(FORMATO_FECHA), str(max(1, min(5, int(puntaje)))), " ".join(str(comentario or "").split())[:500],
+            "".join(c for c in str(celular) if c.isdigit())[:15], " ".join(str(nombre or "").split())[:60],
+            "SI" if contactar else "", tipo, " ".join(str(punto or "").split())[:40]]
+    lugar = _lugar_experiencia(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_EXPERIENCIA)
+            w.writerow(fila)
+    else:
+        try:  # la planilla ya existía sin la columna "punto" (Edu, 24/12/2026): se le agrega al encabezado
+            if "punto" not in lugar.row_values(1):
+                lugar.update([COLUMNAS_EXPERIENCIA], "A1", value_input_option="RAW")
+        except Exception:
+            pass
+        lugar.append_row(fila, value_input_option="RAW")
+
+
+def leer_experiencia() -> pd.DataFrame:
+    lugar = _lugar_experiencia()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_EXPERIENCIA)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_EXPERIENCIA)
+        ancho = max(len(valores[0]), len(COLUMNAS_EXPERIENCIA))
+        cab = valores[0] + [c for c in COLUMNAS_EXPERIENCIA[len(valores[0]):]]
+        df = pd.DataFrame([f + [""] * (ancho - len(f)) for f in valores[1:]], columns=cab[:ancho] if len(cab) >= ancho else cab + [""] * (ancho - len(cab)), dtype=str)
+    return df.reindex(columns=COLUMNAS_EXPERIENCIA, fill_value="").fillna("").reset_index(drop=True)
+
+
 # ------------------------------------------------------------ "Quién cambió precios" (pedido de Edu, 18/12/2026)
 # Una fila por cada precio cargado o corregido en la app: quién, qué producto, precio anterior y nuevo, cuándo.
 # Para que Omar vea quién se equivocó. En la PC: registros/cambios_precio.csv · En la nube: pestaña "Cambios de precio".

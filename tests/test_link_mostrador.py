@@ -33,12 +33,13 @@ def test_abre_sin_contrasena_y_solo_silvia_y_yessi(tmp_path, monkeypatch):
     assert not any(b.key in ("pl_guardar", "pl_act") for b in at.button)
     assert not any("archivados" in str(e.proto).lower() for e in at.main)
     import planilla_simple
-    assert planilla_simple.QUIENES_MOSTRADOR == ["Silvia", "Yessi", "Heber"]
-    assert at.pills(key="pl_quien_0").options == ["Silvia", "Yessi"] or len(at.pills(key="pl_quien_0").options) == 3
+    assert planilla_simple.QUIENES_MOSTRADOR == ["Silvia", "Yessi", "Heber", "Omar"]
+    assert at.pills(key="pl_quien_0").options == ["Silvia", "Yessi"] or len(at.pills(key="pl_quien_0").options) == 4
 
 
 def test_menu_con_lo_pedido(tmp_path, monkeypatch):
     at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia").run()  # primero iniciar sesión con el avatar (Edu, 24/12/2026)
     html = " ".join(str(e.proto) for e in at.sidebar)
     for esperado in ("Reporte a Germán", "Codigos Dto.% Laboratorio/Proveed.", "Equipo TI", "Escáner de precios"):
         assert esperado in html
@@ -55,10 +56,65 @@ def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path,
     at.run()
     assert not at.exception
     html = " ".join(str(e.proto) for e in at.sidebar)
-    assert "Iniciar sesión para ver más opciones" in html and "Codigos Dto.% Laboratorio/Proveed." in html
+    assert "Iniciar sesión" in html or any("Iniciar sesión" in m.value for m in at.markdown)  # primero pide iniciar sesión (Edu, 24/12/2026)
     personas = [o for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") for o in p.options]
     assert personas and not any("Silvia" in o or "Yessi" in o or "Omar" in o or "Claudia" in o for o in personas)
     pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any("Johana" in o or "Joha" in o for o in p.options))
     pill.set_value(next(o for o in pill.options if "Joha" in o)).run()
     assert not at.exception and at.session_state["persona_activa"] == "Johana"
     assert any("Bienvenido/a" in m.value and "Johana" in m.value for m in at.markdown)
+
+
+def test_otro_pide_nombre_queda_una_semana_y_omar_decide(tmp_path, monkeypatch):
+    """Edu, 26/12/2026: "Otro" (sin rostro, con ?) pide el nombre; queda como avatar 1 semana y Omar decide si sigue."""
+    import otros_temporales
+    from datetime import timedelta
+    monkeypatch.setattr(registro, "ARCHIVO_OTROS", tmp_path / "otros.csv")
+    at = _app(tmp_path, monkeypatch)
+    opciones = [o for p in at.pills if (p.key or "").startswith("pl_quien_") for o in p.options]
+    assert "Omar G." in opciones and "Otro" in opciones
+    p = [p for p in at.pills if (p.key or "").startswith("pl_quien_") and "Otro" in p.options][0]
+    p.set_value("Otro").run()
+    assert any(t.key == "otro_nombre_texto" for t in at.text_input)  # pide el nombre
+    [t for t in at.text_input if t.key == "otro_nombre_texto"][0].set_value("Marta").run()
+    [b for b in at.button if b.key == "otro_guardar"][0].click().run()
+    assert not at.exception
+    assert at.session_state["pl_quien"] == "Marta"
+    otros_temporales.olvidar()
+    lista = otros_temporales.activos()
+    assert [d["nombre"] for d in lista] == ["Marta"] and not lista[0]["vencido"]
+    # pasada la semana, Omar ve la pregunta; "sigue" la renueva y "borrar" la saca
+    viejo = (registro.ahora() - timedelta(days=8)).strftime(registro.FORMATO_FECHA)
+    f = tmp_path / "otros.csv"
+    f.write_text("id;fecha;nombre;accion\nx1;" + viejo + ";Luis;nuevo\n", encoding="utf-8")
+    otros_temporales.olvidar()
+    assert [d["nombre"] for d in otros_temporales.pendientes()] == ["Luis"]
+    registro.anotar_otro("Luis", "sigue", "x1")
+    otros_temporales.olvidar()
+    assert otros_temporales.pendientes() == []
+    registro.anotar_otro("Luis", "borrar", "x1")
+    otros_temporales.olvidar()
+    assert "Luis" not in otros_temporales.nombres()
+
+
+def test_menu_de_omar_trae_iniciar_sesion_en_la_app_principal(tmp_path, monkeypatch):
+    """Edu, 26/12/2026: solo Omar ve, en el ☰ de ?mostrador, el acceso a la app principal."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    assert "app principal" not in " ".join(str(e.proto) for e in at.sidebar)
+    at = _app(tmp_path, monkeypatch)  # otra sesión: ahora entra Omar
+    at.pills(key="pl_quien_0").set_value("Omar G.").run()
+    assert not at.exception
+    assert "Iniciar sesión en la app principal" in " ".join(str(e.proto) for e in at.sidebar)
+
+
+def test_menu_otros_links_en_mostrador_y_planilla_solo_para_omar(tmp_path, monkeypatch):
+    """Edu, 26/12/2026: el ☰ trae un desplegable con los íconos de colores de los otros links; la Planilla, solo para Omar."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    html = " ".join(str(e.proto) for e in at.sidebar)
+    assert "Otros links" in html and "Mostrador Web" in html and "Planilla de Trazabilidad" not in html
+    assert "otro-link" in html and "?mostrador\"" not in html.split("otros-links")[1]  # no se lista a sí mismo
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Omar G.").run()
+    assert "Planilla de Trazabilidad" in " ".join(str(e.proto) for e in at.sidebar)

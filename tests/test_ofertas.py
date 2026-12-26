@@ -79,7 +79,7 @@ def test_la_app_responde_con_la_foto():
 def test_excel_real_de_diciembre():
     """Ofertas OTC de diciembre (mail de comercial del 9/12: del 09-12 al 07-01)."""
     real = ofertas.leer(ofertas.ARCHIVO_REAL)
-    assert len(real) > 250
+    assert len(real) > 245  # 254 menos los 5 Suerox que Edu sacó el 24/12
     assert all(o.desde == date(2026, 12, 9) and o.hasta == date(2027, 1, 7) for o in real)
     duo = ofertas.por_codigo(real, "7798140257998")[0]
     assert duo.producto == "TAFIROL DUO" and duo.presentacion == "comp.blister x 10"

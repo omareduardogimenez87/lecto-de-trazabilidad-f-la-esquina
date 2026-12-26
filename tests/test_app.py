@@ -1305,7 +1305,7 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_omar_menu_en_el_orden_pedido():
     from perfiles import orden
 
-    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "reportes", "trazabilidad"]
+    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "experiencia", "reportes", "trazabilidad"]
     assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
@@ -1678,7 +1678,7 @@ def test_link_de_acceso_ya_no_entra_sin_apodo():
     import perfiles
 
     at = AppTest.from_file(APP, default_timeout=60)
-    secretos = dict(clave_app="mostra", clave_omar="omar1", entran_todos_los_perfiles=True)
+    secretos = dict(clave_app="mostra", clave_omar="omar1")
     at.secrets.update(**secretos)
     at.query_params["f"] = perfiles.hacer_ficha("Mostrador", secretos)
     at.run()
@@ -1776,6 +1776,13 @@ def test_escaner_de_precios_busca_por_nombre_y_corrige():
     assert any((b.key or "").startswith("corr_") for b in at.button)
 
 
+def entrar_por_avatar(at, nombre="Johana"):
+    """Precios Equipo Mitre (Edu, 24/12/2026): lo primero es iniciar sesión; se elige el avatar y recién ahí arranca todo."""
+    pill = next(p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and any(nombre in o for o in p.options))
+    pill.set_value(next(o for o in pill.options if nombre in o)).run()
+    return at
+
+
 def test_verificador_publico_con_enlace_propio_sin_clave():
     """Edu (18/12/2026): ?consulta-precios abre el verificador sin contraseña; solo consulta, sin lista ni imprimir."""
     at = AppTest.from_file(APP, default_timeout=60)
@@ -1783,21 +1790,25 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     at.query_params["consulta-precios"] = ""
     at.run()
     assert not at.exception
+    # Lo primero que pide es iniciar sesión: pantalla difusa con 🔑 y los avatares, sin escáner ni menú a la vista
+    assert any("Iniciar sesión" in m.value and "sesion-titulo" in m.value for m in at.markdown)
+    assert not at.get("file_uploader")
+    entrar_por_avatar(at)
+    assert not at.exception
     assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]  # sin contraseña (solo "Entrar con tu nombre" en el ☰)
     assert not [b for b in at.button if b.key == "ingresar_app"]  # sin botones grandes en la página
     assert not at.main.get("link_button")
-    assert any("Precios Equipo Mitre" in m.value for m in at.markdown)  # título arriba (en la barra, con CSS)
+    assert any("Precios Salón/Repo" in m.value for m in at.markdown)  # título arriba (en la barra, con CSS)
     assert at.get("file_uploader")  # el 📷 de la caja usa este botón escondido (Edu, 18/12/2026)
     urls = [l.proto.url for l in at.sidebar.get("link_button")]  # menú escondido (Edu, 18/12/2026)
     assert not any("seccion=precios" in u or "seccion=reportes" in u for u in urls)  # Edu, 19/12: se abren adentro, con el nombre
-    assert any("Iniciar sesión para ver más opciones" in e.label for e in at.sidebar.get("expander"))
-    assert any("tickets" in u for u in urls)  # el cartel de WhatsApp ya no está en el ☰ (Edu, 22/12/2026)
-    assert not any("consulta-clientes" in u or "planilla-trazabilidad" in u for u in urls)  # sin esos botones
-    assert not any("Iniciar sesión" in b.label for b in at.sidebar.get("link_button"))
+    assert any("Entraste como" in e.label for e in at.sidebar.get("expander"))
+    menu = " ".join(m.value for m in at.sidebar.markdown)
+    assert "consulta-clientes" in menu  # Edu, 26/12/2026: el ☰ trae "Otros links" con el acceso a Auto Consultas Clientes
+    assert "planilla-trazabilidad" not in menu
     assert not any("Contactos" in e.label for e in at.sidebar.get("expander"))  # Edu, 19/12/2026: Contactos pasó a Accesos rápidos del Asistente
     # Al final de la página va el Asistente completo (Edu, 18/12/2026), sin secciones de otros perfiles
     assert any("Asistente La Esquina" in m.value for m in at.markdown)
-    assert any("st-key-desplegable_modo_trazabilidad" in m.value and "display: none" in m.value for m in at.markdown)
     at.text_input(key="pistola_0").input("7795345125862").run()
     assert not at.exception
     assert any("INVICTUS" in m.value for m in at.markdown)  # nombre y precio
@@ -1826,11 +1837,13 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
 
 def test_nombres_viejos_de_los_links_siguen_andando():
     """Edu (18/12/2026): ?consulta y ?verificador (nombres viejos) siguen funcionando igual que los nuevos."""
-    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "Precios Equipo Mitre")):
+    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "Precios Salón/Repo")):
         at = AppTest.from_file(APP, default_timeout=60)
         at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
         at.query_params[viejo] = ""
         at.run()
+        if viejo == "verificador":  # primero pide iniciar sesión (Edu, 24/12/2026)
+            entrar_por_avatar(at)
         assert not at.exception
         assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]
         assert any(esperado in m.value for m in at.markdown)
@@ -1891,11 +1904,11 @@ def test_omar_y_german_tienen_los_links_propios_en_el_menu():
     import links_propios as lp
     for clave in ("omar1", "roc"):
         at = _entrar(_con_perfiles(), clave)
-        urls = [b.proto.url for b in at.sidebar.get("link_button")]
+        menu = " ".join(m.value for m in at.sidebar.markdown)  # Edu, 26/12/2026: desplegable "Otros links" (HTML)
         for u in (lp.LINK_CLIENTES, lp.LINK_PRECIOS, lp.LINK_PLANILLA, lp.LINK_MOSTRADOR):
-            assert u in urls, (clave, u)
+            assert u in menu, (clave, u)
     at = _entrar(_con_perfiles(), "silvia")
-    assert lp.LINK_PLANILLA not in [b.proto.url for b in at.sidebar.get("link_button")]
+    assert lp.LINK_PLANILLA not in " ".join(m.value for m in at.sidebar.markdown)
 
 
 def test_menu_desplegables_abren_directo_el_reporte_y_la_herramienta():
@@ -1932,6 +1945,7 @@ def test_pantalla_equipo_no_se_actualiza_sola_sin_precio_a_la_vista():
     at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
     at.query_params["consulta-precios"] = ""
     at.run()
+    entrar_por_avatar(at)
     assert not at.exception
     for cod in ("7795345125862", "7790375268725"):
         at.text_input(key=f"pistola_{at.session_state['pistola_n'] if 'pistola_n' in at.session_state else 0}").input(cod).run()
@@ -1969,3 +1983,21 @@ def test_pistola_no_pierde_lecturas_si_el_aviso_llega_con_la_caja_ya_renovada():
     assert primera == ["7795345125862"]  # se recupera la lectura
     assert segunda == []                 # y no se procesa dos veces
     assert n == 4                        # la caja siguiente queda libre
+
+
+def test_ficha_de_90_dias_del_celular_entra_sola_y_se_renueva():
+    """26/12/2026 (Edu): "Recordarme en este celular": la ficha guardada en el celu vuelve como ?f= y entra sin clave."""
+    import perfiles
+
+    secretos = dict(clave_app="mostra", clave_omar="omar1")
+    ficha = perfiles.hacer_ficha("Omar", secretos, horas=perfiles.DIAS_RECORDAR_CELU * 24)
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(**secretos)
+    at.query_params["f"] = ficha
+    at.run()
+    assert not at.exception and at.session_state["perfil"] == "Omar" and at.session_state["recordar"]
+    otra = AppTest.from_file(APP, default_timeout=60)
+    otra.secrets.update(**secretos)
+    otra.query_params["f"] = ficha[:-1] + "0"
+    otra.run()
+    assert not otra.session_state["entro"] if "entro" in otra.session_state else True

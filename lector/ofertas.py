@@ -126,6 +126,16 @@ def _a_numero(valor) -> float | None:
         return None
 
 
+# Productos cuya oferta se sacó a pedido de Edu (24/12/2026: Suerox, todas las presentaciones, vuelven al precio
+# regular de Zafiro). Se descartan al leer cualquier Excel, así una carga nueva no los revive por error.
+NOMBRES_SIN_OFERTA = ("suerox",)
+
+
+def suspendida(producto: str) -> bool:
+    nombre = normalizar(producto or "")
+    return any(n in nombre for n in NOMBRES_SIN_OFERTA)
+
+
 def solo_digitos(codigo) -> str:
     return re.sub(r"\D", "", str(codigo or ""))
 
@@ -176,7 +186,7 @@ def leer(archivo: Path | None = None) -> list[Oferta]:
     for fila in filas[inicio:]:
         codigo = solo_digitos(dato(fila, "codigo"))
         producto = str(dato(fila, "producto") or "").strip()
-        if not codigo or not producto:
+        if not codigo or not producto or suspendida(producto):
             continue
         descuento = _a_numero(dato(fila, "descuento"))
         if descuento is not None and descuento > 1:  # escrito como 40 en vez de 40 %
@@ -312,7 +322,7 @@ def leer_mes(archivo: Path = ARCHIVO_MES, hoy: date | None = None) -> list[Ofert
             if fila[0] is None and nombre and "descrip" not in normalizar(nombre):
                 rubro = nombre.title()  # fila de rubro con el encabezado repetido
             continue
-        if not en_tabla or not nombre:
+        if not en_tabla or not nombre or suspendida(nombre):
             continue
         if oferta is None and pvp_oferta is None:
             if fila[0] is None:

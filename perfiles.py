@@ -38,6 +38,14 @@ PERFILES = {
     # Pedido de Edu (4/12/2026): los chicos de mostrador no ven lo de las farmacéuticas, y en cada opción
     # solo aparecen sus dibujos. El resto queda como siempre.
     # 4/12/2026 (más tarde): apenas entran, Trazabilidad abierta; después Asistente, Reportes y Precios.
+    # Edu, 26/12/2026: link ?mostrador-web (Anita, Cecilia, Agustín y Nicolás): como Mostrador pero SIN Trazabilidad
+    # (es solo de las farmacéuticas). Entran por el avatar; Asistente, Reportes a Germán y Equipo TI.
+    "Mostrador Web": {"clave": "clave_mostrador_web", "ve": ["asistente", "reportes"], "abre": None,
+                      "orden": ["asistente", "reportes", "ti"], "personas": ["Anita", "Cecilia", "Agustín", "Nicolás", "Juan Ca.", "Juan Cr.", "Ignacio G.", "Yasmin E."]},
+    # Edu, 26/12/2026: link ?caja (Blanca, Sabri y Majo): mismas opciones que Mostrador Web.
+    # Edu (26/12/2026): Caja ve además Precios (Gestión de Precios).
+    "Caja": {"clave": "clave_caja", "ve": ["asistente", "precios", "reportes"], "abre": None,
+             "orden": ["asistente", "precios", "reportes", "ti"], "personas": ["Blanca", "Sabri", "Majo"]},
     "Mostrador": {"clave": "clave_app", "ve": ["asistente", "trazabilidad", "reportes"], "abre": "trazabilidad",
                   # 17/12/2026 (Edu): al entrar con su nombre, lo primero es Trazabilidad (sacar o cargar la foto);
                   # después el Asistente, el reporte a Germán y contactar a Equipo TI. Sin Precios.
@@ -62,12 +70,12 @@ PERFILES = {
     # 11/12/2026: menú reordenado: Asistente, Gestión de Precios, Bandeja de entrada (Validar + novedades),
     # Reportes a Germán y, al final, Control de trazabilidad.
     "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None, "yo": "Omar",
-             "orden": ["asistente", "precios", "entrada", "tablero", "reportes", "trazabilidad"]},
+             "orden": ["asistente", "precios", "entrada", "tablero", "experiencia", "reportes", "trazabilidad"]},
     # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (solo Perfumería y Caja),
     # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     # 17/12/2026 (Edu): Gastón y Analía entran con su nombre; menú: Asistente, Reportes a Germán y Equipo TI. Sin Precios.
     "Repo y Mantenimiento": {"clave": "clave_repo_mant", "ve": ["asistente", "reportes"], "abre": None,
-                             "orden": ["asistente", "reportes", "ti"], "personas": ["Gastón", "Analía"]},
+                             "orden": ["asistente", "reportes", "ti"], "personas": ["Gastón", "Analía", "Germán F."]},
     "Perfu, Caja, Repo y Mantenimiento": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
                                  "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
                                  "primero": "precios",  # Edu, 14/12/2026: lo primero es el escáner de Precios
@@ -115,11 +123,15 @@ def buscar(escrita: str, secretos: dict) -> str | None:
 # Cada entrada: contraseña -> (perfil, dibujo/persona de la app).
 ENTRADAS = {
     "silvia": ("Mostrador", "Silvia"), "yesi": ("Mostrador", "Yessi"), "heber": ("Mostrador", "Heber"),
+    "anita": ("Mostrador Web", "Anita"), "cecilia": ("Mostrador Web", "Cecilia"),
+    "agustin": ("Mostrador Web", "Agustín"), "nicolas": ("Mostrador Web", "Nicolás"),
+    "juanca": ("Mostrador Web", "Juan Ca."), "juancr": ("Mostrador Web", "Juan Cr."),
+    "ignacio": ("Mostrador Web", "Ignacio G."), "yasmin": ("Mostrador Web", "Yasmin E."),
     "clau": ("Farmacéuticas", "Claudia"), "fer": ("Farmacéuticas", "Fernanda"),
     "roc": ("Germán", "Germán"), "omar": ("Omar", "Omar"),
     "joha": ("Perfu, Caja, Repo y Mantenimiento", "Johana"), "flor": ("Perfu, Caja, Repo y Mantenimiento", "Flor"), "dai": ("Perfu, Caja, Repo y Mantenimiento", "Daiana"),
     "sol": ("Perfu, Caja, Repo y Mantenimiento", "Sol"), "blanca": ("Perfu, Caja, Repo y Mantenimiento", "Blanca"), "sabri": ("Perfu, Caja, Repo y Mantenimiento", "Sabri"),
-    "majo": ("Perfu, Caja, Repo y Mantenimiento", "Majo"), "gasti": ("Repo y Mantenimiento", "Gastón"), "ana": ("Repo y Mantenimiento", "Analía"),
+    "majo": ("Perfu, Caja, Repo y Mantenimiento", "Majo"), "gasti": ("Repo y Mantenimiento", "Gastón"), "ana": ("Repo y Mantenimiento", "Analía"), "franca": ("Repo y Mantenimiento", "Germán F."),
 }
 
 
@@ -178,6 +190,7 @@ def _firma(clave: str, nombre: str, vence: int) -> str:
     return hmac.new(clave.encode(), f"{nombre}|{vence}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
+DIAS_RECORDAR_CELU = 90  # "Recordarme en este celular" (Edu, 26/12/2026): dura hasta Salir o 90 días
 DIAS_ENLACE = 30  # el link personal para el celular dura más (Edu, 14/12/2026: las cookies no llegan en su celu)
 
 
@@ -251,7 +264,7 @@ def al_entrar(nombre: str, persona: str | None = None) -> dict:
 
 # Un ícono por perfil para "Entraste como" (pedido de Edu, 4/12/2026).
 # Íconos de un solo dibujo: 🧑‍💻 en algunas PCs salía como dos dibujos encimados (4/12/2026).
-ICONOS = {"Mostrador": "💊", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
+ICONOS = {"Mostrador": "💊", "Mostrador Web": "💊", "Caja": "💵", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
           "Perfu, Caja, Repo y Mantenimiento": "🌸", "Repo y Mantenimiento": "📦", "Escáner de Precios": "📟"}
 
 

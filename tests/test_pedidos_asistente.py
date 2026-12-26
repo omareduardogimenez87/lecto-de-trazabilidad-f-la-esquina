@@ -1,5 +1,6 @@
 """Pedidos de informes al Asistente con frases (Edu, 7/12/2026)."""
 
+import re
 from datetime import date
 
 import pandas as pd
@@ -177,7 +178,8 @@ def test_german_ve_solo_lo_suyo_en_accesos():
 
     at = _entrar(_con_perfiles(), "roc")
     opciones = [o for p in at.pills if (p.key or "").startswith("acc_grupo_") for o in p.options]
-    assert "🗺️ Obras sociales por sucursal" in opciones and "💊 Vademécums" not in opciones
+    sin_emoji = {re.sub(r"^[^\w]+", "", o) for o in opciones}  # con o sin emoji según la versión de Streamlit
+    assert "Obras sociales por sucursal" in sin_emoji and "Vademécums" not in sin_emoji
     textos = _buscar(at, "a registrar")
     assert "no está en tu perfil" in textos  # trazabilidad: solo farmacéuticas y Omar
 

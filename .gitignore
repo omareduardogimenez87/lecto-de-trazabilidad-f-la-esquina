@@ -29,3 +29,5 @@ __pycache__/
 *cob*especial*.xlsx
 !static/
 !static/*.png
+!imagenes/iconos_links/*.png
+!consultas/Croquis_Gondola_OTC.jpg

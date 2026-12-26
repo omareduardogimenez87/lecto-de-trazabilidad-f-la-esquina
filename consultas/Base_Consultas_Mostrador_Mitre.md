@@ -301,6 +301,7 @@ PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Swiss Medical · Se
 ### 4.5 Alertas rápidas por obra social ✅
 - **ISSPSE (convenio médicos, descuento extra)** — indicación de Germán (ROC), 25/11/2026 ✅: todo lo que se factura con ISSPSE se reimprime. **Mostrador:** imprimir la validación. **Caja (perfumería):** imprimir una copia de la factura. Adjuntarlo con las recetas diarias para el control de auditoría.
 - **IOSEP** (Res. 5644/26): el papel se dio de baja salvo excepciones (Sobretope, Malvinas, Madres de Plaza de Mayo, convenios colectivos, extraña jurisdicción). La receta electrónica vale 15 días. ⚠️ Las órdenes de papel de excepción valen 60 días (la Guía dice solo "otra provincia": vale lo del Instructivo).
+- **IOSEP plan materno** (nota de Edu, 23/12/2026) ✅: el afiliado tiene que mostrar sí o sí la autorización con la fecha de vigencia del plan. Buscá "iosep materno".
 - **PAMI preimpreso:** no se venden insulinas ni tiras reactivas.
 - **Boreal:** tope de monto por renglón.
 - **Empleados de Farmacia:** SIN VAL, receta válida 7 días.
