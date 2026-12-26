@@ -215,3 +215,11 @@ def test_no_pone_el_precio_de_otra_presentacion(monkeypatch):
     miniaturas._memoria.clear()
     miniaturas.foto_de_la_tienda("7793640215615", "ACTRON 600 RAPIDA ACCION x 10")
     assert miniaturas.web_de_la_esquina("7793640215615", "ACTRON 600 RAPIDA ACCION x 10")["precio"] == 11050
+
+
+def test_raquiferol_es_vitamina_d():
+    """Nota de Edu (26/12/2026): Raquiferol es vitamina D; el D3 es colecalciferol."""
+    from lector import referencias
+    t = referencias.leer()
+    assert "Vitamina D" in referencias.buscar(t, "RAQUIFEROL gts. x 4")["accion"]
+    assert "D3" in referencias.buscar(t, "RAQUIFEROL D3 CB 100000u caps. x 1")["accion"]

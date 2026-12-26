@@ -66,3 +66,15 @@ def test_dni_con_medicamento():
     assert padron.dni_con_medicamento("dni 25333620") is None
     assert padron.dni_con_medicamento("troquel 4155803 sintrom") is None
     assert padron.dni_con_medicamento("7795328053595 sintrom") is None
+
+
+def test_vitamina_d_encuentra_raquiferol_por_la_droga():
+    """Edu, 26/12/2026: "vitamina d" encuentra los productos cuya droga es VIT.D, sin traer las otras vitaminas."""
+    lista = [c for _, (_n, ruta) in vademecum.fuentes().items() for c in vademecum.leer(ruta)]
+    hallados = vademecum.buscar(lista, "vitamina d", 300)
+    assert any(c.producto.startswith("RAQUIFEROL D3") for c in hallados)
+    assert any(c.producto.startswith("RAQUIFEROL gts") for c in hallados)
+    assert all("VIT.D" in c.droga or "D" in c.producto for c in hallados)  # no mezcla vitamina C, E, B12
+    assert not any(c.droga == "VIT.E" for c in hallados)
+    # Por nombre o marca sigue saliendo primero que por droga
+    assert vademecum.buscar(lista, "raquiferol")[0].producto.startswith("RAQUIFEROL")
