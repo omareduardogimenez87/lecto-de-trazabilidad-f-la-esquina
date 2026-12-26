@@ -4,6 +4,7 @@
 3. Links: Mostrador, Mostrador Web, Precios Equipo Mitre, Planilla de Trazabilidad (ventanas normales) y Consulta Clientes (pantalla completa para clientes; salir con Alt+F4).
 4. Sacar todo: `desinstalar.bat`. Si cambia de lugar la carpeta, volvé a correr instalar.bat.
 
-Nota: **Mostrador Web** usa `?mostrador-web`, que todavía no está publicado. Hasta que se publique, ese ícono no va a abrir la página correcta.
+Íconos por color: Mostrador violeta, Mostrador Web verde, Precios Equipo Mitre rosa, Planilla celeste, Consulta Clientes amarillo.
+Nota: **Mostrador Web** usa `?mostrador-web`; si todavía no está publicado, ese ícono no abre la página correcta.
 La app principal no está acá: la usan solo Omar y Germán.
 Usa Edge o, si no está, Chrome. Para Consulta Clientes sin cortes de internet: muestra "Sin conexión. Reintentando…".
