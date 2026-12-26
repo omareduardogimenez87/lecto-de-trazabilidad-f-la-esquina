@@ -1209,13 +1209,22 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
     import base64
     from pathlib import Path
     # Otra imagen y otros colores que Auto Consultas Clientes (verde menta / luces rojas y doradas), para distinguirlas de un vistazo
-    foto = Path(__file__).parent / "imagenes" / "fondo_precios_a.jpg"
+    foto = Path(__file__).parent / "imagenes" / ("fondo_mostrador_web.jpg" if links_propios.activo(links_propios.WEB) else "fondo_precios_a.jpg")
     fondo = ""
     if foto.exists():
         b64 = base64.b64encode(foto.read_bytes()).decode()
-        fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: -24px; z-index: 0; pointer-events: none;"
-                 " background: linear-gradient(rgba(225,238,250,.62), rgba(225,238,250,.62)),"
-                 f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(14px); }}")
+        if links_propios.activo(links_propios.WEB):  # Mostrador Web: ya viene difuso, sin otro blur (celular y PC)
+            _pc = Path(__file__).parent / "imagenes" / "fondo_mostrador_web_pc.jpg"
+            b64_pc = base64.b64encode(_pc.read_bytes()).decode() if _pc.exists() else b64
+            fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;"
+                     " background: linear-gradient(rgba(251,248,238,.55), rgba(251,248,238,.55)),"
+                     f" url(data:image/jpeg;base64,{b64}) center/cover; }}"
+                     "@media (min-width: 900px) { [data-testid='stApp']::before { background: linear-gradient(rgba(251,248,238,.55), rgba(251,248,238,.55)),"
+                     f" url(data:image/jpeg;base64,{b64_pc}) center/cover; }} }}")
+        else:
+            fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: -24px; z-index: 0; pointer-events: none;"
+                     " background: linear-gradient(rgba(225,238,250,.62), rgba(225,238,250,.62)),"
+                     f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(14px); }}")
     if seccion_precios.FESTIVO:  # Edu, 24/12/2026: motivos navideños difusos, en azul y plata con copos (se apaga con FESTIVO = False)
         fondo += (".fiesta-nieve { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }"
                   ".fiesta-nieve::before { content: ''; position: absolute; inset: -30px; filter: blur(10px); opacity: .55;"
@@ -1533,13 +1542,23 @@ FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
             "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
+if links_propios.activo(links_propios.WEB):  # Mostrador Web (Edu, 26/12/2026): fondo difuso con WhatsApp y carritos, en todas las pantallas
+    _FONDO = IMAGENES / "fondo_mostrador_web.jpg"
 if _FONDO.exists():
     _velo = ("rgba(251,248,238,.80), rgba(251,248,238,.74)" if FONDO_MENU == "a"
              else "rgba(251,248,238,.86), rgba(251,248,238,.62)")
+    if links_propios.activo(links_propios.WEB):  # velo más claro para que el texto se lea bien
+        _velo = "rgba(251,248,238,.68), rgba(251,248,238,.62)" if not PAGINA else "rgba(251,248,238,.92), rgba(251,248,238,.88)"
     if PAGINA == "modo_german":  # Edu, 19/12/2026: en Reportes el dibujo de fondo se confundía con la información: velo casi opaco
         _velo = "rgba(251,248,238,.96), rgba(251,248,238,.93)"
+    _pc_css = ""
+    if links_propios.activo(links_propios.WEB) and (IMAGENES / "fondo_mostrador_web_pc.jpg").exists():  # PC: la versión ancha
+        _pc_css = ("@media (min-width: 900px) { [data-testid=\"stApp\"] { background: linear-gradient(180deg, " + _velo + "),"
+                   f" url(\"data:image/jpeg;base64,{en_base64(IMAGENES / 'fondo_mostrador_web_pc.jpg')}\") center top / cover no-repeat fixed !important; }} }}")
+    _transparente = ("[data-testid='stAppViewContainer'], [data-testid='stHeader'] { background: transparent !important; }"
+                     if links_propios.activo(links_propios.WEB) else "")  # si no, el color liso del link tapa la foto
     st.markdown(f"""<style>[data-testid="stApp"] {{ background: linear-gradient(180deg, {_velo}),
-        url("data:image/jpeg;base64,{en_base64(_FONDO)}") center top / cover no-repeat fixed !important; }}</style>""",
+        url("data:image/jpeg;base64,{en_base64(_FONDO)}") center top / cover no-repeat fixed !important; }}{_transparente}{_pc_css}</style>""",
                 unsafe_allow_html=True)
 
 
