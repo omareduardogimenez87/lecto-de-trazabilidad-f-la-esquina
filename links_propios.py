@@ -8,7 +8,8 @@ from __future__ import annotations
 import streamlit as st
 
 CLIENTES = ("consulta-clientes", "consulta")
-PRECIOS = ("consulta-precios", "verificador", "mostrador-web")  # mostrador-web: igual formato, otras personas (Edu, 26/12/2026)
+PRECIOS = ("consulta-precios", "verificador", "mostrador-web", "caja")  # mostrador-web y caja: igual formato, otras personas (Edu, 26/12/2026)
+CAJA = ("caja",)  # Caja: Blanca, Sabri y Majo; mismo formato y menú que Mostrador Web (Edu, 26/12/2026)
 WEB = ("mostrador-web",)  # Mostrador Web: Anita, Cecilia, Agustín y Nicolás; sin Trazabilidad
 PLANILLA = ("planilla-trazabilidad", "planilla")
 MOSTRADOR = ("mostrador",)  # Edu, 18/12/2026: Control de trazabilidad + Asistente fijo abajo + menú ☰
@@ -17,16 +18,29 @@ PERSONAS_MOSTRADOR = ("Silvia", "Yessi", "Heber", "Claudia", "Fernanda")
 # Edu, 19/12/2026: en ?consulta-precios entran con su nombre Perfumería, Caja, Repo y Mantenimiento (Gestión de precios y Reportes).
 PERSONAS_PRECIOS = ("Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo", "Gastón", "Analía")
 
+PERSONAS_CAJA = ("Blanca", "Sabri", "Majo")
 PERSONAS_WEB = ("Anita", "Cecilia", "Agustín", "Nicolás", "Juan Ca.", "Juan Cr.", "Ignacio G.", "Yasmin E.")
 
 
 def personas_precios() -> tuple[str, ...]:
     """Quiénes pueden iniciar sesión en este link: las 4 del Mostrador Web o el equipo de Precios."""
-    return PERSONAS_WEB if activo(WEB) else PERSONAS_PRECIOS
+    if activo(WEB):
+        return PERSONAS_WEB
+    return PERSONAS_CAJA if activo(CAJA) else PERSONAS_PRECIOS
+
+
+def perfil_del_link() -> str | None:
+    """Mostrador Web y Caja tienen su propio perfil (Asistente, Reportes a Germán y TI); Precios Equipo Mitre, no."""
+    return "Mostrador Web" if activo(WEB) else "Caja" if activo(CAJA) else None
+
+
+def sin_escaner() -> bool:
+    """Mostrador Web y Caja: la entrada es solo el Asistente (sin el escáner de Precios Equipo Mitre)."""
+    return perfil_del_link() is not None
 
 
 def titulo_precios() -> str:
-    return "Mostrador Web" if activo(WEB) else "Precios Equipo Mitre"
+    return perfil_del_link() or "Precios Equipo Mitre"
 
 
 # Sin el marco de streamlit.app (/~/+/): ahí el navegador deja poner el cursor solo en la caja de escanear.
@@ -36,6 +50,7 @@ LINK_PRECIOS = BASE + "?consulta-precios"
 LINK_PLANILLA = BASE + "?planilla-trazabilidad"
 LINK_MOSTRADOR = BASE + "?mostrador"
 LINK_MOSTRADOR_WEB = BASE + "?mostrador-web"
+LINK_CAJA = BASE + "?caja"
 LINK_ESCANER_PRECIOS = BASE + "?consulta-precios"
 # Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
 # (ficha de 12 horas) y entra sin volver a pedir la contraseña.
@@ -125,7 +140,7 @@ LINK_OPINION = BASE + "?opinion"
 # El orden importa: ?mostrador-web también cuenta como Precios, así que va primero.
 def icono_pestana() -> str | None:
     from pathlib import Path
-    pares = ((WEB, "mostrador_web"), (MOSTRADOR, "mostrador"), (PLANILLA, "planilla_trazabilidad"),
+    pares = ((WEB, "mostrador_web"), (CAJA, "caja"), (MOSTRADOR, "mostrador"), (PLANILLA, "planilla_trazabilidad"),
              (CLIENTES, "consulta_clientes"), (PRECIOS, "precios_equipo_mitre"))
     for nombres, archivo in pares:
         if activo(nombres):

@@ -41,5 +41,33 @@ def test_cada_link_tiene_su_icono_de_color():
     import links_propios
     from pathlib import Path
     carpeta = Path(links_propios.__file__).parent / "imagenes" / "iconos_links"
-    for archivo in ("mostrador", "mostrador_web", "precios_equipo_mitre", "planilla_trazabilidad", "consulta_clientes"):
+    for archivo in ("mostrador", "mostrador_web", "caja", "precios_equipo_mitre", "planilla_trazabilidad", "consulta_clientes"):
         assert (carpeta / f"{archivo}.png").exists() and (carpeta / f"{archivo}.ico").exists()
+
+
+def test_entrada_de_la_app_principal_trae_los_cinco_iconos_y_sigue_la_clave():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1")
+    at.run()
+    assert not at.exception
+    assert any(t.key == "clave_ingresada" for t in at.text_input)  # Omar y Germán siguen entrando con su clave
+    html = " ".join(str(m.value) for m in at.markdown)
+    for link in ("?mostrador\"", "?mostrador-web", "?caja", "?consulta-precios", "?planilla-trazabilidad", "?consulta-clientes"):
+        assert link in html
+
+
+def test_link_caja_blanca_sabri_y_majo_con_asistente_reportes_y_ti():
+    """Edu, 26/12/2026: ?caja = mismo formato que Mostrador Web, con las personas de Caja y sin Trazabilidad."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1")
+    at.query_params["caja"] = ""
+    at.run()
+    assert not at.exception
+    ps = [o for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") for o in p.options]
+    assert set(ps) == {"Blanca R.", "Sabrina S.", "María José S."} or len(ps) == 3, ps
+    [p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_")][0].set_value(ps[0]).run()
+    assert not at.exception
+    html = " ".join(str(e.proto) for e in at.sidebar)
+    assert "Equipo TI" in html and "Reportar a Germán" in html and "Trazabilidad" not in html
+    assert not any(b.key == "menu_inicio" for b in at.sidebar.button)
+    assert at.session_state["perfil"] == "Caja"

@@ -42,6 +42,9 @@ PERFILES = {
     # (es solo de las farmacéuticas). Entran por el avatar; Asistente, Reportes a Germán y Equipo TI.
     "Mostrador Web": {"clave": "clave_mostrador_web", "ve": ["asistente", "reportes"], "abre": None,
                       "orden": ["asistente", "reportes", "ti"], "personas": ["Anita", "Cecilia", "Agustín", "Nicolás", "Juan Ca.", "Juan Cr.", "Ignacio G.", "Yasmin E."]},
+    # Edu, 26/12/2026: link ?caja (Blanca, Sabri y Majo): mismas opciones que Mostrador Web.
+    "Caja": {"clave": "clave_caja", "ve": ["asistente", "reportes"], "abre": None,
+             "orden": ["asistente", "reportes", "ti"], "personas": ["Blanca", "Sabri", "Majo"]},
     "Mostrador": {"clave": "clave_app", "ve": ["asistente", "trazabilidad", "reportes"], "abre": "trazabilidad",
                   # 17/12/2026 (Edu): al entrar con su nombre, lo primero es Trazabilidad (sacar o cargar la foto);
                   # después el Asistente, el reporte a Germán y contactar a Equipo TI. Sin Precios.
@@ -259,7 +262,7 @@ def al_entrar(nombre: str, persona: str | None = None) -> dict:
 
 # Un ícono por perfil para "Entraste como" (pedido de Edu, 4/12/2026).
 # Íconos de un solo dibujo: 🧑‍💻 en algunas PCs salía como dos dibujos encimados (4/12/2026).
-ICONOS = {"Mostrador": "💊", "Mostrador Web": "💊", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
+ICONOS = {"Mostrador": "💊", "Mostrador Web": "💊", "Caja": "💵", "Farmacéuticas": "⚕️", "Germán": "👔", "Omar": "💻",
           "Perfu, Caja, Repo y Mantenimiento": "🌸", "Repo y Mantenimiento": "📦", "Escáner de Precios": "📟"}
 
 

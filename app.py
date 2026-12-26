@@ -916,7 +916,7 @@ def _probar_clave(con_aviso: bool) -> None:
 def _entrar_por_dibujo(persona: str | None) -> None:
     """Precios Equipo Mitre: al tocar su dibujo, la persona inicia sesión con su perfil (Edu, 19/12/2026)."""
     entrada = {v[1]: v[0] for v in perfiles.ENTRADAS.values()}
-    nombre = entrada.get(persona or "")
+    nombre = links_propios.perfil_del_link() or entrada.get(persona or "")  # Mostrador Web y Caja: su propio perfil
     if nombre and persona in links_propios.personas_precios():
         st.session_state.update(perfiles.al_entrar(nombre, persona))
         for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
@@ -972,6 +972,28 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
                   args=(True,))
         if st.session_state.pop("clave_mal", False):
             st.error("Contraseña incorrecta.")
+    # Edu, 26/12/2026: abajo de la contraseña (Omar y Germán entran por acá como siempre), los íconos de colores de
+    # cada link para abrirlo directo.
+    _accesos = [("Mostrador", "mostrador", links_propios.LINK_MOSTRADOR),
+                ("Mostrador Web", "mostrador_web", links_propios.LINK_MOSTRADOR_WEB),
+                ("Precios Equipo Mitre", "precios_equipo_mitre", links_propios.LINK_PRECIOS),
+                ("Caja", "caja", links_propios.LINK_CAJA),
+                ("Planilla de Trazabilidad", "planilla_trazabilidad", links_propios.LINK_PLANILLA),
+                ("Consulta Clientes", "consulta_clientes", links_propios.LINK_CLIENTES)]
+    _celdas = ""
+    for _nombre, _arch, _url in _accesos:
+        _ruta = IMAGENES / "iconos_links" / f"{_arch}.png"
+        if _ruta.exists():
+            _celdas += (f'<a href="{_url}" target="_top" title="{_nombre}" aria-label="{_nombre}">'
+                        f'<img src="data:image/png;base64,{en_base64(_ruta)}" alt="{_nombre}"></a>')
+    if _celdas:
+        st.markdown('<div class="accesos-links-titulo" translate="no">Entrá directo a tu link</div>'
+                    f'<div class="accesos-links" translate="no">{_celdas}</div>'
+                    "<style>.accesos-links-titulo { text-align: center; font-weight: 800; color: #5d3a6b; margin: 1.2rem 0 .5rem; }"
+                    ".accesos-links { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; }"
+                    ".accesos-links a { display: block; width: 5.2rem; }"
+                    ".accesos-links img { width: 100%; height: auto; border-radius: 1.1rem; box-shadow: 0 2px 8px #0003; }</style>",
+                    unsafe_allow_html=True)
     components.html(SCRIPT_CLAVE_SOLA, height=0)
     st.stop()
 
@@ -1533,7 +1555,7 @@ if st.query_params.get("seccion") in _SEC_VENTANA:
 # Link Mostrador/Ventas (Edu, 18/12/2026): la pantalla principal es Control de trazabilidad; el menú ☰ lleva al resto.
 # Mostrador Web (Edu, 26/12/2026): en el menú solo Reportar a Germán, Equipo TI, Códigos y Salir; sin Inicio ni "Abrir en otra
 # ventana" (la app principal no es para ellos). Para volver al Asistente desde una opción hay un botón arriba.
-WEB_LINK = links_propios.activo(links_propios.WEB) and bool(PERFIL)
+WEB_LINK = links_propios.sin_escaner() and bool(PERFIL)  # Mostrador Web y Caja
 LINK_MOSTRADOR = links_propios.activo(links_propios.MOSTRADOR) and bool(PERFIL) and "modo_trazabilidad" in secciones_del_perfil()
 if LINK_MOSTRADOR and not any(st.session_state.get(k) for k in DESPLEGABLES):
     st.session_state["modo_trazabilidad"] = True
