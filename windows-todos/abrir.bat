@@ -6,7 +6,8 @@ if /i "%~1"=="mostrador" set "URL=%BASE%?mostrador"
 if /i "%~1"=="mostrador-web" set "URL=%BASE%?mostrador-web"
 if /i "%~1"=="precios" set "URL=%BASE%?consulta-precios"
 if /i "%~1"=="planilla" set "URL=%BASE%?planilla-trazabilidad"
-if /i "%~1"=="clientes" (set "URL=%BASE%?consulta-clientes" & set "MODO=quiosco")
+if /i "%~1"=="clientes" set "URL=%BASE%?consulta-clientes"
+if /i "%~1"=="clientes" set "MODO=quiosco"
 if not defined URL (echo Falta decir cual abrir & pause & exit /b)
 set "PERFIL=%LOCALAPPDATA%\LaEsquina-%~1"
 set "NAV="
@@ -19,11 +20,14 @@ if not defined NAV if exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrom
 if not defined NAV if exist "%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe" set "NAV=%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"
 if not defined NAV (echo No encontre Edge ni Chrome. Avisale a Omar. & pause & exit /b)
 set "COMUN=--user-data-dir="%PERFIL%" --no-first-run --disable-features=Translate"
-if "%MODO%"=="quiosco" (
-  rem Pantalla completa. Para salir: Alt + F4
-  set "PAGINA=file:///%~dp0pantalla-inicio.html"
-  set "PAGINA=%PAGINA:\=/%"
-  if defined EDGE (start "" "%NAV%" --kiosk "%PAGINA%" --edge-kiosk-type=fullscreen %COMUN% --overscroll-history-navigation=0 --disable-pinch) else (start "" "%NAV%" --kiosk "%PAGINA%" %COMUN% --overscroll-history-navigation=0 --disable-pinch)
-) else (
-  start "" "%NAV%" --app="%URL%" %COMUN%
-)
+if "%MODO%"=="quiosco" goto quiosco
+start "" "%NAV%" --app="%URL%" %COMUN%
+exit /b
+
+:quiosco
+rem Pantalla completa. Para salir: Alt + F4
+set "CARPETA=%~dp0"
+set "PAGINA=file:///%CARPETA:\=/%pantalla-inicio.html"
+set "TIPO="
+if defined EDGE set "TIPO=--edge-kiosk-type=fullscreen"
+start "" "%NAV%" --kiosk "%PAGINA%" %TIPO% %COMUN% --overscroll-history-navigation=0 --disable-pinch
