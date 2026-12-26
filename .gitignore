@@ -30,3 +30,4 @@ __pycache__/
 !static/
 !static/*.png
 !imagenes/iconos_links/*.png
+!consultas/Croquis_Gondola_OTC.jpg
