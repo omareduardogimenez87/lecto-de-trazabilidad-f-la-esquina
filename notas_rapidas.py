@@ -10,7 +10,9 @@ un texto JSON; al cambiar, se anota en la planilla y se vuelve a dibujar el relo
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
+import re
 
 import pandas as pd
 import streamlit as st
@@ -32,8 +34,57 @@ def _leer() -> pd.DataFrame:
         return pd.DataFrame(columns=registro.COLUMNAS_NOTAS_RELOJ)
 
 
+@st.cache_data(ttl=20, show_spinner=False)
+def _leer_agenda() -> pd.DataFrame:
+    try:
+        return registro.leer_agenda_reloj()
+    except Exception:
+        return pd.DataFrame(columns=registro.COLUMNAS_AGENDA_RELOJ)
+
+
 def olvidar() -> None:
     _leer.clear()
+    _leer_agenda.clear()
+
+
+# ---- Agenda del calendario (Edu, 26/12/2026): anotaciones por día, con hora y recordatorio opcionales ----
+MAX_AGENDA = 300
+DIAS_ATRAS = 45  # no se mandan al reloj las anotaciones más viejas que esto
+
+
+def agenda_vigentes(df: pd.DataFrame, autor: str, hoy: dt.date | None = None) -> list[dict]:
+    """Las anotaciones que puede ver `autor` (las suyas y las del equipo), sin las borradas ni las muy viejas."""
+    if df is None or df.empty:
+        return []
+    hoy = hoy or dt.date.today()
+    corte = (hoy - dt.timedelta(days=DIAS_ATRAS)).isoformat()
+    borradas = set(df.loc[df["accion"] == "borrar", "id"])
+    salida = []
+    for f in df[df["accion"] == "nueva"].itertuples():
+        if f.id in borradas or not f.texto.strip() or f.dia < corte:
+            continue
+        if f.alcance == "equipo" or f.autor == autor:
+            salida.append({"id": f.id, "dia": f.dia, "hora": f.hora, "aviso": f.aviso == "1" and bool(f.hora),
+                           "alcance": f.alcance, "autor": f.autor, "texto": f.texto, "mia": f.autor == autor})
+    return salida[-MAX_AGENDA:]
+
+
+def agenda_para_reloj(autor: str) -> str:
+    return json.dumps(agenda_vigentes(_leer_agenda(), autor), ensure_ascii=False).replace("</", "<\\/")
+
+
+def _dia_valido(dia) -> str | None:
+    if not isinstance(dia, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia):
+        return None
+    try:
+        dt.date.fromisoformat(dia)
+    except ValueError:
+        return None
+    return dia
+
+
+def _hora_valida(hora) -> str:
+    return hora if isinstance(hora, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", hora) else ""
 
 
 def vigentes(df: pd.DataFrame, autor: str) -> list[dict]:
@@ -72,6 +123,21 @@ def _recibir(autor: str) -> None:
         texto = str(orden.get("texto", "")).strip()[:MAX_TEXTO]
         if texto:
             registro.anotar_nota_reloj(autor, "equipo" if orden.get("alcance") == "equipo" else "personal", texto)
+    elif orden.get("op") in ("agenda_add", "agenda_edit"):
+        dia, texto = _dia_valido(orden.get("dia")), str(orden.get("texto", "")).strip()[:100]
+        if dia and texto:
+            if orden["op"] == "agenda_edit":  # solo edita quien la escribió
+                mias = {a["id"] for a in agenda_vigentes(_leer_agenda(), autor) if a["mia"]}
+                if str(orden.get("id")) not in mias:
+                    return
+                registro.borrar_agenda_reloj(str(orden["id"]), autor)
+            hora = _hora_valida(orden.get("hora"))
+            registro.anotar_agenda_reloj(autor, "equipo" if orden.get("alcance") == "equipo" else "personal", dia, hora,
+                                         bool(orden.get("aviso")) and bool(hora), texto)
+    elif orden.get("op") == "agenda_del":
+        mias = {a["id"] for a in agenda_vigentes(_leer_agenda(), autor) if a["mia"]}
+        if str(orden.get("id")) in mias:
+            registro.borrar_agenda_reloj(str(orden["id"]), autor)
     elif orden.get("op") == "del":
         mias = {n["id"] for n in vigentes(_leer(), autor) if n["mia"]}
         if str(orden.get("id")) in mias:  # solo borra quien la escribió
