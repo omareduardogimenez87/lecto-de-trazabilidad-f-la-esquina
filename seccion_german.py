@@ -527,6 +527,9 @@ def mandar(usuarios: dict | None = None) -> None:
     quien = persona["nombre"] if persona else None
     if not persona:  # primero la persona; recién después las opciones de reporte (pedido de Edu, 2/12)
         return
+    import chat_german  # PRUEBA de Edu (26/12): chat estilo WhatsApp; el reporte de siempre sigue debajo
+    if chat_german.abrir_chat(persona):
+        return
     ayuda = ("Un faltante, un pedido de reposición, una sugerencia, un pedido de reposición de insumos o un reclamo: le llega a "
              "Germán con tu nombre, tu puesto y la fecha.")
     elegido = st.session_state.get("pedido_tipo")
