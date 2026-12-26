@@ -33,8 +33,9 @@ def test_abre_sin_contrasena_y_solo_silvia_y_yessi(tmp_path, monkeypatch):
     assert not any(b.key in ("pl_guardar", "pl_act") for b in at.button)
     assert not any("archivados" in str(e.proto).lower() for e in at.main)
     import planilla_simple
-    assert planilla_simple.QUIENES_MOSTRADOR == ["Silvia", "Yessi", "Heber", "Omar"]
-    assert at.pills(key="pl_quien_0").options == ["Silvia", "Yessi"] or len(at.pills(key="pl_quien_0").options) == 4
+    assert planilla_simple.QUIENES_MOSTRADOR == ["Silvia", "Yessi", "Heber", "Fernanda", "Claudia", "Omar"]
+    assert len(at.pills(key="pl_quien_0").options) == 4  # Ventas (con Omar); las farmacéuticas van en su propio grupo
+    assert len(at.pills(key="pl_quien_1").options) == 2
 
 
 def test_menu_con_lo_pedido(tmp_path, monkeypatch):
@@ -118,3 +119,20 @@ def test_menu_otros_links_en_mostrador_y_planilla_solo_para_omar(tmp_path, monke
     at = _app(tmp_path, monkeypatch)
     at.pills(key="pl_quien_0").set_value("Omar G.").run()
     assert "Planilla de Trazabilidad" in " ".join(str(e.proto) for e in at.sidebar)
+
+
+def test_farmaceuticas_en_mostrador_ven_su_planilla_y_el_resto_no(tmp_path, monkeypatch):
+    """Edu (26/12/2026): Fernanda y Claudia están en ?mostrador con su planilla completa y 📷/🖼️ arriba de la lista;
+    Silvia y los demás no ven trazabilidad."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_1").set_value("Fernanda").run()
+    assert not at.exception
+    assert any("para revisar" in m.value for m in at.markdown)
+    assert {"AAA111", "BBB222"} & {c.value for c in at.code}
+    claves = [str(getattr(e, "key", "")) for e in at.main]
+    assert [k for k in at.get("file_uploader")]  # 📷 y 🖼️ están
+    orden = [str(e.proto) for e in at.main]
+    assert min(i for i, t in enumerate(orden) if "Cámara" in t) < min(i for i, t in enumerate(orden) if "AAA111" in t or "BBB222" in t)
+    at2 = _app(tmp_path, monkeypatch)
+    at2.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    assert not any("para revisar" in m.value for m in at2.markdown)

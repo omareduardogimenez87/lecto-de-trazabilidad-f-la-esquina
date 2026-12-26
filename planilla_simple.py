@@ -25,7 +25,8 @@ import perfiles
 from lector import registro
 
 QUIENES = ["Fernanda", "Claudia"]
-QUIENES_MOSTRADOR = ["Silvia", "Yessi", "Heber", "Omar"]  # ?mostrador (Edu, 19/12/2026; Omar se suma el 26/12/2026)
+# ?mostrador (Edu, 19/12/2026; Omar y las farmacéuticas se suman el 26/12/2026). Fernanda y Claudia ven acá su planilla completa.
+QUIENES_MOSTRADOR = ["Silvia", "Yessi", "Heber", "Fernanda", "Claudia", "Omar"]
 APP_PRINCIPAL = "https://trazabilidad-mitre.streamlit.app/"
 POR_GRUPO = 5  # los pendientes se abren de a 5 (Edu, 19/12/2026)
 
@@ -341,7 +342,8 @@ def mostrar() -> None:
     import links_propios
     links_propios.aplicar("planilla")  # fondo naranja suave y letra de máquina (Edu, 18/12/2026)
     st.markdown(ESTILO, unsafe_allow_html=True)
-    if links_propios.activo(links_propios.MOSTRADOR):
+    # Edu, 26/12/2026: en ?mostrador, Fernanda y Claudia ven su planilla completa; el resto, solo cargar códigos.
+    if links_propios.activo(links_propios.MOSTRADOR) and quien_actual() not in QUIENES:
         _mostrar_mostrador()
         return
     components.html(_BARRA_AVANCE, height=0)
@@ -355,12 +357,14 @@ def mostrar() -> None:
     except Exception:
         st.error("⏳ La planilla de Google está ocupada. Esperá unos segundos y tocá 🔄.")
         st.button("🔄 Actualizar")
+        _cargar_codigos(quien)
         pendientes = None
     if pendientes is not None:
         pendientes = pendientes.sort_values("fecha_registro", ascending=False)
         if pendientes.empty:
             with st.container(key="pl_fijo"):
                 quien = _preguntar_quien()
+            _cargar_codigos(quien)  # Edu, 26/12/2026: 📷 Cámara y 🖼️ Galería arriba, no perdidos abajo
             st.success("🎉 No hay nada para revisar.")
         else:
             tildados = []
@@ -376,6 +380,7 @@ def mostrar() -> None:
                     h2.markdown("**N° de serie**")
                     h3.markdown("**GTIN**")
                     h4.markdown("**Fecha**  \n**Subió**")
+            _cargar_codigos(quien)  # Edu, 26/12/2026: 📷 Cámara y 🖼️ Galería arriba, antes de la lista
             filas = list(pendientes.itertuples())
             ultimo = (len(filas) - 1) // POR_GRUPO
             abierto = st.session_state.get("pl_abierto", 0)  # número de grupo abierto (-1: todos cerrados)
@@ -405,6 +410,5 @@ def mostrar() -> None:
                 st.button(f"💾 Guardar los tildados ({len(tildados)})", type="primary", use_container_width=True,
                           disabled=not tildados or not quien, on_click=_guardar,
                           args=(tildados,), key="pl_guardar")
-        _cargar_codigos(quien)
         st.button("🔄 Actualizar", key="pl_act")
     _archivados()
