@@ -1798,7 +1798,7 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     assert not [t for t in at.text_input if t.key == "clave_ingresada" and t.label != "Tu nombre"]  # sin contraseña (solo "Entrar con tu nombre" en el ☰)
     assert not [b for b in at.button if b.key == "ingresar_app"]  # sin botones grandes en la página
     assert not at.main.get("link_button")
-    assert any("Precios Equipo Mitre" in m.value for m in at.markdown)  # título arriba (en la barra, con CSS)
+    assert any("Precios Salón/Repo" in m.value for m in at.markdown)  # título arriba (en la barra, con CSS)
     assert at.get("file_uploader")  # el 📷 de la caja usa este botón escondido (Edu, 18/12/2026)
     urls = [l.proto.url for l in at.sidebar.get("link_button")]  # menú escondido (Edu, 18/12/2026)
     assert not any("seccion=precios" in u or "seccion=reportes" in u for u in urls)  # Edu, 19/12: se abren adentro, con el nombre
@@ -1836,7 +1836,7 @@ def test_consulta_de_precios_solo_precio_sin_ingresar():
 
 def test_nombres_viejos_de_los_links_siguen_andando():
     """Edu (18/12/2026): ?consulta y ?verificador (nombres viejos) siguen funcionando igual que los nuevos."""
-    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "Precios Equipo Mitre")):
+    for viejo, esperado in (("consulta", "Clientes Mi Esquina"), ("verificador", "Precios Salón/Repo")):
         at = AppTest.from_file(APP, default_timeout=60)
         at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_lista_precios="precios", entran_todos_los_perfiles=True)
         at.query_params[viejo] = ""

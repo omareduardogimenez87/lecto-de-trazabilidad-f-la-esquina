@@ -11,7 +11,7 @@ from pathlib import Path
 CARPETA = Path(__file__).parent
 
 PIEL = {"muy_clara": "#fbe6d6", "clara": "#f6d9c4", "media_clara": "#efc6a4", "media": "#e8b994", "morena": "#c98e63"}
-PELO = {"rubio": "#f1cb5a", "colorado": "#d2552a", "castano": "#7a4a2a", "castano_claro": "#a0703f",
+PELO = {"rubio": "#f1cb5a", "colorado": "#d2552a", "castano": "#7a4a2a", "castano_claro": "#a0703f", "castano_rubio": "#c9a35c",
         "negro": "#2e2522", "canoso": "#c9c4bf"}
 
 # Ropa por sector y un detalle chiquito abajo a la derecha.
@@ -47,6 +47,8 @@ PERSONAS = {
     "juan_cr": ("Ventas", "clara", "castano_claro", "varon", False, False, None, None, "ancho"),  # un poco más morrudo
     "ignacio": ("Ventas", "media_clara", "negro", "varon", True, False, NEGRO, NEGRO),
     "yasmin": ("Ventas", "clara", "negro", "largo", False, False, None, None),
+    # Germán Francavilla ("Germán F.", Repo/Carga): castaño clarito tirando a rubio, poco pelo y un poco enrulado, anteojos, blanco, flaco.
+    "german_f": ("Repo/Carga", "clara", "castano_rubio", "ralo", True, False, None, None, True),
     "omar": ("Ventas", "media", "castano", "varon", False, False, None, None),
     "blanca": ("Caja", "clara", "castano", "largo", False, False, BLANCO, VERDE),  # uniforme blanco como las otras cajeras (Edu, 4/12/2026)
     "sabri": ("Caja", "clara", "rubio", "largo", False, False, BLANCO, VERDE),
@@ -102,6 +104,10 @@ def avatar(sector: str, piel: str, pelo: str, peinado: str, anteojos: bool, barb
         "largo": f'<path d="M13 15c1-5 4-7 7-7s6 2 7 7c-3-1-5-3-6-5-1 3-5 5-8 5z" fill="{c_pelo}"/>',
         "corto": f'<path d="M12.6 17c-.6-6 3-9.5 7.4-9.5s8 3.5 7.4 9.5c-1-2.5-2.5-4.5-4-5.3-2.5 1.6-7 2.2-9.2 1.5-.8 1-1.3 2.3-1.6 3.8z" fill="{c_pelo}"/>',
         "colita": f'<path d="M13 15.5c.8-5 4-7.5 7-7.5s6.2 2.5 7 7.5c-2.5-2-4.5-3.5-7-4-2.5.5-4.5 2-7 4z" fill="{c_pelo}"/>',
+        # poco pelo y un poco enrulado (Germán F., 26/12/2026): gorrito finito arriba con rulitos
+        "ralo": (f'<path d="M14 14.6c.8-3.6 3.2-5.6 6-5.6s5.2 2 6 5.6c-1.6-1.6-3.6-2.4-6-2.4s-4.4.8-6 2.4z" fill="{c_pelo}"/>'
+                 f'<g fill="{c_pelo}"><circle cx="15.2" cy="12.6" r="1.7"/><circle cx="18.2" cy="10.6" r="1.7"/>'
+                 f'<circle cx="21.8" cy="10.6" r="1.7"/><circle cx="24.8" cy="12.6" r="1.7"/></g>'),
         "varon": f'<path d="M13 15.5c-.3-5 3-8 7-8s7.3 3 7 8c-1-2-2.2-3.4-3.5-4-2 .9-5.5 1-7.5.4-1.4.8-2.4 2-3 3.6z" fill="{c_pelo}"/>',
     }[peinado]
     opacidad = ' opacity=".45"' if barba == "poca" else ""

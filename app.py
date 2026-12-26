@@ -976,7 +976,7 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
     # cada link para abrirlo directo.
     _accesos = [("Mostrador", "mostrador", links_propios.LINK_MOSTRADOR),
                 ("Mostrador Web", "mostrador_web", links_propios.LINK_MOSTRADOR_WEB),
-                ("Precios Equipo Mitre", "precios_equipo_mitre", links_propios.LINK_PRECIOS),
+                ("Precios Salón/Repo", "precios_equipo_mitre", links_propios.LINK_PRECIOS),
                 ("Caja", "caja", links_propios.LINK_CAJA),
                 ("Planilla de Trazabilidad", "planilla_trazabilidad", links_propios.LINK_PLANILLA),
                 ("Consulta Clientes", "consulta_clientes", links_propios.LINK_CLIENTES)]
@@ -1421,9 +1421,7 @@ zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de un
 if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.get("persona_activa"):
     # Edu, 19/12/2026: al elegir el avatar en Precios Equipo Mitre, "Bienvenido/a" + el nombre, arriba de todo.
     with zona_volver:
-        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))}</b> 👋</div>'
-                    "<style>.bienvenida { text-align: center; font-family: 'Palatino Linotype', Georgia, serif; font-size: 1.5rem;"
-                    " color: #0D47A1; margin: .2rem 0 .4rem; } .bienvenida b { font-style: italic; }</style>",
+        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))}</b> 👋</div>' + links_propios.estilo_bienvenida(),
                     unsafe_allow_html=True)
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
@@ -4725,7 +4723,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
             with st.expander("Acceso a otras Apps", icon=IC["apps"], key="menu_otros_accesos"):
                 st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
-                st.link_button("Precios Equipo Mitre", links_propios.LINK_PRECIOS, icon=IC["equipo"], width="stretch")
+                st.link_button("Precios Salón/Repo", links_propios.LINK_PRECIOS, icon=IC["equipo"], width="stretch")
                 st.link_button("Planilla de trazabilidad", links_propios.LINK_PLANILLA, icon=IC["planilla"], width="stretch")
                 st.link_button("Mostrador", links_propios.LINK_MOSTRADOR, icon=IC["mostrador"], width="stretch")
         elif _PRECIOS_CON_SESION and not WEB_LINK:  # Edu, 24/12/2026: en Precios Equipo Mitre el ☰ trae el acceso a Auto Consultas Clientes

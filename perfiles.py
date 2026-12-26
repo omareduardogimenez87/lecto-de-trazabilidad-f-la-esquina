@@ -43,8 +43,9 @@ PERFILES = {
     "Mostrador Web": {"clave": "clave_mostrador_web", "ve": ["asistente", "reportes"], "abre": None,
                       "orden": ["asistente", "reportes", "ti"], "personas": ["Anita", "Cecilia", "Agustín", "Nicolás", "Juan Ca.", "Juan Cr.", "Ignacio G.", "Yasmin E."]},
     # Edu, 26/12/2026: link ?caja (Blanca, Sabri y Majo): mismas opciones que Mostrador Web.
-    "Caja": {"clave": "clave_caja", "ve": ["asistente", "reportes"], "abre": None,
-             "orden": ["asistente", "reportes", "ti"], "personas": ["Blanca", "Sabri", "Majo"]},
+    # Edu (26/12/2026): Caja ve además Precios (Gestión de Precios).
+    "Caja": {"clave": "clave_caja", "ve": ["asistente", "precios", "reportes"], "abre": None,
+             "orden": ["asistente", "precios", "reportes", "ti"], "personas": ["Blanca", "Sabri", "Majo"]},
     "Mostrador": {"clave": "clave_app", "ve": ["asistente", "trazabilidad", "reportes"], "abre": "trazabilidad",
                   # 17/12/2026 (Edu): al entrar con su nombre, lo primero es Trazabilidad (sacar o cargar la foto);
                   # después el Asistente, el reporte a Germán y contactar a Equipo TI. Sin Precios.
@@ -74,7 +75,7 @@ PERFILES = {
     # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     # 17/12/2026 (Edu): Gastón y Analía entran con su nombre; menú: Asistente, Reportes a Germán y Equipo TI. Sin Precios.
     "Repo y Mantenimiento": {"clave": "clave_repo_mant", "ve": ["asistente", "reportes"], "abre": None,
-                             "orden": ["asistente", "reportes", "ti"], "personas": ["Gastón", "Analía"]},
+                             "orden": ["asistente", "reportes", "ti"], "personas": ["Gastón", "Analía", "Germán F."]},
     "Perfu, Caja, Repo y Mantenimiento": {"clave": "clave_precios", "ve": ["precios", "asistente", "reportes"],
                                  "abre": "precios", "orden": ["precios", "asistente", "reportes", "trazabilidad"],
                                  "primero": "precios",  # Edu, 14/12/2026: lo primero es el escáner de Precios
@@ -130,7 +131,7 @@ ENTRADAS = {
     "roc": ("Germán", "Germán"), "omar": ("Omar", "Omar"),
     "joha": ("Perfu, Caja, Repo y Mantenimiento", "Johana"), "flor": ("Perfu, Caja, Repo y Mantenimiento", "Flor"), "dai": ("Perfu, Caja, Repo y Mantenimiento", "Daiana"),
     "sol": ("Perfu, Caja, Repo y Mantenimiento", "Sol"), "blanca": ("Perfu, Caja, Repo y Mantenimiento", "Blanca"), "sabri": ("Perfu, Caja, Repo y Mantenimiento", "Sabri"),
-    "majo": ("Perfu, Caja, Repo y Mantenimiento", "Majo"), "gasti": ("Repo y Mantenimiento", "Gastón"), "ana": ("Repo y Mantenimiento", "Analía"),
+    "majo": ("Perfu, Caja, Repo y Mantenimiento", "Majo"), "gasti": ("Repo y Mantenimiento", "Gastón"), "ana": ("Repo y Mantenimiento", "Analía"), "franca": ("Repo y Mantenimiento", "Germán F."),
 }
 
 

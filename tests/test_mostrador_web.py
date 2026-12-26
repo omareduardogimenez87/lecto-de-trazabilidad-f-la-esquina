@@ -71,3 +71,32 @@ def test_link_caja_blanca_sabri_y_majo_con_asistente_reportes_y_ti():
     assert "Equipo TI" in html and "Reportar a Germán" in html and "Trazabilidad" not in html
     assert not any(b.key == "menu_inicio" for b in at.sidebar.button)
     assert at.session_state["perfil"] == "Caja"
+
+
+def test_caja_tambien_lleva_precios_y_la_bienvenida_usa_el_color_del_link():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1")
+    at.query_params["caja"] = ""
+    at.run()
+    ps = [o for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") for o in p.options]
+    [p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_")][0].set_value(ps[0]).run()
+    assert not at.exception
+    html = " ".join(str(e.proto) for e in at.sidebar)
+    assert "Gestión de Precios" in html
+    main = " ".join(str(m.value) for m in at.markdown)
+    assert "Bienvenido/a" in main and "#F07D1E" in main and "-webkit-text-stroke" in main
+
+
+def test_precios_salon_repo_sin_cajeras_y_con_german_f_que_no_es_el_roc():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1", clave_german="roc1")
+    at.query_params["consulta-precios"] = ""
+    at.run()
+    assert not at.exception
+    ps = [o for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") for o in p.options]
+    assert "Germán F." in ps and not {"Blanca R.", "Sabrina S.", "María José S."} & set(ps), ps
+    [p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_") and "Germán F." in p.options][0].set_value("Germán F.").run()
+    assert not at.exception
+    assert at.session_state["perfil"] == "Repo y Mantenimiento"  # no hereda la bandeja ni el perfil del ROC
+    assert at.session_state["persona_activa"] == "Germán F."
+    assert not at.session_state["german_ok"] if "german_ok" in at.session_state else True
