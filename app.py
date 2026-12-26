@@ -782,6 +782,27 @@ def estilo_reporte_german() -> str:
             " [data-testid='stSidebar'] .st-key-menu_reporte_german_pl summary p::after { content:' 📝'; }</style>")
 
 
+def menu_otros_links(actual: str | None, con_planilla: bool = False, clave: str = "menu_otros_links") -> None:
+    """Desplegable del ☰ con los íconos de colores de los otros links (Edu, 26/12/2026). Va en el menú de todos los links
+    menos el de clientes. La Planilla (trazabilidad) solo con con_planilla=True: la ven solo las farmacéuticas y Omar."""
+    filas = ""
+    for _k, _nombre, _url in links_propios.links_del_menu(actual, con_planilla):
+        _ruta = IMAGENES / "iconos_links" / f"{_k}.png"
+        if _ruta.exists():
+            filas += (f'<a class="otro-link" href="{_url}" target="_top"><img src="data:image/png;base64,{en_base64(_ruta)}" alt="">'
+                      f'<span>{html.escape(_nombre)}</span></a>')
+    if not filas:
+        return
+    with st.expander("Otros links", icon="🔗", key=clave):
+        st.markdown(f'<div class="otros-links" translate="no">{filas}</div>'
+                    "<style>.otros-links { display: flex; flex-direction: column; gap: .45rem; padding-bottom: .6rem; }"
+                    ".otro-link { display: flex; align-items: center; gap: .6rem; text-decoration: none !important; color: inherit !important;"
+                    " font-weight: 700; padding: .2rem; border-radius: .7rem; }"
+                    ".otro-link:hover { background: #0000000d; }"
+                    ".otro-link img { width: 2.4rem; height: 2.4rem; border-radius: .6rem; box-shadow: 0 1px 4px #0003; }</style>",
+                    unsafe_allow_html=True)
+
+
 def machete_wifi() -> None:
     """Edu, 21/12/2026: desplegable del ☰ con el cartel/QR del WiFi de la farmacia (red y contraseña a la vista)."""
     foto = IMAGENES / "cartel_wifi.jpg"
@@ -1321,6 +1342,8 @@ if links_propios.planilla_activa():
         if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
             st.link_button("Iniciar sesión en la app principal", links_propios.LINK_APP, icon=IC["sesion"],
                            use_container_width=True)
+        # Edu, 26/12/2026: desplegable con los íconos de colores de los otros links (la Planilla, solo para Omar o desde la propia).
+        menu_otros_links(links_propios.clave_del_link(), con_planilla=(_quien_pl == "Omar"))
     # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
     # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.
     st.markdown("""<style>
@@ -4720,14 +4743,10 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         machete_wifi()
-        if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
-            with st.expander("Acceso a otras Apps", icon=IC["apps"], key="menu_otros_accesos"):
-                st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
-                st.link_button("Precios Salón/Repo", links_propios.LINK_PRECIOS, icon=IC["equipo"], width="stretch")
-                st.link_button("Planilla de trazabilidad", links_propios.LINK_PLANILLA, icon=IC["planilla"], width="stretch")
-                st.link_button("Mostrador", links_propios.LINK_MOSTRADOR, icon=IC["mostrador"], width="stretch")
-        elif _PRECIOS_CON_SESION and not WEB_LINK:  # Edu, 24/12/2026: en Precios Equipo Mitre el ☰ trae el acceso a Auto Consultas Clientes
-            st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
+        if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026; con íconos de colores el 26/12/2026)
+            menu_otros_links(None, con_planilla=True, clave="menu_otros_accesos")
+        elif _PRECIOS_CON_SESION:  # Precios Salón/Repo, Mostrador Web y Caja (Edu, 26/12/2026)
+            menu_otros_links(links_propios.clave_del_link())
     _oyente_cerrar_menu()
     if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION and not WEB_LINK:  # Mostrador Web: solo el Asistente (Edu, 26/12/2026)
         # Inicio de Precios Equipo Mitre con sesión: el escáner de siempre (título en la barra, reloj, Felices Fiestas).

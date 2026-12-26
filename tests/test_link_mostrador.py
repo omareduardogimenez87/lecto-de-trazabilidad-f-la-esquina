@@ -106,3 +106,15 @@ def test_menu_de_omar_trae_iniciar_sesion_en_la_app_principal(tmp_path, monkeypa
     at.pills(key="pl_quien_0").set_value("Omar G.").run()
     assert not at.exception
     assert "Iniciar sesión en la app principal" in " ".join(str(e.proto) for e in at.sidebar)
+
+
+def test_menu_otros_links_en_mostrador_y_planilla_solo_para_omar(tmp_path, monkeypatch):
+    """Edu, 26/12/2026: el ☰ trae un desplegable con los íconos de colores de los otros links; la Planilla, solo para Omar."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    html = " ".join(str(e.proto) for e in at.sidebar)
+    assert "Otros links" in html and "Mostrador Web" in html and "Planilla de Trazabilidad" not in html
+    assert "otro-link" in html and "?mostrador\"" not in html.split("otros-links")[1]  # no se lista a sí mismo
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Omar G.").run()
+    assert "Planilla de Trazabilidad" in " ".join(str(e.proto) for e in at.sidebar)

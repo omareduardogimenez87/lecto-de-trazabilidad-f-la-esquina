@@ -30,6 +30,7 @@ def test_menu_sin_inicio_y_con_boton_para_volver_al_asistente():
     assert "reloj_visible" in claves and "icono_qr" in claves  # el reloj y el QR se mantienen (Edu, 26/12/2026)
     assert not any("escaner_equipo" in str(getattr(e, "key", "")) for e in at.main)  # solo el Asistente, sin escáner
     assert "Abrir en otra ventana" not in html and "Acceso a otras Apps" not in html and "Auto Consultas Clientes" not in html
+    assert "Otros links" in html and "Planilla de Trazabilidad" not in html and "Consulta Clientes" in html  # los otros links, sin la Planilla
     at.button(key="menu_modo_german").click().run()
     volver = [b for b in at.button if b.key == "volver_menu_arriba"]
     assert volver and volver[0].label == "◂ Volver al Asistente"

@@ -177,3 +177,20 @@ def estilo_bienvenida() -> str:
             f" font-weight: 800; font-size: 1.7rem; letter-spacing: -.02em; color: {color_del_link()}; margin: .2rem 0 .4rem;"
             " -webkit-text-stroke: 1.4px #000; paint-order: stroke fill; text-shadow: 0 1px 0 #000a; }"
             " .bienvenida b { font-style: normal; } </style>")
+
+
+# Menú "Otros links" (Edu, 26/12/2026): en el ☰ de todos los links, menos Consulta Clientes, un desplegable con los íconos de
+# colores para ir a los demás. La Planilla (trazabilidad) solo la ve quien ya puede (farmacéuticas, Omar): ver menu_otros_links.
+def clave_del_link() -> str | None:
+    pares = ((WEB, "mostrador_web"), (CAJA, "caja"), (MOSTRADOR, "mostrador"), (PLANILLA, "planilla_trazabilidad"),
+             (CLIENTES, "consulta_clientes"), (PRECIOS, "precios_equipo_mitre"))
+    return next((clave for nombres, clave in pares if activo(nombres)), None)
+
+
+def links_del_menu(actual: str | None, con_planilla: bool = False) -> list[tuple[str, str, str]]:
+    """[(clave, nombre, dirección)] de los otros links, sin el actual y sin la Planilla salvo que corresponda."""
+    todos = [("mostrador", "Mostrador", LINK_MOSTRADOR), ("mostrador_web", "Mostrador Web", LINK_MOSTRADOR_WEB),
+             ("caja", "Caja", LINK_CAJA), ("precios_equipo_mitre", "Precios Salón/Repo", LINK_PRECIOS),
+             ("planilla_trazabilidad", "Planilla de Trazabilidad", LINK_PLANILLA),
+             ("consulta_clientes", "Consulta Clientes", LINK_CLIENTES)]
+    return [t for t in todos if t[0] != actual and (con_planilla or t[0] != "planilla_trazabilidad")]
