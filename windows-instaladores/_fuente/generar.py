@@ -32,7 +32,7 @@ set "TIPO=--edge-kiosk-type=fullscreen"
         t+='start "" "%%NAV%%" --app="%s" %%COMUN%%\n'%url
     return t.replace('\n','\r\n').encode()
 HEAD='''@echo off
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText('%~f0'); iex ($t.Split(('#'+'PS'+'#'))[1])"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText('%~f0'); iex (($t -split ('#'+'PS'+'#'))[1])"
 echo.
 pause
 exit /b
