@@ -17,6 +17,7 @@ CARPETA = Path(__file__).parent / "windows-instaladores"
 NAVEGADORES = ("Chrome", "Edge")
 # Nombre que se ve -> parte del nombre de archivo (ver generar.py)
 LINKS = {
+    "App principal": "App-Principal",
     "Mostrador": "Mostrador",
     "Mostrador Web": "Mostrador-Web",
     "Caja": "Caja",
