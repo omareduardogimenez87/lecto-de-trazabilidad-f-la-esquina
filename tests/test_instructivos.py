@@ -198,3 +198,12 @@ def test_dimol_con_limite_de_compra():
 
     hallados = instructivos.buscar(instructivos.leer(), "dimol", date(2026, 12, 27))
     assert hallados and "solo con el DNI" in hallados[0].texto and "$25.000" in hallados[0].texto and "$15.000" not in hallados[0].texto
+
+
+def test_ospif_e_iosfa_no_se_reciben_salvo_alto_costo():
+    from datetime import date
+
+    lista = instructivos.leer()
+    for q in ("ospif", "iosfa"):
+        hallados = instructivos.buscar(lista, q, date(2026, 12, 27))
+        assert any("alto costo" in i.texto and "planes especiales" in i.texto for i in hallados), q

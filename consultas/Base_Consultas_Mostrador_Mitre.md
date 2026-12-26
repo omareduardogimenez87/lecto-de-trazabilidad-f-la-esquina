@@ -225,12 +225,12 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Servicio Penitenciario Federal | ✅ Sí | Compañía (manuscrito) | SIN VAL | Plataforma SINVAL (https://sinval.ddaval.com.ar/) | Confirmado por Edu 18/12/2026: primero se valida en la plataforma SINVAL |
 | **Galeno** | ❌ No | — | — | — | Hasta nuevo aviso |
 | **Policía Federal** | ❌ No | — | — | — | Suspendida hasta nuevo aviso |
-| **OSPIF** | ❌ No | — | — | — | Por ahora no. Desde 01/09/2026 solo La Esquina SRL, Norte, Chasqui, Belgrano, Termas 1 y Fernández |
+| **OSPIF** | ❌ No | — | — | — | Por ahora no, **salvo alto costo y planes especiales** (Edu, 26/12/2026). Desde 01/09/2026 solo La Esquina SRL, Norte, Chasqui, Belgrano, Termas 1 y Fernández |
 | **VITTA** | ❌ No | — | — | — | Solo 25 de Mayo y Avellaneda. Se escribe VITTA (confirmado por Edu; el Instructivo pone "VITA") |
 | Unión Personal | ❌ No figura | — | — | — | No confundir con el coseguro UPCN, que sí va |
 | Osalara | ❌ No figura | — | — | — | Ver 4.4 |
 | ART (todas) | ⚠️ No figuran | — | — | — | Falta confirmar si la Mitre atiende alguna ART |
-| Iosfa | ❌ No figura | — | — | — | No se recibe (confirmado por Edu, 14/12/2026) |
+| Iosfa | ❌ No figura | — | — | — | No se recibe (confirmado por Edu, 14/12/2026), **salvo alto costo y planes especiales** (Edu, 26/12/2026) |
 
 > ⚠️ "Otros convenios" (Gerdanna a Bramed): en el cartel es un bloque sin título. Falta confirmar si es convenio directo.
 > ⚠️ PAMI y MPN por FACAF vs por Colegio/COFA: falta saber qué cambia en la práctica.
