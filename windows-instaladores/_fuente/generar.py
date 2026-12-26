@@ -1,5 +1,5 @@
 import base64,os
-R=os.path.dirname(os.path.abspath(__file__))+'/'
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
 N=R+'_fuente/'
 b64=lambda p:base64.b64encode(open(p,'rb').read()).decode()
 abrir=b64(N+'abrir.bat'); html=b64(N+'pantalla-inicio.html')
