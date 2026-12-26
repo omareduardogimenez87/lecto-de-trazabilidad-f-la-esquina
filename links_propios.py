@@ -119,3 +119,16 @@ def rotulo_menu() -> None:
 
 OPINION = ("opinion",)  # QR del salón: encuesta de estrellas en el celular del cliente (Edu, 24/12/2026)
 LINK_OPINION = BASE + "?opinion"
+
+
+# Ícono de la pestaña de cada link (Edu, 26/12/2026): un color por link (herramientas/armar_iconos_links.py).
+# El orden importa: ?mostrador-web también cuenta como Precios, así que va primero.
+def icono_pestana() -> str | None:
+    from pathlib import Path
+    pares = ((WEB, "mostrador_web"), (MOSTRADOR, "mostrador"), (PLANILLA, "planilla_trazabilidad"),
+             (CLIENTES, "consulta_clientes"), (PRECIOS, "precios_equipo_mitre"))
+    for nombres, archivo in pares:
+        if activo(nombres):
+            ruta = Path(__file__).parent / "imagenes" / "iconos_links" / f"{archivo}.png"
+            return str(ruta) if ruta.exists() else None
+    return None

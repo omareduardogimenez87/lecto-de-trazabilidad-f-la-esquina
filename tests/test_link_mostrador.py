@@ -95,3 +95,14 @@ def test_otro_pide_nombre_queda_una_semana_y_omar_decide(tmp_path, monkeypatch):
     registro.anotar_otro("Luis", "borrar", "x1")
     otros_temporales.olvidar()
     assert "Luis" not in otros_temporales.nombres()
+
+
+def test_menu_de_omar_trae_iniciar_sesion_en_la_app_principal(tmp_path, monkeypatch):
+    """Edu, 26/12/2026: solo Omar ve, en el ☰ de ?mostrador, el acceso a la app principal."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    assert "app principal" not in " ".join(str(e.proto) for e in at.sidebar)
+    at = _app(tmp_path, monkeypatch)  # otra sesión: ahora entra Omar
+    at.pills(key="pl_quien_0").set_value("Omar G.").run()
+    assert not at.exception
+    assert "Iniciar sesión en la app principal" in " ".join(str(e.proto) for e in at.sidebar)

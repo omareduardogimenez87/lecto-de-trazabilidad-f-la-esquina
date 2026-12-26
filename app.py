@@ -123,7 +123,7 @@ def en_base64(archivo: Path) -> str:
 
 st.set_page_config(
     page_title="App Compa IA F La Esquina",
-    page_icon=str(ICONO_APP) if ICONO_APP.exists() else (str(ICONO) if ICONO.exists() else "💊"),
+    page_icon=links_propios.icono_pestana() or (str(ICONO_APP) if ICONO_APP.exists() else (str(ICONO) if ICONO.exists() else "💊")),
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -1293,6 +1293,11 @@ if links_propios.planilla_activa():
                        use_container_width=True)
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"],
+                           use_container_width=True)
+        # Edu, 26/12/2026: solo cuando entró Omar, un acceso para iniciar sesión en la app principal (sigue pidiendo la
+        # contraseña ahí). Los demás del mostrador no lo ven.
+        if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
+            st.link_button("Iniciar sesión en la app principal", links_propios.LINK_APP, icon=IC["sesion"],
                            use_container_width=True)
     # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
     # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.

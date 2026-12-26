@@ -9,7 +9,7 @@ La captura original no se guarda en el repositorio (tiene precios y ofertas que 
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 RAIZ = Path(__file__).resolve().parent.parent
 VERDE = (15, 91, 63)
@@ -47,20 +47,56 @@ def poner_iconos(fondo: Image.Image, captura: Image.Image, lugares) -> Image.Ima
     return base.convert("RGB")
 
 
+def lockup(ancho: int) -> Image.Image:
+    """Logo de la farmacia + "la esquina" (letra manuscrita de la marca) + la dirección de la web, en verde oscuro."""
+    logo = Image.open(RAIZ / "imagenes" / "icono.png").convert("RGBA")
+    marca = Image.open(RAIZ / "imagenes" / "marca_de_agua.png").convert("RGBA")
+    alfa = marca.getchannel("A")
+    alfa = alfa.crop(alfa.getbbox())
+    texto = alfa.crop((int(alfa.width * .27), 0, alfa.width, alfa.height))  # solo "la esquina", sin el logo calado
+    texto = texto.crop(texto.getbbox())
+    alto = 300  # se arma a este tamaño y al final se achica al ancho pedido
+    logo = logo.resize((alto, alto), Image.LANCZOS)
+    texto = texto.resize((int(texto.width * alto * .75 / texto.height), int(alto * .75)), Image.LANCZOS)
+    tinta = Image.new("RGBA", texto.size, VERDE + (255,))
+    tinta.putalpha(texto.point(lambda v: min(255, int(v * 8))))  # la marca de agua es muy clara: se refuerza
+    web = "farmacialaesquina.com.ar"
+    fuente = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 52)
+    hueco = 40
+    ancho_fila = alto + hueco + tinta.width
+    base = Image.new("RGBA", (ancho_fila, alto + 90), (0, 0, 0, 0))
+    base.alpha_composite(logo, (0, 0))
+    base.alpha_composite(tinta, (alto + hueco, int(alto * .12)))
+    d = ImageDraw.Draw(base)
+    d.text(((ancho_fila - d.textlength(web, font=fuente)) / 2, alto + 20), web, font=fuente, fill=VERDE + (255,))
+    return base.resize((ancho, int(base.height * ancho / base.width)), Image.LANCZOS)
+
+
+def poner_lockup(fondo: Image.Image, lugares) -> Image.Image:
+    base = fondo.convert("RGBA")
+    for x, y, ancho in lugares:
+        capa = Image.new("RGBA", base.size, (0, 0, 0, 0))
+        capa.alpha_composite(lockup(ancho).filter(ImageFilter.GaussianBlur(1.2)), (x, y))
+        capa.putalpha(capa.getchannel("A").point(lambda a: int(a * .85)))  # suave, como el resto
+        base.alpha_composite(capa)
+    return base.convert("RGB")
+
+
 def armar(origen: Path) -> list[Path]:
     captura = Image.open(origen).convert("RGB")
     portada = difuso(captura.crop(CONTENIDO))  # 1080 x 1768
     # Celular: vertical
     cel = portada.resize((720, 1179), Image.LANCZOS)
-    cel = poner_iconos(cel, captura, [("whatsapp", 40, 70, 170), ("carrito", 420, 210, 190), ("whatsapp", 470, 560, 140),
-                                      ("carrito", 40, 520, 150), ("whatsapp", 120, 880, 150), ("carrito", 430, 930, 170),
-                                      ("whatsapp", 300, 1060, 100)])
+    cel = poner_iconos(cel, captura, [("whatsapp", 40, 70, 170), ("carrito", 420, 200, 190), ("whatsapp", 560, 700, 110),
+                                      ("carrito", 40, 720, 140), ("whatsapp", 300, 820, 110), ("carrito", 560, 830, 120)])
+    cel = poner_lockup(cel, [(100, 930, 520), (100, 470, 520)])
     # PC: ancha (la portada a todo el ancho, una franja con los banners)
     ancho = portada.resize((1600, int(portada.height * 1600 / portada.width)), Image.LANCZOS)
     franja = ancho.crop((0, 250, 1600, 1150))
     pc = poner_iconos(franja, captura, [("whatsapp", 60, 70, 200), ("carrito", 560, 120, 220), ("whatsapp", 1120, 90, 180),
-                                        ("carrito", 1340, 400, 200), ("whatsapp", 300, 440, 170), ("carrito", 40, 600, 180),
+                                        ("carrito", 1340, 400, 200), ("whatsapp", 300, 440, 170), ("carrito", 560, 520, 140),
                                         ("whatsapp", 820, 620, 210), ("carrito", 1180, 720, 150)])
+    pc = poner_lockup(pc, [(780, 200, 700), (40, 690, 640)])
     salidas = []
     for im, nombre in ((cel, "fondo_mostrador_web.jpg"), (pc, "fondo_mostrador_web_pc.jpg")):
         destino = RAIZ / "imagenes" / nombre

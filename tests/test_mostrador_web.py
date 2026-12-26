@@ -35,3 +35,11 @@ def test_menu_sin_inicio_y_con_boton_para_volver_al_asistente():
     assert volver and volver[0].label == "◂ Volver al Asistente"
     volver[0].click().run()
     assert not at.exception
+
+
+def test_cada_link_tiene_su_icono_de_color():
+    import links_propios
+    from pathlib import Path
+    carpeta = Path(links_propios.__file__).parent / "imagenes" / "iconos_links"
+    for archivo in ("mostrador", "mostrador_web", "precios_equipo_mitre", "planilla_trazabilidad", "consulta_clientes"):
+        assert (carpeta / f"{archivo}.png").exists() and (carpeta / f"{archivo}.ico").exists()
