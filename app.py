@@ -1517,6 +1517,9 @@ if st.query_params.get("seccion") in _SEC_VENTANA:
     st.session_state[_SEC_VENTANA[st.query_params["seccion"]]] = True
     st.query_params.pop("seccion", None)
 # Link Mostrador/Ventas (Edu, 18/12/2026): la pantalla principal es Control de trazabilidad; el menú ☰ lleva al resto.
+# Mostrador Web (Edu, 26/12/2026): en el menú solo Reportar a Germán, Equipo TI, Códigos y Salir; sin Inicio ni "Abrir en otra
+# ventana" (la app principal no es para ellos). Para volver al Asistente desde una opción hay un botón arriba.
+WEB_LINK = links_propios.activo(links_propios.WEB) and bool(PERFIL)
 LINK_MOSTRADOR = links_propios.activo(links_propios.MOSTRADOR) and bool(PERFIL) and "modo_trazabilidad" in secciones_del_perfil()
 if LINK_MOSTRADOR and not any(st.session_state.get(k) for k in DESPLEGABLES):
     st.session_state["modo_trazabilidad"] = True
@@ -4625,7 +4628,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
     with st.sidebar:
         st.markdown("### ☰ Menú")
         st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_precios() + estilo_menu_angosto(), unsafe_allow_html=True)
-        if not LINK_MOSTRADOR:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
+        if not LINK_MOSTRADOR and not WEB_LINK:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
             st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
         for _c in secciones_del_perfil():
             if LINK_MOSTRADOR and _c not in ("modo_german", "modo_trazabilidad"):
@@ -4660,7 +4663,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             else:
                 st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina, args=(_c,), width="stretch",
                           type="primary" if _activa else "secondary")
-            if LINK_MOSTRADOR:
+            if LINK_MOSTRADOR or WEB_LINK:
                 continue
             st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
                         f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
@@ -4682,7 +4685,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         elif _PRECIOS_CON_SESION:  # Edu, 24/12/2026: en Precios Equipo Mitre el ☰ trae el acceso a Auto Consultas Clientes
             st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
     _oyente_cerrar_menu()
-    if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION:
+    if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION and not WEB_LINK:  # Mostrador Web: solo el Asistente (Edu, 26/12/2026)
         # Inicio de Precios Equipo Mitre con sesión: el escáner de siempre (título en la barra, reloj, Felices Fiestas).
         seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo=links_propios.titulo_precios(), equipo=True,
                                                     segundos=seccion_precios.SEGUNDOS_EQUIPO)
@@ -4724,7 +4727,9 @@ if PAGINA:
                 " .st-key-volver_precios button { min-height: 2rem; padding: .1rem .7rem; width: auto; }"
                 " .st-key-volver_precios button p { font-size: .85rem !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
-      if not LINK_MOSTRADOR and not (EN_MENU and not ESCANER):
+      if WEB_LINK:  # sin 🏠 Inicio en el menú: así se vuelve al Asistente (Edu, 26/12/2026)
+        st.button("◂ Volver al Asistente", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
+      elif not LINK_MOSTRADOR and not (EN_MENU and not ESCANER):
         st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
 
 
