@@ -17,7 +17,9 @@ def test_faltante_completo_con_articulo_de_zafiro(monkeypatch):
     g = lambda t, m: guardados.append((t, m))
     cg.avanzar(e, "1", g)
     assert e["paso"] == "producto"
-    cg.avanzar(e, "tafirol", g)
+    cg.buscar_en_vivo(e, "ta")  # menos de 3 letras: no busca
+    assert e["sugeridos"] == []
+    cg.buscar_en_vivo(e, "tafirol")
     assert e["sugeridos"] == [Z]
     cg.elegir_sugerido(e, 0)
     assert e["paso"] == "cantidad"  # el ID y el código ya se completaron solos

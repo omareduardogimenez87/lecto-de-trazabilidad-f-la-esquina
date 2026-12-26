@@ -125,12 +125,12 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         if elegido in seccion_german.TIPOS_CON_PRODUCTOS:
             e["paso"] = "producto"
             e["hist"].append(("bot", f"{seccion_german.etiqueta_tipo(elegido)} 👍\n¿Qué artículo es? Escribí el nombre, el ID o "
-                                     "el código de barras y tocá Enter: te voy mostrando cuáles coinciden."))
+                                     "el código de barras: desde la 3ª letra te voy mostrando cuáles coinciden mientras escribís."))
         else:
             e["paso"] = "mensaje"
             e["hist"].append(("bot", f"{seccion_german.etiqueta_tipo(elegido)} 👍\nContame el mensaje para Germán:"))
     elif paso == "producto":
-        hallados = _buscar(texto)
+        hallados = _buscar(texto)  # (el chat real usa buscar_en_vivo; esto es el respaldo con Enter)
         if len(hallados) == 1 and texto.isdigit():
             _elegir_articulo(e, hallados[0])
         elif hallados:
@@ -167,6 +167,30 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
             e["hist"].append(("bot", _menu_tipos()))
         else:
             e["hist"].append(("bot", "Escribí *sí* para enviar o *no* para cancelar.".replace("*", "")))
+
+
+def buscar_en_vivo(e: dict, texto: str) -> None:
+    """Paso 'producto': mientras se escribe (el navegador manda el texto tras una pausa corta, desde la 3ª letra)
+    se actualizan las sugerencias sin anotar nada en el chat. Un código de barras entero (6+ cifras) se elige solo."""
+    texto = (texto or "").strip()
+    e["ultimo_texto"] = texto
+    hallados = _buscar(texto) if len(texto) >= 3 else []
+    if len(hallados) == 1 and texto.isdigit() and len(texto) >= 6:
+        e["hist"].append(("yo", texto))
+        _elegir_articulo(e, hallados[0])
+        return
+    e["sugeridos"] = hallados
+
+
+def usar_lo_escrito(e: dict) -> None:
+    texto = e.get("ultimo_texto", "").strip()
+    if not texto:
+        return
+    e["hist"].append(("yo", texto))
+    e["prod"]["nombre"] = texto
+    e["sugeridos"] = []
+    e["hist"].append(("bot", "Lo anoto como lo escribiste."))
+    _siguiente_pregunta(e)
 
 
 def elegir_sugerido(e: dict, n: int) -> None:
@@ -206,6 +230,24 @@ ESTILO = f"""<style>
 </style>"""
 
 
+# Mientras se escribe el artículo: tras una pausa de 0,45 s y desde la 3ª letra, el navegador "aprieta Enter" solo y la
+# app actualiza las sugerencias (mismo recurso que el escáner de Precios). Un solo escuchador por recarga.
+SCRIPT_EN_VIVO = """<script>
+const doc = window.parent.document;
+function al_escribir(e) {
+  const caja = e.target;
+  if (!caja.closest || !caja.closest('.st-key-chat_g_txt')) return;
+  clearTimeout(window.parent.__chat_g_reloj);
+  if ((caja.value || '').trim().length < 3) return;
+  window.parent.__chat_g_reloj = setTimeout(() => caja.dispatchEvent(new KeyboardEvent('keydown',
+    {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true})), 450);
+}
+if (window.parent.__chat_g_in) doc.removeEventListener('input', window.parent.__chat_g_in, true);
+window.parent.__chat_g_in = al_escribir;
+doc.addEventListener('input', al_escribir, true);
+</script>"""
+
+
 def _html(e: dict) -> str:
     burbujas = "".join(f'<div class="wa-b wa-{q}">{html.escape(t)}</div>' for q, t in e["hist"])
     aviso = ("" if GUARDAR_REAL else '<div class="wa-aviso">🧪 PRUEBA: lo que mandes acá no llega a la bandeja real</div>')
@@ -217,13 +259,12 @@ def _html(e: dict) -> str:
 def _al_enter(persona: dict) -> None:
     e = st.session_state[CLAVE]
     texto = st.session_state.get("chat_g_txt", "")
-    if e["paso"] == "producto" and e["sugeridos"] and texto.strip().isdigit() and 1 <= int(texto) <= len(e["sugeridos"]):
-        elegir_sugerido(e, int(texto) - 1)
-    elif e["paso"] == "producto" and e["sugeridos"] and texto.strip() == "0":
-        e["hist"].append(("yo", e.get("ultimo_texto", "")))
-        e["prod"]["nombre"] = e.get("ultimo_texto", "")
-        e["sugeridos"] = []
-        _siguiente_pregunta(e)
+    if e["paso"] == "producto":
+        if len(texto.strip()) == 1 and texto.strip().isdigit() and 1 <= int(texto) <= len(e["sugeridos"]):
+            elegir_sugerido(e, int(texto) - 1)
+        else:
+            buscar_en_vivo(e, texto)
+            return  # el texto queda en la caja para seguir escribiendo
     else:
         def guardar(tipo, texto_):
             if GUARDAR_REAL:
@@ -235,6 +276,7 @@ def _al_enter(persona: dict) -> None:
 
 def _al_tocar(n: int) -> None:
     elegir_sugerido(st.session_state[CLAVE], n)
+    st.session_state["chat_g_txt"] = ""
 
 
 def _al_tocar_tipo(n: int, persona: dict) -> None:
@@ -255,15 +297,23 @@ def chat(persona: dict) -> None:
             cols[i % 2].button(f"{i + 1}. {seccion_german.etiqueta_tipo(t)}", key=f"chat_g_t{i}", width="stretch",
                                on_click=_al_tocar_tipo, args=(i + 1, persona))
     if e["paso"] == "producto":
+        if not e["sugeridos"]:
+            st.caption("🔎 Escribí el nombre, el ID o el código: busco solo desde la 3ª letra.")
         for i, z in enumerate(e["sugeridos"]):
             st.button(f"{i + 1}. {_nombre_de(z)}" + (f" · {z['laboratorio']}" if z.get("laboratorio") else ""),
                       key=f"chat_g_s{i}", width="stretch", on_click=_al_tocar, args=(i,))
+        if len((st.session_state.get("chat_g_txt") or "").strip()) >= 3:
+            st.button("✏️ Usar lo que escribí, tal cual", key="chat_g_tal_cual", width="stretch",
+                      on_click=lambda: usar_lo_escrito(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
     if e["paso"] == "confirmar":
         c1, c2 = st.columns(2)
         c1.button("✅ Sí, enviar y finalizar", key="chat_g_si", type="primary", width="stretch",
                   on_click=lambda: st.session_state.update(chat_g_txt="sí") or _al_enter(persona))
         c2.button("✖ No", key="chat_g_no", width="stretch",
                   on_click=lambda: st.session_state.update(chat_g_txt="no") or _al_enter(persona))
+    if e["paso"] == "producto":
+        import streamlit.components.v1 as components
+        components.html(SCRIPT_EN_VIVO, height=0)
     st.text_input("Escribí tu respuesta y tocá Enter", key="chat_g_txt", on_change=_al_enter, args=(persona,),
                   placeholder="Escribí un mensaje…", label_visibility="collapsed")
     st.caption("Escribí *cancelar* en cualquier momento para empezar de nuevo.")
