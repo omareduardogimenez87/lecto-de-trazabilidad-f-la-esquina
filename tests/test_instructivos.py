@@ -173,3 +173,10 @@ def test_iosep_plan_materno_pide_la_autorizacion_con_vigencia():
     hallados = instructivos.buscar(instructivos.leer(), "plan materno", date(2026, 12, 24))
     assert any("Materno" in i.titulo for i in hallados)
     assert any("vigencia" in i.texto.lower() for i in hallados if "Materno" in i.titulo)
+
+
+def test_convenio_central_cordoba_explica_la_cuenta_y_la_cuota():
+    from datetime import date
+
+    hallados = instructivos.buscar(instructivos.leer(), "central cordoba", date(2026, 12, 27))
+    assert hallados and "neto" in hallados[0].texto and "cuota" in hallados[0].texto and "PAMI" in hallados[0].texto

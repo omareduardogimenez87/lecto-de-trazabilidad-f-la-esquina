@@ -258,6 +258,24 @@ Para que organicen bien los envíos, tené en cuenta este cronograma:
 - Para hacer el vale en Zafiro: **Ctrl+E** (ver "Pedido con vale de entrega").
 - ⚠️ A confirmar con Germán: de qué droguería/proveedor es este cronograma, y si el viernes 25 y el domingo 27 no hay envíos (el aviso no lo aclara).
 
+## Convenio con Central Córdoba (socios): descuentos
+claves: central cordoba, club central cordoba, socio central cordoba, convenio central cordoba, cacentralcordoba
+estado: ⚠️ hoja de la farmacia pasada por Edu (26/12/2026), sin fecha y gastada: a confirmar con Edu y Germán que siga vigente
+**Cuánto se descuenta**
+1. **Perfumería:** 10 % en todos los productos.
+2. **Medicamentos sin obra social:** 15 %.
+3. **Medicamentos con obra social:** 10 %, **excepto PAMI** (con PAMI no hay descuento).
+- **La cuenta en medicamentos:** el descuento se aplica sobre el **monto neto que queda después de la obra social (o prepaga)**, no sobre el precio de lista. Ejemplo inventado: medicamento de $10.000 con obra social que cubre el 40 % → el socio paga $6.000 → el 10 % se calcula sobre esos $6.000 ($600) → paga **$5.400**.
+
+**Cuándo NO se aplica**
+- Si el producto **está en oferta**, no se aplica el descuento del convenio.
+- Solo se aplica pagando en **efectivo (contado) o con tarjeta de débito**.
+
+**Antes de descontar**
+4. El socio tiene que **acreditar que es socio** mostrando su **tarjeta de identificación o el DNI**. El beneficio es **personal e intransferible**.
+5. **Verificar que esté al día con la cuota:** entrar a la página del club (https://cacentralcordoba.com/#/loginautogestion), poner el **DNI del socio** y ver si figura con alguna cuota vencida. Si tiene cuota vencida, **no está al día y no corresponde aplicarle los descuentos**.
+- ⚠️ A confirmar con Germán: cómo se carga el descuento en Zafiro (qué plan o bono se usa) y si sigue vigente el convenio. No se inventa.
+
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
 estado: ⚠️ de tus notas
