@@ -50,6 +50,17 @@ def cambios_de_precio_hoy() -> tuple[str, ...]:
     return tuple(f"cambio:{f.fecha}|{f.codigo}|{f.nuevo}" for f in hoy.itertuples())
 
 
+def zafiro_cargado_hoy() -> tuple[str, ...]:
+    """Reporte de cambios de precio de Zafiro cargado hoy (Edu, 26/12/2026)."""
+    try:
+        from lector import zafiro
+
+        hoy = registro.ahora().date().isoformat()
+        return tuple(f"zafiro:{c['carga']}" for c in zafiro.cargas() if c["carga"] == hoy)
+    except Exception:
+        return ()
+
+
 def ofertas_del_dia(ofertas, hoy) -> tuple[str, ...]:
     """Ofertas que empiezan hoy o terminan hoy (sin llamadas a Google: salen de los Excel ya cargados)."""
     ids = []
@@ -69,7 +80,7 @@ def avisos(secciones: list[str], es_german: bool, ofertas, hoy) -> dict[str, tup
     if "modo_entrada" in secciones:
         novedades["modo_entrada"] = _borradores_pendientes()
     if "modo_precios" in secciones:
-        novedades["modo_precios"] = ofertas_del_dia(ofertas, hoy) + cambios_de_precio_hoy()
+        novedades["modo_precios"] = ofertas_del_dia(ofertas, hoy) + cambios_de_precio_hoy() + zafiro_cargado_hoy()
     return {clave: ids for clave, ids in novedades.items() if ids}
 
 

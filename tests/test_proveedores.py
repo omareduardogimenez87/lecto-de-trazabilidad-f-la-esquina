@@ -116,17 +116,17 @@ def test_precio_temporal_de_laboratorio(monkeypatch):
     sel = at.selectbox(key="lab_articulo_0")
     effaclar = next(o for o in sel.options if "3337872411083" in o)
     at.selectbox(key="lab_articulo_0").select(effaclar).run()
-    at.number_input(key="lab_precio_0").set_value(30000.0).run()
+    at.number_input(key="lab_precio_0").set_value(30124.0).run()
     at.button(key="lab_guardar_0").click().run()
     assert not at.exception
     filas = registro.leer_borradores()
-    assert filas["estado"].tolist() == [registro.TEMPORAL] and filas["precio"].tolist() == ["30000.00"]
+    assert filas["estado"].tolist() == [registro.TEMPORAL] and filas["precio"].tolist() == ["30124.00"]
     # Ya se usa en los carteles con precio.
     con = [o for o in carteles.con_precios_cargados(seccion_precios._de_proveedores(seccion_precios._mtime(
         proveedores.ARCHIVO), _date(2026, 12, 15)), dict(seccion_precios._precios_cargados()))
-           if o.precio == 30000.0]  # el cargado manda sobre el de Zafiro
-    assert [o.codigo for o in con] == ["3337872411083"] and con[0].precio == 30000.0
-    assert carteles.cartel_de(con[0]).oferta < 30000
+           if o.precio == 30124.0]  # el cargado manda sobre el de Zafiro
+    assert [o.codigo for o in con] == ["3337872411083"] and con[0].precio == 30124.0
+    assert carteles.cartel_de(con[0]).oferta < 30124.0
     # Omar lo corrige y lo aprueba.
     b = filas.to_dict("records")[0]
     seccion_precios._decidir(b, registro.APROBADO, 32000.0, None)

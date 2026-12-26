@@ -1,0 +1,18 @@
+{
+ "cargas": [
+  {
+   "carga": "2026-12-17",
+   "desde": "2026-12-16",
+   "hasta": "2026-12-17",
+   "cantidad": 4185,
+   "nota": "Listado completo + reporte de cambios"
+  },
+  {
+   "carga": "2026-12-26",
+   "desde": "2026-12-18",
+   "hasta": "2026-12-24",
+   "cantidad": 6385,
+   "nota": "Reporte de cambios de precios + lista completa del 26/12"
+  }
+ ]
+}

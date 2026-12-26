@@ -794,7 +794,7 @@ def test_enemol_sin_oferta_trae_el_precio_de_zafiro_en_el_escaner():
     # 14/12/2026: sin oferta pero en Zafiro, entra solo como cartel de precio regular, listo para imprimir.
     ultimo = at.session_state["tanda"][-1]
     # (Enemol está en el vademécum de Vale Salud: entra como oferta con su %; ver el test de Vale Salud)
-    assert ultimo["oferta"].origen in ("precio", "vale_salud") and abs(ultimo["oferta"].precio - 17959.78) < 0.01
+    assert ultimo["oferta"].origen in ("precio", "vale_salud") and abs(ultimo["oferta"].precio - 18202.24) < 0.01
     assert any("1 cartel(es) listo(s)" in m.value for m in at.markdown)
 
 
@@ -806,8 +806,8 @@ def test_asistente_muestra_precio_zafiro_y_vale_salud():
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     textos = " ".join(m.value for m in at.markdown)
-    assert "Precio Zafiro: \\$ 17.960" in textos
-    assert "Con Vale Salud 20 %: \\$ 14.368" in textos
+    assert "Precio Zafiro: \\$ 18.202" in textos
+    assert "Con Vale Salud 20 %: \\$ 14.562" in textos
 
 
 def test_asistente_busca_por_nombre_en_la_lista_de_zafiro():
@@ -839,7 +839,7 @@ def test_enemol_sin_carteles_amarillo_ni_celeste_y_con_el_precio_una_sola_vez():
 def test_zafiro_ficha_trae_nombre_laboratorio_y_precio():
     from lector import zafiro
     z = zafiro.ficha("7792183201345")
-    assert z["producto"] == "ENEMOL" and z["laboratorio"] == "Gador" and z["precio"] == 17959.78
+    assert z["producto"] == "ENEMOL" and z["laboratorio"] == "Gador" and z["precio"] == 18202.24
     assert zafiro.ficha("0000000000000") is None
 
 
@@ -1390,3 +1390,22 @@ def test_suerox_sin_oferta_y_a_retirar(monkeypatch):
     assert o.origen == "precio" and not o.descuento
     grupos = carteles.retirar_por_fecha(word + excel, carteles.tanda_anterior(), date(2026, 12, 24), 3)
     assert any(f == date(2026, 12, 24) and any("SUEROX" in n for n in n_) for f, n_ in grupos)
+
+
+def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
+    """Edu (26/12/2026): el botón de cambios de precio dice cuándo se cargaron y el período de los cambios."""
+    from lector import zafiro
+    c = zafiro.cargas()[0]
+    assert c["carga"] == "2026-12-26" and zafiro.rotulo_carga(c) == "Cargados el 26/12 · cambios del 18/12 al 24/12"
+    assert zafiro.cambios() and all(f["carga"] == "2026-12-26" for f in zafiro.cambios())
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    boton = next(b for b in at.button if b.key == "herr_cambiosz")
+    assert "Cargados el 26/12" in boton.label
+    herramienta(at, "cambiosz")
+    assert not at.exception
+    assert any("Última carga: Cargados el 26/12" in m.value for m in at.markdown)
+    assert at.dataframe
