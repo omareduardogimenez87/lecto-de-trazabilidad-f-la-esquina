@@ -42,7 +42,7 @@ import streamlit.components.v1 as components
 
 from lector import pedidos_asistente
 from lector import codigos_operacion
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
+from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, venta_libre, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
 import animaciones_carga
 import animacion
 import en_linea
@@ -3237,6 +3237,26 @@ def mostrar_beneficios(producto: str, laboratorio: str) -> None:
         st.success("  \n".join(lineas))
 
 
+def mostrar_venta_libre(pregunta: str) -> list:
+    """Primero de todo: el producto pasó a VENTA LIBRE y no se vende con descuento de obra social, aunque venga en la
+    receta (pedido de Edu, 26/12/2026; lista de la farmacia, Resol. ANMAT 4714/2026). Manda sobre el cartel "SÍ cubre"."""
+    hallados = venta_libre.agrupar(venta_libre.buscar(pregunta))
+    if not hallados:
+        return []
+    nombres = sorted({h.producto for h in hallados})
+    lineas = "".join(f"<li><b>{respuesta.esc(h.producto)}</b> {respuesta.esc(h.presentacion)} · ID {h.id}</li>"
+                     for h in hallados[:12])
+    mas = f"<div>…y {len(hallados) - 12} presentaciones más de la lista.</div>" if len(hallados) > 12 else ""
+    st.markdown(respuesta.cartel(
+        "no", f"🚫 VENTA LIBRE: {respuesta.esc(', '.join(nombres))} NO se vende con descuento de obra social",
+        "Aunque esté en la receta de una obra social, <b>no se carga el descuento de la obra social</b>: se vende como "
+        "venta libre. Esto manda sobre cualquier cartel de cobertura.<ul style='margin:.3rem 0 .3rem 1rem'>"
+        f"{lineas}</ul>{mas}<small>Vale solo para estas presentaciones de la lista de la farmacia "
+        "(Resol. ANMAT 4714/2026); otras presentaciones de la misma marca, confirmalas en Zafiro.</small>"),
+        unsafe_allow_html=True)
+    return hallados
+
+
 def mostrar_bonos(pregunta: str, hoy) -> list:
     """Primero de todo, el código de descuento del laboratorio buscado ("andromaco", "hipoglos")."""
     de_bonos = bonos.buscar(bonos_cargados(consultas.ARCHIVO.stat().st_mtime if consultas.ARCHIVO.exists() else 0),
@@ -4383,6 +4403,8 @@ if consultas.ARCHIVO.exists():
                                              "No figura en el listado de médicos de la provincia cargado en la app."),
                             unsafe_allow_html=True)
             pregunta = ""
+        if pregunta.strip():
+            mostrar_venta_libre(pregunta)  # venta libre: va primero, antes de cualquier cartel de cobertura
         dni_med = padron.dni_con_medicamento(pregunta) if pregunta.strip() else None
         dni = dni_med[0] if dni_med else (padron.dni_de_la_pregunta(pregunta) if pregunta.strip() else None)
         if dni:

@@ -173,3 +173,47 @@ def test_iosep_plan_materno_pide_la_autorizacion_con_vigencia():
     hallados = instructivos.buscar(instructivos.leer(), "plan materno", date(2026, 12, 24))
     assert any("Materno" in i.titulo for i in hallados)
     assert any("vigencia" in i.texto.lower() for i in hallados if "Materno" in i.titulo)
+
+
+def test_convenio_central_cordoba_explica_la_cuenta_y_la_cuota():
+    from datetime import date
+
+    hallados = instructivos.buscar(instructivos.leer(), "central cordoba", date(2026, 12, 27))
+    assert hallados and "neto" in hallados[0].texto and "cuota" in hallados[0].texto and "PAMI" in hallados[0].texto
+
+
+def test_cierres_de_cuentas_corrientes():
+    from datetime import date
+
+    lista = instructivos.leer()
+    hoy = date(2026, 12, 27)
+    for q in ("cuenta corriente", "utefarma", "apops", "produnoa"):
+        assert any("Cuentas corrientes" in i.titulo for i in instructivos.buscar(lista, q, hoy)), q
+    texto = [i for i in instructivos.buscar(lista, "utefarma", hoy) if "Cuentas corrientes" in i.titulo][0].texto
+    assert "Esquina I y Esquina II" in texto and "Día 26" in texto
+
+
+def test_dimol_con_limite_de_compra():
+    from datetime import date
+
+    hallados = instructivos.buscar(instructivos.leer(), "dimol", date(2026, 12, 27))
+    assert hallados and "solo con el DNI" in hallados[0].texto and "$25.000" in hallados[0].texto and "$15.000" not in hallados[0].texto
+
+
+def test_ospif_e_iosfa_no_se_reciben_salvo_alto_costo():
+    from datetime import date
+
+    lista = instructivos.leer()
+    for q in ("ospif", "iosfa"):
+        hallados = instructivos.buscar(lista, q, date(2026, 12, 27))
+        assert any("alto costo" in i.texto and "planes especiales" in i.texto for i in hallados), q
+
+
+def test_osde_panales_tope_de_180():
+    from datetime import date
+
+    lista = instructivos.leer()
+    for q in ("osde pañales", "osde panales", "pañales osde"):
+        hallados = [i for i in instructivos.buscar(lista, q, date(2026, 12, 27)) if "pañales" in i.titulo]
+        assert hallados and "180" in hallados[0].texto, q
+    assert not any("pañales" in i.titulo for i in instructivos.buscar(lista, "pañales", date(2026, 12, 27)))  # solo con OSDE
