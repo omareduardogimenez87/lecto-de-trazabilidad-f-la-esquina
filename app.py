@@ -123,7 +123,7 @@ def en_base64(archivo: Path) -> str:
 
 st.set_page_config(
     page_title="App Compa IA F La Esquina",
-    page_icon=str(ICONO_APP) if ICONO_APP.exists() else (str(ICONO) if ICONO.exists() else "💊"),
+    page_icon=links_propios.icono_pestana() or (str(ICONO_APP) if ICONO_APP.exists() else (str(ICONO) if ICONO.exists() else "💊")),
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -227,19 +227,27 @@ if (!doc.getElementById('script-cargando-v10')) {
         .then(r => r.json()).then(j => { climaTxt = (COD[j.current.weather_code] || '🌡️') + ' ' + Math.round(j.current.temperature_2m) + '°'; }).catch(() => {});
     }
     traerClima(); setInterval(traerClima, 600000);
+    // Cuenta regresiva a Año Nuevo en hora de Argentina (UTC-3, sin horario de verano): días, horas, minutos y segundos.
+    function cuentaAnioNuevo() {
+      const y = new Date().getFullYear(), falta = Date.UTC(y + 1, 0, 1, 3, 0, 0) - Date.now();
+      if (falta <= 0) return '¡Feliz Año Nuevo!';
+      const t = Math.floor(falta / 1000), dd = Math.floor(t / 86400), hh = Math.floor(t % 86400 / 3600),
+            mm = Math.floor(t % 3600 / 60), ss = t % 60, dos = n => String(n).padStart(2, '0');
+      return 'Faltan ' + dd + (dd === 1 ? ' día ' : ' días ') + dos(hh) + ' h ' + dos(mm) + ' min ' + dos(ss) + ' s para Año Nuevo';
+    }
     function fiesta() {
       const f = new Date(), m = f.getMonth() + 1, d = f.getDate(), y = f.getFullYear();
       const dias = (mes, dia) => Math.round((new Date(y, mes - 1, dia) - new Date(y, m - 1, d)) / 86400000);
       if (m === 12 && d < 25) { const n = dias(12, 25); return '🎄 ' + (n === 1 ? 'Mañana es Navidad' : 'Faltan ' + n + ' días para Navidad'); }
       if (m === 12 && d === 25) return '🎄 ¡Feliz Navidad!';
-      if (m === 12 && d < 31) { const n = dias(12, 31) + 1; return '🥂 ' + (n === 1 ? 'Mañana es Año Nuevo' : 'Faltan ' + n + ' días para Año Nuevo'); }
-      if (m === 12) return '🥂 ¡Feliz Año Nuevo!';
-      if (m === 1 && d <= 6) return '🎉 ¡Feliz ' + y + '!';
+      if (m === 12) return '🥂 ' + cuentaAnioNuevo();  // Edu, 26/12/2026: cuenta regresiva en vivo con segundos
+      if (m === 1 && d <= 6) return '🎉 ¡Feliz Año Nuevo ' + y + '!';
       return '';
     }
     function pintarInfo() {
       const h = document.getElementById('aviso-hora');
       if (!h) return;
+      const fi = document.getElementById('aviso-fiesta'); if (fi && esNavidad()) fi.textContent = fiesta();
       h.textContent = new Date().toLocaleTimeString('es-AR', {timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false}) + ' hs' + (climaTxt ? '  ·  ' + climaTxt : '');
     }
     let reloj = null, rota = null, mira = null;
@@ -275,7 +283,7 @@ if (!doc.getElementById('script-cargando-v10')) {
       const a = siguienteAnimacion();
       c.innerHTML = '<div class="aviso-caja"><div class="aviso-escena">' + a.html + '</div>'
         + '<div class="aviso-info"><span id="aviso-hora"></span></div>'
-        + (esNavidad() ? '<div class="aviso-fiesta">' + fiesta() + '</div>' : '') + '</div>';
+        + (esNavidad() ? '<div class="aviso-fiesta" id="aviso-fiesta">' + fiesta() + '</div>' : '') + '</div>';
       document.body.appendChild(c);
       pintarInfo();
       // En una carga larga la animación va cambiando cada 2,5 segundos (Edu, 19/12/2026)
@@ -782,6 +790,27 @@ def estilo_reporte_german() -> str:
             " [data-testid='stSidebar'] .st-key-menu_reporte_german_pl summary p::after { content:' 📝'; }</style>")
 
 
+def menu_otros_links(actual: str | None, con_planilla: bool = False, clave: str = "menu_otros_links") -> None:
+    """Desplegable del ☰ con los íconos de colores de los otros links (Edu, 26/12/2026). Va en el menú de todos los links
+    menos el de clientes. La Planilla (trazabilidad) solo con con_planilla=True: la ven solo las farmacéuticas y Omar."""
+    filas = ""
+    for _k, _nombre, _url in links_propios.links_del_menu(actual, con_planilla):
+        _ruta = IMAGENES / "iconos_links" / f"{_k}.png"
+        if _ruta.exists():
+            filas += (f'<a class="otro-link" href="{_url}" target="_top"><img src="data:image/png;base64,{en_base64(_ruta)}" alt="">'
+                      f'<span>{html.escape(_nombre)}</span></a>')
+    if not filas:
+        return
+    with st.expander("Otros links", icon="🔗", key=clave):
+        st.markdown(f'<div class="otros-links" translate="no">{filas}</div>'
+                    "<style>.otros-links { display: flex; flex-direction: column; gap: .45rem; padding-bottom: .6rem; }"
+                    ".otro-link { display: flex; align-items: center; gap: .6rem; text-decoration: none !important; color: inherit !important;"
+                    " font-weight: 700; padding: .2rem; border-radius: .7rem; }"
+                    ".otro-link:hover { background: #0000000d; }"
+                    ".otro-link img { width: 2.4rem; height: 2.4rem; border-radius: .6rem; box-shadow: 0 1px 4px #0003; }</style>",
+                    unsafe_allow_html=True)
+
+
 def machete_wifi() -> None:
     """Edu, 21/12/2026: desplegable del ☰ con el cartel/QR del WiFi de la farmacia (red y contraseña a la vista)."""
     foto = IMAGENES / "cartel_wifi.jpg"
@@ -897,13 +926,14 @@ def _probar_clave(con_aviso: bool) -> None:
     if nombre and links_propios.activo(links_propios.MOSTRADOR) and persona not in links_propios.PERSONAS_MOSTRADOR:
         nombre = None
     if links_propios.activo(links_propios.PRECIOS):  # Precios Equipo Mitre: solo las 9 personas de Perfu/Caja/Repo
-        nombre = None if persona not in links_propios.PERSONAS_PRECIOS else nombre
+        nombre = None if persona not in links_propios.personas_precios() else nombre
     # Edu, 19/12/2026: en el link principal solo entran Omar y Germán ROC; los demás usan sus links propios.
     if (nombre and not links_propios.activo(links_propios.MOSTRADOR) and not links_propios.activo(links_propios.PRECIOS)
             and nombre not in PERFILES_LINK_PRINCIPAL):
         nombre = None
     if nombre:
         st.session_state.update(perfiles.al_entrar(nombre, persona))
+        st.session_state["recordar"] = bool(st.session_state.get("recordar_celu"))
         if links_propios.activo(links_propios.PRECIOS):  # Edu, 19/12/2026: queda en el inicio (Asistente + reloj), no abre una sección
             for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
                 st.session_state.pop(_k, None)
@@ -916,8 +946,8 @@ def _probar_clave(con_aviso: bool) -> None:
 def _entrar_por_dibujo(persona: str | None) -> None:
     """Precios Equipo Mitre: al tocar su dibujo, la persona inicia sesión con su perfil (Edu, 19/12/2026)."""
     entrada = {v[1]: v[0] for v in perfiles.ENTRADAS.values()}
-    nombre = entrada.get(persona or "")
-    if nombre and persona in links_propios.PERSONAS_PRECIOS:
+    nombre = links_propios.perfil_del_link() or entrada.get(persona or "")  # Mostrador Web y Caja: su propio perfil
+    if nombre and persona in links_propios.personas_precios():
         st.session_state.update(perfiles.al_entrar(nombre, persona))
         for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
             st.session_state.pop(_k, None)
@@ -940,18 +970,31 @@ def _salir_del_perfil() -> None:
 # nuevo. Ahora al entrar queda una ficha firmada (12 h) en la dirección y en el navegador de esa compu; al volver,
 # entra solo. Se borra con Salir y deja de valer si se cambia la contraseña.
 _FICHA = "trz_ficha"  # nombre de la cookie (la ficha firmada)
+SCRIPT_RECORDAR = """<script>try{
+const p=window.parent, f=p.localStorage.getItem('trz_ficha'), t=+(p.sessionStorage.getItem('trz_intento')||0);
+if(f && Date.now()-t>20000){
+  p.sessionStorage.setItem('trz_intento', String(Date.now()));
+  const u=new URL(p.location.href); u.searchParams.set('f', f); p.location.replace(u.toString());
+}}catch(e){}</script>"""
 _COOKIE = "path=/; max-age=%d; samesite=none; secure" % (perfiles.HORAS_RECORDAR * 3600)
 _acaba_de_salir = st.session_state.pop("borrar_ficha", False)
 if _acaba_de_salir:
     st.query_params.pop("f", None)
-    components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0; samesite=none; secure'}}catch(e){{}}</script>",
+    components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0; samesite=none; secure'}}catch(e){{}}"
+                    f"try{{window.parent.localStorage.removeItem('{_FICHA}')}}catch(e){{}}</script>",
                     height=0)
 if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_state.get("ficha_leida"):
     st.session_state["ficha_leida"] = True  # solo al abrir; después de Salir no vuelve a entrar sola
     _nombre_ficha, _persona_ficha = None, None
-    for _origen in (st.context.cookies.get(_FICHA),):  # 17/12/2026 (Edu): sin links de acceso; siempre con el apodo
+    # 26/12/2026 (Edu, urgente): en el celu instalado la cookie no llega (la app corre dentro de otro marco), así que
+    # la ficha también queda guardada en el celular (localStorage) y, si hay, vuelve en la dirección como ?f=.
+    _de_celu = st.query_params.get("f")
+    st.query_params.pop("f", None)
+    for _origen in (_de_celu, st.context.cookies.get(_FICHA)):
         if not _nombre_ficha and perfiles.leer_ficha(_origen, secretos()):
             _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
+            if _origen == _de_celu:
+                st.session_state["recordar"] = True  # vino de "Recordarme": se renueva por otros 90 días
     if _nombre_ficha in CLAVES_PERFILES and (_nombre_ficha in PERFILES_LINK_PRINCIPAL
                                              or links_propios.activo(links_propios.MOSTRADOR)
                                              or links_propios.activo(links_propios.PRECIOS)):
@@ -968,11 +1011,36 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,))
+        if not (links_propios.activo(links_propios.MOSTRADOR) or links_propios.activo(links_propios.PRECIOS)):
+            st.checkbox("Recordarme en este celular (hasta que toque Salir)", value=True, key="recordar_celu")
         st.button("Entrar", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
                   args=(True,))
         if st.session_state.pop("clave_mal", False):
             st.error("Contraseña incorrecta.")
+    # Edu, 26/12/2026: abajo de la contraseña (Omar y Germán entran por acá como siempre), los íconos de colores de
+    # cada link para abrirlo directo.
+    _accesos = [("Mostrador", "mostrador", links_propios.LINK_MOSTRADOR),
+                ("Mostrador Web", "mostrador_web", links_propios.LINK_MOSTRADOR_WEB),
+                ("Precios Salón/Repo", "precios_equipo_mitre", links_propios.LINK_PRECIOS),
+                ("Caja", "caja", links_propios.LINK_CAJA),
+                ("Planilla de Trazabilidad", "planilla_trazabilidad", links_propios.LINK_PLANILLA),
+                ("Consulta Clientes", "consulta_clientes", links_propios.LINK_CLIENTES)]
+    _celdas = ""
+    for _nombre, _arch, _url in _accesos:
+        _ruta = IMAGENES / "iconos_links" / f"{_arch}.png"
+        if _ruta.exists():
+            _celdas += (f'<a href="{_url}" target="_top" title="{_nombre}" aria-label="{_nombre}">'
+                        f'<img src="data:image/png;base64,{en_base64(_ruta)}" alt="{_nombre}"></a>')
+    if _celdas:
+        st.markdown('<div class="accesos-links-titulo" translate="no">Entrá directo a tu link</div>'
+                    f'<div class="accesos-links" translate="no">{_celdas}</div>'
+                    "<style>.accesos-links-titulo { text-align: center; font-weight: 800; color: #5d3a6b; margin: 1.2rem 0 .5rem; }"
+                    ".accesos-links { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; }"
+                    ".accesos-links a { display: block; width: 5.2rem; }"
+                    ".accesos-links img { width: 100%; height: auto; border-radius: 1.1rem; box-shadow: 0 2px 8px #0003; }</style>",
+                    unsafe_allow_html=True)
     components.html(SCRIPT_CLAVE_SOLA, height=0)
+    components.html(SCRIPT_RECORDAR, height=0)
     st.stop()
 
 PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
@@ -983,12 +1051,17 @@ if EQUIPO_PUBLICO:
 components.html("<script>setInterval(()=>{fetch('/_stcore/health',{cache:'no-store'}).catch(()=>{})},180000);</script>",
                 height=0)
 if PERFIL and not st.session_state.get("ficha_puesta"):  # recién entró con la contraseña: dejar la ficha
+    _recordar = bool(st.session_state.get("recordar"))
     _ficha = perfiles.hacer_ficha(PERFIL + ("~" + st.session_state["persona_activa"]
-                                            if st.session_state.get("entro_con_nombre") else ""), secretos())
+                                            if st.session_state.get("entro_con_nombre") else ""), secretos(),
+                                  horas=perfiles.DIAS_RECORDAR_CELU * 24 if _recordar else None)
     if _ficha:
         st.session_state["ficha_puesta"] = True
-        components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}={_ficha}; {_COOKIE}'}}catch(e){{}}</script>",
-                        height=0)
+        _cookie = _COOKIE if not _recordar else "path=/; max-age=%d; samesite=none; secure" % (perfiles.DIAS_RECORDAR_CELU * 86400)
+        _guardar = (f"window.parent.localStorage.setItem('{_FICHA}','{_ficha}')" if _recordar
+                    else f"window.parent.localStorage.removeItem('{_FICHA}')")
+        components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}={_ficha}; {_cookie}'}}catch(e){{}}"
+                        f"try{{{_guardar}}}catch(e){{}}</script>", height=0)
 # Lo que es de un perfil sin contraseña cargada todavía se sigue viendo como antes (con su clave de adentro).
 _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"}
 
@@ -1209,13 +1282,22 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
     import base64
     from pathlib import Path
     # Otra imagen y otros colores que Auto Consultas Clientes (verde menta / luces rojas y doradas), para distinguirlas de un vistazo
-    foto = Path(__file__).parent / "imagenes" / "fondo_precios_a.jpg"
+    foto = Path(__file__).parent / "imagenes" / ("fondo_mostrador_web.jpg" if links_propios.activo(links_propios.WEB) else "fondo_precios_a.jpg")
     fondo = ""
     if foto.exists():
         b64 = base64.b64encode(foto.read_bytes()).decode()
-        fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: -24px; z-index: 0; pointer-events: none;"
-                 " background: linear-gradient(rgba(225,238,250,.62), rgba(225,238,250,.62)),"
-                 f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(14px); }}")
+        if links_propios.activo(links_propios.WEB):  # Mostrador Web: ya viene difuso, sin otro blur (celular y PC)
+            _pc = Path(__file__).parent / "imagenes" / "fondo_mostrador_web_pc.jpg"
+            b64_pc = base64.b64encode(_pc.read_bytes()).decode() if _pc.exists() else b64
+            fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;"
+                     " background: linear-gradient(rgba(251,248,238,.55), rgba(251,248,238,.55)),"
+                     f" url(data:image/jpeg;base64,{b64}) center/cover; }}"
+                     "@media (min-width: 900px) { [data-testid='stApp']::before { background: linear-gradient(rgba(251,248,238,.55), rgba(251,248,238,.55)),"
+                     f" url(data:image/jpeg;base64,{b64_pc}) center/cover; }} }}")
+        else:
+            fondo = ("[data-testid='stApp']::before { content: ''; position: fixed; inset: -24px; z-index: 0; pointer-events: none;"
+                     " background: linear-gradient(rgba(225,238,250,.62), rgba(225,238,250,.62)),"
+                     f" url(data:image/jpeg;base64,{b64}) center/cover; filter: blur(14px); }}")
     if seccion_precios.FESTIVO:  # Edu, 24/12/2026: motivos navideños difusos, en azul y plata con copos (se apaga con FESTIVO = False)
         fondo += (".fiesta-nieve { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }"
                   ".fiesta-nieve::before { content: ''; position: absolute; inset: -30px; filter: blur(10px); opacity: .55;"
@@ -1249,9 +1331,11 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
     with st.container(key="sesion_caja"):
         if quienes is None:  # Precios Equipo Mitre
             _gente_s = quien_sos.cargar_usuarios()
-            quienes = {n: _gente_s[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_s}
+            quienes = {n: _gente_s[n] for n in links_propios.personas_precios() if n in _gente_s}
             al_elegir = _entrar_por_dibujo
         quien_sos.botones(quienes, prefijo, al_elegir=al_elegir, titulo="Tocá tu nombre")
+        if prefijo == "pl_quien":  # ?mostrador: "Otro" pide el nombre (Edu, 26/12/2026)
+            planilla_simple.formulario_otro()
 
 
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
@@ -1283,6 +1367,13 @@ if links_propios.planilla_activa():
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"],
                            use_container_width=True)
+        # Edu, 26/12/2026: solo cuando entró Omar, un acceso para iniciar sesión en la app principal (sigue pidiendo la
+        # contraseña ahí). Los demás del mostrador no lo ven.
+        if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
+            st.link_button("Iniciar sesión en la app principal", links_propios.LINK_APP, icon=IC["sesion"],
+                           use_container_width=True)
+        # Edu, 26/12/2026: desplegable con los íconos de colores de los otros links (la Planilla, solo para Omar o desde la propia).
+        menu_otros_links(links_propios.clave_del_link(), con_planilla=(_quien_pl == "Omar"))
     # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
     # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.
     st.markdown("""<style>
@@ -1342,7 +1433,7 @@ if VERIFICADOR_PUBLICO:
         # se activan las opciones del menú, el reloj y la bienvenida.
         with st.expander("Iniciar sesión para ver más opciones", icon=IC["sesion"], key="iniciar_sesion_menu"):
             _gente_p = quien_sos.cargar_usuarios()
-            _quienes_p = {n: _gente_p[n] for n in links_propios.PERSONAS_PRECIOS if n in _gente_p}
+            _quienes_p = {n: _gente_p[n] for n in links_propios.personas_precios() if n in _gente_p}
             quien_sos.botones(_quienes_p, "pl_precios_entrar", al_elegir=_entrar_por_dibujo, titulo="Tocá tu nombre")
         st.markdown("<style>.st-key-iniciar_sesion_menu details { border: 2px solid #8BC34A !important; border-radius: 1rem !important;"
                     " background: linear-gradient(180deg, #F1F8E9, #ffffff) !important; }"
@@ -1355,7 +1446,7 @@ if VERIFICADOR_PUBLICO:
             machete_wifi()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
     with st.container(key="escaner_equipo"):
-        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
+        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo=links_propios.titulo_precios(), equipo=True,
                                                       segundos=seccion_precios.SEGUNDOS_EQUIPO)
     with zona_plegar:
         seccion_precios.plegar_escaner_si_asistente()
@@ -1383,9 +1474,7 @@ zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de un
 if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.get("persona_activa"):
     # Edu, 19/12/2026: al elegir el avatar en Precios Equipo Mitre, "Bienvenido/a" + el nombre, arriba de todo.
     with zona_volver:
-        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))}</b> 👋</div>'
-                    "<style>.bienvenida { text-align: center; font-family: 'Palatino Linotype', Georgia, serif; font-size: 1.5rem;"
-                    " color: #0D47A1; margin: .2rem 0 .4rem; } .bienvenida b { font-style: italic; }</style>",
+        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))}</b> 👋</div>' + links_propios.estilo_bienvenida(),
                     unsafe_allow_html=True)
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
@@ -1515,6 +1604,9 @@ if st.query_params.get("seccion") in _SEC_VENTANA:
     st.session_state[_SEC_VENTANA[st.query_params["seccion"]]] = True
     st.query_params.pop("seccion", None)
 # Link Mostrador/Ventas (Edu, 18/12/2026): la pantalla principal es Control de trazabilidad; el menú ☰ lleva al resto.
+# Mostrador Web (Edu, 26/12/2026): en el menú solo Reportar a Germán, Equipo TI, Códigos y Salir; sin Inicio ni "Abrir en otra
+# ventana" (la app principal no es para ellos). Para volver al Asistente desde una opción hay un botón arriba.
+WEB_LINK = links_propios.sin_escaner() and bool(PERFIL)  # Mostrador Web y Caja
 LINK_MOSTRADOR = links_propios.activo(links_propios.MOSTRADOR) and bool(PERFIL) and "modo_trazabilidad" in secciones_del_perfil()
 if LINK_MOSTRADOR and not any(st.session_state.get(k) for k in DESPLEGABLES):
     st.session_state["modo_trazabilidad"] = True
@@ -1528,13 +1620,23 @@ FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
             "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
+if links_propios.activo(links_propios.WEB):  # Mostrador Web (Edu, 26/12/2026): fondo difuso con WhatsApp y carritos, en todas las pantallas
+    _FONDO = IMAGENES / "fondo_mostrador_web.jpg"
 if _FONDO.exists():
     _velo = ("rgba(251,248,238,.80), rgba(251,248,238,.74)" if FONDO_MENU == "a"
              else "rgba(251,248,238,.86), rgba(251,248,238,.62)")
+    if links_propios.activo(links_propios.WEB):  # velo más claro para que el texto se lea bien
+        _velo = "rgba(251,248,238,.68), rgba(251,248,238,.62)" if not PAGINA else "rgba(251,248,238,.92), rgba(251,248,238,.88)"
     if PAGINA == "modo_german":  # Edu, 19/12/2026: en Reportes el dibujo de fondo se confundía con la información: velo casi opaco
         _velo = "rgba(251,248,238,.96), rgba(251,248,238,.93)"
+    _pc_css = ""
+    if links_propios.activo(links_propios.WEB) and (IMAGENES / "fondo_mostrador_web_pc.jpg").exists():  # PC: la versión ancha
+        _pc_css = ("@media (min-width: 900px) { [data-testid=\"stApp\"] { background: linear-gradient(180deg, " + _velo + "),"
+                   f" url(\"data:image/jpeg;base64,{en_base64(IMAGENES / 'fondo_mostrador_web_pc.jpg')}\") center top / cover no-repeat fixed !important; }} }}")
+    _transparente = ("[data-testid='stAppViewContainer'], [data-testid='stHeader'] { background: transparent !important; }"
+                     if links_propios.activo(links_propios.WEB) else "")  # si no, el color liso del link tapa la foto
     st.markdown(f"""<style>[data-testid="stApp"] {{ background: linear-gradient(180deg, {_velo}),
-        url("data:image/jpeg;base64,{en_base64(_FONDO)}") center top / cover no-repeat fixed !important; }}</style>""",
+        url("data:image/jpeg;base64,{en_base64(_FONDO)}") center top / cover no-repeat fixed !important; }}{_transparente}{_pc_css}</style>""",
                 unsafe_allow_html=True)
 
 
@@ -4623,7 +4725,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
     with st.sidebar:
         st.markdown("### ☰ Menú")
         st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_precios() + estilo_menu_angosto(), unsafe_allow_html=True)
-        if not LINK_MOSTRADOR:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
+        if not LINK_MOSTRADOR and not WEB_LINK:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
             st.button("🏠 Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
         for _c in secciones_del_perfil():
             if LINK_MOSTRADOR and _c not in ("modo_german", "modo_trazabilidad"):
@@ -4658,7 +4760,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             else:
                 st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina, args=(_c,), width="stretch",
                           type="primary" if _activa else "secondary")
-            if LINK_MOSTRADOR:
+            if LINK_MOSTRADOR or WEB_LINK:
                 continue
             st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
                         f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
@@ -4671,18 +4773,14 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         machete_wifi()
-        if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026)
-            with st.expander("Acceso a otras Apps", icon=IC["apps"], key="menu_otros_accesos"):
-                st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
-                st.link_button("Precios Equipo Mitre", links_propios.LINK_PRECIOS, icon=IC["equipo"], width="stretch")
-                st.link_button("Planilla de trazabilidad", links_propios.LINK_PLANILLA, icon=IC["planilla"], width="stretch")
-                st.link_button("Mostrador", links_propios.LINK_MOSTRADOR, icon=IC["mostrador"], width="stretch")
-        elif _PRECIOS_CON_SESION:  # Edu, 24/12/2026: en Precios Equipo Mitre el ☰ trae el acceso a Auto Consultas Clientes
-            st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
+        if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026; con íconos de colores el 26/12/2026)
+            menu_otros_links(None, con_planilla=True, clave="menu_otros_accesos")
+        elif _PRECIOS_CON_SESION:  # Precios Salón/Repo, Mostrador Web y Caja (Edu, 26/12/2026)
+            menu_otros_links(links_propios.clave_del_link())
     _oyente_cerrar_menu()
-    if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION:
+    if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION and not WEB_LINK:  # Mostrador Web: solo el Asistente (Edu, 26/12/2026)
         # Inicio de Precios Equipo Mitre con sesión: el escáner de siempre (título en la barra, reloj, Felices Fiestas).
-        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo="Precios Equipo Mitre", equipo=True,
+        seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo=links_propios.titulo_precios(), equipo=True,
                                                     segundos=seccion_precios.SEGUNDOS_EQUIPO)
     if not PAGINA and SOLO_ASISTENTE:  # inicio limpio (perfil Omar): sin los botones grandes (están en el menú ☰)
         st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
@@ -4722,7 +4820,9 @@ if PAGINA:
                 " .st-key-volver_precios button { min-height: 2rem; padding: .1rem .7rem; width: auto; }"
                 " .st-key-volver_precios button p { font-size: .85rem !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
-      if not LINK_MOSTRADOR and not (EN_MENU and not ESCANER):
+      if WEB_LINK:  # sin 🏠 Inicio en el menú: así se vuelve al Asistente (Edu, 26/12/2026)
+        st.button("◂ Volver al Asistente", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
+      elif not LINK_MOSTRADOR and not (EN_MENU and not ESCANER):
         st.button("◂ Volver al menú", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
 
 
@@ -4763,6 +4863,8 @@ def seccion_entrada() -> None:
         cuando = st.segmented_control("Novedades de", ["Hoy", "Esta semana"], default="Hoy", key="entrada_cuando",
                                       label_visibility="collapsed")
         responder_pedido("novedades de hoy" if cuando != "Esta semana" else "novedades de esta semana")
+        import otros_temporales
+        otros_temporales.bandeja()  # "Otro" del link Mostrador: ¿sigue o se borra? (Edu, 26/12/2026)
         st.markdown("#### ✅ Para confirmar")
         seccion_precios.validar_en_trazabilidad(str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
 
