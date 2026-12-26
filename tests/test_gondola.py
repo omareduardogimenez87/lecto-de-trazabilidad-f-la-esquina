@@ -16,3 +16,7 @@ def test_precio_y_nombre_sin_codigo():
 def test_sin_grupo_y_basura():
     assert gondola.leer("hola\n7793742004346")["Sin grupo"][0]["codigo"] == "7793742004346"
     assert gondola.leer("") == {}
+
+
+def test_croquis_fuera_de_static():
+    assert "static" not in gondola.CROQUIS.parts and gondola.CROQUIS.exists()

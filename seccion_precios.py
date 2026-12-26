@@ -2736,14 +2736,19 @@ def _como_imprimir() -> None:
 
 
 def _gondola() -> None:
-    """📸 Góndola (Edu, 26/12/2026): grupos de artículos leídos de una foto, para sumar a la lista de carteles."""
+    """📸 Góndolas (Edu, 26/12/2026): artículos de una foto agrupados para los carteles, y el croquis de armado
+    (lo ve todo el equipo de Gestión de Precios)."""
     import gondola
 
     with _caja("📸 Góndolas"):
         def a_mano(codigo: str, nombre: str, precio: float) -> None:
             agregar(oferta_sin_oferta(codigo, nombre, "", "", precio), codigo)
 
-        gondola.mostrar(_sumar_codigo, zafiro.ficha, carteles.plata, a_mano)
+        foto, armado = st.tabs(["📷 Desde foto", "🧭 Armado"])
+        with foto:
+            gondola.mostrar(_sumar_codigo, zafiro.ficha, carteles.plata, a_mano)
+        with armado:
+            gondola.mostrar_armado()
 
 
 def _lista_a_confirmar() -> None:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import re
+from pathlib import Path
 
 SIN_GRUPO = "Sin grupo"
 
@@ -145,3 +146,25 @@ def mostrar(sumar, ficha, plata, sumar_a_mano) -> None:
                 quedan = len(sin_precio) - len(completados)
                 st.success("Sumado. Está en la lista de 📟 Escanear y armar carteles, lista para imprimir."
                            + (f" Quedaron {quedan} sin precio: completalos y volvé a tocar el botón." if quedan else ""))
+
+
+CROQUIS = Path(__file__).resolve().parent / "consultas" / "Croquis_Gondola_OTC.jpg"  # fuera de static/ (no se abre por dirección directa)
+
+CRITERIO = """**Cómo se arma una góndola (criterio de Omar)**
+- Las góndolas miden más o menos **1,50 m** de alto.
+- **A la altura de la vista:** lo más rentable (y lo que más se vende). Se ve primero y no cuesta alcanzarlo.
+- **Abajo:** lo menos rentable o lo que menos stock tiene. Se ve menos y cuesta agacharse.
+- Se agrupa por bloques de competencia (por ejemplo ibuprofenos, paracetamol y aspirina).
+- Si falta stock: ampliar el producto vecino del mismo bloque con mayor rentabilidad.
+- El croquis es una **guía**, no la góndola real. Más adelante: armar por stock y rentabilidad cuando se cargue el stock."""
+
+
+def mostrar_armado() -> None:
+    """🧭 Armado: croquis de referencia y criterio de ubicación. Lo ve todo el que entra a Gestión de Precios
+    (Edu, 26/12/2026: la rentabilidad está a la vista de todos); el link de clientes no lo tiene."""
+    import streamlit as st
+
+    st.markdown(CRITERIO)
+    if CROQUIS.exists():
+        st.image(CROQUIS.read_bytes(), caption="Croquis OTC de referencia (2,66 m, 6 estantes, 60 frentes).",
+                 use_container_width=True)
