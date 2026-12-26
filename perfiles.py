@@ -41,7 +41,7 @@ PERFILES = {
     # Edu, 26/12/2026: link ?mostrador-web (Anita, Cecilia, Agustín y Nicolás): como Mostrador pero SIN Trazabilidad
     # (es solo de las farmacéuticas). Entran por el avatar; Asistente, Reportes a Germán y Equipo TI.
     "Mostrador Web": {"clave": "clave_mostrador_web", "ve": ["asistente", "reportes"], "abre": None,
-                      "orden": ["asistente", "reportes", "ti"], "personas": ["Anita", "Cecilia", "Agustín", "Nicolás"]},
+                      "orden": ["asistente", "reportes", "ti"], "personas": ["Anita", "Cecilia", "Agustín", "Nicolás", "Juan Ca.", "Juan Cr.", "Ignacio G.", "Yasmin E."]},
     "Mostrador": {"clave": "clave_app", "ve": ["asistente", "trazabilidad", "reportes"], "abre": "trazabilidad",
                   # 17/12/2026 (Edu): al entrar con su nombre, lo primero es Trazabilidad (sacar o cargar la foto);
                   # después el Asistente, el reporte a Germán y contactar a Equipo TI. Sin Precios.
@@ -121,6 +121,8 @@ ENTRADAS = {
     "silvia": ("Mostrador", "Silvia"), "yesi": ("Mostrador", "Yessi"), "heber": ("Mostrador", "Heber"),
     "anita": ("Mostrador Web", "Anita"), "cecilia": ("Mostrador Web", "Cecilia"),
     "agustin": ("Mostrador Web", "Agustín"), "nicolas": ("Mostrador Web", "Nicolás"),
+    "juanca": ("Mostrador Web", "Juan Ca."), "juancr": ("Mostrador Web", "Juan Cr."),
+    "ignacio": ("Mostrador Web", "Ignacio G."), "yasmin": ("Mostrador Web", "Yasmin E."),
     "clau": ("Farmacéuticas", "Claudia"), "fer": ("Farmacéuticas", "Fernanda"),
     "roc": ("Germán", "Germán"), "omar": ("Omar", "Omar"),
     "joha": ("Perfu, Caja, Repo y Mantenimiento", "Johana"), "flor": ("Perfu, Caja, Repo y Mantenimiento", "Flor"), "dai": ("Perfu, Caja, Repo y Mantenimiento", "Daiana"),

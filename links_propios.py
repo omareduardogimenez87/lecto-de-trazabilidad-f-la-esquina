@@ -17,7 +17,7 @@ PERSONAS_MOSTRADOR = ("Silvia", "Yessi", "Heber", "Claudia", "Fernanda")
 # Edu, 19/12/2026: en ?consulta-precios entran con su nombre Perfumería, Caja, Repo y Mantenimiento (Gestión de precios y Reportes).
 PERSONAS_PRECIOS = ("Johana", "Flor", "Daiana", "Sol", "Blanca", "Sabri", "Majo", "Gastón", "Analía")
 
-PERSONAS_WEB = ("Anita", "Cecilia", "Agustín", "Nicolás")
+PERSONAS_WEB = ("Anita", "Cecilia", "Agustín", "Nicolás", "Juan Ca.", "Juan Cr.", "Ignacio G.", "Yasmin E.")
 
 
 def personas_precios() -> tuple[str, ...]:

@@ -42,6 +42,11 @@ PERSONAS = {
     "cecilia": ("Ventas", "clara", "negro", "largo", True, False, None, None),
     "agustin": ("Ventas", "media", "negro", "corto", False, False, None, None, True),
     "nicolas": ("Ventas", "muy_clara", "negro", "varon", False, False, None, None),
+    # Provisorios (26/12/2026, a confirmar con Edu): distintos entre sí, sobre todo los dos Juan.
+    "juan_ca": ("Ventas", "media_clara", "castano", "corto", False, True, None, None),
+    "juan_cr": ("Ventas", "clara", "rubio", "varon", True, False, None, None),
+    "ignacio": ("Ventas", "media_clara", "colorado", "varon", False, "poca", None, None),
+    "yasmin": ("Ventas", "morena", "castano", "colita", False, False, None, None),
     "omar": ("Ventas", "media", "castano", "varon", False, False, None, None),
     "blanca": ("Caja", "clara", "castano", "largo", False, False, BLANCO, VERDE),  # uniforme blanco como las otras cajeras (Edu, 4/12/2026)
     "sabri": ("Caja", "clara", "rubio", "largo", False, False, BLANCO, VERDE),
