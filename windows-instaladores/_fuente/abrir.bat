@@ -13,13 +13,16 @@ if not defined URL (echo Falta decir cual abrir & pause & exit /b)
 set "PERFIL=%LOCALAPPDATA%\LaEsquina-%~1"
 set "NAV="
 set "EDGE="
+if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" set "NAV=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
+if not defined NAV if exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" set "NAV=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
+if not defined NAV if exist "%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe" set "NAV=%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"
+if defined NAV goto hayNav
 if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" set "NAV=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
 if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" set "NAV=%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"
 if defined NAV set "EDGE=1"
-if not defined NAV if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" set "NAV=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
-if not defined NAV if exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" set "NAV=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
-if not defined NAV if exist "%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe" set "NAV=%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"
-if not defined NAV (echo No encontre Edge ni Chrome. Avisale a Omar. & pause & exit /b)
+:hayNav
+if not defined NAV (echo No encontre Chrome ni Edge. Avisale a Omar. & pause & exit /b)
+rem Perfil propio por link: abre aparte del Chrome de uso diario (no se mezcla ni ignora la pantalla completa)
 set "COMUN=--user-data-dir="%PERFIL%" --no-first-run --disable-features=Translate"
 if "%MODO%"=="quiosco" goto quiosco
 start "" "%NAV%" --app="%URL%" %COMUN%

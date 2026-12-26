@@ -12,5 +12,5 @@ Cada `Instalar-*.bat` es **autónomo**: lleva adentro todo lo que necesita (íco
 
 Qué hace: copia lo necesario a `%LOCALAPPDATA%\LaEsquina` (la PC queda andando aunque borres esta carpeta), deja un ícono de color en el Escritorio y lo pone para que **se abra solo al prender la PC**.
 Se pueden instalar varios en la misma PC sin pisarse. Cada `Desinstalar-*.bat` saca solo el suyo (los accesos).
-Usa Edge o, si no está, Chrome. Clientes muestra "Sin conexión. Reintentando…" si no hay internet.
+Usa Chrome (Edge de respaldo si no hay Chrome). No cambia el navegador predeterminado de Windows. Cada link abre con un perfil propio, aparte del Chrome de uso diario, así que anda aunque Chrome ya esté abierto. Clientes muestra "Sin conexión. Reintentando…" si no hay internet.
 Para el equipo técnico: `_fuente/generar.py` vuelve a generar los instaladores.
