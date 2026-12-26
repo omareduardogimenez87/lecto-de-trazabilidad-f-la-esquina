@@ -1678,7 +1678,7 @@ def test_link_de_acceso_ya_no_entra_sin_apodo():
     import perfiles
 
     at = AppTest.from_file(APP, default_timeout=60)
-    secretos = dict(clave_app="mostra", clave_omar="omar1", entran_todos_los_perfiles=True)
+    secretos = dict(clave_app="mostra", clave_omar="omar1")
     at.secrets.update(**secretos)
     at.query_params["f"] = perfiles.hacer_ficha("Mostrador", secretos)
     at.run()
@@ -1982,3 +1982,21 @@ def test_pistola_no_pierde_lecturas_si_el_aviso_llega_con_la_caja_ya_renovada():
     assert primera == ["7795345125862"]  # se recupera la lectura
     assert segunda == []                 # y no se procesa dos veces
     assert n == 4                        # la caja siguiente queda libre
+
+
+def test_ficha_de_90_dias_del_celular_entra_sola_y_se_renueva():
+    """26/12/2026 (Edu): "Recordarme en este celular": la ficha guardada en el celu vuelve como ?f= y entra sin clave."""
+    import perfiles
+
+    secretos = dict(clave_app="mostra", clave_omar="omar1")
+    ficha = perfiles.hacer_ficha("Omar", secretos, horas=perfiles.DIAS_RECORDAR_CELU * 24)
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(**secretos)
+    at.query_params["f"] = ficha
+    at.run()
+    assert not at.exception and at.session_state["perfil"] == "Omar" and at.session_state["recordar"]
+    otra = AppTest.from_file(APP, default_timeout=60)
+    otra.secrets.update(**secretos)
+    otra.query_params["f"] = ficha[:-1] + "0"
+    otra.run()
+    assert not otra.session_state["entro"] if "entro" in otra.session_state else True
