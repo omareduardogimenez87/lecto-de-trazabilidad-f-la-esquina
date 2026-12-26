@@ -105,3 +105,22 @@ def test_cuenta_regresiva_anio_nuevo_en_vivo():
     fuente = Path(__file__).resolve().parents[1].joinpath("app.py").read_text(encoding="utf-8")
     assert "cuentaAnioNuevo" in fuente and "Date.UTC(y + 1, 0, 1, 3, 0, 0)" in fuente
     assert "¡Feliz Año Nuevo!" in fuente and "id=\"aviso-fiesta\"" in fuente
+
+
+def test_agenda_guardar_ver_editar_borrar(tmp_path, monkeypatch):
+    """Agenda del calendario: cada uno ve lo suyo y lo del equipo; solo el autor edita o borra."""
+    import datetime as dt
+    from lector import registro
+    monkeypatch.setattr(registro, "_planilla", None)
+    monkeypatch.setattr(registro, "ARCHIVO_AGENDA_RELOJ", tmp_path / "agenda.csv")
+    a = registro.anotar_agenda_reloj("Omar", "personal", "2026-12-30", "09:30", True, "Llamar al laboratorio")
+    registro.anotar_agenda_reloj("Omar", "equipo", "2026-12-30", "", True, "Inventario")
+    hoy = dt.date(2026, 12, 26)
+    df = registro.leer_agenda_reloj()
+    del_omar = notas_rapidas.agenda_vigentes(df, "Omar", hoy)
+    assert len(del_omar) == 2 and del_omar[0]["aviso"] is True and del_omar[1]["aviso"] is False  # sin hora no hay aviso
+    otra = notas_rapidas.agenda_vigentes(df, "Yesica", hoy)
+    assert [x["texto"] for x in otra] == ["Inventario"] and not otra[0]["mia"]
+    registro.borrar_agenda_reloj(a, "Omar")
+    assert [x["texto"] for x in notas_rapidas.agenda_vigentes(registro.leer_agenda_reloj(), "Omar", hoy)] == ["Inventario"]
+    assert notas_rapidas._dia_valido("2026-02-30") is None and notas_rapidas._hora_valida("25:00") == ""
