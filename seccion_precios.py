@@ -2735,6 +2735,22 @@ def _como_imprimir() -> None:
         _pasos_imprimir()
 
 
+def _gondola() -> None:
+    """📸 Góndolas (Edu, 26/12/2026): artículos de una foto agrupados para los carteles, y el croquis de armado
+    (lo ve todo el equipo de Gestión de Precios)."""
+    import gondola
+
+    with _caja("📸 Góndolas"):
+        def a_mano(codigo: str, nombre: str, precio: float) -> None:
+            agregar(oferta_sin_oferta(codigo, nombre, "", "", precio), codigo)
+
+        foto, armado = st.tabs(["📷 Desde foto", "🧭 Armado"])
+        with foto:
+            gondola.mostrar(_sumar_codigo, zafiro.ficha, carteles.plata, a_mano)
+        with armado:
+            gondola.mostrar_armado()
+
+
 def _lista_a_confirmar() -> None:
     """📝 Lista a confirmar (Omar, 11/12/2026): los precios que no cerraban con Zafiro, todos tildados."""
     import lista_confirmar
@@ -2800,6 +2816,7 @@ HERRAMIENTAS = [
     ("mes", "🛍️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
     ("otc", "💊", "Ofertas OTC", "Del Excel de comercial, por rubro o laboratorio", "#1565C0"),  # Edu, 17/12/2026
     ("prov", "💄💅", "Ofertas Proveedores/\u200bLaboratorio", "Por laboratorio, marca o %", "#C2185B"),
+    ("gondola", "📸", "Góndolas", "Artículos de una foto, agrupados", "#6A1B9A"),  # Edu, 26/12/2026
     ("dosx1", "2️⃣", "2x1", "Todos los 2x1 juntos", "#2E7D32"),  # Omar, 5/12/2026
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
     # Omar, 5/12/2026: se sacó "📊 Ofertas agrupadas"; "Cómo imprimir" pasó a un ❓ chico y "Notas" a un
@@ -4284,6 +4301,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "confirmar": _lista_a_confirmar,
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "agregar": _agregar_articulo,
+        "gondola": _gondola,
         "notas": _notas,
         "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
