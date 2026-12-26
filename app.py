@@ -4682,7 +4682,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                 st.link_button("Precios Equipo Mitre", links_propios.LINK_PRECIOS, icon=IC["equipo"], width="stretch")
                 st.link_button("Planilla de trazabilidad", links_propios.LINK_PLANILLA, icon=IC["planilla"], width="stretch")
                 st.link_button("Mostrador", links_propios.LINK_MOSTRADOR, icon=IC["mostrador"], width="stretch")
-        elif _PRECIOS_CON_SESION:  # Edu, 24/12/2026: en Precios Equipo Mitre el ☰ trae el acceso a Auto Consultas Clientes
+        elif _PRECIOS_CON_SESION and not WEB_LINK:  # Edu, 24/12/2026: en Precios Equipo Mitre el ☰ trae el acceso a Auto Consultas Clientes
             st.link_button("Auto Consultas Clientes", links_propios.LINK_CLIENTES, icon=IC["clientes"], width="stretch")
     _oyente_cerrar_menu()
     if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION and not WEB_LINK:  # Mostrador Web: solo el Asistente (Edu, 26/12/2026)
