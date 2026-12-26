@@ -227,19 +227,27 @@ if (!doc.getElementById('script-cargando-v10')) {
         .then(r => r.json()).then(j => { climaTxt = (COD[j.current.weather_code] || '🌡️') + ' ' + Math.round(j.current.temperature_2m) + '°'; }).catch(() => {});
     }
     traerClima(); setInterval(traerClima, 600000);
+    // Cuenta regresiva a Año Nuevo en hora de Argentina (UTC-3, sin horario de verano): días, horas, minutos y segundos.
+    function cuentaAnioNuevo() {
+      const y = new Date().getFullYear(), falta = Date.UTC(y + 1, 0, 1, 3, 0, 0) - Date.now();
+      if (falta <= 0) return '¡Feliz Año Nuevo!';
+      const t = Math.floor(falta / 1000), dd = Math.floor(t / 86400), hh = Math.floor(t % 86400 / 3600),
+            mm = Math.floor(t % 3600 / 60), ss = t % 60, dos = n => String(n).padStart(2, '0');
+      return 'Faltan ' + dd + (dd === 1 ? ' día ' : ' días ') + dos(hh) + ' h ' + dos(mm) + ' min ' + dos(ss) + ' s para Año Nuevo';
+    }
     function fiesta() {
       const f = new Date(), m = f.getMonth() + 1, d = f.getDate(), y = f.getFullYear();
       const dias = (mes, dia) => Math.round((new Date(y, mes - 1, dia) - new Date(y, m - 1, d)) / 86400000);
       if (m === 12 && d < 25) { const n = dias(12, 25); return '🎄 ' + (n === 1 ? 'Mañana es Navidad' : 'Faltan ' + n + ' días para Navidad'); }
       if (m === 12 && d === 25) return '🎄 ¡Feliz Navidad!';
-      if (m === 12 && d < 31) { const n = dias(12, 31) + 1; return '🥂 ' + (n === 1 ? 'Mañana es Año Nuevo' : 'Faltan ' + n + ' días para Año Nuevo'); }
-      if (m === 12) return '🥂 ¡Feliz Año Nuevo!';
-      if (m === 1 && d <= 6) return '🎉 ¡Feliz ' + y + '!';
+      if (m === 12) return '🥂 ' + cuentaAnioNuevo();  // Edu, 26/12/2026: cuenta regresiva en vivo con segundos
+      if (m === 1 && d <= 6) return '🎉 ¡Feliz Año Nuevo ' + y + '!';
       return '';
     }
     function pintarInfo() {
       const h = document.getElementById('aviso-hora');
       if (!h) return;
+      const fi = document.getElementById('aviso-fiesta'); if (fi && esNavidad()) fi.textContent = fiesta();
       h.textContent = new Date().toLocaleTimeString('es-AR', {timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false}) + ' hs' + (climaTxt ? '  ·  ' + climaTxt : '');
     }
     let reloj = null, rota = null, mira = null;
@@ -275,7 +283,7 @@ if (!doc.getElementById('script-cargando-v10')) {
       const a = siguienteAnimacion();
       c.innerHTML = '<div class="aviso-caja"><div class="aviso-escena">' + a.html + '</div>'
         + '<div class="aviso-info"><span id="aviso-hora"></span></div>'
-        + (esNavidad() ? '<div class="aviso-fiesta">' + fiesta() + '</div>' : '') + '</div>';
+        + (esNavidad() ? '<div class="aviso-fiesta" id="aviso-fiesta">' + fiesta() + '</div>' : '') + '</div>';
       document.body.appendChild(c);
       pintarInfo();
       // En una carga larga la animación va cambiando cada 2,5 segundos (Edu, 19/12/2026)
