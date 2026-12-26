@@ -1,0 +1,9 @@
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText('%~f0'); iex ($t.Split(('#'+'PS'+'#'))[1])"
+echo.
+pause
+exit /b
+#PS#
+Remove-Item ([Environment]::GetFolderPath("Desktop")+"\Caja.lnk"),([Environment]::GetFolderPath("Startup")+"\Caja.lnk") -ErrorAction SilentlyContinue
+Write-Host "Sacado: Caja"
+#PS#
