@@ -2739,7 +2739,7 @@ def _gondola() -> None:
     """📸 Góndola (Edu, 26/12/2026): grupos de artículos leídos de una foto, para sumar a la lista de carteles."""
     import gondola
 
-    with _caja("📸 Góndola"):
+    with _caja("📸 Góndolas"):
         def a_mano(codigo: str, nombre: str, precio: float) -> None:
             agregar(oferta_sin_oferta(codigo, nombre, "", "", precio), codigo)
 
@@ -2811,7 +2811,7 @@ HERRAMIENTAS = [
     ("mes", "🛍️", "Ofertas Perfu/Salón", "Todos los del mes, por rubro", "#E07A1F"),
     ("otc", "💊", "Ofertas OTC", "Del Excel de comercial, por rubro o laboratorio", "#1565C0"),  # Edu, 17/12/2026
     ("prov", "💄💅", "Ofertas Proveedores/\u200bLaboratorio", "Por laboratorio, marca o %", "#C2185B"),
-    ("gondola", "📸", "Góndola", "Artículos de una foto, agrupados", "#6A1B9A"),  # Edu, 26/12/2026
+    ("gondola", "📸", "Góndolas", "Artículos de una foto, agrupados", "#6A1B9A"),  # Edu, 26/12/2026
     ("dosx1", "2️⃣", "2x1", "Todos los 2x1 juntos", "#2E7D32"),  # Omar, 5/12/2026
     # "📋 Ofertas por línea" se sacó (pedido de Omar, 5/12/2026).
     # Omar, 5/12/2026: se sacó "📊 Ofertas agrupadas"; "Cómo imprimir" pasó a un ❓ chico y "Notas" a un
