@@ -1252,6 +1252,8 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
             quienes = {n: _gente_s[n] for n in links_propios.personas_precios() if n in _gente_s}
             al_elegir = _entrar_por_dibujo
         quien_sos.botones(quienes, prefijo, al_elegir=al_elegir, titulo="Tocá tu nombre")
+        if prefijo == "pl_quien":  # ?mostrador: "Otro" pide el nombre (Edu, 26/12/2026)
+            planilla_simple.formulario_otro()
 
 
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
@@ -4763,6 +4765,8 @@ def seccion_entrada() -> None:
         cuando = st.segmented_control("Novedades de", ["Hoy", "Esta semana"], default="Hoy", key="entrada_cuando",
                                       label_visibility="collapsed")
         responder_pedido("novedades de hoy" if cuando != "Esta semana" else "novedades de esta semana")
+        import otros_temporales
+        otros_temporales.bandeja()  # "Otro" del link Mostrador: ¿sigue o se borra? (Edu, 26/12/2026)
         st.markdown("#### ✅ Para confirmar")
         seccion_precios.validar_en_trazabilidad(str(SECRETOS.get("clave_validar", "") or "").strip() or CLAVE_APP)
 

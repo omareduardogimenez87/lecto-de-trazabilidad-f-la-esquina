@@ -121,7 +121,23 @@ def avatar(sector: str, piel: str, pelo: str, peinado: str, anteojos: bool, barb
 '''
 
 
+def avatar_otro() -> str:
+    """"Otro" (Edu, 26/12/2026): persona sin rostro con un signo de pregunta, uniforme blanco de mostrador."""
+    return '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+<defs><clipPath id="c"><circle cx="20" cy="20" r="20"/></clipPath></defs>
+<circle cx="20" cy="20" r="20" fill="#efe6f3"/>
+<g clip-path="url(#c)">
+<path d="M5 41c0-8 6-13 15-13s15 5 15 13z" fill="#ffffff" stroke="#c9c2cc" stroke-width=".8"/>
+<path d="M15.5 28.6l4.5 6.5 4.5-6.5c-1.4-.4-2.9-.6-4.5-.6s-3.1.2-4.5.6z" fill="#8B5A9E"/>
+<rect x="17.5" y="22" width="5" height="6.5" fill="#cfc8d4"/>
+<circle cx="20" cy="17" r="7" fill="#cfc8d4"/>
+<text x="20" y="21.6" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700" text-anchor="middle" fill="#6b3f80">?</text>
+</g></svg>
+'''
+
+
 if __name__ == "__main__":
+    (CARPETA / "otro.svg").write_text(avatar_otro(), encoding="utf-8")
     for archivo, datos in PERSONAS.items():
         (CARPETA / f"{archivo}.svg").write_text(avatar(*datos), encoding="utf-8")
     print(f"Listo: {len(PERSONAS)} avatares en {CARPETA}")
