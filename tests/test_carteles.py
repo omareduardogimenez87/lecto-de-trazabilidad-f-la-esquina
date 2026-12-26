@@ -1396,7 +1396,7 @@ def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
     """Edu (26/12/2026): el botón de cambios de precio dice cuándo se cargaron y el período de los cambios."""
     from lector import zafiro
     c = zafiro.cargas()[0]
-    assert c["carga"] == "2026-12-26" and zafiro.rotulo_carga(c) == "Cargados el 26/12 · cambios del 21/12 al 24/12"
+    assert c["carga"] == "2026-12-26" and zafiro.rotulo_carga(c) == "Cargados el 26/12 · cambios del 18/12 al 24/12"
     assert zafiro.cambios() and all(f["carga"] == "2026-12-26" for f in zafiro.cambios())
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
