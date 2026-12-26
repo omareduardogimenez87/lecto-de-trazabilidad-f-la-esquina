@@ -52,3 +52,32 @@ def test_informe_se_guarda_y_se_lee(tmp_path, monkeypatch):
 def test_consulta_rapida_une_precio_y_oferta():
     r = tablero.consulta_rapida("ibuprofeno", [], date(2026, 12, 20))
     assert isinstance(r, list)
+
+
+def _xls_sin_encabezado(tmp_path, filas):
+    p = tmp_path / "Rep stock mitre 26-12.xlsx"
+    pd.DataFrame(filas).to_excel(p, header=False, index=False)
+    return p.read_bytes(), p.name
+
+
+def _fila(codigo, nombre, stock, precio=100.0):
+    return ["", codigo, "779" + codigo, nombre, "LAB", 0.0, 0.0, 0.0, "", precio, "", "", "", "", stock, 46000.5]
+
+
+def test_stock_mitre_toma_solo_los_que_tienen_stock(tmp_path):
+    datos, nombre = _xls_sin_encabezado(tmp_path, [_fila("0000000001", "A", 12.0), _fila("0000000002", "B", 0.0),
+                                                   _fila("0000000003", "C", -2.0), _fila("0000000004", "D", -1.6e-16)])
+    df, r = tablero.leer_stock_mitre(datos, nombre)
+    assert list(df["producto"]) == ["A"] and df["stock"][0] == "12" and df["precio"][0] == "100.00"
+    assert r["con_stock"] == 1 and r["negativos"] == 1 and r["unidades"] == 12 and r["filas"] == 4
+
+
+def test_stock_mitre_no_confunde_otros_excel(tmp_path):
+    p = tmp_path / "otro.xlsx"
+    pd.DataFrame({"fecha": ["01/12/2026"], "importe": ["10"]}).to_excel(p, index=False)
+    assert tablero.leer_stock_mitre(p.read_bytes(), p.name) is None
+
+
+def test_fecha_en_el_nombre():
+    assert tablero.fecha_en_nombre("Rep_Lista_Precios stock sucursal mitre 26-12.xls", date(2026, 12, 27)) == date(2026, 12, 26)
+    assert tablero.fecha_en_nombre("sin fecha.xls", date(2026, 12, 27)) == date(2026, 12, 27)

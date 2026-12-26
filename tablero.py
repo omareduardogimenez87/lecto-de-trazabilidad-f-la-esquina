@@ -49,6 +49,43 @@ def leer_archivo(datos: bytes, nombre: str) -> pd.DataFrame:
     return pd.read_csv(io.StringIO(texto), sep=sep, dtype=str, keep_default_na=False)
 
 
+def leer_stock_mitre(datos: bytes, nombre: str) -> tuple[pd.DataFrame, dict] | None:
+    """Informe de stock de la sucursal Mitre exportado de Zafiro (Edu, 26/12/2026): Excel .xls SIN encabezados.
+    Columnas (de 0): 1 código interno, 2 código de barras, 3 producto, 4 laboratorio, 9 precio de lista, 14 stock.
+    Devuelve (solo los artículos con stock mayor a 0, resumen) o None si el archivo no tiene esa forma."""
+    try:
+        crudo = pd.read_excel(io.BytesIO(datos), header=None, dtype=object) if nombre.lower().endswith((".xls", ".xlsx")) else None
+    except Exception:
+        return None
+    if crudo is None or crudo.shape[1] < 16 or crudo.empty:
+        return None
+    if not crudo[1].astype(str).str.strip().str.fullmatch(r"\d{6,10}").mean() > 0.9:
+        return None
+    n = crudo[14].map(lambda v: numero(v) if v == v else None)
+    n = n.map(lambda v: 0.0 if v is None or abs(v) < 0.01 else v)  # -1,6e-16 y parecidos son cero
+    con = crudo[n > 0]
+    sal = pd.DataFrame({
+        "codigo": con[1].astype(str).str.strip(), "ean": con[2].fillna("").astype(str).str.strip(),
+        "producto": con[3].fillna("").astype(str).str.strip(), "laboratorio": con[4].fillna("").astype(str).str.strip(),
+        "stock": n[con.index].map(lambda v: f"{v:g}"), "minimo": "", "vencimiento": "",
+        "precio": con[9].map(lambda v: "" if numero(v) is None else f"{numero(v):.2f}")})
+    resumen = {"filas": int(len(crudo)), "con_stock": int(len(sal)), "unidades": float(n[n > 0].sum()),
+               "negativos": int((n < 0).sum()), "valor": float((n[con.index] * con[9].map(lambda v: numero(v) or 0)).sum())}
+    return sal.reset_index(drop=True), resumen
+
+
+def fecha_en_nombre(nombre: str, hoy: date) -> date:
+    """'... 26-12.xls' -> 26/12 de este año (o del anterior si caería en el futuro). Sin fecha en el nombre: hoy."""
+    m = re.search(r"(?<!\d)(\d{1,2})[-_.](\d{1,2})(?!\d)", nombre)
+    if m:
+        try:
+            d = date(hoy.year, int(m.group(2)), int(m.group(1)))
+            return d if d <= hoy else date(hoy.year - 1, d.month, d.day)
+        except ValueError:
+            pass
+    return hoy
+
+
 def adivinar_columnas(df: pd.DataFrame, tipo: str) -> dict[str, str | None]:
     """Para cada dato del informe, la columna del archivo que mejor le queda (o None)."""
     planas = {c: _plano(c) for c in df.columns}
@@ -244,6 +281,17 @@ def _solapa_indicadores(lista, hoy: date) -> None:
             b.metric("Promedio diario", _pesos(ult["importe"].mean()))
             c.metric("Días con datos", len(v))
             st.bar_chart(ult["importe"], height=220)
+    stock = _leer("stock")
+    if not stock.empty and fecha_del_stock():
+        st.markdown("##### 📦 Stock de la sucursal Mitre")
+        aviso_fecha_stock()
+        meta = _leer("stock_meta").iloc[0]
+        sin_precio = sum(1 for c in stock["codigo"] if not (zafiro.ficha(c) or {}).get("precio"))
+        a, b, c, d = st.columns(4)
+        a.metric("Artículos con stock", f"{len(stock):,}".replace(",", "."))
+        b.metric("Unidades", f"{numero(meta.get('unidades')) or 0:,.0f}".replace(",", "."))
+        c.metric("Sin precio en Zafiro", sin_precio)
+        d.metric("Negativos (no cargados)", meta.get("negativos", "0"))
     st.markdown("##### 🔎 Lo más buscado")
     dias = st.segmented_control("Período", [7, 30, 90], default=30, key="tab_dias", format_func=lambda d: f"{d} días",
                                 label_visibility="collapsed") or 30
@@ -260,6 +308,19 @@ def _solapa_indicadores(lista, hoy: date) -> None:
         _tabla(pd.DataFrame(busq["todas"], columns=["Búsqueda", "Veces"])) if busq["todas"] else st.caption("Sin búsquedas en el período.")
         st.markdown("**Buscado y no encontrado**")
         _tabla(pd.DataFrame(busq["sin_resultado"], columns=["Búsqueda", "Veces"])) if busq["sin_resultado"] else st.caption("Nada sin resultado.")
+
+
+def fecha_del_stock() -> str:
+    """'26/12/2026' si hay un stock de sucursal cargado, o ''."""
+    meta = _leer("stock_meta")
+    return str(meta["fecha"].iloc[0]) if not meta.empty and "fecha" in meta else ""
+
+
+def aviso_fecha_stock() -> None:
+    """Siempre que se muestra stock: de qué día es (es una foto, no se actualiza sola)."""
+    f = fecha_del_stock()
+    if f:
+        st.caption(f"📅 Stock de la sucursal Mitre **al {f}** (foto del informe de Zafiro: no se actualiza sola).")
 
 
 def _solapa_alertas(lista, hoy: date) -> None:
@@ -288,6 +349,7 @@ def _solapa_alertas(lista, hoy: date) -> None:
     if stock.empty:
         st.info("Falta el informe de stock.")
     else:
+        aviso_fecha_stock()
         umbral = st.number_input("Si el informe no trae mínimo, es bajo con", 0, 50, STOCK_BAJO, key="tab_umbral")
         b = stock_bajo(stock, int(umbral))
         if b.empty:
@@ -382,6 +444,26 @@ def _padron_isspse(clave: str) -> None:
         st.success(f"Listo: {padron.guardar_isspse(dnis, clave, mes.strip())} DNI guardados.")
 
 
+def _cargar_stock_mitre(arch) -> bool:
+    """Si el archivo es el stock de la sucursal Mitre de Zafiro (sin encabezados), lo muestra resumido y deja guardarlo."""
+    leido = leer_stock_mitre(arch.getvalue(), arch.name)
+    if leido is None:
+        return False
+    df, r = leido
+    dia = st.date_input("Fecha del stock", value=fecha_en_nombre(arch.name, date.today()), key="tab_fecha_stock", format="DD/MM/YYYY")
+    a, b, c = st.columns(3)
+    a.metric("Artículos con stock", f"{r['con_stock']:,}".replace(",", "."))
+    b.metric("Unidades", f"{r['unidades']:,.0f}".replace(",", "."))
+    c.metric("Con stock negativo (a revisar)", r["negativos"])
+    st.caption("Solo se guardan los artículos con stock mayor a 0. Los negativos no se guardan: suelen ser errores de carga en Zafiro.")
+    if st.button("💾 Guardar stock de la sucursal Mitre", key="tab_guardar_stock_mitre", type="primary"):
+        registro.guardar_informe("stock", df)
+        registro.guardar_informe("stock_meta", pd.DataFrame([{**{k: str(v) for k, v in r.items()}, "fecha": dia.strftime("%d/%m/%Y")}]))
+        olvidar()
+        st.success(f"Listo: {r['con_stock']} artículos con stock al {dia:%d/%m/%Y}.")
+    return True
+
+
 def _solapa_cargar(clave: str = "") -> None:
     _CLAVE_PADRON[0] = clave
     _archivos_periodicos()
@@ -392,8 +474,12 @@ def _solapa_cargar(clave: str = "") -> None:
         st.markdown(f"##### {titulo}")
         actual = _leer(tipo)
         st.caption(f"Cargado: {len(actual)} filas." if not actual.empty else "Todavía no hay informe cargado.")
+        if tipo == "stock":
+            aviso_fecha_stock()
         arch = st.file_uploader("Archivo", type=["xlsx", "xls", "csv"], key=f"tab_sub_{tipo}", label_visibility="collapsed")
         if not arch:
+            continue
+        if tipo == "stock" and _cargar_stock_mitre(arch):
             continue
         try:
             df = leer_archivo(arch.getvalue(), arch.name)
