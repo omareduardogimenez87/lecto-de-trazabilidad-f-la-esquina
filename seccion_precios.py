@@ -2740,7 +2740,10 @@ def _gondola() -> None:
     import gondola
 
     with _caja("📸 Góndola"):
-        gondola.mostrar(_sumar_codigo, zafiro.ficha, carteles.plata)
+        def a_mano(codigo: str, nombre: str, precio: float) -> None:
+            agregar(oferta_sin_oferta(codigo, nombre, "", "", precio), codigo)
+
+        gondola.mostrar(_sumar_codigo, zafiro.ficha, carteles.plata, a_mano)
 
 
 def _lista_a_confirmar() -> None:

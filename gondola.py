@@ -14,20 +14,41 @@ import re
 SIN_GRUPO = "Sin grupo"
 
 
-def _fila(texto: str) -> tuple[str, int] | None:
-    """Código (solo dígitos, 6 o más) y cantidad de carteles ("x2", "×3" o ";2") de una línea."""
+def _precio(texto: str) -> float | None:
+    """"1.500,50", "1500" o "$ 1500,5" → número; vacío o raro → None."""
+    t = re.sub(r"[^\d,.]", "", texto or "")
+    if not t:
+        return None
+    if "," in t:
+        t = t.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", t):
+        t = t.replace(".", "")
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def _item(linea: str) -> dict | None:
+    """Un renglón: "código", "código x2", "código ; precio" o "Nombre ; precio" (sin código)."""
     cant = 1
-    m = re.search(r"[x×]\s*(\d{1,2})\b", texto, re.I)
+    m = re.search(r"[x×]\s*(\d{1,2})\b", linea, re.I)
     if m:
         cant = int(m.group(1))
-        texto = texto[:m.start()] + texto[m.end():]
-    cod = re.search(r"\d{6,14}", texto.replace(".", ""))
-    return (cod.group(0), cant) if cod else None
+        linea = linea[:m.start()] + linea[m.end():]
+    partes = [p.strip() for p in re.split(r"[;\t]", linea)]
+    cod = re.fullmatch(r"\d{6,14}", partes[0].replace(".", "").replace(" ", ""))
+    if cod:
+        return {"codigo": cod.group(0), "nombre": "", "copias": cant,
+                "precio": _precio(partes[1]) if len(partes) > 1 else None}
+    if len(partes) > 1 and re.search(r"[A-Za-zÁÉÍÓÚáéíóúÑñ]", partes[0]):
+        return {"codigo": "", "nombre": partes[0], "copias": cant, "precio": _precio(partes[1])}
+    return None
 
 
-def leer(texto: str) -> dict[str, list[tuple[str, int]]]:
-    """Texto → {grupo: [(código, copias)]}. Respeta el orden; repetidos del mismo grupo suman cartel."""
-    grupos: dict[str, list[tuple[str, int]]] = {}
+def leer(texto: str) -> dict[str, list[dict]]:
+    """Texto → {grupo: [artículos]}. Respeta el orden; el mismo artículo repetido suma cartel."""
+    grupos: dict[str, list[dict]] = {}
     actual = SIN_GRUPO
     for linea in (texto or "").splitlines():
         linea = linea.strip()
@@ -36,29 +57,21 @@ def leer(texto: str) -> dict[str, list[tuple[str, int]]]:
         if linea.startswith("#"):
             actual = linea.lstrip("# ").strip() or SIN_GRUPO
             continue
-        partes = [p.strip() for p in re.split(r"[;\t,]", linea)]
-        grupo = actual
-        # fila "Grupo;código;cantidad" (la primera parte no es número)
-        if len(partes) >= 2 and not re.fullmatch(r"[\d.\s]+(x\d+)?", partes[0], re.I) and _fila(partes[1]):
-            grupo = partes[0] or actual
-            fila = _fila(";".join(partes[1:2]))
-            if fila and len(partes) >= 3 and partes[2].isdigit():
-                fila = (fila[0], int(partes[2]))
-        else:
-            fila = _fila(linea)
-        if not fila:
+        it = _item(linea)
+        if not it:
             continue
-        lista = grupos.setdefault(grupo, [])
-        for i, (c, n) in enumerate(lista):
-            if c == fila[0]:
-                lista[i] = (c, n + fila[1])
+        lista = grupos.setdefault(actual, [])
+        for o in lista:
+            if (o["codigo"], o["nombre"]) == (it["codigo"], it["nombre"]):
+                o["copias"] += it["copias"]
+                o["precio"] = it["precio"] or o["precio"]
                 break
         else:
-            lista.append(fila)
+            lista.append(it)
     return grupos
 
 
-def leer_archivo(nombre: str, datos: bytes) -> dict[str, list[tuple[str, int]]]:
+def leer_archivo(nombre: str, datos: bytes) -> dict[str, list[dict]]:
     if nombre.lower().endswith((".xlsx", ".xlsm")):
         from openpyxl import load_workbook
 
@@ -73,14 +86,16 @@ def ejemplo() -> str:
     return "# Góndola 1\n7793742004346\n7790000000000 x2\n# Góndola 2\n7791111111111"
 
 
-def mostrar(sumar, ficha, plata) -> None:
-    """sumar(codigo) suma un cartel a la lista; ficha(codigo) → dict de Zafiro o None; plata(n) → "$1.234,00"."""
+def mostrar(sumar, ficha, plata, sumar_a_mano) -> None:
+    """sumar(codigo) suma un cartel con el precio de Zafiro; ficha(codigo) → dict de Zafiro o None; plata(n) → "$1.234,00";
+    sumar_a_mano(codigo, nombre, precio) suma un cartel con el precio escrito acá."""
     import streamlit as st
 
     st.caption("Mandame la foto por el chat: te devuelvo los grupos listos para pegar acá (o un archivo para subir).")
     with st.expander("❓ Cómo se arma"):
-        st.markdown("Cada grupo empieza con `# Nombre`. Abajo, un código de barras por renglón; "
-                    "`x2` al final pide 2 carteles.")
+        st.markdown("Cada grupo empieza con `# Nombre`. Abajo, un código de barras por renglón; `x2` al final pide "
+                    "2 carteles. Lo que no tiene precio queda aparte para que lo completes antes de imprimir "
+                    "(también se puede escribir `código ; precio` o `Nombre ; precio`).")
         st.code(ejemplo())
     texto = st.text_area("Pegá acá los grupos", key="gondola_texto", height=150)
     arch = st.file_uploader("o subí el archivo (.csv, .txt, .xlsx)", type=["csv", "txt", "xlsx"], key="gondola_arch")
@@ -94,21 +109,39 @@ def mostrar(sumar, ficha, plata) -> None:
     hechos = st.session_state.setdefault("_gondola_hechos", set())
     st.markdown(f"**{len(grupos)} grupo(s), {sum(len(f) for f in grupos.values())} artículos**")
     for g, filas in grupos.items():
+        con_precio, sin_precio = [], []
+        for it in filas:
+            f = ficha(it["codigo"]) if it["codigo"] else None
+            precio = it["precio"] or (f or {}).get("precio")
+            (con_precio if precio else sin_precio).append((it, f, precio))
         with st.expander(f"📦 {g} · {len(filas)} artículos" + (" ✅" if g in hechos else "")):
-            faltan = 0
-            for cod, n in filas:
-                f = ficha(cod)
-                if not f:
-                    faltan += 1
-                    st.markdown(f"⚠️ `{cod}` no está en Zafiro")
-                    continue
-                precio = plata(f["precio"]) if f.get("precio") else "sin precio"
-                st.markdown(f"• {f['producto']} {f.get('presentacion', '')}".rstrip()
-                            + f" · {precio}" + (f" · ×{n}" if n > 1 else ""))
+            for it, f, precio in con_precio:
+                nombre = (f"{f['producto']} {f.get('presentacion', '')}".strip() if f
+                          else it["nombre"] or it["codigo"])
+                st.markdown(f"• {nombre} · {plata(precio)}" + (f" · ×{it['copias']}" if it["copias"] > 1 else ""))
+            completados = []
+            if sin_precio:
+                st.markdown("**Sin precio, completalo para imprimirlo:**")
+            for i, (it, f, _) in enumerate(sin_precio):
+                nombre = (f"{f['producto']} {f.get('presentacion', '')}".strip() if f
+                          else it["nombre"] or f"Código {it['codigo']} (no está en Zafiro)")
+                c1, c2 = st.columns([3, 2])
+                c1.markdown(f"⚠️ {nombre}")
+                p = c2.number_input("Precio", min_value=0.0, step=100.0, format="%.2f",
+                                    key=f"gond_p_{g}_{it['codigo'] or it['nombre']}_{i}", label_visibility="collapsed")
+                if p > 0:
+                    completados.append((it, f, p, nombre))
             if st.button(f"➕ Sumar «{g}» a la lista para imprimir", key=f"gond_sumar_{g}", type="primary"):
-                for cod, n in filas:
-                    for _ in range(n):
-                        sumar(cod)
+                for it, f, precio in con_precio:
+                    for _ in range(it["copias"]):
+                        if it["precio"] or not it["codigo"]:
+                            sumar_a_mano(it["codigo"], it["nombre"], precio)
+                        else:
+                            sumar(it["codigo"])
+                for it, f, p, nombre in completados:
+                    for _ in range(it["copias"]):
+                        sumar_a_mano(it["codigo"], nombre, p)
                 hechos.add(g)
+                quedan = len(sin_precio) - len(completados)
                 st.success("Sumado. Está en la lista de 📟 Escanear y armar carteles, lista para imprimir."
-                           + (f" ({faltan} no están en Zafiro: revisalos.)" if faltan else ""))
+                           + (f" Quedaron {quedan} sin precio: completalos y volvé a tocar el botón." if quedan else ""))
