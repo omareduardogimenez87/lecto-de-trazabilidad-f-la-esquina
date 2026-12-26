@@ -5,8 +5,8 @@ b64=lambda b:base64.b64encode(b).decode()
 rd=lambda p:open(p,'rb').read()
 html=b64(rd(F+'pantalla-inicio.html'))
 BASE='https://trazabilidad-mitre.streamlit.app/~/+/'
-items={'mostrador':('Mostrador La Esquina','?mostrador'),'mostrador-web':('Mostrador Web','?mostrador-web'),'caja':('Caja','?caja'),'planilla':('Planilla de Trazabilidad','?planilla-trazabilidad'),'precios':('Precios Salon-Repo','?consulta-precios'),'clientes':('Consulta Clientes','?consulta-clientes')}
-sets={'Mostrador':['mostrador'],'Mostrador-Web':['mostrador-web'],'Caja':['caja'],'Trazabilidad':['planilla'],'Precios-Salon-Repo':['precios'],'Clientes':['clientes'],'Precios-Salon-Repo-y-Clientes':['precios','clientes']}
+items={'principal':('App La Esquina',''),'mostrador':('Mostrador La Esquina','?mostrador'),'mostrador-web':('Mostrador Web','?mostrador-web'),'caja':('Caja','?caja'),'planilla':('Planilla de Trazabilidad','?planilla-trazabilidad'),'precios':('Precios Salon-Repo','?consulta-precios'),'clientes':('Consulta Clientes','?consulta-clientes')}
+sets={'App-Principal':['principal'],'Mostrador':['mostrador'],'Mostrador-Web':['mostrador-web'],'Caja':['caja'],'Trazabilidad':['planilla'],'Precios-Salon-Repo':['precios'],'Clientes':['clientes'],'Precios-Salon-Repo-y-Clientes':['precios','clientes']}
 def abrir(k,nav):
     url=BASE+items[k][1]
     if nav=='Chrome':
