@@ -65,3 +65,12 @@ def test_mostrador_no_ve_campanitas_de_la_bandeja_de_german():
     at = _entrar(_con_perfiles(), "mostra")
     assert not at.exception
     assert all("🔔" not in b.label for b in at.sidebar.button)
+
+
+def test_campanita_de_precios_por_cambio_de_precio_de_hoy():
+    registro._escribir_cambios([[registro.ahora().strftime(registro.FORMATO_FECHA), "Yessi", "7790000000001", "X", "",
+                                 "100", "120", "corrigio"]])
+    import quien_cambio
+    quien_cambio._leer.clear()
+    ids = novedades.cambios_de_precio_hoy()
+    assert len(ids) == 1 and ids[0].startswith("cambio:")

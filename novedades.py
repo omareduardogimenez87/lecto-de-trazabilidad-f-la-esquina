@@ -39,6 +39,17 @@ def _borradores_pendientes() -> tuple[str, ...]:
     return tuple(pendientes["id"])
 
 
+def cambios_de_precio_hoy() -> tuple[str, ...]:
+    """Precios cargados o corregidos hoy en la app (se lee con la misma caché de 1 minuto de quien_cambio)."""
+    try:
+        import quien_cambio
+
+        hoy = quien_cambio.filtrar(quien_cambio._leer(), "hoy", registro.ahora())
+    except Exception:
+        return ()
+    return tuple(f"cambio:{f.fecha}|{f.codigo}|{f.nuevo}" for f in hoy.itertuples())
+
+
 def ofertas_del_dia(ofertas, hoy) -> tuple[str, ...]:
     """Ofertas que empiezan hoy o terminan hoy (sin llamadas a Google: salen de los Excel ya cargados)."""
     ids = []
@@ -58,7 +69,7 @@ def avisos(secciones: list[str], es_german: bool, ofertas, hoy) -> dict[str, tup
     if "modo_entrada" in secciones:
         novedades["modo_entrada"] = _borradores_pendientes()
     if "modo_precios" in secciones:
-        novedades["modo_precios"] = ofertas_del_dia(ofertas, hoy)
+        novedades["modo_precios"] = ofertas_del_dia(ofertas, hoy) + cambios_de_precio_hoy()
     return {clave: ids for clave, ids in novedades.items() if ids}
 
 
