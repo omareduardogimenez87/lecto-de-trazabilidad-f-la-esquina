@@ -1408,6 +1408,70 @@ def leer_otros() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_OTROS, fill_value="").fillna("").reset_index(drop=True)
 
 
+# ------------------------------------------------------------ agenda del calendario del reloj (pedido de Edu, 26/12/2026)
+# Cada anotación es una fila "nueva" (dia AAAA-MM-DD, hora HH:MM opcional, aviso "1" si hay recordatorio); borrar es otra fila
+# "borrar" con el mismo id. Editar = borrar la vieja y anotar una nueva. En la PC: registros/agenda_reloj.csv · En la nube:
+# pestaña "Agenda reloj".
+PESTANA_AGENDA_RELOJ = "Agenda reloj"
+ARCHIVO_AGENDA_RELOJ = CARPETA / "agenda_reloj.csv"
+COLUMNAS_AGENDA_RELOJ = ["id", "fecha", "autor", "alcance", "dia", "hora", "aviso", "texto", "accion"]
+
+
+def _lugar_agenda_reloj(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_AGENDA_RELOJ
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_AGENDA_RELOJ)
+    if hoja is not None:
+        return hoja
+    if not crear:
+        return None
+    hoja = _nueva_pestana(libro, title=PESTANA_AGENDA_RELOJ, rows=2000, cols=len(COLUMNAS_AGENDA_RELOJ))
+    hoja.update([COLUMNAS_AGENDA_RELOJ], "A1", value_input_option="RAW")
+    return hoja
+
+
+def _agregar_fila_agenda_reloj(fila: list[str]) -> None:
+    lugar = _lugar_agenda_reloj(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_AGENDA_RELOJ)
+            w.writerow(fila)
+    else:
+        lugar.append_row(fila, value_input_option="RAW")
+
+
+def anotar_agenda_reloj(autor: str, alcance: str, dia: str, hora: str, aviso: bool, texto: str) -> str:
+    """Guarda una anotación de la agenda y devuelve su id."""
+    import uuid
+    id_ = uuid.uuid4().hex[:10]
+    _agregar_fila_agenda_reloj([id_, ahora().strftime(FORMATO_FECHA), str(autor)[:60], "equipo" if alcance == "equipo" else "personal",
+                                str(dia)[:10], str(hora or "")[:5], "1" if aviso and hora else "", str(texto or "").strip()[:100], "nueva"])
+    return id_
+
+
+def borrar_agenda_reloj(id_: str, autor: str) -> None:
+    _agregar_fila_agenda_reloj([str(id_)[:20], ahora().strftime(FORMATO_FECHA), str(autor)[:60], "", "", "", "", "", "borrar"])
+
+
+def leer_agenda_reloj() -> pd.DataFrame:
+    lugar = _lugar_agenda_reloj()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_AGENDA_RELOJ)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if len(valores) < 2:
+            return pd.DataFrame(columns=COLUMNAS_AGENDA_RELOJ)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_AGENDA_RELOJ, fill_value="").fillna("").reset_index(drop=True)
+
+
 # ------------------------------------------------------------ experiencia de los clientes (pedido de Edu, 23/12/2026)
 # El cliente toca una carita (1 enojada ... 5 encantada) en ?consulta-clientes. No se pide ningún dato personal.
 # En la PC: registros/experiencia_clientes.csv · En la nube: pestaña "Experiencia clientes".

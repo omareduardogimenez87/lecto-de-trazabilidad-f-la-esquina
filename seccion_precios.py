@@ -3202,11 +3202,28 @@ _CARAS_HERRAMIENTAS = """<div id="vista-calculadora" style="display:none;width:2
 </div>
 <div id="vista-calendario" style="display:none;width:230px;height:230px;border-radius:28px;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:#fff;box-shadow:0 6px 18px rgba(21,108,118,.18);flex-direction:column;align-items:stretch;padding:8px 8px 0;color:#156c76;position:relative">
-<div style="display:flex;align-items:center;justify-content:space-between;height:26px">
+<div id="cal-cuerpo"><div style="display:flex;align-items:center;justify-content:space-between;height:26px">
 <button type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="mesCal(-1)" aria-label="Mes anterior">&#8249;</button>
 <div id="cal-titulo" onclick="mesCal(0)" title="Volver a este mes" style="font-size:14px;font-weight:800;color:#37474f;cursor:pointer;letter-spacing:.5px"></div>
 <button type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="mesCal(1)" aria-label="Mes siguiente">&#8250;</button></div>
 <div id="cal-grilla" style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;margin-top:3px;text-align:center"></div>
+</div>
+<div id="cal-dia" style="display:none;flex-direction:column;flex:1;min-height:0;padding-bottom:6px">
+<div style="display:flex;align-items:center;justify-content:space-between;height:26px">
+<button id="ag-volver" type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="agVolver()" style="width:auto;padding:0 8px;font-size:12px;font-weight:800">&#8249; Mes</button>
+<div id="ag-titulo" style="font-size:13px;font-weight:800;color:#37474f"></div><span style="width:46px"></span></div>
+<div id="ag-lista" style="height:126px;overflow-y:auto;margin-top:3px"></div>
+<div id="ag-form" style="display:none;margin-top:3px">
+<input id="ag-texto" maxlength="100" placeholder="&iquest;Qu&eacute; anot&aacute;s?" style="width:100%;box-sizing:border-box;height:28px;font-size:14px;font-family:inherit;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:2px 6px">
+<div style="display:flex;gap:4px;margin-top:4px;align-items:center">
+<input id="ag-hora" type="time" oninput="agHoraCambio()" style="flex:1;min-width:0;box-sizing:border-box;height:26px;font-size:13px;font-family:inherit;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:0 4px">
+<button id="ag-aviso" type="button" class="al" onmousedown="event.preventDefault()" onclick="agAvisoCambio()">&#128276; Avisarme</button></div>
+<div style="display:flex;gap:4px;margin-top:4px">
+<button id="ag-al-personal" type="button" class="al on" onmousedown="event.preventDefault()" onclick="agAlcance('personal')">&#128274; Solo para m&iacute;</button>
+<button id="ag-al-equipo" type="button" class="al" onmousedown="event.preventDefault()" onclick="agAlcance('equipo')">&#128101; Para el equipo</button></div></div>
+<div id="ag-error" style="display:none;font-size:11px;font-weight:700;color:#c62828;text-align:center;margin-top:2px"></div>
+<div style="margin-top:auto;padding:0 42px"><button id="ag-boton" type="button" class="ct-grande" onmousedown="event.preventDefault()" onclick="agBoton()">&#65291; Agregar</button></div>
+</div>
 </div>
 <style>
 .ct-grande { width:100%; height:34px; border:1px solid rgba(21,108,118,.4); border-radius:10px; background:#156c76; color:#fff; font-size:15px; font-weight:800; cursor:pointer; padding:0; font-family:inherit; }
@@ -3228,8 +3245,17 @@ _CARAS_HERRAMIENTAS = """<div id="vista-calculadora" style="display:none;width:2
 .cal-sem { font-size:11px; font-weight:800; color:#6b7b80; line-height:16px; }
 .cal-dom { color:#C2570C; }
 .cal-hoy { background:#156c76; color:#fff !important; }
+.cal-d.tiene { position:relative; }
+.cal-d.tiene:after { content:""; position:absolute; left:50%; bottom:0; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:#C2570C; }
+.cal-d.toca { cursor:pointer; }
+.ag { border-left:4px solid #156c76; background:#f6fafb; border-radius:6px; padding:3px 6px; margin-bottom:3px; font-size:12px; color:#263238; word-break:break-word; }
+.ag.eq { border-left-color:#1a7f3c; }
+.ag .nc { display:flex; justify-content:space-between; align-items:center; font-size:10px; color:#6b7b80; font-weight:700; }
+.ag button { border:0; background:none; font-weight:900; font-size:12px; cursor:pointer; padding:0 3px; color:#156c76; }
+.ag button.x { color:#c62828; }
 </style>
 <script>
+let AGENDA = __AGENDA__;  // anotaciones del calendario (null = solo se mira, sin sesión)
 // ---- Calculadora ----
 let calcUso = 0, ultimaTecla = 0;  // calcUso: última vez que se abrió o usó la calculadora (para el teclado)
 let cA = '0', cOp = null, cPrev = null, cNuevo = true, cResultado = false;
@@ -3355,12 +3381,117 @@ function mesCal(n) {
   for (let i = 0; i < desfase; i++) t += '<div class="cal-d"></div>';
   for (let d = 1; d <= dias; d++) {
     const esHoy = d === h.d && calMes.m === h.m && calMes.a === h.a, dom = (desfase + d - 1) % 7 === 6;
-    t += '<div class="cal-d' + (dom ? ' cal-dom' : '') + (esHoy ? ' cal-hoy' : '') + '">' + d + '</div>';
+    const k = agClave(calMes.a, calMes.m, d), tiene = AGENDA && AGENDA.some(e => e.dia === k);
+    t += '<div class="cal-d' + (dom ? ' cal-dom' : '') + (esHoy ? ' cal-hoy' : '') + (tiene ? ' tiene' : '') + (AGENDA ? ' toca' : '') + '"' +
+      (AGENDA ? ' onclick="diaCal(' + d + ')"' : '') + '>' + d + '</div>';
   }
   document.getElementById('cal-grilla').innerHTML = t;
   document.getElementById('cal-titulo').textContent = MESES[calMes.m] + ' ' + calMes.a;
 }
+// ---- Agenda del día (solo con sesión; en Auto Consultas Clientes AGENDA es null y el calendario solo se mira) ----
+let agDia = null, agModo = 'lista', agEditar = null, agAlc = 'personal', agAvisa = false, agBorrando = null, agVista = [];
+function agEsc(t) { return String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function agClave(a, m, d) { return a + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+function agEnviarOrden(o) { return typeof notaEnviar === 'function' && notaEnviar(o); }
+function diaCal(d) { if (!AGENDA) return; agDia = agClave(calMes.a, calMes.m, d); agModo = 'lista'; agBorrando = null; agPintar(); }
+function agVolver() {
+  if (agModo === 'form') { agModo = 'lista'; agPintar(); return; }
+  agDia = null; agPintar(); mesCal(1); mesCal(-1);
+}
+function agPintar() {
+  const abierto = agDia !== null;
+  document.getElementById('cal-cuerpo').style.display = abierto ? 'none' : 'block';
+  document.getElementById('cal-dia').style.display = abierto ? 'flex' : 'none';
+  try { if (abierto) window.parent.sessionStorage.setItem('relojDia', JSON.stringify({dia: agDia, t: Date.now()})); else window.parent.sessionStorage.removeItem('relojDia'); } catch (e) {}
+  if (!abierto) return;
+  const f = agDia.split('-'), dsem = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(Date.UTC(+f[0], +f[1] - 1, +f[2])).getUTCDay()];
+  document.getElementById('ag-titulo').textContent = dsem + ' ' + f[2] + '/' + f[1];
+  const lista = document.getElementById('ag-lista'), form = document.getElementById('ag-form'), enForm = agModo === 'form';
+  lista.style.display = enForm ? 'none' : 'block'; form.style.display = enForm ? 'block' : 'none';
+  document.getElementById('ag-volver').innerHTML = enForm ? 'Cancelar' : '&#8249; Mes';
+  document.getElementById('ag-boton').innerHTML = enForm ? 'Guardar' : '&#65291; Agregar';
+  document.getElementById('ag-error').style.display = 'none';
+  if (enForm) return;
+  agVista = AGENDA.filter(e => e.dia === agDia).sort((x, y) => (x.hora || '99:99').localeCompare(y.hora || '99:99'));
+  lista.innerHTML = agVista.length ? agVista.map((e, i) => '<div class="ag' + (e.alcance === 'equipo' ? ' eq' : '') + '"><div class="nc"><span>' +
+    (e.hora ? agEsc(e.hora) + ' ' : '') + (e.aviso ? '&#128276; ' : '') + (e.alcance === 'equipo' ? '&#128101; ' + agEsc(e.autor || 'Yo') : '&#128274; Solo yo') + '</span>' +
+    (e.mia ? '<span><button type="button" onmousedown="event.preventDefault()" onclick="agEditarUna(' + i + ')">&#9998;</button>' +
+    '<button type="button" class="x" onmousedown="event.preventDefault()" onclick="agBorrar(' + i + ')">' + (agBorrando === e.id ? '¿Borrar?' : '&#10005;') + '</button></span>' : '') +
+    '</div>' + agEsc(e.texto) + '</div>').join('') : '<div style="font-size:12px;color:#6b7b80;text-align:center;margin-top:30px">Sin anotaciones.<br>Tocá ＋ Agregar.</div>';
+}
+function agAlcance(a) {
+  agAlc = a;
+  document.getElementById('ag-al-personal').classList.toggle('on', a === 'personal');
+  document.getElementById('ag-al-equipo').classList.toggle('on', a === 'equipo');
+}
+function agAvisoPintar() {
+  const hay = !!document.getElementById('ag-hora').value, b = document.getElementById('ag-aviso');
+  if (!hay) agAvisa = false;
+  b.classList.toggle('on', agAvisa); b.style.opacity = hay ? 1 : .45;
+}
+function agHoraCambio() { agAvisoPintar(); }
+function agAvisoCambio() {
+  const err = document.getElementById('ag-error');
+  if (!document.getElementById('ag-hora').value) { err.textContent = 'Para el aviso, poné una hora.'; err.style.display = 'block'; return; }
+  err.style.display = 'none'; agAvisa = !agAvisa; agAvisoPintar();
+}
+function agAbrirForm(e) {
+  agModo = 'form'; agEditar = e ? e.id : null; agPintar();
+  document.getElementById('ag-texto').value = e ? e.texto : '';
+  document.getElementById('ag-hora').value = e ? e.hora : '';
+  agAvisa = e ? !!e.aviso : false; agAvisoPintar(); agAlcance(e ? e.alcance : 'personal');  // arranca "Solo para mí"
+  document.getElementById('ag-texto').focus();
+}
+function agEditarUna(i) { agAbrirForm(agVista[i]); }
+function agBoton() {
+  if (agModo === 'lista') { agAbrirForm(null); return; }
+  const err = document.getElementById('ag-error'), texto = document.getElementById('ag-texto').value.trim(), hora = document.getElementById('ag-hora').value;
+  if (!texto) { err.textContent = 'Escribí algo para guardar.'; err.style.display = 'block'; return; }
+  const o = {op: agEditar ? 'agenda_edit' : 'agenda_add', id: agEditar, dia: agDia, hora: hora, aviso: agAvisa && !!hora, alcance: agAlc, texto: texto};
+  if (!agEnviarOrden(o)) { err.textContent = 'No se pudo guardar. Probá de nuevo.'; err.style.display = 'block'; return; }
+  if (agEditar) AGENDA = AGENDA.filter(e => e.id !== agEditar);
+  AGENDA.push({id: 'nueva' + Date.now(), dia: agDia, hora: hora, aviso: o.aviso, alcance: agAlc, autor: '', texto: texto, mia: false});
+  agModo = 'lista'; agPintar(); if (typeof devolverFoco === 'function') devolverFoco();
+}
+function agBorrar(i) {
+  const e = agVista[i];
+  if (agBorrando !== e.id) { agBorrando = e.id; agPintar(); return; }  // primer toque: pregunta; segundo: borra
+  if (agEnviarOrden({op: 'agenda_del', id: e.id})) AGENDA = AGENDA.filter(x => x.id !== e.id);
+  agBorrando = null; agPintar();
+}
+// Recordatorios: solo suenan con la app abierta. Cada anotación con 🔔 avisa una vez, desde su hora, el mismo día.
+function agToast(e) {
+  try {
+    const d = window.parent.document;
+    let caja = d.getElementById('ag-avisos');
+    if (!caja) { caja = d.createElement('div'); caja.id = 'ag-avisos'; caja.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483000;display:flex;flex-direction:column;gap:6px;max-width:300px;font-family:Arial,sans-serif'; d.body.appendChild(caja); }
+    const t = d.createElement('div');
+    t.style.cssText = 'background:#fff8e1;border:2px solid #C2570C;border-radius:12px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#263238;font-size:14px;font-weight:700';
+    t.innerHTML = '&#128276; ' + agEsc(e.hora) + (e.alcance === 'equipo' && e.autor ? ' &middot; ' + agEsc(e.autor) : '') + '<br><span style="font-weight:600">' + agEsc(e.texto) + '</span>';
+    const x = d.createElement('button'); x.textContent = 'Listo'; x.style.cssText = 'display:block;margin-top:6px;border:0;border-radius:8px;background:#C2570C;color:#fff;font-weight:800;padding:3px 12px;cursor:pointer';
+    x.onclick = () => t.remove(); t.appendChild(x); caja.appendChild(t);
+  } catch (err) {}
+}
+function agRevisar() {
+  if (!AGENDA) return;
+  const h = hoyAR(), k = agClave(h.a, h.m, h.d);
+  const ahora = new Intl.DateTimeFormat('en-GB', {timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date());
+  AGENDA.filter(e => e.aviso && e.hora && e.dia === k && e.hora <= ahora).forEach(e => {
+    try { const c = 'agAvisado:' + e.id; if (window.parent.localStorage.getItem(c)) return; window.parent.localStorage.setItem(c, '1'); } catch (x) { return; }
+    agToast(e);
+  });
+}
+['ag-texto', 'ag-hora'].forEach(id => {  // mientras se escribe, el escáner no le roba el cursor (igual que las notas)
+  const el = document.getElementById(id);
+  el.addEventListener('focus', () => { try { window.parent.__notasEscribiendo = true; } catch (e) {} });
+  el.addEventListener('blur', () => { try { window.parent.__notasEscribiendo = false; } catch (e) {} });
+});
+agRevisar(); setInterval(agRevisar, 20000);
 mesCal(0);
+try {  // si la app dibujó el reloj de nuevo (al guardar), se vuelve al mismo día
+  const g = JSON.parse(window.parent.sessionStorage.getItem('relojDia') || 'null');
+  if (AGENDA && g && Date.now() - g.t < 60000) { agDia = g.dia; agModo = 'lista'; agPintar(); }
+} catch (e) {}
 
 </script>"""
 
@@ -3500,11 +3631,11 @@ def _caras_qr(con_wifi: bool, con_imprimir: bool) -> tuple[str, list[str]]:
     return "".join(partes), ids
 
 
-def _vistas_reloj(notas_json: str | None) -> tuple[str, str]:
+def _vistas_reloj(notas_json: str | None, agenda_json: str | None = None) -> tuple[str, str]:
     """Las caras del reloj a las que se llega con la flecha (Edu, 24/12/2026): calculadora, calendario y, si la sesión tiene
     nombre, notas rápidas. Devuelve (html de las caras, lista JS de ids)."""
     import json
-    caras, ids = _CARAS_HERRAMIENTAS, ["vista-reloj", "vista-calculadora", "vista-calendario"]
+    caras, ids = _CARAS_HERRAMIENTAS.replace("__AGENDA__", agenda_json or "null"), ["vista-reloj", "vista-calculadora", "vista-calendario"]
     if notas_json is not None:
         caras += _CARA_NOTAS + _JS_NOTAS.replace("__NOTAS__", notas_json)
         ids.append("vista-notas")
@@ -3573,7 +3704,8 @@ def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool =
     import notas_rapidas
     autor = _autor_notas() if con_notas else None
     with st.container(key="reloj_visible"):  # el único iframe con alto: no se saca del flujo (app.py)
-        caras, ids = _vistas_reloj(notas_rapidas.para_reloj(autor) if autor else None)
+        caras, ids = _vistas_reloj(notas_rapidas.para_reloj(autor) if autor else None,
+                                  notas_rapidas.agenda_para_reloj(autor) if autor else None)
         html_reloj = (_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else "").replace("__TURNOS__", _turnos_de_la_sesion())
                       .replace("__QRS__", caras).replace("__VISTAS__", ids))
         components.html(html_reloj, height=175)  # 29 % más chico (Edu, 20/12/2026): 246 px × 0,71
