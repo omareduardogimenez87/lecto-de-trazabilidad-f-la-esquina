@@ -98,3 +98,10 @@ def test_calculadora_con_teclado_y_sin_robarle_teclas_al_lector():
 
 def test_el_reloj_ya_no_se_esconde_al_usar_el_asistente():
     assert "asistente-en-uso" not in seccion_precios.ESTILO_RELOJ_Y_ASISTENTE
+
+
+def test_cuenta_regresiva_anio_nuevo_en_vivo():
+    """Edu, 26/12/2026: faltan días, horas, minutos y segundos para Año Nuevo, en hora de Argentina."""
+    fuente = Path(__file__).resolve().parents[1].joinpath("app.py").read_text(encoding="utf-8")
+    assert "cuentaAnioNuevo" in fuente and "Date.UTC(y + 1, 0, 1, 3, 0, 0)" in fuente
+    assert "¡Feliz Año Nuevo!" in fuente and "id=\"aviso-fiesta\"" in fuente
