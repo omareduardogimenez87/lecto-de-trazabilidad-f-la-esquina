@@ -91,20 +91,34 @@ def leer(ruta: Path) -> list[Cobertura]:
     return salida
 
 
+def _vitaminas(texto: str) -> str:
+    """"vitamina d", "vit d" y la abreviatura del vademécum "VIT.D3" pasan a una sola palabra ("vitamina_d", "vitamina_d3"):
+    así "vitamina d" encuentra la D y no todas las vitaminas (Edu, 26/12/2026)."""
+    return re.sub(r"\bvit(?:amina)?\b\.?\s*([a-z]\d*)\b", r"vitamina_\1", texto)
+
+
 def buscar(lista: list[Cobertura], medicamento: str, limite: int = 15) -> list[Cobertura]:
     numeros = re.findall(r"\d{8,14}", medicamento)
     if numeros:
         return [c for c in lista if any(c.codigo.lstrip("0") == n.lstrip("0") for n in numeros)][:limite]
-    claves = [w for w in re.findall(r"[a-z0-9]+", normalizar(medicamento)) if len(w) >= 2]
+    claves = [w for w in re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(medicamento))) if len(w) >= 2]
     if not claves:
         return []
 
+    def palabras_de(texto: str) -> list[str]:
+        return re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(texto)))
+
     def coincide(c: Cobertura) -> bool:
-        palabras = re.findall(r"[a-z0-9]+", normalizar(f"{c.producto} {c.droga}"))
-        return all(any(p.startswith(x) or (len(x) >= 5 and _parecido(x, p) >= 0.9)
+        palabras = palabras_de(f"{c.producto} {c.droga}")
+        return all(any(p.startswith(x) or (len(x) >= 5 and not x.startswith("vitamina_") and _parecido(x, p) >= 0.9)
                        for p in palabras for x in {w, SINONIMOS.get(w, w)}) for w in claves)
 
-    return [c for c in lista if coincide(c)][:limite]
+    hallados = [c for c in lista if coincide(c)]
+    # Primero los que coinciden por nombre o marca; después los que coinciden solo por la droga.
+    claves_nombre = set(claves)
+    por_nombre = [c for c in hallados if all(any(p.startswith(w) for p in palabras_de(c.producto)) for w in claves_nombre)]
+    ids = {id(c) for c in por_nombre}
+    return (por_nombre + [c for c in hallados if id(c) not in ids])[:limite]
 
 
 # Cómo se lo pide en el mostrador -> cómo figura en el vademécum.
