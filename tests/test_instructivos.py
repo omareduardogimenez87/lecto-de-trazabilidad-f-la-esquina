@@ -180,3 +180,21 @@ def test_convenio_central_cordoba_explica_la_cuenta_y_la_cuota():
 
     hallados = instructivos.buscar(instructivos.leer(), "central cordoba", date(2026, 12, 27))
     assert hallados and "neto" in hallados[0].texto and "cuota" in hallados[0].texto and "PAMI" in hallados[0].texto
+
+
+def test_cierres_de_cuentas_corrientes():
+    from datetime import date
+
+    lista = instructivos.leer()
+    hoy = date(2026, 12, 27)
+    for q in ("cuenta corriente", "utefarma", "apops", "produnoa"):
+        assert any("Cuentas corrientes" in i.titulo for i in instructivos.buscar(lista, q, hoy)), q
+    texto = [i for i in instructivos.buscar(lista, "utefarma", hoy) if "Cuentas corrientes" in i.titulo][0].texto
+    assert "Esquina I y Esquina II" in texto and "Día 26" in texto
+
+
+def test_dimol_sin_monto_seguro():
+    from datetime import date
+
+    hallados = instructivos.buscar(instructivos.leer(), "dimol", date(2026, 12, 27))
+    assert hallados and "solo con el DNI" in hallados[0].texto and "a confirmar con Edu" in hallados[0].texto

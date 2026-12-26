@@ -276,6 +276,21 @@ estado: ⚠️ hoja de la farmacia pasada por Edu (26/12/2026), sin fecha y gast
 5. **Verificar que esté al día con la cuota:** entrar a la página del club (https://cacentralcordoba.com/#/loginautogestion), poner el **DNI del socio** y ver si figura con alguna cuota vencida. Si tiene cuota vencida, **no está al día y no corresponde aplicarle los descuentos**.
 - ⚠️ A confirmar con Germán: cómo se carga el descuento en Zafiro (qué plan o bono se usa) y si sigue vigente el convenio. No se inventa.
 
+## Cuentas corrientes de entidades agrupadoras: día de cierre y orden de compra
+claves: cuenta corriente, cuentas corrientes, entidades agrupadoras, orden de compra, cierre de cuenta corriente, edese, hamburgo, enrese, produnoa, utepse, utefarma, apops, clinica yunes, moemf, recursos hidricos, gremio jubilados, gremio municipal, sindicato ospes, dir asunt int, dimol, dimol srl
+estado: ⚠️ tabla impresa de la farmacia pasada por Edu (26/12/2026), sin fecha; la foto está cortada a los costados (ver las notas con ⚠️)
+**Día de cierre de cada cuenta corriente y cómo se trabaja**
+- **Día 10:** Poder Judicial: **sin orden de compra**.
+- **Día 15:** SAT: **con orden de compra para medicamentos** · EDESE: sin orden de compra · Hamburgo: sin orden de compra · Sindicato OSPES: con orden de compra.
+- **Día 20:** Dir. Asunt. Int.: sin orden de compra · ENRESE: sin orden de compra · Col. Bioq.: sin orden de compra · MOEMF: con orden de compra (Fernández) · Recursos Hídricos: con orden de compra.
+- **Día 25:** **DIMOL SRL** (nota a mano de la farmacia, no figura en la tabla impresa): cuenta corriente para **afiliados cargados en el sistema**, **medicamentos y perfumería**, **sin orden ni autorización: solo con el DNI**. Tiene un **límite de compra**; ⚠️ el monto está corregido a mano y no se lee con seguridad ($25.000 o $15.000), a confirmar con Edu: no usar ningún monto hasta confirmarlo.
+- **Día 26:** Produnoa: con orden de compra.
+- **Último día del mes:** Gremio Municipal: con orden de compra · Gremio Jubilados: con orden de compra · UTEPSE: con orden de compra · **UTEFARMA: solo se acepta en Esquina I y Esquina II** · Clínica Yunes: sin orden de compra · **APOPS:** se hace **copia de la receta** y se **adjunta el ticket facturado**; se envía **todos los días a Administración**.
+- **Todas estas entidades se aceptan en todas las sucursales, excepto UTEFARMA** (solo Esquina I y Esquina II).
+- Con la **orden de compra**, el cliente la presenta antes de facturar. En los papelitos pegados al costado de la tabla (Produnoa, Gremio Municipal y Gremio Jubilados) dice que el cliente **se acerca a pedir presupuesto y luego presenta la orden de compra** para que se facture; para Produnoa aclara de qué entidad es la orden.
+- ⚠️ A confirmar con Edu: los papelitos están cortados en la foto; falta leer el final de cada uno (sobre todo de qué entidad tiene que ser la orden de Produnoa) y confirmar a cuáles de las tres aplica el texto del presupuesto.
+- ⚠️ A confirmar con Edu (notas a mano, no cargadas como seguras): UTEPSE trae a mano un "solo Esq 1 y Esq 2" que contradice el pie (todas menos Utefarma); una nota a mano debajo de Gremio Municipal (parece "SUDEM"); una nota a mano sobre Unión Personal y sucursales y otra sobre TARMET; y arriba, cortado, algo sobre "...PCN" con cualquier obra social.
+
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
 estado: ⚠️ de tus notas
