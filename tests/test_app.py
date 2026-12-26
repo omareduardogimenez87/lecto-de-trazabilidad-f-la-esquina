@@ -1803,8 +1803,9 @@ def test_verificador_publico_con_enlace_propio_sin_clave():
     urls = [l.proto.url for l in at.sidebar.get("link_button")]  # menú escondido (Edu, 18/12/2026)
     assert not any("seccion=precios" in u or "seccion=reportes" in u for u in urls)  # Edu, 19/12: se abren adentro, con el nombre
     assert any("Entraste como" in e.label for e in at.sidebar.get("expander"))
-    assert any("consulta-clientes" in u for u in urls)  # Edu, 24/12/2026: el ☰ trae el acceso a Auto Consultas Clientes
-    assert not any("planilla-trazabilidad" in u for u in urls)
+    menu = " ".join(m.value for m in at.sidebar.markdown)
+    assert "consulta-clientes" in menu  # Edu, 26/12/2026: el ☰ trae "Otros links" con el acceso a Auto Consultas Clientes
+    assert "planilla-trazabilidad" not in menu
     assert not any("Contactos" in e.label for e in at.sidebar.get("expander"))  # Edu, 19/12/2026: Contactos pasó a Accesos rápidos del Asistente
     # Al final de la página va el Asistente completo (Edu, 18/12/2026), sin secciones de otros perfiles
     assert any("Asistente La Esquina" in m.value for m in at.markdown)
@@ -1903,11 +1904,11 @@ def test_omar_y_german_tienen_los_links_propios_en_el_menu():
     import links_propios as lp
     for clave in ("omar1", "roc"):
         at = _entrar(_con_perfiles(), clave)
-        urls = [b.proto.url for b in at.sidebar.get("link_button")]
+        menu = " ".join(m.value for m in at.sidebar.markdown)  # Edu, 26/12/2026: desplegable "Otros links" (HTML)
         for u in (lp.LINK_CLIENTES, lp.LINK_PRECIOS, lp.LINK_PLANILLA, lp.LINK_MOSTRADOR):
-            assert u in urls, (clave, u)
+            assert u in menu, (clave, u)
     at = _entrar(_con_perfiles(), "silvia")
-    assert lp.LINK_PLANILLA not in [b.proto.url for b in at.sidebar.get("link_button")]
+    assert lp.LINK_PLANILLA not in " ".join(m.value for m in at.sidebar.markdown)
 
 
 def test_menu_desplegables_abren_directo_el_reporte_y_la_herramienta():
