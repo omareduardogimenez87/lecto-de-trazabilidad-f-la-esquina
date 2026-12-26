@@ -904,6 +904,7 @@ def _probar_clave(con_aviso: bool) -> None:
         nombre = None
     if nombre:
         st.session_state.update(perfiles.al_entrar(nombre, persona))
+        st.session_state["recordar"] = bool(st.session_state.get("recordar_celu"))
         if links_propios.activo(links_propios.PRECIOS):  # Edu, 19/12/2026: queda en el inicio (Asistente + reloj), no abre una sección
             for _k in ("modo_trazabilidad", "modo_precios", "modo_german"):
                 st.session_state.pop(_k, None)
@@ -940,18 +941,31 @@ def _salir_del_perfil() -> None:
 # nuevo. Ahora al entrar queda una ficha firmada (12 h) en la dirección y en el navegador de esa compu; al volver,
 # entra solo. Se borra con Salir y deja de valer si se cambia la contraseña.
 _FICHA = "trz_ficha"  # nombre de la cookie (la ficha firmada)
+SCRIPT_RECORDAR = """<script>try{
+const p=window.parent, f=p.localStorage.getItem('trz_ficha'), t=+(p.sessionStorage.getItem('trz_intento')||0);
+if(f && Date.now()-t>20000){
+  p.sessionStorage.setItem('trz_intento', String(Date.now()));
+  const u=new URL(p.location.href); u.searchParams.set('f', f); p.location.replace(u.toString());
+}}catch(e){}</script>"""
 _COOKIE = "path=/; max-age=%d; samesite=none; secure" % (perfiles.HORAS_RECORDAR * 3600)
 _acaba_de_salir = st.session_state.pop("borrar_ficha", False)
 if _acaba_de_salir:
     st.query_params.pop("f", None)
-    components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0; samesite=none; secure'}}catch(e){{}}</script>",
+    components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0; samesite=none; secure'}}catch(e){{}}"
+                    f"try{{window.parent.localStorage.removeItem('{_FICHA}')}}catch(e){{}}</script>",
                     height=0)
 if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_state.get("ficha_leida"):
     st.session_state["ficha_leida"] = True  # solo al abrir; después de Salir no vuelve a entrar sola
     _nombre_ficha, _persona_ficha = None, None
-    for _origen in (st.context.cookies.get(_FICHA),):  # 17/12/2026 (Edu): sin links de acceso; siempre con el apodo
+    # 26/12/2026 (Edu, urgente): en el celu instalado la cookie no llega (la app corre dentro de otro marco), así que
+    # la ficha también queda guardada en el celular (localStorage) y, si hay, vuelve en la dirección como ?f=.
+    _de_celu = st.query_params.get("f")
+    st.query_params.pop("f", None)
+    for _origen in (_de_celu, st.context.cookies.get(_FICHA)):
         if not _nombre_ficha and perfiles.leer_ficha(_origen, secretos()):
             _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
+            if _origen == _de_celu:
+                st.session_state["recordar"] = True  # vino de "Recordarme": se renueva por otros 90 días
     if _nombre_ficha in CLAVES_PERFILES and (_nombre_ficha in PERFILES_LINK_PRINCIPAL
                                              or links_propios.activo(links_propios.MOSTRADOR)
                                              or links_propios.activo(links_propios.PRECIOS)):
@@ -968,11 +982,14 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
     with st.container(border=True, key="caja_clave"):
         st.markdown("🔒 **Ingresá tu nombre** (es tu contraseña, en minúscula)")
         st.text_input("Contraseña", type="password", key="clave_ingresada", on_change=_probar_clave, args=(False,))
+        if not (links_propios.activo(links_propios.MOSTRADOR) or links_propios.activo(links_propios.PRECIOS)):
+            st.checkbox("Recordarme en este celular (hasta que toque Salir)", value=True, key="recordar_celu")
         st.button("Entrar", type="primary", use_container_width=True, key="btn_entrar", on_click=_probar_clave,
                   args=(True,))
         if st.session_state.pop("clave_mal", False):
             st.error("Contraseña incorrecta.")
     components.html(SCRIPT_CLAVE_SOLA, height=0)
+    components.html(SCRIPT_RECORDAR, height=0)
     st.stop()
 
 PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
@@ -983,12 +1000,17 @@ if EQUIPO_PUBLICO:
 components.html("<script>setInterval(()=>{fetch('/_stcore/health',{cache:'no-store'}).catch(()=>{})},180000);</script>",
                 height=0)
 if PERFIL and not st.session_state.get("ficha_puesta"):  # recién entró con la contraseña: dejar la ficha
+    _recordar = bool(st.session_state.get("recordar"))
     _ficha = perfiles.hacer_ficha(PERFIL + ("~" + st.session_state["persona_activa"]
-                                            if st.session_state.get("entro_con_nombre") else ""), secretos())
+                                            if st.session_state.get("entro_con_nombre") else ""), secretos(),
+                                  horas=perfiles.DIAS_RECORDAR_CELU * 24 if _recordar else None)
     if _ficha:
         st.session_state["ficha_puesta"] = True
-        components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}={_ficha}; {_COOKIE}'}}catch(e){{}}</script>",
-                        height=0)
+        _cookie = _COOKIE if not _recordar else "path=/; max-age=%d; samesite=none; secure" % (perfiles.DIAS_RECORDAR_CELU * 86400)
+        _guardar = (f"window.parent.localStorage.setItem('{_FICHA}','{_ficha}')" if _recordar
+                    else f"window.parent.localStorage.removeItem('{_FICHA}')")
+        components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}={_ficha}; {_cookie}'}}catch(e){{}}"
+                        f"try{{{_guardar}}}catch(e){{}}</script>", height=0)
 # Lo que es de un perfil sin contraseña cargada todavía se sigue viendo como antes (con su clave de adentro).
 _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"}
 
