@@ -43,9 +43,9 @@ PERSONAS = {
     "agustin": ("Ventas", "media", "negro", "corto", False, False, None, None, True),
     "nicolas": ("Ventas", "muy_clara", "negro", "varon", False, False, None, None),
     # Rasgos que pasó Edu (26/12/2026). Piel de Ignacio no dicha: a confirmar. Última columna: True = flaco, "ancho" = morrudo.
-    "juan_ca": ("Ventas", "clara", "castano_claro", "corto", False, False, None, None, True),  # flaco
+    "juan_ca": ("Ventas", "clara", "castano_claro", "corto", False, False, NEGRO, NEGRO, True),  # flaco
     "juan_cr": ("Ventas", "clara", "castano_claro", "varon", False, False, None, None, "ancho"),  # un poco más morrudo
-    "ignacio": ("Ventas", "media_clara", "negro", "varon", True, False, None, None),
+    "ignacio": ("Ventas", "media_clara", "negro", "varon", True, False, NEGRO, NEGRO),
     "yasmin": ("Ventas", "clara", "negro", "largo", False, False, None, None),
     "omar": ("Ventas", "media", "castano", "varon", False, False, None, None),
     "blanca": ("Caja", "clara", "castano", "largo", False, False, BLANCO, VERDE),  # uniforme blanco como las otras cajeras (Edu, 4/12/2026)
@@ -65,6 +65,8 @@ def _detalle(tipo: str) -> str:
     if tipo == "estetoscopio":
         return ('<path d="M12.5 31c-1 3 0 6 3 6.5M27.5 31c1 3 0 6-3 6.5" fill="none" stroke="#7a7a7a" stroke-width="1"/>'
                 '<circle cx="15.6" cy="37.4" r="1.2" fill="#7a7a7a"/>')
+    if tipo == "cruz_pecho":  # logo verde de la farmacia sobre el pecho de la chomba (Edu, 26/12/2026)
+        return '<path d="M26.9 31.4h2.2v2.2h2.2v2.2h-2.2v2.2h-2.2v-2.2h-2.2v-2.2h2.2z" fill="#2e9e5b"/>'
     fondo = '<circle cx="31" cy="32" r="6" fill="#ffffff" stroke="#d8cfdc" stroke-width=".6"/>'
     figura = {
         "cruz": '<path d="M29.8 28.5h2.4v2.3h2.3v2.4h-2.3v2.3h-2.4v-2.3h-2.3v-2.4h2.3z" fill="#2e9e5b"/>',
@@ -88,6 +90,8 @@ def avatar(sector: str, piel: str, pelo: str, peinado: str, anteojos: bool, barb
     s["ropa"] = ropa or s["ropa"]
     s["cuello"] = detalle or s["cuello"]
     polo = ropa == NEGRO and detalle == NEGRO  # chomba: cuellito blanco en vez de la V
+    if polo and sector == "Ventas":
+        s["detalle"] = "cruz_pecho"
     cuello_polo = ('<path d="M15.5 28.6l4.5 3.6 4.5-3.6M15.5 28.6l-1.5 2.8 3.2 1M24.5 28.6l1.5 2.8-3.2 1" '
                    'fill="#ffffff" stroke="#ffffff" stroke-width=".7"/>') if polo else ""
     atras = {
