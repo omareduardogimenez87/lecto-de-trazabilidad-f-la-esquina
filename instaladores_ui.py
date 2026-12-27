@@ -18,18 +18,7 @@ import links_propios
 from lector import ticket_whatsapp
 
 CARPETA = Path(__file__).parent / "windows-instaladores"
-NAVEGADORES = ("Chrome", "Edge")
-# Nombre que se ve -> parte del nombre de archivo (ver generar.py)
-LINKS = {
-    "App principal": "App-Principal",
-    "Mostrador": "Mostrador",
-    "Mostrador Web": "Mostrador-Web",
-    "Caja": "Caja",
-    "Trazabilidad (planilla)": "Trazabilidad",
-    "Precios Salón/Repo": "Precios-Salon-Repo",
-    "Clientes": "Clientes",
-    "Precios Salón/Repo + Clientes": "Precios-Salon-Repo-y-Clientes",
-}
+NOMBRE_ZIP = "La Esquina - Instaladores"  # la carpeta que se descomprime: todos los instaladores juntos, sin subcarpetas
 
 
 def _zip(archivos: list[tuple[str, Path]]) -> bytes:
@@ -41,18 +30,12 @@ def _zip(archivos: list[tuple[str, Path]]) -> bytes:
 
 
 @st.cache_data(show_spinner=False)
-def zips_de(navegador: str) -> dict[str, bytes]:
-    """{'todos': zip completo, '<link>': zip con su Instalar + Desinstalar}. Se arma una sola vez por navegador."""
-    carpeta = CARPETA / navegador
-    todos = [(f"{navegador}/{p.name}", p) for p in sorted(carpeta.glob("*.bat"))]
-    for extra in ("LEEME.md", "VERSION.txt"):
-        if (CARPETA / extra).exists():
-            todos.append((extra, CARPETA / extra))
-    salida = {"todos": _zip(todos)}
-    for parte in LINKS.values():
-        propios = [(p.name, p) for p in sorted(carpeta.glob(f"*-{parte}-{navegador}.bat"))]
-        salida[parte] = _zip(propios)
-    return salida
+def zip_de_todos() -> bytes:
+    """Un solo .zip con todos los instaladores de Windows en una sola carpeta (Edu, 27/12/2026). Usan Chrome y, si no está,
+    Edge. Se arma una sola vez por inicio de la app."""
+    archivos = sorted(CARPETA.glob("Instalar *.bat")) + sorted(CARPETA.glob("Quitar *.bat"))
+    archivos += [CARPETA / x for x in ("LEEME.md", "VERSION.txt") if (CARPETA / x).exists()]
+    return _zip([(f"{NOMBRE_ZIP}/{p.name}", p) for p in archivos])
 
 
 def version() -> str:
@@ -62,7 +45,7 @@ def version() -> str:
 
 
 def disponible() -> bool:
-    return all((CARPETA / n).is_dir() for n in NAVEGADORES)
+    return any(CARPETA.glob("Instalar *.bat"))
 
 
 STATIC = Path(__file__).parent / "static"
@@ -117,24 +100,17 @@ def menu_celular(clave: str) -> None:
 
 
 def menu_instaladores(clave: str = "menu_instaladores") -> None:
-    """Desplegable del ☰ Menú (solo perfil Omar)."""
+    """Desplegable del ☰ Menú (solo perfil Omar): Windows (un solo zip con todos) o Celular."""
     if not disponible():
         return
     with st.expander("Instaladores", icon="💾", key=clave):
-        if version():
-            st.caption(f"Última versión: {version()}")
         donde = st.segmented_control("Para", ("PC (Windows)", "Celular"), default="PC (Windows)", key=f"{clave}_donde",
                                      label_visibility="collapsed") or "PC (Windows)"
         if donde == "Celular":
             menu_celular(clave)
             return
-        nav = st.segmented_control("Navegador de esa PC", NAVEGADORES, default="Chrome", key=f"{clave}_nav",
-                                   label_visibility="collapsed") or "Chrome"
-        zips = zips_de(nav)
-        st.download_button(f"Bajar todos ({nav})", zips["todos"], file_name=f"LaEsquina-Instaladores-{nav}.zip",
-                           mime="application/zip", key=f"{clave}_todos_{nav}", icon="📦", width="stretch")
-        st.caption("O uno solo (viene en .zip):")
-        for nombre, parte in LINKS.items():
-            st.download_button(nombre, zips[parte], file_name=f"Instalar-{parte}-{nav}.zip", mime="application/zip",
-                               key=f"{clave}_{parte}_{nav}", width="stretch")
-        st.caption("Descomprimí y hacé doble clic en Instalar. Se abre solo al prender la PC.")
+        st.download_button("Bajar todos los instaladores", zip_de_todos(), file_name=f"{NOMBRE_ZIP}.zip", mime="application/zip",
+                           key=f"{clave}_todos", icon="📦", width="stretch")
+        if version():
+            st.caption(f"Última versión: {version()}")
+        st.caption("Descomprimí la carpeta y hacé doble clic en el Instalar de esa PC. Se abre solo al prender. Los pasos están en LEEME.md.")

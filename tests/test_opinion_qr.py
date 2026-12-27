@@ -41,7 +41,7 @@ def test_resumen_por_punto():
     from datetime import datetime
     ahora = registro.ahora().strftime(registro.FORMATO_FECHA)
     df = pd.DataFrame([[ahora, "5", "", "", "", "", "carita", "Entrada"], [ahora, "3", "", "", "", "", "carita", "Entrada"],
-                       [ahora, "4", "", "", "", "", "carita", ""]], columns=registro.COLUMNAS_EXPERIENCIA)
+                       [ahora, "4", "", "", "", "", "carita", ""]], columns=registro.COLUMNAS_EXPERIENCIA[:8])  # archivo viejo: sin area ni motivos
     r = experiencia.resumen(df, "todo", registro.ahora())
     assert r["por_punto"] == {"Entrada": (2, 4.0)} and r["cantidad"] == 3
 

@@ -20,7 +20,7 @@ from lector import registro
 CARITAS = {1: "😡", 2: "🙁", 3: "😐", 4: "🙂", 5: "😍"}
 NOMBRES = {1: "Muy mal", 2: "Mal", 3: "Regular", 4: "Bien", 5: "Muy bien"}
 PERIODOS = {"hoy": "📅 Hoy", "semana": "🗓️ 7 días", "mes": "🗓️ 30 días", "todo": "📚 Todo"}
-DIAS = {"hoy": 0, "semana": 6, "mes": 29}
+DIAS = {"hoy": 0, "3dias": 2, "semana": 6, "mes": 29}  # "3dias" no está en PERIODOS: lo usa el aviso de opiniones bajas
 
 ESTILO = """<style>
 .st-key-experiencia { margin: .6rem auto 0; max-width: 28rem; text-align: center; }
@@ -53,11 +53,38 @@ ESTILO = """<style>
 .st-key-encuesta input { font-size: 1.2rem !important; min-height: 3.2rem; }
 .st-key-exp_vencio, .st-key-exp_volver { position: absolute !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .st-key-encuesta label p { font-size: 1.1rem !important; }
+/* Área de la reseña (Edu, 27/12/2026): cuatro botones grandes antes del texto; en celular, de a dos */
+.st-key-encuesta .exp-c { padding-bottom: .3rem; text-align: left; }
+.st-key-exp_areas [data-testid='stHorizontalBlock'] { flex-wrap: wrap !important; gap: .5rem; }
+.st-key-exp_areas [data-testid='stColumn'] { min-width: 42% !important; flex: 1 1 42% !important; }
+@media (min-width: 900px) { .st-key-exp_areas [data-testid='stColumn'] { min-width: 20% !important; flex: 1 1 20% !important; } }
+.st-key-exp_areas button { min-height: 3.4rem; padding: .2rem .4rem; }
+.st-key-exp_areas button p { font-size: .95rem !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15; }
+/* Motivos: botoncitos en fila que se acomodan solos, se pueden tocar varios */
+.st-key-encuesta [data-testid='stButtonGroup'] { flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.st-key-encuesta [data-testid='stButtonGroup'] button { min-height: 2.6rem !important; width: auto !important; flex: 0 0 auto; padding: .2rem .9rem; font-size: 1.05rem !important; }
+/* Sin el aviso en inglés "Press Ctrl+Enter to apply"; el texto de la casilla, alineado a la izquierda */
+.st-key-encuesta [data-testid='InputInstructions'] > span:first-child, .st-key-encuesta [data-testid='stTextAreaInstructions'] { visibility: hidden; }
+.st-key-encuesta [data-testid='stCheckbox'] label, .st-key-encuesta [data-testid='stCheckbox'] label p { text-align: left !important; justify-content: flex-start; }
+/* Todo el formulario entra en la pantalla sin deslizar */
+@media (min-width: 900px) { .st-key-encuesta { margin-top: .2rem; }
+  .st-key-encuesta .exp-t { font-size: 1.4rem; padding: .2rem 0 .3rem; }
+  .st-key-encuesta [data-testid='stVerticalBlock'] { gap: .5rem; }
+  .st-key-encuesta input { min-height: 2.6rem; } .st-key-encuesta button { min-height: 3.2rem; } }
 </style>"""
 
 SEGUNDOS_INACTIVO = 60  # Edu, 24/12/2026: un minuto sin tocar ni escribir nada y vuelve solo el escáner
 SEGUNDOS_RESPALDO = 300  # por si el aviso del navegador no llega: el servidor también la cierra
-_CAMPOS = ("_exp_comentario", "_exp_celular", "_exp_nombre", "_exp_acepta")
+_CAMPOS = ("_exp_comentario", "_exp_celular", "_exp_nombre", "_exp_acepta", "_exp_area", "_exp_foco", "_exp_mot_alta", "_exp_mot_baja")
+# Edu, 27/12/2026: antes de escribir, el cliente puede marcar sobre qué área es su reseña (opcional).
+AREAS = ("Mostrador / Medicamentos", "Salón / Góndolas", "Caja", "Otro")
+# Motivos para tocar, sin escribir (varios a la vez; distintos para nota alta y baja). Van en su propia columna "motivos".
+MOTIVOS_ALTA = ("Buena atención", "Rapidez", "Buenos precios", "Encontré lo que buscaba", "Limpieza y orden")
+MOTIVOS_BAJA = ("Mala atención", "Mucha espera", "No había lo que buscaba", "Precio", "Limpieza y orden")
+
+
+def _motivos_de(ss) -> list[str]:
+    return list(ss.get("_exp_mot_alta" if ss.get("_exp_puntaje", 3) >= 4 else "_exp_mot_baja") or [])
 
 
 def _borrar_campos() -> None:
@@ -113,6 +140,14 @@ def _tocar(puntaje: int) -> None:
 
 def _abrir() -> None:
     st.session_state["_exp_abierto"] = True
+    st.session_state["_exp_foco"] = True  # al tocar para escribir, el cursor queda solo en el recuadro
+
+
+def _elegir_area(area: str) -> None:
+    """Tocar el área la marca (de nuevo, la saca) y deja el cursor en el recuadro de la sugerencia."""
+    ss = st.session_state
+    ss["_exp_area"] = "" if ss.get("_exp_area") == area else area
+    ss["_exp_foco"] = True
 
 
 def _cancelar() -> None:
@@ -127,9 +162,9 @@ def _volver() -> None:
     _limpiar()
 
 
-def _validar(comentario: str, celular: str, nombre: str, acepta: bool) -> str:
+def _validar(comentario: str, celular: str, nombre: str, acepta: bool, area: str = "", motivos=()) -> str:
     cel = "".join(c for c in celular if c.isdigit())
-    if not (comentario.strip() or cel or nombre.strip()):
+    if not (comentario.strip() or cel or nombre.strip() or area or motivos):
         return "Escribí algo o tocá Cancelar."
     if cel and not 8 <= len(cel) <= 13:
         return "Revisá el celular: parece que le faltan o le sobran números."
@@ -140,14 +175,17 @@ def _validar(comentario: str, celular: str, nombre: str, acepta: bool) -> str:
 
 def _enviar() -> None:
     ss = st.session_state
-    comentario, celular, nombre = ss.get("_exp_comentario", ""), ss.get("_exp_celular", ""), ss.get("_exp_nombre", "")
-    error = _validar(comentario, celular, nombre, bool(ss.get("_exp_acepta")))
+    comentario = ss.get("_exp_comentario", "")
+    acepta = bool(ss.get("_exp_acepta"))  # nombre y celular solo se piden (y se guardan) si tildó que quiere que lo contacten
+    celular, nombre = (ss.get("_exp_celular", ""), ss.get("_exp_nombre", "")) if acepta else ("", "")
+    motivos = _motivos_de(ss)
+    error = _validar(comentario, celular, nombre, acepta, ss.get("_exp_area", ""), motivos)
     if error:
         ss["_exp_error"] = error
         return
     registro.anotar_experiencia(ss.get("_exp_puntaje", 3), comentario, celular, nombre,
                                 bool(ss.get("_exp_acepta")) and bool("".join(c for c in celular if c.isdigit()) or nombre.strip()),
-                                tipo="detalle", punto=ss.get("_exp_punto", ""))
+                                tipo="detalle", punto=ss.get("_exp_punto", ""), area=ss.get("_exp_area", ""), motivos=" | ".join(motivos))
     olvidar()
     _terminar()
 
@@ -271,25 +309,43 @@ def pantalla() -> None:
             st.button("💬 Dejar una sugerencia (opcional)", key="exp_abrir", on_click=_abrir, use_container_width=True)
             st.button("✅ Listo", key="exp_listo", type="primary", on_click=_terminar, use_container_width=True)
         else:
-            st.markdown('<div class="exp-c">Contanos en qué podemos mejorar. Si querés que te contactemos, dejá tu celular.</div>',
-                        unsafe_allow_html=True)
-            st.text_area("¿En qué podemos mejorar?", key="_exp_comentario", max_chars=500, height=150,
-                         placeholder="Tu sugerencia o lo que quieras contarnos")
-            st.text_input("Tu nombre (opcional)", key="_exp_nombre", max_chars=60)
-            st.text_input("Celular (opcional)", key="_exp_celular", max_chars=15, placeholder="Ej: 385 1234567")
-            st.checkbox("Acepto que la farmacia me contacte por este mensaje. Mis datos solo los ve el equipo.",
-                        key="_exp_acepta")
+            st.markdown('<div class="exp-c">¿Sobre qué área es tu opinión? (opcional)</div>', unsafe_allow_html=True)
+            with st.container(key="exp_areas"):
+                cols = st.columns(len(AREAS))
+                for i, (col, a) in enumerate(zip(cols, AREAS)):
+                    col.button(a, key=f"exp_area_{i}", on_click=_elegir_area, args=(a,), use_container_width=True,
+                               type="primary" if ss.get("_exp_area") == a else "secondary")
+            alta = ss.get("_exp_puntaje", 3) >= 4
+            st.pills("Motivos", MOTIVOS_ALTA if alta else MOTIVOS_BAJA, selection_mode="multi",
+                     key="_exp_mot_alta" if alta else "_exp_mot_baja", label_visibility="collapsed")
+            st.text_area("¿Qué fue lo que más te gustó?" if alta else "¿Qué pasó? Queremos mejorarlo", key="_exp_comentario",
+                         max_chars=500, height=100,
+                         placeholder="Tu comentario (opcional)" if alta else "Contanos qué pasó (opcional)")
+            st.checkbox("Quiero que la farmacia use mis datos para contactarme por mi opinión. Solo los ve el equipo.", key="_exp_acepta")
+            if ss.get("_exp_acepta"):
+                n1, n2 = st.columns(2)
+                n1.text_input("Tu nombre", key="_exp_nombre", max_chars=60)
+                n2.text_input("Tu celular", key="_exp_celular", max_chars=15, placeholder="Ej: 385 1234567")
             if ss.get("_exp_error"):
                 st.error(ss.pop("_exp_error"))
             c1, c2 = st.columns(2)
             c1.button("Enviar", type="primary", key="exp_enviar", on_click=_enviar, use_container_width=True)
             c2.button("Cancelar", key="exp_cancelar", on_click=_cancelar, use_container_width=True)
+    if ss.pop("_exp_foco", False):  # cursor solo en la sugerencia, sin tocar el recuadro
+        ss["_exp_foco_n"] = ss.get("_exp_foco_n", 0) + 1  # cambia el texto: así el navegador lo vuelve a ejecutar cada vez
+        components.html(_SCRIPT_FOCO.replace("__N__", str(ss["_exp_foco_n"])), height=0)
     _vigilar()
     # Cada toque o tecla reinicia el minuto (escribir no avisa al servidor hasta soltar la caja, por eso se mide acá,
     # del lado del navegador). Al vencer, "aprieta" el botón escondido que cierra la encuesta y borra lo escrito.
     st.button("vencio", key="exp_vencio", on_click=_terminar_sin_aviso)
     components.html(_SCRIPT_INACTIVIDAD.replace("__MS__", str(SEGUNDOS_INACTIVO * 1000)), height=0)
 
+
+_SCRIPT_FOCO = """<script>/*__N__*/
+const d = window.parent.document; let n = 0;
+const t = setInterval(() => { const a = d.querySelector('.st-key-encuesta textarea'); n += 1;
+  if (a) { a.focus({preventScroll: true}); if (d.activeElement === a || n > 20) clearInterval(t); } else if (n > 20) clearInterval(t); }, 100);
+</script>"""
 
 _SCRIPT_INACTIVIDAD = """<script>
 const w = window.parent, d = w.document;
@@ -338,10 +394,11 @@ def resumen(df: pd.DataFrame, periodo: str, hoy: datetime) -> dict:
     por = {n: int((puntos == n).sum()) for n in CARITAS}
     com = []
     for (_, f), (_, r) in zip(fechas.items(), df.iterrows()):
-        if pd.isna(f) or not (str(r["comentario"]).strip() or str(r["celular"]).strip() or str(r["nombre"]).strip()):
+        if pd.isna(f) or not (str(r["comentario"]).strip() or str(r["celular"]).strip() or str(r["nombre"]).strip() or str(r["area"]).strip() or str(r["motivos"]).strip()):
             continue
         com.append({"cuando": f.strftime("%d/%m %H:%M"), "puntaje": int(r["puntaje"] or 3), "texto": str(r["comentario"]).strip(),
-                    "celular": str(r["celular"]).strip(), "nombre": str(r["nombre"]).strip(), "contactar": r["contactar"] == "SI"})
+                    "celular": str(r["celular"]).strip(), "nombre": str(r["nombre"]).strip(), "contactar": r["contactar"] == "SI",
+                    "area": str(r.get("area", "")).strip(), "motivos": str(r.get("motivos", "")).strip()})
     por_punto = {}
     carita = df.loc[~es_detalle].copy()
     carita["_p"] = pd.to_numeric(carita["puntaje"], errors="coerce")
@@ -412,15 +469,19 @@ def que_mejorar(r: dict) -> dict:
             "atencion": armar(TEMAS_ATENCION), "otros": armar(TEMAS_OTROS), "sin_tema": orden(sin_tema)}
 
 
-def _linea_comentario(c: dict) -> str:
-    datos = " · ".join(x for x in (("📱 " + c["celular"]) if c["celular"] else "",
-                                   ("🙂 " + html.escape(c["nombre"])) if c["nombre"] else "") if x)
-    aviso = " · ✅ pidió que lo contacten" if c["contactar"] else ""
+def _linea_comentario(c: dict, ver_contacto: bool = True) -> str:
+    datos = " · ".join(x for x in (("📱 " + c["celular"]) if c["celular"] and ver_contacto else "",
+                                   ("🙂 " + html.escape(c["nombre"])) if c["nombre"] and ver_contacto else "") if x)
+    aviso = " · ✅ pidió que lo contacten" if c["contactar"] and ver_contacto else ""
+    extra = " · ".join(x for x in (("📍 " + html.escape(c["area"])) if c.get("area") else "",
+                                    ("🏷️ " + html.escape(c["motivos"].replace(" | ", ", "))) if c.get("motivos") else "") if x)
+    if extra:
+        datos = extra + (" · " + datos if datos else "")
     return (f"- {CARITAS[c['puntaje']]} {html.escape(c['texto'])}  \n  <small>{c['cuando']}"
             f"{' · ' + datos if datos else ''}{aviso}</small>")
 
 
-def _mostrar_que_mejorar(r: dict) -> None:
+def _mostrar_que_mejorar(r: dict, ver_contacto: bool = True) -> None:
     m = que_mejorar(r)
     st.markdown("### 🎯 Qué mejorar en la atención")
     if m["bajas"]:
@@ -433,17 +494,17 @@ def _mostrar_que_mejorar(r: dict) -> None:
         with st.expander(f"{f['titulo']} · {len(f['comentarios'])} " + ("comentario" if len(f["comentarios"]) == 1 else "comentarios")
                          + (f" ({f['bajas']} de caritas bajas)" if f["bajas"] else ""), expanded=bool(f["bajas"])):
             for c in f["comentarios"][:10]:
-                st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+                st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
     if m["otros"] or m["sin_tema"]:
         st.markdown("##### Otros temas")
         for f in m["otros"]:
             with st.expander(f"{f['titulo']} · {len(f['comentarios'])}" + (f" ({f['bajas']} bajas)" if f["bajas"] else "")):
                 for c in f["comentarios"][:10]:
-                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+                    st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
         if m["sin_tema"]:
             with st.expander(f"📝 Otras sugerencias · {len(m['sin_tema'])}"):
                 for c in m["sin_tema"][:10]:
-                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+                    st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
 
 
 def _cartel_qr(donde: str) -> None:
@@ -517,17 +578,168 @@ def _planilla(cuenta: tuple, url: str):
     return gspread.service_account_from_dict(dict(cuenta)).open_by_url(url).sheet1
 
 
-def mostrar(donde: str, abierto: bool = False) -> None:
-    """Resultados para Omar: desplegable 😊 Experiencia de clientes (o a la vista, en su propia sección del ☰)."""
+# ------------------------------------------------------------------------------- aviso y resumen por área (Edu, 27/12/2026)
+SIN_AREA = "Sin área"  # las respuestas viejas no tienen área
+POCAS = 10  # con menos respuestas que esto, el resumen avisa que no se saquen conclusiones
+COLUMNAS_RESUMEN = ["mes", "area", "respuestas", "promedio", "pct_bajas_1_2_estrellas", "motivos_principales"]
+
+
+def bajas_recientes() -> tuple[str, ...]:
+    """Opiniones de 1 o 2 estrellas de los últimos 3 días (para la campanita de Omar y Germán ROC). Solo ids: no lleva
+    ningún dato del cliente."""
+    df = _leer()
+    if df.empty:
+        return ()
+    hoy = registro.ahora()
+    fechas = pd.to_datetime(df["fecha"], format=registro.FORMATO_FECHA, errors="coerce")
+    desde = (hoy - pd.Timedelta(days=DIAS["3dias"])).replace(hour=0, minute=0, second=0, microsecond=0)
+    p = pd.to_numeric(df["puntaje"], errors="coerce")
+    malas = df[(fechas >= desde) & (p <= 2) & (df["tipo"] != "detalle")]
+    return tuple(f"baja:{f}" for f in malas["fecha"])
+
+
+def _preparar(df: pd.DataFrame) -> pd.DataFrame:
+    d = df.reindex(columns=registro.COLUMNAS_EXPERIENCIA, fill_value="").copy()
+    d["_f"] = pd.to_datetime(d["fecha"], format=registro.FORMATO_FECHA, errors="coerce")
+    d = d[d["_f"].notna()].copy()
+    d["mes"] = d["_f"].dt.strftime("%Y-%m")
+    d["_p"] = pd.to_numeric(d["puntaje"], errors="coerce")
+    d["area"] = d["area"].astype(str).str.strip()
+    d["motivos"] = d["motivos"].astype(str).str.strip()
+    return d
+
+
+def _lista_motivos(texto: str) -> list[str]:
+    return [m.strip() for m in str(texto).split("|") if m.strip()]
+
+
+def por_area(df: pd.DataFrame) -> pd.DataFrame:
+    """Una fila por mes y área: respuestas, promedio de estrellas, % de bajas (1 o 2) y los motivos más repetidos.
+    Cada opinión es una carita; el área viene del "detalle" que dejó ese cliente. Lo que no tiene área (todas las
+    respuestas viejas y las que no la marcaron) va a "Sin área". Sin datos personales."""
+    from collections import Counter
+
+    d = _preparar(df)
+    filas = []
+    for mes, g in d.groupby("mes"):
+        caritas = g[(g["tipo"] != "detalle") & g["_p"].notna()]
+        det = g[(g["tipo"] == "detalle") & g["_p"].notna()]
+        con_area = det[det["area"] != ""]
+        cuentas = {a: (len(x), float(x["_p"].sum()), int((x["_p"] <= 2).sum())) for a, x in con_area.groupby("area")}
+        n_res = len(caritas) - len(con_area)
+        if n_res > 0:
+            cuentas[SIN_AREA] = (n_res, float(caritas["_p"].sum() - con_area["_p"].sum()),
+                                 int((caritas["_p"] <= 2).sum() - (con_area["_p"] <= 2).sum()))
+        for area, (n, suma, bajas) in cuentas.items():
+            origen = con_area[con_area["area"] == area] if area != SIN_AREA else det[det["area"] == ""]
+            c = Counter(m for t in origen["motivos"] for m in _lista_motivos(t))
+            filas.append({"mes": mes, "area": area, "respuestas": n, "promedio": round(suma / n, 2) if n else None,
+                          "pct_bajas_1_2_estrellas": round(100 * max(bajas, 0) / n, 1) if n else None,
+                          "motivos_principales": ", ".join(f"{m} ({k})" for m, k in c.most_common(3))})
+    return pd.DataFrame(filas, columns=COLUMNAS_RESUMEN).sort_values(["mes", "area"]).reset_index(drop=True)
+
+
+def motivos_por_area(df: pd.DataFrame) -> pd.DataFrame:
+    """Formato largo (una fila por mes, área y motivo) para tablas dinámicas o Power BI."""
+    d = _preparar(df)
+    d = d[d["tipo"] == "detalle"]
+    filas = []
+    for _, r in d.iterrows():
+        for m in _lista_motivos(r["motivos"]):
+            filas.append({"mes": r["mes"], "area": r["area"] or SIN_AREA, "motivo": m})
+    if not filas:
+        return pd.DataFrame(columns=["mes", "area", "motivo", "cantidad"])
+    return (pd.DataFrame(filas).groupby(["mes", "area", "motivo"]).size().reset_index(name="cantidad")
+            .sort_values(["mes", "area", "cantidad"], ascending=[True, True, False]).reset_index(drop=True))
+
+
+def respuestas_limpias(df: pd.DataFrame) -> pd.DataFrame:
+    """Una fila por opinión (carita) SIN comentarios, nombres ni celulares: solo fecha, puntaje, punto, área y motivos."""
+    d = _preparar(df)
+    d = d[d["tipo"] != "detalle"]
+    return pd.DataFrame({"fecha": d["_f"], "mes": d["mes"], "puntaje": d["_p"], "punto": d["punto"].astype(str).str.strip()}).reset_index(drop=True)
+
+
+def excel_resumen(df: pd.DataFrame) -> bytes:
+    """Excel en tablas limpias (encabezado en la fila 1, sin celdas combinadas), para Power BI: Resumen, Motivos y Respuestas."""
+    import io
+
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.table import Table, TableStyleInfo
+
+    hojas = {"Resumen": por_area(df), "Motivos": motivos_por_area(df), "Respuestas": respuestas_limpias(df)}
+    memoria = io.BytesIO()
+    with pd.ExcelWriter(memoria, engine="openpyxl") as w:
+        for nombre, t in hojas.items():
+            t.to_excel(w, sheet_name=nombre, index=False)
+            ws = w.sheets[nombre]
+            for i, col in enumerate(t.columns, 1):
+                ws.column_dimensions[get_column_letter(i)].width = max(12, min(60, int(max([len(str(col))] + [len(str(v)) for v in t[col].head(200)]) * 1.15)))
+            if len(t):
+                tabla = Table(displayName="t_" + nombre.lower(), ref=f"A1:{get_column_letter(len(t.columns))}{len(t) + 1}")
+                tabla.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
+                ws.add_table(tabla)
+            else:
+                for c in ws[1]:
+                    c.font = Font(bold=True)
+            ws.freeze_panes = "A2"
+    return memoria.getvalue()
+
+
+def _mostrar_resumen_mensual(df: pd.DataFrame, donde: str) -> None:
+    t = por_area(df)
+    with st.expander("📅 Resumen mensual por área", key=f"exp_mensual_{donde}"):
+        if t.empty:
+            st.caption("Todavía no hay opiniones para armar el resumen.")
+            return
+        meses = sorted(t["mes"].unique())
+        mes = st.selectbox("Mes", list(reversed(meses)), key=f"exp_mes_{donde}", label_visibility="collapsed")
+        actual = t[t["mes"] == mes].copy()
+        anterior = t[t["mes"] == meses[meses.index(mes) - 1]] if meses.index(mes) > 0 else t.iloc[0:0]
+        previo = dict(zip(anterior["area"], anterior["promedio"]))
+        actual["vs mes anterior"] = [("—" if a not in previo or previo[a] is None else f"{p - previo[a]:+.2f}".replace(".", ","))
+                                     for a, p in zip(actual["area"], actual["promedio"])]
+        actual["aviso"] = ["⚠️ pocas respuestas: no sacar conclusiones" if n < POCAS else "" for n in actual["respuestas"]]
+        vista = actual.rename(columns={"area": "Área", "respuestas": "Respuestas", "promedio": "Promedio ★",
+                                       "pct_bajas_1_2_estrellas": "% de 1 y 2 ★", "motivos_principales": "Motivos más repetidos",
+                                       "aviso": "Aviso"}).drop(columns=["mes"])
+        st.dataframe(vista, hide_index=True, width="stretch")
+        st.caption(f"Con menos de {POCAS} respuestas en un área, una sola opinión mueve mucho el promedio. "
+                   "Las respuestas viejas, o las que no marcaron área, cuentan como \"Sin área\".")
+        if len(meses) >= 2:
+            evol = t.pivot_table(index="mes", columns="area", values="promedio")
+            st.markdown("**Cómo viene cada área (promedio por mes)**")
+            st.line_chart(evol)
+        else:
+            st.caption("La evolución aparece cuando haya más de un mes de opiniones.")
+        st.download_button("⬇️ Bajar Excel (tablas limpias para Power BI)", data=excel_resumen(df),
+                           file_name="experiencia_clientes_por_area.xlsx", key=f"exp_excel_{donde}",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+def mostrar(donde: str, abierto: bool = False, ver_contacto: bool = True, resumen_primero: bool = False) -> None:
+    """Resultados para Omar y Germán ROC: desplegable 😊 Experiencia de clientes (o a la vista, en su propia sección del ☰).
+    Germán ROC ve lo mismo que Omar, con el nombre y celular de quien pidió que lo contacten (Edu, 27/12/2026)."""
     with st.expander("😊 Experiencia de clientes", key=f"experiencia_{donde}", expanded=abierto):
         k = f"exp_periodo_{donde}"
         if not st.session_state.get(k):
             st.session_state[k] = "hoy"
+        # ⚠️ Opiniones de 1 o 2 estrellas de los últimos 3 días, arriba de todo (es lo que avisa la campanita)
+        malas = [c for c in resumen(_leer(), "3dias", registro.ahora())["comentarios"] if c["puntaje"] <= 2]
+        if malas:
+            st.markdown(f"**⚠️ {len(malas)} " + ("opinión baja" if len(malas) == 1 else "opiniones bajas") + " (1 o 2 estrellas) en los últimos 3 días**")
+            for c in malas[:10]:
+                st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
+        if resumen_primero:  # Germán ROC: lo primero, las opiniones bajas y el resumen mensual
+            _mostrar_resumen_mensual(_leer(), donde)
         st.segmented_control("Período", list(PERIODOS), key=k, format_func=PERIODOS.get,
                              label_visibility="collapsed", width="stretch")
         r = resumen(_leer(), st.session_state.get(k) or "hoy", registro.ahora())
         if not r["cantidad"]:
             st.caption("Todavía no hay opiniones en este período.")
+            if not resumen_primero:
+                _mostrar_resumen_mensual(_leer(), donde)
             return
         st.markdown(f"**{r['cantidad']} opiniones · promedio {str(r['promedio']).replace('.', ',')} de 5**")
         st.markdown("  ".join(f"{CARITAS[n]} **{r['por_puntaje'][n]}**" for n in CARITAS))
@@ -535,9 +747,11 @@ def mostrar(donde: str, abierto: bool = False) -> None:
             st.markdown("**📍 Por punto del salón (QR)**")
             for nombre_punto, (cant, prom) in sorted(r["por_punto"].items(), key=lambda x: -x[1][0]):
                 st.markdown(f"- {html.escape(nombre_punto)}: {cant} opiniones · promedio {str(prom).replace('.', ',')}")
-        _mostrar_que_mejorar(r)
+        _mostrar_que_mejorar(r, ver_contacto)
         _cartel_qr(donde)
         if r["comentarios"]:
             with st.expander(f"💬 Todos los comentarios · {len(r['comentarios'])}"):
                 for c in r["comentarios"][:30]:
-                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+                    st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
+        if not resumen_primero:
+            _mostrar_resumen_mensual(_leer(), donde)
