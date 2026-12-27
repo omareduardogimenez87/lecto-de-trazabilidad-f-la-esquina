@@ -1414,6 +1414,21 @@ def _chat_flotante() -> None:
     chat_german.flotante(_persona_del_chat())
 
 
+def _bienvenida_con_avatar() -> None:
+    """Edu, 27/12/2026: Precios Salón/Repo, Mostrador Web y Caja: arriba de todo "Bienvenido/a, Nombre" con flechita; tocándolo
+    se cambia de persona o de dibujo (igual que en Planilla y Mostrador)."""
+    _q = st.session_state.get("persona_activa")
+    _todos = quien_sos.cargar_usuarios()
+    _gente = {n: u for n, u in _todos.items() if n in links_propios.personas_precios()}
+    if not (_q and _q in _gente):
+        return
+    st.markdown("<style>:has(> .st-key-bienvenida_av) { order: -5; } .st-key-bienvenida_av { margin-top: .5rem; }"
+                " .st-key-bienvenida_av summary p { font-size: .95rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
+    with st.container(key="bienvenida_av"):
+        quien_sos.fila_de_avatares(_q, _gente, "activa", "_bien", en_secciones=False, compacta=True,
+                                   etiqueta=f"👋 Bienvenido/a, **{quien_sos.sos(_q, _gente)}**")
+
+
 def _bienvenida_planilla() -> None:
     """Edu, 27/12/2026: arriba de todo "Bienvenido/a, Nombre" (con flechita): al tocarla se cambia de persona o el dibujo.
     Reemplaza al recuadro "Sos …" que estaba en el medio de la planilla."""
@@ -1595,15 +1610,16 @@ if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.g
         _quien = html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))
         st.markdown(f'<div class="linea-titulo" translate="no"><span class="lt-link">{html.escape(links_propios.titulo_precios())}</span>'
                     f'<div class="bienvenida">Bienvenido/a, <b>{_quien}</b> 👋</div></div>' + links_propios.estilo_bienvenida()
-                    + "<style>.linea-titulo .lt-link { display: none; }"
+                    + "<style>.linea-titulo .lt-link, .linea-titulo .bienvenida { display: none; }"
                       "@media (min-width: 700px) { [data-testid='stHeader']::after { display: none !important; }"
                       " .linea-titulo { position: fixed; top: .35rem; left: 10rem; right: 3.4rem; height: 2.8rem; z-index: 1000000; display: flex;"
                       " align-items: center; justify-content: center; gap: 1.4rem; white-space: nowrap; overflow: hidden; pointer-events: none; }"
                       " .linea-titulo .lt-link { display: inline; font-family: 'Palatino Linotype', Georgia, 'Times New Roman', serif;"
                       " font-style: italic; font-weight: 800; font-size: 1.2rem; color: #0D47A1; }"
-                      " .linea-titulo .bienvenida { margin: 0; font-size: 1.3rem; }"
+                      " .linea-titulo .bienvenida { display: none; }"
                       " [data-testid='stElementContainer']:has(.linea-titulo) { position: absolute; width: 0; height: 0; margin: 0; } }</style>",
                     unsafe_allow_html=True)
+    _bienvenida_con_avatar()  # Edu, 27/12/2026: tocando el nombre se cambia de persona
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
     st.session_state["ventana_nueva"] = True
