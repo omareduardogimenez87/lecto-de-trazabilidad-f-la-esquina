@@ -1192,7 +1192,12 @@ def _tarjeta(e: dict) -> str:
     r = e["dict"]
     if r.get("clase") == "haberes":
         return _tarjeta_haberes(r)
-    filas = [f"<b>{TIPO_DICTADO.get(r['tipo'], '❓ Qué es: falta decirlo')}</b>"]
+    if r.get("tipo"):
+        filas = [f"📍 Lo voy a cargar en: <b>{TIPO_DICTADO[r['tipo']]}</b>"]
+    elif r.get("duda_tipos"):
+        filas = ["❓ <b>¿Es " + " o ".join(TIPO_DICTADO[t].split(" ", 1)[1].lower() for t in r["duda_tipos"]) + "?</b> Tocá una opción para cargarlo."]
+    else:
+        filas = ["❓ <b>¿Dónde lo cargo?</b> Tocá una opción."]
     falta = "<i>❓ falta</i>"
     for n, it in enumerate(r["items"], 1):
         pref = f"{n}) " if len(r["items"]) > 1 else ""
@@ -1236,7 +1241,7 @@ def _tarjeta_haberes(r: dict) -> str:
     import html as _h
 
     import dictado
-    f = ["<b>💰 Diferencia en haberes / horas extras</b>",
+    f = ["📍 Lo voy a cargar en: <b>💰 Reclamo de haberes</b>",
          f"🗓️ Recibo de <b>{dictado.nombre_periodo(r['periodo'])}</b>" + ("" if r.get("periodo_dicho") or r.get("periodo_recibo") else " <i>(lo puse por la fecha de hoy)</i>"),
          f"El recibo dice: <b>{r['recibo'] if r.get('recibo') is not None else '❓'}</b> horas extras"]
     det = []
@@ -1461,8 +1466,9 @@ def _tarjeta_botones(e: dict) -> None:
         _botones_haberes(e)
         return
     if not r.get("tipo"):
-        cols = st.columns(3)
-        for col, (t, rot) in zip(cols, TIPO_DICTADO.items()):
+        opciones = {t: TIPO_DICTADO[t] for t in r.get("duda_tipos") or TIPO_DICTADO}
+        cols = st.columns(len(opciones))
+        for col, (t, rot) in zip(cols, opciones.items()):
             col.button(rot, key=f"chat_g_dt_{t}", width="stretch", on_click=_tipo_dictado, args=(t,))
     for i, it in enumerate(r["items"]):
         for j, z in enumerate(it.get("candidatos", [])):

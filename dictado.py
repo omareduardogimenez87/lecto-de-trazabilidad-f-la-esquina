@@ -103,10 +103,71 @@ def _numero(m: re.Match | None, grupo: int = 1) -> str | None:
     return str(int(m.group(grupo))) if m else None
 
 
+_FALTANTE = (r"\bfalt\w*", r"\bno hay\b", r"\bno habia\b", r"\bsin stock\b", r"\bse (?:termino|acabo|agoto)\b", r"\bme quede sin\b", r"\bnos quedamos sin\b",
+             r"\bya no queda\b", r"\bno queda\b", r"\bno tengo mas\b", r"\bagotad\w*", r"\bno (?:lo |la )?(?:encuentro|encontramos|encuentra|venimos encontrando)\b")
+_SOBRANTE = (r"\bsobr\w*", r"\bde mas\b", r"\bmas \w+ de lo que (?:dice|figura|hay)", r"\bno figura\b", r"\bapareci\w+ mercaderia\b")
+_REPOSICION = (r"\brepon\w*", r"\breposicion\b", r"\bpedir\b", r"\bpedi\b", r"\bpedido\b", r"\bpidan\b", r"\bmandame\b", r"\bmandanos\b",
+               r"\bqueda(?:n)? poc[oa]s?\b", r"\bnecesit\w+ mas\b", r"\bhace falta pedir\b", r"\bpedime\b")
+
+
+def tipos_dichos(u: str) -> list[str]:
+    """Los tipos de producto que aparecen en la frase (sin acentos), en orden de aparición. Más de uno = hay duda."""
+    vistos = []
+    for tipo, pats in (("faltante", _FALTANTE), ("sobrante", _SOBRANTE), ("reposicion", _REPOSICION)):
+        pos = [m.start() for p in pats for m in re.finditer(p, u)]
+        if pos:
+            vistos.append((min(pos), tipo))
+    if len(vistos) > 1 and {t for _, t in vistos} == {"faltante", "sobrante"}:
+        pass
+    return [t for _, t in sorted(vistos)]
+
+
 def _tipo_de(u: str) -> str | None:
-    hallados = [(m.start(), t) for t, p in (("faltante", r"\bfalt\w*|\bno hay\b|\bsin stock\b"), ("sobrante", r"\bsobr\w*|\bde mas\b"),
-                                           ("reposicion", r"\brepon\w*|\breposicion\b|\bpedir\b|\bpedido\b")) for m in re.finditer(p, u)]
-    return min(hallados)[1] if hallados else None
+    t = tipos_dichos(u)
+    return t[0] if len(t) == 1 else None
+
+
+_INSUMOS = r"\b(?:insumos?|bolsas?|rollos? (?:de )?(?:ticket|tickets|impresora)|tickets?|cintas?|lapiceras?|biromes?|etiquetas?|ganchos?|toner|tinta)\b"
+_OTRO = r"\b(?:se rompio|roto|rota|se quemo|perdida de agua|gotera|no funciona|se cayo|se tapo|pierde agua)\b"
+_SUGERENCIA = (r"\bsugerenc\w*", r"\bsugier\w+", r"\bsugiero\b", r"\bpropongo\b", r"\bidea\b", r"\bse me ocurre\b", r"\bseria bueno\b",
+               r"\bpodriamos\b", r"\bdeberiamos\b", r"\bestaria bueno\b")
+
+
+def categoria_libre(frase: str) -> str | None:
+    """Reportes de texto libre (sin tarjeta de artículo): sugerencia, insumos, datos de clientes Zafiro u otro. None si no es de esos."""
+    u = sin_acentos(palabras_a_cifras(frase or ""))
+    if re.search(r"\bcliente\w*\b", u) and re.search(r"\b(?:zafiro|dni|telefono|domicilio)\b", u) and \
+            re.search(r"\b(?:mal|duplicad\w+|equivocad\w+|corregir|cargad\w+|datos)\b", u):
+        return "zafiro"
+    if re.search(r"\bdatos? (?:de )?clientes?\b", u):
+        return "zafiro"
+    if any(re.search(p, u) for p in _SUGERENCIA):
+        return "sugerencia"
+    if re.search(_INSUMOS, u):
+        return "insumos"
+    if re.search(_OTRO, u):
+        return "otro"
+    if re.match(r"\s*otro\b", u):
+        return "otro"
+    return None
+
+
+def destino(frase: str, buscar=None) -> str:
+    """Dónde se carga lo dictado: faltante, sobrante, reposicion, haberes, sugerencia, insumos, zafiro, otro, o
+    'duda:a|b' si no se puede saber (no se adivina: se pregunta)."""
+    u = sin_acentos(palabras_a_cifras(frase or ""))
+    if es_haberes(u) and re.search(r"\d", u):
+        return "haberes"
+    c = categoria_libre(frase)
+    if c:
+        return c
+    r = entender(frase, buscar)
+    dichos = tipos_dichos(u)
+    if len(dichos) > 1:
+        return "duda:" + "|".join(dichos)
+    if r["tipo"]:
+        return r["tipo"]
+    return "duda:faltante|reposicion"
 
 
 def tipo_libre(frase: str) -> tuple[str, str] | None:
@@ -117,7 +178,8 @@ def tipo_libre(frase: str) -> tuple[str, str] | None:
     m = re.match(r"\s*(?:(?:quiero|queria|tengo|dejame|anotame|cargame|carga|carga en|manda|mandale|hace|haceme)\s+)*(?:(?:una|un|el|la|de|en|para)\s+)*"
                  r"(?:(?:pedido|pedir|pedi|reposicion|repo)\s+(?:de\s+)?)?(sugerencia|insumos?|datos? (?:de )?clientes?|otro)\b[\s:,.\-]*(?:(?:de|que|para|es|en)\s+)?", u)
     if not m or len(u[m.end():].split()) < 2:
-        return None
+        c = categoria_libre(t)
+        return (c, t) if c else None
     clave = "sugerencia" if m.group(1) == "sugerencia" else "insumos" if m.group(1).startswith("insumo") else "otro" if m.group(1) == "otro" else "zafiro"
     return clave, t[m.end():].strip()
 
@@ -132,7 +194,8 @@ def parece(frase: str, paso: str = "tipo") -> bool:
     if es_haberes(u) and re.search(r"\d", u):
         return paso == "tipo"
     dato = bool(re.search(r"\b(?:id|codigo|zafiro|fisico)\b\D{0,25}\d", u) or re.search(r"\d\D{0,12}\b(?:en zafiro|fisic\w*)", u))
-    return dato or (paso == "tipo" and _tipo_de(u) is not None and len(t.split()) >= 2)
+    cantidad = bool(re.search(r"\bpor \d+\b", u))
+    return dato or (paso == "tipo" and (bool(tipos_dichos(u)) or cantidad) and len(t.split()) >= 2)
 
 
 # ------------------------------------------------------------------------------------------------- campos sueltos
@@ -161,7 +224,9 @@ def _campos(t: str) -> tuple[dict, str]:
         if not buscar("zafiro", r"(\d+)\s*(?:unidades |u )?(?:en|segun|de) zafiro", f=lambda x: str(int(x))):
             buscar("zafiro", r"\b(?:me|nos)\s+figura\w*\s+(\d+)", f=lambda x: str(int(x)))
     if not buscar("fisico", r"\bfisic\w*[\s:]*(?:tengo|hay|es|tiene|son|contado|conte|cuento)?[\s:]*(\d+)", f=lambda x: str(int(x))):
-        buscar("fisico", r"(?:tengo|hay|conte|cuento)\s*(\d+)\s*(?:en\s*)?(?:fisic\w*|el estante|la gondola)", f=lambda x: str(int(x)))
+        if not buscar("fisico", r"(?:tengo|hay|conte|cuento)\s*(\d+)\s*(?:en\s*)?(?:fisic\w*|el estante|la gondola)", f=lambda x: str(int(x))):
+            if "zafiro" in c:  # "en Zafiro figuran 7 y tengo 3"
+                buscar("fisico", r"\by\s*(?:yo\s*)?(?:tengo|hay|cuento)\s*(\d+)\b", f=lambda x: str(int(x)))
     buscar("faltan_dicho", r"\b(?:me |nos )?falt(?:a|an)\s+(\d+)\b(?!\s*(?:comprimidos|capsulas|unidades)? ?\w* por)", f=lambda x: str(int(x)))
     m = re.search(r"\bpor\s+(\d+)\s*(?:comprimidos|comp|capsulas|caps|tabletas|unidades|u|ml|gr|g)?\b", u)
     if m:
@@ -304,7 +369,10 @@ def entender(frase: str, buscar=None) -> dict:
     u = sin_acentos(t)
     if es_haberes(u):
         return entender_haberes(frase)
+    dichos = tipos_dichos(u)
     r: dict = {"frase": frase, "tipo": _tipo_de(u), "items": [], "observaciones": []}
+    if len(dichos) > 1:
+        r["duda_tipos"] = dichos  # no se adivina: se pregunta entre estos
     varios = _items_por_cantidad(t) if r["tipo"] else []
     if varios:
         r["items"] = varios

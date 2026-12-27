@@ -376,3 +376,12 @@ def test_dictado_natural_haberes_sugerencia_e_insumos(tmp_path, monkeypatch):
 def test_dictado_natural_sin_tipo_claro_pregunta_el_tipo_sin_perder_lo_dictado(tmp_path, monkeypatch):
     at, e = _dictar(tmp_path, monkeypatch, "Bayaspirina por 30, en Zafiro hay 7 y físico 3")
     assert e["paso"] == "verificar" and e["dict"]["tipo"] in (None, "faltante") and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA")
+
+
+def test_dictado_con_duda_de_tipo_pregunta_con_botones_sin_perder_lo_dictado(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "Falta Bayaspirina por 30, pedí más")
+    assert e["paso"] == "verificar" and e["dict"]["tipo"] is None and set(e["dict"]["duda_tipos"]) == {"faltante", "reposicion"}
+    assert at.button(key="chat_g_dt_faltante") and at.button(key="chat_g_dt_reposicion") and "chat_g_dt_sobrante" not in [b.key for b in at.button]
+    at.button(key="chat_g_dt_reposicion").click().run()
+    e = at.session_state["chat_g"]
+    assert e["dict"]["tipo"] == "reposicion" and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA")
