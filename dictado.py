@@ -514,7 +514,8 @@ def calcular_haberes(r: dict) -> None:
     """Suma las horas y avisa si algo no cierra con lo dicho. Solo horas."""
     r["avisos"] = []
     partes = [r.get("dom_h"), r.get("fer_h")]
-    suma = sum(p for p in partes if p is not None) if any(p is not None for p in partes) else None
+    # la suma solo vale con las dos partes: con una sola no se sabe qué es el resto, y no se calcula una diferencia con un dato en duda
+    suma = sum(partes) if all(p is not None for p in partes) else None
     real = r.get("total") if r.get("total") is not None else suma
     if r.get("total") is not None and suma is not None and r["total"] != suma:
         r["avisos"].append(f"Dijiste {r['total']} horas en total, pero domingos y feriados suman {suma}. Revisalo.")
@@ -594,5 +595,6 @@ def pendientes_haberes(r: dict) -> list[str]:
     if r.get("recibo") is None:
         f.append("cuántas horas dice el recibo")
     if r.get("real") is None:
-        f.append("cuántas horas trabajaste")
+        falta = [n for n, k in (("domingos", "dom_h"), ("feriados", "fer_h")) if r.get(k) is None]
+        f.append("cuántas horas trabajaste en total" if len(falta) == 2 else "cuántas horas fueron de " + falta[0])
     return f

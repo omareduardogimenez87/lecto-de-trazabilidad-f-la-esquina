@@ -137,3 +137,11 @@ def test_un_id_dictado_con_palabras_da_el_producto_correcto():
     assert it["nombre"] == "BAYASPIRINA comp.x 30" and it["codigo"] == "7793640000747" and it["id"] == "0000041495"
     r = dictado.entender("faltante el id es 41, zafiro 5, físico 2")  # el ID 41 no existe: NO se agarra un artículo con código "41"
     assert r["items"][0]["estado"] == "id_no_esta" and not r["items"][0].get("nombre")
+
+
+def test_haberes_con_un_solo_dato_no_calcula_diferencia():
+    import dictado as d
+    r = d.entender_haberes("Me figuran 12 horas extras, domingos 6 y 13 de noviembre, 16 y 16 de feriados")
+    assert r["real"] is None and r["dif"] is None and d.pendientes_haberes(r)
+    r = d.entender_haberes("En el recibo me figuran 12 horas extras, trabajé 32 horas, 16 de domingos y 16 de feriados")
+    assert r["real"] == 32 and r["dif"] == 20

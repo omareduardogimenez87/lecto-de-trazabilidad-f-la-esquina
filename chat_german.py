@@ -145,8 +145,10 @@ def resumen_texto(e: dict) -> str:
 def _resumir(e: dict) -> None:
     import seccion_german
     e["paso"] = "confirmar"
-    e["hist"].append(("bot", f"Listo, esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n"
-                             f"{resumen_texto(e)}\n\n¿Enviar y finalizar? Tocá Sí o No (o escribilo)."))
+    sub = (e.get("dict") or {}).get("tipo")  # si ya se sabe que es faltante o sobrante, se dice cuál
+    rotulo = {"faltante": "🚫 Faltante", "sobrante": "➕ Sobrante"}.get(sub) if e["tipo"] in seccion_german.TIPOS_CON_PRODUCTOS else None
+    e["hist"].append(("bot", f"Listo, esto es lo que voy a mandar:\n{rotulo or seccion_german.etiqueta_tipo(e['tipo'])}\n"
+                             f"{resumen_texto(e)}\n¿Enviar y finalizar? Tocá Sí o No."))
 
 
 def _snap(e: dict) -> None:
@@ -170,7 +172,7 @@ def _pregunta_de(e: dict) -> str:
     if p == "verificar":
         return "Verificá lo que entendí 👇"
     if p == "confirmar":
-        return f"Esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n{resumen_texto(e)}\n\n¿Enviar y finalizar? Tocá Sí o No."
+        return f"Esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n{resumen_texto(e)}\n¿Enviar y finalizar? Tocá Sí o No."
     return PREGUNTAS.get(p, "").replace("*", "")
 
 
@@ -388,6 +390,9 @@ ESTILO = f"""<style>
 .wa-bot {{ background: #fff; align-self: flex-start; border-top-left-radius: 2px; }}
 [class*="st-key-chat_g_eb_"]:not(.st-key-chat_g_eb_si):not(.st-key-chat_g_eb_no) {{ display: none !important; }}
 .wa-edit {{ cursor: pointer; }}
+.st-key-chat_g_h_meses {{ flex-wrap: nowrap !important; gap: .4rem !important; }}
+.st-key-chat_g_h_meses > * {{ flex: 1 1 0 !important; min-width: 0 !important; }}
+.st-key-chat_g_h_meses button p {{ font-size: .9rem !important; white-space: nowrap; }}
 .wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
 [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ content: ""; position: fixed; inset: 0; background: #EFEAE2; z-index: 1000002; }}
 @media (min-width: 900px) {{ [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ display: none; }} }}
@@ -1237,8 +1242,11 @@ def _tarjeta_haberes(r: dict) -> str:
     det = []
     for clave, rot in (("dom", "domingos"), ("fer", "feriados")):
         if r.get(f"{clave}_n") is not None or r.get(f"{clave}_h") is not None:
-            det.append(f"{r.get(f'{clave}_n', '❓')} {rot} = {r.get(f'{clave}_h', '❓')} h")
+            det.append(f"{r.get(f'{clave}_n', '')} {rot} = {r.get(f'{clave}_h', '❓')} h".strip())
     f.append(f"Trabajadas: <b>{r['real'] if r.get('real') is not None else '❓'}</b> horas" + (f" ({'; '.join(det)})" if det else ""))
+    faltan = dictado.pendientes_haberes(r)
+    if faltan:
+        f.append("❓ <b>Falta saber " + faltan[-1][0].lower() + faltan[-1][1:] + ".</b> Tocá ✏️ para ponerlo; sin ese dato no calculo la diferencia.")
     if r.get("dif") is not None:
         f.append(f"➡️ Diferencia: <b>{r['dif']} horas</b>" + (" a tu favor" if r["dif"] > 0 else ""))
     for clave, rot in (("dom", "Domingos"), ("fer", "Feriados")):
@@ -1316,9 +1324,9 @@ def _botones_haberes(e: dict) -> None:
 
     import dictado
     r = e["dict"]
-    st.markdown(f"<div style='text-align:center;font-weight:700'>🗓️ Recibo de {dictado.nombre_periodo(r['periodo'])}</div>", unsafe_allow_html=True)
-    st.button("◀ Mes anterior", key="chat_g_h_mes_menos", width="stretch", on_click=_h_mes, args=(-1,))
-    st.button("Mes siguiente ▶", key="chat_g_h_mes_mas", width="stretch", on_click=_h_mes, args=(1,))
+    with st.container(key="chat_g_h_meses", horizontal=True):
+        st.button("◀ Mes anterior", key="chat_g_h_mes_menos", width="stretch", on_click=_h_mes, args=(-1,))
+        st.button("Mes siguiente ▶", key="chat_g_h_mes_mas", width="stretch", on_click=_h_mes, args=(1,))
     st.pills("✏️ Corregir un dato", ["El recibo dice", "Total trabajadas", "Horas domingos", "Horas feriados"], key="chat_g_h_ed", on_change=_h_editar_pill)
     a, m = r["periodo"]
     dias = [f"{['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][calendar.weekday(a, m, d)]} {d}" for d in range(1, calendar.monthrange(a, m)[1] + 1)]
@@ -1843,14 +1851,14 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
         if hay_que_corregir(e) and e["paso"] != "confirmar" and not st.session_state.get("chat_g_fin_pregunta"):
             st.button("↩️ Corregir mi respuesta anterior", key="chat_g_corregir", width="stretch",
                       on_click=lambda: corregir(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
-        if e["paso"] in SALTEOS:
+        if e["paso"] in SALTEOS and e.get("editar_i") is None:
             st.button(SALTEOS[e["paso"]], key="chat_g_saltar", width="stretch",
                       on_click=lambda: avanzar(st.session_state[CLAVE], SALTEOS[st.session_state[CLAVE]["paso"]]))
         if e.get("foto"):
             c1, c2 = st.columns(2)
             c1.button("🔍 Ver la foto grande", key="chat_g_t_foto_grande", width="stretch", on_click=_foto_grande)
             c2.button("🗑️ Sacar la foto", key="chat_g_t_foto_sacar", width="stretch", on_click=_sacar_foto)
-        if e["paso"] == "confirmar":
+        if e["paso"] == "confirmar" and e.get("editar_i") is None:
             st.button("✅ Sí, enviar", key="chat_g_si", type="primary", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="sí") or _al_enter(persona))
             if e["tipo"] in _con_productos():
