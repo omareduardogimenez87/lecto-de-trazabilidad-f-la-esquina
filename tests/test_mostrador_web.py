@@ -101,3 +101,13 @@ def test_precios_salon_repo_sin_cajeras_y_con_german_f_que_no_es_el_roc():
     assert at.session_state["perfil"] == "Repo y Mantenimiento"  # no hereda la bandeja ni el perfil del ROC
     assert at.session_state["persona_activa"] == "Germán F."
     assert not at.session_state["german_ok"] if "german_ok" in at.session_state else True
+
+
+def test_los_links_entre_apps_abren_en_pestana_nueva():
+    """Edu (27/12/2026): dentro del marco de streamlit.app, target=_top no hacía nada; los íconos y "Otros links" abren
+    en una pestaña nueva (_blank), que sí anda."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets.update(clave_app="mostra", clave_omar="omar1")
+    at.run()
+    html = " ".join(m.value for m in at.markdown)
+    assert "accesos-links" in html and 'target="_top"' not in html and 'target="_blank"' in html
