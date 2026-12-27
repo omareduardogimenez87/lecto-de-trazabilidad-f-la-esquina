@@ -89,7 +89,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 | Heber Bautista | Mostrador | 15:30–23:30 | 15:30–23:30 | 8–16:30 | 8–16:30 | 8–16:30 | 8–16:30 | — |
 | Edu (Omar Giménez) | Mostrador | 9–14 / 18–22 | — | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | — |
 | Sabrina Sayago | Caja | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | — |
-| Majo (M. José Sardaña) | Caja | 15:30–23:30 | 7:30–15:30 | 15:30–00 | 15:30–00 | 15:30–00 | 15:30–00 | — |
+| Majo (M. José Sardaña) | Caja | 15:30–23:30 | 15:30–23:30 | 15:30–00 | 15:30–00 | 15:30–00 | 15:30–00 | — |
 | Blanca Rueda | Caja | — | — | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | — |
 | Flor Stancampiano | Perfumería | 15:30–23:30 | 15:30–23:30 | 9:30–14 / 18:30–22:30 | 9:30–14 / 18:30–22:30 | 9:30–14 / 18:30–22:30 | 9:30–14 / 18:30–22:30 | — |
 | Daiana Garnica | Perfumería | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | — |
@@ -479,3 +479,4 @@ Del Sud · Monroe · Suizo. (Medidor de glucosa PAMI: Monroe Córdoba ⚠️ bor
 | 18/12/2026 | Horario cargado: sáb 19/12 al vie 25/12 (el 25 no se trabaja; Heber Bautista y Rosalía Paz nuevos; Claudia de vacaciones hasta 30/12) | Claude con Edu |
 | 23/12/2026 | Horario del jueves 24/12 (Nochebuena, cierre a las 22) reemplazado con el nuevo de Germán | Claude con Edu |
 | 27/12/2026 | Horario cargado: sáb 26/12 al vie 01/01 (01/01 no se trabaja; Claudia vuelve el 31/12; Rosalía Paz ya no figura) | Claude con Edu |
+| 27/12/2026 | Corrección: Majo el domingo 27/12 trabaja de 15:30 a 23:30 (estaba cargado 7:30 a 15:30 por un error de lectura) | Claude con Edu |

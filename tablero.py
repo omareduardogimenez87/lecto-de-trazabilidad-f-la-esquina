@@ -442,6 +442,89 @@ def _osdop(av, a) -> None:
         st.error("No hay versión anterior.")
 
 
+def _leer_horarios(datos: bytes, candidatos: list[str], hoy: date):
+    """Lee una imagen de horario (tarda unos segundos): se recuerda por imagen para no repetir en cada toque."""
+    from lector import horarios_imagen as hi
+    cache = st.session_state.setdefault("av_hor_cache", {})
+    clave = (hash(datos), hoy)
+    if clave not in cache:
+        with st.spinner("Leyendo la imagen..."):
+            cache[clave] = hi.leer_imagen(datos, candidatos, hoy)
+    return cache[clave]
+
+
+def _horarios(av, a) -> None:
+    """Horarios del personal desde la imagen que manda Germán: la app la lee (sin IA) y Omar corrige la tabla."""
+    from lector import consultas, horarios_imagen as hi
+    arch = st.file_uploader("Imágenes del horario", type=list(a.tipos), accept_multiple_files=True, key="av_horarios",
+                            label_visibility="collapsed")
+    if arch:
+        if not hi.disponible():
+            st.error("El lector de imágenes no está disponible en este equipo. Probá en la app de la nube o pasame la imagen por el chat.")
+            return
+        base = consultas.leer()
+        actuales = [f for f in (base.tabla_horario[1] if base.tabla_horario else [])]
+        candidatos = [f[0] for f in actuales]
+        lecturas = [_leer_horarios(f.getvalue(), candidatos, registro.ahora().date()) for f in arch]
+        for lec in lecturas:
+            for av_ in lec.avisos:
+                st.warning(av_)
+        fechas = sorted({d for lec in lecturas for d in lec.fechas})
+        if not fechas:
+            st.error("No pude leer las fechas de la imagen. Tiene que verse completa, de frente y con el título («SABADO 26/12»).")
+            return
+        filas_leidas = sum(len(lec.filas) for lec in lecturas)
+        dudosas = sum(1 for lec in lecturas for f in lec.filas if f.dudosa)
+        st.info(f"Leí {filas_leidas} filas de {len(arch)} imagen(es), del {fechas[0]:%d/%m} al {fechas[-1]:%d/%m}. "
+                + (f"**{dudosas} quedaron marcadas para revisar.**" if dudosas else "Ninguna quedó marcada, pero igual revisá la tabla."))
+        inicio = st.date_input("Primer día de la tabla (7 días desde acá)", value=fechas[0], format="DD/MM/YYYY", key="av_hor_ini")
+        filas, avisos, dudas = hi.armar_tabla(lecturas, actuales, inicio)
+        for w in avisos:
+            st.warning(w)
+        dias = [inicio + timedelta(days=i) for i in range(7)]
+        cols = ["Persona", "Puesto"] + [hi.etiqueta_dia(d) for d in dias]
+        df = pd.DataFrame(filas, columns=cols)
+        df["⚠️ Revisar"] = [("⚠️ " + d) if d else "" for d in dudas]
+        # primero lo marcado, así se ve arriba
+        df = df.iloc[sorted(range(len(df)), key=lambda i: (not dudas[i], i))].reset_index(drop=True)
+        st.caption("Corregí lo que haga falta tocando la casilla. Formato: 9–13 / 18–22 · VAC · FRANCO · — (sin dato).")
+        editado = st.data_editor(df, key=f"av_hor_tabla_{hash(tuple(f.name for f in arch))}_{inicio}", hide_index=True,
+                                 num_rows="dynamic", use_container_width=True, disabled=["⚠️ Revisar"],
+                                 column_config={c: st.column_config.TextColumn(c, width="medium") for c in cols[2:]})
+        titulos = " ".join(lec.titulo for lec in lecturas)
+        sugerido = ", ".join(re.findall(r"\((\d{1,2}/\d{1,2}[^)]*)\)", titulos))
+        feriados = st.text_input("Feriados o días sin trabajar (si hay)", value=sugerido, key="av_hor_fer")
+        notas = st.text_area("Notas de esta semana (una por renglón)", value="\n".join(
+            [f"Cargado desde la imagen que mandó Germán, leída por la app y revisada por Omar."]
+            + [f"{f.nombre_leido.title()}: {f.observacion}" for lec in lecturas for f in lec.filas if f.observacion]), key="av_hor_notas")
+        rev = av.revisar_horarios(editado[cols].fillna("").values.tolist(), inicio,
+                                  f"horario de Germán Ibarra (ROC), {len(arch)} imagen(es) leída(s) por la app", feriados,
+                                  [n for n in notas.splitlines() if n.strip()], av.actual("horarios"))
+        for e in rev.errores:
+            st.error(e)
+        for linea in rev.resumen:
+            st.markdown("- " + linea)
+        for w in rev.avisos:
+            st.warning(w)
+        seguro = st.checkbox("Revisé la tabla contra la imagen", key="av_hor_ok")
+        if rev.confirmar:
+            st.error(rev.confirmar)
+            seguro = seguro and st.checkbox("Sé lo que hago, guardar igual", key="av_hor_ok2")
+        if rev.ok and seguro and st.button("💾 Guardar", key="av_g_horarios", type="primary"):
+            try:
+                av.guardar("horarios", rev, ", ".join(f.name for f in arch), "Omar")
+                st.session_state["av_aviso"] = ("horarios", "Listo: guardado. Ya se usa en el Asistente y en el reloj.")
+                st.session_state.pop("av_horarios", None)
+                st.rerun()
+            except Exception as e:
+                st.error(f"No se pudo guardar: {e}")
+    if av.hay_anterior("horarios") and st.button("↩️ Volver a la versión anterior", key="av_v_horarios"):
+        if av.volver_a_anterior("horarios", "Omar"):
+            st.session_state["av_aviso"] = ("horarios", "Listo, volvió a la versión anterior.")
+            st.rerun()
+        st.error("No hay versión anterior.")
+
+
 _CLAVE_PADRON = [""]
 _COLOR = {"verde": "#2e9e44", "naranja": "#e8900c", "rojo": "#d33", "gris": "#999"}
 
@@ -462,6 +545,9 @@ def _archivos_periodicos() -> None:
             st.caption(f"{a.que_subir} · {a.frecuencia.capitalize()}.")
             if clave == "osdop":
                 _osdop(av, a)
+                continue
+            if clave == "horarios":
+                _horarios(av, a)
                 continue
             arch = st.file_uploader("Archivo", type=list(a.tipos), key=f"av_{clave}", label_visibility="collapsed")
             if arch:
