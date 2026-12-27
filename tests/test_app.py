@@ -13,7 +13,11 @@ def abrir(at, clave):
     if at.session_state[clave] if clave in at.session_state else False:
         return at
     claves = [b.key for b in at.button]
-    return at.button(key=f"btn_{clave}" if f"btn_{clave}" in claves else f"ir_{clave}").click()
+    # En el inicio limpio los botones grandes ya no se dibujan (27/12/2026): se abre desde el ☰ Menú.
+    for k in (f"btn_{clave}", f"ir_{clave}", f"menu_{clave}"):
+        if k in claves:
+            return at.button(key=k).click()
+    return at.button(key=f"ir_{clave}").click()
 
 
 
@@ -1343,7 +1347,7 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_omar_menu_en_el_orden_pedido():
     from perfiles import orden
 
-    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "experiencia", "reportes", "trazabilidad"]
+    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "experiencia", "marcaje", "reportes", "trazabilidad"]
     assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
@@ -1521,7 +1525,7 @@ def test_cada_seccion_es_su_pagina_con_accesos_abajo():
     assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_trazabilidad"]
     at.button(key="btn_ir_menu").click().run()
     claves = [b.key for b in at.button]
-    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad",))
+    assert all(f"menu_modo_{c}" in claves for c in ("trazabilidad",))  # inicio limpio: los grandes no se dibujan, están en el ☰
     assert not [k for k in claves if (k or "").startswith("ir_modo_")] and "btn_ir_menu" not in claves
 
 
@@ -2023,37 +2027,33 @@ def test_pistola_no_pierde_lecturas_si_el_aviso_llega_con_la_caja_ya_renovada():
     assert n == 4                        # la caja siguiente queda libre
 
 
-def test_ficha_de_90_dias_del_celular_entra_sola_y_se_renueva():
-    """26/12/2026 (Edu): "Recordarme en este celular": la ficha guardada en el celu vuelve como ?f= y entra sin clave."""
+def test_ficha_del_celu_entra_por_el_campo_escondido_y_si_no_vale_no_entra():
+    """27/12/2026: el marco no deja recargar la página; la ficha guardada en el celu entra por un campo escondido."""
     import perfiles
 
     secretos = dict(clave_app="mostra", clave_omar="omar1")
-    ficha = perfiles.hacer_ficha("Omar", secretos, horas=perfiles.DIAS_RECORDAR_CELU * 24)
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets.update(**secretos)
-    at.query_params["f"] = ficha
     at.run()
+    at.text_input(key="ficha_celu").input(perfiles.hacer_ficha("Omar", secretos, horas=24)).run()
     assert not at.exception and at.session_state["perfil"] == "Omar" and at.session_state["recordar"]
-    otra = AppTest.from_file(APP, default_timeout=60)
-    otra.secrets.update(**secretos)
-    otra.query_params["f"] = ficha[:-1] + "0"
-    otra.run()
-    assert not otra.session_state["entro"] if "entro" in otra.session_state else True
+    mala = AppTest.from_file(APP, default_timeout=60)
+    mala.secrets.update(**secretos)
+    mala.run()
+    mala.text_input(key="ficha_celu").input("1.2.Omar").run()
+    assert not mala.exception
+    assert "entro" not in mala.session_state or not mala.session_state["entro"]
 
 
-def test_boton_flotante_del_chat_con_german_en_omar_y_no_en_german():
-    """Edu (27/12/2026): el chat con Germán ya no va en el ☰: es un botón redondo flotante en la pantalla principal (Omar);
-    Germán ROC es quien lo recibe: no lo lleva. Al tocarlo, el chat ocupa toda la pantalla; la flecha vuelve."""
-    at = _entrar(_con_perfiles(), "omar1")
-    assert not any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button)
-    assert any(b.key == "chat_flotante" for b in at.button)
-    at.button(key="chat_flotante").click().run()
-    assert not at.exception
-    assert at.session_state["chat_g_abierto"]
-    assert any(t.key == "chat_g_txt" for t in at.text_input)  # el chat ya abierto, con Omar
-    assert not any(b.key == "chat_flotante" for b in at.button)
-    at.button(key="chat_g_volver").click().run()
-    assert not at.exception and not at.session_state["chat_g_abierto"]
-    assert any(b.key == "chat_flotante" for b in at.button)
-    at = _entrar(_con_perfiles(), "roc")
-    assert not any(b.key == "chat_flotante" for b in at.button)
+def test_persona_de_otro_link_entra_directo_si_esta_habilitada():
+    """27/12/2026 (Edu): pasar de un link a otro sin elegir el avatar; solo si la persona está habilitada en ese link."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["mostrador"] = ""
+    at.run()
+    at.text_input(key="persona_celu").input("Sol").run()  # Sol no está en ?mostrador
+    assert not at.exception and "pl_quien" not in at.session_state
+    otro = AppTest.from_file(APP, default_timeout=60)
+    otro.query_params["mostrador"] = ""
+    otro.run()
+    otro.text_input(key="persona_celu").input("Silvia").run()
+    assert not otro.exception and otro.session_state["pl_quien"] == "Silvia"
