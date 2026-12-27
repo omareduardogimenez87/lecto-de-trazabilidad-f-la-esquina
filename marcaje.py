@@ -58,10 +58,29 @@ def evaluar(lat, lng, precision, punto=None, radio: float = RADIO_M) -> tuple[bo
     return True, ""
 
 
-def proximo_tipo(registros: list[dict], usuario: str, dia: str) -> str:
-    """'entrada' si no hay marcas aceptadas hoy o la última fue salida; 'salida' si la última fue entrada."""
-    marcas = [r for r in registros if r["usuario"] == usuario and r["fecha"] == dia and r["resultado"] == "ok"]
-    return "salida" if marcas and marcas[-1]["tipo"] == "entrada" else "entrada"
+MAX_TURNO_H = 16  # una entrada sin salida más vieja que esto se toma como salida olvidada
+
+
+def ahora_ar() -> dt.datetime:
+    """Hora de Argentina según el servidor (nunca la del celular)."""
+    from zoneinfo import ZoneInfo
+    return dt.datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).replace(tzinfo=None, microsecond=0)
+
+
+def _momento(r: dict) -> dt.datetime:
+    return dt.datetime.strptime(f"{r['fecha']} {r['hora']}", "%Y-%m-%d %H:%M:%S")
+
+
+def _oks(registros: list[dict], usuario: str) -> list[dict]:
+    return sorted((r for r in registros if r["usuario"] == usuario and r["resultado"] == "ok"), key=_momento)
+
+
+def proximo_tipo(registros: list[dict], usuario: str, ahora: dt.datetime) -> str:
+    """'salida' si la última marca aceptada fue una entrada reciente (aunque sea de ayer: turno de noche)."""
+    marcas = _oks(registros, usuario)
+    if marcas and marcas[-1]["tipo"] == "entrada" and ahora - _momento(marcas[-1]) <= dt.timedelta(hours=MAX_TURNO_H):
+        return "salida"
+    return "entrada"
 
 
 def nueva_marca(usuario: str, lat, lng, precision, registros: list[dict], ahora: dt.datetime, punto=None) -> dict:
@@ -76,23 +95,29 @@ def nueva_marca(usuario: str, lat, lng, precision, registros: list[dict], ahora:
     except (TypeError, ValueError):
         prec = ""
     return {"fecha": dia, "hora": ahora.strftime("%H:%M:%S"), "usuario": usuario,
-            "tipo": proximo_tipo(registros, usuario, dia), "resultado": "ok" if ok else "rechazado",
+            "tipo": proximo_tipo(registros, usuario, ahora), "resultado": "ok" if ok else "rechazado",
             "motivo": motivo, "precision_m": prec}
 
 
-def horas_del_dia(registros: list[dict], usuario: str, dia: str) -> dt.timedelta:
-    """Suma entrada→salida de los pares aceptados; una entrada sin salida no suma."""
-    total, entrada = dt.timedelta(), None
-    for r in registros:
-        if r["usuario"] != usuario or r["fecha"] != dia or r["resultado"] != "ok":
-            continue
-        t = dt.datetime.strptime(r["hora"], "%H:%M:%S")
+def turnos(registros: list[dict], usuario: str) -> list[tuple[dt.datetime, dt.datetime | None]]:
+    """Pares (entrada, salida) en orden; la salida puede caer al día siguiente. Entrada sin salida = (entrada, None)."""
+    pares, abierta = [], None
+    for r in _oks(registros, usuario):
         if r["tipo"] == "entrada":
-            entrada = t
-        elif r["tipo"] == "salida" and entrada is not None:
-            total += t - entrada
-            entrada = None
-    return total
+            if abierta is not None:
+                pares.append((abierta, None))
+            abierta = _momento(r)
+        elif r["tipo"] == "salida" and abierta is not None:
+            pares.append((abierta, _momento(r)))
+            abierta = None
+    if abierta is not None:
+        pares.append((abierta, None))
+    return pares
+
+
+def horas_del_dia(registros: list[dict], usuario: str, dia: str) -> dt.timedelta:
+    """Horas de los turnos que EMPEZARON ese día (varios por día; un turno de noche cuenta en el día en que entró)."""
+    return sum((s - e for e, s in turnos(registros, usuario) if s and e.strftime("%Y-%m-%d") == dia), dt.timedelta())
 
 
 def texto_horas(td: dt.timedelta) -> str:
