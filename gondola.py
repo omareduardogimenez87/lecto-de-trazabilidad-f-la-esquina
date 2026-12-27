@@ -262,6 +262,33 @@ def confirmar_nombres(plata) -> None:
                 st.rerun()
 
 
+def antes_y_despues() -> None:
+    """↔️ La misma góndola en dos fechas, una al lado de la otra (fotos guardadas en «Uso - Góndolas»)."""
+    import streamlit as st
+    import guardar_en_drive
+    from lector import fotos_drive
+
+    if not guardar_en_drive.disponible():
+        st.info("Se activa con el perfil Omar y los Secrets de Drive. Guardá las fotos con ☁️ en «Desde foto».")
+        return
+    fotos = [f for f in fotos_drive.listar("Góndolas", 100) if f.get("mime", "").startswith("image/")]
+    if len(fotos) < 2:
+        st.caption("Hacen falta al menos 2 fotos guardadas en Drive (☁️ Guardar en «Desde foto»; si ya guardaste, "
+                   "falta pegar el script v2).")
+        return
+    nombres = [f"{f['dia']} · {f['nombre']}" for f in fotos]
+    c1, c2 = st.columns(2)
+    antes = c1.selectbox("Antes", nombres, index=min(1, len(nombres) - 1), key="gond_antes")
+    despues = c2.selectbox("Después", nombres, index=0, key="gond_despues")
+    if st.button("↔️ Mostrar lado a lado", key="gond_lado", type="primary"):
+        for col, elegido, rotulo in ((c1, antes, "Antes"), (c2, despues, "Después")):
+            r = fotos_drive.traer(fotos_drive.PREFIJO + fotos[nombres.index(elegido)]["id"])
+            if r is None:
+                col.error("No pude traer la foto.")
+            else:
+                col.image(r[0], caption=f"{rotulo}: {elegido}", use_container_width=True)
+
+
 def panel_drive() -> None:
     """☁️ Guardar en Drive: cada foto sacada o elegida se guarda solo si Omar lo pide (carpeta «Uso - Góndolas»)."""
     import streamlit as st

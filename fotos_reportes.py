@@ -83,7 +83,11 @@ def guardar(id_pedido: str, grande: str, uso: str = "") -> str:
         return ""
     if _drive_listo():
         try:
-            grande = fotos_drive.subir(base64.b64decode(grande), id_pedido, uso)
+            crudo = base64.b64decode(grande)
+            if crudo[:4] == b"%PDF":  # un PDF (recibo) va como archivo, no como foto
+                grande = fotos_drive.subir_archivo(crudo, id_pedido + ".pdf", "application/pdf", uso)
+            else:
+                grande = fotos_drive.subir(crudo, id_pedido, uso)
         except Exception as e:
             fotos_drive.ultimo_error = str(e)[:200]
     filas = [[id_pedido, str(i), grande[p:p + TROZO]] for i, p in enumerate(range(0, len(grande), TROZO))]
@@ -146,7 +150,7 @@ RECIBO = "recibo-"
 
 
 def guardar_recibo(id_pedido: str, grande: str) -> str:
-    """Guarda la foto del recibo del reclamo (reemplaza la anterior si había). Devuelve la marca para el reclamo."""
+    """Guarda el recibo del reclamo: foto o PDF en base64 (reemplaza el anterior si había). Devuelve la marca."""
     if not grande:
         return ""
     borrar_recibos([id_pedido])
