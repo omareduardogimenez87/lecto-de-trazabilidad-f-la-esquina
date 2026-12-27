@@ -645,16 +645,11 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     id_ = registro.leer_pedidos().loc[0, "id"]
     assert any("⚪ Enviado" in m.value for m in at.markdown)  # recién mandado: gris "Enviado" (colores en estados_reporte.py)
     assert at.segmented_control(key="sector_bandeja").options[1].startswith("Ventas")
-    # 🔧 Procesar (pedido de Edu, 4/12/2026): el área y quién lo procesa recién aparecen al tocarlo.
-    assert f"area_{id_}" not in [s.key for s in at.selectbox]
-    assert f"guardar_proceso_{id_}" not in [b.key for b in at.button]
-    at.button(key=f"procesar_{id_}").click().run()
-    # Solo abre el área y quién lo procesa: sigue en 🆕 Nuevos hasta 💾 Guardar proceso.
-    assert registro.leer_pedidos().loc[0, "estado"] == registro.NUEVO
-    assert f"procesar_{id_}" not in [b.key for b in at.button]
+    # Formulario único (Edu, 27/12/2026): se tilda y se escribe todo, y recién con 📨 Guardar y enviar se guarda junto.
     at.selectbox(key=f"area_{id_}").set_value("Compras Medicamentos")
     at.text_input(key=f"procesa_{id_}").input("María")
-    at.button(key=f"guardar_proceso_{id_}").click().run()  # 💾 Guardar proceso
+    at.radio(key=f"queda_{id_}").set_value("🔧 En proceso")
+    at.button(key=f"guardar_{id_}").click().run()  # nada se guarda hasta este botón
     fila = registro.leer_pedidos().loc[0]
     assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
     assert fila["estado"] == registro.EN_PROCESO
@@ -675,9 +670,12 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     at.button(key="volver_bandeja").click().run()
     at.button(key="nav_proceso").click().run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
-    at.selectbox(key=f"area_{id_}").set_value("Otra").run()
+    at.selectbox(key=f"area_{id_}").set_value("Otra")
     at.text_input(key=f"otra_{id_}").input("Droguería")
-    at.button(key=f"finalizar_{id_}").click().run()  # 🏁 Finalizar / Resuelto (también guarda lo escrito)
+    at.radio(key=f"queda_{id_}").set_value("🔧 En proceso")
+    at.button(key=f"guardar_{id_}").click().run()  # el área se guarda solo si queda En proceso
+    at.radio(key=f"queda_{id_}").set_value("✅ Resuelto")
+    at.button(key=f"guardar_{id_}").click().run()  # 📨 Guardar y enviar: deja Resuelto
     # En la bandeja el cartel es con Germán, no con quien mandó el reporte antes (pedido de Edu, 2/12/2026).
     cartel = [str(h.proto) for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
     assert cartel and ("Germ\\u00e1n ROC!" in cartel[-1] or "Germán ROC!" in cartel[-1]) and "Yesica G.!" not in cartel[-1]
@@ -728,9 +726,9 @@ def test_bandeja_lista_con_urgente_primero_y_tocar_uno_cambia_el_detalle(tmp_pat
     assert not at.exception
     filas = [x.key for x in at.button if (x.key or "").startswith("fila_")]
     assert filas[0] == f"fila_sel_{b['id']}" and len(filas) == 3  # la urgente va primera y queda elegida
-    assert f"procesar_{b['id']}" in [x.key for x in at.button] and f"procesar_{a['id']}" not in [x.key for x in at.button]
+    assert f"guardar_{b['id']}" in [x.key for x in at.button] and f"guardar_{a['id']}" not in [x.key for x in at.button]
     at.button(key=f"fila_{a['id']}").click().run()  # tocar otro: el detalle cambia
-    assert not at.exception and f"procesar_{a['id']}" in [x.key for x in at.button]
+    assert not at.exception and f"guardar_{a['id']}" in [x.key for x in at.button]
     assert any(code.value == "No hay Tafirol" for code in at.code)
     assert [x.key for x in at.button if (x.key or "").startswith("fila_sel_")] == [f"fila_sel_{a['id']}"]
 
@@ -1541,7 +1539,9 @@ def test_german_tilda_urgente_y_lo_ve_en_urgentes_sin_finalizar(tmp_path, monkey
     at.session_state["modo_german"] = True
     at.run()
     assert "Recibidos  1" in at.button(key="nav_recibidos").label
-    at.checkbox(key=f"urgente_{p['id']}").check().run()
+    # En un formulario, lo tildado viaja junto con el botón (por eso se hace en una sola corrida).
+    at.checkbox(key=f"urgente_{p['id']}").check()
+    at.button(key=f"guardar_{p['id']}").click().run()
     assert registro.leer_pedidos().loc[0, "urgente"] == "si"
     at.button(key="nav_recibidos").click().run()
     assert not at.exception and any("🚨 URGENTE" in m.value for m in at.markdown)

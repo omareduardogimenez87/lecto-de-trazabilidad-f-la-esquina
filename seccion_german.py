@@ -12,6 +12,7 @@ Los datos se guardan con lector/registro.py (pestaña "Pedidos Germán" de la pl
 from __future__ import annotations
 
 import re
+import time
 import hmac
 
 import html
@@ -861,8 +862,9 @@ def _editar_proceso(p, abierto: bool, sin_desplegable: bool = False) -> None:
         area = st.selectbox("Área que lo procesa", lista, index=lista.index(actual) if actual in lista else None,
                             placeholder="Elegí el área", key=f"area_{p.id}")
         cual = ""
-        if area == "Otra":
-            cual = st.text_input("¿Cuál área?", otra_actual, key=f"otra_{p.id}", placeholder="Ej.: Droguería del Sud")
+        if area == "Otra" or sin_desplegable:  # dentro del formulario no se recarga al elegir, así que va siempre
+            cual = st.text_input("Si elegiste «Otra», ¿cuál área?" if sin_desplegable else "¿Cuál área?", otra_actual,
+                                 key=f"otra_{p.id}", placeholder="Ej.: Droguería del Sud")
         st.text_input("¿Quién lo procesa? / Observaciones", p.procesa, key=f"procesa_{p.id}",
                       placeholder="Ej.: María, de Compras, lo pide el lunes",
                       help="Se guarda con los botones de abajo: 💾 Guardar proceso o 🏁 Finalizar / Resuelto.")
@@ -908,21 +910,65 @@ def _al_tildar_urgente(id_pedido: str) -> None:
 RESPUESTAS_RAPIDAS = ["¿Podés darme más detalle?", "Ya lo pedí", "Llega mañana", "Lo reviso", "Gracias, listo"]
 
 
-def _responder(p) -> None:
-    """↩️ Germán le contesta una línea a quien reportó: aparece en el chat de esa persona, con la campanita (Edu, 27/12/2026)."""
-    if getattr(p, "respuesta", ""):
-        st.markdown(f"↩️ **Le respondiste** ({_fecha_corta(p.respuesta_el)}): {html.escape(p.respuesta)}")
-    texto = st.text_input("↩️ Respuesta para " + p.usuario.split()[0], key=f"resp_{p.id}", placeholder="Ej.: Ya lo pedí, llega el martes")
-    if st.button("↩️ Responder", key=f"responder_{p.id}", type="primary", use_container_width=True):
-        if registro.responder_pedido(p.id, texto):
-            animacion.listo(persona="Germán", texto="Respuesta enviada")
-            st.rerun()
-    with st.container(horizontal=True, key=f"rapidas_{p.id}"):
-        for i, r in enumerate(RESPUESTAS_RAPIDAS):  # un toque y se manda (la persona la ve en su chat)
-            if st.button(r, key=f"resp_rapida_{p.id}_{i}"):
-                registro.responder_pedido(p.id, r)
-                animacion.listo(persona="Germán", texto="Respuesta enviada")
-                st.rerun()
+def _formulario_respuesta(p) -> None:
+    """Todo lo que Germán hace con un reporte, en UN formulario (Edu, 27/12/2026: «al responder tiene una demora que molesta»).
+    Tildar o escribir no recarga la página ni toca la planilla: recién al apretar el botón de abajo se manda la respuesta y
+    se cambia el estado, con una sola lectura y una sola escritura de la planilla (registro.resolver_reporte)."""
+    urgente = getattr(p, "urgente", "") == "si"
+    with st.form(key=f"form_{p.id}", border=True):
+        st.markdown("### ↩️ Responder a " + html.escape(p.usuario.split()[0]))
+        for i, r in enumerate(RESPUESTAS_RAPIDAS):
+            st.checkbox(r, key=f"rapida_{p.id}_{i}")
+        st.text_input("O escribí otra respuesta", key=f"resp_{p.id}", placeholder="Ej.: Ya lo pedí, llega el martes")
+        st.checkbox("🚨 Urgente", value=urgente, key=f"urgente_{p.id}")
+        st.checkbox("⭐ Para ver después", value=getattr(p, "estrella", "") == "si", key=f"estrella_{p.id}")
+        # 🔧 Procesar: se abre al instante (el desplegable es del navegador, no recarga ni guarda nada); se guarda con el botón final.
+        with st.expander("🔧 Procesar: área y quién lo procesa", expanded=bool(p.area or p.procesa), key=f"procesar_{p.id}"):
+            _editar_proceso(p, abierto=True, sin_desplegable=True)
+        st.radio("¿Cómo queda?", ["Sin cambiar", "🔧 En proceso", "✅ Resuelto"], key=f"queda_{p.id}", horizontal=True,
+                 index=1 if p.estado in (registro.EN_PROCESO, registro.PROCESADO) else 0)
+        enviar = st.form_submit_button("📨 Guardar y enviar", key=f"guardar_{p.id}", type="primary", use_container_width=True,
+                                       help="Manda la respuesta y cambia el estado, todo junto.")
+    if not enviar:
+        return
+    ss = st.session_state
+    elegidas = [r for i, r in enumerate(RESPUESTAS_RAPIDAS) if ss.get(f"rapida_{p.id}_{i}")]
+    escrita = (ss.get(f"resp_{p.id}") or "").strip()
+    respuesta = " · ".join(elegidas + ([escrita] if escrita else []))
+    estado = {"🔧 En proceso": registro.EN_PROCESO, "✅ Resuelto": registro.FINALIZADO}.get(ss.get(f"queda_{p.id}"), "")
+    if estado and estado == p.estado:
+        estado = ""
+    area = ss.get(f"area_{p.id}") or ""
+    cual = (ss.get(f"otra_{p.id}") or "").strip()
+    area = f"Otra: {cual}" if area == "Otra" and cual else area
+    procesa = ss.get(f"procesa_{p.id}") or ""
+    if not estado and (area or procesa) and p.estado in (registro.NUEVO, registro.VISTO):
+        estado = registro.EN_PROCESO  # si cargó el proceso, pasa a En proceso (como el viejo «Guardar proceso»)
+    cambios = dict(respuesta=respuesta, estado=estado, urgente=bool(ss.get(f"urgente_{p.id}")),
+                   estrella=bool(ss.get(f"estrella_{p.id}")), area=area, procesa=procesa)
+    huella = (p.id, tuple(cambios.items()))
+    ahora = time.monotonic()
+    ultimo = ss.get("ultimo_guardado_german")
+    if ultimo and ultimo[0] == huella and ahora - ultimo[1] < 8:  # doble toque: no se guarda dos veces
+        return
+    # El único «cargando» va acá, al grabar (Edu, 27/12/2026); al terminar vuelve solo a la lista para seguir con el próximo.
+    try:
+        with st.spinner("Se está guardando, aguardá unos instantes…"):
+            ok = registro.resolver_reporte(p.id, **cambios)
+    except Exception as e:
+        st.error(f"❌ No se pudo guardar: {e}. No se guardó nada; lo que tildaste sigue acá, probá de nuevo.")
+        return
+    if not ok:
+        st.error("❌ No encontré este reporte en la planilla. Lo que tildaste sigue acá.")
+        return
+    ss["ultimo_guardado_german"] = (huella, ahora)  # recién ahora: si falló, se puede reintentar enseguida
+    ss["bandeja_abierto"] = False
+    ss["aviso_german"] = "✅ Guardado" + (" y respuesta enviada." if respuesta else ".")
+    animacion.listo(persona="Germán", texto="Guardado" + (" y respuesta enviada" if respuesta else ""))
+    for i in range(len(RESPUESTAS_RAPIDAS)):
+        ss.pop(f"rapida_{p.id}_{i}", None)
+    ss.pop(f"resp_{p.id}", None)
+    st.rerun()
 
 
 def _detalle(p) -> None:
@@ -960,46 +1006,20 @@ def _detalle(p) -> None:
             st.markdown(f"🔔 **Recordatorio** de {p.usuario.split()[0]}: sigue sin respuesta ({_fecha_corta(p.recordado_el)})")
         if getattr(p, "agregado", ""):
             st.markdown("➕ **Datos agregados por quien reportó:**  \n" + p.agregado.replace(" ¦ ", "  \n"))
-        _responder(p)
-        # Primero lo que hay que hacer, así los botones quedan a la vista; abajo, el mensaje para copiar y 🗑️ Eliminar.
+        # Primero el mensaje original (y su foto), después lo que hay que hacer (pedido de Edu, 27/12/2026).
+        _mensaje_para_copiar(p)
+        if p.foto:
+            _ver_foto_pedido(p)
+        if getattr(p, "respuesta", ""):
+            st.markdown(f"↩️ **Le respondiste** ({_fecha_corta(p.respuesta_el)}): {html.escape(p.respuesta)}")
         if finalizado:
             if st.button("↩️ Reabrir", key=f"reabrir_{p.id}", use_container_width=True):
                 registro.cambiar_estado_pedidos([p.id], registro.EN_PROCESO)
                 animacion.listo(persona="Germán", texto='Volvió a En proceso')
                 st.rerun()
         else:
-            # 🔧 Procesar (pedido de Edu, 4/12/2026): el área y quién lo procesa quedan cerrados hasta tocarlo;
-            # ahí se abren y abajo aparece 💾 Guardar proceso. Ya en proceso, el área se ve directo.
-            en_proceso = p.estado in (registro.EN_PROCESO, registro.PROCESADO)
-            abierto = en_proceso or st.session_state.get(f"abierto_{p.id}", False)
-            # 🚨 Urgente: Germán lo tilda en cualquier reporte sin finalizar (pedido de Edu, 4/12/2026).
-            st.checkbox("🚨 Urgente", value=urgente, key=f"urgente_{p.id}", on_change=_al_tildar_urgente, args=(p.id,))
-            st.checkbox("⭐ Para ver después", value=getattr(p, "estrella", "") == "si", key=f"estrella_{p.id}",
-                        on_change=_al_tildar_estrella, args=(p.id,))
-            if not abierto:
-                st.button("🔧 Procesar", key=f"procesar_{p.id}", use_container_width=True,
-                          help="Tocalo para empezar a procesarlo: elegís el área y quién lo procesa.",
-                          on_click=lambda: st.session_state.update({f"abierto_{p.id}": True}))
-            if abierto or p.area or p.procesa:
-                _editar_proceso(p, abierto=abierto, sin_desplegable=True)
-            c1, c2 = st.columns(2)
-            if abierto and c1.button("💾 Guardar proceso", key=f"guardar_proceso_{p.id}", use_container_width=True,
-                                     help="Se guarda el área y quién lo procesa; el reporte sigue sin finalizar"):
-                _guardar_proceso(p)
-                # Pasa a 🔧 En proceso y sale de los Nuevos: la bandeja queda limpia (pedido de Edu, 2/12/2026).
-                registro.cambiar_estado_pedidos([p.id], registro.EN_PROCESO)
-                st.session_state.pop(f"abierto_{p.id}", None)
-                animacion.listo(persona="Germán", texto='Proceso guardado: pasó a En proceso')
-                st.session_state["aviso_german"] = "💾 Proceso guardado. Lo encontrás en 🔧 En proceso."
-                st.rerun()
-            if c2.button("🏁 Finalizar / Resuelto", key=f"finalizar_{p.id}", type="primary", use_container_width=True):
-                _guardar_proceso(p)
-                registro.cambiar_estado_pedidos([p.id], registro.FINALIZADO)
-                animacion.listo(persona="Germán", texto='Pedido finalizado y resuelto')
-                st.rerun()
-        _mensaje_para_copiar(p)
-        if p.foto:
-            _ver_foto_pedido(p)
+            _formulario_respuesta(p)
+        st.divider()
         _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
 
 
@@ -1111,7 +1131,6 @@ ESTILO_BANDEJA = """<style>
 .st-key-menu_bandeja button > div { width: 100%; justify-content: flex-start !important; }
 .st-key-menu_bandeja button p { font-weight: 700; text-align: left; }
 .st-key-menu_bandeja [data-testid="stPopover"] button { border-radius: 10px !important; font-weight: 700; }
-.st-key-volver_lista { display: none; }
 .st-key-lista_reportes [data-testid="stButton"] button { justify-content: flex-start; text-align: left; width: 100%;
   min-height: 3.6rem; height: auto; padding: .5rem .8rem; border-radius: 10px; background: #fff;
   border: 1px solid #E5E7EB; }
@@ -1123,7 +1142,13 @@ ESTILO_BANDEJA = """<style>
 .st-key-lista_reportes [class*="st-key-fila_sel_"] button { background: #F5F0FF !important; border-color: #7C3AED !important; }
 [class*="st-key-rapidas_"] button { border-radius: 999px; min-height: 2rem; padding: .1rem .7rem; background: #FAF7FF;
   border: 1px solid #DDD6FE; }
-[class*="st-key-rapidas_"] button p { font-size: .9rem; color: #5B21B6; }
+[class*="st-key-form_"] label p, [class*="st-key-form_"] [data-testid="stWidgetLabel"] p { font-size: 1.1rem !important; }
+[class*="st-key-form_"] input { font-size: 1.1rem !important; min-height: 3rem; }
+[class*="st-key-form_"] [data-testid="stCheckbox"] { min-height: 2.8rem; display: flex; align-items: center; }
+[class*="st-key-form_"] [data-testid="stFormSubmitButton"] button { min-height: 3.6rem; }
+[class*="st-key-form_"] [data-testid="stFormSubmitButton"] button p { font-size: 1.2rem !important; font-weight: 800; }
+[class*="st-key-borrar_"] button { min-height: 3rem; }
+[class*="st-key-borrar_"] button p { font-size: 1.05rem !important; }
 .st-key-menu_bandeja button p { white-space: nowrap; }
 @media (max-width: 640px) {
   .st-key-menu_bandeja { flex-direction: row !important; flex-wrap: wrap; gap: .4rem !important; }
@@ -1213,6 +1238,18 @@ def _ir_menu(clave: str) -> None:
     st.session_state["bandeja_nav"] = clave
     st.session_state["bandeja_abierto"] = False
     st.session_state["bandeja_vista"] = None
+    st.session_state["bandeja_plegada"] = True  # elegida la carpeta, el menú se pliega y deja lugar para trabajar (Edu, 27/12)
+
+
+def _desplegar_carpetas() -> None:
+    st.session_state["bandeja_plegada"] = False
+
+
+def _vecino(ids: list[str], actual: str, paso: int) -> None:
+    """◂ Anterior / Siguiente ▸ sin volver a la lista."""
+    i = ids.index(actual) + paso
+    if 0 <= i < len(ids):
+        st.session_state["bandeja_sel"] = ids[i]
 
 
 def _menu_mas(activos, sin_procesar, sin_finalizar, base):
@@ -1432,12 +1469,25 @@ def bandeja(clave: str) -> None:
     cuentas = {"recibidos": len(sin_finalizar), "atrasados": len(atrasados), "proceso": len(en_proceso), "estrella": len(con_estrella),
                "enviados": int((activos["respuesta"] != "").sum()) + len(registro.leer_mensajes()), "finalizados": len(finalizados)}
     abierto_cel = bool(st.session_state.get("bandeja_abierto")) and nav in ("recibidos", "atrasados", "proceso", "finalizados")
-    # En el celular: o la lista o el reporte abierto (en la PC se ven los dos).
-    st.markdown("<style>@media (max-width: 640px) {"
-                + (".st-key-cols_bandeja [data-testid='stColumn']:nth-child(1), .st-key-cols_bandeja [data-testid='stColumn']:nth-child(2), "
-                   ".st-key-menu_bandeja { display: none !important; } .st-key-volver_lista { display: block !important; }"
-                   if abierto_cel else ".st-key-cols_bandeja [data-testid='stColumn']:nth-child(3) { display: none !important; }")
+    # Plegado (Edu, 27/12/2026): elegida la carpeta se pliega el menú; elegido un mensaje se pliega también la lista y el
+    # mensaje ocupa todo el ancho. Es solo CSS sobre lo que ya se dibuja: no suma ninguna lectura de la planilla.
+    plegada = bool(st.session_state.get("bandeja_plegada")) and nav not in ("redactar", "enviados")
+    col = ".st-key-cols_bandeja [data-testid='stColumn']"
+    reglas = ""
+    if abierto_cel:
+        reglas = (f"{col}:nth-child(1), {col}:nth-child(2) {{ display: none !important; }} "
+                  f"{col}:nth-child(3) {{ flex: 1 1 100% !important; width: 100% !important; }}")
+    elif plegada:
+        reglas = (f"{col}:nth-child(1) {{ display: none !important; }} "
+                  f"{col}:nth-child(2) {{ flex: 6 1 0 !important; width: auto !important; min-width: 0 !important; }} "
+                  f"{col}:nth-child(3) {{ flex: 8 1 0 !important; width: auto !important; min-width: 0 !important; }}")
+    st.markdown("<style>" + reglas + "@media (max-width: 640px) {"
+                + ("" if abierto_cel else f"{col}:nth-child(3) {{ display: none !important; }}")
                 + "}</style>", unsafe_allow_html=True)
+    if plegada and not abierto_cel:
+        etiqueta_actual = dict(MENU_BANDEJA).get(nav, "")
+        st.button(f"📂 Carpetas · {etiqueta_actual} {cuentas.get(nav, '')}", key="desplegar_carpetas", on_click=_desplegar_carpetas,
+                  help="Muestra otra vez todas las carpetas.")
     st.markdown(f"<style>.st-key-nav_{nav} button {{ background: #EDE9FE !important; border-color: #7C3AED !important; }}"
                 f".st-key-nav_{nav} button p {{ color: #5B21B6 !important; }}</style>", unsafe_allow_html=True)
     st.markdown("### 📬 Bandeja de Germán", help="Recibidos: los reportes sin finalizar, lo urgente y lo que más espera primero. "
@@ -1509,7 +1559,15 @@ def bandeja(clave: str) -> None:
                 st.session_state["bandeja_n"] = cuantos + 30
                 st.rerun()
     with c_detalle, st.container(key="detalle_bandeja"):
-        st.button("◀ Volver a la lista", key="volver_lista", on_click=_volver_a_la_lista)
+        if abierto_cel:  # Anterior y Siguiente, para pasar de uno al otro sin volver a la lista
+            c_v, c_a, c_s = st.columns([3, 2, 2], vertical_alignment="center")
+            c_v.button("◂ Volver a la lista", key="volver_lista", on_click=_volver_a_la_lista, type="primary",
+                       use_container_width=True)
+            pos = ids.index(elegido)
+            c_a.button("◂ Anterior", key="vecino_ant", on_click=_vecino, args=(ids, elegido, -1), disabled=pos == 0,
+                       use_container_width=True)
+            c_s.button("Siguiente ▸", key="vecino_sig", on_click=_vecino, args=(ids, elegido, 1), disabled=pos == len(ids) - 1,
+                       use_container_width=True)
         _detalle(next(p for p in lista.itertuples() if p.id == elegido))
 
 

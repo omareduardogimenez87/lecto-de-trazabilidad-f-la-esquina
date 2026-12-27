@@ -1129,6 +1129,58 @@ def marcar_urgente(id_pedido: str, urgente: bool) -> bool:
     return True
 
 
+def aplicar_en_memoria(df: pd.DataFrame, id_pedido: str, respuesta: str = "", estado: str = "", urgente: bool | None = None,
+                       estrella: bool | None = None, area: str | None = None, procesa: str | None = None) -> bool:
+    """Aplica a la tabla (en memoria) lo que se tildó en un reporte. Lo usa resolver_reporte para guardar y la bandeja para
+    mostrar el cambio ya hecho mientras la planilla de Google todavía se está escribiendo."""
+    if estado and estado not in ESTADOS_PEDIDO:
+        raise ValueError(f"Estado desconocido: {estado}")
+    fila = df["id"] == id_pedido
+    if not fila.any():
+        return False
+    cuando = ahora().strftime(FORMATO_FECHA)
+    respuesta = (respuesta or "").strip()
+    if respuesta:
+        df.loc[fila, "respuesta"] = respuesta
+        df.loc[fila, "respuesta_el"] = cuando
+        if not estado and (df.loc[fila, "estado"] == NUEVO).any():
+            df.loc[fila & (df["estado"] == NUEVO), "estado"] = VISTO
+            df.loc[fila & (df["cambio_el"] == ""), "cambio_el"] = cuando
+    if estado:
+        df.loc[fila, "estado"] = estado
+        df.loc[fila, "cambio_el"] = cuando if estado != NUEVO else ""
+        df.loc[fila, "finalizado_el"] = cuando if estado == FINALIZADO else ""
+    if urgente is not None:
+        df.loc[fila, "urgente"] = "si" if urgente else ""
+    if estrella is not None:
+        df.loc[fila, "estrella"] = "si" if estrella else ""
+    if area is not None:
+        df.loc[fila, "area"] = area.strip()
+    if procesa is not None:
+        df.loc[fila, "procesa"] = procesa.strip()
+    return True
+
+
+def resolver_reporte(id_pedido: str, respuesta: str = "", estado: str = "", urgente: bool | None = None,
+                     estrella: bool | None = None, area: str | None = None, procesa: str | None = None) -> bool:
+    """Bandeja de Germán (27/12/2026): todo lo que se tildó en un reporte se guarda JUNTO, con una sola lectura y una
+    sola escritura de la planilla (antes eran hasta 5 idas y vueltas, y por eso la respuesta demoraba).
+    Mismas reglas que responder_pedido, cambiar_estado_pedidos, marcar_urgente, marcar_estrella y anotar_proceso."""
+    df = leer_pedidos()
+    if not aplicar_en_memoria(df, id_pedido, respuesta, estado, urgente, estrella, area, procesa):
+        return False
+    _escribir_pedidos(df)
+    if estado == FINALIZADO:
+        try:  # la foto de Drive queda "finalizada" (igual que cambiar_estado_pedidos)
+            import fotos_reportes
+            if (df.loc[df["id"] == id_pedido, "foto"] == fotos_reportes.MARCA).any():
+                fotos_reportes.finalizada(id_pedido)
+            fotos_reportes.reintentar_borrados(list(df.loc[df["estado"] == FINALIZADO, "id"]))
+        except Exception:
+            pass
+    return True
+
+
 def aplicar_cambios_pedidos(cambios: dict[str, dict[str, str]]) -> int:
     """📊 Trabajar con Excel (7/12/2026): varios cambios de una vez, con una sola lectura y escritura de la planilla.
     cambios = {id: {"estado": ..., "urgente": "si"/"", "area": ..., "procesa": ...}}. Hace lo mismo que los botones
