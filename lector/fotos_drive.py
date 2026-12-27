@@ -101,12 +101,12 @@ def leer(ref: str) -> bytes | None:
         return None
 
 
-def borrar(ref: str) -> bool:
+def borrar(ref: str, definitivo: bool = False) -> bool:
     """Manda a la papelera de Drive la foto del reporte borrado (las de planilla se van con la fila)."""
     if not (es_de_drive(ref) and activo()):
         return False
     try:
-        _llamar({"accion": "borrar", "id": ref[len(PREFIJO):]})
+        _llamar({"accion": "borrar", "id": ref[len(PREFIJO):], "definitivo": definitivo})
         return True
     except Exception:
         return False
@@ -132,3 +132,30 @@ def listo() -> bool:
         except Exception:
             pass
     return activo()
+
+
+def subir_archivo(contenido: bytes, nombre: str, mime: str, uso: str) -> str:
+    """Sube cualquier archivo (Excel, PDF, manual) a «Uso - <uso>». Devuelve "drive:<id>"; lanza error si no se puede."""
+    r = _llamar({"accion": "guardar", "nombre": nombre, "mime": mime or "application/octet-stream", "uso": uso,
+                 "datos": base64.b64encode(contenido).decode("ascii")})
+    return PREFIJO + r["id"]
+
+
+def listar(uso: str, maximo: int = 60) -> list[dict]:
+    """Lo último guardado en «Uso - <uso>» (id, nombre, dia, mime, bytes), del más nuevo al más viejo. [] si no se puede
+    (hace falta el script v2)."""
+    try:
+        return list(_llamar({"accion": "listar", "uso": uso, "max": maximo}).get("archivos", []))
+    except Exception:
+        return []
+
+
+def traer(ref: str) -> tuple[bytes, str, str] | None:
+    """(contenido, nombre, mime) de un archivo guardado. None si no se pudo."""
+    if not (es_de_drive(ref) and activo()):
+        return None
+    try:
+        r = _llamar({"accion": "leer", "id": ref[len(PREFIJO):]})
+        return base64.b64decode(r["datos"]), r.get("nombre", "archivo"), r.get("mime", "")
+    except Exception:
+        return None
