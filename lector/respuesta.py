@@ -172,10 +172,10 @@ COLORES = {
 def cartel(tipo: str, titulo: str, detalle: str = "") -> str:
     """HTML del cartel principal: título grande y con color; el detalle, en letra normal debajo."""
     fondo, letra, borde = COLORES.get(tipo, COLORES["info"])
-    det = f"<div style='font-size:1rem;color:inherit;margin-top:.3rem;font-weight:400'>{detalle}</div>" if detalle else ""
+    det = f"<div style='font-size:1.125rem;color:inherit;margin-top:.3rem;font-weight:400'>{detalle}</div>" if detalle else ""
     return (f"<div class='respuesta-principal' style='background:{fondo};border-left:6px solid {borde};"
             f"border-radius:12px;padding:.8rem 1rem;margin:.3rem 0 .8rem'>"
-            f"<div style='font-size:1.35rem;line-height:1.3;font-weight:800;color:{letra}'>{titulo}</div>{det}</div>")
+            f"<div style='font-size:1.5rem;line-height:1.3;font-weight:800;color:{letra}'>{titulo}</div>{det}</div>")
 
 
 def esc(texto: str) -> str:

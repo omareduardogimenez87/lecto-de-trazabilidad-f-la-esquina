@@ -1530,12 +1530,12 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
 VISTA_GENERAL = "vista_general"
 LISTA_SIMPLE = "lista_simple"
 ESTILO_VISTA = """<style>
-.vista-precios { font-size: 1rem; line-height: 1.35; }
+.vista-precios { font-size: 1.125rem; line-height: 1.35; }
 .vista-precios .vp-grupo { font-weight: 800; font-size: 1.08rem; margin: .7rem 0 .2rem; padding: .2rem .5rem;
   border-left: 6px solid #7A5AC8; border-radius: 6px; background: #F3EEFC; color: #4C2F96; }
 .vista-precios .vp-art { border-bottom: 1px solid #E5E7EB; padding: .28rem .5rem; overflow-wrap: anywhere; }
 .vista-precios .vp-nom { font-weight: 700; }
-.vista-precios .vp-det { color: #4B5563; font-size:1rem; }
+.vista-precios .vp-det { color: #4B5563; font-size:1.125rem; }
 .vista-precios .vp-pct { color: #C2185B; font-weight: 800; }
 .vista-precios .vp-falta { color: #B45309; font-weight: 700; }
 </style>"""
@@ -3977,7 +3977,7 @@ _ROTULO_QR = (
     '<svg viewBox="0 0 24 24" aria-label="WhatsApp"><circle cx="12" cy="12" r="11" fill="#25D366"/>'
     '<path d="M12 5.2a6.8 6.8 0 0 0-5.8 10.3L5.2 18.8l3.4-1a6.8 6.8 0 1 0 3.4-12.6z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>'
     '<path d="M9.3 8.8c.3 2.2 2.6 4.6 5 5.2l1-1.2-1.7-.9-.7.6c-.9-.4-1.6-1.1-2-2l.6-.7-.9-1.7z" fill="#fff"/></svg>'
-    '</div><div class="qr-texto">Ventas Web</div><div class="qr-texto">Sucursal Mitre</div></div>')
+    '</div><div class="qr-texto">Ventas Web</div><div class="qr-texto">Mitre</div></div>')
 
 
 def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
@@ -4603,7 +4603,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
             with _der:
                 _icono_qr(True, False)
     with st.container(key="pistola_verificador"):
-        _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
+        _caja_pistola("Escaneá o escribí", al_cambiar=_al_consultar, barras=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
     if LOGO_PUBLICO:
         st.markdown(LOGO_PUBLICO, unsafe_allow_html=True)

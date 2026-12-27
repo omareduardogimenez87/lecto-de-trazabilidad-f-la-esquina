@@ -571,7 +571,7 @@ ESTILO_ESCALA = """<style>
 [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-tertiary"] { min-height: 3rem; }
 [data-testid="stBaseButton-secondary"] p, [data-testid="stBaseButton-primary"] p { font-size: 1.05rem; }
 [data-testid="stTextInput"] input, [data-testid="stSelectbox"] div[data-baseweb="select"] { font-size: 1.05rem; min-height: 3rem; }
-[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li { font-size: 1.02rem; }
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li { font-size: 1.125rem; }
 [data-testid="stExpander"] summary p, [data-testid="stWidgetLabel"] p { font-size: 1.02rem; }
 [data-testid="stExpander"] summary { padding-top: .5rem; padding-bottom: .5rem; }
 [data-testid="stExpanderDetails"] { padding-top: .5rem; padding-bottom: .5rem; }
