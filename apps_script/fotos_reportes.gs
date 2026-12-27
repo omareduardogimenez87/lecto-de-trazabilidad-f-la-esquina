@@ -33,9 +33,27 @@ function doPost(e) {
       const f = dia_(raiz, hoy).createFile(blob);  // queda privado: nunca se comparte
       return salida_({ok: true, id: f.getId()});
     }
+    if (d.accion === 'listar') {  // últimos archivos de "Uso - <uso>", del más nuevo al más viejo
+      const it = raiz.getFoldersByName('Uso - ' + String(d.uso).slice(0, 40));
+      if (!it.hasNext()) return salida_({ok: true, archivos: []});
+      const dias = [];
+      const ds = it.next().getFolders();
+      while (ds.hasNext()) dias.push(ds.next());
+      dias.sort(function (a, b) { return a.getName() < b.getName() ? 1 : -1; });
+      const salida = [], tope = Math.min(d.max || 60, 200);
+      for (let i = 0; i < dias.length && salida.length < tope; i++) {
+        const fs = dias[i].getFiles();
+        while (fs.hasNext() && salida.length < tope) {
+          const x = fs.next();
+          salida.push({id: x.getId(), nombre: x.getName(), dia: dias[i].getName(), mime: x.getMimeType(), bytes: x.getSize()});
+        }
+      }
+      return salida_({ok: true, archivos: salida});
+    }
     const f = DriveApp.getFileById(d.id);
     if (!dentro_(f, raiz)) return salida_({ok: false, error: 'no es de la app'});
-    if (d.accion === 'leer') return salida_({ok: true, datos: Utilities.base64Encode(f.getBlob().getBytes())});
+    if (d.accion === 'leer') return salida_({ok: true, nombre: f.getName(), mime: f.getMimeType(),
+                                              datos: Utilities.base64Encode(f.getBlob().getBytes())});
     if (d.accion === 'finalizada') { f.setDescription('final'); return salida_({ok: true}); }
     if (d.accion === 'borrar') { f.setTrashed(true); return salida_({ok: true}); }
     return salida_({ok: false, error: 'accion'});

@@ -89,3 +89,31 @@ def test_reportes_usan_drive_si_esta_y_planilla_si_no(monkeypatch):
     fr.finalizada("p1")
     assert nube["final"] == "finalizada"
     fr.ARCHIVO.unlink(missing_ok=True)
+
+
+def test_archivos_listar_traer_y_respaldo(monkeypatch):
+    import archivo_drive as ad
+    visto = []
+
+    def falso(d):
+        visto.append(d)
+        if d["accion"] == "listar":
+            return {"ok": True, "archivos": [{"id": "a", "nombre": "x.pdf", "dia": "2026-12-27", "mime": "application/pdf", "bytes": 3}]}
+        if d["accion"] == "leer":
+            return {"ok": True, "nombre": "x.pdf", "mime": "application/pdf", "datos": base64.b64encode(b"hola").decode()}
+        return {"ok": True, "id": "n"}
+
+    fd.configurar("https://script.google.com/x", "k")
+    monkeypatch.setattr(fd, "_llamar", falso)
+    assert fd.listar("Manuales")[0]["id"] == "a"
+    assert fd.traer("drive:a") == (b"hola", "x.pdf", "application/pdf")
+    bien, mal = ad.respaldar_zafiro()
+    guardados = [v for v in visto if v["accion"] == "guardar"]
+    assert bien == len(guardados) >= 1 and all(v["uso"] == "Respaldo Zafiro" for v in guardados)
+    assert all(v["nombre"][:4] == "2026" or v["nombre"][:2] == "20" for v in guardados)
+
+
+def test_sin_script_v2_listar_devuelve_vacio(monkeypatch):
+    fd.configurar("https://script.google.com/x", "k")
+    monkeypatch.setattr(fd, "_llamar", lambda d: (_ for _ in ()).throw(RuntimeError("accion")))
+    assert fd.listar("Manuales") == [] and fd.traer("drive:a") is None
