@@ -150,7 +150,7 @@ def test_estilo_whatsapp_horas_y_tildes(monkeypatch):
     monkeypatch.setattr(cg, "_estado_del_pedido", lambda pid: "visto")
     assert cg._tildes(e, i).count("✓") == 2 and 'class="wa-t visto"' in cg._tildes(e, i)
     assert cg._tildes(e, 0) == ""  # los globos que no se guardaron no llevan tilde
-    texto = cg._html(e)
+    texto = cg._html(e) + cg._cabecera()
     assert "Germán I." in texto and "wa-h" in texto and "Hoy" in texto
-    assert 'url("")' not in texto and "base64," in texto  # el dibujo del botón no queda en blanco al abrir el chat
+    assert 'url("")' not in cg._estilo() and "base64," in cg._estilo()  # el dibujo del botón no queda en blanco
     assert len(e["horas"]) == len(e["hist"])

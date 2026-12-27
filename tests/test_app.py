@@ -2003,13 +2003,19 @@ def test_ficha_de_90_dias_del_celular_entra_sola_y_se_renueva():
     assert not otra.session_state["entro"] if "entro" in otra.session_state else True
 
 
-def test_boton_chat_con_german_en_el_menu_de_omar_y_no_en_el_de_german():
-    """Edu (27/12/2026): "Chat con Germán" en el ☰ de la app principal (Omar); Germán ROC es quien lo recibe: no lo lleva."""
+def test_boton_flotante_del_chat_con_german_en_omar_y_no_en_german():
+    """Edu (27/12/2026): el chat con Germán ya no va en el ☰: es un botón redondo flotante en la pantalla principal (Omar);
+    Germán ROC es quien lo recibe: no lo lleva. Al tocarlo, el chat ocupa toda la pantalla; la flecha vuelve."""
     at = _entrar(_con_perfiles(), "omar1")
-    assert any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button)
-    at.sidebar.button(key="abrir_chat_german_menu").click().run()
-    assert not at.exception
-    assert at.session_state["modo_german"] and at.session_state["chat_g_abierto"]
-    assert any(t.key == "chat_g_txt" for t in at.text_input)  # el chat ya abierto, con Omar
-    at = _entrar(_con_perfiles(), "roc")
     assert not any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button)
+    assert any(b.key == "chat_flotante" for b in at.button)
+    at.button(key="chat_flotante").click().run()
+    assert not at.exception
+    assert at.session_state["chat_g_abierto"]
+    assert any(t.key == "chat_g_txt" for t in at.text_input)  # el chat ya abierto, con Omar
+    assert not any(b.key == "chat_flotante" for b in at.button)
+    at.button(key="chat_g_volver").click().run()
+    assert not at.exception and not at.session_state["chat_g_abierto"]
+    assert any(b.key == "chat_flotante" for b in at.button)
+    at = _entrar(_con_perfiles(), "roc")
+    assert not any(b.key == "chat_flotante" for b in at.button)
