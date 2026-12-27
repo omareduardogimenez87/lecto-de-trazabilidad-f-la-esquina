@@ -569,6 +569,15 @@ ESTILO_ESCALA = """<style>
 [data-testid="stExpander"] summary { padding-top: .5rem; padding-bottom: .5rem; }
 [data-testid="stExpanderDetails"] { padding-top: .5rem; padding-bottom: .5rem; }
 [data-testid="stBaseButton-secondary"] p, [data-testid="stBaseButton-primary"] p { font-size: 1.02rem; }
+/* Flechita siempre visible en TODOS los desplegables (Edu, 27/12/2026): a la derecha, hacia abajo cerrado y hacia arriba abierto,
+   igual en toda la app y en el celular. El ícono de cada opción se mantiene; la flechita de Streamlit de la izquierda se
+   esconde para no duplicarla. Los botones que no se despliegan no la llevan. */
+[data-testid="stExpander"] summary { position: relative; padding-right: 2.4rem !important; }
+[data-testid="stExpander"] summary::after { content: ""; position: absolute; right: 1rem; top: 50%; width: .55rem; height: .55rem;
+  border-right: .17rem solid currentColor; border-bottom: .17rem solid currentColor; border-radius: 1px; opacity: .75;
+  transform: translateY(-75%) rotate(45deg); transition: transform .15s; pointer-events: none; }
+[data-testid="stExpander"] details[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
+[data-testid="stExpander"] summary:not(:has([data-testid="stExpanderIcon"])) > span > span:first-child:has(> [data-testid="stIconMaterial"]) { display: none !important; }
 </style>"""
 st.markdown(ESTILO_ESCALA, unsafe_allow_html=True)
 if MARCA_DE_AGUA.exists():
@@ -767,7 +776,7 @@ def estilo_menu_angosto() -> str:
             " [data-testid='stSidebar'] [data-testid='stIconEmoji'], [data-testid='stSidebar'] [data-testid='stExpanderIcon']"
             " { flex: none; }"
             " [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'] p, [data-testid='stSidebar'] button p { min-width: 0; overflow-wrap: anywhere; }"
-            " @container (max-width: 270px) { [data-testid='stSidebar'] summary p::before, [data-testid='stSidebar'] summary p::after,"
+            " @container (max-width: 200px) { [data-testid='stSidebar'] summary p::before, [data-testid='stSidebar'] summary p::after,"
             " [data-testid='stSidebar'] [class*='st-key-menu_modo_'] button p::before, [data-testid='stSidebar'] [class*='st-key-menu_modo_'] button p::after"
             " { display: none !important; } }</style>")
 
@@ -1345,7 +1354,7 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
 
 def _salir_de_planilla() -> None:
     """Salir de ?mostrador / ?planilla-trazabilidad: vuelve a la pantalla de Iniciar sesión."""
-    for k in [k for k in st.session_state if str(k) in ("pl_quien", "persona_activa", "pl_escaner", "pl_chat", "pl_reporte") or re.match(r"(pl_quien|activa)_", str(k))]:
+    for k in [k for k in st.session_state if str(k) in ("pl_quien", "persona_activa", "pl_escaner", "pl_reporte") or re.match(r"(pl_quien|activa)_", str(k))]:
         st.session_state.pop(k, None)
 
 
@@ -1364,11 +1373,6 @@ def _escaner_adentro() -> bool:
     return bool(links_propios.activo(links_propios.MOSTRADOR) and st.session_state.get("pl_escaner"))
 
 
-def _chat_adentro() -> bool:
-    """¿Está abierto el chat con Germán adentro de ?mostrador / ?planilla-trazabilidad?"""
-    return bool(st.session_state.get("pl_chat"))
-
-
 def _reporte_adentro() -> bool:
     """¿Está abierto "Reportar a Germán" adentro de ?mostrador / ?planilla-trazabilidad?"""
     return bool(st.session_state.get("pl_reporte"))
@@ -1378,7 +1382,6 @@ def _ver_en_planilla(vista: str | None, tipo: str | None = None) -> None:
     """Cambia lo que se ve adentro de ?mostrador / ?planilla-trazabilidad: None = trazabilidad, "escaner", "chat" o
     "reporte". Siempre con la persona que ya entró (Edu, 27/12/2026): no se vuelve a pedir quién sos ni la contraseña."""
     st.session_state["pl_escaner"] = vista == "escaner"
-    st.session_state["pl_chat"] = vista == "chat"
     st.session_state["pl_reporte"] = vista == "reporte"
     if vista == "reporte":
         st.session_state["pedido_tipo"] = tipo
@@ -1392,21 +1395,27 @@ def _ver_escaner(si: bool) -> None:
     _ver_en_planilla("escaner" if si else None)
 
 
-def _ver_chat_planilla() -> None:
-    _ver_en_planilla("chat")
-
-
-def _boton_chat_german(al_tocar, activo: bool = False) -> None:
-    """Botón verde "Chat con Germán" con su dibujo, en el ☰ de todos los links del equipo y de la app principal (Edu, 27/12/2026)."""
+def _persona_del_chat() -> dict | None:
+    """Quién escribe en el chat flotante con Germán (Edu, 27/12/2026): la persona que ya entró al link (o el perfil Omar).
+    Sin sesión no hay chat. No va en Consulta Clientes ni en el perfil de Germán ROC, que es quien lo recibe."""
     import chat_german
-    st.markdown(chat_german.ESTILO.replace("{AVATAR}", chat_german._avatar_uri()), unsafe_allow_html=True)
-    st.button(("● " if activo else "") + "Chat con Germán", key="abrir_chat_german_menu", on_click=al_tocar, width="stretch")
+    if links_propios.activo(links_propios.CLIENTES):
+        return None
+    if links_propios.planilla_activa():
+        _q = planilla_simple.quien_actual()
+        return chat_german.persona_de(_q, (perfiles.buscar_nombre(_q) or ("Mostrador", _q))[0]) if _q else None
+    if PERFIL and perfiles.yo(PERFIL) == "Germán":
+        return None
+    _q = st.session_state.get("persona_activa") or (perfiles.yo(PERFIL) if PERFIL else "")
+    if not _q or _q == "Germán":
+        return None
+    return chat_german.persona_de(_q, (perfiles.buscar_nombre(_q) or ("", ""))[0] or "")
 
 
-def _abrir_chat_menu() -> None:
-    """App principal y links con sesión: abre Reportar a Germán con el chat ya abierto, con la persona que entró."""
-    ir_a_pagina("modo_german")
-    st.session_state["chat_g_abierto"] = True
+def _chat_flotante() -> None:
+    """Botón redondo del chat con Germán, abajo a la derecha; abierto: pantalla completa en el celular, panel a la derecha en la PC."""
+    import chat_german
+    chat_german.flotante(_persona_del_chat())
 
 
 def _menu_de_planilla() -> None:
@@ -1422,9 +1431,8 @@ def _menu_de_planilla() -> None:
         st.markdown("### ☰ Menú")
         st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_menu_angosto(), unsafe_allow_html=True)
         _esc = _escaner_adentro()
-        _cha = _chat_adentro()
         _rep = _reporte_adentro()
-        st.button(("" if (_esc or _cha or _rep) else "● ") + "Control de trazabilidad", key="menu_modo_trazabilidad", icon=IC["trazabilidad"],
+        st.button(("" if (_esc or _rep) else "● ") + "Control de trazabilidad", key="menu_modo_trazabilidad", icon=IC["trazabilidad"],
                   on_click=_ver_escaner, args=(False,), width="stretch")  # la pantalla de estos links es la trazabilidad
         with st.expander(("● " if _rep else "") + "Reportar a Germán", icon=IC["german"], key="menu_reporte_german_pl"):
             for _i, _t in enumerate(seccion_german.TIPOS):  # se abren acá adentro: el link a la app principal pedía contraseña
@@ -1432,7 +1440,6 @@ def _menu_de_planilla() -> None:
                           args=("reporte", _t), width="stretch")
             st.button("Ver todos los reportes", key="menu_reporte_pl_todos", on_click=_ver_en_planilla,
                       args=("reporte", None), width="stretch")
-        _boton_chat_german(_ver_chat_planilla, _cha)  # Edu, 27/12/2026
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
             st.button(("● " if _esc else "") + "Escáner de precios", key="menu_escaner_precios", icon=IC["escaner"],
                       on_click=_ver_escaner, args=(True,), width="stretch")
@@ -1465,6 +1472,7 @@ if links_propios.planilla_activa():
     # Edu, 27/12/2026: el ☰ de ?mostrador y ?planilla-trazabilidad se arma igual que el de la app principal: tarjeta
     # "Entraste como" con el dibujo, "☰ Menú", mismas opciones con sus íconos y colores, Otros links y 🚪 Salir.
     _menu_de_planilla()
+    _chat_flotante()  # Edu, 27/12/2026: botón redondo del chat con Germán, abajo a la derecha
     # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
     # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.
     st.markdown("""<style>
@@ -1480,12 +1488,6 @@ if links_propios.planilla_activa():
         links_propios.aplicar("planilla")
         st.markdown("## 📢 Reportar a Germán")
         seccion_german.mandar()
-    elif _chat_adentro():  # Edu, 27/12/2026: chat con Germán adentro, con la persona que ya entró
-        import chat_german
-        links_propios.aplicar("planilla")
-        _q = planilla_simple.quien_actual()
-        st.markdown("## 💬 Chat con Germán")
-        chat_german.chat(chat_german.persona_de(_q or "", (perfiles.buscar_nombre(_q) or ("Mostrador", _q))[0] if _q else ""))
     elif _escaner_adentro():  # Edu, 27/12/2026: Escáner de precios adentro de Mostrador, con la persona que ya entró
         links_propios.aplicar("planilla")
         with st.container(key="escaner_equipo"):
@@ -1583,7 +1585,19 @@ zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de un
 if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.get("persona_activa"):
     # Edu, 19/12/2026: al elegir el avatar en Precios Equipo Mitre, "Bienvenido/a" + el nombre, arriba de todo.
     with zona_volver:
-        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))}</b> 👋</div>' + links_propios.estilo_bienvenida(),
+        # Edu, 27/12/2026: en PC el nombre del link y la bienvenida van en UNA sola línea, a la altura del ☰ Menú (antes eran
+        # dos renglones y el escáner quedaba cortado); en el celular vuelven a ser dos renglones.
+        _quien = html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))
+        st.markdown(f'<div class="linea-titulo" translate="no"><span class="lt-link">{html.escape(links_propios.titulo_precios())}</span>'
+                    f'<div class="bienvenida">Bienvenido/a, <b>{_quien}</b> 👋</div></div>' + links_propios.estilo_bienvenida()
+                    + "<style>.linea-titulo .lt-link { display: none; }"
+                      "@media (min-width: 700px) { [data-testid='stHeader']::after { display: none !important; }"
+                      " .linea-titulo { position: fixed; top: .35rem; left: 10rem; right: 3.4rem; height: 2.8rem; z-index: 1000000; display: flex;"
+                      " align-items: center; justify-content: center; gap: 1.4rem; white-space: nowrap; overflow: hidden; pointer-events: none; }"
+                      " .linea-titulo .lt-link { display: inline; font-family: 'Palatino Linotype', Georgia, 'Times New Roman', serif;"
+                      " font-style: italic; font-weight: 800; font-size: 1.2rem; color: #0D47A1; }"
+                      " .linea-titulo .bienvenida { margin: 0; font-size: 1.3rem; }"
+                      " [data-testid='stElementContainer']:has(.linea-titulo) { position: absolute; width: 0; height: 0; margin: 0; } }</style>",
                     unsafe_allow_html=True)
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
@@ -1690,8 +1704,10 @@ def secciones_del_perfil() -> list[str]:
         que = SECCIONES[clave][0]
         if que == "entrada":
             return ve("validar")
-        if que in ("tablero", "experiencia"):
+        if que == "tablero":
             return perfiles.yo(PERFIL) == "Omar"
+        if que == "experiencia":  # Edu, 27/12/2026: Germán ROC también ve las opiniones (sin nombre ni celular de los clientes)
+            return perfiles.yo(PERFIL) in ("Omar", "Germán")
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
 
     por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
@@ -4923,8 +4939,6 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
-        if perfiles.yo(PERFIL) != "Germán" and "modo_german" in secciones_del_perfil():  # Edu, 27/12/2026: chat directo con Germán
-            _boton_chat_german(_abrir_chat_menu)
         # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
         st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")
         if not ESCANER and not LINK_MOSTRADOR:
@@ -4937,6 +4951,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         elif _PRECIOS_CON_SESION:  # Precios Salón/Repo, Mostrador Web y Caja (Edu, 26/12/2026)
             menu_otros_links(links_propios.clave_del_link())
     _oyente_cerrar_menu()
+    _chat_flotante()  # Edu, 27/12/2026: botón redondo del chat con Germán, abajo a la derecha
     if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION and not WEB_LINK:  # Mostrador Web: solo el Asistente (Edu, 26/12/2026)
         # Inicio de Precios Equipo Mitre con sesión: el escáner de siempre (título en la barra, reloj, Felices Fiestas).
         seccion_precios.mostrar_verificador_publico(_ingresar_a_la_app, titulo=links_propios.titulo_precios(), equipo=True,
@@ -5057,7 +5072,7 @@ def seccion_experiencia() -> None:
     with st.container(key="cuerpo_experiencia"):
         import experiencia
 
-        experiencia.mostrar("omar_menu", abierto=True)
+        experiencia.mostrar("omar_menu", abierto=True, resumen_primero=perfiles.yo(PERFIL) == "Germán")
 
 
 with zona_entrada:

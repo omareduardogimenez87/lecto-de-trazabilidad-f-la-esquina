@@ -654,12 +654,13 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     fila = registro.leer_pedidos().loc[0]
     assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
     assert fila["estado"] == registro.EN_PROCESO
-    # La bandeja queda limpia: el reporte salió de 🆕 Nuevos y está en 🔧 En proceso.
-    assert not any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
-    assert [o.split(" (")[0].split()[-1] for o in at.segmented_control(key="lista_bandeja").options] == [
-        "finalizar", "proceso", "Finalizados", "general"]  # sin el botón Nuevos: se ven solos de entrada (Edu, 4/12)
+    # Pasó a 🔧 En proceso y el reporte elegido muestra a qué área y a quién se lo dio.
+    assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
+    # Opción A (27/12/2026): dos pestañas (Para resolver / Finalizados) y lo poco usado en ⋯ Más.
+    assert [o.split(" (")[0] for o in at.segmented_control(key="lista_bandeja").options] == ["Para resolver", "Finalizados"]
+    assert [o.split(" (")[0].removeprefix("🚨 ") for o in at.segmented_control(key="filtro_resolver").options][:1] == ["Urgentes"]
     # 📋 Vista general: todo en lista compacta, con quién, estado y el detalle (pedido de Edu, 7/12/2026).
-    at.segmented_control(key="lista_bandeja").set_value("general").run()
+    at.button(key="ir_general").click().run()
     general = [m.value for m in at.markdown if '<div class="vista-general">' in m.value]
     assert not at.exception and general and "No hay Ibupirac 600" in general[0] and "🏢 Compras Medicamentos" in general[0]
     at.text_input(key="buscar_vg_german").input("compras maria").run()  # 🔎 sin acentos ni mayúsculas
@@ -668,20 +669,21 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert not any('<div class="vista-general">' in m.value for m in at.markdown)
     assert any("No hay nada con «zzz»" in w.value for w in at.warning)
     at.text_input(key="buscar_vg_german").input("").run()
-    at.segmented_control(key="lista_bandeja").set_value("proceso").run()
+    at.button(key="volver_bandeja").click().run()
+    at.segmented_control(key="filtro_resolver").set_value("proceso").run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
     at.text_input(key=f"otra_{id_}").input("Droguería")
     at.button(key=f"finalizar_{id_}").click().run()  # 🏁 Finalizar / Resuelto (también guarda lo escrito)
     # En la bandeja el cartel es con Germán, no con quien mandó el reporte antes (pedido de Edu, 2/12/2026).
     cartel = [str(h.proto) for h in at.get("iframe") if "listo-caja" in str(h.proto) and "AVISO = null" not in str(h.proto)]
-    assert cartel and ("Germ\\u00e1n F.!" in cartel[-1] or "Germán F.!" in cartel[-1]) and "Yesica G.!" not in cartel[-1]
+    assert cartel and ("Germ\\u00e1n ROC!" in cartel[-1] or "Germán ROC!" in cartel[-1]) and "Yesica G.!" not in cartel[-1]
     fila = registro.leer_pedidos().loc[0]
     assert (fila["area"], fila["estado"]) == ("Otra: Droguería", registro.FINALIZADO)
     assert not any("🟢 **" in m.value for m in at.markdown)  # finalizado: sin alerta
     # Sin pestaña Archivados (pedido de Edu, 2/12/2026): arriba cuántos hay de cada uno y para bajarlos en Excel.
     assert not any("Archivados" in t.label for t in at.tabs)
-    assert any("No hay reportes en proceso" in i.value for i in at.info)
+    assert any("No hay reportes para resolver" in i.value for i in at.info)
     at.segmented_control(key="lista_bandeja").set_value("finalizados").run()
     assert [b for b in at.get("download_button") if "Todos los reportes (" in str(b.proto)]  # planilla de Excel
     assert any(b.key == "pdf_german_todos" for b in at.get("download_button"))  # y en PDF (Omar, 4/12/2026)
@@ -695,7 +697,8 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     registro.guardar_pedido("Omar", "🚫 Faltante", "📦 TAFIROL DUO CPR X 10 · ID 44505")
     registro.guardar_pedido("Silvia", "🚫 Faltante", "📦 Tafirol Duo cpr x 10 · Stock actual 0")
     at.run()
-    at.segmented_control(key="lista_bandeja").set_value("general").run()
+    at.segmented_control(key="lista_bandeja").set_value("resolver").run()
+    at.button(key="ir_general").click().run()
     at.segmented_control(key="general_filtro").set_value("persona").run()
     general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
     assert not at.exception and "👤 Yesica Guzmán · 1 reporte(s)" in general and "👤 Omar" in general
@@ -703,6 +706,30 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
     assert not at.exception and "TAFIROL DUO CPR X 10 · 2 veces" in general and "Omar, Silvia" in general
     at.segmented_control(key="general_filtro").set_value("sin_finalizar").run()
+
+
+def test_bandeja_lista_con_urgente_primero_y_tocar_uno_cambia_el_detalle(tmp_path, monkeypatch):
+    """Opción A (Edu, 27/12/2026): a un lado la lista (lo urgente primero), al otro el reporte elegido."""
+    from lector import registro
+
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    a = registro.guardar_pedido("Yessi", "🚫 Faltante", "No hay Tafirol", "Ventas")
+    b = registro.guardar_pedido("Silvia", "⚠️ Incidencia", "La heladera marca 9 grados", "Ventas")
+    c = registro.guardar_pedido("Claudia", "💡 Sugerencia", "Cartel de turnos", "Farmacéutica")
+    registro.marcar_urgente(b["id"], True)
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_german"] = "roc"
+    at.session_state["german_ok"] = True
+    at.session_state["modo_german"] = True
+    at.run()
+    assert not at.exception
+    filas = [x.key for x in at.button if (x.key or "").startswith("fila_")]
+    assert filas[0] == f"fila_sel_{b['id']}" and len(filas) == 3  # la urgente va primera y queda elegida
+    assert f"procesar_{b['id']}" in [x.key for x in at.button] and f"procesar_{a['id']}" not in [x.key for x in at.button]
+    at.button(key=f"fila_{a['id']}").click().run()  # tocar otro: el detalle cambia
+    assert not at.exception and f"procesar_{a['id']}" in [x.key for x in at.button]
+    assert any(code.value == "No hay Tafirol" for code in at.code)
+    assert [x.key for x in at.button if (x.key or "").startswith("fila_sel_")] == [f"fila_sel_{a['id']}"]
 
 
 def test_bandeja_de_german_sin_clave_cargada_no_abre():
@@ -1411,7 +1438,7 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
     assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "ti"]
     assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "ti"]
     assert perfiles.orden("Repo y Mantenimiento") == ["asistente", "reportes", "ti"]
-    assert perfiles.orden("Germán") == ["reportes", "asistente", "precios"]
+    assert perfiles.orden("Germán") == ["reportes", "experiencia", "asistente", "precios"]  # Edu, 27/12/2026: Germán ROC ve las opiniones de clientes
     perfu = "Perfu, Caja, Repo y Mantenimiento"  # Edu, 14/12/2026: Precios (escáner) primero, después el Asistente
     assert perfiles.orden(perfu)[:3] == ["precios", "asistente", "reportes"]
     assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n not in (perfu, "Escáner de Precios", "Mostrador", "Farmacéuticas", "Germán"))
@@ -1499,12 +1526,13 @@ def test_german_tilda_urgente_y_lo_ve_en_urgentes_sin_finalizar(tmp_path, monkey
     at.session_state["german_ok"] = True
     at.session_state["modo_german"] = True
     at.run()
-    assert any("reporte(s) para resolver" in m.value for m in at.markdown)
+    assert any("para resolver" in m.value for m in at.markdown)
     at.checkbox(key=f"urgente_{p['id']}").check().run()
     assert registro.leer_pedidos().loc[0, "urgente"] == "si"
-    at.segmented_control(key="lista_bandeja").set_value("urgentes").run()
+    at.segmented_control(key="filtro_resolver").set_value("urgentes").run()
     assert not at.exception and any("🚨 URGENTE" in m.value for m in at.markdown)
-    assert any("Seguimientos de Precios" in e.label for e in at.expander)
+    at.button(key="ir_seguimientos").click().run()  # en ⋯ Más
+    assert not at.exception and any("Seguimientos de Precios" in e.label for e in at.expander)
 
 
 def test_precios_no_se_cae_si_quedan_dos_versiones_de_oferta():
@@ -2003,13 +2031,19 @@ def test_ficha_de_90_dias_del_celular_entra_sola_y_se_renueva():
     assert not otra.session_state["entro"] if "entro" in otra.session_state else True
 
 
-def test_boton_chat_con_german_en_el_menu_de_omar_y_no_en_el_de_german():
-    """Edu (27/12/2026): "Chat con Germán" en el ☰ de la app principal (Omar); Germán ROC es quien lo recibe: no lo lleva."""
+def test_boton_flotante_del_chat_con_german_en_omar_y_no_en_german():
+    """Edu (27/12/2026): el chat con Germán ya no va en el ☰: es un botón redondo flotante en la pantalla principal (Omar);
+    Germán ROC es quien lo recibe: no lo lleva. Al tocarlo, el chat ocupa toda la pantalla; la flecha vuelve."""
     at = _entrar(_con_perfiles(), "omar1")
-    assert any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button)
-    at.sidebar.button(key="abrir_chat_german_menu").click().run()
-    assert not at.exception
-    assert at.session_state["modo_german"] and at.session_state["chat_g_abierto"]
-    assert any(t.key == "chat_g_txt" for t in at.text_input)  # el chat ya abierto, con Omar
-    at = _entrar(_con_perfiles(), "roc")
     assert not any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button)
+    assert any(b.key == "chat_flotante" for b in at.button)
+    at.button(key="chat_flotante").click().run()
+    assert not at.exception
+    assert at.session_state["chat_g_abierto"]
+    assert any(t.key == "chat_g_txt" for t in at.text_input)  # el chat ya abierto, con Omar
+    assert not any(b.key == "chat_flotante" for b in at.button)
+    at.button(key="chat_g_volver").click().run()
+    assert not at.exception and not at.session_state["chat_g_abierto"]
+    assert any(b.key == "chat_flotante" for b in at.button)
+    at = _entrar(_con_perfiles(), "roc")
+    assert not any(b.key == "chat_flotante" for b in at.button)
