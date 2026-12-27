@@ -1000,7 +1000,7 @@ def _abrir() -> None:
     st.session_state["chat_g_txt"] = st.session_state.get("chat_g_borrador", "")
     st.session_state["chat_g_abierto"] = True
     persona = st.session_state.get("chat_g_persona")
-    if persona:  # al abrir, la campanita se apaga: se anota que ya vio lo nuevo (una sola escritura, solo si había algo)
+    if persona and not st.session_state.get("chat_g_otra"):  # al abrir, la campanita se apaga: se anota que ya vio lo nuevo (una sola escritura, solo si había algo)
         try:
             nuevos = sin_leer(persona)
             st.session_state["chat_g_no_leidos"] = {r["id"] for r in nuevos}
@@ -1032,7 +1032,7 @@ def _se_puede_enviar_asi(e: dict) -> bool:
 
 def _finalizar() -> None:
     """Termina la conversación: el panel se cierra solo y la próxima vez el chat arranca de cero."""
-    for k in (CLAVE, "chat_g_de", "chat_g_borrador", "chat_g_txt", "chat_g_fin_pregunta"):
+    for k in (CLAVE, "chat_g_de", "chat_g_borrador", "chat_g_txt", "chat_g_fin_pregunta", "chat_g_otra", "chat_g_cambiando"):
         st.session_state.pop(k, None)
     st.session_state["chat_g_abierto"] = False
 
@@ -1060,7 +1060,7 @@ def _fin_seguir() -> None:
     st.session_state["chat_g_fin_pregunta"] = False
 
 
-def flotante(persona: dict | None) -> bool:
+def flotante(persona: dict | None, gente: list | None = None) -> bool:
     """Botón redondo con la cara de Germán, abajo a la derecha. Si el chat está abierto, lo dibuja: en el celular en toda la
     pantalla y en la PC como panel a la derecha (la mitad del ancho, de arriba a abajo) y devuelve True; la página de al lado
     sigue andando. Sin persona (nadie inició sesión) no hace nada."""
@@ -1068,6 +1068,10 @@ def flotante(persona: dict | None) -> bool:
         return False
     st.session_state["chat_g_persona"] = persona["nombre"]
     st.session_state["chat_g_puesto"] = persona.get("puesto", "")
+    st.session_state["chat_g_gente"] = list(gente or [])
+    if st.session_state.get("chat_g_dueno") != persona["nombre"]:  # cambió quien inició sesión: se olvida el cambio de chat
+        st.session_state["chat_g_dueno"] = persona["nombre"]
+        st.session_state.pop("chat_g_otra", None)
     if not st.session_state.get("chat_g_abierto"):
         try:
             n = len(sin_leer(persona["nombre"])) + len(mensajes_sin_leer(persona["nombre"], persona.get("puesto", "")))
@@ -1079,11 +1083,12 @@ def flotante(persona: dict | None) -> bool:
         st.button("💬", key="chat_flotante", help="Chat con Germán" + (f": {n} novedad{'es' if n > 1 else ''}" if n else ""),
                   on_click=_abrir)
         return False
-    chat(persona)
+    otra = st.session_state.get("chat_g_otra")
+    chat(persona_de(otra, persona.get("puesto", "")) if otra else persona, ajena=bool(otra), dueno=persona["nombre"])
     return True
 
 
-def chat(persona: dict) -> None:
+def chat(persona: dict, ajena: bool = False, dueno: str = "") -> None:
     """Dibuja el chat en toda la pantalla (para la persona ya elegida; celular: pantalla completa, PC: panel de la derecha)."""
     if CLAVE not in st.session_state or st.session_state.get("chat_g_de") != persona["nombre"]:
         st.session_state[CLAVE] = estado_nuevo(persona["nombre"])
@@ -1091,10 +1096,40 @@ def chat(persona: dict) -> None:
     e = st.session_state[CLAVE]
     st.markdown(_estilo(), unsafe_allow_html=True)
     with st.container(key="chat_g_pantalla"):
-        _chat_adentro(e, persona)
+        _chat_adentro(e, persona, ajena, dueno)
 
 
-def _chat_adentro(e: dict, persona: dict) -> None:
+def _cambiar_a(nombre: str) -> None:
+    """Edu, 27/12/2026: otra persona del mismo link escribe en este chat. Vale solo para este chat (no cambia la sesión)."""
+    st.session_state["chat_g_cambiando"] = False
+    if nombre == st.session_state.get("chat_g_persona"):
+        st.session_state.pop("chat_g_otra", None)
+    else:
+        st.session_state["chat_g_otra"] = nombre
+    for k in (CLAVE, "chat_g_de", "chat_g_borrador", "chat_g_txt", "chat_g_fin_pregunta"):
+        st.session_state.pop(k, None)  # el saludo y el reporte arrancan de cero para la elegida
+
+
+def _cambiando(v: bool) -> None:
+    st.session_state["chat_g_cambiando"] = v
+
+
+def _selector_persona(persona: dict, ajena: bool, dueno: str) -> None:
+    """Botón chico "¿No sos X? Cambiar" bajo el saludo y, al tocarlo, los nombres de las personas de ese link."""
+    gente = st.session_state.get("chat_g_gente") or []
+    if len(gente) < 2:
+        return
+    primero = persona["nombre"].split()[0]
+    if st.session_state.get("chat_g_cambiando"):
+        st.markdown('<div class="wa-in"><div class="wa-b wa-bot">¿Quién escribe? Tocá tu nombre 👇</div></div>', unsafe_allow_html=True)
+        for g in gente:
+            st.button(g if g != dueno else f"{g} (la sesión)", key=f"chat_g_quien_{g}", width="stretch", on_click=_cambiar_a, args=(g,))
+        st.button("↩️ Dejar como estaba", key="chat_g_quien_no", width="stretch", on_click=_cambiando, args=(False,))
+    else:
+        st.button(f"¿No sos {primero}? Cambiar", key="chat_g_quien_cambiar", on_click=_cambiando, args=(True,))
+
+
+def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") -> None:
     with st.container(key="chat_g_cab"):
         c1, c2, c3 = st.columns([1, 8, 3], vertical_alignment="center")
         c1.button("\u200b", key="chat_g_volver", icon=":material/arrow_back:", on_click=_cerrar, help="Minimizar: queda guardado lo que escribiste")
@@ -1102,15 +1137,24 @@ def _chat_adentro(e: dict, persona: dict) -> None:
         c3.button("Finalizar chat", key="chat_g_fin", on_click=_al_finalizar, help="Termina la conversación y cierra el chat")
     with st.container(key="chat_g_msgs"):
         limite = st.session_state.get("chat_g_hist_limite", POR_PAGINA)
-        hist = _mensajes_html(persona["nombre"], persona.get("puesto", ""), st.session_state.get("chat_g_msgs_no_leidos", set())) + \
-            _historial_html(persona["nombre"], st.session_state.get("chat_g_no_leidos", set()), limite)
+        if ajena:  # privacidad: la otra persona no ve "Mis reportes" ni las respuestas de Germán de quien tiene la sesión
+            hist = ""
+            st.markdown('<div class="wa-in"><div class="wa-b wa-bot">🔒 Estás escribiendo como '
+                        f'<b>{persona["nombre"].split()[0]}</b>. Tus reportes anteriores no se muestran en este chat.</div></div>',
+                        unsafe_allow_html=True)
+        else:
+            hist = _mensajes_html(persona["nombre"], persona.get("puesto", ""), st.session_state.get("chat_g_msgs_no_leidos", set())) + \
+                _historial_html(persona["nombre"], st.session_state.get("chat_g_no_leidos", set()), limite)
         if hist:
             st.markdown(hist, unsafe_allow_html=True)
             if len(_mis_pedidos(persona["nombre"])) > limite:
                 st.button("Ver reportes más antiguos", key="chat_g_t_hist_mas", width="stretch",
                           on_click=lambda: st.session_state.update(chat_g_hist_limite=limite + 10))
-        _acciones_mensajes(persona)
+        if not ajena:
+            _acciones_mensajes(persona)
         st.markdown(_html(e), unsafe_allow_html=True)
+        if e["paso"] == "tipo" and len(e["hist"]) <= 2:
+            _selector_persona(persona, ajena, dueno)
         if st.session_state.get("chat_g_fin_pregunta"):
             st.markdown('<div class="wa-in"><div class="wa-b wa-bot">⚠️ Tenés un reporte sin enviar. Si finalizás así, Germán '
                         'no se entera. ¿Qué hacemos?</div></div>', unsafe_allow_html=True)
