@@ -258,7 +258,9 @@ def _avatar_uri() -> str:
 # arriba la cabecera con la flecha para volver, en el medio la conversación (se desplaza sola, con las opciones como
 # botones de respuesta) y abajo la barra para escribir con 📷, 🎤 y el botón redondo de enviar. Sin logo ni fondo de WhatsApp.
 ESTILO = f"""<style>
-.st-key-chat_flotante {{ position: fixed !important; right: 12px; bottom: 74px; z-index: 999990; width: auto !important; }}
+.st-key-chat_flotante {{ position: fixed !important; right: 12px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 999990; width: auto !important;
+  transform: translate3d(0, 0, 0); will-change: transform, opacity; backface-visibility: hidden; transition: opacity .25s ease; }}
+.st-key-chat_flotante.chat-desliza {{ opacity: .3; }}
 .st-key-chat_flotante button {{ width: 53px; height: 53px; min-height: 0; padding: 0; border: 0 !important; border-radius: 16px !important;
   background: url("{{ICONO}}") center/cover no-repeat !important; box-shadow: 0 4px 14px rgba(0,0,0,.35); position: relative; overflow: visible; }}
 .st-key-chat_flotante button p, .st-key-chat_flotante button [data-testid="stMarkdownContainer"] {{ display: none !important; }}
@@ -449,6 +451,22 @@ function sinRobarFoco(e) {
 }
 if (w.__chat_g_foco_btn) doc.removeEventListener('mousedown', w.__chat_g_foco_btn, true);
 w.__chat_g_foco_btn = sinRobarFoco; doc.addEventListener('mousedown', sinRobarFoco, true);
+</script>"""
+
+
+# Edu, 27/12/2026: el ícono queda quieto en la pantalla (su propia capa, sin moverse con la página) y se pone transparente
+# mientras se desliza, para no tapar lo que se lee; al frenar vuelve a verse normal.
+SCRIPT_ICONO_QUIETO = """<script>
+const doc = window.parent.document, w = window.parent;
+if (w.__chat_g_desliza) doc.removeEventListener('scroll', w.__chat_g_desliza, true);
+let t = null;
+w.__chat_g_desliza = function (ev) {
+  const el = doc.querySelector('.st-key-chat_flotante');
+  if (!el || (ev.target && el.contains(ev.target))) return;
+  el.classList.add('chat-desliza');
+  clearTimeout(t); t = setTimeout(() => el.classList.remove('chat-desliza'), 350);
+};
+doc.addEventListener('scroll', w.__chat_g_desliza, true);  // captura el scroll de cualquier contenedor de la página
 </script>"""
 
 
@@ -1080,6 +1098,8 @@ def flotante(persona: dict | None, gente: list | None = None) -> bool:
         st.markdown(_estilo() + (f'<style>.st-key-chat_flotante button::before {{ content: "🔔 {n}"; position: absolute; right: -8px; top: -9px; '
                                  'background: #DC2626; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size: .75rem; font-weight: 800; '
                                  'padding: 0 .4rem; line-height: 1.3; z-index: 2; }</style>' if n else ""), unsafe_allow_html=True)
+        import streamlit.components.v1 as components
+        components.html(SCRIPT_ICONO_QUIETO, height=0)
         st.button("💬", key="chat_flotante", help="Chat con Germán" + (f": {n} novedad{'es' if n > 1 else ''}" if n else ""),
                   on_click=_abrir)
         return False
