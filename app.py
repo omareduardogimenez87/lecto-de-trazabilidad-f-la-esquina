@@ -1415,7 +1415,10 @@ def _persona_del_chat() -> dict | None:
 def _chat_flotante() -> None:
     """Botón redondo del chat con Germán, abajo a la derecha; abierto: pantalla completa en el celular, panel a la derecha en la PC."""
     import chat_german
-    chat_german.flotante(_persona_del_chat())
+    # personas de ese link (cambiar quién escribe); en la app principal (Omar) no se cambia
+    _gente = (list(planilla_simple._usuarios()) if links_propios.planilla_activa()
+              else list(links_propios.personas_precios()) if links_propios.activo(links_propios.PRECIOS) else None)
+    chat_german.flotante(_persona_del_chat(), _gente)
 
 
 def _menu_de_planilla() -> None:
