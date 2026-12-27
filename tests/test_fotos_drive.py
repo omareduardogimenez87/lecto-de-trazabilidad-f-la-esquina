@@ -61,3 +61,31 @@ def test_si_drive_falla_no_se_pierde_la_foto(monkeypatch):
 def test_finalizada_sin_drive():
     from lector import fotos_drive as f
     assert f.finalizada('drive:x') is False
+
+
+def test_reportes_usan_drive_si_esta_y_planilla_si_no(monkeypatch):
+    import fotos_reportes as fr
+    monkeypatch.setattr(fr.registro, "_planilla", None)
+    monkeypatch.setattr(fr, "ARCHIVO", fr.registro.CARPETA / "t_fotos_reportes.csv")
+    fr.ARCHIVO.unlink(missing_ok=True)
+    grande, _ = fr.preparar(_foto())
+    nube = {}
+    fd.configurar("https://script.google.com/x", "k")
+
+    def falso(d):
+        if d["accion"] == "guardar":
+            nube["a"] = d["datos"]
+            return {"ok": True, "id": "a"}
+        if d["accion"] == "leer":
+            return {"ok": True, "datos": nube["a"]}
+        nube["final"] = d["accion"]
+        return {"ok": True}
+
+    monkeypatch.setattr(fd, "_llamar", falso)
+    fr._leer_trozos.clear()
+    assert fr.guardar("p1", grande) == fr.MARCA
+    assert fr.leer("p1", fr.MARCA) == base64.b64decode(grande)  # vuelve desde Drive
+    assert "drive:a" in fr.ARCHIVO.read_text(encoding="utf-8-sig")  # en la pestaña solo queda la referencia
+    fr.finalizada("p1")
+    assert nube["final"] == "finalizada"
+    fr.ARCHIVO.unlink(missing_ok=True)

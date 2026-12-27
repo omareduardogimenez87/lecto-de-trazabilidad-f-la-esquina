@@ -1093,6 +1093,14 @@ def cambiar_estado_pedidos(ids: list[str], estado: str) -> int:
     df.loc[filas, "cambio_el"] = cuando if estado != NUEVO else ""
     df.loc[filas, "finalizado_el"] = cuando if estado == FINALIZADO else ""
     _escribir_pedidos(df)
+    if estado == FINALIZADO and "foto" in df.columns:  # la foto de Drive queda "finalizada": ya se puede limpiar
+        try:
+            import fotos_reportes
+            for _id, _foto in zip(df.loc[filas, "id"], df.loc[filas, "foto"]):
+                if _foto == fotos_reportes.MARCA:
+                    fotos_reportes.finalizada(_id)
+        except Exception:
+            pass  # la foto es un extra: nunca frena el cambio de estado
     return int(filas.sum())
 
 
