@@ -264,3 +264,25 @@ def test_la_hora_de_los_globos_es_la_de_argentina(monkeypatch):
     monkeypatch.setattr(registro, "ahora", lambda: datetime(2026, 12, 27, 14, 53))
     e = cg.estado_nuevo("Silvia")
     assert 'wa-h">14:53' in cg._html(e)
+
+
+def test_corregir_la_respuesta_anterior_sin_empezar_de_nuevo():
+    """Edu (27/12/2026): se puede volver atrás una respuesta (producto, cantidad...) sin perder lo ya contestado."""
+    e = cg.estado_nuevo("Silvia")
+    assert not cg.hay_que_corregir(e)
+    cg.avanzar(e, "1")  # Faltante / Sobrante
+    assert e["paso"] == "producto" and cg.hay_que_corregir(e)
+    cg.usar_lo_escrito({**e, "ultimo_texto": ""})  # sin texto no cambia nada
+    e["ultimo_texto"] = "Aspirina"
+    cg.usar_lo_escrito(e)
+    assert e["prod"]["nombre"] == "Aspirina" and e["paso"] == "id"
+    cg.avanzar(e, "123")
+    assert e["prod"]["id"] == "123" and e["paso"] == "codigo"
+    cg.avanzar(e, "abc")  # inválida: no cambia nada, pero no rompe el "corregir"
+    cg.corregir(e)
+    assert e["paso"] == "id" and "id" not in e["prod"] and e["prod"]["nombre"] == "Aspirina"
+    assert e["hist"][-1][1].startswith("↩️") and "ID" in e["hist"][-1][1]
+    cg.corregir(e)
+    assert e["paso"] == "producto" and e["prod"] == {}
+    cg.corregir(e)
+    assert e["paso"] == "tipo" and not cg.hay_que_corregir(e)

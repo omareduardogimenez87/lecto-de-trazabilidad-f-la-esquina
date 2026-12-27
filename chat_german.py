@@ -31,7 +31,7 @@ SALTAR = ("", "-", "no", "no sé", "no se", "nada", "ninguno", "ninguna", "nada 
 # Edu (27/12/2026): sin "escribí -": en su lugar va un botón para saltear la pregunta (SALTEOS).
 PREGUNTAS = {
     "id": "¿Qué *ID* tiene? Son solo números, como 0000044505. Si no lo sabés, tocá el botón.",
-    "codigo": "¿Y el *código de barras*? Son solo números (de 8 a 14). Si no lo sabés, tocá el botón.",
+    "codigo": "¿Y el *código de barras*? Son solo números (de 8 a 14), o tocá 📷 y sacale una foto al código. Si no lo sabés, tocá el botón.",
     "cantidad": "¿Cuánto *stock actual en Zafiro* tiene? Escribí solo el número.",
     "no_encontrado": "¿Cuántas unidades no encontraste en la góndola o el depósito? Escribí el número. Si las encontraste todas, tocá el botón.",
     "otros": "¿Algo más para aclarar? Si no, tocá el botón.",
@@ -86,8 +86,20 @@ def _nombre_de(z: dict) -> str:
 
 
 def _buscar(texto: str) -> list[dict]:
+    """Sugerencias de Zafiro. Si el nombre no coincide entero (por ejemplo dictado: "valla aspirina" por Bayaspirina), prueba
+    juntando palabras pegadas ("baya aspirina" -> "bayaspirina") y, si no, con menos palabras (la más larga primero)."""
     from lector import zafiro
-    return zafiro.buscar(texto, maximo=5)
+    hallados = zafiro.buscar(texto, maximo=5)
+    palabras = texto.split()
+    if hallados or len(palabras) < 2 or texto.strip().isdigit():
+        return hallados
+    pruebas = ["".join(palabras[i:i + 2]) for i in range(len(palabras) - 1)]
+    pruebas += [" ".join(palabras[:i] + palabras[i + 1:]) for i in range(len(palabras))]
+    pruebas += sorted(palabras, key=len, reverse=True)
+    for p in pruebas:
+        if len(p.replace(" ", "")) >= 4 and (hallados := zafiro.buscar(p, maximo=5)):
+            return hallados
+    return []
 
 
 def _elegir_articulo(e: dict, z: dict) -> None:
@@ -128,6 +140,45 @@ def _resumir(e: dict) -> None:
                              f"{resumen_texto(e)}\n\n¿Enviar y finalizar? Tocá Sí o No (o escribilo)."))
 
 
+def _snap(e: dict) -> None:
+    """Guarda cómo estaba el chat antes de una respuesta, para poder corregirla (Edu, 27/12/2026). Empieza de cero en el menú."""
+    import copy
+    if e["paso"] == "tipo":
+        e["pila"] = []
+    e.setdefault("pila", []).append(copy.deepcopy({k: e.get(k) for k in ("paso", "tipo", "prod", "items", "mensaje", "sugeridos")}))
+    del e["pila"][:-15]
+
+
+def _pregunta_de(e: dict) -> str:
+    import seccion_german
+    p = e["paso"]
+    if p == "tipo":
+        return MENU_CORTO
+    if p == "producto":
+        return "¿Qué artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷 al código."
+    if p == "mensaje":
+        return "Contame el mensaje para Germán:"
+    if p == "confirmar":
+        return f"Esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n{resumen_texto(e)}\n\n¿Enviar y finalizar? Tocá Sí o No."
+    return PREGUNTAS.get(p, "").replace("*", "")
+
+
+def hay_que_corregir(e: dict) -> bool:
+    return e["paso"] not in ("tipo", "fin") and bool(e.get("pila"))
+
+
+def corregir(e: dict) -> None:
+    """Vuelve a la respuesta anterior (sin empezar de nuevo): deshace la última respuesta que cambió algo y la vuelve a preguntar."""
+    pila = e.get("pila") or []
+    actual = {k: e.get(k) for k in ("paso", "tipo", "prod", "items", "mensaje")}
+    while pila:
+        antes = pila.pop()
+        if {k: antes[k] for k in actual} != actual:
+            e.update(antes)
+            e["hist"].append(("bot", "↩️ Dale, lo corregimos.\n" + _pregunta_de(e)))
+            return
+
+
 def avanzar(e: dict, texto: str, guardar=None) -> None:
     """Un mensaje del usuario (texto + Enter): lo anota y responde con la próxima pregunta."""
     import seccion_german
@@ -137,6 +188,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         return
     if not texto and paso in ("tipo", "producto", "mensaje", "confirmar"):
         return
+    _snap(e)
     e["hist"].append(("yo", texto or "-"))
     i_yo = len(e["hist"]) - 1  # el globo de lo que se acaba de escribir (para su tilde si es el "sí")
     bajo = texto.lower()
@@ -156,7 +208,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         if elegido in seccion_german.TIPOS_CON_PRODUCTOS:
             e["paso"] = "producto"
             e["hist"].append(("bot", f"{seccion_german.etiqueta_tipo(elegido)} 👍\n¿Qué artículo es? Escribí el nombre, el ID o "
-                                     "el código de barras: desde la 3ª letra te voy mostrando cuáles coinciden mientras escribís."))
+                                     "el código de barras: desde la 3ª letra te voy mostrando cuáles coinciden mientras escribís. También podés tocar 📷 y sacarle una foto al código."))
         else:
             e["paso"] = "mensaje"
             e["hist"].append(("bot", f"{seccion_german.etiqueta_tipo(elegido)} 👍\nContame el mensaje para Germán:"))
@@ -220,6 +272,7 @@ def buscar_en_vivo(e: dict, texto: str) -> None:
     e["ultimo_texto"] = texto
     hallados = _buscar(texto) if len(texto) >= 3 else []
     if len(hallados) == 1 and texto.isdigit() and len(texto) >= 6:
+        _snap(e)
         e["hist"].append(("yo", texto))
         _elegir_articulo(e, hallados[0])
         return
@@ -230,6 +283,7 @@ def usar_lo_escrito(e: dict) -> None:
     texto = e.get("ultimo_texto", "").strip()
     if not texto:
         return
+    _snap(e)
     e["hist"].append(("yo", texto))
     e["prod"]["nombre"] = texto
     e["sugeridos"] = []
@@ -242,6 +296,7 @@ def elegir_sugerido(e: dict, n: int) -> None:
     if e["paso"] != "producto" or not 0 <= n < len(e["sugeridos"]):
         return
     z = e["sugeridos"][n]
+    _snap(e)
     e["hist"].append(("yo", _nombre_de(z)))
     _elegir_articulo(e, z)
 
@@ -383,6 +438,10 @@ function escribir(caja, texto) {
   Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set.call(caja, texto);
   caja.dispatchEvent(new Event('input', { bubbles: true }));
 }
+const PALABRAS = {cero: 0, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9};
+function aCifras(t) {
+  return t.toLowerCase().split(/[\\s,.\\-]+/).map(p => (p in PALABRAS ? PALABRAS[p] : p)).join('').replace(/\\D/g, '');
+}
 function poner() {
   doc.querySelectorAll('[class*="st-key-chat_g_foto_"] input[type=file]').forEach(i => {
     if (i.getAttribute('accept') !== 'image/*') i.setAttribute('accept', 'image/*');
@@ -395,7 +454,12 @@ function poner() {
   function terminar() {
     b.classList.remove('grabando'); r = null;
     const c = doc.querySelector('.st-key-chat_g_txt input');
-    if (c) { c.focus(); setTimeout(() => c.blur(), 60); }  // así la app toma el texto
+    if (!c) return;
+    if (win.__chat_g_numerico) {  // ID, código o cantidad: "siete siete nueve 1" -> 7791, sin espacios; se ve para confirmar
+      const cifras = aCifras(c.value);
+      if (cifras) escribir(c, cifras);
+    }
+    c.focus();  // el dictado NUNCA se envía solo: queda escrito en la caja para corregirlo y mandarlo con Enter o ➤
   }
   b.onclick = () => {
     if (r) { r.stop(); return; }
@@ -950,6 +1014,7 @@ def _al_tocar(n: int) -> None:
 def _otro_producto() -> None:
     """Suma el producto de ahora al reporte y pide otro (un mismo reporte puede llevar varios productos)."""
     e = st.session_state[CLAVE]
+    _snap(e)
     e.setdefault("items", []).append(e["prod"])
     e["prod"], e["sugeridos"], e["paso"] = {}, [], "producto"
     e["hist"].append(("bot", f"➕ Sumado ({len(e['items'])}). ¿Qué otro artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷."))
@@ -1196,6 +1261,9 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
             if len((st.session_state.get("chat_g_txt") or "").strip()) >= 3:
                 st.button("✏️ Usar lo que escribí, tal cual", key="chat_g_tal_cual", width="stretch",
                           on_click=lambda: usar_lo_escrito(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
+        if hay_que_corregir(e) and not st.session_state.get("chat_g_fin_pregunta"):
+            st.button("↩️ Corregir mi respuesta anterior", key="chat_g_corregir", width="stretch",
+                      on_click=lambda: corregir(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
         if e["paso"] in SALTEOS:
             st.button(SALTEOS[e["paso"]], key="chat_g_saltar", width="stretch",
                       on_click=lambda: avanzar(st.session_state[CLAVE], SALTEOS[st.session_state[CLAVE]["paso"]]))
@@ -1246,6 +1314,7 @@ def _cursor_en_la_caja(paso: str) -> None:
     components.html(f"""<!-- {st.session_state['chat_g_foco']} --><script>
 const doc = window.parent.document, w = window.parent;
 const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
+w.__chat_g_numerico = {'true' if paso in SOLO_NUMEROS else 'false'};  // el dictado de números pasa a cifras
 const sinFoco = tactil && {'true' if paso == 'tipo' else 'false'};
 let n = 0, listo = sinFoco;
 const t = setInterval(() => {{
