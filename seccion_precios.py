@@ -3060,7 +3060,6 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas > :has(> .st-key-reloj_visible) { flex: 0 0 auto; width: auto !important; }
 .st-key-consultas > :has(> .st-key-encabezado_asistente) { flex: 1 1 100%; width: auto !important; }  /* renglón finito arriba del buscador (Edu, 24/12/2026) */
 .st-key-consultas > :has(> .st-key-icono_qr) { flex: 0 0 auto; width: 166px !important; }  /* ícono de los QR (Edu, 24/12/2026): al lado del reloj, del MISMO tamaño (Edu, 27/12/2026) */
-.st-key-consultas > :has(> .st-key-icono_qr) .st-key-icono_qr { width: 100%; min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 /* Reloj a la izquierda y QR a la derecha en la MISMA línea (también en el celular): lo demás va debajo, aunque esté antes en la pantalla. */
 .st-key-consultas > * { order: 3; }
 .st-key-consultas > :has(> .st-key-reloj_visible), .st-key-consultas .st-key-ofertas_clientes { order: 1; }
@@ -3949,7 +3948,24 @@ _ESTILO_ICONO_QR = """<style>.st-key-icono_qr button::before { content: ''; disp
  .st-key-icono_qr .qr-rotulo { text-align: center; line-height: 1.1; margin-top: .15rem; }
  .st-key-icono_qr .qr-iconos { display: flex; gap: .3rem; justify-content: center; align-items: center; }
  .st-key-icono_qr .qr-iconos svg { width: 1.25rem; height: 1.25rem; }
- .st-key-icono_qr .qr-texto { font-size: .68rem; font-weight: 800; color: #156c76; }</style>"""
+ .st-key-icono_qr .qr-texto { font-size: .68rem; font-weight: 800; color: #156c76; }
+/* El QR es un círculo del MISMO diámetro que el del reloj (Edu, 27/12/2026): ícono, "QR" y los logos adentro; todo el círculo se toca. */
+.st-key-icono_qr.st-key-icono_qr { width: min(163px, 100%) !important; aspect-ratio: 1; height: auto !important; min-height: 0 !important; margin: 8px auto 0 !important; position: relative;
+  box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(21,108,118,.35); box-shadow: 0 6px 18px rgba(21,108,118,.18);
+  background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.9), rgba(255,255,255,.4)); display: flex !important; flex-direction: column;
+  align-items: center; justify-content: center !important; gap: 0; overflow: hidden; }
+.st-key-icono_qr.st-key-icono_qr [data-testid="stPopover"], .st-key-icono_qr.st-key-icono_qr [data-testid="stPopoverButton"] { width: auto; }
+.st-key-icono_qr.st-key-icono_qr button { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important;
+  font-size: .95rem !important; display: flex !important; flex-direction: column; align-items: center; gap: 0; line-height: 1.1; }
+.st-key-icono_qr.st-key-icono_qr button::before { width: 3.3rem !important; height: 1.9rem !important; margin: 0 !important; }
+.st-key-icono_qr.st-key-icono_qr button::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
+.st-key-icono_qr.st-key-icono_qr > * { pointer-events: none; }  /* todo el círculo se toca: lo de abajo deja pasar el toque al botón */
+.st-key-icono_qr.st-key-icono_qr button { pointer-events: auto; }
+.st-key-icono_qr.st-key-icono_qr .qr-rotulo { margin-top: .1rem; pointer-events: none; }
+.st-key-icono_qr.st-key-icono_qr .qr-iconos svg { width: 1.25rem !important; height: 1.25rem !important; }
+.st-key-icono_qr.st-key-icono_qr .qr-texto { font-size: .68rem !important; }
+.st-key-consultas > :has(> .st-key-icono_qr), .st-key-fila_flechas [data-testid='stColumn']:has(.st-key-icono_qr) { align-self: flex-start !important; align-items: flex-start !important; }
+</style>"""
 
 
 _ROTULO_QR = (
@@ -4422,7 +4438,6 @@ ESTILO_FILA_RELOJ = """<style>
 @media (max-width: 640px) { .st-key-fila_flechas { margin-bottom: .4rem; } }  /* lugar para el rótulo bajo el ícono de QR */
 .st-key-fila_flechas { margin-bottom: .4rem; max-width: 40rem; margin-left: auto; margin-right: auto; }  /* en PC, QR y reloj junto al ancho del escáner */
 .st-key-fila_flechas .st-key-reloj_visible { margin-top: -.4rem; }
-.st-key-fila_flechas .st-key-icono_qr { min-height: 241px; justify-content: center !important; }  /* el QR del mismo tamaño que el reloj */
 .st-key-fila_flechas .st-key-reloj_visible [data-testid="stElementContainer"] { height: auto !important; }  /* que la fila ocupe todo el reloj, con los mini íconos y la nota */
 /* calculadora / calendario a la vista (Edu, 27/12/2026): se ve SOLO la herramienta, centrada, sin el panel blanco gigante de antes */
 .st-key-fila_flechas .st-key-reloj_visible.grande iframe { position: fixed !important; z-index: 1000; left: 50% !important; right: auto !important;
