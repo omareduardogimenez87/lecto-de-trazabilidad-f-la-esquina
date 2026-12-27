@@ -537,6 +537,44 @@ def sin_leer(nombre: str) -> list[dict]:
     return salida
 
 
+@st.cache_data(ttl=SEGUNDOS_CACHE, show_spinner=False)
+def _mis_mensajes(nombre: str, puesto: str) -> tuple[dict, ...]:
+    """Los mensajes que Germán le escribió a esta persona, a su sector o a todos (Redactar de la bandeja), el nuevo primero."""
+    try:
+        from lector import registro
+        df = registro.mensajes_de(nombre, puesto)
+    except Exception:
+        return ()
+    return tuple({c: str(r[c]) for c in ("id", "fecha", "asunto", "mensaje", "leido_por", "para_tipo", "para")} for _, r in df.iterrows())
+
+
+def mensajes_sin_leer(nombre: str, puesto: str = "") -> list[dict]:
+    """Mensajes de Germán que esta persona todavía no abrió (suman a la campanita), de la última semana."""
+    from datetime import timedelta
+
+    from lector import registro
+    corte = registro.ahora().replace(tzinfo=None) - timedelta(days=DIAS_CAMPANITA)
+    return [m for m in _mis_mensajes(nombre, puesto)
+            if nombre not in m["leido_por"].split(" ¦ ") and (_fecha(m["fecha"]) or corte) >= corte]
+
+
+def _mensajes_html(nombre: str, puesto: str, no_leidos: set) -> str:
+    mensajes = list(_mis_mensajes(nombre, puesto))
+    if not mensajes:
+        return ""
+    filas = []
+    for m in mensajes[:10]:
+        nuevo = ' <span class="wa-nuevo">NUEVO</span>' if m["id"] in no_leidos else ""
+        titulo = html.escape(m["asunto"]) if m["asunto"] else "Mensaje de Germán"
+        filas.append(f'<details class="wa-rep" style="border-left-color:#7C3AED"{" open" if m["id"] in no_leidos else ""}><summary>'
+                     f'✉️ {_fecha_corta_hist(m["fecha"])} · {titulo}{nuevo}</summary><div class="wa-in">'
+                     f'<div class="wa-b wa-bot">{html.escape(m["mensaje"])}<span class="wa-h">{_fecha_corta_hist(m["fecha"])}</span></div></div></details>')
+    resumen = f"✉️ Mensajes de Germán ({len(mensajes)})"
+    if no_leidos:
+        resumen += f' <span class="wa-nuevo">{len(no_leidos)} NUEVO{"S" if len(no_leidos) > 1 else ""}</span>'
+    return f'<details class="wa-hist"{" open" if no_leidos else ""}><summary>{resumen}</summary>{"".join(filas)}</details>'
+
+
 def _fecha_corta_hist(texto: str) -> str:
     f = _fecha(texto)
     return f.strftime("%d/%m %H:%M") if f else texto
@@ -890,6 +928,15 @@ def _abrir() -> None:
                 _mis_pedidos.clear()
         except Exception:
             st.session_state["chat_g_no_leidos"] = set()
+        try:
+            msgs = mensajes_sin_leer(persona, st.session_state.get("chat_g_puesto", ""))
+            st.session_state["chat_g_msgs_no_leidos"] = {m["id"] for m in msgs}
+            if msgs:
+                from lector import registro
+                registro.marcar_leidos_mensajes([m["id"] for m in msgs], persona)
+                _mis_mensajes.clear()
+        except Exception:
+            st.session_state["chat_g_msgs_no_leidos"] = set()
 
 
 def _a_medio_cargar(e: dict) -> bool:
@@ -938,9 +985,10 @@ def flotante(persona: dict | None) -> bool:
     if not persona or not persona.get("nombre"):
         return False
     st.session_state["chat_g_persona"] = persona["nombre"]
+    st.session_state["chat_g_puesto"] = persona.get("puesto", "")
     if not st.session_state.get("chat_g_abierto"):
         try:
-            n = len(sin_leer(persona["nombre"]))
+            n = len(sin_leer(persona["nombre"])) + len(mensajes_sin_leer(persona["nombre"], persona.get("puesto", "")))
         except Exception:
             n = 0
         st.markdown(_estilo() + (f'<style>.st-key-chat_flotante button::before {{ content: "🔔 {n}"; position: absolute; right: -8px; top: -9px; '
@@ -972,7 +1020,8 @@ def _chat_adentro(e: dict, persona: dict) -> None:
         c3.button("Finalizar chat", key="chat_g_fin", on_click=_al_finalizar, help="Termina la conversación y cierra el chat")
     with st.container(key="chat_g_msgs"):
         limite = st.session_state.get("chat_g_hist_limite", POR_PAGINA)
-        hist = _historial_html(persona["nombre"], st.session_state.get("chat_g_no_leidos", set()), limite)
+        hist = _mensajes_html(persona["nombre"], persona.get("puesto", ""), st.session_state.get("chat_g_msgs_no_leidos", set())) + \
+            _historial_html(persona["nombre"], st.session_state.get("chat_g_no_leidos", set()), limite)
         if hist:
             st.markdown(hist, unsafe_allow_html=True)
             if len(_mis_pedidos(persona["nombre"])) > limite:

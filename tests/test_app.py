@@ -656,9 +656,8 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert fila["estado"] == registro.EN_PROCESO
     # Pasó a 🔧 En proceso y el reporte elegido muestra a qué área y a quién se lo dio.
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
-    # Opción A (27/12/2026): dos pestañas (Para resolver / Finalizados) y lo poco usado en ⋯ Más.
-    assert [o.split(" (")[0] for o in at.segmented_control(key="lista_bandeja").options] == ["Para resolver", "Finalizados"]
-    assert [o.split(" (")[0].removeprefix("🚨 ") for o in at.segmented_control(key="filtro_resolver").options][:1] == ["Urgentes"]
+    # Estilo correo (27/12/2026): menú Redactar / Recibidos / Atrasados / En proceso / Enviados / Finalizados y lo poco usado en 📊 Excel y más.
+    assert {"nav_redactar", "nav_recibidos", "nav_atrasados", "nav_proceso", "nav_enviados", "nav_finalizados"} <= {b.key for b in at.button}
     # 📋 Vista general: todo en lista compacta, con quién, estado y el detalle (pedido de Edu, 7/12/2026).
     at.button(key="ir_general").click().run()
     general = [m.value for m in at.markdown if '<div class="vista-general">' in m.value]
@@ -670,7 +669,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert any("No hay nada con «zzz»" in w.value for w in at.warning)
     at.text_input(key="buscar_vg_german").input("").run()
     at.button(key="volver_bandeja").click().run()
-    at.segmented_control(key="filtro_resolver").set_value("proceso").run()
+    at.button(key="nav_proceso").click().run()
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     at.selectbox(key=f"area_{id_}").set_value("Otra").run()
     at.text_input(key=f"otra_{id_}").input("Droguería")
@@ -683,8 +682,8 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert not any("🟢 **" in m.value for m in at.markdown)  # finalizado: sin alerta
     # Sin pestaña Archivados (pedido de Edu, 2/12/2026): arriba cuántos hay de cada uno y para bajarlos en Excel.
     assert not any("Archivados" in t.label for t in at.tabs)
-    assert any("No hay reportes para resolver" in i.value for i in at.info)
-    at.segmented_control(key="lista_bandeja").set_value("finalizados").run()
+    assert any("No hay reportes en proceso" in i.value for i in at.info)
+    at.button(key="nav_finalizados").click().run()
     assert [b for b in at.get("download_button") if "Todos los reportes (" in str(b.proto)]  # planilla de Excel
     assert any(b.key == "pdf_german_todos" for b in at.get("download_button"))  # y en PDF (Omar, 4/12/2026)
     _boton(at, "🗑️ Eliminar").click().run()
@@ -697,7 +696,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     registro.guardar_pedido("Omar", "🚫 Faltante", "📦 TAFIROL DUO CPR X 10 · ID 44505")
     registro.guardar_pedido("Silvia", "🚫 Faltante", "📦 Tafirol Duo cpr x 10 · Stock actual 0")
     at.run()
-    at.segmented_control(key="lista_bandeja").set_value("resolver").run()
+    at.button(key="nav_recibidos").click().run()
     at.button(key="ir_general").click().run()
     at.segmented_control(key="general_filtro").set_value("persona").run()
     general = next(m.value for m in at.markdown if '<div class="vista-general">' in m.value)
@@ -1525,10 +1524,10 @@ def test_german_tilda_urgente_y_lo_ve_en_urgentes_sin_finalizar(tmp_path, monkey
     at.session_state["german_ok"] = True
     at.session_state["modo_german"] = True
     at.run()
-    assert any("para resolver" in m.value for m in at.markdown)
+    assert "Recibidos  1" in at.button(key="nav_recibidos").label
     at.checkbox(key=f"urgente_{p['id']}").check().run()
     assert registro.leer_pedidos().loc[0, "urgente"] == "si"
-    at.segmented_control(key="filtro_resolver").set_value("urgentes").run()
+    at.button(key="nav_recibidos").click().run()
     assert not at.exception and any("🚨 URGENTE" in m.value for m in at.markdown)
     at.button(key="ir_seguimientos").click().run()  # en ⋯ Más
     assert not at.exception and any("Seguimientos de Precios" in e.label for e in at.expander)

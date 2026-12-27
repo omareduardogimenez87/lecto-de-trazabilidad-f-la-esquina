@@ -1233,6 +1233,92 @@ def marcar_leidos_pedidos(ids: list[str]) -> int:
     return int(filas.sum())
 
 
+# ------------------------------------------------------------ mensajes de Germán (Redactar, Edu, 27/12/2026)
+# Germán le escribe a una persona, a un sector (por puesto, como en personal.json) o a todo el equipo, sin que haya un
+# reporte antes. Le llega en el chat de la app, con la campanita. "leido_por": quiénes ya lo abrieron (separados por ¦).
+COLUMNAS_MENSAJES = ["id", "fecha", "de", "para_tipo", "para", "asunto", "mensaje", "leido_por"]
+PESTANA_MENSAJES = "Mensajes Germán"
+ARCHIVO_MENSAJES = CARPETA / "mensajes_german.csv"
+TODOS = "Todo el equipo"
+
+
+def _lugar_mensajes(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_MENSAJES
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_MENSAJES)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(libro, title=PESTANA_MENSAJES, rows=500, cols=len(COLUMNAS_MENSAJES)) if crear else None
+
+
+@con_reintentos
+def leer_mensajes() -> pd.DataFrame:
+    """Los mensajes que escribió Germán, en el orden en que los mandó (el más viejo primero)."""
+    lugar = _lugar_mensajes()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_MENSAJES)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if not valores:
+            return pd.DataFrame(columns=COLUMNAS_MENSAJES)
+        df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_MENSAJES, fill_value="").fillna("").reset_index(drop=True)
+
+
+@con_reintentos
+def _escribir_mensajes(df: pd.DataFrame) -> None:
+    lugar = _lugar_mensajes(crear=True)
+    df = df.reindex(columns=COLUMNAS_MENSAJES, fill_value="").fillna("").astype(str)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(lugar, sep=";", index=False, encoding="utf-8-sig")
+    else:
+        lugar.clear()
+        lugar.update([COLUMNAS_MENSAJES] + df.values.tolist(), "A1", value_input_option="RAW")
+
+
+def mandar_mensaje(para_tipo: str, para: str, mensaje: str, asunto: str = "", de: str = "Germán") -> dict | None:
+    """Germán le escribe a una persona ("persona"), a un sector ("sector") o a todos ("todos"). None si no hay texto."""
+    import uuid
+
+    mensaje = (mensaje or "").strip()
+    if not mensaje or para_tipo not in ("persona", "sector", "todos"):
+        return None
+    fila = {c: "" for c in COLUMNAS_MENSAJES}
+    fila.update(id=uuid.uuid4().hex[:10], fecha=_ahora_txt(), de=de, para_tipo=para_tipo,
+                para=TODOS if para_tipo == "todos" else para, asunto=(asunto or "").strip(), mensaje=mensaje)
+    df = leer_mensajes()
+    _escribir_mensajes(pd.concat([df, pd.DataFrame([fila])], ignore_index=True))
+    return fila
+
+
+def para_esta_persona(fila, nombre: str, puesto: str = "") -> bool:
+    """¿Este mensaje le toca a esta persona? (a ella, a su sector o a todos)"""
+    tipo, para = fila["para_tipo"], fila["para"]
+    return tipo == "todos" or (tipo == "persona" and para == nombre) or (tipo == "sector" and bool(puesto) and para == puesto)
+
+
+def mensajes_de(nombre: str, puesto: str = "") -> pd.DataFrame:
+    """Los mensajes de Germán para esta persona, el más nuevo primero."""
+    df = leer_mensajes()
+    if df.empty:
+        return df
+    return df[df.apply(lambda f: para_esta_persona(f, nombre, puesto), axis=1)].iloc[::-1]
+
+
+def marcar_leidos_mensajes(ids: list[str], nombre: str) -> int:
+    """Esta persona abrió esos mensajes: se anota quién, para apagar la campanita."""
+    df = leer_mensajes()
+    filas = df["id"].isin(list(ids)) & ~df["leido_por"].map(lambda t: nombre in t.split(" ¦ "))
+    if filas.any():
+        df.loc[filas, "leido_por"] = df.loc[filas, "leido_por"].map(lambda t: (t + " ¦ " if t else "") + nombre)
+        _escribir_mensajes(df)
+    return int(filas.sum())
+
+
 def archivar_pedidos(ids: list[str], archivar: bool = True) -> int:
     """Pasa pedidos a Archivados (o los devuelve a la bandeja, con el estado que tenían)."""
     df = leer_pedidos()
