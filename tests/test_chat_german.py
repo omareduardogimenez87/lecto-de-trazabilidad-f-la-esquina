@@ -264,3 +264,67 @@ def test_la_hora_de_los_globos_es_la_de_argentina(monkeypatch):
     monkeypatch.setattr(registro, "ahora", lambda: datetime(2026, 12, 27, 14, 53))
     e = cg.estado_nuevo("Silvia")
     assert 'wa-h">14:53' in cg._html(e)
+
+
+def test_corregir_la_respuesta_anterior_sin_empezar_de_nuevo():
+    """Edu (27/12/2026): se puede volver atrás una respuesta (producto, cantidad...) sin perder lo ya contestado."""
+    e = cg.estado_nuevo("Silvia")
+    assert not cg.hay_que_corregir(e)
+    cg.avanzar(e, "1")  # Faltante / Sobrante
+    assert e["paso"] == "producto" and cg.hay_que_corregir(e)
+    cg.usar_lo_escrito({**e, "ultimo_texto": ""})  # sin texto no cambia nada
+    e["ultimo_texto"] = "Aspirina"
+    cg.usar_lo_escrito(e)
+    assert e["prod"]["nombre"] == "Aspirina" and e["paso"] == "id"
+    cg.avanzar(e, "123")
+    assert e["prod"]["id"] == "123" and e["paso"] == "codigo"
+    cg.avanzar(e, "abc")  # inválida: no cambia nada, pero no rompe el "corregir"
+    cg.corregir(e)
+    assert e["paso"] == "id" and "id" not in e["prod"] and e["prod"]["nombre"] == "Aspirina"
+    assert e["hist"][-1][1].startswith("↩️") and "ID" in e["hist"][-1][1]
+    cg.corregir(e)
+    assert e["paso"] == "producto" and e["prod"] == {}
+    cg.corregir(e)
+    assert e["paso"] == "tipo" and not cg.hay_que_corregir(e)
+
+
+def test_el_recibo_de_haberes_va_a_su_lugar_y_la_bandeja_lo_abre(tmp_path, monkeypatch):
+    """Edu (27/12/2026): la foto del recibo se guarda aparte (borrado al resolver y tope de 2 meses) y la lee la bandeja de Germán."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    import fotos_reportes as fr
+    from lector import registro
+    monkeypatch.setattr(registro, "_planilla", None)
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    monkeypatch.setattr(fr, "ARCHIVO", tmp_path / "fotos.csv")
+    fr._leer_trozos.clear()
+    buf = io.BytesIO()
+    Image.new("RGB", (800, 600), (240, 240, 240)).save(buf, "JPEG")
+    grande, _ = fr.preparar(buf.getvalue())
+    e = cg.estado_nuevo("Silvia")
+    e["foto"] = grande
+    persona = {"nombre": "Silvia B.", "puesto": "Mostrador"}
+    r = cg._guardador(persona, e)("💰 Reclamo diferencias en haberes/hs extras", "Período: noviembre 2026\nDiferencia: 20 horas")
+    assert fr.leer_recibo(r["id"]) == base64.b64decode(grande)  # lo abre la bandeja con leer_recibo
+    assert fr.leer(r["id"], fr.MARCA) is None  # y no está como foto común
+    assert fr.borrar_recibos([r["id"]]) == 0 and fr.leer_recibo(r["id"]) is None  # al resolver se borra
+
+
+def test_el_recibo_en_pdf_se_guarda_y_lo_ve_quien_lo_mando(tmp_path, monkeypatch):
+    import base64
+
+    import fotos_reportes as fr
+    from lector import registro
+    monkeypatch.setattr(registro, "_planilla", None)
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    monkeypatch.setattr(fr, "ARCHIVO", tmp_path / "fotos.csv")
+    fr._leer_trozos.clear()
+    pdf = b"%PDF-1.4 recibo de prueba inventado " + b"x" * 500
+    e = cg.estado_nuevo("Silvia")
+    e["foto"] = base64.b64encode(pdf).decode()
+    r = cg._guardador({"nombre": "Silvia B.", "puesto": "Mostrador"}, e)("💰 Reclamo diferencias en haberes/hs extras", "Período: noviembre 2026")
+    assert fr.leer_recibo(r["id"]) == pdf
+    assert r["id"] in fr.dias_de_recibos()

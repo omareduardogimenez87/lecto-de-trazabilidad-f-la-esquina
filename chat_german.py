@@ -31,7 +31,7 @@ SALTAR = ("", "-", "no", "no sé", "no se", "nada", "ninguno", "ninguna", "nada 
 # Edu (27/12/2026): sin "escribí -": en su lugar va un botón para saltear la pregunta (SALTEOS).
 PREGUNTAS = {
     "id": "¿Qué *ID* tiene? Son solo números, como 0000044505. Si no lo sabés, tocá el botón.",
-    "codigo": "¿Y el *código de barras*? Son solo números (de 8 a 14). Si no lo sabés, tocá el botón.",
+    "codigo": "¿Y el *código de barras*? Son solo números (de 8 a 14), o tocá 📷 y sacale una foto al código. Si no lo sabés, tocá el botón.",
     "cantidad": "¿Cuánto *stock actual en Zafiro* tiene? Escribí solo el número.",
     "no_encontrado": "¿Cuántas unidades no encontraste en la góndola o el depósito? Escribí el número. Si las encontraste todas, tocá el botón.",
     "otros": "¿Algo más para aclarar? Si no, tocá el botón.",
@@ -86,8 +86,29 @@ def _nombre_de(z: dict) -> str:
 
 
 def _buscar(texto: str) -> list[dict]:
+    """Sugerencias de Zafiro. Si el nombre no coincide entero (por ejemplo dictado: "valla aspirina" por Bayaspirina), prueba
+    juntando palabras pegadas ("baya aspirina" -> "bayaspirina") y, si no, con menos palabras (la más larga primero)."""
+    import re
+
     from lector import zafiro
-    return zafiro.buscar(texto, maximo=5)
+    # El micrófono escribe "valla / vaya / va y aspirina" cuando se dice Bayaspirina: primero esa, después las Aspirina
+    arreglado = re.sub(r"\b(?:valla|vaya|va y|baya|baja|baia|valla y)\s*(aspirina)", r"bay\1", texto, flags=re.I)
+    if arreglado != texto:
+        primeros = zafiro.buscar(arreglado, maximo=5)
+        otros = [z for z in zafiro.buscar(re.sub(r"\b(?:valla|vaya|va y|baya|baja|baia|valla y)\s*", "", texto, flags=re.I), maximo=5)
+                 if z["ean"] not in {p["ean"] for p in primeros}]
+        return (primeros[:3] + otros)[:5]
+    hallados = zafiro.buscar(texto, maximo=5)
+    palabras = texto.split()
+    if hallados or len(palabras) < 2 or texto.strip().isdigit():
+        return hallados
+    pruebas = ["".join(palabras[i:i + 2]) for i in range(len(palabras) - 1)]
+    pruebas += [" ".join(palabras[:i] + palabras[i + 1:]) for i in range(len(palabras))]
+    pruebas += sorted(palabras, key=len, reverse=True)
+    for p in pruebas:
+        if len(p.replace(" ", "")) >= 4 and (hallados := zafiro.buscar(p, maximo=5)):
+            return hallados
+    return []
 
 
 def _elegir_articulo(e: dict, z: dict) -> None:
@@ -124,8 +145,51 @@ def resumen_texto(e: dict) -> str:
 def _resumir(e: dict) -> None:
     import seccion_german
     e["paso"] = "confirmar"
-    e["hist"].append(("bot", f"Listo, esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n"
-                             f"{resumen_texto(e)}\n\n¿Enviar y finalizar? Tocá Sí o No (o escribilo)."))
+    sub = (e.get("dict") or {}).get("tipo")  # si ya se sabe que es faltante o sobrante, se dice cuál
+    rotulo = {"faltante": "🚫 Faltante", "sobrante": "➕ Sobrante"}.get(sub) if e["tipo"] in seccion_german.TIPOS_CON_PRODUCTOS else None
+    e["hist"].append(("bot", f"Listo, esto es lo que voy a mandar:\n{rotulo or seccion_german.etiqueta_tipo(e['tipo'])}\n"
+                             f"{resumen_texto(e)}\n¿Enviar y finalizar? Tocá Sí o No."))
+
+
+def _snap(e: dict) -> None:
+    """Guarda cómo estaba el chat antes de una respuesta, para poder corregirla (Edu, 27/12/2026). Empieza de cero en el menú."""
+    import copy
+    if e["paso"] == "tipo":
+        e["pila"] = []
+    e.setdefault("pila", []).append(copy.deepcopy({k: e.get(k) for k in ("paso", "tipo", "prod", "items", "mensaje", "sugeridos", "dict")}) | {"hi": len(e["hist"])})
+    del e["pila"][:-15]
+
+
+def _pregunta_de(e: dict) -> str:
+    import seccion_german
+    p = e["paso"]
+    if p == "tipo":
+        return MENU_CORTO
+    if p == "producto":
+        return "¿Qué artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷 al código."
+    if p == "mensaje":
+        return "Contame el mensaje para Germán:"
+    if p == "verificar":
+        return "Verificá lo que entendí 👇"
+    if p == "confirmar":
+        return f"Esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n{resumen_texto(e)}\n¿Enviar y finalizar? Tocá Sí o No."
+    return PREGUNTAS.get(p, "").replace("*", "")
+
+
+def hay_que_corregir(e: dict) -> bool:
+    return e["paso"] not in ("tipo", "fin") and bool(e.get("pila"))
+
+
+def corregir(e: dict) -> None:
+    """Vuelve a la respuesta anterior (sin empezar de nuevo): deshace la última respuesta que cambió algo y la vuelve a preguntar."""
+    pila = e.get("pila") or []
+    actual = {k: e.get(k) for k in ("paso", "tipo", "prod", "items", "mensaje")}
+    while pila:
+        antes = pila.pop()
+        if {k: antes[k] for k in actual} != actual:
+            e.update(antes)
+            e["hist"].append(("bot", "↩️ Dale, lo corregimos.\n" + _pregunta_de(e)))
+            return
 
 
 def avanzar(e: dict, texto: str, guardar=None) -> None:
@@ -133,10 +197,11 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
     import seccion_german
     texto = (texto or "").strip()
     paso = e["paso"]
-    if paso == "fin":
+    if paso in ("fin", "verificar"):
         return
     if not texto and paso in ("tipo", "producto", "mensaje", "confirmar"):
         return
+    _snap(e)
     e["hist"].append(("yo", texto or "-"))
     i_yo = len(e["hist"]) - 1  # el globo de lo que se acaba de escribir (para su tilde si es el "sí")
     bajo = texto.lower()
@@ -146,17 +211,22 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         e["hist"].append(("bot", MENU_CORTO))
         return
     if paso == "tipo":
+        e.pop("libre", None)
         tipos = _tipos()
         elegido = tipos[int(texto) - 1] if texto.isdigit() and 1 <= int(texto) <= len(tipos) else next(
             (t for t in tipos if bajo and bajo in seccion_german.etiqueta_tipo(t).lower()), None)
         if not elegido:
-            e["hist"].append(("bot", "No te entendí 🙈 Escribí el número de la opción (1 a %d)." % len(tipos)))
+            if texto and not texto.isdigit() and len(texto) >= 3:  # un texto libre: se ofrece mandarlo tal cual como "Otro"
+                e["libre"] = texto
+                e["hist"].append(("bot", "No lo reconocí como una de las opciones. ¿Lo mando tal cual a Germán como 📝 Otro?"))
+            else:
+                e["hist"].append(("bot", "No te entendí 🙈 Escribí el número de la opción (1 a %d)." % len(tipos)))
             return
         e["tipo"], e["prod"], e["items"], e["mensaje"] = elegido, {}, [], ""
         if elegido in seccion_german.TIPOS_CON_PRODUCTOS:
             e["paso"] = "producto"
             e["hist"].append(("bot", f"{seccion_german.etiqueta_tipo(elegido)} 👍\n¿Qué artículo es? Escribí el nombre, el ID o "
-                                     "el código de barras: desde la 3ª letra te voy mostrando cuáles coinciden mientras escribís."))
+                                     "el código de barras: desde la 3ª letra te voy mostrando cuáles coinciden mientras escribís. También podés tocar 📷 y sacarle una foto al código."))
         else:
             e["paso"] = "mensaje"
             e["hist"].append(("bot", f"{seccion_german.etiqueta_tipo(elegido)} 👍\nContame el mensaje para Germán:"))
@@ -220,6 +290,7 @@ def buscar_en_vivo(e: dict, texto: str) -> None:
     e["ultimo_texto"] = texto
     hallados = _buscar(texto) if len(texto) >= 3 else []
     if len(hallados) == 1 and texto.isdigit() and len(texto) >= 6:
+        _snap(e)
         e["hist"].append(("yo", texto))
         _elegir_articulo(e, hallados[0])
         return
@@ -230,6 +301,7 @@ def usar_lo_escrito(e: dict) -> None:
     texto = e.get("ultimo_texto", "").strip()
     if not texto:
         return
+    _snap(e)
     e["hist"].append(("yo", texto))
     e["prod"]["nombre"] = texto
     e["sugeridos"] = []
@@ -242,6 +314,7 @@ def elegir_sugerido(e: dict, n: int) -> None:
     if e["paso"] != "producto" or not 0 <= n < len(e["sugeridos"]):
         return
     z = e["sugeridos"][n]
+    _snap(e)
     e["hist"].append(("yo", _nombre_de(z)))
     _elegir_articulo(e, z)
 
@@ -312,12 +385,29 @@ ESTILO = f"""<style>
 .wa-nuevo {{ background: #DC2626; color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; padding: .05rem .45rem; margin-left: .3rem; }}
 .wa-dia {{ align-self: center; background: #fff; color: #54656f; font-size: .8rem; font-weight: 600; padding: 4px 12px; border-radius: 8px;
   box-shadow: 0 1px 1px rgba(0,0,0,.1); margin: 2px 0 4px; }}
-.wa-b {{ max-width: 82%; padding: 6px 9px 4px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
+.wa-b {{ max-width: 82%; padding: 6px 9px 2px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
   box-shadow: 0 1px 1px rgba(0,0,0,.13); white-space: pre-wrap; color: #111; }}
 .wa-bot {{ background: #fff; align-self: flex-start; border-top-left-radius: 2px; }}
+[class*="st-key-chat_g_eb_"]:not(.st-key-chat_g_eb_si):not(.st-key-chat_g_eb_no) {{ display: none !important; }}
+.wa-edit {{ cursor: pointer; }}
+.st-key-chat_g_h_meses {{ flex-wrap: nowrap !important; gap: .4rem !important; }}
+.st-key-chat_g_h_meses > * {{ flex: 1 1 0 !important; min-width: 0 !important; }}
+.st-key-chat_g_h_meses button p {{ font-size: .9rem !important; white-space: nowrap; }}
 .wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
+[data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ content: ""; position: fixed; inset: 0; background: #EFEAE2; z-index: 1000002; }}
+@media (min-width: 900px) {{ [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ display: none; }} }}
+.st-key-chat_g_txt [data-testid="stTextInputRootElement"] {{ border: 1px solid #d9dde1 !important; border-radius: 999px !important; background: #fff !important; box-shadow: none !important; overflow: hidden; }}
+.st-key-chat_g_txt [data-testid="stTextInputRootElement"]:focus-within {{ border-color: #8B5A9E !important; }}
+.st-key-chat_g_txt input, .st-key-chat_g_txt input:focus {{ box-shadow: none !important; outline: none !important; }}
+.wa-escribiendo {{ display: inline-flex; gap: 4px; padding: 6px 4px 4px; }}
+.wa-escribiendo span {{ width: 8px; height: 8px; border-radius: 50%; background: #8696a0; animation: wa-punto 1s infinite ease-in-out; }}
+.wa-escribiendo span:nth-child(2) {{ animation-delay: .15s; }} .wa-escribiendo span:nth-child(3) {{ animation-delay: .3s; }}
+@keyframes wa-punto {{ 0%, 60%, 100% {{ transform: translateY(0); opacity: .45; }} 30% {{ transform: translateY(-5px); opacity: 1; }} }}
+.st-key-chat_g_pantalla.chat-ocupado [data-testid="stBaseButton-secondary"], .st-key-chat_g_pantalla.chat-ocupado [data-testid="stBaseButton-primary"],
+.st-key-chat_g_pantalla.chat-ocupado .st-key-chat_g_barra {{ pointer-events: none; opacity: .55; transition: opacity .15s; }}
+.st-key-chat_g_pantalla.chat-ocupado .st-key-chat_g_cab {{ pointer-events: auto; opacity: 1; }}
 .wa-foto {{ display: block; width: min(100%, 300px); height: auto; border-radius: 8px; object-fit: contain; }}
-.wa-h {{ float: right; margin: 6px 0 0 12px; font-size: .68rem; color: #667781; line-height: 1; white-space: nowrap; }}
+.wa-h {{ float: right; margin: 4px 0 -2px 12px; font-size: .68rem; color: #667781; line-height: 1; white-space: nowrap; }}
 .wa-t {{ color: #8696a0; margin-left: 2px; font-size: .8rem; letter-spacing: -2px; }} .wa-t.visto {{ color: #53bdeb; }}
 /* Botones de respuesta, adentro de la conversación (como los de WhatsApp Business) */
 [class*="st-key-chat_g_t"] button, [class*="st-key-chat_g_s"] button, .st-key-chat_g_tal_cual button, .st-key-chat_g_saltar button,
@@ -335,7 +425,7 @@ ESTILO = f"""<style>
 .st-key-chat_g_barra [data-testid="stColumn"]:has([class*="st-key-chat_g_foto_"]), .st-key-chat_g_barra [data-testid="stColumn"]:has(.st-key-chat_g_enviar),
 .chat-g-mic {{ flex: 0 0 2.6rem !important; width: 2.6rem !important; min-width: 2.6rem !important; }}
 .st-key-chat_g_txt input {{ background: #fff !important; border-radius: 999px !important; border: 0 !important; padding: .7rem 1.1rem !important;
-  box-shadow: 0 1px 2px rgba(0,0,0,.2); font-size: 1rem; }}
+  font-size: 1rem; }}
 .st-key-chat_g_txt [data-baseweb="input"], .st-key-chat_g_txt [data-baseweb="base-input"] {{ border-radius: 999px !important; border: 0 !important; background: #fff !important; }}
 .st-key-chat_g_enviar button {{ width: 2.7rem; height: 2.7rem; min-height: 0; padding: 0; border-radius: 50% !important; background: {VERDE_OSCURO} !important;
   border: 0 !important; color: #fff !important; box-shadow: 0 1px 3px rgba(0,0,0,.3); }}
@@ -373,6 +463,62 @@ window.parent.__chat_g_in = al_escribir;
 doc.addEventListener('input', al_escribir, true);
 </script>"""
 
+# Edu, 27/12/2026: al tocar o escribir una opción se nota al instante (sin esperar al servidor): aparece tu mensaje, salen los tres
+# puntitos "escribiendo…", y los botones y la caja quedan bloqueados hasta que llega la respuesta. Así no se toca dos veces.
+SCRIPT_OCUPADO = """<script>
+const doc = window.parent.document, w = window.parent;
+let ocupado = false, fin = null, corrio = false;
+const pantalla = () => doc.querySelector('.st-key-chat_g_pantalla');
+const app = () => doc.querySelector('[data-testid="stApp"]');
+const RESPUESTAS = /st-key-chat_g_(t\\d+|s\\d+|saltar|si|no|tal_cual|t_otro_producto|t_fin_\\w+|libre_\\w+|editar|eb_(?:si|no)|d_ok|d\\d+_c\\d+|d\\d+_c[cd]|d\\d+_pf|dt_\\w+|quien_\\w+)\\b/;
+function limpiar() {
+  ocupado = false; corrio = false; clearTimeout(fin);
+  const p = pantalla(); if (p) p.classList.remove('chat-ocupado');
+  doc.querySelectorAll('.chat-g-falso').forEach(n => n.remove());
+}
+function ocupar(texto) {
+  const p = pantalla(), m = doc.querySelector('.st-key-chat_g_msgs'); if (!p || !m) return;
+  ocupado = true; corrio = false; p.classList.add('chat-ocupado');
+  if (texto) { const y = doc.createElement('div'); y.className = 'wa-in chat-g-falso'; y.innerHTML = '<div class="wa-b wa-yo"></div>'; y.firstChild.textContent = texto; m.appendChild(y); }
+  const t = doc.createElement('div'); t.className = 'wa-in chat-g-falso';
+  t.innerHTML = '<div class="wa-b wa-bot"><span class="wa-escribiendo"><span></span><span></span><span></span></span></div>'; m.appendChild(t);
+  m.scrollTop = m.scrollHeight;
+  clearTimeout(fin); fin = setTimeout(limpiar, 20000);  // por si algo falla, nunca queda trabado
+}
+function revisar() {  // cuando Streamlit termina de procesar, se saca lo falso (llega lo de verdad)
+  const a = app(); if (!a || !ocupado) return;
+  const estado = a.getAttribute('data-test-script-state');
+  if (estado === 'running') corrio = true;
+  else if (corrio) limpiar();
+}
+if (w.__chat_g_ocupado_obs) w.__chat_g_ocupado_obs.disconnect();
+w.__chat_g_ocupado_obs = new MutationObserver(revisar);
+if (app()) w.__chat_g_ocupado_obs.observe(app(), {attributes: true, attributeFilter: ['data-test-script-state']});
+function alTocar(ev) {
+  const b = ev.target.closest && ev.target.closest('.st-key-chat_g_msgs button, .st-key-chat_g_barra button');
+  if (!b || b.closest('[data-testid="stFileUploader"]') || b.classList.contains('chat-g-mic')) return;
+  if (ocupado) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }  // segundo toque: se descarta
+  if (!ev.isTrusted) return;
+  const cont = b.closest('[class*="st-key-chat_g_"]');
+  const clase = cont ? cont.className : '';
+  if (/st-key-chat_g_enviar/.test(clase)) {
+    const c = doc.querySelector('.st-key-chat_g_txt input');
+    if (c && c.value.trim() && w.__chat_g_paso !== 'producto') ocupar(c.value.trim()); else if (c && c.value.trim()) ocupar('');
+  } else ocupar(RESPUESTAS.test(clase) ? b.innerText.replace(/^\\d+\\.\\s*/, '').trim() : '');
+}
+function alEscribir(ev) {
+  if (ev.key !== 'Enter' || !ev.target.closest || !ev.target.closest('.st-key-chat_g_txt')) return;
+  if (ocupado) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  if (!ev.isTrusted || !ev.target.value.trim()) return;
+  ocupar(w.__chat_g_paso === 'producto' ? '' : ev.target.value.trim());
+}
+if (w.__chat_g_ocupado_click) doc.removeEventListener('click', w.__chat_g_ocupado_click, true);
+if (w.__chat_g_ocupado_tecla) doc.removeEventListener('keydown', w.__chat_g_ocupado_tecla, true);
+w.__chat_g_ocupado_click = alTocar; w.__chat_g_ocupado_tecla = alEscribir;
+doc.addEventListener('click', alTocar, true); doc.addEventListener('keydown', alEscribir, true);
+</script>"""
+
+
 # 🎤 del chat: dicta con el reconocimiento de voz del navegador (el mismo recurso de Reportar a Germán). Si el navegador no
 # lo trae, el botón no aparece. Lo dicho se escribe en vivo en la caja; al terminar, queda listo para tocar ➤.
 SCRIPT_VOZ_CHAT = """<script>
@@ -382,6 +528,10 @@ let r = null, base = '';
 function escribir(caja, texto) {
   Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set.call(caja, texto);
   caja.dispatchEvent(new Event('input', { bubbles: true }));
+}
+const PALABRAS = {cero: 0, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9};
+function aCifras(t) {
+  return t.toLowerCase().split(/[\\s,.\\-]+/).map(p => (p in PALABRAS ? PALABRAS[p] : p)).join('').replace(/\\D/g, '');
 }
 function poner() {
   doc.querySelectorAll('[class*="st-key-chat_g_foto_"] input[type=file]').forEach(i => {
@@ -395,7 +545,12 @@ function poner() {
   function terminar() {
     b.classList.remove('grabando'); r = null;
     const c = doc.querySelector('.st-key-chat_g_txt input');
-    if (c) { c.focus(); setTimeout(() => c.blur(), 60); }  // así la app toma el texto
+    if (!c) return;
+    if (win.__chat_g_numerico) {  // ID, código o cantidad: "siete siete nueve 1" -> 7791, sin espacios; se ve para confirmar
+      const cifras = aCifras(c.value);
+      if (cifras) escribir(c, cifras);
+    }
+    c.focus();  // el dictado NUNCA se envía solo: queda escrito en la caja para corregirlo y mandarlo con Enter o ➤
   }
   b.onclick = () => {
     if (r) { r.stop(); return; }
@@ -426,18 +581,33 @@ new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 SCRIPT_TECLADO = """<script>
 const doc = window.parent.document, w = window.parent, vv = w.visualViewport;
 let ultimoAlto = 0;
+// Chrome de Android: que el teclado ACHIQUE la página (así 100% de alto = lo que se ve) en vez de taparla.
+try {
+  const meta = doc.querySelector('meta[name=viewport]');
+  if (meta && !/interactive-widget/.test(meta.content)) meta.content += ', interactive-widget=resizes-content';
+} catch (err) {}
+function poner(p, k, v) { p.style.setProperty(k, v, 'important'); }
 function ajustar() {
   const p = doc.querySelector('.st-key-chat_g_pantalla');
   if (!p) return;
   const celu = w.matchMedia('(max-width: 899px)').matches;
   if (vv && celu) {
-    p.style.height = vv.height + 'px'; p.style.top = vv.offsetTop + 'px'; p.style.bottom = 'auto';
+    poner(p, 'top', vv.offsetTop + 'px'); poner(p, 'bottom', 'auto'); poner(p, 'height', vv.height + 'px');
+    // se calibra con lo que realmente se ve: el borde de abajo del chat tiene que coincidir con el de abajo del área visible
+    const falta = (vv.offsetTop + vv.height) - p.getBoundingClientRect().bottom;
+    if (Math.abs(falta) > 1) poner(p, 'height', (vv.height + falta) + 'px');
     if (Math.abs(vv.height - ultimoAlto) > 40) {  // se abrió o cerró el teclado: el último mensaje queda a la vista
       ultimoAlto = vv.height;
       const m = doc.querySelector('.st-key-chat_g_msgs');
       if (m) setTimeout(() => { m.scrollTop = m.scrollHeight; }, 60);
     }
-  } else { p.style.height = ''; p.style.top = ''; p.style.bottom = ''; }
+    if (/[?&]debug_chat=1/.test(w.location.search)) {  // para mirar en el celular (con ?debug_chat=1 al final del link)
+      let d = doc.getElementById('chat-g-debug');
+      if (!d) { d = doc.createElement('div'); d.id = 'chat-g-debug'; d.style.cssText = 'position:fixed;left:0;bottom:0;z-index:2000000;background:#000c;color:#0f0;font:11px monospace;padding:2px 4px;pointer-events:none'; doc.body.appendChild(d); }
+      const r = p.getBoundingClientRect();
+      d.textContent = 'vv ' + Math.round(vv.height) + '+' + Math.round(vv.offsetTop) + ' inner ' + w.innerHeight + ' client ' + doc.documentElement.clientHeight + ' panel ' + Math.round(r.top) + '..' + Math.round(r.bottom);
+    }
+  } else { ['top', 'bottom', 'height'].forEach(k => p.style.removeProperty(k)); }
 }
 if (w.__chat_g_ajuste) { clearInterval(w.__chat_g_ajuste); }
 if (vv) { if (w.__chat_g_vv) { vv.removeEventListener('resize', w.__chat_g_vv); vv.removeEventListener('scroll', w.__chat_g_vv); }
@@ -777,10 +947,33 @@ def _agregar_a(id_pedido: str, titulo: str) -> None:
                              "(Para no agregar nada, escribí cancelar.)"))
 
 
+def _mis_recibos_ui(nombre: str) -> None:
+    """Quien mandó un reclamo de haberes puede abrir el recibo que subió (para comprobar qué adjuntó)."""
+    import fotos_reportes
+    try:
+        con_recibo = set(fotos_reportes.dias_de_recibos())
+        mios = [r for r in _mis_pedidos(nombre) if "haberes" in r["tipo"].lower() and r["id"] in con_recibo][:3]
+    except Exception:
+        return
+    if not mios:
+        return
+    with st.expander("📎 Ver el recibo que adjunté", expanded=False):
+        for r in mios:
+            st.caption(f"Reclamo del {_fecha_corta_hist(r['fecha'])}")
+            datos = fotos_reportes.leer_recibo(r["id"])
+            if datos and datos[:4] == b"%PDF":
+                st.download_button("📄 Abrir el PDF", datos, file_name="recibo.pdf", mime="application/pdf", key=f"chat_g_pdf_{r['id']}")
+            elif datos:
+                st.image(datos, width=300)
+            else:
+                st.caption("(el recibo ya no está: se borra al resolverse o a los 2 meses)")
+
+
 def _acciones_ui(persona: dict, e: dict) -> None:
     if e["paso"] != "tipo":
         return
     nombre = persona["nombre"]
+    _mis_recibos_ui(nombre)
     for i, (que, r) in enumerate(_acciones_pendientes(nombre)):
         tipo = html.escape(r["tipo"])
         if que == "resuelto":
@@ -887,10 +1080,73 @@ def _html(e: dict) -> str:
         if i == e.get("foto_i") and e.get("foto_prev"):  # la foto, en un globo de buen tamaño
             return f'<img class="wa-foto" src="data:image/jpeg;base64,{e["foto_prev"]}"><br>{html.escape(t)}'
         return html.escape(t)
+    editables = _editables(e)
     burbujas = '<div class="wa-dia">Hoy</div>' + "".join(
-        f'<div class="wa-b wa-{q}">{_cuerpo(i, t)}<span class="wa-h">{horas[i]}{_tildes(e, i) if q == "yo" else ""}</span></div>'
+        f'<div class="wa-b wa-{q}{" wa-edit" if i in editables and q == "yo" else ""}"{f" data-eb={i}" if i in editables and q == "yo" else ""}>{_cuerpo(i, t)}'
+        f'<span class="wa-h">{"✏️ " if i in editables and q == "yo" else ""}{horas[i]}{_tildes(e, i) if q == "yo" else ""}</span></div>'
         for i, (q, t) in enumerate(e["hist"]))
     return f'<div class="wa-in">{burbujas}</div>'
+
+
+# ---- Editar tocando una burbuja mía antes de enviar (Edu, 27/12/2026) ----
+def _editables(e: dict) -> set:
+    """Índices de las burbujas mías que se pueden editar: las de un reporte sin enviar (no las ya enviadas)."""
+    if e["paso"] in ("tipo", "fin") or e.get("editar_i") is not None:
+        return set()
+    return {s["hi"] for s in e.get("pila", []) if "hi" in s and s["hi"] < len(e["hist"]) and e["hist"][s["hi"]][0] == "yo"}
+
+
+def _editar_burbuja(i: int) -> None:
+    e = st.session_state[CLAVE]
+    if i not in _editables(e):
+        return
+    despues = [j for j in range(i + 1, len(e["hist"])) if e["hist"][j][0] == "yo"]
+    if despues:  # lo que sigue se vuelve a contestar: se avisa antes
+        e["editar_i"] = i
+        e["hist"].append(("bot", f"⚠️ Si editás ese mensaje, hay que volver a contestar lo que vino después ({len(despues)} respuesta"
+                                 f"{'s' if len(despues) > 1 else ''}). ¿Seguimos?"))
+    else:
+        _aplicar_edicion(i)
+
+
+def _aplicar_edicion(i: int) -> None:
+    e = st.session_state[CLAVE]
+    e.pop("editar_i", None)
+    pila = e.get("pila", [])
+    k = next((n for n, s in enumerate(pila) if s.get("hi") == i), None)
+    if k is None:
+        return
+    antes = pila[k]
+    texto = e["hist"][i][1]
+    e.update({c: antes[c] for c in ("paso", "tipo", "prod", "items", "mensaje", "sugeridos", "dict")})
+    del pila[k:]
+    del e["hist"][i:]
+    del e.get("horas", [])[i:]
+    if (e.get("foto_i") or 0) >= i:
+        for c in ("foto", "foto_prev", "foto_i", "foto_pdf"):
+            e.pop(c, None)
+    e.pop("libre", None)
+    st.session_state["chat_g_txt"] = "" if texto in ("-",) or texto.startswith(("✅", "📸", "📄")) else texto
+    e["hist"].append(("bot", "✏️ Dale, corregilo y mandalo de nuevo.\n" + _pregunta_de(e)))
+
+
+def _cancelar_edicion() -> None:
+    e = st.session_state[CLAVE]
+    e.pop("editar_i", None)
+    e["hist"].append(("bot", "Ok, lo dejamos como estaba."))
+
+
+SCRIPT_EDITAR = """<script>
+const doc = window.parent.document;
+if (window.parent.__chat_g_eb) doc.removeEventListener('click', window.parent.__chat_g_eb, true);
+window.parent.__chat_g_eb = function (ev) {
+  const b = ev.target.closest && ev.target.closest('.st-key-chat_g_msgs .wa-edit[data-eb]');
+  if (!b || !ev.isTrusted) return;
+  const boton = doc.querySelector('.st-key-chat_g_eb_' + b.getAttribute('data-eb') + ' button');
+  if (boton) boton.click();
+};
+doc.addEventListener('click', window.parent.__chat_g_eb, true);
+</script>"""
 
 
 def _guardador(persona: dict, e: dict):
@@ -902,14 +1158,327 @@ def _guardador(persona: dict, e: dict):
             r = registro.guardar_pedido(persona["nombre"], tipo, texto_, persona["puesto"], fotos_reportes.MARCA if grande else "")
             if grande:  # la foto nítida va aparte (pestaña "Fotos reportes"); en el reporte queda solo la marca
                 try:
-                    fotos_reportes.guardar(r["id"], grande)
+                    if "haberes" in str(tipo).lower():  # el recibo de sueldo va a su carpeta, con borrado al resolver y tope de 2 meses
+                        fotos_reportes.guardar_recibo(r["id"], grande)
+                    else:
+                        fotos_reportes.guardar(r["id"], grande)
                 except Exception:
                     pass  # el reporte ya quedó; sin la foto se avisa en la bandeja
-            for k in ("foto", "foto_prev", "foto_i"):
+            for k in ("foto", "foto_prev", "foto_i", "foto_pdf"):
                 e.pop(k, None)  # la foto va con este reporte; el próximo arranca sin foto
             _mis_pedidos.clear()  # el reporte nuevo aparece enseguida en "Mis reportes"
             return r
     return guardar
+
+
+# ---------------------------------------------------------------- dictado de corrido (Edu, 27/12/2026)
+CAMPOS_DICTADO = (("nombre", "Artículo"), ("id", "ID"), ("codigo", "Código"), ("zafiro", "Zafiro"), ("fisico", "Físico"))
+TIPO_DICTADO = {"faltante": "🚫 Faltante", "sobrante": "🚫 Sobrante", "reposicion": "📦 Reposición"}
+
+
+def _empezar_dictado(e: dict, texto: str) -> None:
+    """Una frase dicha o escrita de corrido: se separa en campos y queda una tarjeta para verificar antes de seguir."""
+    import dictado
+    _snap(e)
+    e["hist"].append(("yo", texto))
+    r = dictado.entender(texto, _buscar)
+    e.update(dict=r, paso="verificar", sugeridos=[], editando=None)
+    e["hist"].append(("bot", "Entendí esto 👇 Verificalo: si algo está mal, tocá ✏️ o decime la corrección (por ejemplo «no, " + ("fueron 20 horas de feriados" if r.get("clase") == "haberes" else "el físico es 5") + "»)."))
+
+
+def _tarjeta(e: dict) -> str:
+    """Los datos entendidos, uno por renglón; marca lo que falta o quedó dudoso."""
+    import html as _h
+    r = e["dict"]
+    if r.get("clase") == "haberes":
+        return _tarjeta_haberes(r)
+    filas = [f"<b>{TIPO_DICTADO.get(r['tipo'], '❓ Qué es: falta decirlo')}</b>"]
+    falta = "<i>❓ falta</i>"
+    for n, it in enumerate(r["items"], 1):
+        pref = f"{n}) " if len(r["items"]) > 1 else ""
+        nombre = it.get("nombre") or it.get("nombre_dicho")
+        marca = " ⚠️ elegí cuál" if it.get("estado") == "elegir" else " ⚠️ no está en Zafiro" if it.get("estado") in ("no_encontrado", "id_no_esta") else ""
+        filas.append(f"📦 {pref}<b>{_h.escape(nombre) if nombre else falta}</b>{marca}")
+        if it.get("conflicto_nombre"):
+            filas.append(f"⚠️ Dijiste «{_h.escape(it['conflicto_nombre'])}», pero ese ID es otro artículo.")
+        filas.append(f"ID {_h.escape(it['id']) if it.get('id') else falta} · Cód. {_h.escape(it['codigo']) if it.get('codigo') else falta}")
+        if "pedir" in it:
+            filas.append(f"Reponer: <b>{it['pedir']}</b>")
+        if "zafiro" in it or "fisico" in it or "pedir" not in it:
+            prop = " ⚠️ propuesto, confirmalo" if "fisico" in it.get("propuestos", []) else ""
+            filas.append(f"Zafiro: <b>{it.get('zafiro', '❓')}</b> · Físico: <b>{it.get('fisico', '❓')}</b>{prop}")
+        if it.get("faltan"):
+            filas.append(f"➡️ Faltan <b>{it['faltan']}</b>")
+        if it.get("sobran"):
+            filas.append(f"➡️ Sobran <b>{it['sobran']}</b>")
+        if it.get("conflicto"):
+            c = it["conflicto"]
+            filas.append(f"⚠️ Dijiste que faltan {c['dicho']}, pero de {it['zafiro']} a {it['fisico']} faltan {c['cuenta']}.")
+        for extra in ("donde", "ingreso"):
+            if it.get(extra):
+                filas.append(("Dónde busqué: " if extra == "donde" else "Último ingreso: ") + _h.escape(it[extra]))
+        if it.get("equipo") and not it.get("donde"):
+            filas.append("Lo buscó todo el equipo")
+        for o in it.get("observaciones", []):
+            filas.append("📝 " + _h.escape(o))
+        for d in it.get("dudas", []):
+            filas.append("⚠️ " + _h.escape(d))
+    filas.append(f"<span style='opacity:.6'>🗣️ Dijiste: {_h.escape(r['frase'])}</span>")
+    return '<div class="wa-in"><div class="wa-b wa-bot">' + "<br>".join(filas) + "</div></div>"
+
+
+AVISO_RECIBO = ("La foto se guarda en el Drive de la app para que Germán la compare. Se borra al resolverse, o a los 2 meses como máximo. "
+                "Consejo: tapá el CUIL y el número de cuenta antes de subirla.")
+
+
+def _tarjeta_haberes(r: dict) -> str:
+    """El reclamo de horas: período, lo que dice el recibo, lo trabajado y la diferencia (solo horas, nada de plata)."""
+    import html as _h
+
+    import dictado
+    f = ["<b>💰 Diferencia en haberes / horas extras</b>",
+         f"🗓️ Recibo de <b>{dictado.nombre_periodo(r['periodo'])}</b>" + ("" if r.get("periodo_dicho") or r.get("periodo_recibo") else " <i>(lo puse por la fecha de hoy)</i>"),
+         f"El recibo dice: <b>{r['recibo'] if r.get('recibo') is not None else '❓'}</b> horas extras"]
+    det = []
+    for clave, rot in (("dom", "domingos"), ("fer", "feriados")):
+        if r.get(f"{clave}_n") is not None or r.get(f"{clave}_h") is not None:
+            det.append(f"{rot}: {r[f'{clave}_h']} h" if r.get(f"{clave}_h") is not None else f"{r.get(f'{clave}_n')} {rot}")
+    f.append(f"Trabajadas: <b>{r['real'] if r.get('real') is not None else '❓'}</b> horas" + (f" ({' · '.join(det)})" if det else ""))
+    faltan = dictado.pendientes_haberes(r)
+    if faltan:
+        f.append("❓ <b>Falta saber " + faltan[-1][0].lower() + faltan[-1][1:] + ".</b> Tocá ✏️ para ponerlo; sin ese dato no calculo la diferencia.")
+    if r.get("dif") is not None:
+        f.append(f"➡️ Diferencia: <b>{r['dif']} horas</b>" + (" a tu favor" if r["dif"] > 0 else ""))
+    for clave, rot in (("dom", "Domingos"), ("fer", "Feriados")):
+        if r.get(f"{clave}_dias"):
+            f.append(f"📅 {rot}: {', '.join(map(str, r[f'{clave}_dias']))}")
+    f += ["⚠️ " + _h.escape(a) for a in r.get("avisos", [])]
+    f.append(f"<span style='opacity:.6'>🗣️ Dijiste: {_h.escape(r['frase'])}</span>")
+    return '<div class="wa-in"><div class="wa-b wa-bot">' + "<br>".join(f) + "</div></div>"
+
+
+def _h_editar(campo: str) -> None:
+    e = st.session_state[CLAVE]
+    e["editando"] = (None, campo)
+    rot = {"recibo": "las horas que dice el recibo", "total": "el total de horas trabajadas", "dom": "las horas de domingos", "fer": "las horas de feriados"}[campo]
+    e["hist"].append(("bot", f"✏️ Escribí o dictá {rot} (solo el número)."))
+
+
+def _h_mes(paso: int) -> None:
+    import dictado
+    dictado.mover_periodo(st.session_state[CLAVE]["dict"], paso)
+
+
+def _h_dias(clave: str, llave: str) -> None:
+    import dictado
+    r = st.session_state[CLAVE]["dict"]
+    r[f"{clave}_dias"] = sorted(int(x.split()[-1]) for x in st.session_state.get(llave, []))
+    dictado.calcular_haberes(r)
+
+
+def _h_recibo() -> None:
+    """Sube el recibo (foto, captura o PDF): solo se lee el mes y el año; lo demás no se guarda ni se muestra."""
+    import dictado
+    import recibo_periodo
+    e = st.session_state[CLAVE]
+    r = e["dict"]
+    ronda = st.session_state.get("chat_g_ronda_recibo", 0)
+    archivo = st.session_state.get(f"chat_g_recibo_{ronda}")
+    st.session_state["chat_g_ronda_recibo"] = ronda + 1
+    if archivo is None:
+        return
+    datos = archivo.getvalue()
+    es_pdf = archivo.name.lower().endswith(".pdf") or datos[:4] == b"%PDF"
+    if es_pdf:  # el PDF se guarda tal cual (hasta 3 MB) como recibo del reclamo
+        import base64
+        if len(datos) <= 3_000_000:
+            e["foto"], e["foto_prev"], e["foto_pdf"] = base64.b64encode(datos).decode("ascii"), "", True
+            e["hist"].append(("yo", "📄 Recibo (PDF)"))
+            e["foto_i"] = len(e["hist"]) - 1
+        else:
+            e["hist"].append(("bot", "📄 El PDF pesa más de 3 MB y no lo pude adjuntar. Probá con una captura de pantalla."))
+    else:  # la foto o captura queda adjunta al reclamo, igual que las demás fotos del chat
+        import fotos_reportes
+        grande, previa = fotos_reportes.preparar(datos)
+        if grande:
+            e["foto"], e["foto_prev"] = grande, previa
+            e["hist"].append(("yo", "📸 Recibo"))
+            e["foto_i"] = len(e["hist"]) - 1
+    periodos = recibo_periodo.periodo_del_recibo(datos, archivo.name)
+    if not periodos:
+        e["hist"].append(("bot", "No pude ver de qué mes es el recibo. Dejé el mes por la fecha de hoy: si no es, cambialo con ◀ ▶."))
+        return
+    antes = r["periodo"] if not r.get("periodo_recibo") else None
+    r["periodo"], r["periodo_recibo"] = periodos[0], True
+    dictado.calcular_haberes(r)
+    msg = f"🗓️ El recibo es de {dictado.nombre_periodo(periodos[0])}."
+    if len(periodos) > 1:
+        msg += " Vi varias fechas: " + ", ".join(dictado.nombre_periodo(p) for p in periodos) + f". Usé {dictado.nombre_periodo(periodos[0])}; si no es, cambialo con ◀ ▶."
+    if antes and antes != periodos[0]:
+        msg += f" (Por la fecha de hoy sería {dictado.nombre_periodo(antes)}: vale lo que dice el recibo.)"
+    e["hist"].append(("bot", msg))
+
+
+def _botones_haberes(e: dict) -> None:
+    import calendar
+
+    import dictado
+    r = e["dict"]
+    with st.container(key="chat_g_h_meses", horizontal=True):
+        st.button("◀ Mes anterior", key="chat_g_h_mes_menos", width="stretch", on_click=_h_mes, args=(-1,))
+        st.button("Mes siguiente ▶", key="chat_g_h_mes_mas", width="stretch", on_click=_h_mes, args=(1,))
+    st.pills("✏️ Corregir un dato", ["El recibo dice", "Total trabajadas", "Horas domingos", "Horas feriados"], key="chat_g_h_ed", on_change=_h_editar_pill)
+    a, m = r["periodo"]
+    dias = [f"{['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][calendar.weekday(a, m, d)]} {d}" for d in range(1, calendar.monthrange(a, m)[1] + 1)]
+    with st.expander("📅 Fechas de domingos y feriados (opcional)"):
+        for clave, rot in (("dom", "Domingos trabajados"), ("fer", "Feriados trabajados")):
+            llave = f"chat_g_h_{clave}_{a}_{m}"
+            if llave not in st.session_state:
+                st.session_state[llave] = [x for x in dias if int(x.split()[-1]) in r.get(f"{clave}_dias", [])]
+            st.multiselect(rot, dias, key=llave, on_change=_h_dias, args=(clave, llave), placeholder="Tocá los días")
+    with st.expander("📎 Adjuntar el recibo (opcional)"):
+        st.caption(AVISO_RECIBO)
+        st.file_uploader("Foto, captura o PDF del recibo", type=["jpg", "jpeg", "png", "webp", "heic", "heif", "pdf"],
+                         key=f"chat_g_recibo_{st.session_state.get('chat_g_ronda_recibo', 0)}", on_change=_h_recibo)
+    falta = dictado.pendientes_haberes(r)
+    st.button("✅ Está bien, seguir" if not falta else "Falta: " + ", ".join(falta), key="chat_g_d_ok", type="primary", width="stretch",
+              disabled=bool(falta), on_click=_seguir_dictado)
+    st.button("🗑️ Empezar de nuevo", key="chat_g_d_no", width="stretch",
+              on_click=lambda: avanzar(st.session_state[CLAVE], "cancelar") or st.session_state[CLAVE].update(paso="tipo", dict=None))
+
+
+def _dic(f, *a) -> None:
+    import dictado
+    e = st.session_state[CLAVE]
+    f(e["dict"], *a)
+    e["editando"] = None
+
+
+def _tipo_dictado(t: str) -> None:
+    st.session_state[CLAVE]["dict"]["tipo"] = t
+
+
+def _editar_campo(i: int, campo: str) -> None:
+    e = st.session_state[CLAVE]
+    e["editando"] = (i, campo)
+    nombre = dict(CAMPOS_DICTADO)[campo]
+    e["hist"].append(("bot", f"✏️ {nombre}: escribilo o dictalo." + (" Solo números." if campo != "nombre" else "")))
+
+
+def _editar_pill(i: int) -> None:
+    llave = f"chat_g_d{i}_ed"
+    rot = st.session_state.get(llave)
+    st.session_state[llave] = None  # queda listo para elegir otro
+    campo = next((c for c, r in CAMPOS_DICTADO if r == rot), None)
+    if campo:
+        _editar_campo(i, campo)
+
+
+def _h_editar_pill() -> None:
+    rot = st.session_state.get("chat_g_h_ed")
+    st.session_state["chat_g_h_ed"] = None
+    campo = {"El recibo dice": "recibo", "Total trabajadas": "total", "Horas domingos": "dom", "Horas feriados": "fer"}.get(rot)
+    if campo:
+        _h_editar(campo)
+
+
+def _confirmar_cuenta(i: int, usar_cuenta: bool) -> None:
+    it = st.session_state[CLAVE]["dict"]["items"][i]
+    c = it.pop("conflicto", None)
+    if c and usar_cuenta:
+        it["faltan_dicho"] = str(c["cuenta"])
+    elif c:
+        it["faltan"] = c["dicho"]  # se deja lo que dijo, a propósito
+        it["faltan_forzado"] = True
+
+
+def _sacar_propuesta(i: int) -> None:
+    st.session_state[CLAVE]["dict"]["items"][i].pop("propuestos", None)
+
+
+def _al_enter_dictado(e: dict, texto: str) -> None:
+    """Con la tarjeta a la vista: un dato que se estaba editando, o una corrección dicha ('no, el físico es 5')."""
+    import copy
+
+    import dictado
+    texto = (texto or "").strip()
+    if not texto:
+        return
+    r = e["dict"]
+    e["hist"].append(("yo", texto))
+    if e.get("editando"):
+        i, campo = e.pop("editando")
+        if campo != "nombre" and not _cifras_ok(texto):
+            e["hist"].append(("bot", "Ahí van solo números 🙈 Probá de nuevo con ✏️."))
+            return
+        if i is None:
+            dictado.poner_haberes(r, campo, texto)
+        else:
+            dictado.poner(r, i, campo, texto, _buscar)
+        return
+    antes = copy.deepcopy(r)
+    dictado.corregir(r, texto, _buscar)
+    if r == antes:
+        e["hist"].append(("bot", "No entendí qué cambiar 🙈 Tocá ✏️ en el dato o decilo de otra forma."))
+
+
+def _cifras_ok(texto: str) -> bool:
+    import dictado
+    return bool(dictado.palabras_a_cifras(texto).replace(" ", "").isdigit())
+
+
+def _seguir_dictado() -> None:
+    """Lo verificado pasa al reporte (mismos campos que el formulario) y sigue el resumen para enviar."""
+    import dictado
+    import seccion_german
+    e = st.session_state[CLAVE]
+    r = e["dict"]
+    if r.get("clase") == "haberes":
+        if dictado.pendientes_haberes(r):
+            return
+        e["tipo"] = next(t for t in _tipos() if "haberes" in t.lower())
+        e["items"], e["prod"], e["mensaje"] = [], {}, dictado.texto_haberes(r)
+        e["hist"].append(("yo", "✅ Está bien"))
+        e["editando"] = None
+        _resumir(e)
+        return
+    if dictado.pendientes(r):
+        return
+    prods = [dictado.a_producto(it, r["tipo"]) for it in r["items"]]
+    e["tipo"] = next(t for t in seccion_german.TIPOS_CON_PRODUCTOS if ("repos" in t.lower()) == (r["tipo"] == "reposicion"))
+    e["items"], e["prod"], e["mensaje"] = prods[:-1], prods[-1], ""
+    e["hist"].append(("yo", "✅ Está bien"))
+    e["editando"] = None
+    _resumir(e)
+
+
+def _tarjeta_botones(e: dict) -> None:
+    import dictado
+    r = e["dict"]
+    if e.get("editando"):
+        return
+    if r.get("clase") == "haberes":
+        _botones_haberes(e)
+        return
+    if not r.get("tipo"):
+        cols = st.columns(3)
+        for col, (t, rot) in zip(cols, TIPO_DICTADO.items()):
+            col.button(rot, key=f"chat_g_dt_{t}", width="stretch", on_click=_tipo_dictado, args=(t,))
+    for i, it in enumerate(r["items"]):
+        for j, z in enumerate(it.get("candidatos", [])):
+            st.button(f"{j + 1}. {_nombre_de(z)}", key=f"chat_g_d{i}_c{j}", width="stretch", on_click=_dic, args=(dictado.elegir, i, z))
+        if it.get("conflicto"):
+            c = it["conflicto"]
+            st.button(f"Usar {c['cuenta']} (la cuenta)", key=f"chat_g_d{i}_cc", width="stretch", on_click=_confirmar_cuenta, args=(i, True))
+            st.button(f"Dejar {c['dicho']} como dije", key=f"chat_g_d{i}_cd", width="stretch", on_click=_confirmar_cuenta, args=(i, False))
+        if "fisico" in it.get("propuestos", []):
+            st.button(f"✅ Sí, físico {it['fisico']}", key=f"chat_g_d{i}_pf", width="stretch", on_click=_sacar_propuesta, args=(i,))
+        st.pills("✏️ Corregir un dato", [rot for _, rot in CAMPOS_DICTADO], key=f"chat_g_d{i}_ed", on_change=_editar_pill, args=(i,))
+    falta = dictado.pendientes(r)
+    st.button("✅ Está bien, seguir" if not falta else "Falta: " + ", ".join(falta), key="chat_g_d_ok", type="primary", width="stretch",
+              disabled=bool(falta), on_click=_seguir_dictado)
+    st.button("🗑️ Empezar de nuevo", key="chat_g_d_no", width="stretch",
+              on_click=lambda: avanzar(st.session_state[CLAVE], "cancelar") or st.session_state[CLAVE].update(paso="tipo", dict=None))
 
 
 def _al_enter(persona: dict) -> None:
@@ -931,6 +1500,19 @@ def _al_enter(persona: dict) -> None:
         e["agregando"] = None
         st.session_state["chat_g_txt"] = ""
         return
+    if texto.strip() and _repetido("texto:" + texto.strip().lower(), 1.2):
+        st.session_state["chat_g_txt"] = ""  # el mismo mensaje dos veces seguidas: la segunda no cuenta
+        return
+    if e["paso"] == "verificar":
+        _al_enter_dictado(e, texto)
+        st.session_state["chat_g_txt"] = ""
+        return
+    import dictado as _dic_mod
+    manual = st.session_state.pop("chat_g_envio_manual", False)
+    if e["paso"] in ("tipo", "producto") and _dic_mod.parece(texto, e["paso"]) and (e["paso"] == "tipo" or manual or len(texto.split()) >= 8):
+        _empezar_dictado(e, texto)  # en "producto" la pausa al escribir dispara una búsqueda: la frase entra con ➤ o ya larga
+        st.session_state["chat_g_txt"] = ""
+        return
     if e["paso"] == "producto":
         if len(texto.strip()) == 1 and texto.strip().isdigit() and 1 <= int(texto) <= len(e["sugeridos"]):
             elegir_sugerido(e, int(texto) - 1)
@@ -942,7 +1524,22 @@ def _al_enter(persona: dict) -> None:
     st.session_state["chat_g_txt"] = ""
 
 
+def _repetido(clave: str, ventana: float) -> bool:
+    """Edu, 27/12/2026: un toque (o un texto) repetido a los pocos segundos es el mismo toque con el servidor lento: se descarta.
+    Un botón que ya no está no se puede volver a tocar a propósito, y un mismo texto dos veces en ~1 s no es una respuesta nueva."""
+    import time
+    e = st.session_state.get(CLAVE) or {}
+    ahora = time.monotonic()
+    ant = e.get("_ultimo")
+    if ant and ant[0] == clave and ahora - ant[1] < ventana:
+        return True
+    e["_ultimo"] = (clave, ahora)
+    return False
+
+
 def _al_tocar(n: int) -> None:
+    if _repetido(f"sugerido{n}", 3.0):
+        return
     elegir_sugerido(st.session_state[CLAVE], n)
     st.session_state["chat_g_txt"] = ""
 
@@ -950,12 +1547,56 @@ def _al_tocar(n: int) -> None:
 def _otro_producto() -> None:
     """Suma el producto de ahora al reporte y pide otro (un mismo reporte puede llevar varios productos)."""
     e = st.session_state[CLAVE]
+    _snap(e)
     e.setdefault("items", []).append(e["prod"])
     e["prod"], e["sugeridos"], e["paso"] = {}, [], "producto"
     e["hist"].append(("bot", f"➕ Sumado ({len(e['items'])}). ¿Qué otro artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷."))
 
 
+def _libre_si() -> None:
+    e = st.session_state[CLAVE]
+    texto = e.pop("libre", "")
+    otro = next((t for t in _tipos() if "otro" in t.lower()), None)
+    if texto and otro:
+        _snap(e)
+        e["hist"].append(("yo", "✅ Sí, como Otro"))
+        e["tipo"], e["prod"], e["items"], e["mensaje"] = otro, {}, [], texto
+        _resumir(e)
+
+
+def _libre_no() -> None:
+    e = st.session_state[CLAVE]
+    e.pop("libre", None)
+    e["hist"].append(("bot", MENU_CORTO))
+
+
+# ---------------------------------------------------------------- editar lo cargado antes de enviar (Edu, 27/12/2026)
+def _editar_resumen() -> None:
+    """✏️ Editar, en el resumen final: los artículos vuelven a la tarjeta (con ✏️ por dato) y un mensaje vuelve a la caja."""
+    e = st.session_state[CLAVE]
+    _snap(e)
+    if e["tipo"] in _con_productos():
+        r = {"frase": "(lo que ya cargaste)", "tipo": "reposicion" if "repos" in e["tipo"].lower() else "faltante", "items": [], "observaciones": []}
+        for p in [*e.get("items", []), e["prod"]]:
+            it = {"nombre": p.get("nombre", ""), "id": p.get("id", ""), "codigo": p.get("codigo", ""), "estado": "ok" if p.get("nombre") else "sin_nombre"}
+            if p.get("cantidad") not in (None, "", "-"):
+                it["zafiro"] = p["cantidad"]
+            if p.get("no_encontrado") not in (None, "", "-") and str(p["no_encontrado"]).isdigit():
+                it["faltan"] = int(p["no_encontrado"])
+            if p.get("otros"):
+                it["observaciones"] = [p["otros"]]
+            r["items"].append({k: v for k, v in it.items() if v != ""})
+        e.update(dict=r, paso="verificar", editando=None)
+        e["hist"].append(("bot", "✏️ Dale, editá lo que haga falta con ✏️ y volvé a tocar «Está bien, seguir»."))
+    else:
+        st.session_state["chat_g_txt"] = e.get("mensaje", "")
+        e["paso"] = "mensaje"
+        e["hist"].append(("bot", "✏️ Dale: corregí el mensaje en la caja y mandalo de nuevo."))
+
+
 def _al_tocar_tipo(n: int, persona: dict) -> None:
+    if _repetido(f"tipo{n}", 3.0):
+        return
     avanzar(st.session_state[CLAVE], str(n))
 
 
@@ -994,7 +1635,7 @@ def _al_foto() -> None:
 
 def _sacar_foto() -> None:
     e = st.session_state[CLAVE]
-    for k in ("foto", "foto_prev", "foto_i"):
+    for k in ("foto", "foto_prev", "foto_i", "foto_pdf"):
         e.pop(k, None)
     e["hist"].append(("bot", "Listo, saqué la foto del reporte."))
 
@@ -1173,6 +1814,11 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
         if not ajena:
             _acciones_mensajes(persona)
         st.markdown(_html(e), unsafe_allow_html=True)
+        for _i in sorted(_editables(e)):
+            st.button("✏️", key=f"chat_g_eb_{_i}", on_click=_editar_burbuja, args=(_i,))
+        if e.get("editar_i") is not None:
+            st.button("✏️ Sí, editar", key="chat_g_eb_si", width="stretch", on_click=lambda: _aplicar_edicion(e["editar_i"]))
+            st.button("↩️ No, dejarlo", key="chat_g_eb_no", width="stretch", on_click=_cancelar_edicion)
         if e["paso"] == "tipo" and len(e["hist"]) <= 2:
             _selector_persona(persona, ajena, dueno)
         if st.session_state.get("chat_g_fin_pregunta"):
@@ -1182,6 +1828,12 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
                 st.button("📤 Enviar a Germán", key="chat_g_t_fin_enviar", width="stretch", on_click=_fin_enviar, args=(persona,))
             st.button("🗑️ Descartar", key="chat_g_t_fin_descartar", width="stretch", on_click=_finalizar)
             st.button("↩️ Seguir", key="chat_g_t_fin_seguir", width="stretch", on_click=_fin_seguir)
+        elif e["paso"] == "verificar" and e.get("dict"):
+            st.markdown(_tarjeta(e), unsafe_allow_html=True)
+            _tarjeta_botones(e)
+        elif e["paso"] == "tipo" and e.get("libre"):
+            st.button("✅ Sí, mandarlo como Otro", key="chat_g_libre_si", width="stretch", on_click=_libre_si)
+            st.button("↩️ No, elegir una opción", key="chat_g_libre_no", width="stretch", on_click=_libre_no)
         elif e["paso"] == "tipo":
             import seccion_german
             for i, t in enumerate(_tipos()):
@@ -1196,18 +1848,22 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
             if len((st.session_state.get("chat_g_txt") or "").strip()) >= 3:
                 st.button("✏️ Usar lo que escribí, tal cual", key="chat_g_tal_cual", width="stretch",
                           on_click=lambda: usar_lo_escrito(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
-        if e["paso"] in SALTEOS:
+        if hay_que_corregir(e) and e["paso"] != "confirmar" and not st.session_state.get("chat_g_fin_pregunta"):
+            st.button("↩️ Corregir mi respuesta anterior", key="chat_g_corregir", width="stretch",
+                      on_click=lambda: corregir(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
+        if e["paso"] in SALTEOS and e.get("editar_i") is None:
             st.button(SALTEOS[e["paso"]], key="chat_g_saltar", width="stretch",
                       on_click=lambda: avanzar(st.session_state[CLAVE], SALTEOS[st.session_state[CLAVE]["paso"]]))
         if e.get("foto"):
             c1, c2 = st.columns(2)
             c1.button("🔍 Ver la foto grande", key="chat_g_t_foto_grande", width="stretch", on_click=_foto_grande)
             c2.button("🗑️ Sacar la foto", key="chat_g_t_foto_sacar", width="stretch", on_click=_sacar_foto)
-        if e["paso"] == "confirmar":
+        if e["paso"] == "confirmar" and e.get("editar_i") is None:
             st.button("✅ Sí, enviar", key="chat_g_si", type="primary", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="sí") or _al_enter(persona))
             if e["tipo"] in _con_productos():
                 st.button("➕ Agregar otro producto", key="chat_g_t_otro_producto", width="stretch", on_click=_otro_producto)
+            st.button("✏️ Editar", key="chat_g_editar", width="stretch", on_click=_editar_resumen)
             st.button("✖ No", key="chat_g_no", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="no") or _al_enter(persona))
     import streamlit.components.v1 as components
@@ -1217,6 +1873,8 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
         components.html(SCRIPT_EN_VIVO, height=0)
     components.html(SCRIPT_VOZ_CHAT, height=0)
     components.html(SCRIPT_TECLADO, height=0)
+    components.html(SCRIPT_OCUPADO, height=0)
+    components.html(SCRIPT_EDITAR, height=0)
     with st.container(key="chat_g_barra"):
         c_foto, c_txt, c_env = st.columns([1, 8, 1], vertical_alignment="center")
         with c_foto, st.container(key=f"chat_g_foto_{st.session_state.get('chat_g_ronda', 0)}"):
@@ -1224,7 +1882,7 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
                              label_visibility="collapsed", on_change=_al_foto)
         c_txt.text_input("Escribí tu respuesta y tocá Enter", key="chat_g_txt", on_change=_al_enter, args=(persona,),
                          placeholder="Escribí un mensaje…", label_visibility="collapsed")
-        c_env.button("➤", key="chat_g_enviar", on_click=_al_enter, args=(persona,), help="Enviar")
+        c_env.button("➤", key="chat_g_enviar", on_click=lambda: st.session_state.update(chat_g_envio_manual=True) or _al_enter(persona), help="Enviar")
     _cursor_en_la_caja(e["paso"])
 
 
@@ -1246,6 +1904,8 @@ def _cursor_en_la_caja(paso: str) -> None:
     components.html(f"""<!-- {st.session_state['chat_g_foco']} --><script>
 const doc = window.parent.document, w = window.parent;
 const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
+w.__chat_g_paso = '{paso}';
+w.__chat_g_numerico = {'true' if paso in SOLO_NUMEROS else 'false'};  // el dictado de números pasa a cifras
 const sinFoco = tactil && {'true' if paso == 'tipo' else 'false'};
 let n = 0, listo = sinFoco;
 const t = setInterval(() => {{
