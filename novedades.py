@@ -86,6 +86,16 @@ def avisos(secciones: list[str], es_german: bool, ofertas, hoy) -> dict[str, tup
             novedades["modo_tablero"] = experiencia.bajas_recientes()
         except Exception:
             pass
+    if "modo_marcaje" in secciones:  # aviso si pasó la hora de salida y no marcó (Edu, 27/12/2026)
+        try:
+            import marcaje
+            from lector import turnos
+
+            ahora = marcaje.ahora_ar()
+            if marcaje.aviso_salida(marcaje.leer_marcas(), "Omar", ahora, turnos.turnos("Omar")):
+                novedades["modo_marcaje"] = (f"salida:{ahora.strftime('%Y-%m-%d')}",)
+        except Exception:
+            pass
     if "modo_precios" in secciones:
         novedades["modo_precios"] = ofertas_del_dia(ofertas, hoy) + cambios_de_precio_hoy() + zafiro_cargado_hoy()
     return {clave: ids for clave, ids in novedades.items() if ids}

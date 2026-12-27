@@ -69,3 +69,8 @@ def test_otc_aprobado_sin_los_cinco_en_espera():
     assert len(ap) >= 290
     for c in ("7795338002422", "7795338002767", "7795338013428", "7798084683136", "7798084683204"):  # Pantus y Regulip: en espera
         assert c not in ap
+
+
+def test_imprimir_desde_la_ficha_solo_si_el_link_imprime():
+    h = ui.html_panel({"cola": [], "clima": {}, "qr": [], "frases": {"vl": "a", "esc": "b"}, "imprime": False}, "equipo")
+    assert "if (D.imprime)" in h and '"imprime": false' in h

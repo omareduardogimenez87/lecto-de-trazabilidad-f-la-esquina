@@ -254,3 +254,13 @@ def test_foto_nitida_derecha_y_sin_deformar(tmp_path, monkeypatch):
     assert fr.guardar("abc", grande) == fr.MARCA
     assert fr.leer("abc", fr.MARCA) == base64.b64decode(grande)
     assert fr.leer("zzz", fr.MARCA) is None and fr.leer("x", grande) == base64.b64decode(grande)  # reportes viejos: foto chica directa
+
+
+def test_la_hora_de_los_globos_es_la_de_argentina(monkeypatch):
+    """Edu (27/12/2026): el celular marcaba 2:53 y el chat 17:53 (hora del servidor). Tiene que salir la hora de Argentina."""
+    from datetime import datetime
+
+    from lector import registro
+    monkeypatch.setattr(registro, "ahora", lambda: datetime(2026, 12, 27, 14, 53))
+    e = cg.estado_nuevo("Silvia")
+    assert 'wa-h">14:53' in cg._html(e)

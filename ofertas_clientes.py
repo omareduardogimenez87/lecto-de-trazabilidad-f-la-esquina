@@ -97,9 +97,10 @@ def html_panel(datos_: dict, modo: str = "clientes") -> str:
 ESTILO = f"""<style>
 .st-key-{CLAVE} {{ display: none; }}
 /* En el recuadro del Asistente (Precios Salón/Repo) ocupa el lugar del reloj: 166 px de ancho, como él. */
-.st-key-consultas.st-key-consultas > :has(> .st-key-{CLAVE}) {{ flex: 0 0 auto; width: auto !important; }}
+.st-key-consultas.st-key-consultas > :has(> .st-key-{CLAVE}) {{ display: contents; }}  /* la caja de la oferta es un lugar más de la fila: reloj, QR... */
+.st-key-consultas .st-key-{CLAVE} {{ flex: 0 0 166px; width: 166px; }}
 .st-key-consultas .st-key-{CLAVE} iframe {{ width: 166px !important; height: {ALTO_EQUIPO}px !important; }}
-@media (min-width: 900px) {{ .st-key-consultas.st-key-consultas > :has(> .st-key-{CLAVE}) {{ grid-column: 1 !important; grid-row: 1 / span 4 !important; }} }}
+@media (min-width: 900px) {{ .st-key-consultas .st-key-{CLAVE} {{ grid-column: 1 !important; grid-row: 1 / span 4 !important; }} }}
 </style>"""
 
 # Selector que se suma a "esconder mientras se ve el precio" (seccion_precios._reloj_o_precio_cuerpo).
@@ -133,13 +134,14 @@ def _sin_cartel(d: dict, impresos) -> dict:
     return {**d, "cola": cola, "clima": {k: [marcar(o) for o in v] for k, v in d["clima"].items()}}
 
 
-def panel(listas: list[list], hoy: date, firma: tuple = (), modo: str = "clientes", impresos=None) -> None:
+def panel(listas: list[list], hoy: date, firma: tuple = (), modo: str = "clientes", impresos=None, imprime: bool = True) -> None:
     """Dibuja el panel (oculto hasta que le toca) en el lugar donde está. Sin ofertas, no dibuja nada.
     modo "clientes": solo mirar. Modo "equipo" (Precios Salón/Repo): se toca y entra a la lista de carteles."""
     try:
         d = dict(datos(listas, hoy, firma))
         d["qr"] = carteles_qr() if modo == "clientes" else []
         d["faltante"] = modo == "equipo"
+        d["imprime"] = modo == "equipo" and imprime  # sumar a la lista / imprimir: solo donde el link ya deja imprimir carteles
         d["frases"] = {"vl": FRASE_VENTA_LIBRE, "esc": FRASE_ESCANEAR}
         if modo == "equipo" and impresos is not None:
             d = _sin_cartel(d, impresos)
@@ -207,10 +209,10 @@ _HTML = """<div id="raiz" class="__MODO__" style="font-family:Arial,Helvetica,sa
 #qr .t3{font-size:11px;font-weight:700;color:#546e7a;margin-top:4px}#qr .em{font-size:22px}
 #ok{display:none;position:absolute;inset:0;background:rgba(46,125,50,.93);color:#fff;font-size:16px;font-weight:900;text-align:center;align-items:center;justify-content:center;padding:10px;line-height:1.2;z-index:4}
 /* Precios Salón/Repo: más discreto que Clientes (sin colores fuertes ni sellos). */
-.equipo #card{background:#f6fafb;border:1px solid #cfd8dc;border-radius:12px}
-.equipo #tit,.equipo #tit.ult,.equipo #tit.cli,.equipo #tit.fec{background:#eceff1;color:#455a64;font-weight:800}
-.equipo #fin{color:#37474f}.equipo #pct{background:#546e7a;box-shadow:0 0 0 2px #546e7a;border-color:#f6fafb;width:40px;height:40px;font-size:13px}
-.equipo #aho{color:#546e7a}.equipo #foto{border-color:#e0e6e8}
+.equipo #card{background:#fff;border:1px solid #b0bec5;border-radius:12px}
+.equipo #tit,.equipo #tit.ult,.equipo #tit.cli,.equipo #tit.fec{background:#e3eef0;color:#37474f;font-weight:800}
+.equipo #fin{color:#b71c1c}.equipo #pct{background:#546e7a;box-shadow:0 0 0 2px #546e7a;border-color:#f6fafb;width:40px;height:40px;font-size:13px}
+.equipo #aho{color:#2e7d32}.equipo #foto{border-color:#e0e6e8}
 @media (max-width:220px){
  #card{flex-direction:column;align-items:stretch;gap:3px;padding:7px 8px 6px}
  #foto{flex:0 0 58px;height:58px;width:100%;font-size:32px}
@@ -292,7 +294,7 @@ function cartel(o){
   const t = $('tit'); t.textContent = o.titulo; t.className = o.tipo === 'ultimos' ? 'ult' : o.tipo === 'clima' ? 'cli' : o.tipo === 'fecha' ? 'fec' : '';
   $('nom').textContent = (o.nombre + ' ' + (o.pres || '')).trim();
   $('ant').textContent = 'Antes ' + pesos(o.regular); $('fin').textContent = pesos(o.final);
-  $('aho').textContent = 'Ahorrás ' + pesos(o.ahorro); $('hasta').textContent = o.hasta ? 'Hasta el ' + o.hasta : ''; $('dud').textContent = o.venta_libre ? D.frases.vl : '';
+  $('aho').textContent = 'Ahorrás ' + pesos(o.ahorro); $('hasta').textContent = o.hasta ? 'Hasta el ' + o.hasta : ''; $('dud').textContent = o.venta_libre ? D.frases.vl : ''; $('imp').style.display = o.venta_libre ? 'none' : '';  // con la frase de venta libre no entra "Tocá para ver la ficha"
   $('pct').textContent = '-' + o.pct + '%'; $('sc').style.display = (MODO === 'equipo' && o.sin_cartel) ? 'block' : 'none';
   $('qr').style.display = 'none'; $('ok').style.display = 'none';
 }
@@ -388,9 +390,11 @@ function abrirFicha(){
   if (MODO === 'equipo') {
     f.appendChild(fila(p, 'Código ' + o.codigo, 'text-align:center;font-size:13px;color:#546e7a;margin-top:6px'));
     const mas = p.createElement('div'); mas.style.cssText = 'display:none;margin-top:8px;font-size:14px;color:#37474f;line-height:1.5;border-top:1px solid #eceff1;padding-top:6px';
-    mas.textContent = [o.lab ? 'Laboratorio: ' + o.lab : '', 'Rubro: ' + o.rubro, o.sin_cartel ? 'Todavía nadie imprimió su cartel' : 'Su cartel ya se imprimió'].filter(Boolean).join('  ·  ');
-    f.appendChild(boton(p, '➕ Sumar a la lista para imprimir', b => { sumar(o.codigo, b); cerrarFicha(); }));
-    f.appendChild(boton(p, '🖨 Imprimir ahora', b => { sumar(o.codigo, b, true); cerrarFicha(); }));
+    mas.textContent = [o.lab ? 'Laboratorio: ' + o.lab : '', 'Rubro: ' + o.rubro, D.imprime ? (o.sin_cartel ? 'Todavía nadie imprimió su cartel' : 'Su cartel ya se imprimió') : ''].filter(Boolean).join('  ·  ');
+    if (D.imprime) {
+      f.appendChild(boton(p, '➕ Sumar a la lista para imprimir', b => { sumar(o.codigo, b); cerrarFicha(); }));
+      f.appendChild(boton(p, '🖨 Imprimir ahora', b => { sumar(o.codigo, b, true); cerrarFicha(); }));
+    }
     f.appendChild(boton(p, 'ℹ️ Ver más', () => { mas.style.display = mas.style.display === 'none' ? 'block' : 'none'; }));
     if (D.faltante) f.appendChild(boton(p, '🚫 Avisar faltante', () => { avisarFaltante(o); cerrarFicha(); }, '#ef9a9a'));
     f.appendChild(mas);
