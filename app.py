@@ -736,7 +736,7 @@ def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> No
 
 
 # Edu, 22/12/2026: íconos de colores y con gracia en todos los ☰ (iguales en todos los links y sesiones).
-IC = {"precios": "🖥️", "entrada": "📥", "tablero": "📊", "experiencia": "😊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
+IC = {"marcaje": "🕒", "precios": "🖥️", "entrada": "📥", "tablero": "📊", "experiencia": "😊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
       "codigos": "🧾", "wifi": "📶", "escaner": "🔎", "sesion": "🔑", "clientes": "🛒", "equipo": "💲",
       "planilla": "📋", "mostrador": "🧑‍⚕️"}
 
@@ -1648,6 +1648,7 @@ COLORES_MENUS = {
     "modo_entrada": ("#5B6ED6", "#eceefb", "#3a479a", []),
     "modo_tablero": ("#0F8B8D", "#e3f4f4", "#0b5f61", []),
     "modo_experiencia": ("#E08A1E", "#fdf1e0", "#8a5410", []),
+    "modo_marcaje": ("#2E9E5B", "#e6f6ec", "#1e6b3c", []),
 }
 
 
@@ -1674,7 +1675,7 @@ def estilo_de_colores() -> str:
 st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 
-DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero", "modo_experiencia")
+DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero", "modo_experiencia", "modo_marcaje")
 
 # Cada sección es su propia página (pedido de Edu, 7/12/2026): al tocarla se ve solo ella, con el Asistente
 # siempre arriba, y al final dos cuadros para ir directo a las otras secciones del perfil + 🏠 Menú principal.
@@ -1687,7 +1688,9 @@ SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad
              # 20/12/2026 (Edu): tablero, alertas, uso por persona y modo rápido: solo en el ☰ Menú del perfil Omar.
              "modo_tablero": ("tablero", "📊 Tablero de información"),
              # 24/12/2026 (Edu): resultados de la encuesta de clientes, a un toque en el ☰ Menú del perfil Omar.
-             "modo_experiencia": ("experiencia", "😊 Experiencia de clientes")}
+             "modo_experiencia": ("experiencia", "😊 Experiencia de clientes"),
+             # 27/12/2026 (Edu): marcar entrada y salida por ubicación; PRUEBA solo para Omar.
+             "modo_marcaje": ("marcaje", "🕒 Marcar entrada y salida")}
 if perfiles.yo(PERFIL) == "Germán":  # Edu, 19/12/2026: para Germán su sección principal se llama Bandeja de Entrada
     SECCIONES["modo_german"] = ("reportes", "📥 Bandeja de Entrada")
 
@@ -1700,6 +1703,8 @@ def secciones_del_perfil() -> list[str]:
             return ve("validar")
         if que == "tablero":
             return perfiles.yo(PERFIL) == "Omar"
+        if que == "marcaje":
+            return perfiles.yo(PERFIL) == "Omar"
         if que == "experiencia":  # Edu, 27/12/2026: Germán ROC también ve las opiniones (sin nombre ni celular de los clientes)
             return perfiles.yo(PERFIL) in ("Omar", "Germán")
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
@@ -1710,7 +1715,7 @@ def secciones_del_perfil() -> list[str]:
 
 # Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
 _SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada", "tablero": "modo_tablero",
-                "experiencia": "modo_experiencia"}
+                "experiencia": "modo_experiencia", "marcaje": "modo_marcaje"}
 def _reportes_por_chat() -> bool:
     """Edu, 27/12/2026: quien no recibe los reportes (todo el equipo menos Germán ROC y Omar, que ve la bandeja) reporta solo por el
     chat flotante: "Reportar a Germán" ya no figura en sus menús ni atajos."""
@@ -1746,7 +1751,7 @@ PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secci
 # "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
 FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
-            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada"}
+            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada", "modo_marcaje": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
 if links_propios.activo(links_propios.WEB):  # Mostrador Web (Edu, 26/12/2026): fondo difuso con WhatsApp y carritos, en todas las pantallas
     _FONDO = IMAGENES / "fondo_mostrador_web.jpg"
@@ -1769,7 +1774,7 @@ if _FONDO.exists():
 
 
 _SECCION_LINK = {"modo_trazabilidad": "trazabilidad", "modo_precios": "precios", "modo_german": "reportes",
-                 "modo_entrada": "entrada", "modo_tablero": "tablero", "modo_experiencia": "experiencia"}
+                 "modo_entrada": "entrada", "modo_tablero": "tablero", "modo_experiencia": "experiencia", "modo_marcaje": "marcaje"}
 
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
@@ -4876,7 +4881,7 @@ def ir_a_herramienta(clave: str) -> None:
 # también se puede abrir en otra ventana (la ficha hace que entre sola).
 # Edu, 20/12/2026: un solo ícono por opción, igual en todos los menús ☰ (links y sesiones).
 _ICONO_SECCION = {"modo_trazabilidad": IC["trazabilidad"], "modo_precios": IC["precios"], "modo_german": IC["german"],
-                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"], "modo_experiencia": IC["experiencia"]}
+                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"], "modo_experiencia": IC["experiencia"], "modo_marcaje": IC["marcaje"]}
 if perfiles.yo(PERFIL) == "Germán":
     _ICONO_SECCION["modo_german"] = IC["entrada"]  # su Bandeja de Entrada
 
@@ -5088,7 +5093,25 @@ def seccion_experiencia() -> None:
         experiencia.mostrar("omar_menu", abierto=True, resumen_primero=perfiles.yo(PERFIL) == "Germán")
 
 
+def seccion_marcaje() -> None:
+    """🕒 Marcar entrada y salida por ubicación (Edu, 27/12/2026): prueba solo para Omar."""
+    if not desplegable("modo_marcaje", "🕒 Marcar entrada y salida", "Entrada y salida con la ubicación de la farmacia"):
+        return
+    with st.container(key="cuerpo_marcaje"):
+        import marcaje_ui
+
+        try:
+            from lector import turnos as _turnos
+
+            _hor = _turnos.turnos("Omar")
+        except Exception:
+            _hor = []
+        marcaje_ui.mostrar("Omar", _hor)
+
+
 with zona_entrada:
+    if "modo_marcaje" in secciones_del_perfil():
+        seccion_marcaje()
     if "modo_tablero" in secciones_del_perfil():
         seccion_tablero()
     if "modo_experiencia" in secciones_del_perfil():
