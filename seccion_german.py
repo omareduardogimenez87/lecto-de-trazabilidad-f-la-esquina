@@ -917,8 +917,9 @@ def _formulario_respuesta(p) -> None:
     urgente = getattr(p, "urgente", "") == "si"
     with st.form(key=f"form_{p.id}", border=True):
         st.markdown("### ↩️ Responder a " + html.escape(p.usuario.split()[0]))
+        izq, der = st.columns(2)  # en la PC, en dos columnas: así el botón de guardar se ve sin deslizar
         for i, r in enumerate(RESPUESTAS_RAPIDAS):
-            st.checkbox(r, key=f"rapida_{p.id}_{i}")
+            (izq if i % 2 == 0 else der).checkbox(r, key=f"rapida_{p.id}_{i}")
         st.text_input("O escribí otra respuesta", key=f"resp_{p.id}", placeholder="Ej.: Ya lo pedí, llega el martes")
         st.checkbox("🚨 Urgente", value=urgente, key=f"urgente_{p.id}")
         st.checkbox("⭐ Para ver después", value=getattr(p, "estrella", "") == "si", key=f"estrella_{p.id}")
@@ -1147,7 +1148,10 @@ ESTILO_BANDEJA = """<style>
 [class*="st-key-form_"] [data-testid="stCheckbox"] { min-height: 2.8rem; display: flex; align-items: center; }
 [class*="st-key-form_"] [data-testid="stFormSubmitButton"] button { min-height: 3.6rem; }
 [class*="st-key-form_"] [data-testid="stFormSubmitButton"] button p { font-size: 1.2rem !important; font-weight: 800; }
+.st-key-detalle_bandeja, [class*="st-key-pedido_"], [class*="st-key-form_"] {
+  position: relative; z-index: 2; background: rgba(255, 255, 255, .97) !important; border-radius: 14px; }  /* nada de sol ni logo detrás de lo que se trabaja */
 [class*="st-key-borrar_"] button, .st-key-barra_mensaje button { min-height: 3rem; }
+.st-key-barra_mensaje { scroll-margin-top: 5.5rem; }
 [class*="st-key-borrar_"] button p, .st-key-barra_mensaje button p { font-size: 1.05rem !important; }
 .st-key-menu_bandeja button p { white-space: nowrap; }
 @media (max-width: 640px) {
@@ -1223,6 +1227,7 @@ def _al_tildar_estrella(id_pedido: str) -> None:
 
 def _elegir(id_pedido: str) -> None:
     st.session_state["bandeja_sel"] = id_pedido
+    st.session_state["bandeja_apertura"] = st.session_state.get("bandeja_apertura", 0) + 1
     st.session_state["bandeja_abierto"] = True  # en el celular se abre el reporte en toda la pantalla
 
 
@@ -1250,6 +1255,7 @@ def _vecino(ids: list[str], actual: str, paso: int) -> None:
     i = ids.index(actual) + paso
     if 0 <= i < len(ids):
         st.session_state["bandeja_sel"] = ids[i]
+        st.session_state["bandeja_apertura"] = st.session_state.get("bandeja_apertura", 0) + 1
 
 
 def _menu_mas(activos, sin_procesar, sin_finalizar, base):
@@ -1561,6 +1567,13 @@ def bandeja(clave: str) -> None:
     with c_detalle, st.container(key="detalle_bandeja"):
         if abierto_cel:  # Anterior y Siguiente, para pasar de uno al otro sin volver a la lista
             pos = ids.index(elegido)
+            # En el celular el mensaje abre arriba de todo: baja solo hasta «Volver a la lista» (cada vez que cambia el mensaje).
+            components.html("<script>(function(){var d=window.parent.document;var k='" + f"{elegido}-{st.session_state.get('bandeja_apertura', 0)}" + "';"
+                            "if(window.parent.__ultimoMensaje===k)return;window.parent.__ultimoMensaje=k;"
+                            "if(window.parent.innerWidth>900)return;"
+                            "var n=0,t=setInterval(function(){var b=d.querySelector('.st-key-barra_mensaje');"
+                            "if(b){b.scrollIntoView({block:'start'});clearInterval(t);}if(++n>20)clearInterval(t);},150);})();</script>",
+                            height=0)
             with st.container(horizontal=True, key="barra_mensaje"):  # (no columnas: el plegado por CSS cuenta las columnas)
                 st.button("◂ Volver a la lista", key="volver_lista", on_click=_volver_a_la_lista, type="primary")
                 st.button("◂ Anterior", key="vecino_ant", on_click=_vecino, args=(ids, elegido, -1), disabled=pos == 0)
