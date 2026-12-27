@@ -865,6 +865,8 @@ def _detalle(p) -> None:
             abierto = en_proceso or st.session_state.get(f"abierto_{p.id}", False)
             # 🚨 Urgente: Germán lo tilda en cualquier reporte sin finalizar (pedido de Edu, 4/12/2026).
             st.checkbox("🚨 Urgente", value=urgente, key=f"urgente_{p.id}", on_change=_al_tildar_urgente, args=(p.id,))
+            st.checkbox("⭐ Para ver después", value=getattr(p, "estrella", "") == "si", key=f"estrella_{p.id}",
+                        on_change=_al_tildar_estrella, args=(p.id,))
             if not abierto:
                 st.button("🔧 Procesar", key=f"procesar_{p.id}", use_container_width=True,
                           help="Tocalo para empezar a procesarlo: elegís el área y quién lo procesa.",
@@ -1073,6 +1075,18 @@ def _etiqueta_fila(p) -> str:
     return linea + "  \n" + abajo
 
 
+def _resolver_varios(ids: list[str]) -> None:
+    """Pasa varios reportes juntos a Resueltos (pedido de Edu, 27/12/2026)."""
+    n = registro.cambiar_estado_pedidos(list(ids), registro.FINALIZADO)
+    for i in ids:
+        st.session_state.pop(f"multi_{i}", None)
+    st.session_state["aviso_german"] = f"🏁 Pasaron {n} reporte(s) a Resueltos."
+
+
+def _al_tildar_estrella(id_pedido: str) -> None:
+    registro.marcar_estrella(id_pedido, bool(st.session_state.get(f"estrella_{id_pedido}")))
+
+
 def _elegir(id_pedido: str) -> None:
     st.session_state["bandeja_sel"] = id_pedido
     st.session_state["bandeja_abierto"] = True  # en el celular se abre el reporte en toda la pantalla
@@ -1185,8 +1199,39 @@ def _redactar() -> None:
     st.caption("🔔 Le llega en el chat de la app, con la campanita.")
 
 
+def _recordar(id_mensaje: str) -> None:
+    n = registro.recordar_mensaje(id_mensaje)
+    st.session_state["aviso_german"] = (f"🔔 Les volví a avisar a {n} persona(s) que faltaban." if n else
+                                        "Ya les avisaste hoy (como mucho una vez por día) o no falta nadie.")
+
+
+def _responder_charla(id_mensaje: str, persona: str) -> None:
+    texto = st.session_state.get(f"charla_{id_mensaje}", "")
+    if registro.contestar_mensaje(id_mensaje, "Germán", texto, de_german=True, persona=persona):
+        st.session_state[f"charla_{id_mensaje}"] = ""
+
+
+def _respuestas_a_mis_mensajes() -> None:
+    """💬 Lo que contestaron las personas a los mensajes de Germán, dentro de la misma charla (arriba de Recibidos)."""
+    pendientes = [m for m in registro.leer_mensajes().itertuples()
+                  if m.para_tipo == "persona" and registro.lineas_de_charla(m.charla)
+                  and registro.lineas_de_charla(m.charla)[-1][1] != "Germán"]
+    if not pendientes:
+        return
+    with st.container(key="respuestas_mensajes"):
+        st.markdown(f"**💬 {len(pendientes)} contestaron a un mensaje tuyo**")
+        for m in pendientes:
+            with st.expander(f"{_quien_corto(m.para)} · {m.asunto or m.mensaje[:30]}", expanded=True, key=f"charla_exp_{m.id}"):
+                st.markdown(f"**Vos:** {html.escape(m.mensaje)}")
+                for fecha, quien, texto in registro.lineas_de_charla(m.charla):
+                    st.markdown(f"**{'Vos' if quien == 'Germán' else _quien_corto(quien)}:** {html.escape(texto)}")
+                st.text_input("↩️ Tu respuesta", key=f"charla_{m.id}", placeholder="Escribí y tocá Responder")
+                st.button("↩️ Responder", key=f"charla_env_{m.id}", type="primary", use_container_width=True,
+                          on_click=_responder_charla, args=(m.id, m.para))
+
+
 def _enviados(pedidos) -> None:
-    """📤 Lo que Germán le escribió al equipo: respuestas a reportes y mensajes nuevos, con si ya lo leyeron."""
+    """📤 Lo que Germán le escribió al equipo: respuestas a reportes y mensajes nuevos, con quién ya lo leyó y quién no."""
     from datetime import datetime
 
     import estados_reporte
@@ -1201,27 +1246,42 @@ def _enviados(pedidos) -> None:
     for p in pedidos[pedidos["respuesta"] != ""].itertuples():
         leido = bool(p.leido_el) and _f(p.leido_el) >= _f(p.respuesta_el)
         items.append((_f(p.respuesta_el), f"Para: {_quien_corto(p.usuario)}", f"Re: {p.tipo} · {resumen_del_mensaje(p, 40).removeprefix('💬 ')}",
-                      p.respuesta, leido))
+                      p.respuesta, leido, None))
     for m in registro.leer_mensajes().itertuples():
-        leido = bool(m.leido_por)
         items.append((_f(m.fecha), "Para: " + (m.para if m.para_tipo != "persona" else _quien_corto(m.para)),
-                      m.asunto or "Mensaje nuevo", m.mensaje, leido))
-    st.markdown("#### 📤 Enviados", help="Lo que le escribiste al equipo. Punto gris: enviado. Punto azul: ya lo leyó.")
+                      m.asunto or "Mensaje nuevo", m.mensaje, bool(m.leido_por), m))
+    st.markdown("#### 📤 Enviados", help="Lo que le escribiste al equipo. Punto gris: enviado. Punto azul: ya lo leyó. "
+                "En los avisos a un sector o a todos, ves quiénes tocaron «Entendido 👍» y a quiénes les falta.")
     if not items:
         st.info("Todavía no enviaste nada. Contestá un reporte o tocá ✏️ Redactar.")
         return
-    for fecha, para, titulo, texto, leido in sorted(items, key=lambda i: i[0], reverse=True)[:50]:
+    for fecha, para, titulo, texto, leido, m in sorted(items, key=lambda i: i[0], reverse=True)[:50]:
         color, punto, palabra = estados_reporte.ESTADOS["visto" if leido else "enviado"]
         palabra = "Leído" if leido else "Enviado"
+        extra = ""
+        if m is not None and m.para_tipo != "persona":
+            filaa = {"para_tipo": m.para_tipo, "para": m.para, "entendido_por": m.entendido_por}
+            todos = registro.destinatarios(filaa)
+            faltan = registro.faltan_entender(filaa)
+            palabra = f"👍 {len(todos) - len(faltan)} de {len(todos)} entendieron"
+            extra = f'<div class="env-txt" style="color:#6B7280;">Faltan: {html.escape(", ".join(_quien_corto(n) for n in faltan[:5]))}{f" y {len(faltan) - 5} más" if len(faltan) > 5 else ""}</div>' if faltan else ""
+        charla = ""
+        if m is not None and m.para_tipo == "persona":
+            charla = "".join(f'<div class="env-txt" style="color:#5B21B6;">↩️ {html.escape("Vos" if q == "Germán" else _quien_corto(q))}: {html.escape(t)}</div>'
+                             for _, q, t in registro.lineas_de_charla(m.charla))
         st.markdown(
             f'<div class="env-fila" style="border-left:5px solid {color};"><div class="env-cab"><b>{html.escape(para)}</b>'
-            f'<span style="color:{color};font-weight:700;">{punto} {palabra} · {fecha.strftime("%d/%m %H:%M")}</span></div>'
-            f'<div class="env-tit">{html.escape(titulo)}</div><div class="env-txt">{html.escape(texto)}</div></div>',
+            f'<span style="color:{color};font-weight:700;">{punto} {html.escape(palabra)} · {fecha.strftime("%d/%m %H:%M")}</span></div>'
+            f'<div class="env-tit">{html.escape(titulo)}</div><div class="env-txt">{html.escape(texto)}</div>{charla}{extra}</div>',
             unsafe_allow_html=True)
+        if m is not None and m.para_tipo != "persona" and registro.faltan_entender(
+                {"para_tipo": m.para_tipo, "para": m.para, "entendido_por": m.entendido_por}) and (registro.ahora().replace(tzinfo=None) - fecha).total_seconds() >= 24 * 3600:
+            st.button("🔔 Recordarles a los que faltan", key=f"recordar_{m.id}", on_click=_recordar, args=(m.id,),
+                      help="Les vuelve a prender la campanita solo a ellos. Como mucho una vez por día.")
 
 
 MENU_BANDEJA = [("recibidos", "📥 Recibidos"), ("atrasados", "⏰ Atrasados"), ("proceso", "🔧 En proceso"),
-                ("enviados", "📤 Enviados"), ("finalizados", "✅ Finalizados")]
+                ("estrella", "⭐ Para ver después"), ("enviados", "📤 Enviados"), ("finalizados", "✅ Resueltos")]
 
 
 def bandeja(clave: str) -> None:
@@ -1259,7 +1319,8 @@ def bandeja(clave: str) -> None:
     nav = st.session_state.get("bandeja_nav")
     if nav not in [k for k, _ in MENU_BANDEJA] + ["redactar"]:
         nav = st.session_state["bandeja_nav"] = "recibidos"
-    cuentas = {"recibidos": len(sin_finalizar), "atrasados": len(atrasados), "proceso": len(en_proceso),
+    con_estrella = sin_finalizar[sin_finalizar["estrella"] == "si"]
+    cuentas = {"recibidos": len(sin_finalizar), "atrasados": len(atrasados), "proceso": len(en_proceso), "estrella": len(con_estrella),
                "enviados": int((activos["respuesta"] != "").sum()) + len(registro.leer_mensajes()), "finalizados": len(finalizados)}
     abierto_cel = bool(st.session_state.get("bandeja_abierto")) and nav in ("recibidos", "atrasados", "proceso", "finalizados")
     # En el celular: o la lista o el reporte abierto (en la PC se ven los dos).
@@ -1273,14 +1334,15 @@ def bandeja(clave: str) -> None:
     st.markdown("### 📬 Bandeja de Germán", help="Recibidos: los reportes sin finalizar, lo urgente y lo que más espera primero. "
                 "Tocá uno para verlo entero y contestarlo. ✏️ Redactar es para escribirle a alguien sin que haya un reporte.")
     with st.container(key="cols_bandeja"):
-        c_menu, c_lista, c_detalle = st.columns([2, 5, 7], gap="medium")
+        c_menu, c_lista, c_detalle = st.columns([3, 6, 8], gap="medium")
     with c_menu, st.container(key="menu_bandeja"):
         st.button("✏️ Redactar", key="nav_redactar", type="primary", use_container_width=True, on_click=_ir_menu, args=("redactar",))
         for k, etiqueta in MENU_BANDEJA:
             st.button(f"{etiqueta}  {cuentas[k]}", key=f"nav_{k}", use_container_width=True,
                       on_click=_ir_menu, args=(k,),
                       help="Más de 48 h sin que se resuelvan." if k == "atrasados" else None)
-        base_activa = {"recibidos": sin_finalizar, "atrasados": atrasados, "proceso": en_proceso, "finalizados": finalizados}.get(nav, sin_finalizar)
+        base_activa = {"recibidos": sin_finalizar, "atrasados": atrasados, "proceso": en_proceso, "estrella": con_estrella,
+                       "finalizados": finalizados}.get(nav, sin_finalizar)
         vista = _menu_mas(activos, sin_procesar, sin_finalizar, base_activa)
     if nav in ("redactar", "enviados"):
         with c_lista:
@@ -1288,13 +1350,26 @@ def bandeja(clave: str) -> None:
         return
     if base_activa.empty:
         with c_lista:
-            st.info({"finalizados": "Todavía no hay reportes finalizados.", "atrasados": "🎉 Nada atrasado.",
-                     "proceso": "No hay reportes en proceso."}.get(nav, "🎉 No hay reportes para resolver. Todo al día."))
+            if nav == "recibidos":
+                _respuestas_a_mis_mensajes()
+            st.info({"finalizados": "Todavía no hay reportes resueltos.", "atrasados": "🎉 Nada atrasado.",
+                     "proceso": "No hay reportes en proceso.",
+                     "estrella": "No marcaste nada con ⭐. Abrí un reporte y tocá «Para ver después»."}.get(
+                         nav, "🎉 No hay reportes para resolver. Todo al día."))
         return
     if vista.empty:
         with c_lista:
             st.info("Con esos filtros no queda ningún reporte. Cambialos en 📊 Excel y más.")
         return
+    with c_lista:
+        if nav == "recibidos":
+            _respuestas_a_mis_mensajes()
+        vista = vista_general.buscador(vista, ["usuario", "tipo", "mensaje", "area", "procesa", "respuesta"], "bandeja",
+                                       "Tafirol, Silvia")
+        if vista.empty:
+            return
+        multi = st.toggle("☑️ Elegir varios", key="bandeja_multi", help="Tildá varios reportes y pasalos juntos a Resueltos.") \
+            if nav != "finalizados" else False
     lista = _orden_de_la_lista(vista, nav == "finalizados")
     ids = list(lista["id"])
     if st.session_state.get("bandeja_sel") not in ids:
@@ -1306,7 +1381,17 @@ def bandeja(clave: str) -> None:
         for p in lista.itertuples()) + "</style>", unsafe_allow_html=True)
     with c_lista, st.container(key="lista_reportes"):
         cuantos = st.session_state.get("bandeja_n", 30)
+        if multi:
+            tildados = [i for i in ids if st.session_state.get(f"multi_{i}")]
+            st.button(f"🏁 Pasar {len(tildados)} a Resueltos", key="multi_resolver", type="primary", use_container_width=True,
+                      disabled=not tildados, on_click=_resolver_varios, args=(tildados,))
         for p in lista.head(cuantos).itertuples():
+            if multi:
+                c_tilde, c_fila = st.columns([1, 9], vertical_alignment="center")
+                c_tilde.checkbox("Elegir", key=f"multi_{p.id}", label_visibility="collapsed")
+                c_fila.button(_etiqueta_fila(p), key=f"fila_{'sel_' if p.id == elegido else ''}{p.id}", use_container_width=True,
+                              on_click=_elegir, args=(p.id,))
+                continue
             st.button(_etiqueta_fila(p), key=f"fila_{'sel_' if p.id == elegido else ''}{p.id}", use_container_width=True,
                       on_click=_elegir, args=(p.id,))
         if len(lista) > cuantos:
