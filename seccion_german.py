@@ -1147,8 +1147,8 @@ ESTILO_BANDEJA = """<style>
 [class*="st-key-form_"] [data-testid="stCheckbox"] { min-height: 2.8rem; display: flex; align-items: center; }
 [class*="st-key-form_"] [data-testid="stFormSubmitButton"] button { min-height: 3.6rem; }
 [class*="st-key-form_"] [data-testid="stFormSubmitButton"] button p { font-size: 1.2rem !important; font-weight: 800; }
-[class*="st-key-borrar_"] button { min-height: 3rem; }
-[class*="st-key-borrar_"] button p { font-size: 1.05rem !important; }
+[class*="st-key-borrar_"] button, .st-key-barra_mensaje button { min-height: 3rem; }
+[class*="st-key-borrar_"] button p, .st-key-barra_mensaje button p { font-size: 1.05rem !important; }
 .st-key-menu_bandeja button p { white-space: nowrap; }
 @media (max-width: 640px) {
   .st-key-menu_bandeja { flex-direction: row !important; flex-wrap: wrap; gap: .4rem !important; }
@@ -1472,7 +1472,7 @@ def bandeja(clave: str) -> None:
     # Plegado (Edu, 27/12/2026): elegida la carpeta se pliega el menú; elegido un mensaje se pliega también la lista y el
     # mensaje ocupa todo el ancho. Es solo CSS sobre lo que ya se dibuja: no suma ninguna lectura de la planilla.
     plegada = bool(st.session_state.get("bandeja_plegada")) and nav not in ("redactar", "enviados")
-    col = ".st-key-cols_bandeja [data-testid='stColumn']"
+    col = ".st-key-cols_bandeja > [data-testid='stLayoutWrapper'] > [data-testid='stHorizontalBlock'] > [data-testid='stColumn']"
     reglas = ""
     if abierto_cel:
         reglas = (f"{col}:nth-child(1), {col}:nth-child(2) {{ display: none !important; }} "
@@ -1560,14 +1560,11 @@ def bandeja(clave: str) -> None:
                 st.rerun()
     with c_detalle, st.container(key="detalle_bandeja"):
         if abierto_cel:  # Anterior y Siguiente, para pasar de uno al otro sin volver a la lista
-            c_v, c_a, c_s = st.columns([3, 2, 2], vertical_alignment="center")
-            c_v.button("◂ Volver a la lista", key="volver_lista", on_click=_volver_a_la_lista, type="primary",
-                       use_container_width=True)
             pos = ids.index(elegido)
-            c_a.button("◂ Anterior", key="vecino_ant", on_click=_vecino, args=(ids, elegido, -1), disabled=pos == 0,
-                       use_container_width=True)
-            c_s.button("Siguiente ▸", key="vecino_sig", on_click=_vecino, args=(ids, elegido, 1), disabled=pos == len(ids) - 1,
-                       use_container_width=True)
+            with st.container(horizontal=True, key="barra_mensaje"):  # (no columnas: el plegado por CSS cuenta las columnas)
+                st.button("◂ Volver a la lista", key="volver_lista", on_click=_volver_a_la_lista, type="primary")
+                st.button("◂ Anterior", key="vecino_ant", on_click=_vecino, args=(ids, elegido, -1), disabled=pos == 0)
+                st.button("Siguiente ▸", key="vecino_sig", on_click=_vecino, args=(ids, elegido, 1), disabled=pos == len(ids) - 1)
         _detalle(next(p for p in lista.itertuples() if p.id == elegido))
 
 
