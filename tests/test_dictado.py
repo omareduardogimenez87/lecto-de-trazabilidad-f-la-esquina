@@ -86,7 +86,7 @@ def test_haberes_mes_por_regla_y_fechas_dictadas():
     r = dictado.entender_haberes("en el recibo de sueldo figuran 12 horas, trabajé 32 horas", datetime.datetime(2026, 12, 27))
     dictado.corregir_haberes(r, "los domingos fueron el 6 y el 13, los feriados el 8 y el 25")
     assert r["dom_dias"] == [6, 13] and r["fer_dias"] == [8, 25]
-    assert any("no cae domingo" in a for a in r["avisos"]) is False or True  # (6 y 13 de noviembre 2026 no son domingos: avisa)
+    assert any("El 6, 13 de noviembre no cae domingo" in a for a in r["avisos"])  # el 6 y el 13 de nov. 2026 no son domingo: avisa
     dictado.corregir_haberes(r, "es del mes de octubre")
     assert r["periodo"][1] == 10 and r["periodo_dicho"]
 
@@ -128,3 +128,12 @@ def test_recibo_pdf_inventado_se_lee_el_mes_y_no_la_fecha_de_pago():
     assert rp.texto_de(pdf, "recibo.pdf").strip() != ""
     assert rp.periodo_del_recibo(pdf, "recibo.pdf") == [(2026, 11)]
     assert rp.periodo_del_recibo(_pdf_con_texto("Cuenta bancaria tapada"), "otro.pdf") == []  # sin período: vale la regla del mes
+
+
+def test_un_id_dictado_con_palabras_da_el_producto_correcto():
+    """El ID 41495 dicho en palabras tiene que ser Bayaspirina x 30 (y no otro producto por un número parecido)."""
+    r = dictado.entender("Faltante. El ID es cuarenta y uno mil cuatrocientos noventa y cinco, en Zafiro figuran 7 y en físico tengo 3.")
+    it = r["items"][0]
+    assert it["nombre"] == "BAYASPIRINA comp.x 30" and it["codigo"] == "7793640000747" and it["id"] == "0000041495"
+    r = dictado.entender("faltante el id es 41, zafiro 5, físico 2")  # el ID 41 no existe: NO se agarra un artículo con código "41"
+    assert r["items"][0]["estado"] == "id_no_esta" and not r["items"][0].get("nombre")

@@ -288,3 +288,33 @@ def test_chat_reclamo_de_haberes_por_dictado_es_solo_horas(tmp_path, monkeypatch
     e = at.session_state["chat_g"]
     assert e["paso"] == "confirmar" and "haberes" in e["tipo"] and "Diferencia: 20 horas" in e["mensaje"]
     assert "$" not in e["mensaje"]  # solo horas: nada de plata
+
+
+def test_chat_texto_libre_se_ofrece_como_otro_y_se_puede_editar(tmp_path, monkeypatch):
+    """Edu (27/12/2026): "Pruebas" a mano ya no da "No te entendí": ofrece mandarlo como Otro; y en el resumen hay ✏️ Editar."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("Pruebas").run()
+    assert at.button(key="chat_g_libre_si") and at.session_state["chat_g"]["libre"] == "Pruebas"
+    at.button(key="chat_g_libre_si").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "confirmar" and "Otro" in e["tipo"] and e["mensaje"] == "Pruebas"
+    at.button(key="chat_g_editar").click().run()  # el mensaje vuelve a la caja, sin repetir los pasos
+    assert at.session_state["chat_g"]["paso"] == "mensaje" and at.session_state["chat_g_txt"] == "Pruebas"
+    at.text_input(key="chat_g_txt").set_value("Pruebas de edición").run()
+    assert at.session_state["chat_g"]["paso"] == "confirmar" and at.session_state["chat_g"]["mensaje"] == "Pruebas de edición"
+
+
+def test_chat_editar_un_faltante_vuelve_a_la_tarjeta(tmp_path, monkeypatch):
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("Faltante. El ID es 41495, en Zafiro figuran 7 y en físico tengo 3.").run()
+    at.button(key="chat_g_d_ok").click().run()
+    assert at.session_state["chat_g"]["paso"] == "confirmar"
+    at.button(key="chat_g_editar").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "verificar" and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA") and e["dict"]["items"][0]["zafiro"] == "7"
+    at.button(key="chat_g_d_ok").click().run()
+    assert at.session_state["chat_g"]["paso"] == "confirmar" and at.session_state["chat_g"]["prod"]["id"] == "0000041495"

@@ -203,6 +203,13 @@ def _tokens_nombre(resto: str) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------------- búsqueda en Zafiro
+def ficha_por_id(id_: str) -> dict | None:
+    """El artículo con ESE ID interno de Zafiro (nunca por un código de barras que se le parezca)."""
+    from lector import zafiro
+    ean = zafiro._por_codigo_interno(zafiro._mtime()).get(str(id_).strip().lstrip("0"))
+    return zafiro.ficha(ean) if ean else None
+
+
 def _con_zafiro(item: dict, buscar) -> None:
     """Completa nombre / ID / código con la lista de Zafiro. El ID o el código exactos mandan; el nombre solo verifica o busca."""
     from lector import zafiro
@@ -210,11 +217,11 @@ def _con_zafiro(item: dict, buscar) -> None:
     ficha = None
     for clave in ("id", "codigo"):
         if item.get(clave):
-            ficha = zafiro.ficha(item[clave])
+            ficha = ficha_por_id(item["id"]) if clave == "id" else (zafiro.ficha(item["codigo"]) if len(item["codigo"]) >= 8 else None)
             if ficha:
                 break
-            if clave == "id":
-                item.setdefault("dudas", []).append(f"El ID {item['id']} no está en la lista de Zafiro: lo dejo como lo dijiste.")
+            etiqueta = "El ID" if clave == "id" else "El código"
+            item.setdefault("dudas", []).append(f"{etiqueta} {item[clave]} no está en la lista de Zafiro: lo dejo como lo dijiste.")
     if ficha:
         item.update(nombre=f"{ficha['producto']} {ficha['presentacion']}".strip(), codigo=ficha["ean"], id=zafiro.id_interno(ficha["ean"]),
                     estado="ok", candidatos=[])

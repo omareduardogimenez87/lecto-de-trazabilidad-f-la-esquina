@@ -392,6 +392,8 @@ components.html(SCRIPT_CARGANDO, height=0)
 import indicador_carga
 indicador_carga.aplicar()  # aviso suave de "cargando" desde la primera apertura (Edu, 27/12/2026)
 components.html(indicador_carga.script_html(), height=0)  # por si no se pudo escribir el index.html
+import boton_ocupado
+components.html(boton_ocupado.SCRIPT, height=0)  # el botón tocado se nota (ruedita) y no se toca dos veces (Edu, 27/12/2026)
 import sin_traductor
 sin_traductor.aplicar()  # corrige el index.html de Streamlit (lang="es", notranslate) para las próximas visitas
 

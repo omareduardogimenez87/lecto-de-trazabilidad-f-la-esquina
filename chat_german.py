@@ -209,11 +209,16 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         e["hist"].append(("bot", MENU_CORTO))
         return
     if paso == "tipo":
+        e.pop("libre", None)
         tipos = _tipos()
         elegido = tipos[int(texto) - 1] if texto.isdigit() and 1 <= int(texto) <= len(tipos) else next(
             (t for t in tipos if bajo and bajo in seccion_german.etiqueta_tipo(t).lower()), None)
         if not elegido:
-            e["hist"].append(("bot", "No te entendí 🙈 Escribí el número de la opción (1 a %d)." % len(tipos)))
+            if texto and not texto.isdigit() and len(texto) >= 3:  # un texto libre: se ofrece mandarlo tal cual como "Otro"
+                e["libre"] = texto
+                e["hist"].append(("bot", "No lo reconocí como una de las opciones. ¿Lo mando tal cual a Germán como 📝 Otro?"))
+            else:
+                e["hist"].append(("bot", "No te entendí 🙈 Escribí el número de la opción (1 a %d)." % len(tipos)))
             return
         e["tipo"], e["prod"], e["items"], e["mensaje"] = elegido, {}, [], ""
         if elegido in seccion_german.TIPOS_CON_PRODUCTOS:
@@ -378,12 +383,24 @@ ESTILO = f"""<style>
 .wa-nuevo {{ background: #DC2626; color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; padding: .05rem .45rem; margin-left: .3rem; }}
 .wa-dia {{ align-self: center; background: #fff; color: #54656f; font-size: .8rem; font-weight: 600; padding: 4px 12px; border-radius: 8px;
   box-shadow: 0 1px 1px rgba(0,0,0,.1); margin: 2px 0 4px; }}
-.wa-b {{ max-width: 82%; padding: 6px 9px 4px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
+.wa-b {{ max-width: 82%; padding: 6px 9px 2px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
   box-shadow: 0 1px 1px rgba(0,0,0,.13); white-space: pre-wrap; color: #111; }}
 .wa-bot {{ background: #fff; align-self: flex-start; border-top-left-radius: 2px; }}
 .wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
+[data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ content: ""; position: fixed; inset: 0; background: #EFEAE2; z-index: 1000002; }}
+@media (min-width: 900px) {{ [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ display: none; }} }}
+.st-key-chat_g_txt [data-testid="stTextInputRootElement"] {{ border: 1px solid #d9dde1 !important; border-radius: 999px !important; background: #fff !important; box-shadow: none !important; overflow: hidden; }}
+.st-key-chat_g_txt [data-testid="stTextInputRootElement"]:focus-within {{ border-color: #8B5A9E !important; }}
+.st-key-chat_g_txt input, .st-key-chat_g_txt input:focus {{ box-shadow: none !important; outline: none !important; }}
+.wa-escribiendo {{ display: inline-flex; gap: 4px; padding: 6px 4px 4px; }}
+.wa-escribiendo span {{ width: 8px; height: 8px; border-radius: 50%; background: #8696a0; animation: wa-punto 1s infinite ease-in-out; }}
+.wa-escribiendo span:nth-child(2) {{ animation-delay: .15s; }} .wa-escribiendo span:nth-child(3) {{ animation-delay: .3s; }}
+@keyframes wa-punto {{ 0%, 60%, 100% {{ transform: translateY(0); opacity: .45; }} 30% {{ transform: translateY(-5px); opacity: 1; }} }}
+.st-key-chat_g_pantalla.chat-ocupado [data-testid="stBaseButton-secondary"], .st-key-chat_g_pantalla.chat-ocupado [data-testid="stBaseButton-primary"],
+.st-key-chat_g_pantalla.chat-ocupado .st-key-chat_g_barra {{ pointer-events: none; opacity: .55; transition: opacity .15s; }}
+.st-key-chat_g_pantalla.chat-ocupado .st-key-chat_g_cab {{ pointer-events: auto; opacity: 1; }}
 .wa-foto {{ display: block; width: min(100%, 300px); height: auto; border-radius: 8px; object-fit: contain; }}
-.wa-h {{ float: right; margin: 6px 0 0 12px; font-size: .68rem; color: #667781; line-height: 1; white-space: nowrap; }}
+.wa-h {{ float: right; margin: 4px 0 -2px 12px; font-size: .68rem; color: #667781; line-height: 1; white-space: nowrap; }}
 .wa-t {{ color: #8696a0; margin-left: 2px; font-size: .8rem; letter-spacing: -2px; }} .wa-t.visto {{ color: #53bdeb; }}
 /* Botones de respuesta, adentro de la conversación (como los de WhatsApp Business) */
 [class*="st-key-chat_g_t"] button, [class*="st-key-chat_g_s"] button, .st-key-chat_g_tal_cual button, .st-key-chat_g_saltar button,
@@ -401,7 +418,7 @@ ESTILO = f"""<style>
 .st-key-chat_g_barra [data-testid="stColumn"]:has([class*="st-key-chat_g_foto_"]), .st-key-chat_g_barra [data-testid="stColumn"]:has(.st-key-chat_g_enviar),
 .chat-g-mic {{ flex: 0 0 2.6rem !important; width: 2.6rem !important; min-width: 2.6rem !important; }}
 .st-key-chat_g_txt input {{ background: #fff !important; border-radius: 999px !important; border: 0 !important; padding: .7rem 1.1rem !important;
-  box-shadow: 0 1px 2px rgba(0,0,0,.2); font-size: 1rem; }}
+  font-size: 1rem; }}
 .st-key-chat_g_txt [data-baseweb="input"], .st-key-chat_g_txt [data-baseweb="base-input"] {{ border-radius: 999px !important; border: 0 !important; background: #fff !important; }}
 .st-key-chat_g_enviar button {{ width: 2.7rem; height: 2.7rem; min-height: 0; padding: 0; border-radius: 50% !important; background: {VERDE_OSCURO} !important;
   border: 0 !important; color: #fff !important; box-shadow: 0 1px 3px rgba(0,0,0,.3); }}
@@ -438,6 +455,62 @@ if (window.parent.__chat_g_in) doc.removeEventListener('input', window.parent.__
 window.parent.__chat_g_in = al_escribir;
 doc.addEventListener('input', al_escribir, true);
 </script>"""
+
+# Edu, 27/12/2026: al tocar o escribir una opción se nota al instante (sin esperar al servidor): aparece tu mensaje, salen los tres
+# puntitos "escribiendo…", y los botones y la caja quedan bloqueados hasta que llega la respuesta. Así no se toca dos veces.
+SCRIPT_OCUPADO = """<script>
+const doc = window.parent.document, w = window.parent;
+let ocupado = false, fin = null, corrio = false;
+const pantalla = () => doc.querySelector('.st-key-chat_g_pantalla');
+const app = () => doc.querySelector('[data-testid="stApp"]');
+const RESPUESTAS = /st-key-chat_g_(t\\d+|s\\d+|saltar|si|no|tal_cual|t_otro_producto|t_fin_\\w+|libre_\\w+|editar|d_ok|d\\d+_c\\d+|d\\d+_c[cd]|d\\d+_pf|dt_\\w+|quien_\\w+)\\b/;
+function limpiar() {
+  ocupado = false; corrio = false; clearTimeout(fin);
+  const p = pantalla(); if (p) p.classList.remove('chat-ocupado');
+  doc.querySelectorAll('.chat-g-falso').forEach(n => n.remove());
+}
+function ocupar(texto) {
+  const p = pantalla(), m = doc.querySelector('.st-key-chat_g_msgs'); if (!p || !m) return;
+  ocupado = true; corrio = false; p.classList.add('chat-ocupado');
+  if (texto) { const y = doc.createElement('div'); y.className = 'wa-in chat-g-falso'; y.innerHTML = '<div class="wa-b wa-yo"></div>'; y.firstChild.textContent = texto; m.appendChild(y); }
+  const t = doc.createElement('div'); t.className = 'wa-in chat-g-falso';
+  t.innerHTML = '<div class="wa-b wa-bot"><span class="wa-escribiendo"><span></span><span></span><span></span></span></div>'; m.appendChild(t);
+  m.scrollTop = m.scrollHeight;
+  clearTimeout(fin); fin = setTimeout(limpiar, 20000);  // por si algo falla, nunca queda trabado
+}
+function revisar() {  // cuando Streamlit termina de procesar, se saca lo falso (llega lo de verdad)
+  const a = app(); if (!a || !ocupado) return;
+  const estado = a.getAttribute('data-test-script-state');
+  if (estado === 'running') corrio = true;
+  else if (corrio) limpiar();
+}
+if (w.__chat_g_ocupado_obs) w.__chat_g_ocupado_obs.disconnect();
+w.__chat_g_ocupado_obs = new MutationObserver(revisar);
+if (app()) w.__chat_g_ocupado_obs.observe(app(), {attributes: true, attributeFilter: ['data-test-script-state']});
+function alTocar(ev) {
+  const b = ev.target.closest && ev.target.closest('.st-key-chat_g_msgs button, .st-key-chat_g_barra button');
+  if (!b || b.closest('[data-testid="stFileUploader"]') || b.classList.contains('chat-g-mic')) return;
+  if (ocupado) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }  // segundo toque: se descarta
+  if (!ev.isTrusted) return;
+  const cont = b.closest('[class*="st-key-chat_g_"]');
+  const clase = cont ? cont.className : '';
+  if (/st-key-chat_g_enviar/.test(clase)) {
+    const c = doc.querySelector('.st-key-chat_g_txt input');
+    if (c && c.value.trim() && w.__chat_g_paso !== 'producto') ocupar(c.value.trim()); else if (c && c.value.trim()) ocupar('');
+  } else ocupar(RESPUESTAS.test(clase) ? b.innerText.replace(/^\\d+\\.\\s*/, '').trim() : '');
+}
+function alEscribir(ev) {
+  if (ev.key !== 'Enter' || !ev.target.closest || !ev.target.closest('.st-key-chat_g_txt')) return;
+  if (ocupado) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  if (!ev.isTrusted || !ev.target.value.trim()) return;
+  ocupar(w.__chat_g_paso === 'producto' ? '' : ev.target.value.trim());
+}
+if (w.__chat_g_ocupado_click) doc.removeEventListener('click', w.__chat_g_ocupado_click, true);
+if (w.__chat_g_ocupado_tecla) doc.removeEventListener('keydown', w.__chat_g_ocupado_tecla, true);
+w.__chat_g_ocupado_click = alTocar; w.__chat_g_ocupado_tecla = alEscribir;
+doc.addEventListener('click', alTocar, true); doc.addEventListener('keydown', alEscribir, true);
+</script>"""
+
 
 # 🎤 del chat: dicta con el reconocimiento de voz del navegador (el mismo recurso de Reportar a Germán). Si el navegador no
 # lo trae, el botón no aparece. Lo dicho se escribe en vivo en la caja; al terminar, queda listo para tocar ➤.
@@ -501,18 +574,33 @@ new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
 SCRIPT_TECLADO = """<script>
 const doc = window.parent.document, w = window.parent, vv = w.visualViewport;
 let ultimoAlto = 0;
+// Chrome de Android: que el teclado ACHIQUE la página (así 100% de alto = lo que se ve) en vez de taparla.
+try {
+  const meta = doc.querySelector('meta[name=viewport]');
+  if (meta && !/interactive-widget/.test(meta.content)) meta.content += ', interactive-widget=resizes-content';
+} catch (err) {}
+function poner(p, k, v) { p.style.setProperty(k, v, 'important'); }
 function ajustar() {
   const p = doc.querySelector('.st-key-chat_g_pantalla');
   if (!p) return;
   const celu = w.matchMedia('(max-width: 899px)').matches;
   if (vv && celu) {
-    p.style.height = vv.height + 'px'; p.style.top = vv.offsetTop + 'px'; p.style.bottom = 'auto';
+    poner(p, 'top', vv.offsetTop + 'px'); poner(p, 'bottom', 'auto'); poner(p, 'height', vv.height + 'px');
+    // se calibra con lo que realmente se ve: el borde de abajo del chat tiene que coincidir con el de abajo del área visible
+    const falta = (vv.offsetTop + vv.height) - p.getBoundingClientRect().bottom;
+    if (Math.abs(falta) > 1) poner(p, 'height', (vv.height + falta) + 'px');
     if (Math.abs(vv.height - ultimoAlto) > 40) {  // se abrió o cerró el teclado: el último mensaje queda a la vista
       ultimoAlto = vv.height;
       const m = doc.querySelector('.st-key-chat_g_msgs');
       if (m) setTimeout(() => { m.scrollTop = m.scrollHeight; }, 60);
     }
-  } else { p.style.height = ''; p.style.top = ''; p.style.bottom = ''; }
+    if (/[?&]debug_chat=1/.test(w.location.search)) {  // para mirar en el celular (con ?debug_chat=1 al final del link)
+      let d = doc.getElementById('chat-g-debug');
+      if (!d) { d = doc.createElement('div'); d.id = 'chat-g-debug'; d.style.cssText = 'position:fixed;left:0;bottom:0;z-index:2000000;background:#000c;color:#0f0;font:11px monospace;padding:2px 4px;pointer-events:none'; doc.body.appendChild(d); }
+      const r = p.getBoundingClientRect();
+      d.textContent = 'vv ' + Math.round(vv.height) + '+' + Math.round(vv.offsetTop) + ' inner ' + w.innerHeight + ' client ' + doc.documentElement.clientHeight + ' panel ' + Math.round(r.top) + '..' + Math.round(r.bottom);
+    }
+  } else { ['top', 'bottom', 'height'].forEach(k => p.style.removeProperty(k)); }
 }
 if (w.__chat_g_ajuste) { clearInterval(w.__chat_g_ajuste); }
 if (vv) { if (w.__chat_g_vv) { vv.removeEventListener('resize', w.__chat_g_vv); vv.removeEventListener('scroll', w.__chat_g_vv); }
@@ -1137,9 +1225,7 @@ def _botones_haberes(e: dict) -> None:
     st.markdown(f"<div style='text-align:center;font-weight:700'>🗓️ Recibo de {dictado.nombre_periodo(r['periodo'])}</div>", unsafe_allow_html=True)
     st.button("◀ Mes anterior", key="chat_g_h_mes_menos", width="stretch", on_click=_h_mes, args=(-1,))
     st.button("Mes siguiente ▶", key="chat_g_h_mes_mas", width="stretch", on_click=_h_mes, args=(1,))
-    cols = st.columns(2)
-    for n, (campo, rot) in enumerate((("recibo", "El recibo dice"), ("total", "Total trabajadas"), ("dom", "Horas domingos"), ("fer", "Horas feriados"))):
-        cols[n % 2].button("✏️ " + rot, key=f"chat_g_h_e_{campo}", width="stretch", on_click=_h_editar, args=(campo,))
+    st.pills("✏️ Corregir un dato", ["El recibo dice", "Total trabajadas", "Horas domingos", "Horas feriados"], key="chat_g_h_ed", on_change=_h_editar_pill)
     a, m = r["periodo"]
     dias = [f"{['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][calendar.weekday(a, m, d)]} {d}" for d in range(1, calendar.monthrange(a, m)[1] + 1)]
     with st.expander("📅 Fechas de domingos y feriados (opcional)"):
@@ -1175,6 +1261,23 @@ def _editar_campo(i: int, campo: str) -> None:
     e["editando"] = (i, campo)
     nombre = dict(CAMPOS_DICTADO)[campo]
     e["hist"].append(("bot", f"✏️ {nombre}: escribilo o dictalo." + (" Solo números." if campo != "nombre" else "")))
+
+
+def _editar_pill(i: int) -> None:
+    llave = f"chat_g_d{i}_ed"
+    rot = st.session_state.get(llave)
+    st.session_state[llave] = None  # queda listo para elegir otro
+    campo = next((c for c, r in CAMPOS_DICTADO if r == rot), None)
+    if campo:
+        _editar_campo(i, campo)
+
+
+def _h_editar_pill() -> None:
+    rot = st.session_state.get("chat_g_h_ed")
+    st.session_state["chat_g_h_ed"] = None
+    campo = {"El recibo dice": "recibo", "Total trabajadas": "total", "Horas domingos": "dom", "Horas feriados": "fer"}.get(rot)
+    if campo:
+        _h_editar(campo)
 
 
 def _confirmar_cuenta(i: int, usar_cuenta: bool) -> None:
@@ -1268,9 +1371,7 @@ def _tarjeta_botones(e: dict) -> None:
             st.button(f"Dejar {c['dicho']} como dije", key=f"chat_g_d{i}_cd", width="stretch", on_click=_confirmar_cuenta, args=(i, False))
         if "fisico" in it.get("propuestos", []):
             st.button(f"✅ Sí, físico {it['fisico']}", key=f"chat_g_d{i}_pf", width="stretch", on_click=_sacar_propuesta, args=(i,))
-        cols = st.columns(len(CAMPOS_DICTADO))
-        for col, (campo, rot) in zip(cols, CAMPOS_DICTADO):
-            col.button("✏️ " + rot, key=f"chat_g_d{i}_e_{campo}", width="stretch", on_click=_editar_campo, args=(i, campo))
+        st.pills("✏️ Corregir un dato", [rot for _, rot in CAMPOS_DICTADO], key=f"chat_g_d{i}_ed", on_change=_editar_pill, args=(i,))
     falta = dictado.pendientes(r)
     st.button("✅ Está bien, seguir" if not falta else "Falta: " + ", ".join(falta), key="chat_g_d_ok", type="primary", width="stretch",
               disabled=bool(falta), on_click=_seguir_dictado)
@@ -1297,6 +1398,9 @@ def _al_enter(persona: dict) -> None:
         e["agregando"] = None
         st.session_state["chat_g_txt"] = ""
         return
+    if texto.strip() and _repetido("texto:" + texto.strip().lower(), 1.2):
+        st.session_state["chat_g_txt"] = ""  # el mismo mensaje dos veces seguidas: la segunda no cuenta
+        return
     if e["paso"] == "verificar":
         _al_enter_dictado(e, texto)
         st.session_state["chat_g_txt"] = ""
@@ -1318,7 +1422,22 @@ def _al_enter(persona: dict) -> None:
     st.session_state["chat_g_txt"] = ""
 
 
+def _repetido(clave: str, ventana: float) -> bool:
+    """Edu, 27/12/2026: un toque (o un texto) repetido a los pocos segundos es el mismo toque con el servidor lento: se descarta.
+    Un botón que ya no está no se puede volver a tocar a propósito, y un mismo texto dos veces en ~1 s no es una respuesta nueva."""
+    import time
+    e = st.session_state.get(CLAVE) or {}
+    ahora = time.monotonic()
+    ant = e.get("_ultimo")
+    if ant and ant[0] == clave and ahora - ant[1] < ventana:
+        return True
+    e["_ultimo"] = (clave, ahora)
+    return False
+
+
 def _al_tocar(n: int) -> None:
+    if _repetido(f"sugerido{n}", 3.0):
+        return
     elegir_sugerido(st.session_state[CLAVE], n)
     st.session_state["chat_g_txt"] = ""
 
@@ -1332,7 +1451,50 @@ def _otro_producto() -> None:
     e["hist"].append(("bot", f"➕ Sumado ({len(e['items'])}). ¿Qué otro artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷."))
 
 
+def _libre_si() -> None:
+    e = st.session_state[CLAVE]
+    texto = e.pop("libre", "")
+    otro = next((t for t in _tipos() if "otro" in t.lower()), None)
+    if texto and otro:
+        _snap(e)
+        e["hist"].append(("yo", "✅ Sí, como Otro"))
+        e["tipo"], e["prod"], e["items"], e["mensaje"] = otro, {}, [], texto
+        _resumir(e)
+
+
+def _libre_no() -> None:
+    e = st.session_state[CLAVE]
+    e.pop("libre", None)
+    e["hist"].append(("bot", MENU_CORTO))
+
+
+# ---------------------------------------------------------------- editar lo cargado antes de enviar (Edu, 27/12/2026)
+def _editar_resumen() -> None:
+    """✏️ Editar, en el resumen final: los artículos vuelven a la tarjeta (con ✏️ por dato) y un mensaje vuelve a la caja."""
+    e = st.session_state[CLAVE]
+    _snap(e)
+    if e["tipo"] in _con_productos():
+        r = {"frase": "(lo que ya cargaste)", "tipo": "reposicion" if "repos" in e["tipo"].lower() else "faltante", "items": [], "observaciones": []}
+        for p in [*e.get("items", []), e["prod"]]:
+            it = {"nombre": p.get("nombre", ""), "id": p.get("id", ""), "codigo": p.get("codigo", ""), "estado": "ok" if p.get("nombre") else "sin_nombre"}
+            if p.get("cantidad") not in (None, "", "-"):
+                it["zafiro"] = p["cantidad"]
+            if p.get("no_encontrado") not in (None, "", "-") and str(p["no_encontrado"]).isdigit():
+                it["faltan"] = int(p["no_encontrado"])
+            if p.get("otros"):
+                it["observaciones"] = [p["otros"]]
+            r["items"].append({k: v for k, v in it.items() if v != ""})
+        e.update(dict=r, paso="verificar", editando=None)
+        e["hist"].append(("bot", "✏️ Dale, editá lo que haga falta con ✏️ y volvé a tocar «Está bien, seguir»."))
+    else:
+        st.session_state["chat_g_txt"] = e.get("mensaje", "")
+        e["paso"] = "mensaje"
+        e["hist"].append(("bot", "✏️ Dale: corregí el mensaje en la caja y mandalo de nuevo."))
+
+
 def _al_tocar_tipo(n: int, persona: dict) -> None:
+    if _repetido(f"tipo{n}", 3.0):
+        return
     avanzar(st.session_state[CLAVE], str(n))
 
 
@@ -1562,6 +1724,9 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
         elif e["paso"] == "verificar" and e.get("dict"):
             st.markdown(_tarjeta(e), unsafe_allow_html=True)
             _tarjeta_botones(e)
+        elif e["paso"] == "tipo" and e.get("libre"):
+            st.button("✅ Sí, mandarlo como Otro", key="chat_g_libre_si", width="stretch", on_click=_libre_si)
+            st.button("↩️ No, elegir una opción", key="chat_g_libre_no", width="stretch", on_click=_libre_no)
         elif e["paso"] == "tipo":
             import seccion_german
             for i, t in enumerate(_tipos()):
@@ -1576,7 +1741,7 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
             if len((st.session_state.get("chat_g_txt") or "").strip()) >= 3:
                 st.button("✏️ Usar lo que escribí, tal cual", key="chat_g_tal_cual", width="stretch",
                           on_click=lambda: usar_lo_escrito(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
-        if hay_que_corregir(e) and not st.session_state.get("chat_g_fin_pregunta"):
+        if hay_que_corregir(e) and e["paso"] != "confirmar" and not st.session_state.get("chat_g_fin_pregunta"):
             st.button("↩️ Corregir mi respuesta anterior", key="chat_g_corregir", width="stretch",
                       on_click=lambda: corregir(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
         if e["paso"] in SALTEOS:
@@ -1591,6 +1756,7 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
                       on_click=lambda: st.session_state.update(chat_g_txt="sí") or _al_enter(persona))
             if e["tipo"] in _con_productos():
                 st.button("➕ Agregar otro producto", key="chat_g_t_otro_producto", width="stretch", on_click=_otro_producto)
+            st.button("✏️ Editar", key="chat_g_editar", width="stretch", on_click=_editar_resumen)
             st.button("✖ No", key="chat_g_no", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="no") or _al_enter(persona))
     import streamlit.components.v1 as components
@@ -1600,6 +1766,7 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
         components.html(SCRIPT_EN_VIVO, height=0)
     components.html(SCRIPT_VOZ_CHAT, height=0)
     components.html(SCRIPT_TECLADO, height=0)
+    components.html(SCRIPT_OCUPADO, height=0)
     with st.container(key="chat_g_barra"):
         c_foto, c_txt, c_env = st.columns([1, 8, 1], vertical_alignment="center")
         with c_foto, st.container(key=f"chat_g_foto_{st.session_state.get('chat_g_ronda', 0)}"):
@@ -1629,6 +1796,7 @@ def _cursor_en_la_caja(paso: str) -> None:
     components.html(f"""<!-- {st.session_state['chat_g_foco']} --><script>
 const doc = window.parent.document, w = window.parent;
 const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
+w.__chat_g_paso = '{paso}';
 w.__chat_g_numerico = {'true' if paso in SOLO_NUMEROS else 'false'};  // el dictado de números pasa a cifras
 const sinFoco = tactil && {'true' if paso == 'tipo' else 'false'};
 let n = 0, listo = sinFoco;
