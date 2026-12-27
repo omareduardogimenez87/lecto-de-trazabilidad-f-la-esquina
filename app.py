@@ -389,6 +389,9 @@ SCRIPT_CARGANDO = (SCRIPT_CARGANDO
                    .replace("__CSS_ANIMACIONES__", "\n".join(a["css"] for a in animaciones_carga.ANIMACIONES)))
 components.html(SCRIPT_CARGANDO, height=0)
 
+import indicador_carga
+indicador_carga.aplicar()  # aviso suave de "cargando" desde la primera apertura (Edu, 27/12/2026)
+components.html(indicador_carga.script_html(), height=0)  # por si no se pudo escribir el index.html
 import sin_traductor
 sin_traductor.aplicar()  # corrige el index.html de Streamlit (lang="es", notranslate) para las próximas visitas
 
@@ -736,7 +739,7 @@ def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> No
 
 
 # Edu, 22/12/2026: íconos de colores y con gracia en todos los ☰ (iguales en todos los links y sesiones).
-IC = {"precios": "🖥️", "entrada": "📥", "tablero": "📊", "experiencia": "😊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
+IC = {"marcaje": "🕒", "precios": "🖥️", "entrada": "📥", "tablero": "📊", "experiencia": "😊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
       "codigos": "🧾", "wifi": "📶", "escaner": "🔎", "sesion": "🔑", "clientes": "🛒", "equipo": "💲",
       "planilla": "📋", "mostrador": "🧑‍⚕️"}
 
@@ -970,6 +973,7 @@ def _entrar_por_dibujo(persona: str | None) -> None:
 
 def _salir_del_perfil() -> None:
     st.session_state["borrar_ficha"] = True  # la compu deja de recordar el perfil
+    st.session_state["borrar_persona"] = True
     en_linea.salir()  # deja de figurar en línea enseguida
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
               "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
@@ -984,12 +988,37 @@ def _salir_del_perfil() -> None:
 # nuevo. Ahora al entrar queda una ficha firmada (12 h) en la dirección y en el navegador de esa compu; al volver,
 # entra solo. Se borra con Salir y deja de valer si se cambia la contraseña.
 _FICHA = "trz_ficha"  # nombre de la cookie (la ficha firmada)
+# 27/12/2026: el marco donde corre el código (srcdoc con sandbox) NO puede mover la página (location.replace queda
+# bloqueado), así que la ficha guardada en el celular se pasa por un campo escondido de Streamlit, como la clave.
 SCRIPT_RECORDAR = """<script>try{
-const p=window.parent, f=p.localStorage.getItem('trz_ficha'), t=+(p.sessionStorage.getItem('trz_intento')||0);
-if(f && Date.now()-t>20000){
-  p.sessionStorage.setItem('trz_intento', String(Date.now()));
-  const u=new URL(p.location.href); u.searchParams.set('f', f); p.location.replace(u.toString());
-}}catch(e){}</script>"""
+const p=window.parent, d=p.document, f=p.localStorage.getItem('trz_ficha');
+if(f){let n=0; const t=setInterval(()=>{
+  const i=d.querySelector('.st-key-ficha_celu input');
+  if(!i&&++n<60) return; clearInterval(t);
+  if(!i||i.dataset.hecho) return; i.dataset.hecho='1';
+  Object.getOwnPropertyDescriptor(p.HTMLInputElement.prototype,'value').set.call(i,f);
+  i.dispatchEvent(new p.Event('input',{bubbles:true}));
+  i.dispatchEvent(new p.KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));
+  i.blur();
+},200);}
+}catch(e){}</script>"""
+# Pasar de un link a otro sin elegir el avatar de nuevo (Edu, 27/12/2026): el nombre de la última persona queda en el
+# celular (no es una clave: es lo mismo que tocar su avatar) y el link de destino la usa solo si esa persona está
+# habilitada ahí. La app principal y Archivados siguen con su clave; Clientes no tiene persona.
+SCRIPT_PERSONA = """<script>try{
+const p=window.parent, d=p.document, v=p.localStorage.getItem('trz_persona');
+if(v){let n=0; const t=setInterval(()=>{
+  const i=d.querySelector('.st-key-persona_celu input');
+  if(!i&&++n<60) return; clearInterval(t);
+  if(!i||i.dataset.hecho) return; i.dataset.hecho='1';
+  Object.getOwnPropertyDescriptor(p.HTMLInputElement.prototype,'value').set.call(i,v);
+  i.dispatchEvent(new p.Event('input',{bubbles:true}));
+  i.dispatchEvent(new p.KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));
+  i.blur();
+},200);}
+}catch(e){}</script>"""
+SCRIPT_BORRAR_PERSONA = """<script>try{window.parent.localStorage.removeItem('trz_persona')}catch(e){}</script>"""
+SCRIPT_BORRAR_FICHA = """<script>try{window.parent.localStorage.removeItem('trz_ficha')}catch(e){}</script>"""
 _COOKIE = "path=/; max-age=%d; samesite=none; secure" % (perfiles.HORAS_RECORDAR * 3600)
 _acaba_de_salir = st.session_state.pop("borrar_ficha", False)
 if _acaba_de_salir:
@@ -997,22 +1026,28 @@ if _acaba_de_salir:
     components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0; samesite=none; secure'}}catch(e){{}}"
                     f"try{{window.parent.localStorage.removeItem('{_FICHA}')}}catch(e){{}}</script>",
                     height=0)
+def _entrar_con_ficha(origen: str | None, del_celu: bool = False) -> bool:
+    """Entra con una ficha firmada y vigente (cookie o guardada en el celular). Devuelve si entró."""
+    nombre = perfiles.leer_ficha(origen, secretos())
+    if nombre in CLAVES_PERFILES and (nombre in PERFILES_LINK_PRINCIPAL
+                                      or links_propios.activo(links_propios.MOSTRADOR)
+                                      or links_propios.activo(links_propios.PRECIOS)):
+        st.session_state.update(perfiles.al_entrar(nombre, perfiles.persona_de_ficha(origen)))
+        if del_celu:
+            st.session_state["recordar"] = True  # vino de "Recordarme": se renueva por otros 90 días
+        return True
+    return False
+
+
+def _ficha_del_celu() -> None:
+    """Llega por el campo escondido (lo llena el código de SCRIPT_RECORDAR con lo guardado en el celular)."""
+    if not _entrar_con_ficha(st.session_state.get("ficha_celu"), True):
+        st.session_state["ficha_mala"] = True  # vencida o anulada: se borra del celular
+
+
 if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_state.get("ficha_leida"):
     st.session_state["ficha_leida"] = True  # solo al abrir; después de Salir no vuelve a entrar sola
-    _nombre_ficha, _persona_ficha = None, None
-    # 26/12/2026 (Edu, urgente): en el celu instalado la cookie no llega (la app corre dentro de otro marco), así que
-    # la ficha también queda guardada en el celular (localStorage) y, si hay, vuelve en la dirección como ?f=.
-    _de_celu = st.query_params.get("f")
-    st.query_params.pop("f", None)
-    for _origen in (_de_celu, st.context.cookies.get(_FICHA)):
-        if not _nombre_ficha and perfiles.leer_ficha(_origen, secretos()):
-            _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
-            if _origen == _de_celu:
-                st.session_state["recordar"] = True  # vino de "Recordarme": se renueva por otros 90 días
-    if _nombre_ficha in CLAVES_PERFILES and (_nombre_ficha in PERFILES_LINK_PRINCIPAL
-                                             or links_propios.activo(links_propios.MOSTRADOR)
-                                             or links_propios.activo(links_propios.PRECIOS)):
-        st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
+    _entrar_con_ficha(st.context.cookies.get(_FICHA))
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
 VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
@@ -1054,7 +1089,12 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
                     ".accesos-links img { width: 100%; height: auto; border-radius: 1.1rem; box-shadow: 0 2px 8px #0003; }</style>",
                     unsafe_allow_html=True)
     components.html(SCRIPT_CLAVE_SOLA, height=0)
-    components.html(SCRIPT_RECORDAR, height=0)
+    if not _acaba_de_salir:
+        with st.container(key="ficha_celu_caja"):
+            st.text_input("ficha", key="ficha_celu", label_visibility="collapsed", on_change=_ficha_del_celu)
+        st.markdown("<style>.st-key-ficha_celu_caja{position:absolute;left:-9999px;height:0;overflow:hidden}</style>",
+                    unsafe_allow_html=True)
+        components.html(SCRIPT_BORRAR_FICHA if st.session_state.pop("ficha_mala", False) else SCRIPT_RECORDAR, height=0)
     st.stop()
 
 PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
@@ -1076,6 +1116,16 @@ if PERFIL and not st.session_state.get("ficha_puesta"):  # recién entró con la
                     else f"window.parent.localStorage.removeItem('{_FICHA}')")
         components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}={_ficha}; {_cookie}'}}catch(e){{}}"
                         f"try{{{_guardar}}}catch(e){{}}</script>", height=0)
+_acaba_de_salir_persona = bool(st.session_state.pop("borrar_persona", False))
+if _acaba_de_salir_persona:
+    st.session_state.pop("persona_guardada", None)
+    components.html(SCRIPT_BORRAR_PERSONA, height=0)
+else:
+    _persona_ahora = st.session_state.get(quien_sos.ACTIVA) or st.session_state.get("pl_quien")
+    if _persona_ahora and _persona_ahora != st.session_state.get("persona_guardada") and _persona_ahora in quien_sos.cargar_usuarios():
+        st.session_state["persona_guardada"] = _persona_ahora
+        components.html(f"<script>try{{window.parent.localStorage.setItem('trz_persona',{json.dumps(_persona_ahora)})}}catch(e){{}}</script>",
+                        height=0)
 # Lo que es de un perfil sin contraseña cargada todavía se sigue viendo como antes (con su clave de adentro).
 _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"}
 
@@ -1252,7 +1302,7 @@ if (!w.__cierraMenu2) {
   doc.addEventListener("click", (e) => {
     if (w.innerWidth > 800 || !e.target.closest) return;
     const t = e.target.closest("[data-testid='stSidebar'] button, [data-testid='stSidebar'] a");
-    if (!t || t.closest("summary, [data-testid='stPopover'], [data-testid='stPopoverButton'], [data-testid='stSidebarCollapseButton'], [data-testid='stDownloadButton']")) return;
+    if (!t || t.closest("summary, .st-key-menu_instaladores, [data-testid='stPopover'], [data-testid='stPopoverButton'], [data-testid='stSidebarCollapseButton'], [data-testid='stDownloadButton']")) return;
     setTimeout(() => {
       const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
       if (b && b.offsetParent !== null) b.click();
@@ -1288,6 +1338,16 @@ if (window.parent.innerWidth <= 800) {
   }, 150);
 }
 </script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
+
+
+def _persona_del_celu(habilitadas: tuple, prefijo: str, al_elegir) -> None:
+    """Igual que tocar el avatar de esa persona, pero solo si está habilitada en este link."""
+    persona = st.session_state.get("persona_celu")
+    if persona and persona in habilitadas:
+        st.session_state[prefijo] = persona
+        st.session_state[quien_sos.ACTIVA] = persona
+        if al_elegir:
+            al_elegir(persona)
 
 
 def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_precios_entrar", al_elegir=None) -> None:
@@ -1347,6 +1407,13 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
             _gente_s = quien_sos.cargar_usuarios()
             quienes = {n: _gente_s[n] for n in links_propios.personas_precios() if n in _gente_s}
             al_elegir = _entrar_por_dibujo
+        if not _acaba_de_salir_persona:  # entra solo con la persona de otro link, si está habilitada acá
+            with st.container(key="persona_celu_caja"):
+                st.text_input("persona", key="persona_celu", label_visibility="collapsed", on_change=_persona_del_celu,
+                              args=(tuple(quienes), prefijo, al_elegir))
+            st.markdown("<style>.st-key-persona_celu_caja{position:absolute;left:-9999px;height:0;overflow:hidden}</style>",
+                        unsafe_allow_html=True)
+            components.html(SCRIPT_PERSONA, height=0)
         quien_sos.botones(quienes, prefijo, al_elegir=al_elegir, titulo="Tocá tu nombre")
         if prefijo == "pl_quien":  # ?mostrador: "Otro" pide el nombre (Edu, 26/12/2026)
             planilla_simple.formulario_otro()
@@ -1354,6 +1421,7 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
 
 def _salir_de_planilla() -> None:
     """Salir de ?mostrador / ?planilla-trazabilidad: vuelve a la pantalla de Iniciar sesión."""
+    st.session_state["borrar_persona"] = True
     for k in [k for k in st.session_state if str(k) in ("pl_quien", "persona_activa", "pl_escaner", "pl_reporte") or re.match(r"(pl_quien|activa)_", str(k))]:
         st.session_state.pop(k, None)
 
@@ -1651,6 +1719,7 @@ COLORES_MENUS = {
     "modo_entrada": ("#5B6ED6", "#eceefb", "#3a479a", []),
     "modo_tablero": ("#0F8B8D", "#e3f4f4", "#0b5f61", []),
     "modo_experiencia": ("#E08A1E", "#fdf1e0", "#8a5410", []),
+    "modo_marcaje": ("#2E9E5B", "#e6f6ec", "#1e6b3c", []),
 }
 
 
@@ -1677,7 +1746,7 @@ def estilo_de_colores() -> str:
 st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 
-DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero", "modo_experiencia")
+DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero", "modo_experiencia", "modo_marcaje")
 
 # Cada sección es su propia página (pedido de Edu, 7/12/2026): al tocarla se ve solo ella, con el Asistente
 # siempre arriba, y al final dos cuadros para ir directo a las otras secciones del perfil + 🏠 Menú principal.
@@ -1690,7 +1759,9 @@ SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad
              # 20/12/2026 (Edu): tablero, alertas, uso por persona y modo rápido: solo en el ☰ Menú del perfil Omar.
              "modo_tablero": ("tablero", "📊 Tablero de información"),
              # 24/12/2026 (Edu): resultados de la encuesta de clientes, a un toque en el ☰ Menú del perfil Omar.
-             "modo_experiencia": ("experiencia", "😊 Experiencia de clientes")}
+             "modo_experiencia": ("experiencia", "😊 Experiencia de clientes"),
+             # 27/12/2026 (Edu): marcar entrada y salida por ubicación; PRUEBA solo para Omar.
+             "modo_marcaje": ("marcaje", "🕒 Marcar entrada y salida")}
 if perfiles.yo(PERFIL) == "Germán":  # Edu, 19/12/2026: para Germán su sección principal se llama Bandeja de Entrada
     SECCIONES["modo_german"] = ("reportes", "📥 Bandeja de Entrada")
 
@@ -1703,6 +1774,8 @@ def secciones_del_perfil() -> list[str]:
             return ve("validar")
         if que == "tablero":
             return perfiles.yo(PERFIL) == "Omar"
+        if que == "marcaje":
+            return perfiles.yo(PERFIL) == "Omar"
         if que == "experiencia":  # Edu, 27/12/2026: Germán ROC también ve las opiniones (sin nombre ni celular de los clientes)
             return perfiles.yo(PERFIL) in ("Omar", "Germán")
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
@@ -1713,7 +1786,7 @@ def secciones_del_perfil() -> list[str]:
 
 # Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
 _SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada", "tablero": "modo_tablero",
-                "experiencia": "modo_experiencia"}
+                "experiencia": "modo_experiencia", "marcaje": "modo_marcaje"}
 def _reportes_por_chat() -> bool:
     """Edu, 27/12/2026: quien no recibe los reportes (todo el equipo menos Germán ROC y Omar, que ve la bandeja) reporta solo por el
     chat flotante: "Reportar a Germán" ya no figura en sus menús ni atajos."""
@@ -1742,6 +1815,13 @@ LINK_MOSTRADOR = links_propios.activo(links_propios.MOSTRADOR) and bool(PERFIL) 
 if LINK_MOSTRADOR and not any(st.session_state.get(k) for k in DESPLEGABLES):
     st.session_state["modo_trazabilidad"] = True
 PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
+# Edu, 27/12/2026: en el inicio limpio los botones grandes (Precios, Reportes, Trazabilidad) NO se dibujan (desplegable()
+# sale antes) y el estilo que los esconde va acá, al principio: antes llegaba al final de la pasada y mientras tanto
+# se veían unos segundos y después desaparecían.
+INICIO_LIMPIO = not PAGINA and SOLO_ASISTENTE
+if INICIO_LIMPIO:
+    st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
+                unsafe_allow_html=True)
 
 # Fondos difuminados (pedido de Edu, 11/12/2026): una foto para el menú principal (frente de la farmacia), otra
 # para Gestión de Precios (góndola con -50%) y otra para Trazabilidad (cajas con GTIN y serie). Ya vienen
@@ -1749,7 +1829,7 @@ PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secci
 # "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
 FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
-            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada"}
+            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada", "modo_marcaje": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
 if links_propios.activo(links_propios.WEB):  # Mostrador Web (Edu, 26/12/2026): fondo difuso con WhatsApp y carritos, en todas las pantallas
     _FONDO = IMAGENES / "fondo_mostrador_web.jpg"
@@ -1772,7 +1852,7 @@ if _FONDO.exists():
 
 
 _SECCION_LINK = {"modo_trazabilidad": "trazabilidad", "modo_precios": "precios", "modo_german": "reportes",
-                 "modo_entrada": "entrada", "modo_tablero": "tablero", "modo_experiencia": "experiencia"}
+                 "modo_entrada": "entrada", "modo_tablero": "tablero", "modo_experiencia": "experiencia", "modo_marcaje": "marcaje"}
 
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
@@ -1781,6 +1861,8 @@ def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool
     abierto = bool(st.session_state.get(clave))
     if PAGINA and clave != PAGINA:  # está abierta otra página: este botón no se ve (va abajo, en los cuadros)
         return False
+    if INICIO_LIMPIO:  # inicio limpio: los botones no se ven (están en el menú ☰), así que ni se dibujan
+        return abierto
 
     def cambiar():
         st.session_state[clave] = not st.session_state.get(clave)
@@ -4879,7 +4961,7 @@ def ir_a_herramienta(clave: str) -> None:
 # también se puede abrir en otra ventana (la ficha hace que entre sola).
 # Edu, 20/12/2026: un solo ícono por opción, igual en todos los menús ☰ (links y sesiones).
 _ICONO_SECCION = {"modo_trazabilidad": IC["trazabilidad"], "modo_precios": IC["precios"], "modo_german": IC["german"],
-                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"], "modo_experiencia": IC["experiencia"]}
+                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"], "modo_experiencia": IC["experiencia"], "modo_marcaje": IC["marcaje"]}
 if perfiles.yo(PERFIL) == "Germán":
     _ICONO_SECCION["modo_german"] = IC["entrada"]  # su Bandeja de Entrada
 
@@ -5091,7 +5173,25 @@ def seccion_experiencia() -> None:
         experiencia.mostrar("omar_menu", abierto=True, resumen_primero=perfiles.yo(PERFIL) == "Germán")
 
 
+def seccion_marcaje() -> None:
+    """🕒 Marcar entrada y salida por ubicación (Edu, 27/12/2026): prueba solo para Omar."""
+    if not desplegable("modo_marcaje", "🕒 Marcar entrada y salida", "Entrada y salida con la ubicación de la farmacia"):
+        return
+    with st.container(key="cuerpo_marcaje"):
+        import marcaje_ui
+
+        try:
+            from lector import turnos as _turnos
+
+            _hor = _turnos.turnos("Omar")
+        except Exception:
+            _hor = []
+        marcaje_ui.mostrar("Omar", _hor)
+
+
 with zona_entrada:
+    if "modo_marcaje" in secciones_del_perfil():
+        seccion_marcaje()
     if "modo_tablero" in secciones_del_perfil():
         seccion_tablero()
     if "modo_experiencia" in secciones_del_perfil():
