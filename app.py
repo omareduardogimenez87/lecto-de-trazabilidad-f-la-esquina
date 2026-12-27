@@ -1252,7 +1252,7 @@ if (!w.__cierraMenu2) {
   doc.addEventListener("click", (e) => {
     if (w.innerWidth > 800 || !e.target.closest) return;
     const t = e.target.closest("[data-testid='stSidebar'] button, [data-testid='stSidebar'] a");
-    if (!t || t.closest("summary, [data-testid='stPopover'], [data-testid='stPopoverButton'], [data-testid='stSidebarCollapseButton'], [data-testid='stDownloadButton']")) return;
+    if (!t || t.closest("summary, .st-key-menu_instaladores, [data-testid='stPopover'], [data-testid='stPopoverButton'], [data-testid='stSidebarCollapseButton'], [data-testid='stDownloadButton']")) return;
     setTimeout(() => {
       const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
       if (b && b.offsetParent !== null) b.click();

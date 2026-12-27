@@ -1,3 +1,4 @@
+from pathlib import Path
 import base64
 import io
 import re
@@ -76,3 +77,12 @@ def test_datos_celular_por_link(monkeypatch):
         assert lp.datos_celular()["clave"] == clave, param
     monkeypatch.setattr(lp.st, "query_params", {})
     assert lp.datos_celular()["clave"] == "principal"
+
+
+def test_celular_sin_qr_y_el_menu_no_se_cierra_al_tocar_celular():
+    """Edu, 27/12/2026: en el celular el menú se cerraba al tocar "Celular" (el oyente que cierra el ☰ lo tomaba por un botón de
+    opción). Ahora el desplegable de Instaladores queda afuera y la opción Celular solo trae Abrir + pasos, sin QR."""
+    src = (Path(__file__).resolve().parent.parent / "app.py").read_text(encoding="utf-8")
+    assert ".st-key-menu_instaladores" in src.split("def _oyente_cerrar_menu")[1].split("</script>")[0]
+    ui = (Path(__file__).resolve().parent.parent / "instaladores_ui.py").read_text(encoding="utf-8")
+    assert "popover" not in ui and "_qr_svg" not in ui and "Agregar a la pantalla principal" in ui and "Agregar a inicio" in ui
