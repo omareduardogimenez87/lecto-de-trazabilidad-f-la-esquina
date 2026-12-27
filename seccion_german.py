@@ -797,7 +797,9 @@ def _ver_foto_pedido(p) -> None:
     datos = fotos_reportes.leer_recibo(p.id) if es_recibo else fotos_reportes.leer(p.id, p.foto)
     if datos and es_recibo:
         st.caption("📎 Recibo adjunto: se borra al resolver el reclamo o a los 2 meses como máximo.")
-    if datos:
+    if datos and datos[:4] == b"%PDF":
+        st.download_button("📄 Abrir el recibo (PDF)", datos, file_name="recibo.pdf", mime="application/pdf", key=f"pdf_{p.id}")
+    elif datos:
         st.image(datos, width=420)
     else:
         st.caption("📸 (la foto no está disponible)")

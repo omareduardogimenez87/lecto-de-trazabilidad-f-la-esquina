@@ -311,3 +311,20 @@ def test_el_recibo_de_haberes_va_a_su_lugar_y_la_bandeja_lo_abre(tmp_path, monke
     assert fr.leer_recibo(r["id"]) == base64.b64decode(grande)  # lo abre la bandeja con leer_recibo
     assert fr.leer(r["id"], fr.MARCA) is None  # y no está como foto común
     assert fr.borrar_recibos([r["id"]]) == 0 and fr.leer_recibo(r["id"]) is None  # al resolver se borra
+
+
+def test_el_recibo_en_pdf_se_guarda_y_lo_ve_quien_lo_mando(tmp_path, monkeypatch):
+    import base64
+
+    import fotos_reportes as fr
+    from lector import registro
+    monkeypatch.setattr(registro, "_planilla", None)
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    monkeypatch.setattr(fr, "ARCHIVO", tmp_path / "fotos.csv")
+    fr._leer_trozos.clear()
+    pdf = b"%PDF-1.4 recibo de prueba inventado " + b"x" * 500
+    e = cg.estado_nuevo("Silvia")
+    e["foto"] = base64.b64encode(pdf).decode()
+    r = cg._guardador({"nombre": "Silvia B.", "puesto": "Mostrador"}, e)("💰 Reclamo diferencias en haberes/hs extras", "Período: noviembre 2026")
+    assert fr.leer_recibo(r["id"]) == pdf
+    assert r["id"] in fr.dias_de_recibos()

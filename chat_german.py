@@ -154,7 +154,7 @@ def _snap(e: dict) -> None:
     import copy
     if e["paso"] == "tipo":
         e["pila"] = []
-    e.setdefault("pila", []).append(copy.deepcopy({k: e.get(k) for k in ("paso", "tipo", "prod", "items", "mensaje", "sugeridos", "dict")}))
+    e.setdefault("pila", []).append(copy.deepcopy({k: e.get(k) for k in ("paso", "tipo", "prod", "items", "mensaje", "sugeridos", "dict")}) | {"hi": len(e["hist"])})
     del e["pila"][:-15]
 
 
@@ -386,6 +386,8 @@ ESTILO = f"""<style>
 .wa-b {{ max-width: 82%; padding: 6px 9px 2px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
   box-shadow: 0 1px 1px rgba(0,0,0,.13); white-space: pre-wrap; color: #111; }}
 .wa-bot {{ background: #fff; align-self: flex-start; border-top-left-radius: 2px; }}
+[class*="st-key-chat_g_eb_"]:not(.st-key-chat_g_eb_si):not(.st-key-chat_g_eb_no) {{ display: none !important; }}
+.wa-edit {{ cursor: pointer; }}
 .wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
 [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ content: ""; position: fixed; inset: 0; background: #EFEAE2; z-index: 1000002; }}
 @media (min-width: 900px) {{ [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ display: none; }} }}
@@ -463,7 +465,7 @@ const doc = window.parent.document, w = window.parent;
 let ocupado = false, fin = null, corrio = false;
 const pantalla = () => doc.querySelector('.st-key-chat_g_pantalla');
 const app = () => doc.querySelector('[data-testid="stApp"]');
-const RESPUESTAS = /st-key-chat_g_(t\\d+|s\\d+|saltar|si|no|tal_cual|t_otro_producto|t_fin_\\w+|libre_\\w+|editar|d_ok|d\\d+_c\\d+|d\\d+_c[cd]|d\\d+_pf|dt_\\w+|quien_\\w+)\\b/;
+const RESPUESTAS = /st-key-chat_g_(t\\d+|s\\d+|saltar|si|no|tal_cual|t_otro_producto|t_fin_\\w+|libre_\\w+|editar|eb_(?:si|no)|d_ok|d\\d+_c\\d+|d\\d+_c[cd]|d\\d+_pf|dt_\\w+|quien_\\w+)\\b/;
 function limpiar() {
   ocupado = false; corrio = false; clearTimeout(fin);
   const p = pantalla(); if (p) p.classList.remove('chat-ocupado');
@@ -940,10 +942,33 @@ def _agregar_a(id_pedido: str, titulo: str) -> None:
                              "(Para no agregar nada, escribí cancelar.)"))
 
 
+def _mis_recibos_ui(nombre: str) -> None:
+    """Quien mandó un reclamo de haberes puede abrir el recibo que subió (para comprobar qué adjuntó)."""
+    import fotos_reportes
+    try:
+        con_recibo = set(fotos_reportes.dias_de_recibos())
+        mios = [r for r in _mis_pedidos(nombre) if "haberes" in r["tipo"].lower() and r["id"] in con_recibo][:3]
+    except Exception:
+        return
+    if not mios:
+        return
+    with st.expander("📎 Ver el recibo que adjunté", expanded=False):
+        for r in mios:
+            st.caption(f"Reclamo del {_fecha_corta_hist(r['fecha'])}")
+            datos = fotos_reportes.leer_recibo(r["id"])
+            if datos and datos[:4] == b"%PDF":
+                st.download_button("📄 Abrir el PDF", datos, file_name="recibo.pdf", mime="application/pdf", key=f"chat_g_pdf_{r['id']}")
+            elif datos:
+                st.image(datos, width=300)
+            else:
+                st.caption("(el recibo ya no está: se borra al resolverse o a los 2 meses)")
+
+
 def _acciones_ui(persona: dict, e: dict) -> None:
     if e["paso"] != "tipo":
         return
     nombre = persona["nombre"]
+    _mis_recibos_ui(nombre)
     for i, (que, r) in enumerate(_acciones_pendientes(nombre)):
         tipo = html.escape(r["tipo"])
         if que == "resuelto":
@@ -1050,10 +1075,73 @@ def _html(e: dict) -> str:
         if i == e.get("foto_i") and e.get("foto_prev"):  # la foto, en un globo de buen tamaño
             return f'<img class="wa-foto" src="data:image/jpeg;base64,{e["foto_prev"]}"><br>{html.escape(t)}'
         return html.escape(t)
+    editables = _editables(e)
     burbujas = '<div class="wa-dia">Hoy</div>' + "".join(
-        f'<div class="wa-b wa-{q}">{_cuerpo(i, t)}<span class="wa-h">{horas[i]}{_tildes(e, i) if q == "yo" else ""}</span></div>'
+        f'<div class="wa-b wa-{q}{" wa-edit" if i in editables and q == "yo" else ""}"{f" data-eb={i}" if i in editables and q == "yo" else ""}>{_cuerpo(i, t)}'
+        f'<span class="wa-h">{"✏️ " if i in editables and q == "yo" else ""}{horas[i]}{_tildes(e, i) if q == "yo" else ""}</span></div>'
         for i, (q, t) in enumerate(e["hist"]))
     return f'<div class="wa-in">{burbujas}</div>'
+
+
+# ---- Editar tocando una burbuja mía antes de enviar (Edu, 27/12/2026) ----
+def _editables(e: dict) -> set:
+    """Índices de las burbujas mías que se pueden editar: las de un reporte sin enviar (no las ya enviadas)."""
+    if e["paso"] in ("tipo", "fin") or e.get("editar_i") is not None:
+        return set()
+    return {s["hi"] for s in e.get("pila", []) if "hi" in s and s["hi"] < len(e["hist"]) and e["hist"][s["hi"]][0] == "yo"}
+
+
+def _editar_burbuja(i: int) -> None:
+    e = st.session_state[CLAVE]
+    if i not in _editables(e):
+        return
+    despues = [j for j in range(i + 1, len(e["hist"])) if e["hist"][j][0] == "yo"]
+    if despues:  # lo que sigue se vuelve a contestar: se avisa antes
+        e["editar_i"] = i
+        e["hist"].append(("bot", f"⚠️ Si editás ese mensaje, hay que volver a contestar lo que vino después ({len(despues)} respuesta"
+                                 f"{'s' if len(despues) > 1 else ''}). ¿Seguimos?"))
+    else:
+        _aplicar_edicion(i)
+
+
+def _aplicar_edicion(i: int) -> None:
+    e = st.session_state[CLAVE]
+    e.pop("editar_i", None)
+    pila = e.get("pila", [])
+    k = next((n for n, s in enumerate(pila) if s.get("hi") == i), None)
+    if k is None:
+        return
+    antes = pila[k]
+    texto = e["hist"][i][1]
+    e.update({c: antes[c] for c in ("paso", "tipo", "prod", "items", "mensaje", "sugeridos", "dict")})
+    del pila[k:]
+    del e["hist"][i:]
+    del e.get("horas", [])[i:]
+    if (e.get("foto_i") or 0) >= i:
+        for c in ("foto", "foto_prev", "foto_i", "foto_pdf"):
+            e.pop(c, None)
+    e.pop("libre", None)
+    st.session_state["chat_g_txt"] = "" if texto in ("-",) or texto.startswith(("✅", "📸", "📄")) else texto
+    e["hist"].append(("bot", "✏️ Dale, corregilo y mandalo de nuevo.\n" + _pregunta_de(e)))
+
+
+def _cancelar_edicion() -> None:
+    e = st.session_state[CLAVE]
+    e.pop("editar_i", None)
+    e["hist"].append(("bot", "Ok, lo dejamos como estaba."))
+
+
+SCRIPT_EDITAR = """<script>
+const doc = window.parent.document;
+if (window.parent.__chat_g_eb) doc.removeEventListener('click', window.parent.__chat_g_eb, true);
+window.parent.__chat_g_eb = function (ev) {
+  const b = ev.target.closest && ev.target.closest('.st-key-chat_g_msgs .wa-edit[data-eb]');
+  if (!b || !ev.isTrusted) return;
+  const boton = doc.querySelector('.st-key-chat_g_eb_' + b.getAttribute('data-eb') + ' button');
+  if (boton) boton.click();
+};
+doc.addEventListener('click', window.parent.__chat_g_eb, true);
+</script>"""
 
 
 def _guardador(persona: dict, e: dict):
@@ -1071,7 +1159,7 @@ def _guardador(persona: dict, e: dict):
                         fotos_reportes.guardar(r["id"], grande)
                 except Exception:
                     pass  # el reporte ya quedó; sin la foto se avisa en la bandeja
-            for k in ("foto", "foto_prev", "foto_i"):
+            for k in ("foto", "foto_prev", "foto_i", "foto_pdf"):
                 e.pop(k, None)  # la foto va con este reporte; el próximo arranca sin foto
             _mis_pedidos.clear()  # el reporte nuevo aparece enseguida en "Mis reportes"
             return r
@@ -1193,15 +1281,21 @@ def _h_recibo() -> None:
         return
     datos = archivo.getvalue()
     es_pdf = archivo.name.lower().endswith(".pdf") or datos[:4] == b"%PDF"
-    if not es_pdf:  # la foto o captura queda adjunta al reclamo, igual que las demás fotos del chat
+    if es_pdf:  # el PDF se guarda tal cual (hasta 3 MB) como recibo del reclamo
+        import base64
+        if len(datos) <= 3_000_000:
+            e["foto"], e["foto_prev"], e["foto_pdf"] = base64.b64encode(datos).decode("ascii"), "", True
+            e["hist"].append(("yo", "📄 Recibo (PDF)"))
+            e["foto_i"] = len(e["hist"]) - 1
+        else:
+            e["hist"].append(("bot", "📄 El PDF pesa más de 3 MB y no lo pude adjuntar. Probá con una captura de pantalla."))
+    else:  # la foto o captura queda adjunta al reclamo, igual que las demás fotos del chat
         import fotos_reportes
         grande, previa = fotos_reportes.preparar(datos)
         if grande:
             e["foto"], e["foto_prev"] = grande, previa
             e["hist"].append(("yo", "📸 Recibo"))
             e["foto_i"] = len(e["hist"]) - 1
-    else:
-        e["hist"].append(("bot", "📄 El PDF no se adjunta todavía (lo uso solo para ver de qué mes es): mostrale el recibo a Germán en persona."))
     periodos = recibo_periodo.periodo_del_recibo(datos, archivo.name)
     if not periodos:
         e["hist"].append(("bot", "No pude ver de qué mes es el recibo. Dejé el mes por la fecha de hoy: si no es, cambialo con ◀ ▶."))
@@ -1533,7 +1627,7 @@ def _al_foto() -> None:
 
 def _sacar_foto() -> None:
     e = st.session_state[CLAVE]
-    for k in ("foto", "foto_prev", "foto_i"):
+    for k in ("foto", "foto_prev", "foto_i", "foto_pdf"):
         e.pop(k, None)
     e["hist"].append(("bot", "Listo, saqué la foto del reporte."))
 
@@ -1712,6 +1806,11 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
         if not ajena:
             _acciones_mensajes(persona)
         st.markdown(_html(e), unsafe_allow_html=True)
+        for _i in sorted(_editables(e)):
+            st.button("✏️", key=f"chat_g_eb_{_i}", on_click=_editar_burbuja, args=(_i,))
+        if e.get("editar_i") is not None:
+            st.button("✏️ Sí, editar", key="chat_g_eb_si", width="stretch", on_click=lambda: _aplicar_edicion(e["editar_i"]))
+            st.button("↩️ No, dejarlo", key="chat_g_eb_no", width="stretch", on_click=_cancelar_edicion)
         if e["paso"] == "tipo" and len(e["hist"]) <= 2:
             _selector_persona(persona, ajena, dueno)
         if st.session_state.get("chat_g_fin_pregunta"):
@@ -1767,6 +1866,7 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
     components.html(SCRIPT_VOZ_CHAT, height=0)
     components.html(SCRIPT_TECLADO, height=0)
     components.html(SCRIPT_OCUPADO, height=0)
+    components.html(SCRIPT_EDITAR, height=0)
     with st.container(key="chat_g_barra"):
         c_foto, c_txt, c_env = st.columns([1, 8, 1], vertical_alignment="center")
         with c_foto, st.container(key=f"chat_g_foto_{st.session_state.get('chat_g_ronda', 0)}"):

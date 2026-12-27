@@ -318,3 +318,22 @@ def test_chat_editar_un_faltante_vuelve_a_la_tarjeta(tmp_path, monkeypatch):
     assert e["paso"] == "verificar" and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA") and e["dict"]["items"][0]["zafiro"] == "7"
     at.button(key="chat_g_d_ok").click().run()
     assert at.session_state["chat_g"]["paso"] == "confirmar" and at.session_state["chat_g"]["prod"]["id"] == "0000041495"
+
+
+def test_chat_editar_tocando_una_burbuja(tmp_path, monkeypatch):
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("Sugerencia").run()
+    e = at.session_state["chat_g"]
+    if e["paso"] == "tipo":
+        at.button(key="chat_g_libre_si").click().run() if "libre" in e else None
+    e = at.session_state["chat_g"]
+    i = sorted(s["hi"] for s in e["pila"])[0]
+    assert e["hist"][i][0] == "yo" and at.button(key=f"chat_g_eb_{i}")
+    at.button(key=f"chat_g_eb_{i}").click().run()
+    e = at.session_state["chat_g"]
+    if e.get("editar_i") is not None:
+        at.button(key="chat_g_eb_si").click().run()
+        e = at.session_state["chat_g"]
+    assert len(e["hist"]) <= i + 1 and e["hist"][-1][0] == "bot" and "corregilo" in e["hist"][-1][1]
