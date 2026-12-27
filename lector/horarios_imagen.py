@@ -126,17 +126,27 @@ def normalizar_horario(texto: str) -> str:
     return " / ".join(tramos)
 
 
-def _dia_a_dia(texto: str, anio: int) -> list[date]:
+def _fecha_cercana(d: int, m: int, ref: date) -> date | None:
+    """La fecha d/m del año que cae más cerca de `ref` (un horario de fin de año puede traer el 1/1 del año que viene)."""
+    cand = []
+    for y in (ref.year - 1, ref.year, ref.year + 1):
+        try:
+            cand.append(date(y, m, d))
+        except ValueError:
+            pass
+    return min(cand, key=lambda x: abs((x - ref).days)) if cand else None
+
+
+def _dia_a_dia(texto: str, ref: date) -> list[date]:
     """'SABADO 26/12' → [26/12] · 'DEL 28/12 AL 31/12 (01/01 no se trabaja)' → [28, 29, 30, 31]. Las fechas
     que aparecen entre paréntesis ('01/01 no se trabaja') no cuentan como días trabajados."""
     t = re.sub(r"\([^)]*\)", " ", texto)
     f = re.findall(r"(\d{1,2})\s*/\s*(\d{1,2})", t)
     out: list[date] = []
     for d, m in f:
-        try:
-            out.append(date(anio, int(m), int(d)))
-        except ValueError:
-            pass
+        x = _fecha_cercana(int(d), int(m), ref)
+        if x:
+            out.append(x)
     if len(out) >= 2 and re.search(r"\bal\b", plano(t)):
         a, b = out[0], out[1]
         if 0 <= (b - a).days <= 10:
@@ -196,8 +206,15 @@ def _cuadricula(img: Image.Image) -> tuple[list[int], list[int]]:
     """Posición (en píxeles) de las líneas negras: columnas y filas de la tabla."""
     a = np.asarray(img.convert("L")).astype(int)
     alto, ancho = a.shape
-    negro = a < 60  # solo el negro de las líneas (los colores de los puestos no cuentan)
-    cols = _grupos([x for x in range(ancho) if negro[:, x].mean() > 0.35])
+    oscuro = a < 90
+    # una línea de la tabla es una raya negra casi continua; las letras son rayas cortas
+    def corrida(v) -> int:
+        mejor = actual = 0
+        for e in v:
+            actual = actual + 1 if e else 0
+            mejor = max(mejor, actual)
+        return mejor
+    cols = _grupos([x for x in range(ancho) if corrida(oscuro[:, x]) >= 0.25 * alto])
     # las filas se buscan solo de la columna de nombres para la derecha: PUESTO tiene casillas unidas
     x0 = cols[1] if len(cols) > 1 else ancho // 4
     banda = a[:, min(x0 + 4, ancho - 2):] < 90
@@ -205,7 +222,7 @@ def _cuadricula(img: Image.Image) -> tuple[list[int], list[int]]:
     return cols, filas
 
 
-def leer_imagen(datos: bytes, candidatos: list[str], anio: int) -> Lectura:
+def leer_imagen(datos: bytes, candidatos: list[str], hoy: date) -> Lectura:
     """Lee la imagen del horario. `candidatos` = la gente que figura en la tabla de horarios actual."""
     lec = Lectura()
     if not disponible():
@@ -238,9 +255,9 @@ def leer_imagen(datos: bytes, candidatos: list[str], anio: int) -> Lectura:
         horas_a = _ocr(_recorte(img, c_hor[0], y0, c_hor[1], y1), lista=WHITELIST)
         # fila de título (SABADO 26/12, DEL 28/12 AL 31/12): no es una persona
         titulo = _ocr(_recorte(img, c_nom[0], y0, ancho - 1, y1), psm=7)
-        fechas = _dia_a_dia(titulo, anio) if re.search(r"\d{1,2}\s*/\s*\d{1,2}", titulo) else []
+        fechas = _dia_a_dia(titulo, hoy) if re.search(r"\d{1,2}\s*/\s*\d{1,2}", titulo) else []
         if not fechas and y0 == 0:
-            fechas = _dia_a_dia(_ocr(_recorte(img, 0, y0, ancho - 1, y1)), anio)
+            fechas = _dia_a_dia(_ocr(_recorte(img, 0, y0, ancho - 1, y1)), hoy)
         es_titulo = bool(fechas) and par < UMBRAL_SEGURO
         es_persona = not es_titulo and par >= UMBRAL_DUDOSO and bool(re.search(r"\d", horas_a))
         if es_titulo:
@@ -276,3 +293,65 @@ def leer_imagen(datos: bytes, candidatos: list[str], anio: int) -> Lectura:
     if any(not f.dias for f in lec.filas):
         lec.avisos.append("No pude leer la fecha de alguna fila: poné el día a mano.")
     return lec
+
+
+# ------------------------------------------------------------ de lo leído a la tabla de horarios
+SIN_DATO = "—"
+CELDA_OK = re.compile(r"^(\d{1,2}(:\d{2})?–\d{1,2}(:\d{2})?)( / \d{1,2}(:\d{2})?–\d{1,2}(:\d{2})?)*$")
+ESPECIALES = {"VAC", "FRANCO", "COMP", SIN_DATO}
+
+
+def etiqueta_dia(d: date) -> str:
+    return f"{DIAS[d.weekday()]} {d.day}"
+
+
+def celda_valida(c: str) -> bool:
+    c = (c or "").strip()
+    return c.upper() in ESPECIALES or bool(CELDA_OK.match(c))
+
+
+def armar_tabla(lecturas: list[Lectura], actuales: list[list[str]], inicio: date) -> tuple[list[list[str]], list[str], list[str]]:
+    """(filas, avisos, dudas por fila): la tabla de 7 días desde `inicio`. Parte de la gente de la tabla actual (todos
+    en '—'), pone los horarios leídos y suma como filas nuevas a las personas que no estaban. Fila = [persona, puesto,
+    dia1..dia7]. Lo que la imagen no trae queda en '—'."""
+    dias = [inicio + timedelta(days=i) for i in range(7)]
+    filas = [[f[0], f[1]] + [SIN_DATO] * 7 for f in actuales]
+    dudas = [""] * len(filas)
+    avisos: list[str] = []
+    fuera = set()
+    for lec in lecturas:
+        for f in lec.filas:
+            if f.persona:
+                i = next((k for k, r in enumerate(filas) if r[0] == f.persona), None)
+            else:
+                i = next((k for k, r in enumerate(filas) if plano(r[0]) == plano(f.nombre_leido)), None)
+            if i is None:
+                filas.append([f.nombre_leido.title() or "?", ""] + [SIN_DATO] * 7)
+                dudas.append("")
+                i = len(filas) - 1
+            notas = []
+            if f.dudas:
+                notas.append(", ".join(f.dudas) + (f" (leyó «{f.horario_leido}»)" if "horario" in " ".join(f.dudas) else ""))
+            hasta = None
+            if f.observacion:
+                m = re.search(r"vacaciones\s+hasta\s+(?:el\s+)?(\d{1,2})\s*/\s*(\d{1,2})", f.observacion, re.I)
+                if m:
+                    hasta = _fecha_cercana(int(m.group(1)), int(m.group(2)), inicio)
+                notas.append(f"la imagen dice «{f.observacion}»" + (": puse VAC hasta esa fecha, revisalo" if hasta else ": revisá si es vacaciones (VAC)"))
+            for d in f.dias:
+                if d not in dias:
+                    fuera.add(d)
+                    continue
+                k = dias.index(d)
+                if filas[i][2 + k] != SIN_DATO and filas[i][2 + k] != f.horario:
+                    notas.append(f"{etiqueta_dia(d)}: figura dos veces con horarios distintos")
+                filas[i][2 + k] = "VAC" if hasta and d <= hasta else (f.horario or SIN_DATO)
+            if notas:
+                dudas[i] = (dudas[i] + " · " if dudas[i] else "") + " · ".join(notas)
+    if fuera:
+        avisos.append("Días de la imagen que quedan fuera de los 7 de la tabla: " + ", ".join(f"{d:%d/%m}" for d in sorted(fuera)) + ".")
+    traidos = {d for lec in lecturas for f in lec.filas for d in f.dias}
+    sin = [etiqueta_dia(d) for d in dias if d not in traidos]
+    if sin:
+        avisos.append("Las imágenes no traen horario de: " + ", ".join(sin) + ". Quedan en «—» (sin dato); si se trabaja, completalo en la tabla.")
+    return filas, avisos, dudas

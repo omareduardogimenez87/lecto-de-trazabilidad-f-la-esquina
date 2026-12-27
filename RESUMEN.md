@@ -95,6 +95,7 @@ Para reemplazar uno: subirlo con **el mismo nombre** a `consultas/`.
 - 95–96: arreglo de caché (PicklingError).
 - 32, 97, 144 y el de 19/12 al 25/12 (18/12): horarios semanales.
 - 27/12: horario del sáb 26/12 al vie 01/01 (01/01 no se trabaja; Claudia solo el 31; Rosalía Paz fuera) en la sección 2.1.
+- 27/12 (rama claude/horarios-desde-imagen, espera "pr"): Tablero → Cargar informes → Archivos periódicos → "Horarios del personal": se suben las imágenes de Germán, lector sin IA (lector/horarios_imagen.py, Tesseract casilla por casilla, 3 lecturas del horario, nombres cruzados con la tabla), tabla editable con filas dudosas marcadas y guardado que reemplaza SOLO la sección 2.1 (archivos_subidos.aplicar_horarios). Con las imágenes del 26-31/12 leyó bien 79 de 80 horarios-día (el 80 es Claudia, que la imagen trae 9–17:30 y la app pasa a VAC por la observación). Imágenes borrosas o chicas: avisa que no encuentra la tabla, no inventa.
 
 ## Versión
 

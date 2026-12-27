@@ -20,7 +20,7 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -494,6 +494,116 @@ def revisar_osdop(archivos: list[tuple[str, bytes]], clave: str, mes: str, actua
     return rev
 
 
+# ------------------------------------------------------------ Horarios (desde imagen)
+MD_BASE = CONSULTAS / "Base_Consultas_Mostrador_Mitre.md"
+_DIAS_LARGO = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+def _bloque_21(texto: str) -> tuple[int, int]:
+    ini = texto.index("### 2.1 Período vigente")
+    fin = texto.index("### 2.2", ini)
+    return ini, fin
+
+
+def bloque_horario_actual() -> bytes | None:
+    if not MD_BASE.exists():
+        return None
+    t = MD_BASE.read_text(encoding="utf-8")
+    try:
+        i, f = _bloque_21(t)
+    except ValueError:
+        return None
+    return t[i:f].encode("utf-8")
+
+
+def _inicio_periodo(bloque: str) -> date | None:
+    m = re.search(r"Per[ií]odo:\**\s*[^\n]*?(\d{1,2})/(\d{1,2})/(\d{4})", bloque)
+    return date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
+
+
+def armar_bloque(filas: list[list[str]], inicio: date, cargado: date, fuente: str, feriados: str, notas: list[str]) -> str:
+    dias = [inicio + timedelta(days=i) for i in range(7)]
+    fin = dias[-1]
+    from lector.horarios_imagen import etiqueta_dia
+    cab = "| Persona | Puesto | " + " | ".join(etiqueta_dia(d) for d in dias) + " |"
+    lineas = [
+        "### 2.1 Período vigente", "",
+        f"- **Período:** {_DIAS_LARGO[inicio.weekday()]} {inicio:%d/%m/%Y} al {_DIAS_LARGO[fin.weekday()]} {fin:%d/%m/%Y}",
+        f"- **Cargado el:** {cargado:%d/%m/%Y}",
+        f"- **Fuente:** {fuente}",
+        f"- **Feriados en el período:** {feriados.strip() or 'ninguno'}",
+        "- **Leyenda:** `—` = no figura en el horario de ese día (franco o no programado). `VAC` = vacaciones. `COMP` = franco compensatorio.",
+        "", cab, "|---|---|" + "---|" * 7,
+    ]
+    for f in filas:
+        lineas.append("| " + " | ".join(c.strip().replace("|", "/") for c in f) + " |")
+    lineas += ["", "**Notas de esta semana:**"] + [f"- {n}" for n in notas if n.strip()]
+    lineas += ["", "> Si el horario de Germán trae personas que no están en la tabla, se agregan como filas nuevas.", "", ""]
+    return "\n".join(lineas)
+
+
+def aplicar_horarios(datos: bytes, fecha: datetime | None = None, forzar: bool = False) -> bool:
+    """Reemplaza SOLO la sección 2.1 de la base de consultas por el bloque guardado (si es de un período igual o más
+    nuevo que el que está), sube la fecha `actualizado:` y deja una fila en el registro (una sola vez)."""
+    nuevo = datos.decode("utf-8")
+    texto = MD_BASE.read_text(encoding="utf-8")
+    i, f = _bloque_21(texto)
+    ini_nuevo, ini_viejo = _inicio_periodo(nuevo), _inicio_periodo(texto[i:f])
+    if ini_nuevo is None or (not forzar and ini_viejo and ini_nuevo < ini_viejo):
+        return False
+    if texto[i:f] == nuevo:
+        return True
+    texto = texto[:i] + nuevo + texto[f:]
+    cuando = fecha or datetime.now()
+    texto = re.sub(r"^actualizado: .*$", f"actualizado: {cuando:%Y-%m-%d}", texto, count=1, flags=re.M)
+    m = re.search(r"Per[ií]odo:\**\s*(.+)", nuevo)
+    fila = f"| {cuando:%d/%m/%Y} | Horario cargado desde la app (imagen revisada): {m.group(1).strip() if m else ''} | Omar |"
+    if fila not in texto:
+        lineas = texto.rstrip("\n").split("\n")
+        ultima = max((k for k, l in enumerate(lineas) if l.startswith("| ")), default=None)
+        if ultima is not None:
+            lineas.insert(ultima + 1, fila)
+            texto = "\n".join(lineas) + "\n"
+    tmp = MD_BASE.with_suffix(".md.tmp")
+    tmp.write_text(texto, encoding="utf-8")
+    os.replace(tmp, MD_BASE)
+    return True
+
+
+def revisar_horarios(filas: list[list[str]], inicio: date, fuente: str, feriados: str, notas: list[str], actual: bytes | None) -> Revision:
+    """Revisa la tabla de horarios ya corregida por Omar y arma el bloque 2.1 que se guardaría."""
+    from lector.horarios_imagen import celda_valida, etiqueta_dia, SIN_DATO
+    rev = Revision()
+    dias = [inicio + timedelta(days=i) for i in range(7)]
+    nombres = [f[0].strip() for f in filas if f and f[0].strip()]
+    if len(set(nombres)) != len(nombres):
+        rev.errores.append("Hay una persona repetida en la tabla.")
+    for f in filas:
+        if not f or not f[0].strip():
+            continue
+        if len(f) != 9:
+            rev.errores.append(f"La fila de {f[0]} no tiene los 7 días.")
+            continue
+        for d, c in zip(dias, f[2:]):
+            if not celda_valida(c):
+                rev.errores.append(f"{f[0]} · {etiqueta_dia(d)}: «{c}» no se entiende. Usá 9–13 / 18–22, VAC, FRANCO o —.")
+    con_horario = sum(1 for f in filas if any(c.strip() not in ("", SIN_DATO, "VAC", "FRANCO", "COMP") for c in f[2:]))
+    if con_horario < 5:
+        rev.errores.append(f"Solo {con_horario} personas tienen algún horario: parece incompleto. No lo guardo.")
+    if rev.errores:
+        return rev
+    limpias = [[c.strip() or SIN_DATO if i >= 2 else c.strip() for i, c in enumerate(f)] for f in filas if f and f[0].strip()]
+    bloque = armar_bloque(limpias, inicio, date.today(), fuente, feriados, notas)
+    rev.datos = bloque.encode("utf-8")
+    rev.resumen.append(f"**Período:** {inicio:%d/%m/%Y} al {dias[-1]:%d/%m/%Y} · {con_horario} personas con horario")
+    previo = _inicio_periodo(actual.decode("utf-8")) if actual else None
+    if previo and previo > inicio:
+        rev.confirmar = f"Este período empieza el {inicio:%d/%m} y ya hay cargado uno más nuevo (desde el {previo:%d/%m})."
+    elif previo and previo == inicio:
+        rev.avisos.append("Reemplaza el horario de este mismo período.")
+    return rev
+
+
 ARCHIVOS: dict[str, Archivo] = {a.clave: a for a in (
     Archivo("zafiro", "Lista de precios de Zafiro", "💲", "Zafiro_Precios.csv", "cuando hay lista nueva", 30,
             "La lista de precios de venta de Zafiro Mitre (Excel o CSV, completa).", ("xlsx", "xls", "csv"), revisar_zafiro),
@@ -507,6 +617,9 @@ ARCHIVOS: dict[str, Archivo] = {a.clave: a for a in (
     Archivo("osdop", "Padrón de OSDOP", "🪪", "padron_osdop.json", "cada mes", 30,
             "Los 3 Excel del mes juntos: afiliados, monotributistas (con \"mono\" en el nombre) y cobertura especial.",
             ("xlsx",), None),
+    Archivo("horarios", "Horarios del personal", "🗓️", "Base_Consultas_Mostrador_Mitre.md", "cada semana", 7,
+            "La imagen que manda Germán con el horario (una o varias). La app la lee y vos revisás la tabla antes de guardar.",
+            ("png", "jpg", "jpeg", "webp"), None),
 )}
 
 
@@ -577,6 +690,9 @@ def _guardar_indice(indice: dict[str, dict]) -> None:
 
 
 def _poner_en_consultas(a: Archivo, datos: bytes, fecha: datetime | None = None) -> None:
+    if a.clave == "horarios":
+        aplicar_horarios(datos, fecha)  # solo reemplaza la sección 2.1 del archivo, no todo
+        return
     destino = CONSULTAS / a.destino
     tmp = destino.with_suffix(destino.suffix + ".tmp")
     tmp.write_bytes(datos)
@@ -588,6 +704,8 @@ def _poner_en_consultas(a: Archivo, datos: bytes, fecha: datetime | None = None)
 
 def actual(clave: str) -> bytes | None:
     """Lo que está cargado ahora (el archivo de consultas/)."""
+    if clave == "horarios":
+        return bloque_horario_actual()
     ruta = CONSULTAS / ARCHIVOS[clave].destino
     return ruta.read_bytes() if ruta.exists() else None
 
@@ -627,7 +745,10 @@ def guardar(clave: str, rev: Revision, nombre: str, quien: str) -> None:
     indice[clave] = {"clave": clave, "fecha": ahora.strftime("%Y-%m-%d %H:%M"), "quien": quien, "nombre": nombre,
                      "huella": _huella(rev.datos), "resumen": (rev.resumen[0] if rev.resumen else "").replace("**", "")}
     _guardar_indice(indice)
-    _poner_en_consultas(a, rev.datos, ahora)
+    if clave == "horarios":
+        aplicar_horarios(rev.datos, ahora, forzar=True)  # ya lo revisó Omar (y confirmó si era un período más viejo)
+    else:
+        _poner_en_consultas(a, rev.datos, ahora)
     _aplicado[clave] = indice[clave]["huella"]
     limpiar()
 
@@ -646,7 +767,10 @@ def volver_a_anterior(clave: str, quien: str) -> bool:
     indice[clave] = {"clave": clave, "fecha": ahora.strftime("%Y-%m-%d %H:%M"), "quien": quien,
                      "nombre": "(versión anterior restaurada)", "huella": _huella(anterior), "resumen": ""}
     _guardar_indice(indice)
-    _poner_en_consultas(ARCHIVOS[clave], anterior, ahora)
+    if clave == "horarios":
+        aplicar_horarios(anterior, ahora, forzar=True)
+    else:
+        _poner_en_consultas(ARCHIVOS[clave], anterior, ahora)
     _aplicado[clave] = indice[clave]["huella"]
     limpiar()
     return True
