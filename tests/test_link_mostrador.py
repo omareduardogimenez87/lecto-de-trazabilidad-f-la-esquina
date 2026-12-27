@@ -258,3 +258,82 @@ def test_cambiar_quien_escribe_en_el_chat_sin_ver_lo_privado(tmp_path, monkeypat
     assert at.session_state["pl_quien"] == "Silvia"  # la sesión sigue siendo de Silvia
     at.button(key="chat_g_fin").click().run()  # finalizar: el cambio se olvida
     assert "chat_g_otra" not in at.session_state
+
+
+def test_chat_dictado_de_corrido_con_tarjeta_para_verificar(tmp_path, monkeypatch):
+    """Edu (27/12/2026): una frase en cualquier orden se separa en campos, queda una tarjeta para verificar y se corrige hablando."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("Faltante. El ID es 41495, en Zafiro figuran 7 y en físico tengo 3.").run()
+    assert not at.exception and at.session_state["chat_g"]["paso"] == "verificar"
+    texto = " ".join(str(e.proto) for e in at.main)
+    assert "BAYASPIRINA" in texto and "Faltan <b>4</b>" in texto
+    at.text_input(key="chat_g_txt").set_value("No, el físico es 5.").run()
+    assert at.session_state["chat_g"]["dict"]["items"][0]["faltan"] == 2
+    at.button(key="chat_g_d_ok").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "confirmar" and e["prod"]["id"] == "0000041495" and e["prod"]["no_encontrado"] == "2"
+    assert e["prod"]["cantidad"] == "7" and "Stock físico 5" in e["prod"]["otros"]
+
+
+def test_chat_reclamo_de_haberes_por_dictado_es_solo_horas(tmp_path, monkeypatch):
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("En el recibo de sueldo me figuran 12 horas extras y en realidad trabajé 2 domingos, 2 feriados, "
+                                             "suman 32 horas, 16 de los domingos y 16 de los feriados.").run()
+    assert not at.exception and at.session_state["chat_g"]["dict"]["dif"] == 20
+    at.button(key="chat_g_d_ok").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "confirmar" and "haberes" in e["tipo"] and "Diferencia: 20 horas" in e["mensaje"]
+    assert "$" not in e["mensaje"]  # solo horas: nada de plata
+
+
+def test_chat_texto_libre_se_ofrece_como_otro_y_se_puede_editar(tmp_path, monkeypatch):
+    """Edu (27/12/2026): "Pruebas" a mano ya no da "No te entendí": ofrece mandarlo como Otro; y en el resumen hay ✏️ Editar."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("Pruebas").run()
+    assert at.button(key="chat_g_libre_si") and at.session_state["chat_g"]["libre"] == "Pruebas"
+    at.button(key="chat_g_libre_si").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "confirmar" and "Otro" in e["tipo"] and e["mensaje"] == "Pruebas"
+    at.button(key="chat_g_editar").click().run()  # el mensaje vuelve a la caja, sin repetir los pasos
+    assert at.session_state["chat_g"]["paso"] == "mensaje" and at.session_state["chat_g_txt"] == "Pruebas"
+    at.text_input(key="chat_g_txt").set_value("Pruebas de edición").run()
+    assert at.session_state["chat_g"]["paso"] == "confirmar" and at.session_state["chat_g"]["mensaje"] == "Pruebas de edición"
+
+
+def test_chat_editar_un_faltante_vuelve_a_la_tarjeta(tmp_path, monkeypatch):
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("Faltante. El ID es 41495, en Zafiro figuran 7 y en físico tengo 3.").run()
+    at.button(key="chat_g_d_ok").click().run()
+    assert at.session_state["chat_g"]["paso"] == "confirmar"
+    at.button(key="chat_g_editar").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "verificar" and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA") and e["dict"]["items"][0]["zafiro"] == "7"
+    at.button(key="chat_g_d_ok").click().run()
+    assert at.session_state["chat_g"]["paso"] == "confirmar" and at.session_state["chat_g"]["prod"]["id"] == "0000041495"
+
+
+def test_chat_editar_tocando_una_burbuja(tmp_path, monkeypatch):
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("Sugerencia").run()
+    e = at.session_state["chat_g"]
+    if e["paso"] == "tipo":
+        at.button(key="chat_g_libre_si").click().run() if "libre" in e else None
+    e = at.session_state["chat_g"]
+    i = sorted(s["hi"] for s in e["pila"])[0]
+    assert e["hist"][i][0] == "yo" and at.button(key=f"chat_g_eb_{i}")
+    at.button(key=f"chat_g_eb_{i}").click().run()
+    e = at.session_state["chat_g"]
+    if e.get("editar_i") is not None:
+        at.button(key="chat_g_eb_si").click().run()
+        e = at.session_state["chat_g"]
+    assert len(e["hist"]) <= i + 1 and e["hist"][-1][0] == "bot" and "corregilo" in e["hist"][-1][1]

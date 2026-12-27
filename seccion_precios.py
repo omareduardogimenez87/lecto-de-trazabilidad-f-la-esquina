@@ -2746,11 +2746,21 @@ def _gondola() -> None:
         def a_mano(codigo: str, nombre: str, precio: float) -> None:
             agregar(oferta_sin_oferta(codigo, nombre, "", "", precio), codigo)
 
-        foto, armado = st.tabs(["📷 Desde foto", "🧭 Armado"])
+        foto, armado, lado = st.tabs(["📷 Desde foto", "🧭 Armado", "↔️ Antes y después"])
         with foto:
             gondola.mostrar(_sumar_codigo, zafiro.ficha, carteles.plata, a_mano)
         with armado:
             gondola.mostrar_armado()
+        with lado:
+            gondola.antes_y_despues()
+
+
+def _archivo_drive() -> None:
+    """☁️ Archivo en Drive (Edu, 27/12/2026): respaldo de Zafiro, historial de Excel, carteles PDF y manuales. Solo Omar."""
+    import archivo_drive
+
+    with _caja("☁️ Archivo en Drive"):
+        archivo_drive.mostrar()
 
 
 def _lista_a_confirmar() -> None:
@@ -2866,6 +2876,7 @@ HERRAMIENTAS = [
     # Omar, 11/12/2026: Lista a confirmar (raros de Zafiro) y Productos sin precio; solo los ve Omar.
     ("confirmar", "📝", "Lista a confirmar", "Raros y dudosos: tildar y guardar", "#00897B"),
     ("sinprecio", "💲", "Productos sin precio", "Lo que falta: escribir el precio y guardar", "#8E24AA"),
+    ("archivo", "☁️", "Archivo en Drive", "Respaldo de Zafiro, historial, PDF y manuales", "#546E7A"),  # Edu, 27/12/2026
     ("agregar", "➕", "Agregar artículo", "Uno nuevo, a mano", "#F57C00"),  # Edu, 11/12/2026
     ("rigen", "🆕", "Ofertas que rigen desde mañana", "La tanda nueva, para preparar los carteles", "#00897B"),  # Edu, 14/12/2026
     ("vencen", "⏰", "Carteles que vencen", "Los de hoy, para retirar", "#5D4037"),  # Edu, 14/12/2026
@@ -4724,7 +4735,7 @@ def _inicio(con_fotos: bool = False) -> None:
     st.markdown("### ¿Qué querés hacer?")
     with st.container(key="herramientas_precios"):
         resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON
-                 and (h[0] not in ("confirmar", "sinprecio") or _es_omar())]
+                 and (h[0] not in ("confirmar", "sinprecio", "archivo") or _es_omar())]
         info_vencen = _vencen_info(*listas())
         info_rigen = _rigen_info(*listas())
         if info_rigen is None:
@@ -4835,6 +4846,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "agregar": _agregar_articulo,
         "gondola": _gondola,
+        "archivo": _archivo_drive,
         "notas": _notas,
         "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
