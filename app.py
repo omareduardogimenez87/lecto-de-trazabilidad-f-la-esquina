@@ -649,12 +649,8 @@ elif not links_propios.planilla_activa():  # la planilla simple (?planilla) no l
 
 
 
-ROTULO_MENU = ("<style>[data-testid='stExpandSidebarButton'] { position: fixed !important; top: .6rem; left: .6rem;"
-                " z-index: 999990; display: inline-flex; align-items: center; gap: .3rem; background: #fff !important;"
-                " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; width: auto !important;"
-                " box-shadow: 0 2px 6px #0003; }"
-                "[data-testid='stExpandSidebarButton']::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
-                " color: #5d3a6b; }</style>")
+# Edu, 27/12/2026: el rótulo "« ☰ Menú" (abierto y cerrado) es el mismo en todos los links y en la app principal.
+ROTULO_MENU = links_propios.ESTILO_ROTULO_MENU
 
 
 def secretos() -> dict:
@@ -1489,6 +1485,33 @@ def _chat_flotante() -> None:
     chat_german.flotante(_persona_del_chat(), _gente)
 
 
+def _bienvenida_con_avatar() -> None:
+    """Edu, 27/12/2026: Precios Salón/Repo, Mostrador Web y Caja: arriba de todo "Bienvenido/a, Nombre" con flechita; tocándolo
+    se cambia de persona o de dibujo (igual que en Planilla y Mostrador)."""
+    _q = st.session_state.get("persona_activa")
+    _todos = quien_sos.cargar_usuarios()
+    _gente = {n: u for n, u in _todos.items() if n in links_propios.personas_precios()}
+    if not (_q and _q in _gente):
+        return
+    st.markdown("<style>:has(> .st-key-bienvenida_av) { order: -5; } .st-key-bienvenida_av { margin-top: .5rem; }"
+                " .st-key-bienvenida_av summary p { font-size: .95rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
+    with st.container(key="bienvenida_av"):
+        quien_sos.bienvenida(_q, _gente, "activa", "_bien", "bienvenida_av")
+
+
+def _bienvenida_planilla() -> None:
+    """Edu, 27/12/2026: arriba de todo "Bienvenido/a, Nombre" (con flechita): al tocarla se cambia de persona o el dibujo.
+    Reemplaza al recuadro "Sos …" que estaba en el medio de la planilla."""
+    _q = planilla_simple.quien_actual()
+    _gente = planilla_simple._usuarios()
+    if not (_q and _q in _gente):
+        return
+    st.markdown("<style>:has(> .st-key-bienvenida_pl) { order: -5; } .st-key-bienvenida_pl { margin-top: .5rem; }"
+                " .st-key-bienvenida_pl summary p { font-size: .92rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
+    with st.container(key="bienvenida_pl"):
+        quien_sos.bienvenida(_q, _gente, "pl_quien", "_bien", "bienvenida_pl")
+
+
 def _menu_de_planilla() -> None:
     """☰ Menú de ?mostrador y ?planilla-trazabilidad, con el mismo aspecto y orden que el de la app principal."""
     _quien_pl = planilla_simple.quien_actual()
@@ -1508,8 +1531,8 @@ def _menu_de_planilla() -> None:
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
             st.button(("● " if _esc else "") + "Escáner de precios", key="menu_escaner_precios", icon=IC["escaner"],
                       on_click=_ver_escaner, args=(True,), width="stretch")
-        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], width="stretch")
         machete_codigos_operacion()
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], width="stretch")  # debajo de los códigos (Edu, 27/12/2026)
         machete_wifi()
         # Solo cuando entró Omar: iniciar sesión en la app principal (sigue pidiendo la contraseña ahí).
         if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
@@ -1537,6 +1560,7 @@ if links_propios.planilla_activa():
     # Edu, 27/12/2026: el ☰ de ?mostrador y ?planilla-trazabilidad se arma igual que el de la app principal: tarjeta
     # "Entraste como" con el dibujo, "☰ Menú", mismas opciones con sus íconos y colores, Otros links y 🚪 Salir.
     _menu_de_planilla()
+    _bienvenida_planilla()
     _chat_flotante()  # Edu, 27/12/2026: botón redondo del chat con Germán, abajo a la derecha
     # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
     # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.
@@ -1616,8 +1640,8 @@ if VERIFICADOR_PUBLICO:
                     ".st-key-iniciar_sesion_menu summary p { font-weight: 800; font-size: 1.05rem; color: #33691E; }</style>",
                     unsafe_allow_html=True)
         st.markdown(estilo_equipo_ti(), unsafe_allow_html=True)
-        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], use_container_width=True)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], use_container_width=True)  # debajo de los códigos (Edu, 27/12/2026)
         if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
             machete_wifi()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
@@ -1655,15 +1679,16 @@ if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.g
         _quien = html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))
         st.markdown(f'<div class="linea-titulo" translate="no"><span class="lt-link">{html.escape(links_propios.titulo_precios())}</span>'
                     f'<div class="bienvenida">Bienvenido/a, <b>{_quien}</b> 👋</div></div>' + links_propios.estilo_bienvenida()
-                    + "<style>.linea-titulo .lt-link { display: none; }"
+                    + "<style>.linea-titulo .lt-link, .linea-titulo .bienvenida { display: none; }"
                       "@media (min-width: 700px) { [data-testid='stHeader']::after { display: none !important; }"
                       " .linea-titulo { position: fixed; top: .35rem; left: 10rem; right: 3.4rem; height: 2.8rem; z-index: 1000000; display: flex;"
                       " align-items: center; justify-content: center; gap: 1.4rem; white-space: nowrap; overflow: hidden; pointer-events: none; }"
                       " .linea-titulo .lt-link { display: inline; font-family: 'Palatino Linotype', Georgia, 'Times New Roman', serif;"
                       " font-style: italic; font-weight: 800; font-size: 1.2rem; color: #0D47A1; }"
-                      " .linea-titulo .bienvenida { margin: 0; font-size: 1.3rem; }"
+                      " .linea-titulo .bienvenida { display: none; }"
                       " [data-testid='stElementContainer']:has(.linea-titulo) { position: absolute; width: 0; height: 0; margin: 0; } }</style>",
                     unsafe_allow_html=True)
+    _bienvenida_con_avatar()  # Edu, 27/12/2026: tocando el nombre se cambia de persona
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
     st.session_state["ventana_nueva"] = True
@@ -1773,11 +1798,12 @@ def secciones_del_perfil() -> list[str]:
         if que == "entrada":
             return ve("validar")
         if que == "tablero":
-            return perfiles.yo(PERFIL) == "Omar"
+            # Edu, 27/12/2026: Germán ROC ve del Tablero solo la Experiencia de clientes (sin nombre ni celular de los clientes)
+            return perfiles.yo(PERFIL) in ("Omar", "Germán")
         if que == "marcaje":
             return perfiles.yo(PERFIL) == "Omar"
-        if que == "experiencia":  # Edu, 27/12/2026: Germán ROC también ve las opiniones (sin nombre ni celular de los clientes)
-            return perfiles.yo(PERFIL) in ("Omar", "Germán")
+        if que == "experiencia":  # ya no es una opción aparte: va adentro del Tablero (Edu, 27/12/2026)
+            return False
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
 
     por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
@@ -4441,7 +4467,12 @@ if consultas.ARCHIVO.exists():
         st.markdown(seccion_precios.ESTILO_RELOJ_Y_ASISTENTE, unsafe_allow_html=True)
         seccion_precios.reloj_se_esconde()
         seccion_precios._reloj(con_clima=True, con_wifi=True, con_imprimir=True, con_notas=True,
-                               ofertas_animadas="equipo" if any(n in st.query_params for n in ("consulta-precios", "verificador")) else None)
+                               # Ofertas animadas (Edu, 27/12/2026): Precios Salón/Repo y también Mostrador, Mostrador Web y Caja. Imprimir desde la
+                               # ficha solo donde el link ya deja imprimir carteles (los que ven Gestión de Precios).
+                               ofertas_animadas="equipo" if (any(n in st.query_params for n in ("consulta-precios", "verificador"))
+                                                             or links_propios.activo(links_propios.MOSTRADOR)
+                                                             or PERFIL in ("Mostrador", "Mostrador Web", "Caja")) else None,
+                               ofertas_imprime=any(n in st.query_params for n in ("consulta-precios", "verificador")) or (not EQUIPO_PUBLICO and ve("precios")))
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
         todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
@@ -4924,6 +4955,8 @@ logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="he
 
 def ir_a_pagina(clave: str | None) -> None:
     """Abre esa sección como página (o el menú principal con None) y sube la pantalla al Asistente."""
+    if clave == "modo_tablero" and novedades.sin_ver("modo_tablero"):  # la campanita lleva directo a la Experiencia de clientes
+        st.session_state["tab_solapa"] = tablero.SOLAPA_EXPERIENCIA
     novedades.marcar_visto(clave)  # 🔔 se apaga la campanita de esa sección (Edu, 26/12/2026)
     st.session_state["menu_vez"] = st.session_state.get("menu_vez", 0) + 1  # los desplegables del ☰ vuelven plegados
     for otro in DESPLEGABLES:
@@ -4995,8 +5028,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         for _c in secciones_del_perfil():
             if LINK_MOSTRADOR and _c not in ("modo_german", "modo_trazabilidad"):
                 continue
-            if _c == "modo_german" and _reportes_por_chat():
-                continue  # Edu, 27/12/2026: "Reportar a Germán" ya no va en el ☰: lo reemplaza el chat flotante
+            if _c == "modo_german" and (_reportes_por_chat() or perfiles.yo(PERFIL) != "Germán"):
+                continue  # Edu, 27/12/2026: "Reportar a Germán" ya no va en el ☰ (ni en el de Omar): lo reemplaza el chat flotante
             # Edu, 19/12/2026: la opción donde estás NO desaparece del menú; queda marcada como activa.
             _activa = _c == PAGINA
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
@@ -5038,9 +5071,9 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if LINK_MOSTRADOR:
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
         # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
-        st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
+        st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")  # debajo de los códigos (Edu, 27/12/2026)
         machete_wifi()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026; con íconos de colores el 26/12/2026)
             menu_otros_links(None, con_planilla=True, clave="menu_otros_accesos")
@@ -5160,7 +5193,7 @@ def seccion_tablero() -> None:
         _vades: dict = {}
         for _n, _c in todos_los_vademecum():
             _vades.setdefault(_n, []).append(_c)
-        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron())
+        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron(), solo_experiencia=perfiles.yo(PERFIL) == "Germán")
 
 
 def seccion_experiencia() -> None:
@@ -5194,8 +5227,6 @@ with zona_entrada:
         seccion_marcaje()
     if "modo_tablero" in secciones_del_perfil():
         seccion_tablero()
-    if "modo_experiencia" in secciones_del_perfil():
-        seccion_experiencia()
 
 if PAGINA:
     with zona_accesos:

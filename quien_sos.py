@@ -286,6 +286,61 @@ def sos(nombre: str, usuarios: dict[str, dict]) -> str:
     return usuarios.get(nombre, {}).get("boton", nombre)
 
 
+# Bienvenida (Edu, 27/12/2026): una sola línea grande con el saludo según la hora de Argentina y el nombre, en rosa (mujeres) o azul
+# (varones) según el dato "genero" de cada persona en usuarios.json (dato fijo: el dibujo se puede cambiar); sin dato: verde neutro.
+FUENTES_BIENVENIDA = {"pacifico": ("Pacifico", "bienvenida-pacifico.woff2", "min(3.9vw, 1.2rem)")}  # letra elegida por Edu (27/12/2026)
+FUENTE_BIENVENIDA = "pacifico"
+COLORES_BIENVENIDA = {"f": ("#A3125A", "#FDE7F1", "#E91E8C"), "m": ("#0B4A9E", "#E4F0FF", "#1E6FD9"),
+                      None: ("#1d6b48", "#F1F8E9", "#8BC34A")}  # (letra, fondo, borde)
+
+
+def saludo_hora(hora: int) -> str:
+    """"¡Buenos días" hasta las 12, "¡Buenas tardes" hasta las 20 y "¡Buenas noches" después."""
+    return "¡Buenos días" if hora < 12 else "¡Buenas tardes" if hora < 20 else "¡Buenas noches"
+
+
+def genero(nombre: str, usuarios: dict[str, dict]) -> str | None:
+    g = usuarios.get(nombre, {}).get("genero")
+    return g if g in ("f", "m") else None
+
+
+def bienvenida(elegido: str, usuarios: dict[str, dict], prefijo: str, donde: str, clase: str) -> None:
+    """Arriba de todo: "¡Buenas tardes, Silvia B.!" grande y de color; tocándolo se cambia de persona o de dibujo.
+    `clase` = clave del contenedor que lo envuelve (para el estilo y para que el saludo se actualice solo al cambiar la hora)."""
+    import base64
+    from pathlib import Path
+
+    from lector import registro
+
+    familia, archivo, tam = FUENTES_BIENVENIDA[FUENTE_BIENVENIDA]
+    letra, fondo, borde = COLORES_BIENVENIDA[genero(elegido, usuarios)]
+    fuente = Path(__file__).parent / "imagenes" / "fuentes" / archivo
+    face = (f"@font-face {{ font-family: 'Bienvenida'; src: url(data:font/woff2;base64,{base64.b64encode(fuente.read_bytes()).decode()})"
+            " format('woff2'); font-display: swap; }") if fuente.exists() else ""
+    sel = f".st-key-{clase} [class*='st-key-cambiar_{prefijo}{donde}']"
+    st.markdown(f"<style>{face}{sel} details {{ background: {fondo} !important; border: 2px solid {borde} !important; }}"
+                f"{sel} summary p {{ font-family: 'Bienvenida', {familia}, Georgia, serif !important; font-weight: 400 !important;"
+                f" font-size: {tam} !important; color: {letra} !important; line-height: 1.25; }}"
+                f"{sel} summary svg {{ color: {letra} !important; }}</style>", unsafe_allow_html=True)
+    texto = f"{saludo_hora(registro.ahora().hour)}, {sos(elegido, usuarios)}!"
+    fila_de_avatares(elegido, usuarios, prefijo, donde, en_secciones=False, compacta=True, etiqueta=texto)
+    import streamlit.components.v1 as components
+
+    components.html("""<script>
+const doc = window.parent.document;
+function hora() { return +new Date().toLocaleString('en-US', {timeZone: 'America/Argentina/Buenos_Aires', hour: 'numeric', hour12: false}) % 24; }
+function poner() {
+  const h = hora(), s = h < 12 ? '¡Buenos días' : h < 20 ? '¡Buenas tardes' : '¡Buenas noches';
+  doc.querySelectorAll(".st-key-CLASE summary p").forEach(p => {
+    const t = [...p.childNodes].find(n => n.nodeType === 3 && /^¡Buen/.test(n.textContent));
+    if (t) t.textContent = t.textContent.replace(/^¡Buen(os días|as tardes|as noches)/, s);
+  });
+}
+const w = window.parent;
+if (!w.__saludoHora) { w.__saludoHora = true; setInterval(poner, 30000); }
+</script>""".replace("CLASE", clase), height=0)
+
+
 def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "", etiqueta: str = "✏️") -> None:
     """✏️ Mi dibujo y apodo, para quien ya se eligió."""
     import avatar_propio
