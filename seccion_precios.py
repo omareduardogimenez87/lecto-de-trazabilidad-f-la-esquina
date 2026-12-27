@@ -1290,8 +1290,8 @@ def _limpiar_busqueda(k_buscar: str, lugar: str) -> None:
 def _boton_limpiar_busqueda(k_buscar: str, lugar: str) -> None:
     if st.session_state.get(k_buscar) or (_tanda() and st.session_state.get(f"{lugar}_oculta_en") != _cuantos()):
         st.markdown(f"<style>.st-key-{lugar}_limpiar_busqueda button {{ min-height: 2rem; padding: .1rem .8rem; width: auto;"
-                    " border: 2px solid #8B5A9E88; }}"
-                    f".st-key-{lugar}_limpiar_busqueda button p {{ font-size:1rem !important; font-weight: 700; }}</style>",
+                    " border: 2px solid #8B5A9E88; background-color: #fff; }}"
+                    f".st-key-{lugar}_limpiar_busqueda button p {{ font-size:1rem !important; font-weight: 700; color: #4A2060 !important; }}</style>",
                     unsafe_allow_html=True)
         st.button("🧹 Limpiar", key=f"{lugar}_limpiar_busqueda", on_click=_limpiar_busqueda, args=(k_buscar, lugar))
 
@@ -3448,6 +3448,10 @@ _CIELO_ESTILO = """<style>
 #cielo .cl-gota { position:absolute; top:-14px; width:2px; height:13px; border-radius:2px; background:rgba(210,232,255,.8); transform:rotate(12deg); animation:cl-cae linear infinite; }
 #cielo .cl-rayo { position:absolute; inset:0; background:#fff; opacity:0; animation:cl-rayo 6s linear infinite; }
 #vista-reloj.oscuro #f, #vista-reloj.oscuro #h, #vista-reloj.oscuro #s, #vista-reloj.oscuro #c, #vista-reloj.oscuro #te { color:#eef3ff !important; text-shadow:0 1px 3px rgba(0,0,0,.45); }
+#vista-reloj #t { background: rgba(255,255,255,.86); border-radius: 10px; padding: 2px 8px; }
+#vista-reloj #tc { color:#A8470A !important; }
+#vista-reloj.oscuro #t { background: rgba(8,18,40,.62); }
+#vista-reloj.oscuro #tc { color:#FFD9A8 !important; }
 @keyframes cl-viaja { from { transform:translateX(-70px); } to { transform:translateX(300px); } }
 @keyframes cl-niebla { from { transform:translateX(-30px); } to { transform:translateX(40px); } }
 @keyframes cl-cae { from { transform:translate(0,0) rotate(12deg); } to { transform:translate(-40px,260px) rotate(12deg); } }
