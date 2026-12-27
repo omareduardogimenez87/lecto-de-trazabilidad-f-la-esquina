@@ -977,7 +977,10 @@ def _guardador(persona: dict, e: dict):
             r = registro.guardar_pedido(persona["nombre"], tipo, texto_, persona["puesto"], fotos_reportes.MARCA if grande else "")
             if grande:  # la foto nítida va aparte (pestaña "Fotos reportes"); en el reporte queda solo la marca
                 try:
-                    fotos_reportes.guardar(r["id"], grande)
+                    if "haberes" in str(tipo).lower():  # el recibo de sueldo va a su carpeta, con borrado al resolver y tope de 2 meses
+                        fotos_reportes.guardar_recibo(r["id"], grande)
+                    else:
+                        fotos_reportes.guardar(r["id"], grande)
                 except Exception:
                     pass  # el reporte ya quedó; sin la foto se avisa en la bandeja
             for k in ("foto", "foto_prev", "foto_i"):

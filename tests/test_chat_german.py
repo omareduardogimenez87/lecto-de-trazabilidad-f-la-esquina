@@ -286,3 +286,28 @@ def test_corregir_la_respuesta_anterior_sin_empezar_de_nuevo():
     assert e["paso"] == "producto" and e["prod"] == {}
     cg.corregir(e)
     assert e["paso"] == "tipo" and not cg.hay_que_corregir(e)
+
+
+def test_el_recibo_de_haberes_va_a_su_lugar_y_la_bandeja_lo_abre(tmp_path, monkeypatch):
+    """Edu (27/12/2026): la foto del recibo se guarda aparte (borrado al resolver y tope de 2 meses) y la lee la bandeja de Germán."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    import fotos_reportes as fr
+    from lector import registro
+    monkeypatch.setattr(registro, "_planilla", None)
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    monkeypatch.setattr(fr, "ARCHIVO", tmp_path / "fotos.csv")
+    fr._leer_trozos.clear()
+    buf = io.BytesIO()
+    Image.new("RGB", (800, 600), (240, 240, 240)).save(buf, "JPEG")
+    grande, _ = fr.preparar(buf.getvalue())
+    e = cg.estado_nuevo("Silvia")
+    e["foto"] = grande
+    persona = {"nombre": "Silvia B.", "puesto": "Mostrador"}
+    r = cg._guardador(persona, e)("💰 Reclamo diferencias en haberes/hs extras", "Período: noviembre 2026\nDiferencia: 20 horas")
+    assert fr.leer_recibo(r["id"]) == base64.b64decode(grande)  # lo abre la bandeja con leer_recibo
+    assert fr.leer(r["id"], fr.MARCA) is None  # y no está como foto común
+    assert fr.borrar_recibos([r["id"]]) == 0 and fr.leer_recibo(r["id"]) is None  # al resolver se borra

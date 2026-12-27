@@ -793,7 +793,10 @@ def _ver_foto(texto: str, ancho: int = 220) -> None:
 def _ver_foto_pedido(p) -> None:
     """La foto del reporte, grande y nítida (se trae sola al abrir ese reporte); tocándola se agranda a pantalla completa."""
     import fotos_reportes
-    datos = fotos_reportes.leer(p.id, p.foto)
+    es_recibo = "haberes" in str(getattr(p, "tipo", "")).lower()
+    datos = fotos_reportes.leer_recibo(p.id) if es_recibo else fotos_reportes.leer(p.id, p.foto)
+    if datos and es_recibo:
+        st.caption("📎 Recibo adjunto: se borra al resolver el reclamo o a los 2 meses como máximo.")
     if datos:
         st.image(datos, width=420)
     else:
@@ -1315,6 +1318,15 @@ def bandeja(clave: str) -> None:
         if st.button("🔄 Probar otra vez", key="reintentar_bandeja"):
             st.rerun()
         return
+    try:  # recibos de sueldo que se borran solos en unos días (sin nombres): aviso para resolver el reclamo o guardarlos aparte
+        import fotos_reportes
+        por_vencer = [i for i in fotos_reportes.recibos_por_vencer() if i in set(activos["id"])]
+        if por_vencer:
+            st.warning(f"⏳ {len(por_vencer)} recibo{'s' if len(por_vencer) > 1 else ''} de sueldo se borra{'n' if len(por_vencer) > 1 else ''} solo"
+                       f"{'s' if len(por_vencer) > 1 else ''} en {fotos_reportes.DIAS_AVISO} días o menos (tope de 2 meses). "
+                       "Si ya lo resolviste, finalizá el reclamo; si no, guardá lo que necesites antes.")
+    except Exception:
+        pass
     sin_procesar = activos[activos["estado"].isin([registro.NUEVO, registro.VISTO])]
     sin_finalizar = activos[activos["estado"] != registro.FINALIZADO]
     finalizados = activos[activos["estado"] == registro.FINALIZADO]

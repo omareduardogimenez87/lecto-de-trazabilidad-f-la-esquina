@@ -23,6 +23,8 @@ def periodos_en_texto(texto: str) -> list[tuple[int, int]]:
     def anotar(a: int, m: int) -> None:
         if 1 <= m <= 12 and 2000 <= a <= 2100 and (a, m) not in hallados:
             hallados.append((a, m))
+    # se sacan las fechas que NO son el período: de pago, de ingreso, de depósito, de nacimiento
+    u = re.sub(r"fecha\s+(?:de\s+)?(?:pago|ingreso|deposito|egreso|nacimiento|alta|baja)[^\n\d]{0,12}[\d/.\-]+", " ", u)
     for linea in re.split(r"\n+", u):
         if re.search(r"fecha de (?:pago|ingreso|deposito|egreso|nacimiento)|lugar de pago|depositad|cuil|c\.u\.i\.l", linea) and not re.search(r"periodo|liquidacion", linea):
             continue

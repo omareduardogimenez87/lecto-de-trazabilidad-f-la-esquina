@@ -105,3 +105,26 @@ def test_periodo_del_recibo_busca_el_liquidado_y_no_la_fecha_de_pago():
     assert rp.periodos_en_texto("Período liquidado 01/12/2026 al 31/12/2026") == [(2026, 12)]
     assert rp.periodos_en_texto("Fecha de pago 05/01/2027\nCUIL 20-12345678-9") == []  # sin período: vale la regla
     assert len(rp.periodos_en_texto("Período 10/2026\nLiquidación setiembre 2026")) == 2  # varias: se muestra y se confirma
+
+
+def _pdf_con_texto(texto: str) -> bytes:
+    """Un PDF mínimo con texto, inventado para la prueba (no es un recibo real)."""
+    flujo = f"BT /F1 12 Tf 50 750 Td ({texto}) Tj ET".encode()
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(flujo) + flujo + b"\nendstream", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    salida, pos = b"%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        pos.append(len(salida))
+        salida += f"{i} 0 obj\n".encode() + o + b"\nendobj\n"
+    xref = len(salida)
+    salida += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % p for p in pos)
+    return salida + b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % (len(objs) + 1, xref)
+
+
+def test_recibo_pdf_inventado_se_lee_el_mes_y_no_la_fecha_de_pago():
+    import recibo_periodo as rp
+    pdf = _pdf_con_texto("Periodo: 11/2026   Fecha de pago: 01/12/2026   CUIL: XX-XXXXXXXX-X")
+    assert rp.texto_de(pdf, "recibo.pdf").strip() != ""
+    assert rp.periodo_del_recibo(pdf, "recibo.pdf") == [(2026, 11)]
+    assert rp.periodo_del_recibo(_pdf_con_texto("Cuenta bancaria tapada"), "otro.pdf") == []  # sin período: vale la regla del mes
