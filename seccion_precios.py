@@ -3988,7 +3988,7 @@ _ROTULO_QR = (
     '<svg viewBox="0 0 24 24" aria-label="WhatsApp"><circle cx="12" cy="12" r="11" fill="#25D366"/>'
     '<path d="M12 5.2a6.8 6.8 0 0 0-5.8 10.3L5.2 18.8l3.4-1a6.8 6.8 0 1 0 3.4-12.6z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>'
     '<path d="M9.3 8.8c.3 2.2 2.6 4.6 5 5.2l1-1.2-1.7-.9-.7.6c-.9-.4-1.6-1.1-2-2l.6-.7-.9-1.7z" fill="#fff"/></svg>'
-    '</div><div class="qr-texto">Ventas Web</div><div class="qr-texto">Mitre</div></div>')
+    '</div><div class="qr-texto">Ventas Web</div><div class="qr-texto">Sucursal</div><div class="qr-texto">Mitre</div></div>')
 
 
 def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
