@@ -524,6 +524,8 @@ def boton_imprimir_regular(ean: str, producto: str, presentacion: str, laborator
                            lugar: str) -> None:
     """🖨️ Cartel de precio regular (sin oferta) de cualquier artículo que sale en el Asistente, con el precio de
     Zafiro (Edu, 11/12/2026). Si el código tiene oferta, no se muestra: la oferta ya trae su cartel."""
+    import chat_german
+    chat_german.boton_avisar_faltante(f"{producto} {presentacion}".strip(), ean, "", lugar)  # Edu, 27/12/2026
     if not precio or not ean or oferta_del_codigo(ean):
         return
     o = oferta_sin_oferta(ean, producto, presentacion, laboratorio, precio)
@@ -3877,6 +3879,12 @@ def _cartel_pantalla(c, foto: str = "") -> str:
             + (_PIE_FESTIVO if FESTIVO else "") + "</div>")
 
 
+def _avisar_faltante_de(it: dict) -> None:
+    import chat_german
+    o = it.get("oferta")
+    chat_german.boton_avisar_faltante(f"{o.producto} {o.presentacion}".strip() if o else "", it["codigo"], (o.id if o else "") or "", "esc")
+
+
 def _datos_verificador(it: dict, publico: bool = False) -> str:
     """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
     o, dia = it["oferta"], hoy()
@@ -4048,6 +4056,8 @@ def _reloj_o_precio_cuerpo(equipo: bool = True, con_clima: bool = False, con_rel
                 st.markdown("<style>[data-testid='stElementContainer']:has(.logo-publico),"
                             " .st-key-reloj_clientes, .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
             st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
+            if equipo:  # Edu, 27/12/2026: avisar el faltante de lo escaneado, con nombre y código ya cargados
+                _avisar_faltante_de(item)
     else:
         if vivo:  # se terminó el tiempo: una pasada completa y la pantalla queda quieta
             st.rerun()

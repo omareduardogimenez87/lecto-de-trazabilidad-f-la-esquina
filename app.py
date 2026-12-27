@@ -1432,14 +1432,8 @@ def _menu_de_planilla() -> None:
         st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_menu_angosto(), unsafe_allow_html=True)
         _esc = _escaner_adentro()
         _rep = _reporte_adentro()
-        st.button(("" if (_esc or _rep) else "● ") + "Control de trazabilidad", key="menu_modo_trazabilidad", icon=IC["trazabilidad"],
+        st.button(("" if _esc else "● ") + "Control de trazabilidad", key="menu_modo_trazabilidad", icon=IC["trazabilidad"],
                   on_click=_ver_escaner, args=(False,), width="stretch")  # la pantalla de estos links es la trazabilidad
-        with st.expander(("● " if _rep else "") + "Reportar a Germán", icon=IC["german"], key="menu_reporte_german_pl"):
-            for _i, _t in enumerate(seccion_german.TIPOS):  # se abren acá adentro: el link a la app principal pedía contraseña
-                st.button(seccion_german.etiqueta_tipo(_t), key=f"menu_reporte_pl_{_i}", on_click=_ver_en_planilla,
-                          args=("reporte", _t), width="stretch")
-            st.button("Ver todos los reportes", key="menu_reporte_pl_todos", on_click=_ver_en_planilla,
-                      args=("reporte", None), width="stretch")
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
             st.button(("● " if _esc else "") + "Escáner de precios", key="menu_escaner_precios", icon=IC["escaner"],
                       on_click=_ver_escaner, args=(True,), width="stretch")
@@ -1717,6 +1711,12 @@ def secciones_del_perfil() -> list[str]:
 # Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
 _SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada", "tablero": "modo_tablero",
                 "experiencia": "modo_experiencia"}
+def _reportes_por_chat() -> bool:
+    """Edu, 27/12/2026: quien no recibe los reportes (todo el equipo menos Germán ROC y Omar, que ve la bandeja) reporta solo por el
+    chat flotante: "Reportar a Germán" ya no figura en sus menús ni atajos."""
+    return not ve("bandeja")
+
+
 # 19/12/2026 (Edu): desde la planilla, Reporte a Germán abre con la persona ya elegida (?quien=) y el tipo (?tipo=).
 if st.query_params.get("quien"):
     st.session_state.setdefault("pedido_de_app", st.query_params["quien"])
@@ -1726,7 +1726,10 @@ if st.query_params.get("tipo", "").isdigit():
         st.session_state["pedido_tipo"] = seccion_german.TIPOS[int(st.query_params["tipo"])]
     st.query_params.pop("tipo", None)
 if st.query_params.get("seccion") in _SEC_VENTANA:
-    st.session_state[_SEC_VENTANA[st.query_params["seccion"]]] = True
+    if st.query_params["seccion"] == "reportes" and _reportes_por_chat():
+        st.session_state["chat_g_abierto"] = True  # Edu, 27/12/2026: el equipo reporta por el chat; Germán sigue con su bandeja
+    else:
+        st.session_state[_SEC_VENTANA[st.query_params["seccion"]]] = True
     st.query_params.pop("seccion", None)
 # Link Mostrador/Ventas (Edu, 18/12/2026): la pantalla principal es Control de trazabilidad; el menú ☰ lleva al resto.
 # Mostrador Web (Edu, 26/12/2026): en el menú solo Reportar a Germán, Equipo TI, Códigos y Salir; sin Inicio ni "Abrir en otra
@@ -1834,6 +1837,8 @@ if st.query_params.get("seccion") == "german":
 
 
 def seccion_reportes() -> None:
+    if _reportes_por_chat():
+        return
     # Cada vez que se abre, primero los dibujos de todos para elegir quién reporta (pedido de Edu, 2/12/2026):
     # ya no queda elegido solo con el nombre tocado en Trazabilidad.
     if desplegable("modo_german", SECCIONES["modo_german"][1], "Faltantes, reposiciones, insumos, sugerencias y reclamos",
@@ -4849,7 +4854,12 @@ def ir_a_pagina(clave: str | None) -> None:
 
 
 def ir_a_reporte(tipo: str) -> None:
-    """Abre Reportes a Germán con ese tipo de reporte ya elegido (desplegable del menú ☰, Edu, 19/12/2026)."""
+    """Abre Reportes a Germán con ese tipo de reporte ya elegido (desplegable del menú ☰, Edu, 19/12/2026).
+    Edu, 27/12/2026: para el equipo, el chat flotante reemplaza esa pantalla; Germán ROC sigue con su bandeja."""
+    if _reportes_por_chat():
+        import chat_german
+        chat_german._abrir()
+        return
     ir_a_pagina("modo_german")
     st.session_state["pedido_tipo"] = tipo
 
@@ -4899,6 +4909,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         for _c in secciones_del_perfil():
             if LINK_MOSTRADOR and _c not in ("modo_german", "modo_trazabilidad"):
                 continue
+            if _c == "modo_german" and _reportes_por_chat():
+                continue  # Edu, 27/12/2026: "Reportar a Germán" ya no va en el ☰: lo reemplaza el chat flotante
             # Edu, 19/12/2026: la opción donde estás NO desaparece del menú; queda marcada como activa.
             _activa = _c == PAGINA
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
