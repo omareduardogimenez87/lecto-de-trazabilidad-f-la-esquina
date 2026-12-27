@@ -3080,9 +3080,10 @@ def reloj_se_esconde() -> None:
 
 _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
 <div style="position:relative;width:230px;height:230px">
-<div id="vista-reloj" style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
+<div id="vista-reloj" style="position:relative;overflow:hidden;width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.85),rgba(255,255,255,.35));box-shadow:0 6px 18px rgba(21,108,118,.18);
  display:flex;flex-direction:column;align-items:center;justify-content:center;color:#156c76;text-align:center">
+<div id="cielo" aria-hidden="true"></div>
 <div id="f" style="font-size:19px;font-weight:800;letter-spacing:3px;color:#37474f"></div>
 <div style="line-height:1;margin:2px 0"><span id="h" style="font-size:62px;font-weight:900;letter-spacing:1px"></span><span id="s" style="font-size:20px;font-weight:700;color:#6b7b80"></span></div>
 <div id="c" style="font-size:20px;font-weight:700;color:#33691E;min-height:26px"></div>
@@ -3213,16 +3214,117 @@ if (guardada && Date.now() - guardada.t < 60000 && VISTAS.indexOf(guardada.id) >
 setTimeout(() => { if (vista === 0) mostrar(0); }, 400); setTimeout(() => { if (vista === 0) mostrar(0); }, 1500);
 __CLIMA__
 </script>"""
+# Cielo animado dentro del reloj (Edu, 27/12/2026): fondo según el momento del día (amanecer, día, atardecer, noche, con el
+# sol o la luna recorriendo el cielo) y el clima de Santiago del Estero (nubes, niebla, llovizna, lluvia, tormenta con rayos).
+# Todo corre en el navegador con CSS; si no hay datos del clima usa un horario de verano aproximado y cielo despejado.
+_CIELO = """
+let CODE = 0, SR = 390, SS = 1170;  // amanecer y atardecer (minutos del día); los reemplaza el clima real
+function minAhora() {
+  const p = new Intl.DateTimeFormat('en-GB', {timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(new Date());
+  return (+p.find(x => x.type === 'hour').value % 24) * 60 + +p.find(x => x.type === 'minute').value;
+}
+function fase() {
+  const m = minAhora();
+  if (Math.abs(m - SR) <= 40) return 'amanecer';
+  if (Math.abs(m - SS) <= 40) return 'atardecer';
+  return (m > SR && m < SS) ? 'dia' : 'noche';
+}
+function tipoClima(c) {
+  if (c <= 1) return 'sereno'; if (c === 2) return 'parcial'; if (c === 45 || c === 48) return 'niebla';
+  if (c >= 51 && c <= 57) return 'llovizna'; if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return 'lluvia';
+  if (c >= 95) return 'tormenta'; return 'nublado';
+}
+const CIELOS = {
+  dia: ['#5fb8f5', '#cfeeff'], amanecer: ['#7f8fd6', '#ffb27a'], atardecer: ['#5b4b99', '#ff8a5c'], noche: ['#0a1630', '#27457d'],
+  gris: ['#8fa3b0', '#dce5ea'], lluvia: ['#6b838f', '#b4c3cb'], tormenta: ['#2f3d46', '#5f7380']
+};
+let cieloClave = '';
+function pintarCielo() {
+  const el = document.getElementById('cielo'), caja = document.getElementById('vista-reloj');
+  if (!el || !caja) return;
+  const f = fase(), w = tipoClima(CODE), m = minAhora();
+  // Posición del sol (de día) o de la luna (de noche) sobre un arco: sale a la izquierda y se pone a la derecha.
+  const largoDia = SS - SR, p = f === 'noche'
+    ? Math.min(1, ((m >= SS ? m - SS : m + 1440 - SS)) / (1440 - largoDia))
+    : Math.max(0, Math.min(1, (m - SR) / largoDia));
+  const x = 14 + 72 * p, y = 74 - 56 * Math.sin(Math.PI * p);
+  const tapado = (w === 'nublado' || w === 'lluvia' || w === 'llovizna' || w === 'tormenta' || w === 'niebla');
+  const clave = [f, w, Math.round(p * 100)].join('|');
+  if (clave === cieloClave) return;
+  cieloClave = clave;
+  let col = CIELOS[f];
+  if (f !== 'noche') { if (w === 'tormenta') col = CIELOS.tormenta; else if (w === 'lluvia' || w === 'llovizna') col = CIELOS.lluvia; else if (w === 'nublado' || w === 'niebla') col = CIELOS.gris; }
+  else if (w === 'tormenta') col = ['#05080f', '#26323f'];
+  const oscuro = f === 'noche' || w === 'tormenta';
+  caja.classList.toggle('oscuro', oscuro);
+  const nubeCol = oscuro ? (w === 'tormenta' ? '#46525c' : '#56688c') : (w === 'tormenta' ? '#6d7e88' : (w === 'lluvia' || w === 'llovizna' ? '#a7b6be' : (w === 'nublado' ? '#e9eef1' : '#ffffff')));
+  const cant = {sereno: 0, parcial: 2, nublado: 4, niebla: 0, llovizna: 3, lluvia: 4, tormenta: 5}[w];
+  let h = '<div class="cl-fondo" style="background:linear-gradient(180deg,' + col[0] + ',' + col[1] + ')"></div>';
+  if (f === 'noche' && !(w === 'lluvia' || w === 'tormenta' || w === 'llovizna')) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i * 53 % 100), b = (i * 37 % 62), t = (i % 3) + 1.5;
+      h += '<i class="cl-est" style="left:' + a + '%;top:' + b + '%;width:' + t + 'px;height:' + t + 'px;animation-delay:-' + (i * 0.7).toFixed(1) + 's;opacity:' + (tapado ? .35 : 1) + '"></i>';
+    }
+  }
+  if (f === 'noche') h += '<div class="cl-luna" style="left:' + x + '%;top:' + y + '%;opacity:' + (tapado ? .45 : 1) + '"></div>';
+  else h += '<div class="cl-sol' + (f === 'dia' ? '' : ' bajo') + '" style="left:' + x + '%;top:' + y + '%;opacity:' + (tapado ? .4 : 1) + '"></div>';
+  if (f === 'amanecer' || f === 'atardecer') h += '<div class="cl-horizonte"></div>';
+  for (let i = 0; i < cant; i++) {
+    const ancho = 46 + (i * 17 % 30), alto = 10 + (i * 7 % 6), arriba = 6 + (i * 29 % 62), dur = 38 + (i * 13 % 30);
+    h += '<div class="cl-nube" style="width:' + ancho + 'px;height:' + alto + 'px;top:' + arriba + '%;background:' + nubeCol +
+         ';animation-duration:' + dur + 's;animation-delay:-' + (i * 11 % dur) + 's;opacity:' + (w === 'parcial' ? .9 : .95) + '"></div>';
+  }
+  if (w === 'niebla') for (let i = 0; i < 4; i++) h += '<div class="cl-niebla" style="top:' + (22 + i * 17) + '%;animation-duration:' + (14 + i * 5) + 's;animation-delay:-' + (i * 4) + 's"></div>';
+  const gotas = {llovizna: 10, lluvia: 22, tormenta: 28}[w] || 0;
+  for (let i = 0; i < gotas; i++) {
+    h += '<i class="cl-gota" style="left:' + ((i * 41 % 100) + 1) + '%;animation-duration:' + (w === 'llovizna' ? 1.3 : .75 + (i % 4) * .08).toFixed(2) + 's;animation-delay:-' + ((i * 0.37) % 1.2).toFixed(2) + 's"></i>';
+  }
+  if (w === 'tormenta') h += '<div class="cl-rayo"></div>';
+  el.innerHTML = h;
+}
+pintarCielo(); setInterval(pintarCielo, 30000);
+"""
+_CIELO_ESTILO = """<style>
+#cielo { position:absolute; inset:0; border-radius:50%; overflow:hidden; pointer-events:none; z-index:0; }
+#vista-reloj > :not(#cielo) { position:relative; z-index:1; }
+#cielo .cl-fondo { position:absolute; inset:0; opacity:.78; }
+#cielo .cl-sol { position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%;
+  background:radial-gradient(circle,#fffbe0 0,#ffe066 55%,#ffb300 100%); box-shadow:0 0 18px 8px rgba(255,214,64,.55); animation:cl-pulso 4s ease-in-out infinite; }
+#cielo .cl-sol.bajo { background:radial-gradient(circle,#fff3d0 0,#ffb347 55%,#ff7043 100%); box-shadow:0 0 22px 10px rgba(255,138,76,.6); }
+#cielo .cl-luna { position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; background:#f7f4d4;
+  box-shadow:inset -8px -3px 0 rgba(140,140,120,.35), 0 0 16px 5px rgba(247,244,212,.45); }
+#cielo .cl-horizonte { position:absolute; left:0; right:0; bottom:0; height:38%; background:linear-gradient(0deg,rgba(255,150,80,.55),rgba(255,150,80,0)); }
+#cielo .cl-est { position:absolute; border-radius:50%; background:#fff; animation:cl-brillo 3s ease-in-out infinite; }
+#cielo .cl-nube { position:absolute; left:0; border-radius:20px; animation:cl-viaja linear infinite; }
+#cielo .cl-nube:before, #cielo .cl-nube:after { content:''; position:absolute; background:inherit; border-radius:50%; }
+#cielo .cl-nube:before { left:14%; top:-60%; width:42%; height:150%; }
+#cielo .cl-nube:after { left:46%; top:-40%; width:34%; height:120%; }
+#cielo .cl-niebla { position:absolute; left:-40px; width:310px; height:16px; border-radius:10px; background:rgba(255,255,255,.5); filter:blur(4px); animation:cl-niebla ease-in-out infinite alternate; }
+#cielo .cl-gota { position:absolute; top:-14px; width:2px; height:13px; border-radius:2px; background:rgba(210,232,255,.8); transform:rotate(12deg); animation:cl-cae linear infinite; }
+#cielo .cl-rayo { position:absolute; inset:0; background:#fff; opacity:0; animation:cl-rayo 6s linear infinite; }
+#vista-reloj.oscuro #f, #vista-reloj.oscuro #h, #vista-reloj.oscuro #s, #vista-reloj.oscuro #c, #vista-reloj.oscuro #te { color:#eef3ff !important; text-shadow:0 1px 3px rgba(0,0,0,.45); }
+@keyframes cl-viaja { from { transform:translateX(-70px); } to { transform:translateX(300px); } }
+@keyframes cl-niebla { from { transform:translateX(-30px); } to { transform:translateX(40px); } }
+@keyframes cl-cae { from { transform:translate(0,0) rotate(12deg); } to { transform:translate(-40px,260px) rotate(12deg); } }
+@keyframes cl-pulso { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.08); } }
+@keyframes cl-brillo { 0%, 100% { opacity:.25; } 50% { opacity:1; } }
+@keyframes cl-rayo { 0%, 86%, 92%, 100% { opacity:0; } 87% { opacity:.75; } 89% { opacity:.1; } 90% { opacity:.6; } }
+@media (prefers-reduced-motion: reduce) { #cielo * { animation:none !important; } }
+</style>
+"""
 # Clima de Santiago del Estero (Open-Meteo, sin clave; solo se piden las coordenadas de la ciudad) - Edu, 18/12/2026.
 _CLIMA = """
 const CODIGOS = {0:['☀️','Despejado'],1:['🌤️','Casi despejado'],2:['⛅','Parcialmente nublado'],3:['☁️','Nublado'],45:['🌫️','Niebla'],48:['🌫️','Niebla'],
   51:['🌦️','Llovizna'],53:['🌦️','Llovizna'],55:['🌦️','Llovizna'],61:['🌧️','Lluvia'],63:['🌧️','Lluvia'],65:['🌧️','Lluvia fuerte'],
   80:['🌦️','Chubascos'],81:['🌧️','Chubascos'],82:['⛈️','Chubascos fuertes'],95:['⛈️','Tormenta'],96:['⛈️','Tormenta'],99:['⛈️','Tormenta']};
 function clima() {
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=-27.7951&longitude=-64.2615&current=temperature_2m,weather_code&timezone=America%2FArgentina%2FBuenos_Aires')
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=-27.7951&longitude=-64.2615&current=temperature_2m,weather_code&daily=sunrise,sunset&forecast_days=1&timezone=America%2FArgentina%2FBuenos_Aires')
     .then(r => r.json()).then(j => {
-      const t = Math.round(j.current.temperature_2m), c = CODIGOS[j.current.weather_code] || ['🌡️', ''];
-      document.getElementById('c').textContent = c[0] + ' ' + t + '° ' + c[1];
+      const t = Math.round(j.current.temperature_2m), cod = j.current.weather_code, c = CODIGOS[cod] || ['🌡️', ''];
+      try { const hm = x => +x.slice(11, 13) * 60 + +x.slice(14, 16); SR = hm(j.daily.sunrise[0]); SS = hm(j.daily.sunset[0]); } catch (e) {}
+      CODE = cod; pintarCielo();
+      const icono = (fase() === 'noche' && cod <= 1) ? '🌙' : c[0];  // de noche no hay sol
+      document.getElementById('c').textContent = icono + ' ' + t + '° ' + c[1];
     }).catch(() => {});
 }
 clima(); setInterval(clima, 600000);
@@ -3745,7 +3847,7 @@ def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool =
     with st.container(key="reloj_visible"):  # el único iframe con alto: no se saca del flujo (app.py)
         caras, ids = _vistas_reloj(notas_rapidas.para_reloj(autor) if autor else None,
                                   notas_rapidas.agenda_para_reloj(autor) if autor else None)
-        html_reloj = (_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else "").replace("__TURNOS__", _turnos_de_la_sesion())
+        html_reloj = ((_CIELO_ESTILO + _RELOJ).replace("__CLIMA__", _CIELO + (_CLIMA if con_clima else "")).replace("__TURNOS__", _turnos_de_la_sesion())
                       .replace("__QRS__", caras).replace("__VISTAS__", ids))
         components.html(html_reloj, height=175)  # 29 % más chico (Edu, 20/12/2026): 246 px × 0,71
     if autor:

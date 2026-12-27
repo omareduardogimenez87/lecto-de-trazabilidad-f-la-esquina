@@ -228,7 +228,7 @@ if (!doc.getElementById('script-cargando-v10')) {
     let climaTxt = '';
     function traerClima() {
       fetch('https://api.open-meteo.com/v1/forecast?latitude=-27.7951&longitude=-64.2615&current=temperature_2m,weather_code&timezone=America%2FArgentina%2FBuenos_Aires')
-        .then(r => r.json()).then(j => { climaTxt = (COD[j.current.weather_code] || '🌡️') + ' ' + Math.round(j.current.temperature_2m) + '°'; }).catch(() => {});
+        .then(r => r.json()).then(j => { const hArg = +new Date().toLocaleTimeString('en-GB', {timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', hour12: false}) % 24; const noche = hArg < 6 || hArg >= 20; climaTxt = ((noche && j.current.weather_code <= 1) ? '🌙' : (COD[j.current.weather_code] || '🌡️')) + ' ' + Math.round(j.current.temperature_2m) + '°'; }).catch(() => {});
     }
     traerClima(); setInterval(traerClima, 600000);
     // Cuenta regresiva a Año Nuevo en hora de Argentina (UTC-3, sin horario de verano): días, horas, minutos y segundos.
