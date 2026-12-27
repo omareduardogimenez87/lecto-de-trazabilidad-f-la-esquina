@@ -24,18 +24,15 @@ def test_menu_sin_inicio_y_con_boton_para_volver_al_asistente():
     at.run()
     [p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_")][0].set_value("Cecilia").run()
     html = " ".join(str(e.proto) for e in at.sidebar)
-    assert "Equipo TI" in html and "Codigos Dto.%" in html and "Reportar a Germán" in html
+    assert "Equipo TI" in html and "Codigos Dto.%" in html and "Reportar a Germán" not in html
     assert not any(b.key == "menu_inicio" for b in at.sidebar.button)
     claves = " ".join(str(getattr(e, "key", "")) for e in at.main)
     assert "reloj_visible" in claves and "icono_qr" in claves  # el reloj y el QR se mantienen (Edu, 26/12/2026)
     assert not any("escaner_equipo" in str(getattr(e, "key", "")) for e in at.main)  # solo el Asistente, sin escáner
     assert "Abrir en otra ventana" not in html and "Acceso a otras Apps" not in html and "Auto Consultas Clientes" not in html
     assert "Otros links" in html and "Planilla de Trazabilidad" not in html and "Consulta Clientes" in html  # los otros links, sin la Planilla
-    at.button(key="menu_modo_german").click().run()
-    volver = [b for b in at.button if b.key == "volver_menu_arriba"]
-    assert volver and volver[0].label == "◂ Volver al Asistente"
-    volver[0].click().run()
-    assert not at.exception
+    assert not any(b.key == "menu_modo_german" for b in at.sidebar.button)  # Reportar a Germán lo reemplaza el chat flotante
+    assert any(b.key == "chat_flotante" for b in at.button) and not at.exception
 
 
 def test_cada_link_tiene_su_icono_de_color():
@@ -69,7 +66,7 @@ def test_link_caja_blanca_sabri_y_majo_con_asistente_reportes_y_ti():
     [p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_")][0].set_value(ps[0]).run()
     assert not at.exception
     html = " ".join(str(e.proto) for e in at.sidebar)
-    assert "Equipo TI" in html and "Reportar a Germán" in html and "Trazabilidad" not in html
+    assert "Equipo TI" in html and "Reportar a Germán" not in html and "Trazabilidad" not in html
     assert not any(b.key == "menu_inicio" for b in at.sidebar.button)
     assert at.session_state["perfil"] == "Caja"
 
