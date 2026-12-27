@@ -1,4 +1,4 @@
-"""Chat de prueba estilo WhatsApp para reportar a Germán (Edu, 26/12/2026)."""
+"""Chat estilo WhatsApp para reportar a Germán (Edu, 26/12/2026)."""
 
 import chat_german as cg
 
@@ -50,5 +50,43 @@ def test_sugerencia_por_numero_y_mensaje_libre(monkeypatch):
     assert e["paso"] == "tipo" and e["enviado"] is None
 
 
-def test_no_guarda_en_bandeja_real_en_prueba():
-    assert cg.GUARDAR_REAL is False
+def _chat_listo_para_enviar(monkeypatch):
+    e = _chat(monkeypatch, [Z])
+    cg.avanzar(e, "3")  # Sugerencia: solo mensaje
+    cg.avanzar(e, "Más bolsas")
+    assert e["paso"] == "confirmar"
+    return e
+
+
+def test_el_chat_guarda_de_verdad_en_la_bandeja(tmp_path, monkeypatch):
+    """Edu (27/12/2026): activado. Cada chat terminado entra en la bandeja con quién reporta, tipo y mensaje."""
+    from streamlit.testing.v1 import AppTest  # noqa: F401  (el chat no necesita la app: se usa el guardado de siempre)
+    from lector import registro
+    assert cg.GUARDAR_REAL is True
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos_german.csv")  # planilla simulada
+    e = _chat_listo_para_enviar(monkeypatch)
+    tipo_esperado = e["tipo"]
+    cg.avanzar(e, "sí", lambda t, m: registro.guardar_pedido("Yesica Guzmán", t, m, "Ventas", ""))
+    filas = registro.leer_pedidos()
+    assert len(filas) == 1
+    f = filas.iloc[0]
+    assert f["usuario"] == "Yesica Guzmán" and f["tipo"] == tipo_esperado and "Más bolsas" in f["mensaje"]
+    assert e["enviado"] and "Enviado" in e["hist"][-2][1]
+    assert not any("prueba" in t.lower() for _q, t in e["hist"])
+
+
+def test_si_falla_el_guardado_se_avisa_y_no_se_da_por_enviado(monkeypatch):
+    e = _chat_listo_para_enviar(monkeypatch)
+
+    def roto(t, m):
+        raise RuntimeError("Google ocupado")
+    cg.avanzar(e, "sí", roto)
+    assert e["paso"] == "confirmar" and e["enviado"] is None  # sigue esperando el sí
+    assert "No se pudo enviar" in e["hist"][-1][1]
+    cg.avanzar(e, "sí", lambda t, m: None)  # reintento: ahora sí
+    assert e["enviado"] and e["paso"] == "tipo"
+
+
+def test_persona_de_usa_el_nombre_y_puesto_del_link_si_no_esta_en_personal():
+    p = cg.persona_de("Cecilia", "Mostrador Web")
+    assert p["nombre"] and p["puesto"]
