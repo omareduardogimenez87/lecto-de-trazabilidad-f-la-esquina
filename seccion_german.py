@@ -779,11 +779,41 @@ def _ver_foto(texto: str, ancho: int = 220) -> None:
         st.caption("📸 (no se pudo mostrar la foto)")
 
 
+def _ver_foto_pedido(p) -> None:
+    """La foto del reporte, grande y nítida (se trae sola al abrir ese reporte); tocándola se agranda a pantalla completa."""
+    import fotos_reportes
+    datos = fotos_reportes.leer(p.id, p.foto)
+    if datos:
+        st.image(datos, width=420)
+    else:
+        st.caption("📸 (la foto no está disponible)")
+
+
 def _al_tildar_urgente(id_pedido: str) -> None:
     urgente = bool(st.session_state.get(f"urgente_{id_pedido}"))
     registro.marcar_urgente(id_pedido, urgente)
     st.session_state["aviso_german"] = ("🚨 Marcado como urgente. Lo ves también en 🚨 Urgentes sin finalizar."
                                         if urgente else "Ya no está marcado como urgente.")
+
+
+RESPUESTAS_RAPIDAS = ["Ya lo pedí", "Llega mañana", "Revisá el depósito", "Lo reviso"]
+
+
+def _responder(p) -> None:
+    """💬 Germán le contesta una línea a quien reportó: aparece en el chat de esa persona, con la campanita (Edu, 27/12/2026)."""
+    # Respuestas rápidas (Edu, 27/12/2026): Germán contesta con un toque y la persona lo ve en su chat.
+    cols = st.columns(len(RESPUESTAS_RAPIDAS))
+    for i, r in enumerate(RESPUESTAS_RAPIDAS):
+        if cols[i].button(r, key=f"resp_rapida_{p.id}_{i}", use_container_width=True):
+            registro.responder_pedido(p.id, r)
+            animacion.listo(persona="Germán", texto="Respuesta enviada")
+            st.rerun()
+    texto = st.text_input("💬 Respuesta para " + p.usuario.split()[0], value=getattr(p, "respuesta", ""), key=f"resp_{p.id}",
+                          placeholder="Ej.: Ya lo pedí, llega el martes")
+    if st.button("💬 Responder", key=f"responder_{p.id}", use_container_width=True):
+        if registro.responder_pedido(p.id, texto):
+            animacion.listo(persona="Germán", texto="Respuesta enviada")
+            st.rerun()
 
 
 def _detalle(p) -> None:
@@ -795,12 +825,11 @@ def _detalle(p) -> None:
     if urgente:
         st.markdown(f"<style>.st-key-pedido_{p.id} {{ outline: 3px solid #DC2626; outline-offset: -3px; }}</style>",
                     unsafe_allow_html=True)
-    if horas is not None:
-        color, _, emoji = color_de_espera(horas)
-        st.markdown(f"<style>.st-key-pedido_{p.id} {{ border-left: 8px solid {color} !important; }}</style>",
-                    unsafe_allow_html=True)
-        chip_espera = (f'<span class="chip-rep" style="background:{color};color:#fff;">{emoji} {_cuanto(horas)}'
-                       '</span>')
+    import estados_reporte  # mismos colores y palabras que el historial del chat de cada persona (Edu, 27/12/2026)
+    color, emoji, palabra = estados_reporte.visual(p.estado, horas_esperando(p.fecha), bool(p.archivado_el))
+    st.markdown(f"<style>.st-key-pedido_{p.id} {{ border-left: 8px solid {color} !important; }}</style>", unsafe_allow_html=True)
+    chip_espera = (f'<span class="chip-rep" style="background:{color};color:#fff;">{emoji} {palabra}'
+                   + (f" · {_cuanto(horas)}" if horas is not None else "") + '</span>')
     with st.container(border=True, key=f"pedido_{p.id}"):
         puesto = f" ({p.puesto})" if p.puesto else ""
         # Encabezado grande y de color según el tipo de reporte (pedido de Edu, 4/12/2026).
@@ -818,6 +847,11 @@ def _detalle(p) -> None:
             st.markdown(f'<div class="estado-rep">{html.escape(" · ".join(detalle))}</div>', unsafe_allow_html=True)
         if linea_de_proceso(p):
             st.markdown(linea_de_proceso(p))
+        if getattr(p, "recordado_el", ""):
+            st.markdown(f"🔔 **Recordatorio** de {p.usuario.split()[0]}: sigue sin respuesta ({_fecha_corta(p.recordado_el)})")
+        if getattr(p, "agregado", ""):
+            st.markdown("➕ **Datos agregados por quien reportó:**  \n" + p.agregado.replace(" ¦ ", "  \n"))
+        _responder(p)
         # Primero lo que hay que hacer, así los botones quedan a la vista; abajo, el mensaje para copiar y 🗑️ Eliminar.
         if finalizado:
             if st.button("↩️ Reabrir", key=f"reabrir_{p.id}", use_container_width=True):
@@ -854,7 +888,7 @@ def _detalle(p) -> None:
                 st.rerun()
         _mensaje_para_copiar(p)
         if p.foto:
-            _ver_foto(p.foto)
+            _ver_foto_pedido(p)
         _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
 
 
@@ -917,12 +951,8 @@ def _excel(df, nombre: str, clave: str, etiqueta: str = "⬇️ Descargar Excel"
 
 
 def _leyenda() -> str:
-    cortes, desde = [], 0
-    for tope, _, nombre, emoji in SEMAFORO:
-        cortes.append(f"{emoji} {nombre} " + (f"de {desde} a {tope} h" if tope and desde else
-                                             f"menos de {tope} h" if tope else f"más de {desde} h"))
-        desde = tope or desde
-    return " · ".join(cortes)
+    import estados_reporte
+    return estados_reporte.leyenda()
 
 
 # Como A Registrar de las farmacéuticas (pedido de Edu, 4/12/2026): arriba cuántos hay para resolver, los reportes
@@ -1027,7 +1057,9 @@ def _etiqueta_fila(p) -> str:
     if getattr(p, "urgente", "") == "si" and not finalizado:
         arriba.insert(0, "🚨")
     horas = None if finalizado else horas_esperando(p.fecha)
-    arriba.append(f"{color_de_espera(horas)[2]} {_cuanto_corto(horas)}" if horas is not None else _fecha_corta(p.fecha))
+    import estados_reporte
+    icono = estados_reporte.visual(p.estado, horas_esperando(p.fecha), bool(p.archivado_el))[1]
+    arriba.append(f"{icono} {_cuanto_corto(horas)}" if horas is not None else f"{icono} {_fecha_corta(p.fecha)}")
     abajo = resumen_del_mensaje(p, 48).removeprefix("💬 ")
     return " · ".join(arriba) + "  \n" + abajo
 
@@ -1071,8 +1103,8 @@ def _menu_mas(activos, sin_procesar, sin_finalizar, base):
         with st.expander("🔎 Filtrar la lista (sector, qué es, quién)", key="herramientas_bandeja"):
             vista = _filtrar(base, "bandeja") if not base.empty else base
         st.markdown("**🎨 Qué significan los colores**",
-                    help=f"Hasta que esté finalizado, cada reporte cambia de color: {_leyenda()}. "
-                         "Los que llevan más de 2 días sin finalizar se ponen en rojo.")
+                    help=f"Cada reporte tiene el color de su estado: {_leyenda()}. "
+                         "Los que llevan más de 2 días sin que nadie los vea se ponen en rojo.")
     return vista
 
 

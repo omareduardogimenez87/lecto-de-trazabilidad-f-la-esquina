@@ -146,7 +146,7 @@ def test_estilo_whatsapp_horas_y_tildes(monkeypatch):
     assert list(e["enviados"].values()) == ["abc123"]
     i = next(iter(e["enviados"]))
     monkeypatch.setattr(cg, "_estado_del_pedido", lambda pid: "nuevo")
-    assert cg._tildes(e, i).count("✓") == 1 and "visto" not in cg._tildes(e, i)
+    assert cg._tildes(e, i).count("✓") == 2 and "visto" not in cg._tildes(e, i)  # dos grises: llegó a la bandeja
     monkeypatch.setattr(cg, "_estado_del_pedido", lambda pid: "visto")
     assert cg._tildes(e, i).count("✓") == 2 and 'class="wa-t visto"' in cg._tildes(e, i)
     assert cg._tildes(e, 0) == ""  # los globos que no se guardaron no llevan tilde
@@ -154,3 +154,103 @@ def test_estilo_whatsapp_horas_y_tildes(monkeypatch):
     assert "Germán I." in texto and "wa-h" in texto and "Hoy" in texto
     assert 'url("")' not in cg._estilo() and "base64," in cg._estilo()  # el dibujo del botón no queda en blanco
     assert len(e["horas"]) == len(e["hist"])
+
+
+def _pedido(tmp_path, monkeypatch, usuario="Silvia", tipo="🚫 Faltante", mensaje="Falta Tafirol"):
+    from lector import registro
+    monkeypatch.setattr(registro, "_planilla", None)
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    cg._mis_pedidos.clear()
+    return registro, registro.guardar_pedido(usuario, tipo, mensaje, "Mostrador")
+
+
+def test_germán_responde_y_la_persona_lo_ve_con_color_y_campanita(tmp_path, monkeypatch):
+    """Edu (27/12/2026): historial con rojo sin respuesta, amarillo visto, verde resuelto; la respuesta de Germán, la campanita
+    con la cantidad sin leer y la campanita que se apaga al abrir el chat."""
+    registro, p = _pedido(tmp_path, monkeypatch)
+    assert cg._clave_de(cg._mis_pedidos("Silvia")[0]) == "enviado" and cg.sin_leer("Silvia") == []
+    registro.responder_pedido(p["id"], "Ya lo pedí")
+    cg._mis_pedidos.clear()
+    r = cg._mis_pedidos("Silvia")[0]
+    assert r["estado"] == "visto" and r["respuesta"] == "Ya lo pedí" and cg._clave_de(r) == "visto"
+    assert [x["id"] for x in cg.sin_leer("Silvia")] == [p["id"]] and cg.sin_leer("Otra") == []
+    texto = cg._historial_html("Silvia", {p["id"]}, 8)
+    assert "Visto" in texto and "Ya lo pedí" in texto and "NUEVO" in texto and "Falta Tafirol" in texto
+    registro.marcar_leidos_pedidos([p["id"]])
+    cg._mis_pedidos.clear()
+    assert cg.sin_leer("Silvia") == []
+    registro.cambiar_estado_pedidos([p["id"]], registro.FINALIZADO)
+    cg._mis_pedidos.clear()
+    assert cg._clave_de(cg._mis_pedidos("Silvia")[0]) == "resuelto" and "Resuelto" in cg._historial_html("Silvia", set(), 8)
+
+
+def test_historial_no_muestra_el_contenido_de_haberes_ni_datos_de_clientes(tmp_path, monkeypatch):
+    registro, p = _pedido(tmp_path, monkeypatch, tipo="💰 Reclamo diferencias en haberes/hs extras", mensaje="me falta cobrar 5 hs")
+    registro.responder_pedido(p["id"], "Hablemos mañana, te debo 5 hs")
+    cg._mis_pedidos.clear()
+    texto = cg._historial_html("Silvia", set(), 8)
+    assert "5 hs" not in texto and "Germán respondió" in texto and "haberes" in texto
+
+
+def test_se_resolvio_recordatorio_y_agregar_dato(tmp_path, monkeypatch):
+    """Edu (27/12/2026): "Sigue igual" reabre el MISMO reporte; el recordatorio es una vez por día; lo agregado queda con fecha."""
+    registro, p = _pedido(tmp_path, monkeypatch)
+    registro.cambiar_estado_pedidos([p["id"]], registro.FINALIZADO)
+    cg._mis_pedidos.clear()
+    assert [q for q, _ in cg._acciones_pendientes("Silvia")] == ["resuelto"]
+    assert registro.reabrir_por_persona(p["id"])
+    df = registro.leer_pedidos()
+    assert len(df) == 1 and df.iloc[0]["estado"] == "nuevo" and "Sigue igual" in df.iloc[0]["agregado"] and df.iloc[0]["archivado_el"] == ""
+    assert registro.agregar_a_pedido(p["id"], "Ahora faltan 5") and "Ahora faltan 5" in registro.leer_pedidos().iloc[0]["agregado"]
+    assert registro.recordar_pedido(p["id"]) and not registro.recordar_pedido(p["id"])  # una vez por día
+    registro.confirmar_resuelto(p["id"])
+    assert registro.leer_pedidos().iloc[0]["confirmado_el"]
+
+
+def test_varios_productos_en_un_mismo_reporte(monkeypatch):
+    """Para poder sacar "Reportar a Germán" del ☰, el chat tiene que poder lo mismo: varios productos en un reporte."""
+    monkeypatch.setattr(cg, "_buscar", lambda t: [])
+    e = cg.estado_nuevo("Silvia")
+    cg.avanzar(e, "1")
+    cg.avanzar(e, "Tafirol 1 g")
+    for r in ("No lo sé", "No lo sé", "3", "Ninguno", "Nada más"):
+        cg.avanzar(e, r)
+    assert e["paso"] == "confirmar"
+    cg._abrir  # noqa: B018
+    import streamlit as st
+    st.session_state.clear()
+    st.session_state[cg.CLAVE] = e
+    cg._otro_producto()
+    assert e["paso"] == "producto" and len(e["items"]) == 1 and e["prod"] == {}
+    cg.avanzar(e, "Ibupirac 600")
+    for r in ("No lo sé", "No lo sé", "1", "Ninguno", "Nada más"):
+        cg.avanzar(e, r)
+    texto = cg.resumen_texto(e)
+    assert texto.count("📦") == 2 and "Tafirol 1 g" in texto and "Ibupirac 600" in texto
+
+
+def test_foto_nitida_derecha_y_sin_deformar(tmp_path, monkeypatch):
+    """Edu (27/12/2026): la foto del chat se guarda grande (1200 px), derecha según EXIF y sin deformar; en el reporte queda solo
+    la marca y la bandeja la trae al abrir ese reporte."""
+    import io
+
+    from PIL import Image
+
+    import fotos_reportes as fr
+    img = Image.new("RGB", (3000, 2000), (200, 30, 30))
+    exif = Image.Exif()
+    exif[0x0112] = 6  # sacada "de costado": hay que enderezarla
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", exif=exif)
+    grande, previa = fr.preparar(buf.getvalue())
+    import base64
+    g = Image.open(io.BytesIO(base64.b64decode(grande)))
+    assert max(g.size) == 1200 and g.size[0] < g.size[1]  # enderezada: ahora es vertical, sin deformarse
+    assert abs(g.size[0] / g.size[1] - 2000 / 3000) < 0.01
+    assert max(Image.open(io.BytesIO(base64.b64decode(previa))).size) == 480 and len(grande) <= fr.MAXIMO
+    monkeypatch.setattr(fr, "ARCHIVO", tmp_path / "fotos.csv")
+    monkeypatch.setattr(fr.registro, "_planilla", None)
+    fr._leer_trozos.clear()
+    assert fr.guardar("abc", grande) == fr.MARCA
+    assert fr.leer("abc", fr.MARCA) == base64.b64decode(grande)
+    assert fr.leer("zzz", fr.MARCA) is None and fr.leer("x", grande) == base64.b64decode(grande)  # reportes viejos: foto chica directa
