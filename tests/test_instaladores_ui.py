@@ -47,3 +47,11 @@ def test_datos_celular_por_link(monkeypatch):
         assert lp.datos_celular()["clave"] == clave, param
     monkeypatch.setattr(lp.st, "query_params", {})
     assert lp.datos_celular()["clave"] == "principal"
+
+
+def test_version_y_clientes_con_la_pantalla_nueva():
+    import base64, re
+    assert iu.version()
+    for bat in iu.CARPETA.glob("*/Instalar-*Clientes-*.bat"):
+        m = re.search(r'W "pantalla-inicio.html" "([^"]+)"', bat.read_text(encoding="ascii"))
+        assert "gstatic" in base64.b64decode(m.group(1)).decode(), bat.name  # versión que entra igual si falla la comprobación
