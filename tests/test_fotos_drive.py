@@ -117,3 +117,27 @@ def test_boton_guardar_se_ve_solo_en_perfil_omar_y_con_drive():
 
     assert corrida("Omar", True) == "ok"
     assert corrida("Silvia", True) == "no" and corrida("Omar", False) == "no"
+
+
+def test_formulario_de_reportes_guarda_la_foto_por_el_mismo_camino_que_el_chat():
+    import fotos_reportes as fr
+    import seccion_german as sg
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import io
+        import streamlit as st
+        import seccion_german as sg
+        from PIL import Image
+        b = io.BytesIO()
+        Image.new("RGB", (2000, 1500), "white").save(b, "JPEG")
+
+        class F:
+            def getvalue(self):
+                return b.getvalue()
+        sg._guardar_foto(F())
+        st.write(len(st.session_state.get("pedido_foto", "")))
+
+    at = AppTest.from_function(app).run()
+    assert not at.exception and int(at.markdown[0].value.strip("`")) > 0
+    assert fr.MARCA == "@fotos" and sg
