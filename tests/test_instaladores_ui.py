@@ -119,3 +119,10 @@ def test_sistema_y_pasos_segun_el_celular():
     assert "Android (Chrome)" in a and "iPhone" not in a and "Cada link" in a
     assert "iPhone (Safari)" in i and "Android" not in i and "Cada link" in i
     assert "Android (Chrome)" in t and "iPhone (Safari)" in t
+
+
+def test_german_solo_el_instalador_de_la_app_principal():
+    z = zipfile.ZipFile(io.BytesIO(iu.zip_de_principal()))
+    nombres = [n.split("/")[-1] for n in z.namelist()]
+    assert "Instalar App Principal.bat" in nombres and "Quitar App Principal.bat" in nombres
+    assert not [n for n in nombres if n.endswith(".bat") and "App Principal" not in n]

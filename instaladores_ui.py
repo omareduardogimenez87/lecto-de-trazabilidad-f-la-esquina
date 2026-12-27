@@ -37,6 +37,14 @@ def zip_de_todos() -> bytes:
     return _zip([(f"{NOMBRE_ZIP}/{p.name}", p) for p in archivos])
 
 
+@st.cache_data(show_spinner=False)
+def zip_de_principal() -> bytes:
+    """Solo el instalador (y el de quitar) de la app principal, para Germán ROC (Edu, 27/12/2026)."""
+    archivos = [CARPETA / "Instalar App Principal.bat", CARPETA / "Quitar App Principal.bat"]
+    archivos += [CARPETA / x for x in ("LEEME.md", "VERSION.txt") if (CARPETA / x).exists()]
+    return _zip([(f"La Esquina - App Principal/{p.name}", p) for p in archivos if p.exists()])
+
+
 def version() -> str:
     """Fecha y novedad de los instaladores (windows-instaladores/VERSION.txt), para que se vea que se baja el último."""
     ruta = CARPETA / "VERSION.txt"
@@ -103,12 +111,14 @@ def _icono_url(clave: str) -> str | None:
     return "data:image/png;base64," + base64.b64encode(ruta.read_bytes()).decode()
 
 
-def menu_celular(clave: str) -> None:
+def menu_celular(clave: str, solo_principal: bool = False) -> None:
     """Un renglón por link: ícono, nombre y Abrir. Los pasos para agregarlo a la pantalla de inicio van detrás del ❓.
     Sin códigos QR (Edu, 27/12/2026): el celular se usa abriendo el link."""
     from textos_ayuda import ayuda_oculta
     ayuda_oculta(pasos_para(sistema()))
     for _c, nombre, url in links_celular():
+        if solo_principal and _c != "principal":
+            continue
         icono = _icono_url(_c)
         if icono:
             st.markdown(f'<div style="display:flex;align-items:center;gap:.6rem;margin:.9rem 0 .7rem;font-weight:700;font-size:1.15rem;">'
@@ -144,7 +154,7 @@ def _elegir(clave: str, donde: str) -> None:
     st.session_state[f"{clave}_donde"] = donde
 
 
-def menu_instaladores(clave: str = "menu_instaladores") -> None:
+def menu_instaladores(clave: str = "menu_instaladores", solo_principal: bool = False) -> None:
     """Desplegable del ☰ Menú (solo perfil Omar): PC (un solo zip con todos) o Celular. Dos botones con dibujo, lado a lado."""
     if not disponible():
         return
@@ -156,7 +166,7 @@ def menu_instaladores(clave: str = "menu_instaladores") -> None:
                     ".st-key-" + clave + "_pick [data-testid='stColumn'] { min-width: 0 !important; }"
                     ".st-key-" + clave + "_pick svg { display: block; margin: 0 auto .3rem; }"
                     ".st-key-" + clave + " button p { font-size: 1.1rem !important; }"
-                    ".st-key-" + clave + " .letra-grande { font-size: 1.05rem; line-height: 1.45; color: #263238; }</style>", unsafe_allow_html=True)
+                    ".st-key-" + clave + " .letra-grande { font-size: 1.05rem; line-height: 1.45; color: #263238; margin: .4rem 0 .6rem; }</style>", unsafe_allow_html=True)
         with st.container(key=f"{clave}_pick"):
             c1, c2 = st.columns(2)
             for col, nombre, svg, etiqueta in ((c1, "PC (Windows)", _SVG_PC, "PC"), (c2, "Celular", _SVG_CEL, "Celular")):
@@ -165,10 +175,14 @@ def menu_instaladores(clave: str = "menu_instaladores") -> None:
                     st.button(etiqueta, key=f"{clave}_btn_{etiqueta}", on_click=_elegir, args=(clave, nombre), width="stretch",
                               type="primary" if donde == nombre else "secondary")
         if donde == "Celular":
-            menu_celular(clave)
+            menu_celular(clave, solo_principal)
             return
-        st.download_button("Bajar todos los instaladores", zip_de_todos(), file_name=f"{NOMBRE_ZIP}.zip", mime="application/zip",
-                           key=f"{clave}_todos", icon="📦", width="stretch")
+        if solo_principal:  # Germán ROC: solo la app principal
+            st.download_button("Bajar el instalador de la app", zip_de_principal(), file_name="La Esquina - App Principal.zip",
+                               mime="application/zip", key=f"{clave}_principal", icon="📦", width="stretch")
+        else:
+            st.download_button("Bajar todos los instaladores", zip_de_todos(), file_name=f"{NOMBRE_ZIP}.zip", mime="application/zip",
+                               key=f"{clave}_todos", icon="📦", width="stretch")
         if version():
             st.markdown(f'<div class="letra-grande"><b>Última versión:</b> {version()}</div>', unsafe_allow_html=True)
         st.markdown('<div class="letra-grande">Descomprimí la carpeta y hacé doble clic en el Instalar de esa PC. '
