@@ -103,3 +103,26 @@ def test_quitar_todo_solo_nombres_y_rutas_exactas():
             assert "*" not in linea and "-LiteralPath" in linea
     assert "Stop-Process" not in txt and "taskkill" not in txt.lower() and "Get-CimInstance" in txt  # avisa, no cierra el navegador
     assert "Quitar TODO.bat" in [n.split("/")[-1] for n in __import__("zipfile").ZipFile(io.BytesIO(iu.zip_de_todos())).namelist()]
+
+
+def test_botones_pc_y_celular_con_dibujo_sin_archivos_de_imagen():
+    """Edu, 27/12/2026: los dos botones de Instaladores llevan dibujo (computadora con Windows; celular con Android y iPhone), en SVG
+    dentro del código (el .gitignore ignora png y jpg)."""
+    assert iu._SVG_PC.startswith("<svg") and iu._SVG_CEL.startswith("<svg") and "#3ddc84" in iu._SVG_CEL and "#0078d4" in iu._SVG_PC
+    ui = (Path(__file__).resolve().parent.parent / "instaladores_ui.py").read_text(encoding="utf-8")
+    assert "segmented_control" not in ui  # "PC (Windows)" se cortaba en tres renglones
+
+
+def test_sistema_y_pasos_segun_el_celular():
+    """Edu, 27/12/2026: Instaladores arranca en Celular si se entra desde Android o iPhone, y muestra los pasos de ese sistema."""
+    a, i, t = iu.pasos_para("android"), iu.pasos_para("iphone"), iu.pasos_para("pc")
+    assert "Android (Chrome)" in a and "iPhone" not in a and "Cada link" in a
+    assert "iPhone (Safari)" in i and "Android" not in i and "Cada link" in i
+    assert "Android (Chrome)" in t and "iPhone (Safari)" in t
+
+
+def test_german_solo_el_instalador_de_la_app_principal():
+    z = zipfile.ZipFile(io.BytesIO(iu.zip_de_principal()))
+    nombres = [n.split("/")[-1] for n in z.namelist()]
+    assert "Instalar App Principal.bat" in nombres and "Quitar App Principal.bat" in nombres
+    assert not [n for n in nombres if n.endswith(".bat") and "App Principal" not in n]
