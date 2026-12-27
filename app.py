@@ -5095,6 +5095,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             menu_otros_links(None, con_planilla=True, clave="menu_otros_accesos")
             if PERFIL == "Omar":  # instaladores de Windows para las PC (Edu, 26/12/2026)
                 instaladores_ui.menu_instaladores()
+            elif PERFIL == "Germán":  # Germán ROC: solo el de la app principal, para PC y celular (Edu, 27/12/2026)
+                instaladores_ui.menu_instaladores(solo_principal=True)
         elif _PRECIOS_CON_SESION:  # Precios Salón/Repo, Mostrador Web y Caja (Edu, 26/12/2026)
             menu_otros_links(links_propios.clave_del_link())
     _oyente_cerrar_menu()
