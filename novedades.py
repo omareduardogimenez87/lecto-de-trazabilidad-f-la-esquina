@@ -79,6 +79,13 @@ def avisos(secciones: list[str], es_german: bool, ofertas, hoy) -> dict[str, tup
         novedades["modo_german"] = _pedidos_nuevos()
     if "modo_entrada" in secciones:
         novedades["modo_entrada"] = _borradores_pendientes()
+    if "modo_experiencia" in secciones:  # opiniones de 1 o 2 estrellas (Edu, 27/12/2026); sin datos del cliente en el aviso
+        try:
+            import experiencia
+
+            novedades["modo_experiencia"] = experiencia.bajas_recientes()
+        except Exception:
+            pass
     if "modo_precios" in secciones:
         novedades["modo_precios"] = ofertas_del_dia(ofertas, hoy) + cambios_de_precio_hoy() + zafiro_cargado_hoy()
     return {clave: ids for clave, ids in novedades.items() if ids}

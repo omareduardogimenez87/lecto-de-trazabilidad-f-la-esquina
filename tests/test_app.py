@@ -1438,7 +1438,7 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
     assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "ti"]
     assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "ti"]
     assert perfiles.orden("Repo y Mantenimiento") == ["asistente", "reportes", "ti"]
-    assert perfiles.orden("Germán") == ["reportes", "asistente", "precios"]
+    assert perfiles.orden("Germán") == ["reportes", "experiencia", "asistente", "precios"]  # Edu, 27/12/2026: Germán ROC ve las opiniones de clientes
     perfu = "Perfu, Caja, Repo y Mantenimiento"  # Edu, 14/12/2026: Precios (escáner) primero, después el Asistente
     assert perfiles.orden(perfu)[:3] == ["precios", "asistente", "reportes"]
     assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n not in (perfu, "Escáner de Precios", "Mostrador", "Farmacéuticas", "Germán"))
