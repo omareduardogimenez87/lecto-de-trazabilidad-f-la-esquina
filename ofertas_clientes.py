@@ -21,7 +21,7 @@ RELOJ_SEGUNDOS = 20
 OFERTA_SEGUNDOS = 4  # por oferta
 OFERTAS_POR_VUELTA = 2  # 2 × 4 s = 8 s de ofertas
 CUANTAS = 12
-ALTO = 175  # el mismo alto que el reloj: nada se corre al alternar
+ALTO = 241  # el mismo alto que el reloj con clima (PR 338): nada se corre al alternar
 ALTO_EQUIPO = 222  # en el recuadro del Asistente el reloj mide 166 × 222
 CLAVE = "ofertas_clientes"  # st.container(key=...)
 
