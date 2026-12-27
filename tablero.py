@@ -590,6 +590,8 @@ def _archivos_periodicos() -> None:
 
 
 SOLAPA_EXPERIENCIA = "😊 Experiencia de clientes"
+SOLAPA_RESUMEN = "📅 Resumen semanal"
+DIA_CIERRE_RESUMEN = 6  # 0 lunes … 6 domingo: día en que termina la semana (a confirmar con Edu)
 
 
 def _solapa_experiencia(solo_experiencia: bool) -> None:
@@ -603,9 +605,17 @@ def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "", 
     solo_experiencia (Germán ROC, Edu 27/12/2026): ve del Tablero solo la Experiencia de clientes."""
     st.markdown("### 📊 Tablero de información")
     if solo_experiencia:
-        _solapa_experiencia(True)
+        # Germán ROC ve la Experiencia de clientes y el Resumen semanal (Edu, 27/12/2026)
+        dos = [SOLAPA_EXPERIENCIA, SOLAPA_RESUMEN]
+        sel = st.segmented_control("Tablero", dos, default=dos[0], key="tab_solapa_roc", label_visibility="collapsed") or dos[0]
+        if sel == SOLAPA_RESUMEN:
+            import resumen_semanal
+
+            resumen_semanal.mostrar(dia_cierre=DIA_CIERRE_RESUMEN)
+        else:
+            _solapa_experiencia(True)
         return
-    nombres = ["📈 Indicadores", "🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", SOLAPA_EXPERIENCIA, "📥 Cargar informes"]
+    nombres = ["📈 Indicadores", "🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", SOLAPA_EXPERIENCIA, SOLAPA_RESUMEN, "📥 Cargar informes"]
     sel = st.segmented_control("Tablero", nombres, default=nombres[0], key="tab_solapa", label_visibility="collapsed") or nombres[0]
     if sel == nombres[0]:
         _solapa_indicadores(lista_ofertas, hoy)
@@ -617,5 +627,9 @@ def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "", 
         _solapa_rapido(lista_ofertas, vademecums, hoy)
     elif sel == SOLAPA_EXPERIENCIA:
         _solapa_experiencia(False)
+    elif sel == SOLAPA_RESUMEN:
+        import resumen_semanal
+
+        resumen_semanal.mostrar(dia_cierre=DIA_CIERRE_RESUMEN)
     else:
         _solapa_cargar(clave_padron)
