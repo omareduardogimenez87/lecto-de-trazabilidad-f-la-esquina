@@ -89,3 +89,12 @@ def test_reportes_usan_drive_si_esta_y_planilla_si_no(monkeypatch):
     fr.finalizada("p1")
     assert nube["final"] == "finalizada"
     fr.ARCHIVO.unlink(missing_ok=True)
+
+
+def test_uso_viaja_al_script_y_sin_uso_va_vacio(monkeypatch):
+    vistos = []
+    fd.configurar("https://script.google.com/x", "k")
+    monkeypatch.setattr(fd, "_llamar", lambda d: vistos.append(d) or {"ok": True, "id": "z"})
+    assert fd.guardar(_foto(), "g1", uso="Góndolas") == "drive:z"
+    fd.guardar(_foto(), "r1")
+    assert vistos[0]["uso"] == "Góndolas" and vistos[1]["uso"] == ""

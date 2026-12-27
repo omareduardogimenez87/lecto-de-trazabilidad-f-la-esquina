@@ -16,11 +16,15 @@ function dia_(raiz, hoy) {
 function salida_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
-function dentro_(archivo, raiz) {  // solo toca archivos que están en nuestra carpeta
-  const p = archivo.getParents();
-  if (!p.hasNext()) return false;
-  const pp = p.next().getParents();
-  return pp.hasNext() && pp.next().getId() === raiz.getId();
+function dentro_(archivo, raiz) {  // solo toca archivos que están en nuestra carpeta (hasta 3 niveles: uso/día/foto)
+  let actual = archivo;
+  for (let i = 0; i < 3; i++) {
+    const p = actual.getParents();
+    if (!p.hasNext()) return false;
+    actual = p.next();
+    if (actual.getId() === raiz.getId()) return true;
+  }
+  return false;
 }
 function doPost(e) {
   try {
@@ -30,7 +34,10 @@ function doPost(e) {
     if (d.accion === 'guardar') {
       const hoy = Utilities.formatDate(new Date(), 'America/Argentina/Cordoba', 'yyyy-MM-dd');
       const blob = Utilities.newBlob(Utilities.base64Decode(d.datos), d.mime || 'image/jpeg', d.nombre || 'foto.jpg');
-      const f = dia_(raiz, hoy).createFile(blob);  // queda privado: nunca se comparte
+      // Con "uso" (ej. Góndolas, Precios) va a raiz/uso/día; sin "uso" (reportes a Germán) va a raiz/día como siempre.
+      let base = raiz;
+      if (d.uso) base = dia_(raiz, 'Uso - ' + String(d.uso).slice(0, 40));
+      const f = dia_(base, hoy).createFile(blob);  // queda privado: nunca se comparte
       return salida_({ok: true, id: f.getId()});
     }
     const f = DriveApp.getFileById(d.id);
