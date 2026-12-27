@@ -639,7 +639,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert any(c.value == "No hay Ibupirac 600" for c in at.code)  # el mensaje, con botón copiar
 
     id_ = registro.leer_pedidos().loc[0, "id"]
-    assert any("🟢" in m.value for m in at.markdown)  # recién mandado: verde
+    assert any("⚪ Enviado" in m.value for m in at.markdown)  # recién mandado: gris "Enviado" (colores en estados_reporte.py)
     assert at.segmented_control(key="sector_bandeja").options[1].startswith("Ventas")
     # 🔧 Procesar (pedido de Edu, 4/12/2026): el área y quién lo procesa recién aparecen al tocarlo.
     assert f"area_{id_}" not in [s.key for s in at.selectbox]
@@ -658,7 +658,7 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
     # Opción A (27/12/2026): dos pestañas (Para resolver / Finalizados) y lo poco usado en ⋯ Más.
     assert [o.split(" (")[0] for o in at.segmented_control(key="lista_bandeja").options] == ["Para resolver", "Finalizados"]
-    assert [o.split(" (")[0] for o in at.segmented_control(key="filtro_resolver").options][:1] == ["Urgentes"]
+    assert [o.split(" (")[0].removeprefix("🚨 ") for o in at.segmented_control(key="filtro_resolver").options][:1] == ["Urgentes"]
     # 📋 Vista general: todo en lista compacta, con quién, estado y el detalle (pedido de Edu, 7/12/2026).
     at.button(key="ir_general").click().run()
     general = [m.value for m in at.markdown if '<div class="vista-general">' in m.value]

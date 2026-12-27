@@ -91,6 +91,7 @@ def _elegir_articulo(e: dict, z: dict) -> None:
     e["sugeridos"] = []
     e["hist"].append(("bot", f"✅ {e['prod']['nombre']}\nID {e['prod']['id'] or '—'} · Cód. {z['ean']}\n"
                              "Ya completé el ID y el código por vos."))
+    _aviso_repetido(e, e["prod"]["nombre"], z["ean"])
     _siguiente_pregunta(e)
 
 
@@ -281,6 +282,13 @@ ESTILO = f"""<style>
 .st-key-chat_g_msgs {{ height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 10px 14px !important; gap: .45rem !important; }}
 .st-key-chat_g_msgs > * {{ width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }}
 .wa-in {{ display: flex; flex-direction: column; gap: 6px; padding-bottom: 1rem; }}
+.wa-hist {{ background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.15); padding: .2rem .6rem; margin-bottom: .3rem; }}
+.wa-hist > summary {{ font-weight: 700; padding: .5rem .1rem; cursor: pointer; color: #111; }}
+.wa-rep {{ border-left: 4px solid #ccc; background: #fff; border: 1px solid #e6e6e6; border-left-width: 4px; border-radius: 8px; margin: .35rem 0; padding: .1rem .6rem; }}
+.wa-rep > summary {{ cursor: pointer; padding: .4rem 0; font-size: .92rem; color: #111; }}
+.wa-rep > summary small {{ display: block; font-weight: 700; font-size: .8rem; }}
+.wa-rep .wa-in {{ padding: .3rem 0 .5rem; background: #F4EFE6; border-radius: 8px; padding: .5rem; }}
+.wa-nuevo {{ background: #DC2626; color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; padding: .05rem .45rem; margin-left: .3rem; }}
 .wa-dia {{ align-self: center; background: #fff; color: #54656f; font-size: .8rem; font-weight: 600; padding: 4px 12px; border-radius: 8px;
   box-shadow: 0 1px 1px rgba(0,0,0,.1); margin: 2px 0 4px; }}
 .wa-b {{ max-width: 82%; padding: 6px 9px 4px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
@@ -420,12 +428,285 @@ def _estado_del_pedido(pedido_id: str) -> str:
 
 
 def _tildes(e: dict, i: int) -> str:
-    """Una tilde cuando el reporte se guardó en la bandeja; dos (azules) solo si Germán lo vio de verdad."""
+    """Dos tildes grises cuando el reporte llegó a la bandeja de Germán; dos azules solo si Germán lo vio de verdad."""
     pedido_id = e.get("enviados", {}).get(i)
     if pedido_id is None:
         return ""
     estado = _estado_del_pedido(pedido_id) if pedido_id else ""
-    return '<span class="wa-t visto">✓✓</span>' if estado and estado != "nuevo" else '<span class="wa-t">✓</span>'
+    return '<span class="wa-t visto">✓✓</span>' if estado and estado != "nuevo" else '<span class="wa-t">✓✓</span>'
+
+
+# ------------------------------------------------------------ 🗂️ Mis reportes (historial de cada persona, Edu 27/12/2026)
+# Cada reporte enviado queda como un desplegable con fecha, hora y tipo, y su color según el estado REAL de la bandeja:
+# rojo sin respuesta, amarillo si Germán lo vio o lo está procesando, verde si está resuelto. Se lee de los mismos reportes
+# guardados en la planilla (no se duplica nada), así aparecen también los anteriores. "Finalizar chat" no lo borra.
+# En Haberes y Datos clientes Zafiro se ve solo fecha, tipo y estado: nunca el contenido (en los links se entra sin clave).
+PRIVADOS = ("haberes", "zafiro")
+SEGUNDOS_CACHE = 60  # la planilla se lee a lo sumo una vez por minuto para toda la app (también para la campanita)
+POR_PAGINA = 8
+DIAS_CAMPANITA = 7  # solo cuentan como "sin leer" los cambios de la última semana (los viejos no encienden la campanita)
+
+
+
+def _fecha(texto: str):
+    from datetime import datetime
+    try:
+        return datetime.strptime(texto, "%d/%m/%Y %H:%M:%S")
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=SEGUNDOS_CACHE, show_spinner=False)
+def _mis_pedidos(nombre: str) -> tuple[dict, ...]:
+    """Los reportes de esta persona (solo textos simples), el más nuevo primero. Vacío si la planilla no responde."""
+    try:
+        from lector import registro
+        df = registro.leer_pedidos()
+    except Exception:
+        return ()
+    df = df[df["usuario"] == nombre].copy()
+    df["_f"] = df["fecha"].map(lambda t: _fecha(t) or _fecha("01/01/2000 00:00:00"))
+    df = df.sort_values("_f", ascending=False)
+    return tuple({c: str(r[c]) for c in ("id", "fecha", "tipo", "mensaje", "estado", "cambio_el", "respuesta", "respuesta_el",
+                                         "leido_el", "archivado_el", "confirmado_el", "recordado_el", "agregado")} for _, r in df.iterrows())
+
+
+def _clave_de(r: dict) -> str:
+    """Estado visual del reporte (colores y palabras en estados_reporte.py, los mismos que usa la bandeja de Germán)."""
+    import estados_reporte
+    return estados_reporte.clave(r["estado"], _horas_desde(r["fecha"]), bool(r["archivado_el"]))
+
+
+def _color_de(r: dict) -> str:
+    return _clave_de(r)
+
+
+def _palabra_de(r: dict) -> str:
+    import estados_reporte
+    return estados_reporte.ESTADOS[_clave_de(r)][2]
+
+
+def _es_privado(r: dict) -> bool:
+    return any(p in r["tipo"].lower() for p in PRIVADOS)
+
+
+def _ultimo_cambio(r: dict):
+    fechas = [f for f in (_fecha(r["cambio_el"]), _fecha(r["respuesta_el"])) if f]
+    return max(fechas) if fechas else None
+
+
+def sin_leer(nombre: str) -> list[dict]:
+    """Reportes con un cambio de estado o una respuesta de Germán que la persona todavía no vio (campanita del botón)."""
+    from datetime import timedelta
+
+    from lector import registro
+    corte = registro.ahora().replace(tzinfo=None) - timedelta(days=DIAS_CAMPANITA)
+    salida = []
+    for r in _mis_pedidos(nombre):
+        cambio = _ultimo_cambio(r)
+        if not cambio or cambio < corte:
+            continue
+        leido = _fecha(r["leido_el"])
+        if leido is None or leido < cambio:
+            salida.append(r)
+    return salida
+
+
+def _fecha_corta_hist(texto: str) -> str:
+    f = _fecha(texto)
+    return f.strftime("%d/%m %H:%M") if f else texto
+
+
+def _historial_html(nombre: str, no_leidos: set, limite: int) -> str:
+    pedidos = list(_mis_pedidos(nombre))
+    if not pedidos:
+        return ""
+    abiertos = [r for r in pedidos if _clave_de(r) != "resuelto"]
+    resueltos = [r for r in pedidos if _clave_de(r) == "resuelto"]
+    ordenados = abiertos + resueltos  # primero los que esperan respuesta, después los resueltos
+    filas = []
+    for r in ordenados[:limite]:
+        import estados_reporte
+        color, punto, _ = estados_reporte.ESTADOS[_clave_de(r)]
+        privado = _es_privado(r)
+        tipo = html.escape(r["tipo"])
+        nuevo = ' <span class="wa-nuevo">NUEVO</span>' if r["id"] in no_leidos else ""
+        cuerpo = [f'<div class="wa-b wa-yo">{"🔒 Reporte reservado: el contenido no se muestra acá" if privado else html.escape(r["mensaje"])}'
+                  f'<span class="wa-h">{_fecha_corta_hist(r["fecha"])} <span class="wa-t{" visto" if r["estado"] != "nuevo" else ""}">✓✓</span></span></div>']
+        if r["estado"] != "nuevo":
+            cuerpo.append(f'<div class="wa-dia">👀 Germán lo vio · {_fecha_corta_hist(r["cambio_el"])}</div>' if r["cambio_el"] else "")
+        if r["estado"] in ("en proceso", "procesado"):
+            cuerpo.append('<div class="wa-dia">🔧 En proceso</div>')
+        if r["agregado"] and not privado:
+            for linea in r["agregado"].split(" ¦ "):
+                cuerpo.append(f'<div class="wa-b wa-yo">➕ {html.escape(linea)}</div>')
+        if r["respuesta"]:
+            texto = "💬 Germán respondió" if privado else html.escape(r["respuesta"])
+            cuerpo.append(f'<div class="wa-b wa-bot">{texto}<span class="wa-h">{_fecha_corta_hist(r["respuesta_el"])}</span></div>')
+        if _clave_de(r) == "resuelto":
+            cuerpo.append('<div class="wa-dia">✅ Resuelto' + (f' · {_fecha_corta_hist(r["cambio_el"])}' if r["cambio_el"] else "") + "</div>")
+        filas.append(f'<details class="wa-rep" style="border-left-color:{color}"><summary>{punto} {_fecha_corta_hist(r["fecha"])} · {tipo}'
+                     f'<small style="color:{color}">{html.escape(_palabra_de(r))}</small>{nuevo}</summary>'
+                     f'<div class="wa-in">{"".join(cuerpo)}</div></details>')
+    rojos = sum(_clave_de(r) == "sin_respuesta" for r in pedidos)
+    resumen = f"🗂️ Mis reportes ({len(pedidos)})" + (f" · 🔴 {rojos} sin respuesta" if rojos else "")
+    if no_leidos:
+        resumen += f' <span class="wa-nuevo">{len(no_leidos)} NUEVO{"S" if len(no_leidos) > 1 else ""}</span>'
+    return f'<details class="wa-hist"{" open" if no_leidos else ""}><summary>{resumen}</summary>{"".join(filas)}</details>'
+
+
+# ------------------------------------------------------------ acciones sobre reportes ya enviados (Edu, 27/12/2026)
+# ¿Se resolvió? (Sí / Sigue igual), 🔔 recordarle a Germán (más de 48 h en rojo, una vez por día) y ➕ agregar un dato.
+HORAS_PARA_RECORDAR = 48  # igual que estados_reporte.HORAS_SIN_RESPUESTA
+DIAS_PARA_CONFIRMAR = 14
+
+
+def _horas_desde(texto: str) -> float:
+    from lector import registro
+    f = _fecha(texto)
+    return (registro.ahora() - f).total_seconds() / 3600 if f else 0.0
+
+
+def _acciones_pendientes(nombre: str) -> list[tuple[str, dict]]:
+    from lector import registro
+    hoy = registro.ahora().strftime("%d/%m/%Y")
+    salida = []
+    for r in _mis_pedidos(nombre):
+        color = _clave_de(r)
+        if color == "resuelto" and not r["confirmado_el"] and _horas_desde(r["cambio_el"] or r["fecha"]) < DIAS_PARA_CONFIRMAR * 24:
+            salida.append(("resuelto", r))
+        elif color == "sin_respuesta" and _horas_desde(r["fecha"]) >= HORAS_PARA_RECORDAR and r["recordado_el"][:10] != hoy:
+            salida.append(("recordar", r))
+    return salida[:4]
+
+
+def _tras_accion(mensaje: str) -> None:
+    _mis_pedidos.clear()
+    st.session_state[CLAVE]["hist"].append(("bot", mensaje))
+
+
+def _accion(que: str, id_pedido: str) -> None:
+    from lector import registro
+    try:
+        if que == "si":
+            registro.confirmar_resuelto(id_pedido)
+            _tras_accion("🎉 ¡Genial! Lo dejé como resuelto.")
+        elif que == "igual":
+            registro.reabrir_por_persona(id_pedido)
+            _tras_accion("Ok, lo volví a abrir: le va a aparecer a Germán como el mismo reporte, sin repetirlo.")
+        elif que == "recordar":
+            if registro.recordar_pedido(id_pedido):
+                _tras_accion("🔔 Listo, le recordé a Germán. Puedo volver a recordárselo mañana si sigue sin respuesta.")
+            else:
+                _tras_accion("Hoy ya le recordé este reporte. Probá mañana.")
+    except Exception:
+        _tras_accion("⚠️ No pude conectar con la planilla. Probá de nuevo en unos segundos.")
+
+
+def _agregar_elegir() -> None:
+    st.session_state[CLAVE]["elegir_agregar"] = True
+
+
+def _agregar_a(id_pedido: str, titulo: str) -> None:
+    e = st.session_state[CLAVE]
+    e["elegir_agregar"], e["agregando"] = False, id_pedido
+    e["hist"].append(("bot", f"➕ Escribí el dato que querés sumar a «{titulo}». Queda con la fecha y la hora, y Germán lo ve como novedad. "
+                             "(Para no agregar nada, escribí cancelar.)"))
+
+
+def _acciones_ui(persona: dict, e: dict) -> None:
+    if e["paso"] != "tipo":
+        return
+    nombre = persona["nombre"]
+    for i, (que, r) in enumerate(_acciones_pendientes(nombre)):
+        tipo = html.escape(r["tipo"])
+        if que == "resuelto":
+            st.markdown(f'<div class="wa-in"><div class="wa-b wa-bot">✅ Germán marcó como resuelto «{tipo}» ({_fecha_corta_hist(r["fecha"])}). '
+                        '¿Se resolvió?</div></div>', unsafe_allow_html=True)
+            c1, c2 = st.columns(2)
+            c1.button("Sí, se resolvió", key=f"chat_g_t_acc_si_{i}", width="stretch", on_click=_accion, args=("si", r["id"]))
+            c2.button("Sigue igual", key=f"chat_g_t_acc_ig_{i}", width="stretch", on_click=_accion, args=("igual", r["id"]))
+        else:
+            st.markdown(f'<div class="wa-in"><div class="wa-b wa-bot">🔴 «{tipo}» ({_fecha_corta_hist(r["fecha"])}) lleva más de 2 días '
+                        'sin respuesta.</div></div>', unsafe_allow_html=True)
+            st.button("🔔 Recordarle a Germán", key=f"chat_g_t_acc_rec_{i}", width="stretch", on_click=_accion, args=("recordar", r["id"]))
+    abiertos = [r for r in _mis_pedidos(nombre) if _clave_de(r) != "resuelto"][:5]
+    if abiertos and not e.get("elegir_agregar"):
+        st.button("➕ Agregar un dato a un reporte enviado", key="chat_g_t_agregar", width="stretch", on_click=_agregar_elegir)
+    if abiertos and e.get("elegir_agregar"):
+        for i, r in enumerate(abiertos):
+            st.button(f"{_fecha_corta_hist(r['fecha'])} · {r['tipo']}", key=f"chat_g_t_ag_{i}", width="stretch",
+                      on_click=_agregar_a, args=(r["id"], r["tipo"]))
+
+
+# ------------------------------------------------------------ 🚫 Avisar faltante desde un producto + aviso de repetidos (Edu, 27/12/2026)
+@st.cache_data(ttl=SEGUNDOS_CACHE, show_spinner=False)
+def _faltantes_abiertos() -> tuple[tuple[str, str, str], ...]:
+    """(quién, fecha, mensaje) de los faltantes y pedidos de reposición de la última semana que Germán todavía no finalizó."""
+    try:
+        from datetime import timedelta
+
+        from lector import registro
+        df = registro.leer_pedidos()
+        corte = registro.ahora() - timedelta(days=7)
+    except Exception:
+        return ()
+    salida = []
+    for r in df.itertuples():
+        f = _fecha(r.fecha)
+        if f and f >= corte and r.estado != "finalizado" and not r.archivado_el and ("Faltante" in r.tipo or "reposición" in r.tipo.lower()):
+            salida.append((r.usuario, r.fecha, r.mensaje))
+    return tuple(salida)
+
+
+def ya_avisaron(nombre: str, codigo: str = "") -> list[tuple[str, str]]:
+    """Quién y cuándo ya avisó este mismo producto (por código de barras o por nombre) y sigue abierto."""
+    from lector import registro
+    cod = "".join(ch for ch in (codigo or "") if ch.isdigit())
+    nom = " ".join((nombre or "").lower().split())
+    hallados = []
+    for usuario, fecha, mensaje in _faltantes_abiertos():
+        m = mensaje.lower()
+        if (cod and cod in m.replace(" ", "")) or (len(nom) >= 6 and nom in " ".join(m.split())):
+            hallados.append((usuario.split()[0] if usuario else "Alguien", fecha))
+    return hallados
+
+
+def _aviso_repetido(e: dict, nombre: str, codigo: str) -> None:
+    try:
+        previos = ya_avisaron(nombre, codigo)
+    except Exception:
+        return
+    if not previos:
+        return
+    hoy = _fecha_corta_hist(previos[0][1])
+    quien = ", ".join(dict.fromkeys(u for u, _ in previos))
+    e["hist"].append(("bot", f"⚠️ {quien} ya avisó este producto ({hoy}) y sigue abierto. Podés enviarlo igual: "
+                             "Germán ve los dos avisos juntos."))
+
+
+def _avisar(nombre: str, codigo: str, id_: str) -> None:
+    """Abre el chat con el producto ya cargado (nombre, código e ID): solo falta la cantidad."""
+    persona = st.session_state.get("chat_g_persona")
+    if not persona:
+        return
+    e = estado_nuevo(persona)
+    st.session_state[CLAVE], st.session_state["chat_g_de"] = e, persona
+    tipo = _tipos()[0]
+    e["tipo"], e["prod"] = tipo, {"nombre": nombre, "codigo": codigo, "id": id_}
+    e["hist"] = [("bot", f"¡Hola {persona.split()[0]}! 👋 Armo el aviso de faltante con lo que escaneaste."),
+                 ("yo", f"🚫 Faltante: {nombre}"), ("bot", f"✅ {nombre}\nID {id_ or '—'} · Cód. {codigo or '—'}\nYa lo completé por vos.")]
+    _aviso_repetido(e, nombre, codigo)
+    _siguiente_pregunta(e)
+    _abrir()
+
+
+def boton_avisar_faltante(nombre: str, codigo: str = "", id_: str = "", lugar: str = "") -> None:
+    """🚫 Botón "Avisar faltante a Germán" para un producto buscado o escaneado (no en Consulta Clientes: sin chat no hay botón)."""
+    if not st.session_state.get("chat_g_persona") or not (nombre or codigo):
+        return
+    clave = "".join(ch for ch in f"{lugar}_{codigo or nombre}" if ch.isalnum() or ch == "_")[:60]
+    st.button("🚫 Avisar faltante a Germán", key=f"avisar_falt_{clave}", on_click=_avisar, args=(nombre or codigo, codigo, id_))
 
 
 def _cabecera() -> str:
@@ -451,6 +732,7 @@ def _guardador(persona: dict, e: dict):
             from lector import registro
             r = registro.guardar_pedido(persona["nombre"], tipo, texto_, persona["puesto"], e.get("foto", ""))
             e.pop("foto", None)  # la foto va con este reporte; el próximo arranca sin foto
+            _mis_pedidos.clear()  # el reporte nuevo aparece enseguida en "Mis reportes"
             return r
     return guardar
 
@@ -458,6 +740,22 @@ def _guardador(persona: dict, e: dict):
 def _al_enter(persona: dict) -> None:
     e = st.session_state[CLAVE]
     texto = st.session_state.get("chat_g_txt", "")
+    if e.get("agregando"):  # sumar un dato a un reporte ya enviado
+        e["hist"].append(("yo", texto or "-"))
+        if texto.strip().lower() in ("cancelar", ""):
+            e["hist"].append(("bot", "Listo, no agregué nada."))
+        else:
+            from lector import registro
+            try:
+                registro.agregar_a_pedido(e["agregando"], texto)
+                _mis_pedidos.clear()
+                e["hist"].append(("bot", "✅ Dato agregado al reporte. Germán lo ve como novedad."))
+            except Exception:
+                e["hist"].append(("bot", "⚠️ No pude conectar con la planilla. Probá de nuevo en unos segundos."))
+                return
+        e["agregando"] = None
+        st.session_state["chat_g_txt"] = ""
+        return
     if e["paso"] == "producto":
         if len(texto.strip()) == 1 and texto.strip().isdigit() and 1 <= int(texto) <= len(e["sugeridos"]):
             elegir_sugerido(e, int(texto) - 1)
@@ -517,6 +815,17 @@ def _cerrar() -> None:
 def _abrir() -> None:
     st.session_state["chat_g_txt"] = st.session_state.get("chat_g_borrador", "")
     st.session_state["chat_g_abierto"] = True
+    persona = st.session_state.get("chat_g_persona")
+    if persona:  # al abrir, la campanita se apaga: se anota que ya vio lo nuevo (una sola escritura, solo si había algo)
+        try:
+            nuevos = sin_leer(persona)
+            st.session_state["chat_g_no_leidos"] = {r["id"] for r in nuevos}
+            if nuevos:
+                from lector import registro
+                registro.marcar_leidos_pedidos([r["id"] for r in nuevos])
+                _mis_pedidos.clear()
+        except Exception:
+            st.session_state["chat_g_no_leidos"] = set()
 
 
 def _a_medio_cargar(e: dict) -> bool:
@@ -564,9 +873,17 @@ def flotante(persona: dict | None) -> bool:
     sigue andando. Sin persona (nadie inició sesión) no hace nada."""
     if not persona or not persona.get("nombre"):
         return False
+    st.session_state["chat_g_persona"] = persona["nombre"]
     if not st.session_state.get("chat_g_abierto"):
-        st.markdown(_estilo(), unsafe_allow_html=True)
-        st.button("💬", key="chat_flotante", help="Chat con Germán", on_click=_abrir)
+        try:
+            n = len(sin_leer(persona["nombre"]))
+        except Exception:
+            n = 0
+        st.markdown(_estilo() + (f'<style>.st-key-chat_flotante button::before {{ content: "🔔 {n}"; position: absolute; left: -10px; top: -8px; '
+                                 'background: #DC2626; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size: .75rem; font-weight: 800; '
+                                 'padding: 0 .4rem; line-height: 1.3; z-index: 2; }</style>' if n else ""), unsafe_allow_html=True)
+        st.button("💬", key="chat_flotante", help="Chat con Germán" + (f": {n} novedad{'es' if n > 1 else ''}" if n else ""),
+                  on_click=_abrir)
         return False
     chat(persona)
     return True
@@ -590,6 +907,13 @@ def _chat_adentro(e: dict, persona: dict) -> None:
         c2.markdown(_cabecera(), unsafe_allow_html=True)
         c3.button("Finalizar chat", key="chat_g_fin", on_click=_al_finalizar, help="Termina la conversación y cierra el chat")
     with st.container(key="chat_g_msgs"):
+        limite = st.session_state.get("chat_g_hist_limite", POR_PAGINA)
+        hist = _historial_html(persona["nombre"], st.session_state.get("chat_g_no_leidos", set()), limite)
+        if hist:
+            st.markdown(hist, unsafe_allow_html=True)
+            if len(_mis_pedidos(persona["nombre"])) > limite:
+                st.button("Ver reportes más antiguos", key="chat_g_t_hist_mas", width="stretch",
+                          on_click=lambda: st.session_state.update(chat_g_hist_limite=limite + 10))
         st.markdown(_html(e), unsafe_allow_html=True)
         if st.session_state.get("chat_g_fin_pregunta"):
             st.markdown('<div class="wa-in"><div class="wa-b wa-bot">⚠️ Tenés un reporte sin enviar. Si finalizás así, Germán '

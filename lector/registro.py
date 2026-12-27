@@ -925,7 +925,12 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None,
 # (visto, en proceso, procesado, finalizado), lo archiva o lo elimina.
 # En la PC: registros/pedidos_german.csv · En la nube: pestaña "Pedidos Germán" de la planilla.
 COLUMNAS_PEDIDOS = ["id", "fecha", "usuario", "puesto", "tipo", "mensaje", "estado", "cambio_el", "finalizado_el",
-                    "archivado_el", "area", "procesa", "foto", "urgente"]
+                    "archivado_el", "area", "procesa", "foto", "urgente", "respuesta", "respuesta_el", "leido_el",
+                    "confirmado_el", "recordado_el", "agregado", "agregado_el"]
+# "respuesta" y "respuesta_el": la línea con que Germán le contesta a quien reportó (se ve en el chat de esa persona).
+# "leido_el": cuándo la persona vio en su chat el último cambio de estado o respuesta (apaga la campanita; Edu, 27/12/2026).
+# "confirmado_el": la persona tocó "Sí, se resolvió". "recordado_el": cuándo le recordó a Germán (máximo una vez por día).
+# "agregado" y "agregado_el": datos que la persona sumó después a un reporte ya enviado (cada uno con su fecha y hora).
 # "urgente": "si" cuando Germán lo tilda 🚨 Urgente (pedido de Edu, 4/12/2026).
 # "area" y "procesa": a qué área de la empresa lo derivó Germán y quién lo está procesando o una observación
 # (pedido de Edu, 30/11/2026: se cargan al ponerlo 🔧 En proceso).
@@ -1020,6 +1025,8 @@ def _escribir_pedidos(df: pd.DataFrame) -> None:
         df.to_csv(lugar, sep=";", index=False, encoding="utf-8-sig")
     else:
         lugar.clear()
+        if getattr(lugar, "col_count", len(COLUMNAS_PEDIDOS)) < len(COLUMNAS_PEDIDOS):  # columnas nuevas: se agranda la pestaña
+            lugar.resize(cols=len(COLUMNAS_PEDIDOS))
         lugar.update([COLUMNAS_PEDIDOS] + df.values.tolist(), "A1", value_input_option="RAW")
 
 
@@ -1139,6 +1146,91 @@ def aplicar_cambios_pedidos(cambios: dict[str, dict[str, str]]) -> int:
     if tocados:
         _escribir_pedidos(df)
     return tocados
+
+
+def responder_pedido(id_pedido: str, texto: str) -> bool:
+    """Germán le contesta una línea a quien reportó (se ve en el chat de esa persona). Si estaba "nuevo", pasa a "visto"."""
+    texto = (texto or "").strip()
+    df = leer_pedidos()
+    fila = df["id"] == id_pedido
+    if not texto or not fila.any():
+        return False
+    cuando = ahora().strftime(FORMATO_FECHA)
+    df.loc[fila, "respuesta"] = texto
+    df.loc[fila, "respuesta_el"] = cuando
+    if (df.loc[fila, "estado"] == NUEVO).any():
+        df.loc[fila & (df["estado"] == NUEVO), "estado"] = VISTO
+        df.loc[fila & (df["cambio_el"] == ""), "cambio_el"] = cuando
+    _escribir_pedidos(df)
+    return True
+
+
+def _ahora_txt() -> str:
+    return ahora().strftime(FORMATO_FECHA)
+
+
+def confirmar_resuelto(id_pedido: str) -> bool:
+    """La persona confirma que el reporte quedó resuelto de verdad (el verde pasa a ser definitivo)."""
+    df = leer_pedidos()
+    fila = df["id"] == id_pedido
+    if not fila.any():
+        return False
+    df.loc[fila, "confirmado_el"] = _ahora_txt()
+    _escribir_pedidos(df)
+    return True
+
+
+def reabrir_por_persona(id_pedido: str) -> bool:
+    """La persona dice "Sigue igual": el MISMO reporte vuelve a la bandeja como nuevo (no se crea otro)."""
+    df = leer_pedidos()
+    fila = df["id"] == id_pedido
+    if not fila.any():
+        return False
+    df.loc[fila, ["estado", "cambio_el", "finalizado_el", "archivado_el", "confirmado_el"]] = [NUEVO, "", "", "", ""]
+    df.loc[fila, "agregado"] = df.loc[fila, "agregado"].map(lambda t: (t + " ¦ " if t else "") + f"{_ahora_txt()[:16]}: Sigue igual")
+    df.loc[fila, "agregado_el"] = _ahora_txt()
+    _escribir_pedidos(df)
+    return True
+
+
+def recordar_pedido(id_pedido: str) -> bool:
+    """🔔 Le recuerda a Germán un reporte sin respuesta. Como máximo una vez por día por reporte; devuelve si lo anotó."""
+    df = leer_pedidos()
+    fila = df["id"] == id_pedido
+    if not fila.any():
+        return False
+    ultimo = str(df.loc[fila, "recordado_el"].iloc[0])
+    if ultimo[:10] == _ahora_txt()[:10]:
+        return False
+    df.loc[fila, "recordado_el"] = _ahora_txt()
+    _escribir_pedidos(df)
+    return True
+
+
+def agregar_a_pedido(id_pedido: str, texto: str) -> bool:
+    """Suma un dato a un reporte ya enviado (con su fecha y hora); a Germán le vuelve a aparecer como novedad."""
+    texto = (texto or "").strip()
+    df = leer_pedidos()
+    fila = df["id"] == id_pedido
+    if not texto or not fila.any():
+        return False
+    df.loc[fila, "agregado"] = df.loc[fila, "agregado"].map(lambda t: (t + " ¦ " if t else "") + f"{_ahora_txt()[:16]}: {texto}")
+    df.loc[fila, "agregado_el"] = _ahora_txt()
+    pasa = fila & (df["estado"].isin([VISTO]))
+    df.loc[pasa, "estado"] = NUEVO
+    df.loc[pasa, "cambio_el"] = ""
+    _escribir_pedidos(df)
+    return True
+
+
+def marcar_leidos_pedidos(ids: list[str]) -> int:
+    """La persona abrió en su chat esos reportes: se anota cuándo, para apagar la campanita."""
+    df = leer_pedidos()
+    filas = df["id"].isin(list(ids))
+    if filas.any():
+        df.loc[filas, "leido_el"] = ahora().strftime(FORMATO_FECHA)
+        _escribir_pedidos(df)
+    return int(filas.sum())
 
 
 def archivar_pedidos(ids: list[str], archivar: bool = True) -> int:

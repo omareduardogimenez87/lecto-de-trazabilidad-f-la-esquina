@@ -146,7 +146,7 @@ def test_estilo_whatsapp_horas_y_tildes(monkeypatch):
     assert list(e["enviados"].values()) == ["abc123"]
     i = next(iter(e["enviados"]))
     monkeypatch.setattr(cg, "_estado_del_pedido", lambda pid: "nuevo")
-    assert cg._tildes(e, i).count("✓") == 1 and "visto" not in cg._tildes(e, i)
+    assert cg._tildes(e, i).count("✓") == 2 and "visto" not in cg._tildes(e, i)  # dos grises: llegó a la bandeja
     monkeypatch.setattr(cg, "_estado_del_pedido", lambda pid: "visto")
     assert cg._tildes(e, i).count("✓") == 2 and 'class="wa-t visto"' in cg._tildes(e, i)
     assert cg._tildes(e, 0) == ""  # los globos que no se guardaron no llevan tilde
@@ -154,3 +154,54 @@ def test_estilo_whatsapp_horas_y_tildes(monkeypatch):
     assert "Germán I." in texto and "wa-h" in texto and "Hoy" in texto
     assert 'url("")' not in cg._estilo() and "base64," in cg._estilo()  # el dibujo del botón no queda en blanco
     assert len(e["horas"]) == len(e["hist"])
+
+
+def _pedido(tmp_path, monkeypatch, usuario="Silvia", tipo="🚫 Faltante", mensaje="Falta Tafirol"):
+    from lector import registro
+    monkeypatch.setattr(registro, "_planilla", None)
+    monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos.csv")
+    cg._mis_pedidos.clear()
+    return registro, registro.guardar_pedido(usuario, tipo, mensaje, "Mostrador")
+
+
+def test_germán_responde_y_la_persona_lo_ve_con_color_y_campanita(tmp_path, monkeypatch):
+    """Edu (27/12/2026): historial con rojo sin respuesta, amarillo visto, verde resuelto; la respuesta de Germán, la campanita
+    con la cantidad sin leer y la campanita que se apaga al abrir el chat."""
+    registro, p = _pedido(tmp_path, monkeypatch)
+    assert cg._clave_de(cg._mis_pedidos("Silvia")[0]) == "enviado" and cg.sin_leer("Silvia") == []
+    registro.responder_pedido(p["id"], "Ya lo pedí")
+    cg._mis_pedidos.clear()
+    r = cg._mis_pedidos("Silvia")[0]
+    assert r["estado"] == "visto" and r["respuesta"] == "Ya lo pedí" and cg._clave_de(r) == "visto"
+    assert [x["id"] for x in cg.sin_leer("Silvia")] == [p["id"]] and cg.sin_leer("Otra") == []
+    texto = cg._historial_html("Silvia", {p["id"]}, 8)
+    assert "Visto" in texto and "Ya lo pedí" in texto and "NUEVO" in texto and "Falta Tafirol" in texto
+    registro.marcar_leidos_pedidos([p["id"]])
+    cg._mis_pedidos.clear()
+    assert cg.sin_leer("Silvia") == []
+    registro.cambiar_estado_pedidos([p["id"]], registro.FINALIZADO)
+    cg._mis_pedidos.clear()
+    assert cg._clave_de(cg._mis_pedidos("Silvia")[0]) == "resuelto" and "Resuelto" in cg._historial_html("Silvia", set(), 8)
+
+
+def test_historial_no_muestra_el_contenido_de_haberes_ni_datos_de_clientes(tmp_path, monkeypatch):
+    registro, p = _pedido(tmp_path, monkeypatch, tipo="💰 Reclamo diferencias en haberes/hs extras", mensaje="me falta cobrar 5 hs")
+    registro.responder_pedido(p["id"], "Hablemos mañana, te debo 5 hs")
+    cg._mis_pedidos.clear()
+    texto = cg._historial_html("Silvia", set(), 8)
+    assert "5 hs" not in texto and "Germán respondió" in texto and "haberes" in texto
+
+
+def test_se_resolvio_recordatorio_y_agregar_dato(tmp_path, monkeypatch):
+    """Edu (27/12/2026): "Sigue igual" reabre el MISMO reporte; el recordatorio es una vez por día; lo agregado queda con fecha."""
+    registro, p = _pedido(tmp_path, monkeypatch)
+    registro.cambiar_estado_pedidos([p["id"]], registro.FINALIZADO)
+    cg._mis_pedidos.clear()
+    assert [q for q, _ in cg._acciones_pendientes("Silvia")] == ["resuelto"]
+    assert registro.reabrir_por_persona(p["id"])
+    df = registro.leer_pedidos()
+    assert len(df) == 1 and df.iloc[0]["estado"] == "nuevo" and "Sigue igual" in df.iloc[0]["agregado"] and df.iloc[0]["archivado_el"] == ""
+    assert registro.agregar_a_pedido(p["id"], "Ahora faltan 5") and "Ahora faltan 5" in registro.leer_pedidos().iloc[0]["agregado"]
+    assert registro.recordar_pedido(p["id"]) and not registro.recordar_pedido(p["id"])  # una vez por día
+    registro.confirmar_resuelto(p["id"])
+    assert registro.leer_pedidos().iloc[0]["confirmado_el"]
