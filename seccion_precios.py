@@ -1091,7 +1091,7 @@ def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     anotado = ("retirar_anotado", dia, len(todas))
     if st.session_state.get("_retirar_anotado") != anotado:  # una vez por día y por cambio de archivos
         try:
-            registro.anotar_vencidos(carteles.vencidas_para_guardar(todas, dia))
+            registro.anotar_vencidos_aparte(carteles.vencidas_para_guardar(todas, dia))
             st.session_state["_retirar_anotado"] = anotado
         except Exception:
             pass  # si la planilla no responde, se sigue con lo que hay
