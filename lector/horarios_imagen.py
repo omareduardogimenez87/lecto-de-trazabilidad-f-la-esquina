@@ -137,6 +137,20 @@ def _fecha_cercana(d: int, m: int, ref: date) -> date | None:
     return min(cand, key=lambda x: abs((x - ref).days)) if cand else None
 
 
+def _raro(horario: str) -> bool:
+    """Un turno de menos de 2 o de más de 14 horas casi seguro es una lectura equivocada ('7–1' en vez de '7–15')."""
+    for a, b in re.findall(r"(\d{1,2}(?::\d{2})?)–(\d{1,2}(?::\d{2})?)", horario):
+        def mins(x):
+            h, _, m = x.partition(":")
+            return int(h) * 60 + int(m or 0)
+        dur = mins(b) - mins(a)
+        if dur <= 0:
+            dur += 24 * 60
+        if dur < 120 or dur > 14 * 60:
+            return True
+    return False
+
+
 def _dia_a_dia(texto: str, ref: date) -> list[date]:
     """'SABADO 26/12' → [26/12] · 'DEL 28/12 AL 31/12 (01/01 no se trabaja)' → [28, 29, 30, 31]. Las fechas
     que aparecen entre paréntesis ('01/01 no se trabaja') no cuentan como días trabajados."""
@@ -285,6 +299,8 @@ def leer_imagen(datos: bytes, candidatos: list[str], hoy: date) -> Lectura:
             dudas.append("horario ilegible")
         elif votos.count(elegido) < 2:
             dudas.append("las lecturas del horario no coinciden")
+        elif _raro(elegido):
+            dudas.append("horario poco común")
         lec.filas.append(FilaLeida(
             dias=list(dias_actuales), nombre_leido=nombre, persona=quien if par >= UMBRAL_DUDOSO else "", parecido=par,
             horario_leido=horas_a, horario=elegido, observacion=obs.strip(), dudas=dudas))

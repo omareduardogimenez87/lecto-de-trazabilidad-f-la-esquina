@@ -178,3 +178,7 @@ def test_vacaciones_de_la_observacion_pasan_a_VAC_hasta_esa_fecha():
 def test_el_anio_sale_de_la_fecha_mas_cercana():
     assert hi._dia_a_dia("SABADO 2/01", date(2026, 12, 27)) == [date(2027, 1, 2)]
     assert hi._dia_a_dia("DOMINGO 27/12", date(2027, 1, 3)) == [date(2026, 12, 27)]
+
+
+def test_un_turno_con_pinta_de_error_de_lectura_queda_marcado():
+    assert hi._raro("7–1") and hi._raro("7–22") and not hi._raro("7–15") and not hi._raro("16–00") and not hi._raro("9–13 / 18–22")
