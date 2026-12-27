@@ -31,7 +31,7 @@ _SALUDOS = {"escucha", "escuchame", "hola", "buenas", "buen", "dia", "tardes", "
 _RELLENO = {"de", "del", "el", "la", "los", "las", "es", "son", "que", "y", "e", "en", "me", "mi", "le", "lo", "por", "con", "al", "se",
             "anos", "ano", "comprimidos", "comprimido", "comp", "capsulas", "capsula", "caps", "tabletas", "unidades", "unidad", "u",
             "tengo", "hay", "figuran", "figura", "dice", "marca", "tiene", "tenemos", "ya", "falta", "faltan", "faltante", "faltantes",
-            "sobra", "sobran", "sobrante", "sobrantes", "articulo", "producto", "es", "seria", "para", "reponer", "reposicion"}
+            "sobra", "sobran", "sobrante", "sobrantes", "articulo", "producto", "es", "seria", "para", "reponer", "reposicion", "pedi", "pidan", "mas", "mandame", "pedime", "pedir", "pedido", "queda", "quedan", "poca", "pocas", "necesito", "necesitamos"}
 
 
 def sin_acentos(t: str) -> str:
@@ -369,7 +369,15 @@ def entender(frase: str, buscar=None) -> dict:
     u = sin_acentos(t)
     if es_haberes(u):
         return entender_haberes(frase)
-    dichos = tipos_dichos(u)
+    # "para el mostrador" / "en el salón" dicen dónde, no cuál es el artículo; "mandame 12 de X" es cuántos pedir
+    t = re.sub(r"\s+(?:para|en)\s+(?:el|la)\s+(?:mostrador|salon|salón|gondola|góndola|estante|deposito|depósito|local)\b", "", t, flags=re.I)
+    pedir_dicho = None
+    mq = re.match(r"\s*(?:mandame|mandanos|pedime|necesito|necesitamos|pedi|pedir)\s+(\d+)\s+(?:de\s+)?(?=[a-zA-ZáéíóúñÁÉÍÓÚ])", t, flags=re.I)
+    if mq:
+        pedir_dicho, t = str(int(mq.group(1))), t[mq.end():]
+        t = "Reponer " + t  # pedir cantidad = reposición
+    u = sin_acentos(t)
+    dichos = tipos_dichos(sin_acentos(frase) if mq else u)
     r: dict = {"frase": frase, "tipo": _tipo_de(u), "items": [], "observaciones": []}
     if len(dichos) > 1:
         r["duda_tipos"] = dichos  # no se adivina: se pregunta entre estos
@@ -395,6 +403,8 @@ def entender(frase: str, buscar=None) -> dict:
                 r["observaciones"].append(cl.strip(" ,"))
     if r["observaciones"] and r["items"]:
         r["items"][0]["observaciones"] = list(r["observaciones"])
+    if pedir_dicho and r["items"]:
+        r["items"][0]["pedir"] = pedir_dicho
     for item in r["items"]:
         _con_zafiro(item, buscar)
         item["tipo_cuenta"] = None
