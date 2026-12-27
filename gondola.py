@@ -148,6 +148,10 @@ def _leer_fotos(archivos, ficha) -> None:
             st.toast(f"📷 {nombre}: leí {len(codigos)} código(s) de barras.")
         elif not por_nombre:
             st.session_state.setdefault("_gondola_sin_leer", []).append(nombre)
+            try:  # en memoria nada más: solo si Omar la manda a Claude se guarda (y se borra al leerla)
+                st.session_state.setdefault("_gondola_sin_leer_bytes", {})[nombre] = a.getvalue()
+            except Exception:
+                pass
 
 
 def botones_foto(ficha) -> None:
@@ -211,9 +215,11 @@ def botones_foto(ficha) -> None:
     if st.session_state.get("_gondola_sin_leer"):
         st.warning("No pude leer nombres ni códigos en: " + ", ".join(st.session_state["_gondola_sin_leer"])
                    + ". Probá de más cerca, derecha y con buena luz, o mandame la foto por el chat.")
+    panel_claude()
     if (st.session_state.get("_gondola_fotos") or st.session_state.get("_gondola_nombres")) and st.button("🧹 Borrar las fotos leídas", key="gond_borrar_fotos"):
         st.session_state.pop("_gondola_fotos", None)
         st.session_state.pop("_gondola_sin_leer", None)
+        st.session_state.pop("_gondola_sin_leer_bytes", None)
         st.session_state.pop("_gondola_nombres", None)
         st.rerun()
 
@@ -248,6 +254,61 @@ def confirmar_nombres(plata) -> None:
                 grupos[f"{foto} (por nombre)"] = [{"codigo": c, "nombre": "", "copias": 1, "precio": None}
                                                   for c in dict.fromkeys(elegidas)]
                 st.session_state["_gondola_nombres"].pop(foto, None)
+                st.rerun()
+
+
+def panel_claude() -> None:
+    """📨 Mandar a Claude: las fotos que la app no pudo leer las lee Claude en el chat y la respuesta vuelve acá.
+    Solo en el perfil Omar. La foto queda guardada en la planilla hasta que Claude la lee y después se borra."""
+    import streamlit as st
+
+    if st.session_state.get("perfil") != "Omar":
+        return
+    from lector import gondola_pendientes as gp
+
+    sin_leer = st.session_state.get("_gondola_sin_leer_bytes") or {}
+    for nombre, contenido in list(sin_leer.items()):
+        if st.button(f"📨 Mandar «{nombre}» a Claude para que la lea", key=f"gond_mandar_{nombre}", type="primary"):
+            try:
+                gp.mandar(contenido, st.session_state.get("persona_activa") or "Omar")
+                sin_leer.pop(nombre, None)
+                st.session_state["_gondola_sin_leer"] = [n for n in st.session_state.get("_gondola_sin_leer", []) if n != nombre]
+                st.toast("📨 Foto mandada. Escribile a Claude en el chat: «leé las pendientes».")
+                st.rerun()
+            except ValueError as e:
+                st.error(str(e))
+            except Exception:
+                st.error("No pude guardar la foto en la planilla. Probá de nuevo en un rato.")
+    try:
+        filas = gp.leer()
+    except Exception:
+        return
+    if not filas:
+        return
+    with st.expander(f"📨 Fotos con Claude ({len(filas)})", expanded=any(f["estado"] == gp.LEIDA for f in filas)):
+        st.caption("Pendiente: escribile a Claude en el chat «leé las pendientes». Cuando la lee, aparece acá su "
+                   "lectura y la foto se borra de la planilla.")
+        if st.button("🔄 Ver si ya las leyó", key="gond_ver_claude"):
+            st.rerun()
+        for f in filas:
+            icono = {"pendiente": "⏳", "leída": "✅", "no se pudo": "⚠️"}.get(f["estado"], "•")
+            st.markdown(f"{icono} **{f['fecha']}** · {f['quien']} · {f['estado']}")
+            if f["estado"] != gp.PENDIENTE:
+                if f.get("respuesta"):
+                    st.code(f["respuesta"], language=None)
+                c1, c2 = st.columns(2)
+                if f["estado"] == gp.LEIDA and f.get("respuesta") and c1.button(
+                        "➕ Pasar a la lista de abajo", key=f"gond_pasar_claude_{f['id']}", type="primary"):
+                    grupos = st.session_state.setdefault("_gondola_fotos", {})
+                    for g, filas_g in leer(f["respuesta"]).items():
+                        grupos[f"Claude {f['fecha'][:5]} · {g}"] = filas_g
+                    gp.borrar(f["id"])
+                    st.rerun()
+            if f["estado"] != gp.PENDIENTE and st.button("🗑️ Borrar", key=f"gond_borrar_claude_{f['id']}"):
+                gp.borrar(f["id"])
+                st.rerun()
+            elif f["estado"] == gp.PENDIENTE and st.button("🗑️ Cancelar y borrar la foto", key=f"gond_cancelar_{f['id']}"):
+                gp.borrar(f["id"])
                 st.rerun()
 
 
