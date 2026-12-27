@@ -166,3 +166,46 @@ def test_cada_persona_tiene_el_mismo_avatar_en_todos_los_links():
             assert nombre in usuarios and dibujos.get(nombre), nombre
     for nombre in set(ps.QUIENES_MOSTRADOR) & set(ps.QUIENES):  # Fernanda y Claudia: mostrador y planilla
         assert dibujos[nombre] == quien_sos._dibujos({nombre: usuarios[nombre]})[nombre]
+
+
+def test_escaner_de_precios_se_abre_adentro_de_mostrador(tmp_path, monkeypatch):
+    """Edu (27/12/2026): "Escáner de precios" del ☰ de Mostrador no manda al link de Precios ni pide el avatar otra vez."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    assert not any("consulta-precios" in l.proto.url for l in at.sidebar.get("link_button"))
+    at.sidebar.button(key="menu_escaner_precios").click().run()
+    assert not at.exception
+    assert at.session_state["pl_escaner"] and at.session_state["pl_quien"] == "Silvia"
+    assert any("pistola" in str(getattr(e, "key", "")) for e in at.main) or at.get("text_input")  # el escáner está
+    assert not any("Tocá tu nombre" in str(e.proto) for e in at.main)  # no vuelve a pedir quién sos
+    at.sidebar.button(key="menu_modo_trazabilidad").click().run()
+    assert not at.exception and not at.session_state["pl_escaner"]
+
+
+def test_boton_chat_con_german_en_el_menu_de_mostrador_y_planilla(tmp_path, monkeypatch):
+    """Edu (27/12/2026): botón "Chat con Germán" en el ☰ de los links; abre el chat adentro con la persona que entró."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    assert any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button)
+    at.sidebar.button(key="abrir_chat_german_menu").click().run()
+    assert not at.exception
+    assert at.session_state["pl_chat"] and at.session_state["pl_quien"] == "Silvia"
+    assert any("Chat con Germán" in m.value for m in at.markdown)
+    assert any(t.key == "chat_g_txt" for t in at.text_input)  # el chat está abierto, sin pedir quién sos de nuevo
+    assert not any("Tocá tu nombre" in str(e.proto) for e in at.main)
+    at.sidebar.button(key="menu_modo_trazabilidad").click().run()
+    assert not at.exception and not at.session_state["pl_chat"]
+
+
+def test_reportar_a_german_se_abre_adentro_sin_pedir_contrasena(tmp_path, monkeypatch):
+    """Edu (27/12/2026): desde Mostrador, "Reportar a Germán" no manda a la app principal (pedía contraseña): se abre
+    adentro con la persona que ya entró."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    assert not any("seccion=reportes" in l.proto.url for l in at.sidebar.get("link_button"))
+    at.sidebar.button(key="menu_reporte_pl_1").click().run()
+    assert not at.exception
+    assert at.session_state["pl_reporte"] and at.session_state["pedido_de"] == "Silvia"
+    assert not [t for t in at.text_input if t.label == "Contraseña"]
+    assert any("Reportar a Germán" in m.value for m in at.markdown)
+    assert not any("Tocá tu nombre" in str(e.proto) for e in at.main)  # no vuelve a pedir quién sos
