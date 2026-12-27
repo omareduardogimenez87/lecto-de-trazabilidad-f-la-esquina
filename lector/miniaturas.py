@@ -18,9 +18,11 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 import urllib.parse
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -29,6 +31,8 @@ TIENDA = "https://farmacialaesquina.com.ar"
 VTEX_TIENDAS = ("https://www.farmacity.com", "https://www.farmalife.com.ar", "https://www.farmaonline.com")
 EXTENSIONES = (".jpg", ".jpeg", ".png", ".webp")
 ESPERA = 3  # segundos
+PRESUPUESTO = 6  # segundos como máximo buscando la foto de un mismo producto
+ESPERA_PRECARGA = 4  # segundos que la pantalla espera las fotos; las que faltan llegan en la próxima recarga
 
 
 def foto_local(*codigos: str, carpeta: Path = CARPETA) -> Path | None:
@@ -45,16 +49,33 @@ def foto_local(*codigos: str, carpeta: Path = CARPETA) -> Path | None:
     return None
 
 
+_caidos: dict[str, float] = {}  # página -> cuándo dejó de contestar
+SEGUNDOS_CAIDA = 30  # una página que no contesta no se vuelve a pedir durante este tiempo (27/12/2026)
+
+
 def _pedir(url: str, cuerpo: dict | None = None):
-    """GET (o POST con JSON si hay cuerpo) y devuelve la respuesta ya leída como JSON."""
+    """GET (o POST con JSON si hay cuerpo) y devuelve la respuesta ya leída como JSON.
+
+    Si la página no contestó (sin conexión o más de ESPERA segundos), durante SEGUNDOS_CAIDA se falla al toque en vez
+    de volver a esperar en cada pedido: antes una búsqueda con la tienda lenta quedaba esperando minutos (27/12/2026).
+    """
+    import time
+    pagina = urllib.parse.urlparse(url).netloc
+    if time.monotonic() - _caidos.get(pagina, -1e9) < SEGUNDOS_CAIDA:
+        raise OSError(f"{pagina} no contestó hace poco")
     encabezados = {"User-Agent": "Mozilla/5.0 (asistente-mostrador)", "Accept": "application/json"}
     datos = None
     if cuerpo is not None:
         datos = json.dumps(cuerpo).encode("utf-8")
         encabezados["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=datos, headers=encabezados)
-    with urllib.request.urlopen(req, timeout=ESPERA) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
+    try:
+        with urllib.request.urlopen(req, timeout=ESPERA) as r:
+            return json.loads(r.read().decode("utf-8", "replace"))
+    except (TimeoutError, ConnectionError, urllib.error.URLError) as e:
+        if not isinstance(e, urllib.error.HTTPError):  # un error de la página (404, 500) no es "caída"
+            _caidos[pagina] = time.monotonic()
+        raise
 
 
 def _normal(texto: str) -> str:
@@ -328,11 +349,15 @@ def foto_de_la_tienda(ean: str = "", nombre: str = "", marca: str = "") -> str |
         return _memoria[clave]
     ean, nombre, marca = clave
     foto = link = None
+    import time
+    limite = time.monotonic() + PRESUPUESTO  # no seguir probando tiendas y búsquedas sin fin (27/12/2026)
     if ean:  # por código de barras: es exacto
         foto, link = _en_la_esquina(ean=ean)
         foto = foto or _en_las_otras(ean=ean)
     if nombre and not (foto and link):  # por nombre: el nombre completo y, si no, una búsqueda corta
         for i, busqueda in enumerate(busquedas(nombre, marca)):
+            if time.monotonic() > limite:
+                break
             if not link:  # con el código de barras también: si aparece ese mismo producto, es ese
                 f, link = _en_la_esquina(ean=ean, nombre=nombre, marca=marca, busqueda=busqueda)
                 foto = foto or f
@@ -350,13 +375,28 @@ def web_de_la_esquina(ean: str = "", nombre: str = "", marca: str = "") -> dict 
     return _links.get(_clave(ean, nombre, marca))
 
 
+_ventana = [0.0, -1e9]  # inicio y último fin de la espera de fotos de la pantalla actual
+
+
 def precargar(pedidos: list[tuple]) -> None:
     """Busca varias fotos a la vez (en paralelo), así la búsqueda no tarda mucho más."""
     pedidos = [tuple((x or "").strip() for x in (tuple(p) + ("", "", ""))[:3]) for p in pedidos]
     faltan = [p for p in dict.fromkeys(pedidos) if p not in _memoria and (p[0] or p[1])]
+    ahora = time.monotonic()
+    if ahora - _ventana[1] > 3:  # pantalla nueva: vuelve a empezar el tiempo de espera
+        _ventana[0] = ahora
+    resto = max(0.0, ESPERA_PRECARGA - (ahora - _ventana[0]))  # la pantalla pide fotos varias veces: espera 4 s en total
     if faltan:
-        with ThreadPoolExecutor(max_workers=10) as ex:
-            list(ex.map(lambda p: foto_de_la_tienda(*p), faltan))
+        # Se espera como mucho ESPERA_PRECARGA segundos: el resultado sale primero y las fotos que falten se siguen
+        # buscando aparte y aparecen en la próxima recarga (Edu, 27/12/2026: la búsqueda quedaba "buscando").
+        from concurrent.futures import wait
+        _pedidas.update(_clave(*p) for p in faltan)  # así foto_sin_esperar no las vuelve a pedir
+        ex = ThreadPoolExecutor(max_workers=10)
+        try:
+            wait([ex.submit(foto_de_la_tienda, *p) for p in faltan], timeout=resto)
+        finally:
+            ex.shutdown(wait=False)
+            _ventana[1] = time.monotonic()
 
 
 def foto_sin_esperar(ean: str = "", nombre: str = "", marca: str = "") -> tuple[str | None, bool]:

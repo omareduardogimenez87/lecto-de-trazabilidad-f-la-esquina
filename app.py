@@ -80,6 +80,8 @@ for _modulo in (personal, consultas, ofertas, proveedores, precios, cajones, cat
 # registro no se recarga siempre (las pruebas lo cambian por dentro); solo si quedó la versión de antes de Pedidos.
 if not hasattr(registro, "aplicar_cambios_pedidos") or not hasattr(registro, "leer_notas_reloj"):
     importlib.reload(registro)
+import cache_seguro
+cache_seguro.renovar_version()  # una vez por pantalla, después de recargar módulos (27/12/2026)
 seccion_precios.nueva_pasada()  # "🧾 Imprimir la lista" una sola vez por pantalla
 from lector.calidad import ESTADO_OK, ESTADO_OTRA_FOTO, estado, medir
 from lector.gs1 import gtin_es_valido
@@ -2833,13 +2835,18 @@ MINIATURAS_MAX = 10  # fotos por búsqueda (las primeras); se piden todas a la v
 FOTOS_TIENDA = str(secretos().get("fotos_tienda", True)).strip().lower() not in ("false", "0", "no")
 
 
-@st.cache_data(ttl=24 * 3600, show_spinner=False)
 def miniatura(ean: str, sku: str, nombre: str, marca: str = ""):
-    """Foto chiquita del producto: la de consultas/fotos/ o, si no hay, la de la tienda web. None si no hay."""
+    """Foto chiquita del producto: la de consultas/fotos/ o, si no hay, la de la tienda web. None si no hay.
+
+    No espera a la tienda (27/12/2026): si todavía no llegó, devuelve None y la foto aparece en la próxima recarga. Antes
+    esperaba una por una y, con la tienda lenta, la búsqueda quedaba "buscando" minutos; además se guardaba "sin foto"
+    por 24 horas aunque solo hubiera sido una demora."""
     local = miniaturas.foto_local(ean, sku)
     if local:
         return str(local)
-    return miniaturas.foto_de_la_tienda(ean, nombre, marca) if FOTOS_TIENDA else None
+    if not FOTOS_TIENDA:
+        return None
+    return miniaturas.foto_sin_esperar(ean, nombre, marca)[0]
 
 
 def precargar_fotos(pedidos: list) -> None:
@@ -3289,7 +3296,8 @@ def instructivos_cargados(_mtime: float) -> list:
 def todos_los_vademecum() -> list:
     lista = []
     for nombre, ruta in vademecum.fuentes().values():
-        lista += [(nombre, c) for c in vademecum_cargado(str(ruta), ruta.stat().st_mtime)]
+        # sin_copia: solo se lee (son 22.000 renglones; copiarlos en cada llamada gastaba ~40 ms, 27/12/2026)
+        lista += [(nombre, c) for c in vademecum_cargado.sin_copia(str(ruta), ruta.stat().st_mtime)]
     return lista
 
 
