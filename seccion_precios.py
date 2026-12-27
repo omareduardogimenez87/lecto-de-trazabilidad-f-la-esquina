@@ -3310,11 +3310,20 @@ function pintarCielo() {
   el.innerHTML = h;
 }
 pintarCielo(); setInterval(pintarCielo, 30000);
+// Edu, 27/12/2026: el fondo no distrae. Mientras alguien escribe en la página, el cielo queda quieto.
+setInterval(function () {
+  try { const a = window.parent.document.activeElement, e = !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName);
+    document.getElementById('cielo').classList.toggle('quieto', e); } catch (x) {}
+}, 700);
 """
 _CIELO_ESTILO = """<style>
 #cielo { position:absolute; inset:0; border-radius:50%; overflow:hidden; pointer-events:none; z-index:0; }
 #vista-reloj > :not(#cielo) { position:relative; z-index:1; }
-#cielo .cl-fondo { position:absolute; inset:0; opacity:.78; }
+#cielo .cl-fondo { position:absolute; inset:0; opacity:.6; }
+#cielo > :not(.cl-fondo) { filter:blur(.5px); }
+#cielo.quieto * { animation-play-state:paused !important; }
+#cielo .cl-copo, #cielo .cl-gota, #cielo .cl-nube, #cielo .cl-onda { opacity:.6; }
+#cielo .cl-ping, #cielo .cl-igua, #cielo .cl-llama, #cielo .cl-termo { opacity:.55; }
 #cielo .cl-sol { position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%;
   background:radial-gradient(circle,#fffbe0 0,#ffe066 55%,#ffb300 100%); box-shadow:0 0 18px 8px rgba(255,214,64,.55); animation:cl-pulso 4s ease-in-out infinite; }
 #cielo .cl-sol.grande { width:70px; height:70px; margin:-35px 0 0 -35px; box-shadow:0 0 26px 14px rgba(255,170,30,.65); }
