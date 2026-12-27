@@ -46,7 +46,7 @@ def test_menu_con_lo_pedido(tmp_path, monkeypatch):
         assert esperado in html
     assert "Precios Equipo Mitre" not in html and "Consulta clientes" not in html and "Ingresar a App" not in html
     assert "Imprimí Cartel N°" not in html  # el cartel de ventas se imprime desde el reloj (Edu, 22/12/2026)
-    assert html.index("Equipo TI") < html.index("Codigos Dto.% Laboratorio/Proveed.")  # mismo orden que la principal (27/12)
+    assert html.index("Codigos Dto.% Laboratorio/Proveed.") < html.index("Equipo TI")  # Equipo TI debajo de los códigos (Edu, 27/12)
 
 
 def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path, monkeypatch):

@@ -646,12 +646,8 @@ elif not links_propios.planilla_activa():  # la planilla simple (?planilla) no l
 
 
 
-ROTULO_MENU = ("<style>[data-testid='stExpandSidebarButton'] { position: fixed !important; top: .6rem; left: .6rem;"
-                " z-index: 999990; display: inline-flex; align-items: center; gap: .3rem; background: #fff !important;"
-                " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; width: auto !important;"
-                " box-shadow: 0 2px 6px #0003; }"
-                "[data-testid='stExpandSidebarButton']::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
-                " color: #5d3a6b; }</style>")
+# Edu, 27/12/2026: el rótulo "« ☰ Menú" (abierto y cerrado) es el mismo en todos los links y en la app principal.
+ROTULO_MENU = links_propios.ESTILO_ROTULO_MENU
 
 
 def secretos() -> dict:
@@ -1437,8 +1433,8 @@ def _menu_de_planilla() -> None:
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
             st.button(("● " if _esc else "") + "Escáner de precios", key="menu_escaner_precios", icon=IC["escaner"],
                       on_click=_ver_escaner, args=(True,), width="stretch")
-        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], width="stretch")
         machete_codigos_operacion()
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], width="stretch")  # debajo de los códigos (Edu, 27/12/2026)
         machete_wifi()
         # Solo cuando entró Omar: iniciar sesión en la app principal (sigue pidiendo la contraseña ahí).
         if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
@@ -1545,8 +1541,8 @@ if VERIFICADOR_PUBLICO:
                     ".st-key-iniciar_sesion_menu summary p { font-weight: 800; font-size: 1.05rem; color: #33691E; }</style>",
                     unsafe_allow_html=True)
         st.markdown(estilo_equipo_ti(), unsafe_allow_html=True)
-        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], use_container_width=True)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], use_container_width=True)  # debajo de los códigos (Edu, 27/12/2026)
         if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
             machete_wifi()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
@@ -1699,9 +1695,10 @@ def secciones_del_perfil() -> list[str]:
         if que == "entrada":
             return ve("validar")
         if que == "tablero":
-            return perfiles.yo(PERFIL) == "Omar"
-        if que == "experiencia":  # Edu, 27/12/2026: Germán ROC también ve las opiniones (sin nombre ni celular de los clientes)
+            # Edu, 27/12/2026: Germán ROC ve del Tablero solo la Experiencia de clientes (sin nombre ni celular de los clientes)
             return perfiles.yo(PERFIL) in ("Omar", "Germán")
+        if que == "experiencia":  # ya no es una opción aparte: va adentro del Tablero (Edu, 27/12/2026)
+            return False
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
 
     por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
@@ -4839,6 +4836,8 @@ logo = (f'<img src="data:image/png;base64,{en_base64(LOGO_TI)}" alt="" style="he
 
 def ir_a_pagina(clave: str | None) -> None:
     """Abre esa sección como página (o el menú principal con None) y sube la pantalla al Asistente."""
+    if clave == "modo_tablero" and novedades.sin_ver("modo_tablero"):  # la campanita lleva directo a la Experiencia de clientes
+        st.session_state["tab_solapa"] = tablero.SOLAPA_EXPERIENCIA
     novedades.marcar_visto(clave)  # 🔔 se apaga la campanita de esa sección (Edu, 26/12/2026)
     st.session_state["menu_vez"] = st.session_state.get("menu_vez", 0) + 1  # los desplegables del ☰ vuelven plegados
     for otro in DESPLEGABLES:
@@ -4910,8 +4909,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         for _c in secciones_del_perfil():
             if LINK_MOSTRADOR and _c not in ("modo_german", "modo_trazabilidad"):
                 continue
-            if _c == "modo_german" and _reportes_por_chat():
-                continue  # Edu, 27/12/2026: "Reportar a Germán" ya no va en el ☰: lo reemplaza el chat flotante
+            if _c == "modo_german" and (_reportes_por_chat() or perfiles.yo(PERFIL) != "Germán"):
+                continue  # Edu, 27/12/2026: "Reportar a Germán" ya no va en el ☰ (ni en el de Omar): lo reemplaza el chat flotante
             # Edu, 19/12/2026: la opción donde estás NO desaparece del menú; queda marcada como activa.
             _activa = _c == PAGINA
             _nombre = {"modo_precios": "🏷️ Gestión de Precios", "modo_german": "📢 Reportar a Germán"}.get(_c, SECCIONES[_c][1])
@@ -4953,9 +4952,9 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if LINK_MOSTRADOR:
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
         # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
-        st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
+        st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")  # debajo de los códigos (Edu, 27/12/2026)
         machete_wifi()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026; con íconos de colores el 26/12/2026)
             menu_otros_links(None, con_planilla=True, clave="menu_otros_accesos")
@@ -5075,7 +5074,7 @@ def seccion_tablero() -> None:
         _vades: dict = {}
         for _n, _c in todos_los_vademecum():
             _vades.setdefault(_n, []).append(_c)
-        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron())
+        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron(), solo_experiencia=perfiles.yo(PERFIL) == "Germán")
 
 
 def seccion_experiencia() -> None:
@@ -5091,8 +5090,6 @@ def seccion_experiencia() -> None:
 with zona_entrada:
     if "modo_tablero" in secciones_del_perfil():
         seccion_tablero()
-    if "modo_experiencia" in secciones_del_perfil():
-        seccion_experiencia()
 
 if PAGINA:
     with zona_accesos:

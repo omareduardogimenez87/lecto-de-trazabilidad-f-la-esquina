@@ -109,8 +109,9 @@ ESTILO_ROTULO_MENU = ("<style>[data-testid='stExpandSidebarButton'] { position: 
                       # Con el menú abierto, el mismo rótulo queda a la vista y al tocarlo se cierra.
                       "[data-testid='stSidebarCollapseButton'] button { width: auto !important; gap: .3rem; background: #fff !important;"
                       " border: 2px solid #8B5A9E; border-radius: 1rem; padding: .15rem .8rem .15rem .3rem; }"
-                      "[data-testid='stSidebarCollapseButton'] button::after { content: '☰ Menú'; font-weight: 800; font-size: 1.05rem;"
-                      " color: #5d3a6b; }</style>")
+                      "[data-testid='stSidebarCollapseButton'] button::after { content: 'Cerrar'; font-weight: 800; font-size: 1.15rem;"
+                      " color: #5d3a6b; }"
+                      "[data-testid='stSidebarCollapseButton'] button { min-height: 2.8rem; padding: .3rem 1rem .3rem .6rem; }</style>")
 
 
 _CERRAR_MENU = """<script>
