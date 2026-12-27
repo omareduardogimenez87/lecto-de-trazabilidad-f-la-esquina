@@ -802,7 +802,7 @@ def menu_otros_links(actual: str | None, con_planilla: bool = False, clave: str 
     for _k, _nombre, _url in links_propios.links_del_menu(actual, con_planilla):
         _ruta = IMAGENES / "iconos_links" / f"{_k}.png"
         if _ruta.exists():
-            filas += (f'<a class="otro-link" href="{_url}" target="_top"><img src="data:image/png;base64,{en_base64(_ruta)}" alt="">'
+            filas += (f'<a class="otro-link" href="{_url}" target="_blank" rel="noopener"><img src="data:image/png;base64,{en_base64(_ruta)}" alt="">'
                       f'<span>{html.escape(_nombre)}</span></a>')
     if not filas:
         return
@@ -1034,7 +1034,7 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
     for _nombre, _arch, _url in _accesos:
         _ruta = IMAGENES / "iconos_links" / f"{_arch}.png"
         if _ruta.exists():
-            _celdas += (f'<a href="{_url}" target="_top" title="{_nombre}" aria-label="{_nombre}">'
+            _celdas += (f'<a href="{_url}" target="_blank" rel="noopener" title="{_nombre}" aria-label="{_nombre}">'
                         f'<img src="data:image/png;base64,{en_base64(_ruta)}" alt="{_nombre}"></a>')
     if _celdas:
         st.markdown('<div class="accesos-links-titulo" translate="no">Entrá directo a tu link</div>'
