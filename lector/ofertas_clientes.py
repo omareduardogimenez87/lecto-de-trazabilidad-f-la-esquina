@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import carteles, rubros, venta_libre, zafiro
+from . import carteles, rubros, stock_mitre, venta_libre, zafiro
 from .ofertas import Oferta, mismo_codigo, solo_digitos, suspendida
 
 APROBADOS = Path(__file__).resolve().parent.parent / "consultas" / "Ofertas_Clientes_Aprobados.csv"
@@ -31,6 +31,7 @@ RUBROS_PERFUMERIA = {"Fragancias", "Uñas", "Capilares", "Labios", "Ojos", "Rost
 # Rubros que conviene mostrar según el clima / la fecha.
 CALOR = ("Solares", "Repelentes", "Corporal", "Limpieza facial", "Cuidado facial")
 FRIO_LLUVIA = ("Corporal", "Cuidado facial", "Capilares", "Higiene y bebé")
+ORDEN_GRUPOS = ("OTC", "Pañales", "Perfumes", "Cremas", "Solares", "Otros")
 REGALOS = ("Fragancias", "Rostro (maquillaje)", "Labios", "Ojos", "Uñas")
 
 
@@ -46,6 +47,7 @@ class Tarjeta:
     hasta: date | None
     dias: int | None  # días que faltan para que venza (0 = hoy)
     venta_libre: bool
+    desde: date | None = None
 
     @property
     def ahorro(self) -> float:
@@ -55,7 +57,8 @@ class Tarjeta:
         return {"codigo": self.codigo, "nombre": self.nombre, "pres": self.presentacion, "rubro": self.rubro,
                 "regular": round(self.regular, 2), "final": round(self.final, 2), "pct": self.pct,
                 "ahorro": round(self.ahorro, 2), "dias": self.dias,
-                "hasta": f"{self.hasta:%d/%m}" if self.hasta else ""}
+                "hasta": f"{self.hasta:%d/%m}" if self.hasta else "",
+                "desde": self.desde.isoformat() if self.desde else ""}
 
 
 def aprobados() -> set[str]:
@@ -103,7 +106,7 @@ def _tarjeta(o: Oferta, hoy: date, libres: set[str], ok: set[str]) -> Tarjeta | 
     if suspendida(o.producto):
         return None
     cat = categoria(o, libres, ok)
-    if not cat:
+    if not cat or not stock_mitre.hay(o.codigo):  # sin stock en la Mitre (o sin dato) no se muestra
         return None
     regular = _regular(o)
     if not regular:
@@ -116,7 +119,7 @@ def _tarjeta(o: Oferta, hoy: date, libres: set[str], ok: set[str]) -> Tarjeta | 
         return None
     fin = o.hasta if o.hasta.year < 2030 else None
     return Tarjeta(solo_digitos(o.codigo), carteles.nombre_del_cartel(o.producto, ""), o.presentacion or "",
-                   rubros.rubro(o), regular, final, pct, fin, (fin - hoy).days if fin else None, cat == "venta_libre")
+                   rubros.rubro(o), regular, final, pct, fin, (fin - hoy).days if fin else None, cat == "venta_libre", o.desde)
 
 
 def todas(listas: list[list[Oferta]], hoy: date, aprobadas: set[str] | None = None) -> list[Tarjeta]:
@@ -141,7 +144,8 @@ def dudosos(listas: list[list[Oferta]], hoy: date, aprobadas: set[str] | None = 
     vistos, salida = set(), []
     for lista in listas:
         for o in lista:
-            if not o.codigo or o.vigencia(hoy) != "vigente" or categoria(o, libres, ok):
+            if (not o.codigo or o.vigencia(hoy) != "vigente" or categoria(o, libres, ok)
+                    or not stock_mitre.hay(o.codigo)):
                 continue
             regular = _regular(o)
             final = _final(o, regular) if regular else None
@@ -204,9 +208,47 @@ def clima_rubros(temperatura: float | None, lluvia: bool) -> tuple[str, tuple[st
         return None
     if temperatura >= 30:
         return f"Con {round(temperatura)}° hace falta cuidarse ☀️", CALOR
-    if temperatura <= 12:
+    if temperatura < 10:
         return "Con este frío ❄️", FRIO_LLUVIA
     return None
+
+
+def grupo(t: Tarjeta) -> str:
+    """El rubro "de vidriera" para alternar (Edu, 27/12): OTC, pañales, perfumes, cremas, solares, el resto."""
+    n = t.nombre.upper()
+    if t.venta_libre:
+        return "OTC"
+    if t.rubro == "Solares":
+        return "Solares"
+    if t.rubro == "Fragancias":
+        return "Perfumes"
+    if "PAÑAL" in n or "PANAL" in n or n.startswith("PAÑ ") or "BABYSEC" in n or "HUGGIES" in n or "PAMPERS" in n:
+        return "Pañales"
+    if t.rubro in ("Cuidado facial", "Corporal"):
+        return "Cremas"
+    return "Otros"
+
+
+def alternados(tarjetas: list[Tarjeta]) -> list[Tarjeta]:
+    """Una de cada grupo por vuelta (OTC, pañales, perfumes, cremas, solares, el resto), cada grupo de mayor a menor descuento:
+    nunca salen varias seguidas del mismo rubro."""
+    grupos: dict[str, list[Tarjeta]] = {g: [] for g in ORDEN_GRUPOS}
+    for t in tarjetas:
+        grupos[grupo(t)].append(t)
+    salida = []
+    while any(grupos.values()):
+        for g in ORDEN_GRUPOS:
+            if grupos[g]:
+                salida.append(grupos[g].pop(0))
+    return salida
+
+
+def conteo(tarjetas: list[Tarjeta]) -> dict[str, int]:
+    """Cuántas ofertas vigentes (con stock, si el filtro está prendido) hay en cada grupo."""
+    cuenta = {g: 0 for g in ORDEN_GRUPOS}
+    for t in tarjetas:
+        cuenta[grupo(t)] += 1
+    return cuenta
 
 
 def seleccion(tarjetas: list[Tarjeta], hoy: date, maximo: int = 12) -> list[dict]:
@@ -230,9 +272,31 @@ def seleccion(tarjetas: list[Tarjeta], hoy: date, maximo: int = 12) -> list[dict
     if especial:
         for t in _variadas(_por_rubro(tarjetas, especial[1]), 3):
             sumar(t, "fecha", especial[0])
-    for t in tarjetas:  # el resto por mayor descuento real
+    for t in alternados(tarjetas):  # el resto alternando rubros (cada uno de mayor a menor descuento real)
         sumar(t, "mejor", "¡Ofertón!" if t.pct >= 30 else "En oferta")
     return salida
+
+
+PALABRAS_GRIPE = ("GRIP", "TOS ", "TOS-", "RESFR", "GARGANT", "DESCONG", "NARIZ", "NASAL", "EXPECT", "VITAMINA C", "VIT.C", "VIT C",
+                  "ASPIRINA", "PARACETAMOL", "IBUPROF", "PROPOLEO", "MENTOL", "PASTILLA")
+PALABRAS_FRIO = ("PAÑUELO", "PANUELO", "MANOS", "LABIAL", "BALSAMO", "BÁLSAMO", "CACAO", "HUMECT")
+
+
+def _frio(tarjetas: list[Tarjeta]) -> list[Tarjeta]:
+    """Con menos de 10° (Edu, 27/12): primero los antigripales de venta libre confirmada, después pañuelos, cremas de manos y
+    labiales humectantes, y al final el resto de los rubros del frío. Una sola presentación por producto."""
+    def tiene(t: Tarjeta, palabras: tuple[str, ...]) -> bool:
+        n = t.nombre.upper() + " "
+        return any(w in n for w in palabras)
+
+    gripe = [t for t in tarjetas if t.venta_libre and tiene(t, PALABRAS_GRIPE)]
+    suaves = [t for t in tarjetas if tiene(t, PALABRAS_FRIO) and t not in gripe]
+    resto = _por_rubro(tarjetas, FRIO_LLUVIA)
+    orden: list[Tarjeta] = []
+    for t in gripe[:4] + suaves[:4] + resto:
+        if t not in orden:
+            orden.append(t)
+    return _variadas(orden, 6)
 
 
 def por_clima(tarjetas: list[Tarjeta]) -> dict[str, list[dict]]:
@@ -240,7 +304,7 @@ def por_clima(tarjetas: list[Tarjeta]) -> dict[str, list[dict]]:
     def lista(rs: tuple[str, ...], libres: bool = False) -> list[dict]:
         return [t.a_dict() for t in _variadas(_por_rubro(tarjetas, rs, libres), 4)]
 
-    return {"calor": lista(CALOR), "frio": lista(FRIO_LLUVIA, True), "lluvia": lista(FRIO_LLUVIA, True)}
+    return {"calor": lista(CALOR), "frio": [t.a_dict() for t in _frio(tarjetas)], "lluvia": lista(FRIO_LLUVIA, True)}
 
 
 def relacionada(tarjetas: list[Tarjeta], codigo: str, rubro: str | None = None) -> dict | None:
