@@ -103,3 +103,11 @@ def test_quitar_todo_solo_nombres_y_rutas_exactas():
             assert "*" not in linea and "-LiteralPath" in linea
     assert "Stop-Process" not in txt and "taskkill" not in txt.lower() and "Get-CimInstance" in txt  # avisa, no cierra el navegador
     assert "Quitar TODO.bat" in [n.split("/")[-1] for n in __import__("zipfile").ZipFile(io.BytesIO(iu.zip_de_todos())).namelist()]
+
+
+def test_botones_pc_y_celular_con_dibujo_sin_archivos_de_imagen():
+    """Edu, 27/12/2026: los dos botones de Instaladores llevan dibujo (computadora con Windows; celular con Android y iPhone), en SVG
+    dentro del código (el .gitignore ignora png y jpg)."""
+    assert iu._SVG_PC.startswith("<svg") and iu._SVG_CEL.startswith("<svg") and "#3ddc84" in iu._SVG_CEL and "#0078d4" in iu._SVG_PC
+    ui = (Path(__file__).resolve().parent.parent / "instaladores_ui.py").read_text(encoding="utf-8")
+    assert "segmented_control" not in ui  # "PC (Windows)" se cortaba en tres renglones

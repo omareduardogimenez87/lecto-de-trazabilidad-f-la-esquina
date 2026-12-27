@@ -86,7 +86,7 @@ def menu_celular(clave: str) -> None:
     for _c, nombre, url in links_celular():
         icono = _icono_url(_c)
         if icono:
-            st.markdown(f'<div style="display:flex;align-items:center;gap:.6rem;margin:.5rem 0 .35rem;font-weight:700;">'
+            st.markdown(f'<div style="display:flex;align-items:center;gap:.6rem;margin:.9rem 0 .7rem;font-weight:700;">'
                         f'<img src="{icono}" style="width:2.4rem;height:2.4rem;border-radius:.6rem;box-shadow:0 1px 4px #0003;">'
                         f'<span>{nombre}</span></div>', unsafe_allow_html=True)
         else:
@@ -94,13 +94,47 @@ def menu_celular(clave: str) -> None:
         st.link_button("Abrir", url, width="stretch", key=f"{clave}_abrir_{_c}")
 
 
+# Dibujos de los dos botones de arriba (Edu, 27/12/2026): computadora con el logo de Windows y celular con los logos de Android y
+# iPhone. Son SVG en el código (no archivos de imagen), así viajan con la app.
+_SVG_PC = (
+    '<svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:100%;max-width:7.5rem;height:auto;">'
+    '<rect x="14" y="4" width="92" height="58" rx="6" fill="#37474f"/><rect x="19" y="9" width="82" height="48" rx="2" fill="#e3f2fd"/>'
+    '<g fill="#0078d4"><path d="M44 20l16-2.2v15H44z"/><path d="M62.5 17.5L82 15v18H62.5z"/><path d="M44 35h16v15l-16-2.2z"/>'
+    '<path d="M62.5 35H82v18l-19.5-2.5z"/></g>'
+    '<path d="M50 62h20l4 12H46z" fill="#546e7a"/><rect x="36" y="74" width="48" height="6" rx="3" fill="#37474f"/></svg>')
+_SVG_CEL = (
+    '<svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:100%;max-width:7.5rem;height:auto;">'
+    '<rect x="36" y="2" width="48" height="80" rx="9" fill="#37474f"/><rect x="40" y="10" width="40" height="64" rx="3" fill="#f5f5f5"/>'
+    '<rect x="52" y="5" width="16" height="2.5" rx="1.2" fill="#78909c"/>'
+    # Android (verde): cabeza con antenas y ojos
+    '<g transform="translate(43 18)"><path d="M3 15a11 11 0 0 1 22 0z" fill="#3ddc84"/><circle cx="9.5" cy="11" r="1.4" fill="#f5f5f5"/>'
+    '<circle cx="18.5" cy="11" r="1.4" fill="#f5f5f5"/><path d="M6.5 3.6l2.6 3M21.5 3.6l-2.6 3" stroke="#3ddc84" stroke-width="1.6" stroke-linecap="round"/></g>'
+    # iPhone (manzana negra con hoja)
+    '<g transform="translate(46 44)"><path d="M11.5 5.5c-1.6-1.3-4.2-1.1-5.6.6-2.4 2.8-1.4 8.2 1.2 10.6.9.9 1.8 1.4 2.8.9 1-.4 1.6-.5 2.6 0 1.1.5 2-.1 2.7-1 .5-.6.8-1.2 1-1.8-1.7-.7-2.7-2.6-2.2-4.5.3-1.2 1-2 2-2.5-1.1-1.6-3.3-2.5-4.5-2.3z" fill="#263238"/>'
+    '<path d="M12.2 0c.1 1.6-.9 3-2.3 3.5-.2-1.5.8-3.1 2.3-3.5z" fill="#263238"/></g>'
+    '<rect x="54" y="68" width="12" height="2.4" rx="1.2" fill="#b0bec5"/></svg>')
+
+
+def _elegir(clave: str, donde: str) -> None:
+    st.session_state[f"{clave}_donde"] = donde
+
+
 def menu_instaladores(clave: str = "menu_instaladores") -> None:
-    """Desplegable del ☰ Menú (solo perfil Omar): Windows (un solo zip con todos) o Celular."""
+    """Desplegable del ☰ Menú (solo perfil Omar): PC (un solo zip con todos) o Celular. Dos botones con dibujo, lado a lado."""
     if not disponible():
         return
     with st.expander("Instaladores", icon="💾", key=clave):
-        donde = st.segmented_control("Para", ("PC (Windows)", "Celular"), default="PC (Windows)", key=f"{clave}_donde",
-                                     label_visibility="collapsed") or "PC (Windows)"
+        donde = st.session_state.get(f"{clave}_donde") or "PC (Windows)"
+        st.markdown("<style>.st-key-" + clave + "_pick [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .5rem; }"
+                    ".st-key-" + clave + "_pick [data-testid='stColumn'] { min-width: 0 !important; }"
+                    ".st-key-" + clave + "_pick svg { display: block; margin: 0 auto .2rem; }</style>", unsafe_allow_html=True)
+        with st.container(key=f"{clave}_pick"):
+            c1, c2 = st.columns(2)
+            for col, nombre, svg, etiqueta in ((c1, "PC (Windows)", _SVG_PC, "PC"), (c2, "Celular", _SVG_CEL, "Celular")):
+                with col:
+                    st.markdown(svg, unsafe_allow_html=True)
+                    st.button(etiqueta, key=f"{clave}_btn_{etiqueta}", on_click=_elegir, args=(clave, nombre), width="stretch",
+                              type="primary" if donde == nombre else "secondary")
         if donde == "Celular":
             menu_celular(clave)
             return
