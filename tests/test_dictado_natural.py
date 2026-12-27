@@ -21,3 +21,25 @@ def test_cada_frase_va_a_su_lugar(frase, esperado):
         assert got.startswith("duda:") and set(got[5:].split("|")) <= set(esperado[5:].split("|")) | {"faltante", "reposicion"}, got
     else:
         assert got == esperado, got
+
+
+from frases_nuevas import NUEVAS  # noqa: E402
+from frases_productos import PRODUCTOS  # noqa: E402
+
+
+@pytest.mark.parametrize("frase,esperado", NUEVAS)
+def test_frases_nuevas_a_ciegas(frase, esperado):
+    assert dictado.destino(frase, chat_german._buscar) == esperado
+
+
+@pytest.mark.parametrize("frase,palabra", PRODUCTOS)
+def test_productos_mal_dictados_se_encuentran(frase, palabra):
+    r = dictado.entender(frase, chat_german._buscar)
+    it = r["items"][0]
+    cand = [it.get("nombre", "")] + [f"{c['producto']} {c['presentacion']}" for c in it.get("candidatos", [])]
+    assert r["tipo"] == "faltante" and any(palabra in x.upper() for x in cand[:2]), cand[:2]
+
+
+def test_dos_articulos_sin_cantidad_se_cargan_los_dos():
+    r = dictado.entender("alcohol en gel y barbijos, no queda nada", chat_german._buscar)
+    assert len(r["items"]) == 2 and "barbijos" in str(r["items"][1]).lower() and "alcohol" in str(r["items"][0]).lower()
