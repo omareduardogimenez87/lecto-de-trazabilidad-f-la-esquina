@@ -1345,7 +1345,7 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_omar_menu_en_el_orden_pedido():
     from perfiles import orden
 
-    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "marcaje", "reportes", "trazabilidad"]
+    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "organigrama", "marcaje", "reportes", "trazabilidad"]
     assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
@@ -2055,3 +2055,15 @@ def test_persona_de_otro_link_entra_directo_si_esta_habilitada():
     otro.run()
     otro.text_input(key="persona_celu").input("Silvia").run()
     assert not otro.exception and otro.session_state["pl_quien"] == "Silvia"
+
+
+def test_organigrama_lo_ven_omar_y_german_y_los_demas_no():
+    at = _entrar(_con_perfiles(), "omar1")
+    assert "menu_modo_organigrama" in [b.key for b in at.sidebar.button]
+    abrir(at, "modo_organigrama").run()
+    assert not at.exception
+    assert any("Ejemplo Dueño" in m.value and "org-d" in m.value for m in at.markdown)
+    for clave in ("mostra", "farma", "perfu"):
+        otro = _entrar(_con_perfiles(), clave)
+        assert "menu_modo_organigrama" not in [b.key for b in otro.sidebar.button]
+        assert "btn_modo_organigrama" not in [b.key for b in otro.button]
