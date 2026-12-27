@@ -486,6 +486,96 @@ def _elegir_producto(r: int, z: dict) -> None:
     st.session_state[f"repo_codigo_{r}"] = z["ean"]
     st.session_state[f"repo_id_{r}"] = zafiro.id_interno(z["ean"])
     st.session_state[f"repo_elegido_{r}"] = nombre
+    st.session_state[f"repo_auto_{r}"] = {"nombre": nombre, "id": st.session_state[f"repo_id_{r}"], "codigo": z["ean"],
+                                          "campos": ["id", "codigo"]}  # qué se completó solo (si cambia el nombre, se borra)
+
+
+def _solo_digitos(texto) -> str:
+    return "".join(c for c in str(texto or "") if c.isdigit())
+
+
+def _al_cambiar_numero(r: int, campo: str) -> None:
+    """ID y código de barras: solo números (Edu, 27/12/2026). Si el dato coincide EXACTO con un artículo de Zafiro,
+    se completan el nombre y el otro dato (solo los que estén vacíos: nunca se pisa lo que escribió la persona)."""
+    ss = st.session_state
+    clave = f"repo_{campo}_{r}"
+    digitos = _solo_digitos(ss.get(clave))
+    ss[clave] = digitos
+    ss.pop(f"repo_aviso_{r}", None)
+    if len(digitos) < (8 if campo == "codigo" else 3):
+        return
+    z = zafiro.ficha(digitos)
+    if not z:
+        ss[f"repo_aviso_{r}"] = f"No encontré ese {'código' if campo == 'codigo' else 'ID'} en la lista de Zafiro. Lo dejo como lo escribiste."
+        return
+    nombre = f"{z['producto']} {z['presentacion']}".strip()
+    escrito = str(ss.get(f"repo_nombre_{r}") or "").strip()
+    auto = {"nombre": escrito or nombre, "id": "", "codigo": "", "campos": []}  # si ya había un nombre, ese es el que vale
+    otro, valor = ("id", zafiro.id_interno(z["ean"])) if campo == "codigo" else ("codigo", z["ean"])
+    if not str(ss.get(f"repo_{otro}_{r}") or "").strip() and valor:
+        ss[f"repo_{otro}_{r}"] = valor
+        auto["campos"].append(otro)
+        auto[otro] = valor
+    if not str(ss.get(f"repo_nombre_{r}") or "").strip():
+        ss[f"repo_nombre_{r}"] = nombre
+        ss[f"repo_elegido_{r}"] = nombre
+        auto["campos"].append("nombre")
+    if auto["campos"]:
+        auto[campo] = digitos
+        ss[f"repo_auto_{r}"] = auto
+
+
+def _limpiar_si_cambio_el_nombre(r: int) -> None:
+    """Si después de completar el ID y el código cambia el nombre, esos datos ya no corresponden: se borran."""
+    ss = st.session_state
+    auto = ss.get(f"repo_auto_{r}")
+    if not auto or "nombre" in auto["campos"] or str(ss.get(f"repo_nombre_{r}") or "") == auto["nombre"]:
+        return
+    borrados = []
+    for campo in ("id", "codigo"):
+        if campo in auto["campos"] and ss.get(f"repo_{campo}_{r}") == auto[campo]:
+            ss[f"repo_{campo}_{r}"] = ""
+            borrados.append("ID" if campo == "id" else "código")
+    ss.pop(f"repo_auto_{r}", None)
+    ss.pop(f"repo_elegido_{r}", None)
+    if borrados:
+        ss[f"repo_aviso_{r}"] = f"Cambiaste el nombre: borré el {' y el '.join(borrados)} que se habían completado solos."
+
+
+SCRIPT_REPO = """<script>
+const doc = window.parent.document;
+const cajaDe = (e) => e.target && e.target.closest ? e.target.closest('[class*="st-key-repo_"]') : null;
+function tipo(c) {
+  const k = c ? c.className : '';
+  return /st-key-repo_nombre_/.test(k) ? 'nombre' : /st-key-repo_id_/.test(k) ? 'id' : /st-key-repo_codigo_/.test(k) ? 'codigo' : '';
+}
+function ponerTeclado() {
+  doc.querySelectorAll('[class*="st-key-repo_id_"] input, [class*="st-key-repo_codigo_"] input').forEach(i => {
+    if (i.getAttribute('inputmode') !== 'numeric') { i.setAttribute('inputmode', 'numeric'); i.setAttribute('autocomplete', 'off'); }
+  });
+}
+function al_escribir(e) {
+  const c = cajaDe(e), t = tipo(c); if (!t) return;
+  const caja = e.target;
+  if (t !== 'nombre') {  // ID y código: solo números, no deja escribir letras
+    const limpio = (caja.value || '').replace(/[^0-9]+/g, '');
+    if (limpio !== caja.value) {
+      Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, 'value').set.call(caja, limpio);
+      caja.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  clearTimeout(window.parent.__repo_reloj);
+  const n = (caja.value || '').trim().length;
+  if (n < (t === 'nombre' ? 3 : t === 'id' ? 5 : 8)) return;
+  window.parent.__repo_reloj = setTimeout(() => caja.dispatchEvent(new KeyboardEvent('keydown',
+    {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true})), 500);
+}
+if (window.parent.__repo_in) doc.removeEventListener('input', window.parent.__repo_in, true);
+window.parent.__repo_in = al_escribir;
+doc.addEventListener('input', al_escribir, true);
+doc.addEventListener('focusin', ponerTeclado, true);
+ponerTeclado();
+</script>"""
 
 
 def _sugerir_producto(r: int) -> None:
@@ -503,15 +593,23 @@ def _sugerir_producto(r: int) -> None:
 def _productos_reposicion(tipo: str) -> None:
     lista = st.session_state.setdefault("repo_lista", [])
     r = st.session_state.setdefault("ronda_repo", 0)
+    _limpiar_si_cambio_el_nombre(r)
     with st.container(border=True, key="repo_german"):
         st.markdown("**🚫 Productos que faltan**" if tipo == "🚫 Faltante" else "**📦 Productos a reponer**",
                     help="Completá lo que sepas (con una 📷 del código de barras se llena solo). "
                          "Para pedir varios, tocá ➕ Agregar otro.")
-        c1, c2 = st.columns([3, 2])
-        c1.text_input("Nombre del producto", key=f"repo_nombre_{r}", placeholder="Ej.: Tafirol Duo x 10")
-        c2.text_input("ID", key=f"repo_id_{r}", placeholder="Ej.: 0000044505")
+        st.text_input("Nombre del producto", key=f"repo_nombre_{r}", placeholder="Ej.: Tafirol Duo x 10",
+                      help="Escribí el nombre y tocá una sugerencia: se completan solos el ID y el código de barras. "
+                           "Si preferís, dejalo escrito como lo pusiste.")
         _sugerir_producto(r)  # Edu, 19/12/2026: sugerencias al escribir el nombre; al elegir una, se completan ID y código
-        st.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003")
+        c1, c2 = st.columns(2)
+        c1.text_input("ID", key=f"repo_id_{r}", placeholder="Ej.: 0000044505", max_chars=12, on_change=_al_cambiar_numero,
+                      args=(r, "id"), help="Solo números. Si lo escribís, se completa el nombre.")
+        c2.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003", max_chars=14,
+                      on_change=_al_cambiar_numero, args=(r, "codigo"), help="Solo números. Si lo escribís, se completa el nombre.")
+        if st.session_state.get(f"repo_aviso_{r}"):
+            st.caption("ℹ️ " + st.session_state[f"repo_aviso_{r}"])
+        components.html(SCRIPT_REPO, height=0)
         c3, c4 = st.columns(2)  # a la izquierda lo no encontrado, a su lado el stock actual en Zafiro (Edu, 19/12/2026)
         c3.number_input("Cantidad stock no encontrado", min_value=0, step=1, value=None, key=f"repo_no_encontrado_{r}",
                         placeholder="Ej.: 2")
@@ -793,8 +891,13 @@ def _ver_foto(texto: str, ancho: int = 220) -> None:
 def _ver_foto_pedido(p) -> None:
     """La foto del reporte, grande y nítida (se trae sola al abrir ese reporte); tocándola se agranda a pantalla completa."""
     import fotos_reportes
-    datos = fotos_reportes.leer(p.id, p.foto)
-    if datos:
+    es_recibo = "haberes" in str(getattr(p, "tipo", "")).lower()
+    datos = fotos_reportes.leer_recibo(p.id) if es_recibo else fotos_reportes.leer(p.id, p.foto)
+    if datos and es_recibo:
+        st.caption("📎 Recibo adjunto: se borra al resolver el reclamo o a los 2 meses como máximo.")
+    if datos and datos[:4] == b"%PDF":
+        st.download_button("📄 Abrir el recibo (PDF)", datos, file_name="recibo.pdf", mime="application/pdf", key=f"pdf_{p.id}")
+    elif datos:
         st.image(datos, width=420)
     else:
         st.caption("📸 (la foto no está disponible)")
@@ -1315,6 +1418,15 @@ def bandeja(clave: str) -> None:
         if st.button("🔄 Probar otra vez", key="reintentar_bandeja"):
             st.rerun()
         return
+    try:  # recibos de sueldo que se borran solos en unos días (sin nombres): aviso para resolver el reclamo o guardarlos aparte
+        import fotos_reportes
+        por_vencer = [i for i in fotos_reportes.recibos_por_vencer() if i in set(activos["id"])]
+        if por_vencer:
+            st.warning(f"⏳ {len(por_vencer)} recibo{'s' if len(por_vencer) > 1 else ''} de sueldo se borra{'n' if len(por_vencer) > 1 else ''} solo"
+                       f"{'s' if len(por_vencer) > 1 else ''} en {fotos_reportes.DIAS_AVISO} días o menos (tope de 2 meses). "
+                       "Si ya lo resolviste, finalizá el reclamo; si no, guardá lo que necesites antes.")
+    except Exception:
+        pass
     sin_procesar = activos[activos["estado"].isin([registro.NUEVO, registro.VISTO])]
     sin_finalizar = activos[activos["estado"] != registro.FINALIZADO]
     finalizados = activos[activos["estado"] == registro.FINALIZADO]
