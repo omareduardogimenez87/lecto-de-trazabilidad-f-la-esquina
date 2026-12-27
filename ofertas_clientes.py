@@ -20,7 +20,7 @@ from lector import miniaturas, ofertas_clientes as oc
 RELOJ_SEGUNDOS = 20
 OFERTA_SEGUNDOS = 4  # por oferta
 OFERTAS_POR_VUELTA = 2  # 2 × 4 s = 8 s de ofertas
-CUANTAS = 12
+CUANTAS = 40  # el grupo de ofertas que viaja a la pantalla; salen primero las que tienen foto real
 ALTO = 241  # el mismo alto que el reloj con clima (PR 338): nada se corre al alternar
 ALTO_EQUIPO = 222  # en el recuadro del Asistente el reloj mide 166 × 222
 CLAVE = "ofertas_clientes"  # st.container(key=...)
@@ -41,16 +41,25 @@ def _con_foto(d: dict) -> dict:
     return d
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def _datos_json(dia: date, _listas: tuple, firma: tuple) -> str:
     """El JSON de lo que se muestra (cacheado 5 min). `firma` cambia si cambian los archivos."""
     hoy = dia
     tarjetas = oc.todas([list(x) for x in _listas], hoy)
-    datos = {"cola": [_con_foto(d) for d in oc.seleccion(tarjetas, hoy, CUANTAS)],
-             "clima": {k: [_con_foto(d) for d in v] for k, v in oc.por_clima(tarjetas).items()}}
+    cola = [_con_foto(d) for d in oc.seleccion(tarjetas, hoy, CUANTAS)]
+    cola.sort(key=lambda d: not d["foto"])  # estable: primero las que tienen foto real (llaman más la atención), el resto después
+    clima = {k: [_con_foto(d) for d in v] for k, v in oc.por_clima(tarjetas).items()}
+    for k, v in clima.items():
+        if k != "frio":  # con frío el orden es el pedido por Edu: antigripales, pañuelos, cremas de manos y labiales
+            v.sort(key=lambda d: not d["foto"])
+    datos = {"cola": cola, "clima": clima}
     return json.dumps(datos, ensure_ascii=False)
 
 
+# Textos aprobados por Edu (27/12). Se cambian SOLO acá (las farmacéuticas pueden corregir la primera).
+FRASE_VENTA_LIBRE = "Ante cualquier duda, consultá a la farmacéutica"  # en las ofertas de medicamentos de venta libre
+FRASE_ESCANEAR = "Escaneá tu producto y mirá el precio"  # abajo de la oferta grande de Clientes
+GRANDE_SEGUNDOS = 180  # sin uso durante 3 minutos: una oferta grande a todo el ancho (solo Clientes)
 QR_SEGUNDOS = 12  # el QR queda quieto y visible al menos esto
 QR_CADA = 3  # una vuelta de cada 3 es de QR (las otras dos, 2 ofertas cada una): sale cada 4 ofertas, no una por medio
 URL_WEB = "https://farmacialaesquina.com.ar/"  # la misma de contactos_ui.URL_WEB
@@ -81,7 +90,7 @@ def datos(listas: list[list], hoy: date, firma: tuple = ()) -> dict:
 
 def html_panel(datos_: dict, modo: str = "clientes") -> str:
     return (_HTML.replace("__MODO__", modo).replace("__DATOS__", json.dumps(datos_, ensure_ascii=False).replace("</", "<\\/"))
-            .replace("__RELOJ__", str(RELOJ_SEGUNDOS)).replace("__OFERTA__", str(OFERTA_SEGUNDOS))
+            .replace("__GRANDE__", str(GRANDE_SEGUNDOS)).replace("__RELOJ__", str(RELOJ_SEGUNDOS)).replace("__OFERTA__", str(OFERTA_SEGUNDOS))
             .replace("__VUELTA__", str(OFERTAS_POR_VUELTA)).replace("__QRMS__", str(QR_SEGUNDOS * 1000)).replace("__QRCADA__", str(QR_CADA)).replace("__CLAVE__", CLAVE))
 
 
@@ -131,6 +140,7 @@ def panel(listas: list[list], hoy: date, firma: tuple = (), modo: str = "cliente
         d = dict(datos(listas, hoy, firma))
         d["qr"] = carteles_qr() if modo == "clientes" else []
         d["faltante"] = modo == "equipo"
+        d["frases"] = {"vl": FRASE_VENTA_LIBRE, "esc": FRASE_ESCANEAR}
         if modo == "equipo" and impresos is not None:
             d = _sin_cartel(d, impresos)
     except Exception:
@@ -182,6 +192,7 @@ _HTML = """<div id="raiz" class="__MODO__" style="font-family:Arial,Helvetica,sa
 #fin{font-size:27px;font-weight:900;color:#c62828;letter-spacing:.5px}
 #aho{font-size:12px;font-weight:800;color:#2e7d32}
 #hasta{font-size:11px;color:#546e7a;font-weight:700}
+#dud{font-size:10px;line-height:1.2;color:#455a64;font-weight:600;margin-top:2px}
 #pct{position:absolute;right:6px;top:4px;width:50px;height:50px;border-radius:50%;background:#e53935;color:#fff;font-weight:900;font-size:16px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 0 0 2px #e53935}
 .flecha{position:absolute;bottom:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.08);color:#455a64;font-size:14px;line-height:20px;padding:0;cursor:pointer;opacity:.55}
 .flecha:hover{opacity:1}#f1{right:30px}#f2{right:5px}
@@ -211,7 +222,7 @@ _HTML = """<div id="raiz" class="__MODO__" style="font-family:Arial,Helvetica,sa
 }
 </style>
 <div id="card" class="fuera"><div id="ok"></div><div id="qr"></div><div id="foto"></div>
-<div id="txt"><div id="tit"></div><div id="nom"></div><div id="ant"></div><div id="fin"></div><div id="aho"></div><div id="hasta"></div><div id="imp">Tocá para ver la ficha</div></div>
+<div id="txt"><div id="tit"></div><div id="nom"></div><div id="ant"></div><div id="fin"></div><div id="aho"></div><div id="hasta"></div><div id="dud"></div><div id="imp">Tocá para ver la ficha</div></div>
 <div id="pct"></div><div id="sc">Sin cartel</div>
 <button id="f1" class="flecha" type="button" aria-label="Oferta anterior">&#8249;</button><button id="f2" class="flecha" type="button" aria-label="Oferta siguiente">&#8250;</button></div></div>
 <script>
@@ -227,21 +238,53 @@ function lugares(){
   const p = padre(); if (!p) return null;
   const reloj = MODO === 'equipo' ? p.querySelector('.st-key-consultas .st-key-reloj_visible') : p.querySelector('.st-key-reloj_clientes');
   const mio = p.querySelector('.st-key-' + CLAVE);
-  return (reloj && mio) ? {p, reloj, mio} : null;
+  // El lugar del QR: el ícono con su rótulo (en Clientes, su columna; en Precios, su casilla del recuadro del Asistente).
+  const ic = p.querySelector(MODO === 'equipo' ? '.st-key-consultas .st-key-icono_qr' : '.st-key-icono_qr');
+  const qr = ic ? (MODO === 'equipo' ? ic.parentElement : (ic.closest('[data-testid="stColumn"]') || ic)) : null;
+  return (reloj && mio) ? {p, reloj, mio, qr} : null;
+}
+// Dónde se mira: la oferta alterna entre el lugar del reloj y el lugar del QR, así siempre queda uno de los dos a la vista.
+let lado = 'reloj', alterna = 0, ptr = {x: -1, y: -1, t: 0};
+function qrOcupado(L){
+  if (!L.qr) return true;
+  const p = L.p;
+  if (p.querySelector('[data-testid="stPopoverBody"], [data-baseweb="popover"], [role="dialog"]')) return true;  // el desplegable está abierto
+  if (L.qr.contains(p.activeElement)) return true;                                                                   // lo tocaron y sigue con el foco
+  if (L.qr.matches(':hover')) return true;
+  const rr = L.reloj.getBoundingClientRect(), q = L.qr.getBoundingClientRect();
+  if (rr.height > 0 && (Math.abs(q.top - rr.top) > 80 || (q.left < rr.right && q.right > rr.left))) return true;       // en pantallas angostas el QR queda debajo del reloj: no hay lugar al lado
+  const r = L.qr.getBoundingClientRect(), m = 40;                                                                    // el dedo o el mouse anduvo por ahí hace poco
+  if (Date.now() - ptr.t < 12000 && ptr.x > r.left - m && ptr.x < r.right + m && ptr.y > r.top - m && ptr.y < r.bottom + m) return true;
+  return false;
 }
 function ocupado(){
   const L = lugares(); if (!L) return true;
   if (L.p.querySelector('.st-key-verificador, .st-key-reloj_visible.grande')) return true;  // se ve un precio, o el QR grande
+  if (L.p.querySelector('.st-key-encuesta, .st-key-gracias')) return true;                   // encuesta a medio completar o agradecimiento
   if (Date.now() - ultimaTecla < 8000) return true;                                          // alguien escribe o escanea
   const a = L.p.activeElement; if (a && a.tagName === 'INPUT' && a.value) return true;
   return false;
 }
 // Cambio suave: la oferta aparece y desaparece con un fundido; el reloj vuelve igual.
-function ver(oferta){
+function soltar(L){
+  L.mio.style.cssText = ''; const f = L.mio.querySelector('iframe'); if (f) { f.style.removeProperty('width'); f.style.removeProperty('height'); }
+  L.reloj.style.display = ''; if (L.qr) L.qr.style.visibility = '';
+}
+function ver(oferta, donde){
   const L = lugares(); if (!L) return;
   const c = $('card');
-  if (oferta) { L.reloj.style.display = 'none'; L.mio.style.display = 'block'; requestAnimationFrame(() => requestAnimationFrame(() => c.classList.remove('fuera'))); }
-  else { c.classList.add('fuera'); setTimeout(() => { if (!$('card').classList.contains('fuera')) return; L.mio.style.display = ''; L.reloj.style.display = ''; }, 520); }
+  if (oferta) {
+    soltar(L);
+    if (donde === 'qr' && L.qr) {
+      // Sale del flujo (position: fixed) justo arriba del ícono del QR, con el alto del reloj: nada de la pantalla se mueve.
+      const rr = L.reloj.getBoundingClientRect(), qq = L.qr.getBoundingClientRect(), w = MODO === 'equipo' ? 166 : qq.width;
+      Object.assign(L.mio.style, {display: 'block', position: 'fixed', left: (qq.left + qq.width / 2 - w / 2) + 'px', top: rr.top + 'px', width: w + 'px', height: rr.height + 'px', zIndex: '50'});
+      const f = L.mio.querySelector('iframe'); if (f) { f.style.setProperty('width', '100%', 'important'); f.style.setProperty('height', rr.height + 'px', 'important'); }
+      L.qr.style.visibility = 'hidden';
+    } else { L.reloj.style.display = 'none'; L.mio.style.display = 'block'; }
+    requestAnimationFrame(() => requestAnimationFrame(() => c.classList.remove('fuera')));
+  }
+  else { c.classList.add('fuera'); setTimeout(() => { if (!$('card').classList.contains('fuera')) return; soltar(L); }, 520); }
 }
 function cartel(o){
   $('foto').innerHTML = '';
@@ -249,7 +292,7 @@ function cartel(o){
   const t = $('tit'); t.textContent = o.titulo; t.className = o.tipo === 'ultimos' ? 'ult' : o.tipo === 'clima' ? 'cli' : o.tipo === 'fecha' ? 'fec' : '';
   $('nom').textContent = (o.nombre + ' ' + (o.pres || '')).trim();
   $('ant').textContent = 'Antes ' + pesos(o.regular); $('fin').textContent = pesos(o.final);
-  $('aho').textContent = 'Ahorrás ' + pesos(o.ahorro); $('hasta').textContent = o.hasta ? 'Hasta el ' + o.hasta : '';
+  $('aho').textContent = 'Ahorrás ' + pesos(o.ahorro); $('hasta').textContent = o.hasta ? 'Hasta el ' + o.hasta : ''; $('dud').textContent = o.venta_libre ? D.frases.vl : '';
   $('pct').textContent = '-' + o.pct + '%'; $('sc').style.display = (MODO === 'equipo' && o.sin_cartel) ? 'block' : 'none';
   $('qr').style.display = 'none'; $('ok').style.display = 'none';
 }
@@ -270,21 +313,28 @@ function colaAhora(){
   }
   const todas = [], vistos = new Set(), a = extra.slice(), b = D.cola.slice();
   while (a.length || b.length) { [a.shift(), b.shift()].forEach(o => { if (o && !vistos.has(o.codigo)) { vistos.add(o.codigo); todas.push(o); } }); }
-  return todas;
+  // Las de último día salen más seguido (una de cada tres), recorriéndolas todas para que no sea siempre la misma.
+  const ult = todas.filter(o => o.tipo === 'ultimos'), resto = todas.filter(o => o.tipo !== 'ultimos');
+  if (!ult.length || !resto.length) return todas;
+  const sal = []; let u = 0, r = 0;
+  while (r < resto.length) { sal.push(resto[r++]); if (r < resto.length) sal.push(resto[r++]); sal.push(ult[u++ % ult.length]); }
+  return sal;
 }
 function enReloj(){ estado = 'reloj'; ver(false); programar(RELOJ_MS, comenzar); }
 function comenzar(){
   if (ocupado()) return enReloj();
   if (MODO === 'clientes' && D.qr && D.qr.length && (vuelta++ % QR_CADA) === QR_CADA - 1) return verQR();
+  const L = lugares(); lado = (alterna++ % 2 === 1 && L && !qrOcupado(L)) ? 'qr' : 'reloj';  // una vuelta en el lugar del reloj, la siguiente en el del QR
   restantes = VUELTA; siguiente();
 }
 function siguiente(){
   if (ocupado()) return enReloj();
   const cola = colaAhora(); if (!cola.length) return enReloj();
+  if (lado === 'qr') { const L = lugares(); if (!L || qrOcupado(L)) return enReloj(); }  // si tocaron el QR justo ahora, la oferta no lo tapa
   const o = cola[puesto++ % cola.length]; hist.push(o); if (hist.length > 20) hist.shift(); pos = hist.length - 1;
   mostrar(o); programar(OFERTA_MS, avanzar);
 }
-function mostrar(o){ estado = 'ofertas'; actual = o; $('card').classList.add('fuera'); setTimeout(() => { cartel(o); ver(true); }, 120); }
+function mostrar(o){ estado = 'ofertas'; actual = o; $('card').classList.add('fuera'); setTimeout(() => { cartel(o); ver(true, lado); }, 120); }
 let actual = null;
 function avanzar(){
   if (encima) return programar(800, avanzar);
@@ -295,7 +345,7 @@ function avanzar(){
 function verQR(){
   estado = 'qr'; const q = D.qr[qrN++ % D.qr.length], el = $('qr'); el.style.setProperty('--c', q.color);
   el.innerHTML = '<div class="cuadro">' + q.svg + '</div><div class="tt"><div class="em">' + q.emoji + '</div><div class="t1">' + q.titulo + '</div><div class="t2">' + q.linea + '</div><div class="t3">' + q.pie + '</div></div>';
-  el.style.display = 'flex'; ver(true); programar(QR_MS, () => { el.style.display = 'none'; enReloj(); });
+  el.style.display = 'flex'; ver(true, 'reloj'); programar(QR_MS, () => { el.style.display = 'none'; enReloj(); });
 }
 // Flechitas: volver a una oferta que ya pasó (o avanzar). Mientras se usan, la rotación espera un rato.
 function ir(d){
@@ -334,6 +384,7 @@ function abrirFicha(){
   f.appendChild(fila(p, pesos(o.final), 'text-align:center;font:900 38px Arial;color:#c62828'));
   f.appendChild(fila(p, '-' + o.pct + '%  ·  Ahorrás ' + pesos(o.ahorro), 'text-align:center;font:800 16px Arial;color:#2e7d32'));
   if (o.vigencia) f.appendChild(fila(p, 'Oferta ' + o.vigencia, 'text-align:center;font-size:14px;color:#546e7a;margin-top:4px'));
+  if (o.venta_libre) f.appendChild(fila(p, D.frases.vl, 'text-align:center;font-size:13px;color:#455a64;margin-top:6px'));
   if (MODO === 'equipo') {
     f.appendChild(fila(p, 'Código ' + o.codigo, 'text-align:center;font-size:13px;color:#546e7a;margin-top:6px'));
     const mas = p.createElement('div'); mas.style.cssText = 'display:none;margin-top:8px;font-size:14px;color:#37474f;line-height:1.5;border-top:1px solid #eceff1;padding-top:6px';
@@ -367,12 +418,65 @@ function avisarFaltante(o){
   const p = padre(); const inp = p && p.querySelector('.st-key-ofertas_faltante input'); if (!inp) return;
   enviarEn(inp, o.codigo + '|' + (o.nombre + ' ' + (o.pres || '')).trim() + '|' + Date.now());
 }
+// ---- Oferta grande (solo Clientes): si nadie usa la pantalla durante 3 minutos, una oferta ocupa todo el ancho.
+// Cualquier toque, tecla o escaneo la cierra al instante; no toma el foco: el cursor sigue en el escáner y la primera tecla le llega.
+const GRANDE_ESPERA_MS = __GRANDE__ * 1000, GRANDE_DURA_MS = 15000;
+let actividad = Date.now(), grande = null, grandeT = null, grandeN = 0, grandeBuscando = false;
+function cerrarGrande(volverAlEscaner){
+  if (!grande) return;
+  const g = grande; grande = null; clearTimeout(grandeT); g.style.opacity = '0'; setTimeout(() => g.remove(), 600);
+  if (volverAlEscaner) { const p = padre(), i = p && p.querySelector(ESCANER); if (i && p.activeElement !== i) { try { i.focus(); } catch (e) {} } }
+  if (estado === 'grande') enReloj();
+}
+function mostrarGrande(){
+  // Solo productos con foto real: si todavía no hay ninguna (o no carga), no sale.
+  const p = padre(); if (!p || grande || grandeBuscando) return;
+  const conFoto = D.cola.filter(o => o.foto); if (!conFoto.length) return;
+  const o = conFoto[grandeN++ % conFoto.length];
+  grandeBuscando = true;
+  const im = new Image();
+  im.onload = () => { grandeBuscando = false; if (!grande && estado !== 'ficha' && !ocupado()) armarGrande(p, o); };
+  im.onerror = () => { grandeBuscando = false; };
+  im.src = o.foto;
+}
+function armarGrande(p, o){
+  clearTimeout(timer); estado = 'grande'; ver(false);
+  const g = p.createElement('div'); grande = g;
+  g.style.cssText = 'position:fixed;z-index:99990;left:0;right:0;top:50%;transform:translateY(-50%);box-sizing:border-box;padding:24px 4vw 46px;display:flex;align-items:center;justify-content:center;gap:5vw;background:linear-gradient(90deg,#fff3e0,#ffffff 45%,#ffebee);box-shadow:0 0 0 100vmax rgba(255,255,255,.72);font-family:Arial,Helvetica,sans-serif;color:#263238;opacity:0;transition:opacity .6s ease;cursor:pointer';
+  const foto = p.createElement('div'); foto.style.cssText = 'flex:0 0 auto;width:min(26vw,240px);height:min(26vw,240px);display:flex;align-items:center;justify-content:center;font-size:min(14vw,120px);background:#fff;border-radius:20px';
+  if (o.foto) { const im = p.createElement('img'); im.src = o.foto; im.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain'; im.onerror = () => { foto.textContent = o.emoji; }; foto.appendChild(im); } else foto.textContent = o.emoji;
+  const t = p.createElement('div'); t.style.cssText = 'min-width:0;text-align:left';
+  const l = (txt, css) => { const d = p.createElement('div'); d.textContent = txt; d.style.cssText = css; t.appendChild(d); };
+  l(o.titulo || 'Oferta', 'font:800 clamp(16px,2.4vw,26px) Arial;color:#c62828;text-transform:uppercase;letter-spacing:.04em');
+  l((o.nombre + ' ' + (o.pres || '')).trim(), 'font:800 clamp(20px,3.2vw,38px) Arial;margin:6px 0 10px');
+  l('Antes ' + pesos(o.regular), 'font:600 clamp(16px,2.2vw,26px) Arial;color:#78909c;text-decoration:line-through');
+  l(pesos(o.final), 'font:900 clamp(48px,9vw,110px) Arial;color:#c62828;line-height:1.05');
+  l('-' + o.pct + '%  ·  Ahorrás ' + pesos(o.ahorro) + (o.hasta ? '  ·  Hasta el ' + o.hasta : ''), 'font:800 clamp(16px,2.4vw,28px) Arial;color:#2e7d32;margin-top:6px');
+  if (o.venta_libre) l(D.frases.vl, 'font:600 clamp(13px,1.5vw,18px) Arial;color:#455a64;margin-top:6px');
+  g.appendChild(foto); g.appendChild(t); p.body.appendChild(g);
+  const pie = p.createElement('div'); pie.textContent = D.frases.esc; pie.style.cssText = 'position:absolute;left:0;right:0;bottom:6px;text-align:center;font:800 clamp(15px,2vw,24px) Arial;color:#0d47a1'; g.appendChild(pie);
+  // tocarla la cierra, sin sacarle el foco al escáner
+  ['pointerdown', 'mousedown', 'touchstart'].forEach(n => g.addEventListener(n, e => { e.preventDefault(); }, {passive: false}));
+  g.addEventListener('click', () => { actividad = Date.now(); cerrarGrande(true); });
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (grande === g) g.style.opacity = '1'; }));
+  grandeT = setTimeout(() => { actividad = Date.now(); cerrarGrande(false); }, GRANDE_DURA_MS);
+}
+if (MODO === 'clientes') setInterval(() => {
+  if (grande || estado === 'ficha' || estado === 'grande') return;
+  if (Date.now() - actividad < GRANDE_ESPERA_MS || ocupado()) return;
+  mostrarGrande();
+}, 5000);
 // Si alguien empieza a escribir, la oferta se esconde al instante.
 (function(){
   const p = padre(); if (!p) return;
   if (p.__ofertasTeclas) p.removeEventListener('keydown', p.__ofertasTeclas, true);
-  p.__ofertasTeclas = e => { ultimaTecla = Date.now(); if (estado === 'ofertas' || estado === 'qr') { clearTimeout(timer); $('qr').style.display = 'none'; enReloj(); } };
+  p.__ofertasTeclas = e => { ultimaTecla = Date.now(); actividad = ultimaTecla; if (grande) cerrarGrande(false); if (estado === 'ofertas' || estado === 'qr') { clearTimeout(timer); $('qr').style.display = 'none'; enReloj(); } };
   p.addEventListener('keydown', p.__ofertasTeclas, true);
+  if (p.__ofertasPuntero) ['pointermove', 'pointerdown', 'touchstart'].forEach(n => p.removeEventListener(n, p.__ofertasPuntero, true));
+  p.__ofertasPuntero = e => { const t = (e.touches && e.touches[0]) || e; if (t && t.clientX != null) ptr = {x: t.clientX, y: t.clientY, t: Date.now()};
+    if (e.type !== 'pointermove' || Math.abs(t.clientX - (ptr.lx || 0)) + Math.abs(t.clientY - (ptr.ly || 0)) > 0) { actividad = Date.now(); }
+    if (grande && e.type !== 'pointermove') cerrarGrande(false); };
+  ['pointermove', 'pointerdown', 'touchstart'].forEach(n => p.addEventListener(n, p.__ofertasPuntero, true));
 })();
 enReloj();
 </script>"""

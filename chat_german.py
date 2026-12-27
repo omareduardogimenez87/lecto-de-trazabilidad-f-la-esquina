@@ -125,7 +125,7 @@ def _resumir(e: dict) -> None:
     import seccion_german
     e["paso"] = "confirmar"
     e["hist"].append(("bot", f"Listo, esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n"
-                             f"{resumen_texto(e)}\n\n¿Enviar y finalizar? Escribí *sí* o *no*.".replace("*", "")))
+                             f"{resumen_texto(e)}\n\n¿Enviar y finalizar? Tocá Sí o No (o escribilo)."))
 
 
 def avanzar(e: dict, texto: str, guardar=None) -> None:
@@ -210,7 +210,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
             e.update(paso="tipo", tipo=None, prod={}, items=[], mensaje="", sugeridos=[])
             e["hist"].append(("bot", MENU_CORTO))
         else:
-            e["hist"].append(("bot", "Escribí *sí* para enviar o *no* para cancelar.".replace("*", "")))
+            e["hist"].append(("bot", "Tocá Sí para enviar o No para cancelar (o escribilo)."))
 
 
 def buscar_en_vivo(e: dict, texto: str) -> None:
@@ -259,15 +259,18 @@ def _avatar_uri() -> str:
 # botones de respuesta) y abajo la barra para escribir con 📷, 🎤 y el botón redondo de enviar. Sin logo ni fondo de WhatsApp.
 ESTILO = f"""<style>
 .st-key-chat_flotante {{ position: fixed !important; right: 12px; bottom: 74px; z-index: 999990; width: auto !important; }}
-.st-key-chat_flotante button {{ width: 76px; height: 76px; min-height: 0; padding: 0; border: 0 !important; border-radius: 22px !important;
+.st-key-chat_flotante button {{ width: 53px; height: 53px; min-height: 0; padding: 0; border: 0 !important; border-radius: 16px !important;
   background: url("{{ICONO}}") center/cover no-repeat !important; box-shadow: 0 4px 14px rgba(0,0,0,.35); position: relative; overflow: visible; }}
 .st-key-chat_flotante button p, .st-key-chat_flotante button [data-testid="stMarkdownContainer"] {{ display: none !important; }}
 .st-key-chat_flotante button:hover {{ filter: brightness(1.06); transform: scale(1.04); }}
 /* El texto debajo: se entiende que es para REPORTAR (Edu, 27/12/2026) */
 .st-key-chat_flotante::after {{ content: "Reportar a Germán"; display: block; margin: 5px auto 0; width: max-content; background: #fff; color: #075E54;
-  font-size: .68rem; font-weight: 800; padding: .1rem .55rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }}
-@media (min-width: 900px) {{ .st-key-chat_flotante {{ right: 20px; bottom: 56px; }} .st-key-chat_flotante button {{ width: 84px; height: 84px; border-radius: 24px !important; }}
-  .st-key-chat_flotante::after {{ font-size: .78rem; }} }}
+  font-size: .6rem; font-weight: 800; padding: .05rem .45rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  animation: chat-cartel 9s ease-in forwards; }}
+/* El cartelito se ve unos segundos al entrar y se va con un fundido; queda solo el ícono (Edu, 27/12/2026) */
+@keyframes chat-cartel {{ 0%, 70% {{ opacity: 1; }} 100% {{ opacity: 0; visibility: hidden; }} }}
+@media (min-width: 900px) {{ .st-key-chat_flotante {{ right: 20px; bottom: 56px; }} .st-key-chat_flotante button {{ width: 59px; height: 59px; border-radius: 17px !important; }}
+  .st-key-chat_flotante::after {{ font-size: .68rem; }} }}
 
 .st-key-chat_g_pantalla {{ position: fixed !important; inset: 0; z-index: 1000003; width: 100vw !important; max-width: none !important; height: 100dvh;
   background-color: #F4EFE6; background-image: url("data:image/svg+xml;base64,{{FONDO}}"); background-size: 160px 160px;
@@ -276,16 +279,21 @@ ESTILO = f"""<style>
 .st-key-chat_g_pantalla > [data-testid="stElementContainer"], .st-key-chat_g_pantalla > [data-testid="stVerticalBlock"] {{ width: 100%; }}
 .st-key-chat_g_cab {{ flex: none; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); padding: .35rem .6rem !important; gap: 0 !important; }}
 .st-key-chat_g_cab [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; align-items: center; gap: .3rem; max-width: 760px; margin: 0 auto; }}
-.st-key-chat_g_cab [data-testid="stColumn"]:has(.st-key-chat_g_volver) {{ flex: 0 0 2.8rem !important; min-width: 2.8rem !important; width: 2.8rem !important; }}
+.st-key-chat_g_cab [data-testid="stColumn"]:has(.st-key-chat_g_volver) {{ flex: 0 0 3.3rem !important; min-width: 3.3rem !important; width: 3.3rem !important; }}
 .st-key-chat_g_cab [data-testid="stColumn"] {{ min-width: 0 !important; }}
 .st-key-chat_g_cab [data-testid="stColumn"]:has(.st-key-chat_g_fin) {{ flex: 0 0 auto !important; width: auto !important; }}
 .st-key-chat_g_fin button {{ min-height: 2.2rem; padding: .1rem .7rem; border-radius: 999px; border: 1px solid #d0d5d9; background: #fff; }}
 .st-key-chat_g_fin button p {{ font-size: .82rem !important; font-weight: 700; color: #b91c1c; white-space: nowrap; }}
-.st-key-chat_g_volver button {{ border: 0 !important; background: transparent !important; box-shadow: none; padding: 0; min-height: 2.6rem; width: 2.6rem; border-radius: 50%; }}
-.st-key-chat_g_volver button p {{ font-size: 1.6rem !important; line-height: 1; color: #54656f; }}
+.st-key-chat_g_volver button {{ border: 0 !important; background: #E7F8EE !important; box-shadow: none; padding: 0; min-height: 3.1rem; width: 3.1rem;
+  border-radius: 50% !important; }}
+.st-key-chat_g_volver button:active, .st-key-chat_g_volver button:hover {{ background: #CDEFDB !important; }}
+.st-key-chat_g_volver button p {{ display: none !important; }}
+.st-key-chat_g_volver button [data-testid="stIconMaterial"] {{ font-size: 2.1rem !important; color: #075E54 !important; font-weight: 700; }}
 .wa-cab {{ display: flex; align-items: center; gap: 12px; color: #111; }}
 .wa-cab img {{ width: 44px; height: 44px; border-radius: 50%; background: #eee; object-fit: cover; flex: none; }}
-.wa-cab b {{ font-size: 1.1rem; font-weight: 600; }} .wa-cab small {{ display: block; color: #667781; font-size: .76rem; line-height: 1.25; }}
+.wa-cab > div {{ min-width: 0; }}
+.wa-cab b {{ font-size: 1.1rem; font-weight: 600; }} .wa-cab small {{ display: block; color: #667781; font-size: .76rem; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 
 .st-key-chat_g_pantalla > [data-testid="stLayoutWrapper"]:has(> .st-key-chat_g_msgs) {{ flex: 1 1 0 !important; min-height: 0; }}
 .st-key-chat_g_pantalla > [data-testid="stLayoutWrapper"]:has(> .st-key-chat_g_cab), .st-key-chat_g_pantalla > [data-testid="stLayoutWrapper"]:has(> .st-key-chat_g_barra) {{ flex: none !important; }}
@@ -293,7 +301,7 @@ ESTILO = f"""<style>
 .st-key-chat_g_msgs {{ height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 10px 14px !important; gap: .45rem !important; }}
 .st-key-chat_g_msgs > * {{ width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }}
 .wa-in {{ display: flex; flex-direction: column; gap: 6px; padding-bottom: 1rem; }}
-.wa-hist {{ background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.15); padding: .2rem .6rem; margin-bottom: .3rem; }}
+.wa-hist {{ background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.15); padding: .2rem .6rem; margin-bottom: 1.1rem; }}
 .wa-hist > summary {{ font-weight: 700; padding: .5rem .1rem; cursor: pointer; color: #111; }}
 .wa-rep {{ border-left: 4px solid #ccc; background: #fff; border: 1px solid #e6e6e6; border-left-width: 4px; border-radius: 8px; margin: .35rem 0; padding: .1rem .6rem; }}
 .wa-rep > summary {{ cursor: pointer; padding: .4rem 0; font-size: .92rem; color: #111; }}
@@ -406,6 +414,41 @@ function poner() {
 }
 poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
+</script>"""
+
+
+# Teclado del celular (Edu, 27/12/2026): en Android/Chrome el teclado tapa la barra de escribir porque la pantalla no se achica.
+# Este script mide el área realmente visible (visualViewport) y le da ese alto al chat, así la barra queda pegada arriba del
+# teclado y el último mensaje arriba de ella; al cerrar el teclado, vuelve todo abajo. Además, tocar un botón del chat no le
+# saca el cursor a la barra (como en WhatsApp): el teclado no se cierra y se vuelve a abrir.
+SCRIPT_TECLADO = """<script>
+const doc = window.parent.document, w = window.parent, vv = w.visualViewport;
+let ultimoAlto = 0;
+function ajustar() {
+  const p = doc.querySelector('.st-key-chat_g_pantalla');
+  if (!p) return;
+  const celu = w.matchMedia('(max-width: 899px)').matches;
+  if (vv && celu) {
+    p.style.height = vv.height + 'px'; p.style.top = vv.offsetTop + 'px'; p.style.bottom = 'auto';
+    if (Math.abs(vv.height - ultimoAlto) > 40) {  // se abrió o cerró el teclado: el último mensaje queda a la vista
+      ultimoAlto = vv.height;
+      const m = doc.querySelector('.st-key-chat_g_msgs');
+      if (m) setTimeout(() => { m.scrollTop = m.scrollHeight; }, 60);
+    }
+  } else { p.style.height = ''; p.style.top = ''; p.style.bottom = ''; }
+}
+if (w.__chat_g_ajuste) { clearInterval(w.__chat_g_ajuste); }
+if (vv) { if (w.__chat_g_vv) { vv.removeEventListener('resize', w.__chat_g_vv); vv.removeEventListener('scroll', w.__chat_g_vv); }
+  w.__chat_g_vv = ajustar; vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar); }
+w.__chat_g_ajuste = setInterval(ajustar, 400);
+ajustar();
+function sinRobarFoco(e) {
+  const b = e.target.closest && e.target.closest('.st-key-chat_g_pantalla button');
+  const a = doc.activeElement;
+  if (b && a && a.closest && a.closest('.st-key-chat_g_txt')) e.preventDefault();  // el cursor sigue en la barra
+}
+if (w.__chat_g_foco_btn) doc.removeEventListener('mousedown', w.__chat_g_foco_btn, true);
+w.__chat_g_foco_btn = sinRobarFoco; doc.addEventListener('mousedown', sinRobarFoco, true);
 </script>"""
 
 
@@ -813,15 +856,15 @@ def boton_avisar_faltante(nombre: str, codigo: str = "", id_: str = "", lugar: s
 
 def _cabecera() -> str:
     return (f'<div class="wa-cab"><img src="{_avatar_uri()}"><div><b>Germán I.</b>'
-            f'<small>🤖 Asistente automático · Germán lo lee después</small></div></div>')
+            f'<small>🤖 Asistente automático</small></div></div>')
 
 
 def _html(e: dict) -> str:
     """La conversación: el chip "Hoy" y los globos, cada uno con su hora (y sus tildes si es mío)."""
-    from datetime import datetime
+    from lector import registro
     horas = e.setdefault("horas", [])
-    while len(horas) < len(e["hist"]):  # la hora de cada globo: la del momento en que apareció
-        horas.append(datetime.now().strftime("%H:%M"))
+    while len(horas) < len(e["hist"]):  # la hora de cada globo: la del momento en que apareció, hora de Argentina (no la del servidor)
+        horas.append(registro.ahora().strftime("%H:%M"))
     def _cuerpo(i: int, t: str) -> str:
         if i == e.get("foto_i") and e.get("foto_prev"):  # la foto, en un globo de buen tamaño
             return f'<img class="wa-foto" src="data:image/jpeg;base64,{e["foto_prev"]}"><br>{html.escape(t)}'
@@ -1054,7 +1097,7 @@ def chat(persona: dict) -> None:
 def _chat_adentro(e: dict, persona: dict) -> None:
     with st.container(key="chat_g_cab"):
         c1, c2, c3 = st.columns([1, 8, 3], vertical_alignment="center")
-        c1.button("←", key="chat_g_volver", on_click=_cerrar, help="Minimizar: queda guardado lo que escribiste")
+        c1.button("\u200b", key="chat_g_volver", icon=":material/arrow_back:", on_click=_cerrar, help="Minimizar: queda guardado lo que escribiste")
         c2.markdown(_cabecera(), unsafe_allow_html=True)
         c3.button("Finalizar chat", key="chat_g_fin", on_click=_al_finalizar, help="Termina la conversación y cierra el chat")
     with st.container(key="chat_g_msgs"):
@@ -1097,7 +1140,7 @@ def _chat_adentro(e: dict, persona: dict) -> None:
             c1.button("🔍 Ver la foto grande", key="chat_g_t_foto_grande", width="stretch", on_click=_foto_grande)
             c2.button("🗑️ Sacar la foto", key="chat_g_t_foto_sacar", width="stretch", on_click=_sacar_foto)
         if e["paso"] == "confirmar":
-            st.button("✅ Sí, enviar y finalizar", key="chat_g_si", type="primary", width="stretch",
+            st.button("✅ Sí, enviar", key="chat_g_si", type="primary", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="sí") or _al_enter(persona))
             if e["tipo"] in _con_productos():
                 st.button("➕ Agregar otro producto", key="chat_g_t_otro_producto", width="stretch", on_click=_otro_producto)
@@ -1109,6 +1152,7 @@ def _chat_adentro(e: dict, persona: dict) -> None:
     if e["paso"] == "producto":
         components.html(SCRIPT_EN_VIVO, height=0)
     components.html(SCRIPT_VOZ_CHAT, height=0)
+    components.html(SCRIPT_TECLADO, height=0)
     with st.container(key="chat_g_barra"):
         c_foto, c_txt, c_env = st.columns([1, 8, 1], vertical_alignment="center")
         with c_foto, st.container(key=f"chat_g_foto_{st.session_state.get('chat_g_ronda', 0)}"):
