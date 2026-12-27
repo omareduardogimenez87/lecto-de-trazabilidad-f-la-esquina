@@ -3964,8 +3964,23 @@ def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
         st.markdown(_ROTULO_QR, unsafe_allow_html=True)
 
 
+def _panel_ofertas(modo: str) -> None:
+    """Ofertas animadas que se alternan con el reloj (Edu, 27/12/2026): modo "clientes" (solo mirar) o "equipo" (Precios
+    Salón/Repo: tocar una la suma a la lista para imprimir, con "Sin cartel" en las que nadie imprimió)."""
+    import ofertas_clientes
+    import informe_precios
+    try:
+        del_word, del_excel = listas(solo_leer=True)
+        firma = (_mtime(precios.ARCHIVO), _mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), _mtime(proveedores.ARCHIVO),
+                 _mtime(ofertas_clientes.oc.APROBADOS))
+        ofertas_clientes.panel([del_word, del_excel, aprobados()], hoy(), firma, modo,
+                               informe_precios._impresos() if modo == "equipo" else None)
+    except Exception:
+        pass  # las ofertas animadas nunca tiran la pantalla
+
+
 def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool = False, con_notas: bool = False,
-           con_qr: bool = True) -> None:
+           con_qr: bool = True, ofertas_animadas: str | None = None) -> None:
     """Reloj con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva también la fecha con el
     día y el clima de Santiago del Estero. La flecha › pasa a la calculadora, al calendario del mes y (con sesión) a las notas
     rápidas; los QR van en un ícono aparte."""
@@ -3977,6 +3992,8 @@ def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool =
         html_reloj = ((_CIELO_ESTILO + _RELOJ).replace("__CLIMA__", _CIELO + (_CLIMA if con_clima else "")).replace("__TURNOS__", _turnos_de_la_sesion())
                       .replace("__QRS__", caras).replace("__VISTAS__", ids))
         components.html(html_reloj, height=175)  # 29 % más chico (Edu, 20/12/2026): 246 px × 0,71
+    if ofertas_animadas:
+        _panel_ofertas(ofertas_animadas)
     if autor:
         notas_rapidas.caja_oculta(autor)
     if con_qr:
@@ -4271,7 +4288,7 @@ def _reloj_o_precio_cuerpo(equipo: bool = True, con_clima: bool = False, con_rel
                 st.markdown("<style>.st-key-consultas { display: none !important; }</style>", unsafe_allow_html=True)
             if not equipo:  # clientes: mientras dura el cartel, desde Felices Fiestas hasta "Escaneá tu producto" se esconde (Edu, 19/12/2026)
                 st.markdown("<style>[data-testid='stElementContainer']:has(.logo-publico),"
-                            " .st-key-reloj_clientes, .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
+                            " .st-key-reloj_clientes, .st-key-ofertas_clientes, .kiosco-hola, .kiosco-nombre, .kiosco-esc { display: none !important; }</style>", unsafe_allow_html=True)
             st.markdown(_cuenta(hasta) + _datos_verificador(item, publico=not equipo), unsafe_allow_html=True)
             if equipo:  # Edu, 27/12/2026: avisar el faltante de lo escaneado, con nombre y código ya cargados
                 _avisar_faltante_de(item)
@@ -4516,6 +4533,7 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
             with _der:
                 with st.container(key="reloj_clientes"):
                     _reloj(con_clima=True, con_qr=False)
+                _panel_ofertas("clientes")  # afuera de reloj_clientes: ese contenedor se esconde cuando le toca a las ofertas
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
