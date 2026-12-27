@@ -3260,7 +3260,8 @@ function pintarCielo() {
   const x = 14 + 72 * p, y = 74 - 56 * Math.sin(Math.PI * p);
   const tapado = (w === 'nublado' || w === 'lluvia' || w === 'llovizna' || w === 'tormenta' || w === 'niebla');
   const calor = (TEMP > 40 && w !== 'lluvia' && w !== 'tormenta') ? 2 : (TEMP > 35 && w !== 'lluvia' && w !== 'tormenta' ? 1 : 0);  // Edu, 27/12/2026: más de 35° = mucho calor; más de 40° = exagerado
-  const clave = [f, w, calor, Math.round(p * 100)].join('|');
+  const frio = TEMP < 10;  // Edu, 27/12/2026: menos de 10° ya es helada en Santiago: nieve y un pingüino con bufanda
+  const clave = [f, w, calor, frio, Math.round(p * 100)].join('|');
   if (clave === cieloClave) return;
   cieloClave = clave;
   let col = CIELOS[f];
@@ -3268,6 +3269,7 @@ function pintarCielo() {
   else if (w === 'tormenta') col = ['#05080f', '#26323f'];
   if (calor && f !== 'noche') col = calor === 2 ? ['#d8431c', '#ffb43a'] : ['#f08a2c', '#ffd27a'];
   else if (calor) col = calor === 2 ? ['#2a0d0d', '#8a2a14'] : ['#1a1026', '#6a2a2a'];
+  if (frio) col = f === 'noche' ? ['#0a1a36', '#40639a'] : ['#8ec5ee', '#eef8ff'];
   const oscuro = f === 'noche' || w === 'tormenta';
   caja.classList.toggle('oscuro', oscuro);
   const nubeCol = oscuro ? (w === 'tormenta' ? '#46525c' : '#56688c') : (w === 'tormenta' ? '#6d7e88' : (w === 'lluvia' || w === 'llovizna' ? '#a7b6be' : (w === 'nublado' ? '#e9eef1' : '#ffffff')));
@@ -3289,16 +3291,20 @@ function pintarCielo() {
          ';animation-duration:' + dur + 's;animation-delay:-' + (i * 11 % dur) + 's;opacity:' + (w === 'parcial' ? .9 : .95) + '"></div>';
   }
   if (w === 'niebla') for (let i = 0; i < 4; i++) h += '<div class="cl-niebla" style="top:' + (22 + i * 17) + '%;animation-duration:' + (14 + i * 5) + 's;animation-delay:-' + (i * 4) + 's"></div>';
-  const gotas = {llovizna: 10, lluvia: 22, tormenta: 28}[w] || 0;
+  const gotas = frio ? 0 : ({llovizna: 10, lluvia: 22, tormenta: 28}[w] || 0);
   for (let i = 0; i < gotas; i++) {
     h += '<i class="cl-gota" style="left:' + ((i * 41 % 100) + 1) + '%;animation-duration:' + (w === 'llovizna' ? 1.3 : .75 + (i % 4) * .08).toFixed(2) + 's;animation-delay:-' + ((i * 0.37) % 1.2).toFixed(2) + 's"></i>';
+  }
+  if (frio) {  // nieve cayendo y, cada tanto, un pingüino con bufanda cruzando por una franja finita abajo
+    for (let i = 0; i < 24; i++) h += '<i class="cl-copo" style="left:' + ((i * 37 % 100) + 1) + '%;width:' + (3 + i % 3) + 'px;height:' + (3 + i % 3) + 'px;animation-duration:' + (3.2 + (i % 5) * .6).toFixed(1) + 's;animation-delay:-' + ((i * 0.53) % 4).toFixed(2) + 's"></i>';
+    h += '<div class="cl-nieve"></div><div class="cl-ping"><span>&#128039;</span><u></u></div>';
   }
   if (w === 'tormenta') h += '<div class="cl-rayo"></div>';
   if (calor) {  // aire que ondula; con más de 40° además llamitas y un termómetro a punto de explotar
     for (let i = 0; i < 3; i++) h += '<div class="cl-onda" style="bottom:' + (6 + i * 9) + '%;animation-delay:-' + (i * 0.6) + 's"></div>';
     if (calor === 2) {
       for (let i = 0; i < 6; i++) h += '<i class="cl-llama" style="left:' + (10 + i * 15) + '%;animation-delay:-' + (i * 0.23).toFixed(2) + 's">&#128293;</i>';
-      h += '<div class="cl-termo"><b></b></div>';
+      h += '<div class="cl-termo"><b></b></div><div class="cl-igua"><span>&#129422;</span><em>&#128293;</em></div>';  // la iguana cruza cada tanto: le quema el piso
     }
   }
   el.innerHTML = h;
@@ -3318,6 +3324,14 @@ _CIELO_ESTILO = """<style>
 #cielo .cl-termo { position:absolute; right:6%; top:30%; width:10px; height:46px; border-radius:6px; background:#fff; border:2px solid #b71c1c; animation:cl-tiembla .18s linear infinite; }
 #cielo .cl-termo b { position:absolute; left:1px; right:1px; bottom:0; top:2px; border-radius:4px; background:#e53935; }
 #cielo .cl-termo:after { content:''; position:absolute; left:-5px; bottom:-10px; width:16px; height:16px; border-radius:50%; background:#e53935; border:2px solid #b71c1c; box-sizing:border-box; }
+#cielo .cl-copo { position:absolute; top:-6px; border-radius:50%; background:#fff; box-shadow:0 0 3px #fff; animation:cl-nevar linear infinite; }
+#cielo .cl-nieve { position:absolute; left:0; right:0; bottom:0; height:12%; background:linear-gradient(0deg,#fff,rgba(255,255,255,0)); }
+#cielo .cl-ping { position:absolute; left:0; bottom:1%; font-size:22px; line-height:1; animation:cl-cruza-ping 24s linear infinite; }
+#cielo .cl-ping span { display:block; animation:cl-anda .5s ease-in-out infinite alternate; }
+#cielo .cl-ping u { position:absolute; left:3px; top:9px; width:16px; height:4px; border-radius:2px; background:#e53935; }
+#cielo .cl-igua { position:absolute; left:0; bottom:0; font-size:22px; line-height:1; animation:cl-cruza-igua 16s linear infinite; }
+#cielo .cl-igua span { display:inline-block; transform:scaleX(-1); animation:cl-salta .32s ease-out infinite alternate; }
+#cielo .cl-igua em { position:absolute; left:-14px; top:4px; font-style:normal; font-size:16px; animation:cl-llamear .25s ease-in-out infinite alternate; }
 #cielo .cl-sol.bajo { background:radial-gradient(circle,#fff3d0 0,#ffb347 55%,#ff7043 100%); box-shadow:0 0 22px 10px rgba(255,138,76,.6); }
 #cielo .cl-luna { position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; background:#f7f4d4;
   box-shadow:inset -8px -3px 0 rgba(140,140,120,.35), 0 0 16px 5px rgba(247,244,212,.45); }
@@ -3338,6 +3352,11 @@ _CIELO_ESTILO = """<style>
 @keyframes cl-ondular { from { transform:translateX(-10px) scaleY(1); } to { transform:translateX(10px) scaleY(1.8); } }
 @keyframes cl-llamear { from { transform:scale(.85,.9) rotate(-5deg); } to { transform:scale(1.15,1.2) rotate(5deg); } }
 @keyframes cl-tiembla { 0% { transform:translate(0,0); } 25% { transform:translate(1px,-1px); } 50% { transform:translate(-1px,1px); } 100% { transform:translate(0,0); } }
+@keyframes cl-nevar { from { transform:translate(0,0); } to { transform:translate(14px,240px); } }
+@keyframes cl-cruza-ping { 0%, 100% { transform:translateX(250px); } 22% { transform:translateX(-30px); } 23% { transform:translateX(250px); } }
+@keyframes cl-cruza-igua { 0% { transform:translateX(-50px); } 20% { transform:translateX(260px); } 100% { transform:translateX(260px); } }
+@keyframes cl-anda { from { transform:rotate(-8deg); } to { transform:rotate(8deg); } }
+@keyframes cl-salta { from { transform:scaleX(-1) translateY(0); } to { transform:scaleX(-1) translateY(-9px); } }
 @keyframes cl-pulso { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.08); } }
 @keyframes cl-brillo { 0%, 100% { opacity:.25; } 50% { opacity:1; } }
 @keyframes cl-rayo { 0%, 86%, 92%, 100% { opacity:0; } 87% { opacity:.75; } 89% { opacity:.1; } 90% { opacity:.6; } }
