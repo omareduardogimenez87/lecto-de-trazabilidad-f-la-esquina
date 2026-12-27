@@ -779,6 +779,16 @@ def _ver_foto(texto: str, ancho: int = 220) -> None:
         st.caption("📸 (no se pudo mostrar la foto)")
 
 
+def _ver_foto_pedido(p) -> None:
+    """La foto del reporte, grande y nítida (se trae sola al abrir ese reporte); tocándola se agranda a pantalla completa."""
+    import fotos_reportes
+    datos = fotos_reportes.leer(p.id, p.foto)
+    if datos:
+        st.image(datos, width=420)
+    else:
+        st.caption("📸 (la foto no está disponible)")
+
+
 def _al_tildar_urgente(id_pedido: str) -> None:
     urgente = bool(st.session_state.get(f"urgente_{id_pedido}"))
     registro.marcar_urgente(id_pedido, urgente)
@@ -878,7 +888,7 @@ def _detalle(p) -> None:
                 st.rerun()
         _mensaje_para_copiar(p)
         if p.foto:
-            _ver_foto(p.foto)
+            _ver_foto_pedido(p)
         _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
 
 

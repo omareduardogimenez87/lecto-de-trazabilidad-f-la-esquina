@@ -227,3 +227,30 @@ def test_varios_productos_en_un_mismo_reporte(monkeypatch):
         cg.avanzar(e, r)
     texto = cg.resumen_texto(e)
     assert texto.count("📦") == 2 and "Tafirol 1 g" in texto and "Ibupirac 600" in texto
+
+
+def test_foto_nitida_derecha_y_sin_deformar(tmp_path, monkeypatch):
+    """Edu (27/12/2026): la foto del chat se guarda grande (1200 px), derecha según EXIF y sin deformar; en el reporte queda solo
+    la marca y la bandeja la trae al abrir ese reporte."""
+    import io
+
+    from PIL import Image
+
+    import fotos_reportes as fr
+    img = Image.new("RGB", (3000, 2000), (200, 30, 30))
+    exif = Image.Exif()
+    exif[0x0112] = 6  # sacada "de costado": hay que enderezarla
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", exif=exif)
+    grande, previa = fr.preparar(buf.getvalue())
+    import base64
+    g = Image.open(io.BytesIO(base64.b64decode(grande)))
+    assert max(g.size) == 1200 and g.size[0] < g.size[1]  # enderezada: ahora es vertical, sin deformarse
+    assert abs(g.size[0] / g.size[1] - 2000 / 3000) < 0.01
+    assert max(Image.open(io.BytesIO(base64.b64decode(previa))).size) == 480 and len(grande) <= fr.MAXIMO
+    monkeypatch.setattr(fr, "ARCHIVO", tmp_path / "fotos.csv")
+    monkeypatch.setattr(fr.registro, "_planilla", None)
+    fr._leer_trozos.clear()
+    assert fr.guardar("abc", grande) == fr.MARCA
+    assert fr.leer("abc", fr.MARCA) == base64.b64decode(grande)
+    assert fr.leer("zzz", fr.MARCA) is None and fr.leer("x", grande) == base64.b64decode(grande)  # reportes viejos: foto chica directa

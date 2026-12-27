@@ -306,6 +306,7 @@ ESTILO = f"""<style>
   box-shadow: 0 1px 1px rgba(0,0,0,.13); white-space: pre-wrap; color: #111; }}
 .wa-bot {{ background: #fff; align-self: flex-start; border-top-left-radius: 2px; }}
 .wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
+.wa-foto {{ display: block; width: min(100%, 300px); height: auto; border-radius: 8px; object-fit: contain; }}
 .wa-h {{ float: right; margin: 6px 0 0 12px; font-size: .68rem; color: #667781; line-height: 1; white-space: nowrap; }}
 .wa-t {{ color: #8696a0; margin-left: 2px; font-size: .8rem; letter-spacing: -2px; }} .wa-t.visto {{ color: #53bdeb; }}
 /* Botones de respuesta, adentro de la conversación (como los de WhatsApp Business) */
@@ -744,8 +745,12 @@ def _html(e: dict) -> str:
     horas = e.setdefault("horas", [])
     while len(horas) < len(e["hist"]):  # la hora de cada globo: la del momento en que apareció
         horas.append(datetime.now().strftime("%H:%M"))
+    def _cuerpo(i: int, t: str) -> str:
+        if i == e.get("foto_i") and e.get("foto_prev"):  # la foto, en un globo de buen tamaño
+            return f'<img class="wa-foto" src="data:image/jpeg;base64,{e["foto_prev"]}"><br>{html.escape(t)}'
+        return html.escape(t)
     burbujas = '<div class="wa-dia">Hoy</div>' + "".join(
-        f'<div class="wa-b wa-{q}">{html.escape(t)}<span class="wa-h">{horas[i]}{_tildes(e, i) if q == "yo" else ""}</span></div>'
+        f'<div class="wa-b wa-{q}">{_cuerpo(i, t)}<span class="wa-h">{horas[i]}{_tildes(e, i) if q == "yo" else ""}</span></div>'
         for i, (q, t) in enumerate(e["hist"]))
     return f'<div class="wa-in">{burbujas}</div>'
 
@@ -754,8 +759,16 @@ def _guardador(persona: dict, e: dict):
     def guardar(tipo, texto_):
         if GUARDAR_REAL:
             from lector import registro
-            r = registro.guardar_pedido(persona["nombre"], tipo, texto_, persona["puesto"], e.get("foto", ""))
-            e.pop("foto", None)  # la foto va con este reporte; el próximo arranca sin foto
+            import fotos_reportes
+            grande = e.get("foto", "")
+            r = registro.guardar_pedido(persona["nombre"], tipo, texto_, persona["puesto"], fotos_reportes.MARCA if grande else "")
+            if grande:  # la foto nítida va aparte (pestaña "Fotos reportes"); en el reporte queda solo la marca
+                try:
+                    fotos_reportes.guardar(r["id"], grande)
+                except Exception:
+                    pass  # el reporte ya quedó; sin la foto se avisa en la bandeja
+            for k in ("foto", "foto_prev", "foto_i"):
+                e.pop(k, None)  # la foto va con este reporte; el próximo arranca sin foto
             _mis_pedidos.clear()  # el reporte nuevo aparece enseguida en "Mis reportes"
             return r
     return guardar
@@ -811,18 +824,19 @@ def _al_tocar_tipo(n: int, persona: dict) -> None:
 def _al_foto() -> None:
     """📷: saca o elige una foto; queda adjunta al reporte (chica). Si se pregunta el código de barras, intenta leerlo."""
     ronda = st.session_state.get("chat_g_ronda", 0)
-    foto = st.session_state.get(f"chat_g_foto_{ronda}")
+    foto = st.session_state.get(f"chat_g_foto_{ronda}_f")
     st.session_state["chat_g_ronda"] = ronda + 1  # el selector de fotos vuelve a quedar vacío
     if foto is None:
         return
     e = st.session_state[CLAVE]
-    try:
-        from lector import registro
-        e["foto"] = registro.foto_chica(foto.getvalue())
-    except Exception:
+    import fotos_reportes
+    grande, previa = fotos_reportes.preparar(foto.getvalue())  # derecha según cómo se sacó, 1200 px, sin deformar ni recortar
+    if not grande:
         e["hist"].append(("bot", "No pude leer esa foto 🙈 Probá con otra."))
         return
+    e["foto"], e["foto_prev"] = grande, previa
     e["hist"].append(("yo", "📸 Foto"))
+    e["foto_i"] = len(e["hist"]) - 1
     if e["paso"] in ("codigo", "producto"):
         try:
             import io
@@ -838,6 +852,22 @@ def _al_foto() -> None:
                 e["hist"].append(("bot", "📸 Leí el código de la foto y la dejé adjunta al reporte."))
                 return
     e["hist"].append(("bot", "📸 Listo: la foto va adjunta a tu reporte."))
+
+
+def _sacar_foto() -> None:
+    e = st.session_state[CLAVE]
+    for k in ("foto", "foto_prev", "foto_i"):
+        e.pop(k, None)
+    e["hist"].append(("bot", "Listo, saqué la foto del reporte."))
+
+
+def _foto_grande() -> None:
+    st.session_state["chat_g_ver_foto"] = True
+
+
+@st.dialog("📸 Foto del reporte", width="large")
+def _dialogo_foto(foto_b64: str) -> None:
+    st.image(base64.b64decode(foto_b64), use_container_width=True)
 
 
 def _cerrar() -> None:
@@ -973,6 +1003,10 @@ def _chat_adentro(e: dict, persona: dict) -> None:
         if e["paso"] in SALTEOS:
             st.button(SALTEOS[e["paso"]], key="chat_g_saltar", width="stretch",
                       on_click=lambda: avanzar(st.session_state[CLAVE], SALTEOS[st.session_state[CLAVE]["paso"]]))
+        if e.get("foto"):
+            c1, c2 = st.columns(2)
+            c1.button("🔍 Ver la foto grande", key="chat_g_t_foto_grande", width="stretch", on_click=_foto_grande)
+            c2.button("🗑️ Sacar la foto", key="chat_g_t_foto_sacar", width="stretch", on_click=_sacar_foto)
         if e["paso"] == "confirmar":
             st.button("✅ Sí, enviar y finalizar", key="chat_g_si", type="primary", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="sí") or _al_enter(persona))
@@ -981,6 +1015,8 @@ def _chat_adentro(e: dict, persona: dict) -> None:
             st.button("✖ No", key="chat_g_no", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="no") or _al_enter(persona))
     import streamlit.components.v1 as components
+    if st.session_state.pop("chat_g_ver_foto", False) and e.get("foto"):
+        _dialogo_foto(e["foto"])
     if e["paso"] == "producto":
         components.html(SCRIPT_EN_VIVO, height=0)
     components.html(SCRIPT_VOZ_CHAT, height=0)
