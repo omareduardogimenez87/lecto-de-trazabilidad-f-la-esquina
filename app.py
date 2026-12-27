@@ -5071,7 +5071,7 @@ def seccion_experiencia() -> None:
     with st.container(key="cuerpo_experiencia"):
         import experiencia
 
-        experiencia.mostrar("omar_menu", abierto=True, ver_contacto=perfiles.yo(PERFIL) == "Omar")
+        experiencia.mostrar("omar_menu", abierto=True, resumen_primero=perfiles.yo(PERFIL) == "Germán")
 
 
 with zona_entrada:

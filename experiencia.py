@@ -321,7 +321,7 @@ def pantalla() -> None:
             st.text_area("¿Qué fue lo que más te gustó?" if alta else "¿Qué pasó? Queremos mejorarlo", key="_exp_comentario",
                          max_chars=500, height=100,
                          placeholder="Tu comentario (opcional)" if alta else "Contanos qué pasó (opcional)")
-            st.checkbox("Quiero que la farmacia me contacte. Mis datos solo los ve el equipo.", key="_exp_acepta")
+            st.checkbox("Quiero que la farmacia use mis datos para contactarme por mi opinión. Solo los ve el equipo.", key="_exp_acepta")
             if ss.get("_exp_acepta"):
                 n1, n2 = st.columns(2)
                 n1.text_input("Tu nombre", key="_exp_nombre", max_chars=60)
@@ -718,9 +718,9 @@ def _mostrar_resumen_mensual(df: pd.DataFrame, donde: str) -> None:
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
-def mostrar(donde: str, abierto: bool = False, ver_contacto: bool = True) -> None:
+def mostrar(donde: str, abierto: bool = False, ver_contacto: bool = True, resumen_primero: bool = False) -> None:
     """Resultados para Omar y Germán ROC: desplegable 😊 Experiencia de clientes (o a la vista, en su propia sección del ☰).
-    Germán ROC los ve sin nombre ni celular de los clientes (ver_contacto=False)."""
+    Germán ROC ve lo mismo que Omar, con el nombre y celular de quien pidió que lo contacten (Edu, 27/12/2026)."""
     with st.expander("😊 Experiencia de clientes", key=f"experiencia_{donde}", expanded=abierto):
         k = f"exp_periodo_{donde}"
         if not st.session_state.get(k):
@@ -731,12 +731,15 @@ def mostrar(donde: str, abierto: bool = False, ver_contacto: bool = True) -> Non
             st.markdown(f"**⚠️ {len(malas)} " + ("opinión baja" if len(malas) == 1 else "opiniones bajas") + " (1 o 2 estrellas) en los últimos 3 días**")
             for c in malas[:10]:
                 st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
+        if resumen_primero:  # Germán ROC: lo primero, las opiniones bajas y el resumen mensual
+            _mostrar_resumen_mensual(_leer(), donde)
         st.segmented_control("Período", list(PERIODOS), key=k, format_func=PERIODOS.get,
                              label_visibility="collapsed", width="stretch")
         r = resumen(_leer(), st.session_state.get(k) or "hoy", registro.ahora())
         if not r["cantidad"]:
             st.caption("Todavía no hay opiniones en este período.")
-            _mostrar_resumen_mensual(_leer(), donde)
+            if not resumen_primero:
+                _mostrar_resumen_mensual(_leer(), donde)
             return
         st.markdown(f"**{r['cantidad']} opiniones · promedio {str(r['promedio']).replace('.', ',')} de 5**")
         st.markdown("  ".join(f"{CARITAS[n]} **{r['por_puntaje'][n]}**" for n in CARITAS))
@@ -750,4 +753,5 @@ def mostrar(donde: str, abierto: bool = False, ver_contacto: bool = True) -> Non
             with st.expander(f"💬 Todos los comentarios · {len(r['comentarios'])}"):
                 for c in r["comentarios"][:30]:
                     st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
-        _mostrar_resumen_mensual(_leer(), donde)
+        if not resumen_primero:
+            _mostrar_resumen_mensual(_leer(), donde)

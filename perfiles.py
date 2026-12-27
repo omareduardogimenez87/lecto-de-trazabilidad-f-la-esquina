@@ -61,7 +61,7 @@ PERFILES = {
     # tercero el Asistente. No se le pide ninguna otra clave.
     "Germán": {"clave": "clave_german", "yo": "Germán", "ve": ["bandeja", "precios", "asistente"], "abre": "bandeja",
                "primero": "reportes",  # 17/12 (Edu): primero los reportes que le llegan, después Asistente y Precios
-               "orden": ["reportes", "asistente", "precios", "experiencia"], "solo_bandeja": True,
+               "orden": ["reportes", "experiencia", "asistente", "precios"],  # 27/12: Experiencia de clientes a mano, es lo que más mira "solo_bandeja": True,
                # Entra como Germán en todo, sin elegir dibujo (Edu, 4/12/2026).
                "personas": {"precios": ["Germán"]}},  # en Reportes ve directo su bandeja
     # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.

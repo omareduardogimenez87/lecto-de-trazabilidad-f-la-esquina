@@ -288,7 +288,7 @@ def test_campanita_con_opiniones_bajas_recientes(tmp_path, monkeypatch):
     assert len(ids) == 1 and "3851234567" not in "".join(ids) and "Ana" not in "".join(ids)
 
 
-def test_german_ve_experiencia_sin_celular_de_clientes():
+def test_linea_sin_contacto_oculta_nombre_y_celular():
     c = {"cuando": "20/12 10:00", "puntaje": 1, "texto": "Mucha cola", "celular": "3851234567", "nombre": "Ana",
          "contactar": True, "area": "Caja", "motivos": "Mucha espera | Precio"}
     con, sin = experiencia._linea_comentario(c, True), experiencia._linea_comentario(c, False)
@@ -310,8 +310,15 @@ def _entrar_con(clave, tmp_path, monkeypatch):
     return at
 
 
-def test_omar_y_german_ven_la_campanita_de_opiniones_bajas(tmp_path, monkeypatch):
-    for clave in ("omar1", "roc"):
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("clave", ["omar1", "roc"])
+def test_omar_y_german_ven_la_campanita_de_opiniones_bajas(clave, tmp_path, monkeypatch):
+    if True:
         at = _entrar_con(clave, tmp_path, monkeypatch)
         botones = [b.label for b in at.sidebar.button] + [e.label for e in at.sidebar.expander]
         assert any("Experiencia de clientes" in b and "🔔" in b for b in botones), (clave, botones)
+        at.sidebar.button(key="menu_modo_experiencia").click().run()
+        txt = " ".join(str(m.value) for m in at.markdown)
+        assert "3851234567" in txt and "Ana" in txt and "opinión baja" in txt, clave  # Germán ROC ve lo mismo que Omar (Edu, 27/12/2026)
