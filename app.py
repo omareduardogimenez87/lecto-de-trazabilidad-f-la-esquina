@@ -1343,6 +1343,59 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
             planilla_simple.formulario_otro()
 
 
+def _salir_de_planilla() -> None:
+    """Salir de ?mostrador / ?planilla-trazabilidad: vuelve a la pantalla de Iniciar sesión."""
+    for k in [k for k in st.session_state if str(k) in ("pl_quien", "persona_activa") or re.match(r"(pl_quien|activa)_", str(k))]:
+        st.session_state.pop(k, None)
+
+
+@st.dialog("🚪 ¿Seguro que querés salir?")
+def _seguro_de_salir_planilla() -> None:
+    st.markdown("Para volver a entrar vas a tener que tocar tu nombre de nuevo.")
+    c1, c2 = st.columns(2)
+    if c1.button("✅ Sí, salir", key="salir_pl_si", type="primary", use_container_width=True, on_click=_salir_de_planilla):
+        st.rerun()
+    if c2.button("✖️ No, me quedo", key="salir_pl_no", use_container_width=True):
+        st.rerun()
+
+
+def _menu_de_planilla() -> None:
+    """☰ Menú de ?mostrador y ?planilla-trazabilidad, con el mismo aspecto y orden que el de la app principal."""
+    _quien_pl = planilla_simple.quien_actual()
+    _gente = planilla_simple._usuarios()
+    _perfil_pl = (perfiles.buscar_nombre(_quien_pl) or ("Mostrador", _quien_pl))[0] if _quien_pl else ""
+    _extra = f"&quien={urllib.parse.quote(_quien_pl)}" if _quien_pl else ""
+    with st.sidebar:
+        if _quien_pl and _quien_pl in _gente:  # tarjeta "Entraste como" con el dibujo (como en la principal)
+            _et = f"✅ Entraste como **{_perfil_pl}**" + (f" · {quien_sos.sos(_quien_pl, _gente)}" if _perfil_pl != _quien_pl else "")
+            with st.container(key="fila_av_arriba"):
+                quien_sos.fila_de_avatares(_quien_pl, _gente, "pl_quien", "_menu", en_secciones=False, compacta=True, etiqueta=_et)
+        st.markdown("### ☰ Menú")
+        st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_menu_angosto(), unsafe_allow_html=True)
+        st.button("● Control de trazabilidad", key="menu_modo_trazabilidad", icon=IC["trazabilidad"],
+                  width="stretch")  # ya estás acá (la pantalla de estos links es la trazabilidad): queda marcada
+        with st.expander("Reportar a Germán", icon=IC["german"], key="menu_reporte_german_pl"):
+            for _i, _t in enumerate(seccion_german.TIPOS):
+                st.link_button(seccion_german.etiqueta_tipo(_t), f"{links_propios.LINK_REPORTES_GERMAN}{_extra}&tipo={_i}",
+                               width="stretch")
+            st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", width="stretch")
+        if links_propios.activo(links_propios.MOSTRADOR):  # el mostrador también lleva al escáner de precios
+            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
+        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], width="stretch")
+        machete_codigos_operacion()
+        machete_wifi()
+        # Solo cuando entró Omar: iniciar sesión en la app principal (sigue pidiendo la contraseña ahí).
+        if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
+            st.link_button("Iniciar sesión en la app principal", links_propios.LINK_APP, icon=IC["sesion"], width="stretch")
+        menu_otros_links(links_propios.clave_del_link(), con_planilla=(_quien_pl == "Omar"))
+        if _quien_pl:
+            if st.button("🚪 Salir", key="salir_planilla", width="stretch"):
+                _seguro_de_salir_planilla()
+    st.markdown("<style>.st-key-salir_planilla { order: 99; margin-top: 1rem; } .st-key-salir_planilla button { min-height: 2.8rem;"
+                " padding: .3rem 1.1rem; border-radius: 1rem; border: 2px solid #D64545; color: #B91C1C; }"
+                " .st-key-salir_planilla button p { font-size: 1.2rem !important; font-weight: 800; }</style>", unsafe_allow_html=True)
+
+
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
 if links_propios.planilla_activa():
     import planilla_simple
@@ -1354,31 +1407,9 @@ if links_propios.planilla_activa():
         st.stop()
     links_propios.rotulo_menu()
     _oyente_cerrar_menu()
-    with st.sidebar:  # menú escondido arriba a la izquierda (Edu, 18/12/2026)
-        # Edu, 19/12/2026, en este orden y con ícono: Reporte a Germán, Códigos de descuento por laboratorio, Imprimir
-        # WhatsApp Ventas Online y Equipo TI. Sin Ingresar a App, Precios Equipo Mitre ni Consulta clientes.
-        st.markdown(estilo_reporte_german() + estilo_equipo_ti(), unsafe_allow_html=True)
-        _quien_pl = planilla_simple.quien_actual()
-        _extra = f"&quien={urllib.parse.quote(_quien_pl)}" if _quien_pl else ""
-        with st.expander("Reporte a Germán", icon=IC["german"], key="menu_reporte_german_pl"):
-            for _i, _t in enumerate(seccion_german.TIPOS):
-                st.link_button(seccion_german.etiqueta_tipo(_t), f"{links_propios.LINK_REPORTES_GERMAN}{_extra}&tipo={_i}",
-                               use_container_width=True)
-            st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", use_container_width=True)
-        machete_codigos_operacion()
-        machete_wifi()
-        st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"],
-                       use_container_width=True)
-        if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 19/12/2026: el mostrador también lleva al escáner de precios
-            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"],
-                           use_container_width=True)
-        # Edu, 26/12/2026: solo cuando entró Omar, un acceso para iniciar sesión en la app principal (sigue pidiendo la
-        # contraseña ahí). Los demás del mostrador no lo ven.
-        if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
-            st.link_button("Iniciar sesión en la app principal", links_propios.LINK_APP, icon=IC["sesion"],
-                           use_container_width=True)
-        # Edu, 26/12/2026: desplegable con los íconos de colores de los otros links (la Planilla, solo para Omar o desde la propia).
-        menu_otros_links(links_propios.clave_del_link(), con_planilla=(_quien_pl == "Omar"))
+    # Edu, 27/12/2026: el ☰ de ?mostrador y ?planilla-trazabilidad se arma igual que el de la app principal: tarjeta
+    # "Entraste como" con el dibujo, "☰ Menú", mismas opciones con sus íconos y colores, Otros links y 🚪 Salir.
+    _menu_de_planilla()
     # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
     # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.
     st.markdown("""<style>
