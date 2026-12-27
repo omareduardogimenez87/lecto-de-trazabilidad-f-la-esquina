@@ -9,6 +9,7 @@ El Excel se reemplaza subiéndolo con el mismo nombre (ver README).
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from dataclasses import dataclass
 from datetime import date
 from difflib import SequenceMatcher
@@ -63,6 +64,7 @@ def leer(archivo: Path = ARCHIVO) -> list[Item]:
     return items
 
 
+@lru_cache(maxsize=500_000)
 def _parecido(consulta: str, palabra: str) -> float:
     """Qué tanto se parece una palabra buscada a una palabra anotada (0 a 1)."""
     if consulta == palabra:

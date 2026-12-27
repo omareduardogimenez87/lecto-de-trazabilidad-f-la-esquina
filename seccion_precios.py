@@ -446,7 +446,7 @@ def _oferta_de_marca(producto: str, precio: float | None) -> Oferta | None:
         return None
     nombre = zafiro.normalizar(producto or "")
     palabras = set(re.findall(r"[a-z0-9]+", nombre))
-    word, excel = listas()
+    word, excel = listas(solo_leer=True)
     dia = hoy()
     mejores = []
     for o in word + excel:
@@ -468,7 +468,7 @@ def oferta_de_linea(laboratorio: str, producto: str = "", precio: float | None =
     lab = _lab_plano(laboratorio)
     if not lab:
         return marca
-    word, excel = listas()
+    word, excel = listas(solo_leer=True)
     dia = hoy()
     candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
                   and o.precio is None and o.precio_oferta is None and _lab_plano(o.producto) == lab]

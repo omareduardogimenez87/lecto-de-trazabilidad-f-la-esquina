@@ -11,8 +11,21 @@ import sys
 import streamlit as st
 
 
+_version = None
+
+
+def renovar_version() -> None:
+    """Se llama una vez por pantalla, después de recargar los módulos (app.py): así no se recorren todos los módulos
+    en cada llamada a una caché (eran unas 300 por búsqueda, 27/12/2026)."""
+    global _version
+    _version = None
+    _version = _version_de_las_clases()
+
+
 def _version_de_las_clases() -> str:
     """Cambia cada vez que se vuelve a cargar alguna clase de lector (Oferta, Base, Item...)."""
+    if _version is not None:
+        return _version
     ids = []
     for nombre, mod in sorted(sys.modules.items()):
         if mod is not None and (nombre.startswith("lector.") or nombre in ("seccion_precios", "informe_precios")):

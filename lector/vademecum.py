@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from .cajones import _parecido
@@ -97,26 +98,36 @@ def _vitaminas(texto: str) -> str:
     return re.sub(r"\bvit(?:amina)?\b\.?\s*([a-z]\d*)\b", r"vitamina_\1", texto)
 
 
+@lru_cache(maxsize=4096)
+def _claves(medicamento: str) -> tuple[str, ...]:
+    return tuple(w for w in re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(medicamento))) if len(w) >= 2)
+
+
+@lru_cache(maxsize=300_000)
+def _palabras_de(texto: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(texto))))
+
+
+@lru_cache(maxsize=400_000)
+def _coincide(producto: str, droga: str, claves: tuple[str, ...]) -> bool:
+    """Si todas las palabras buscadas están en el producto o la droga. Se guarda lo ya calculado: la pantalla del
+    Asistente pregunta esto por cada renglón del vademécum (22.000) varias veces por búsqueda (27/12/2026)."""
+    palabras = _palabras_de(f"{producto} {droga}")
+    return all(any(p.startswith(x) or (len(x) >= 5 and not x.startswith("vitamina_") and _parecido(x, p) >= 0.9)
+                   for p in palabras for x in {w, SINONIMOS.get(w, w)}) for w in claves)
+
+
 def buscar(lista: list[Cobertura], medicamento: str, limite: int = 15) -> list[Cobertura]:
     numeros = re.findall(r"\d{8,14}", medicamento)
     if numeros:
         return [c for c in lista if any(c.codigo.lstrip("0") == n.lstrip("0") for n in numeros)][:limite]
-    claves = [w for w in re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(medicamento))) if len(w) >= 2]
+    claves = _claves(medicamento)
     if not claves:
         return []
-
-    def palabras_de(texto: str) -> list[str]:
-        return re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(texto)))
-
-    def coincide(c: Cobertura) -> bool:
-        palabras = palabras_de(f"{c.producto} {c.droga}")
-        return all(any(p.startswith(x) or (len(x) >= 5 and not x.startswith("vitamina_") and _parecido(x, p) >= 0.9)
-                       for p in palabras for x in {w, SINONIMOS.get(w, w)}) for w in claves)
-
-    hallados = [c for c in lista if coincide(c)]
+    hallados = [c for c in lista if _coincide(c.producto, c.droga, claves)]
     # Primero los que coinciden por nombre o marca; después los que coinciden solo por la droga.
     claves_nombre = set(claves)
-    por_nombre = [c for c in hallados if all(any(p.startswith(w) for p in palabras_de(c.producto)) for w in claves_nombre)]
+    por_nombre = [c for c in hallados if all(any(p.startswith(w) for p in _palabras_de(c.producto)) for w in claves_nombre)]
     ids = {id(c) for c in por_nombre}
     return (por_nombre + [c for c in hallados if id(c) not in ids])[:limite]
 
