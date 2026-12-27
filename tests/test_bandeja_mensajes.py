@@ -152,3 +152,22 @@ def test_guardar_todo_junto_falla_sin_perder_lo_tildado_y_vuelve_a_la_lista(tmp_
     fila = registro.leer_pedidos().loc[0]
     assert (fila["respuesta"], fila["estado"]) == ("Ya lo pedí", registro.EN_PROCESO)
     assert at.session_state["bandeja_abierto"] is False  # volvió solo a la lista
+
+
+def test_formulario_en_tres_pasos_que_se_pliegan(tmp_path, monkeypatch):
+    """Edu, 27/12/2026: Respuesta, Marcas y ¿Cómo queda?; el plegado lo hace el navegador (SCRIPT_PASOS) y todos son opcionales."""
+    registro = _preparar(tmp_path, monkeypatch)
+    p = registro.guardar_pedido("Yesica Guzmán", "🚫 Faltante", "No hay Tafirol", "Ventas")
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["clave_german"] = "roc"
+    at.session_state["german_ok"] = True
+    at.session_state["modo_german"] = True
+    at.run()
+    assert not at.exception
+    assert [m.value.count("paso-cab") for m in at.markdown if "paso-cab" in m.value] == [1, 1, 1]
+    # sin tocar ningún paso se puede guardar (un «gracias» sale en dos toques: tildar y guardar)
+    at.checkbox(key=f"rapida_{p['id']}_4")
+    at.button(key=f"guardar_{p['id']}").click().run()
+    assert registro.leer_pedidos().loc[0, "respuesta"] == "Gracias, listo"
+    import seccion_german
+    assert "__pasosGerman" in seccion_german.SCRIPT_PASOS and "\\n" not in seccion_german.SCRIPT_PASOS.replace("\\\\n", "")
