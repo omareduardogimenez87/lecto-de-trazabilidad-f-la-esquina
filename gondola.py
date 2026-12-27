@@ -140,6 +140,10 @@ def _leer_fotos(archivos, ficha) -> None:
         except Exception:
             codigos, por_nombre = [], []
         nombre = f"Foto {len(grupos) + 1}"
+        try:  # en memoria: solo se guarda en Drive si Omar toca "Guardar en Drive"
+            st.session_state.setdefault("_gondola_para_drive", {})[nombre] = a.getvalue()
+        except Exception:
+            pass
         if por_nombre:
             st.session_state.setdefault("_gondola_nombres", {})[nombre] = por_nombre
             st.toast(f"📝 {nombre}: leí {len(por_nombre)} nombre(s). Confirmalos abajo.")
@@ -215,6 +219,7 @@ def botones_foto(ficha) -> None:
     if st.session_state.get("_gondola_sin_leer"):
         st.warning("No pude leer nombres ni códigos en: " + ", ".join(st.session_state["_gondola_sin_leer"])
                    + ". Probá de más cerca, derecha y con buena luz, o mandame la foto por el chat.")
+    panel_drive()
     panel_claude()
     if (st.session_state.get("_gondola_fotos") or st.session_state.get("_gondola_nombres")) and st.button("🧹 Borrar las fotos leídas", key="gond_borrar_fotos"):
         st.session_state.pop("_gondola_fotos", None)
@@ -254,6 +259,22 @@ def confirmar_nombres(plata) -> None:
                 grupos[f"{foto} (por nombre)"] = [{"codigo": c, "nombre": "", "copias": 1, "precio": None}
                                                   for c in dict.fromkeys(elegidas)]
                 st.session_state["_gondola_nombres"].pop(foto, None)
+                st.rerun()
+
+
+def panel_drive() -> None:
+    """☁️ Guardar en Drive: cada foto sacada o elegida se guarda solo si Omar lo pide (carpeta «Uso - Góndolas»)."""
+    import streamlit as st
+    import guardar_en_drive
+
+    fotos = st.session_state.get("_gondola_para_drive") or {}
+    if not fotos or not guardar_en_drive.disponible():
+        return
+    with st.expander(f"☁️ Guardar fotos en mi Drive ({len(fotos)})"):
+        st.caption("Nada se guarda solo. Las fotos de góndola quedan privadas en tu Drive y no se borran solas.")
+        for nombre, contenido in list(fotos.items()):
+            if guardar_en_drive.boton("Góndolas", nombre, contenido, f"☁️ Guardar «{nombre}» en Drive"):
+                fotos.pop(nombre, None)
                 st.rerun()
 
 
