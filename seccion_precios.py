@@ -215,6 +215,34 @@ def listas(solo_leer: bool = False) -> tuple[list[Oferta], list[Oferta]]:
             + _de_proveedores(_mtime(proveedores.ARCHIVO), dia))
 
 
+_precalentado = False
+
+
+def precalentar() -> None:
+    """Deja listos, en segundo plano y una sola vez por arranque, los Excel de Ofertas OTC, Proveedores y 2x1 y el
+    Vale Salud, para que la primera vez que alguien los abre no espere (~2 s en frío, 27/12/2026)."""
+    global _precalentado
+    if _precalentado:
+        return
+    _precalentado = True
+    import threading
+
+    def correr():
+        for paso in (listas, _vale_salud, aprobados):
+            try:
+                paso()
+            except Exception:
+                pass
+        try:
+            from lector import zafiro
+
+            zafiro._indice(zafiro._mtime())
+        except Exception:
+            pass
+
+    threading.Thread(target=correr, daemon=True).start()
+
+
 @cache_objetos(ttl=30)
 def _aprobados_cache() -> list[Oferta]:
     try:
@@ -1063,7 +1091,7 @@ def _retirar(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     anotado = ("retirar_anotado", dia, len(todas))
     if st.session_state.get("_retirar_anotado") != anotado:  # una vez por día y por cambio de archivos
         try:
-            registro.anotar_vencidos(carteles.vencidas_para_guardar(todas, dia))
+            registro.anotar_vencidos_aparte(carteles.vencidas_para_guardar(todas, dia))
             st.session_state["_retirar_anotado"] = anotado
         except Exception:
             pass  # si la planilla no responde, se sigue con lo que hay
