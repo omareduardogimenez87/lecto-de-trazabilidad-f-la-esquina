@@ -48,6 +48,7 @@ class Tarjeta:
     dias: int | None  # días que faltan para que venza (0 = hoy)
     venta_libre: bool
     desde: date | None = None
+    lab: str = ""
 
     @property
     def ahorro(self) -> float:
@@ -58,7 +59,9 @@ class Tarjeta:
                 "regular": round(self.regular, 2), "final": round(self.final, 2), "pct": self.pct,
                 "ahorro": round(self.ahorro, 2), "dias": self.dias,
                 "hasta": f"{self.hasta:%d/%m}" if self.hasta else "",
-                "desde": self.desde.isoformat() if self.desde else ""}
+                "desde": self.desde.isoformat() if self.desde else "", "lab": self.lab,
+                "vigencia": (f"{self.desde:%d/%m} al {self.hasta:%d/%m/%Y}" if self.desde and self.hasta else
+                             (f"hasta el {self.hasta:%d/%m/%Y}" if self.hasta else ""))}
 
 
 def aprobados() -> set[str]:
@@ -119,7 +122,7 @@ def _tarjeta(o: Oferta, hoy: date, libres: set[str], ok: set[str]) -> Tarjeta | 
         return None
     fin = o.hasta if o.hasta.year < 2030 else None
     return Tarjeta(solo_digitos(o.codigo), carteles.nombre_del_cartel(o.producto, ""), o.presentacion or "",
-                   rubros.rubro(o), regular, final, pct, fin, (fin - hoy).days if fin else None, cat == "venta_libre", o.desde)
+                   rubros.rubro(o), regular, final, pct, fin, (fin - hoy).days if fin else None, cat == "venta_libre", o.desde, o.laboratorio or "")
 
 
 def todas(listas: list[list[Oferta]], hoy: date, aprobadas: set[str] | None = None) -> list[Tarjeta]:
