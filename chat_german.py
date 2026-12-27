@@ -125,7 +125,7 @@ def _resumir(e: dict) -> None:
     import seccion_german
     e["paso"] = "confirmar"
     e["hist"].append(("bot", f"Listo, esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n"
-                             f"{resumen_texto(e)}\n\n¿Enviar y finalizar? Escribí *sí* o *no*.".replace("*", "")))
+                             f"{resumen_texto(e)}\n\n¿Enviar y finalizar? Tocá Sí o No (o escribilo)."))
 
 
 def avanzar(e: dict, texto: str, guardar=None) -> None:
@@ -210,7 +210,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
             e.update(paso="tipo", tipo=None, prod={}, items=[], mensaje="", sugeridos=[])
             e["hist"].append(("bot", MENU_CORTO))
         else:
-            e["hist"].append(("bot", "Escribí *sí* para enviar o *no* para cancelar.".replace("*", "")))
+            e["hist"].append(("bot", "Tocá Sí para enviar o No para cancelar (o escribilo)."))
 
 
 def buscar_en_vivo(e: dict, texto: str) -> None:
@@ -414,6 +414,41 @@ function poner() {
 }
 poner();
 new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
+</script>"""
+
+
+# Teclado del celular (Edu, 27/12/2026): en Android/Chrome el teclado tapa la barra de escribir porque la pantalla no se achica.
+# Este script mide el área realmente visible (visualViewport) y le da ese alto al chat, así la barra queda pegada arriba del
+# teclado y el último mensaje arriba de ella; al cerrar el teclado, vuelve todo abajo. Además, tocar un botón del chat no le
+# saca el cursor a la barra (como en WhatsApp): el teclado no se cierra y se vuelve a abrir.
+SCRIPT_TECLADO = """<script>
+const doc = window.parent.document, w = window.parent, vv = w.visualViewport;
+let ultimoAlto = 0;
+function ajustar() {
+  const p = doc.querySelector('.st-key-chat_g_pantalla');
+  if (!p) return;
+  const celu = w.matchMedia('(max-width: 899px)').matches;
+  if (vv && celu) {
+    p.style.height = vv.height + 'px'; p.style.top = vv.offsetTop + 'px'; p.style.bottom = 'auto';
+    if (Math.abs(vv.height - ultimoAlto) > 40) {  // se abrió o cerró el teclado: el último mensaje queda a la vista
+      ultimoAlto = vv.height;
+      const m = doc.querySelector('.st-key-chat_g_msgs');
+      if (m) setTimeout(() => { m.scrollTop = m.scrollHeight; }, 60);
+    }
+  } else { p.style.height = ''; p.style.top = ''; p.style.bottom = ''; }
+}
+if (w.__chat_g_ajuste) { clearInterval(w.__chat_g_ajuste); }
+if (vv) { if (w.__chat_g_vv) { vv.removeEventListener('resize', w.__chat_g_vv); vv.removeEventListener('scroll', w.__chat_g_vv); }
+  w.__chat_g_vv = ajustar; vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar); }
+w.__chat_g_ajuste = setInterval(ajustar, 400);
+ajustar();
+function sinRobarFoco(e) {
+  const b = e.target.closest && e.target.closest('.st-key-chat_g_pantalla button');
+  const a = doc.activeElement;
+  if (b && a && a.closest && a.closest('.st-key-chat_g_txt')) e.preventDefault();  // el cursor sigue en la barra
+}
+if (w.__chat_g_foco_btn) doc.removeEventListener('mousedown', w.__chat_g_foco_btn, true);
+w.__chat_g_foco_btn = sinRobarFoco; doc.addEventListener('mousedown', sinRobarFoco, true);
 </script>"""
 
 
@@ -1105,7 +1140,7 @@ def _chat_adentro(e: dict, persona: dict) -> None:
             c1.button("🔍 Ver la foto grande", key="chat_g_t_foto_grande", width="stretch", on_click=_foto_grande)
             c2.button("🗑️ Sacar la foto", key="chat_g_t_foto_sacar", width="stretch", on_click=_sacar_foto)
         if e["paso"] == "confirmar":
-            st.button("✅ Sí, enviar y finalizar", key="chat_g_si", type="primary", width="stretch",
+            st.button("✅ Sí, enviar", key="chat_g_si", type="primary", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="sí") or _al_enter(persona))
             if e["tipo"] in _con_productos():
                 st.button("➕ Agregar otro producto", key="chat_g_t_otro_producto", width="stretch", on_click=_otro_producto)
@@ -1117,6 +1152,7 @@ def _chat_adentro(e: dict, persona: dict) -> None:
     if e["paso"] == "producto":
         components.html(SCRIPT_EN_VIVO, height=0)
     components.html(SCRIPT_VOZ_CHAT, height=0)
+    components.html(SCRIPT_TECLADO, height=0)
     with st.container(key="chat_g_barra"):
         c_foto, c_txt, c_env = st.columns([1, 8, 1], vertical_alignment="center")
         with c_foto, st.container(key=f"chat_g_foto_{st.session_state.get('chat_g_ronda', 0)}"):
