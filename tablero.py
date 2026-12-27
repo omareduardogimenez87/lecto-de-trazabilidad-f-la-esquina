@@ -589,10 +589,23 @@ def _archivos_periodicos() -> None:
                 st.error("No hay versión anterior.")
 
 
-def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "") -> None:
-    """Pantalla del tablero. vademecums = {nombre de obra: lista de Cobertura}."""
+SOLAPA_EXPERIENCIA = "😊 Experiencia de clientes"
+
+
+def _solapa_experiencia(solo_experiencia: bool) -> None:
+    import experiencia
+
+    experiencia.mostrar("omar_menu", abierto=True, resumen_primero=solo_experiencia)
+
+
+def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "", solo_experiencia: bool = False) -> None:
+    """Pantalla del tablero. vademecums = {nombre de obra: lista de Cobertura}.
+    solo_experiencia (Germán ROC, Edu 27/12/2026): ve del Tablero solo la Experiencia de clientes."""
     st.markdown("### 📊 Tablero de información")
-    nombres = ["📈 Indicadores", "🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", "📥 Cargar informes"]
+    if solo_experiencia:
+        _solapa_experiencia(True)
+        return
+    nombres = ["📈 Indicadores", "🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", SOLAPA_EXPERIENCIA, "📥 Cargar informes"]
     sel = st.segmented_control("Tablero", nombres, default=nombres[0], key="tab_solapa", label_visibility="collapsed") or nombres[0]
     if sel == nombres[0]:
         _solapa_indicadores(lista_ofertas, hoy)
@@ -602,5 +615,7 @@ def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "") 
         _solapa_uso(hoy)
     elif sel == nombres[3]:
         _solapa_rapido(lista_ofertas, vademecums, hoy)
+    elif sel == SOLAPA_EXPERIENCIA:
+        _solapa_experiencia(False)
     else:
         _solapa_cargar(clave_padron)

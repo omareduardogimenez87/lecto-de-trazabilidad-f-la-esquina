@@ -1347,7 +1347,7 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_omar_menu_en_el_orden_pedido():
     from perfiles import orden
 
-    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "experiencia", "marcaje", "reportes", "trazabilidad"]
+    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "marcaje", "reportes", "trazabilidad"]
     assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
@@ -1453,7 +1453,7 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
     assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "ti"]
     assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "ti"]
     assert perfiles.orden("Repo y Mantenimiento") == ["asistente", "reportes", "ti"]
-    assert perfiles.orden("Germán") == ["reportes", "experiencia", "asistente", "precios"]  # Edu, 27/12/2026: Germán ROC ve las opiniones de clientes
+    assert perfiles.orden("Germán") == ["reportes", "tablero", "asistente", "precios"]  # Edu, 27/12/2026: Germán ROC ve las opiniones de clientes
     perfu = "Perfu, Caja, Repo y Mantenimiento"  # Edu, 14/12/2026: Precios (escáner) primero, después el Asistente
     assert perfiles.orden(perfu)[:3] == ["precios", "asistente", "reportes"]
     assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n not in (perfu, "Escáner de Precios", "Mostrador", "Farmacéuticas", "Germán"))
@@ -1894,7 +1894,8 @@ def test_nombres_viejos_de_los_links_siguen_andando():
 def test_omar_tiene_menu_lateral_con_secciones_y_ir_a_precios():
     at = _entrar(_con_perfiles(), "omar1")
     claves = [b.key for b in at.sidebar.button]
-    assert "menu_modo_precios" in claves and "menu_modo_german" in claves and "menu_inicio" in claves
+    # Edu, 27/12/2026: "Reportar a Germán" ya no va en el ☰ de Omar (queda el chat flotante)
+    assert "menu_modo_precios" in claves and "menu_modo_german" not in claves and "menu_inicio" in claves
     at.sidebar.button(key="menu_modo_precios").click().run()
     assert not at.exception
     assert at.session_state["modo_precios"]
@@ -1956,11 +1957,8 @@ def test_omar_y_german_tienen_los_links_propios_en_el_menu():
 def test_menu_desplegables_abren_directo_el_reporte_y_la_herramienta():
     """Edu (19/12/2026): en el ☰ Menú, Reportar a Germán y Gestión de Precios son desplegables; al elegir una opción
     se abre directo esa."""
-    import seccion_german
     at = _entrar(_con_perfiles(), "omar1")
-    at.sidebar.button(key="menu_reporte_1").click().run()
-    assert not at.exception
-    assert at.session_state["modo_german"] and at.session_state["pedido_tipo"] == seccion_german.TIPOS[1]
+    assert "menu_reporte_1" not in [b.key for b in at.sidebar.button]  # ya no está en el ☰ de Omar (Edu, 27/12/2026)
     at.sidebar.button(key="menu_herr_otc").click().run()
     assert not at.exception
     assert at.session_state["modo_precios"] and at.session_state["herramienta_precios"] == "otc"
