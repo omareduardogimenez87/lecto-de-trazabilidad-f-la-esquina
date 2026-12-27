@@ -1099,6 +1099,8 @@ def cambiar_estado_pedidos(ids: list[str], estado: str) -> int:
             for _id, _foto in zip(df.loc[filas, "id"], df.loc[filas, "foto"]):
                 if _foto == fotos_reportes.MARCA:
                     fotos_reportes.finalizada(_id)
+            # Recibos de sueldo: se borran solos al finalizar el reclamo; de paso se reintentan los que quedaron
+            fotos_reportes.reintentar_borrados(list(df.loc[df["estado"] == FINALIZADO, "id"]))
         except Exception:
             pass  # la foto es un extra: nunca frena el cambio de estado
     return int(filas.sum())

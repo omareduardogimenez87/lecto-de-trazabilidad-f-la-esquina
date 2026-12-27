@@ -187,3 +187,41 @@ def test_sin_script_v2_listar_devuelve_vacio(monkeypatch):
     fd.configurar("https://script.google.com/x", "k")
     monkeypatch.setattr(fd, "_llamar", lambda d: (_ for _ in ()).throw(RuntimeError("accion")))
     assert fd.listar("Manuales") == [] and fd.traer("drive:a") is None
+
+
+def test_recibos_se_guardan_aparte_y_se_borran_al_finalizar(monkeypatch):
+    import fotos_reportes as fr
+    monkeypatch.setattr(fr.registro, "_planilla", None)
+    monkeypatch.setattr(fr, "ARCHIVO", fr.registro.CARPETA / "t_recibos.csv")
+    fr.ARCHIVO.unlink(missing_ok=True)
+    nube, vistos, falla = {}, [], [False]
+
+    def falso(d):
+        vistos.append(d)
+        if d["accion"] == "guardar":
+            nube["r"] = d["datos"]
+            return {"ok": True, "id": "r"}
+        if d["accion"] == "leer":
+            return {"ok": True, "datos": nube["r"]}
+        if falla[0]:
+            raise OSError("sin internet")
+        nube.pop("r")
+        return {"ok": True, "definitivo": True}
+
+    fd.configurar("https://script.google.com/x", "k")
+    monkeypatch.setattr(fd, "_llamar", falso)
+    grande, _ = fr.preparar(_foto())
+    fr._leer_trozos.clear()
+    fr.guardar_recibo("p9", grande)
+    g = [v for v in vistos if v["accion"] == "guardar"][0]
+    assert g["uso"] == "Recibos" and "p9" in g["nombre"]  # carpeta aparte, sin nombre de persona
+    assert fr.leer_recibo("p9") == base64.b64decode(grande)
+    assert fr.recibos_sin_borrar(["p9"]) == 1
+    falla[0] = True  # Drive caído: no se pierde el rastro, queda para reintentar
+    assert fr.borrar_recibos(["p9"]) == 1 and fr.recibos_sin_borrar(["p9"]) == 1
+    falla[0] = False
+    assert fr.reintentar_borrados(["p9"]) == 0 and fr.recibos_sin_borrar(["p9"]) == 0 and not nube
+    assert vistos[-1]["accion"] == "borrar" and vistos[-1]["definitivo"] is True
+    fr.guardar_recibo("p9", grande)  # reclamo reabierto: se puede adjuntar de nuevo
+    assert fr.leer_recibo("p9")
+    fr.ARCHIVO.unlink(missing_ok=True)

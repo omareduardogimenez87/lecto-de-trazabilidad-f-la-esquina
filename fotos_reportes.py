@@ -75,7 +75,7 @@ def _drive_listo() -> bool:
 
 
 @registro.con_reintentos
-def guardar(id_pedido: str, grande: str) -> str:
+def guardar(id_pedido: str, grande: str, uso: str = "") -> str:
     """Guarda la foto grande del reporte y devuelve la marca que queda en el reporte ("" si no había foto).
     Con Drive configurado la foto va a la carpeta privada de Edu y en la pestaña queda solo "drive:<id>"; si Drive falla,
     cae a la planilla como siempre."""
@@ -83,7 +83,7 @@ def guardar(id_pedido: str, grande: str) -> str:
         return ""
     if _drive_listo():
         try:
-            grande = fotos_drive.subir(base64.b64decode(grande), id_pedido)
+            grande = fotos_drive.subir(base64.b64decode(grande), id_pedido, uso)
         except Exception as e:
             fotos_drive.ultimo_error = str(e)[:200]
     filas = [[id_pedido, str(i), grande[p:p + TROZO]] for i, p in enumerate(range(0, len(grande), TROZO))]
@@ -136,3 +136,87 @@ def leer(id_pedido: str, foto: str) -> bytes | None:
         return base64.b64decode(texto) if texto else None
     except Exception:
         return None
+
+
+# ---- Recibos de sueldo (reclamos de haberes, Edu 27/12/2026) --------------------------------------------------------
+# Van a «Uso - Recibos» de Drive (o a la pestaña "Fotos reportes" si Drive falla), con la clave "recibo-<id del reclamo>"
+# (el nombre del archivo NUNCA lleva el nombre de la persona). Se borran SOLAS cuando el reclamo pasa a finalizado y no
+# entran en ninguna copia ni en la limpieza mensual. Si el reclamo se reabre, se puede adjuntar otro recibo.
+RECIBO = "recibo-"
+
+
+def guardar_recibo(id_pedido: str, grande: str) -> str:
+    """Guarda la foto del recibo del reclamo (reemplaza la anterior si había). Devuelve la marca para el reclamo."""
+    if not grande:
+        return ""
+    borrar_recibos([id_pedido])
+    return guardar(RECIBO + id_pedido, grande, uso="Recibos")
+
+
+def leer_recibo(id_pedido: str) -> bytes | None:
+    """El recibo del reclamo (lo ven quien lo mandó y Germán ROC; la pantalla decide quién)."""
+    _leer_trozos.clear()
+    return leer(RECIBO + id_pedido, MARCA)
+
+
+def _filas() -> list[list[str]]:
+    lugar = _lugar()
+    if lugar is None or (isinstance(lugar, registro.Path) and not lugar.exists()):
+        return []
+    if isinstance(lugar, registro.Path):
+        import csv
+        with open(lugar, newline="", encoding="utf-8-sig") as f:
+            return list(csv.reader(f, delimiter=";"))
+    return lugar.get_all_values()
+
+
+def _sacar_filas(claves: set[str]) -> None:
+    lugar = _lugar()
+    if isinstance(lugar, registro.Path):
+        import csv
+        valores = _filas()
+        with open(lugar, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f, delimiter=";")
+            w.writerows([valores[0]] + [r for r in valores[1:] if not (r and r[0] in claves)])
+    else:
+        valores = lugar.get_all_values()
+        for i in range(len(valores), 1, -1):  # de abajo para arriba, así no se corren los números
+            if valores[i - 1] and valores[i - 1][0] in claves:
+                lugar.delete_rows(i)
+    _leer_trozos.clear()
+
+
+@registro.con_reintentos
+def borrar_recibos(ids_reclamos: list[str]) -> int:
+    """Borra los recibos de esos reclamos: la foto de Drive (definitivo si el script lo permite; si no, a la papelera) y la
+    fila de la planilla. Si Drive no responde, deja todo como está para reintentar (no se pierde el rastro). Devuelve
+    cuántos recibos quedaron sin borrar."""
+    claves = {RECIBO + i for i in ids_reclamos}
+    filas = [r for r in _filas()[1:] if len(r) >= 3 and r[0] in claves]
+    if not filas:
+        return 0
+    _drive_listo()
+    por_clave: dict[str, str] = {}
+    for r in sorted(filas, key=lambda r: int(r[1]) if r[1].isdigit() else 0):
+        por_clave[r[0]] = por_clave.get(r[0], "") + r[2]
+    sacar, fallaron = set(), 0
+    for clave, texto in por_clave.items():
+        if fotos_drive.es_de_drive(texto) and not fotos_drive.borrar(texto, definitivo=True):
+            fallaron += 1
+            continue
+        sacar.add(clave)
+    if sacar:
+        _sacar_filas(sacar)
+    return fallaron
+
+
+def recibos_sin_borrar(ids_finalizados: list[str]) -> int:
+    """Cuántos recibos de reclamos YA finalizados siguen guardados (para avisar en el Tablero de Omar, sin nombres)."""
+    finales = {RECIBO + i for i in ids_finalizados}
+    return len({r[0] for r in _filas()[1:] if r and r[0] in finales})
+
+
+def reintentar_borrados(ids_finalizados: list[str]) -> int:
+    """Vuelve a borrar los recibos de reclamos finalizados que quedaron. Devuelve cuántos siguen sin poder borrarse."""
+    pendientes = [i for i in ids_finalizados if (RECIBO + i) in {r[0] for r in _filas()[1:] if r}]
+    return borrar_recibos(pendientes) if pendientes else 0

@@ -101,12 +101,12 @@ def leer(ref: str) -> bytes | None:
         return None
 
 
-def borrar(ref: str) -> bool:
+def borrar(ref: str, definitivo: bool = False) -> bool:
     """Manda a la papelera de Drive la foto del reporte borrado (las de planilla se van con la fila)."""
     if not (es_de_drive(ref) and activo()):
         return False
     try:
-        _llamar({"accion": "borrar", "id": ref[len(PREFIJO):]})
+        _llamar({"accion": "borrar", "id": ref[len(PREFIJO):], "definitivo": definitivo})
         return True
     except Exception:
         return False

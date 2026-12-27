@@ -75,7 +75,12 @@ function doPost(e) {
     if (d.accion === 'leer') return salida_({ok: true, nombre: f.getName(), mime: f.getMimeType(),
                                               datos: Utilities.base64Encode(f.getBlob().getBytes())});
     if (d.accion === 'finalizada') { f.setDescription('final'); return salida_({ok: true}); }
-    if (d.accion === 'borrar') { f.setTrashed(true); return salida_({ok: true}); }
+    if (d.accion === 'borrar') {
+      // Borrado DEFINITIVO (recibos de sueldo) si está activado el servicio "Drive API" en el script; si no, a la papelera.
+      if (d.definitivo && typeof Drive !== 'undefined') { Drive.Files.remove(d.id); return salida_({ok: true, definitivo: true}); }
+      f.setTrashed(true);
+      return salida_({ok: true, definitivo: false});
+    }
     return salida_({ok: false, error: 'accion'});
   } catch (err) {
     return salida_({ok: false, error: String(err)});
