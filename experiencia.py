@@ -20,7 +20,7 @@ from lector import registro
 CARITAS = {1: "😡", 2: "🙁", 3: "😐", 4: "🙂", 5: "😍"}
 NOMBRES = {1: "Muy mal", 2: "Mal", 3: "Regular", 4: "Bien", 5: "Muy bien"}
 PERIODOS = {"hoy": "📅 Hoy", "semana": "🗓️ 7 días", "mes": "🗓️ 30 días", "todo": "📚 Todo"}
-DIAS = {"hoy": 0, "semana": 6, "mes": 29}
+DIAS = {"hoy": 0, "3dias": 2, "semana": 6, "mes": 29}  # "3dias" no está en PERIODOS: lo usa el aviso de opiniones bajas
 
 ESTILO = """<style>
 .st-key-experiencia { margin: .6rem auto 0; max-width: 28rem; text-align: center; }
@@ -469,10 +469,10 @@ def que_mejorar(r: dict) -> dict:
             "atencion": armar(TEMAS_ATENCION), "otros": armar(TEMAS_OTROS), "sin_tema": orden(sin_tema)}
 
 
-def _linea_comentario(c: dict) -> str:
-    datos = " · ".join(x for x in (("📱 " + c["celular"]) if c["celular"] else "",
-                                   ("🙂 " + html.escape(c["nombre"])) if c["nombre"] else "") if x)
-    aviso = " · ✅ pidió que lo contacten" if c["contactar"] else ""
+def _linea_comentario(c: dict, ver_contacto: bool = True) -> str:
+    datos = " · ".join(x for x in (("📱 " + c["celular"]) if c["celular"] and ver_contacto else "",
+                                   ("🙂 " + html.escape(c["nombre"])) if c["nombre"] and ver_contacto else "") if x)
+    aviso = " · ✅ pidió que lo contacten" if c["contactar"] and ver_contacto else ""
     extra = " · ".join(x for x in (("📍 " + html.escape(c["area"])) if c.get("area") else "",
                                     ("🏷️ " + html.escape(c["motivos"].replace(" | ", ", "))) if c.get("motivos") else "") if x)
     if extra:
@@ -481,7 +481,7 @@ def _linea_comentario(c: dict) -> str:
             f"{' · ' + datos if datos else ''}{aviso}</small>")
 
 
-def _mostrar_que_mejorar(r: dict) -> None:
+def _mostrar_que_mejorar(r: dict, ver_contacto: bool = True) -> None:
     m = que_mejorar(r)
     st.markdown("### 🎯 Qué mejorar en la atención")
     if m["bajas"]:
@@ -494,17 +494,17 @@ def _mostrar_que_mejorar(r: dict) -> None:
         with st.expander(f"{f['titulo']} · {len(f['comentarios'])} " + ("comentario" if len(f["comentarios"]) == 1 else "comentarios")
                          + (f" ({f['bajas']} de caritas bajas)" if f["bajas"] else ""), expanded=bool(f["bajas"])):
             for c in f["comentarios"][:10]:
-                st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+                st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
     if m["otros"] or m["sin_tema"]:
         st.markdown("##### Otros temas")
         for f in m["otros"]:
             with st.expander(f"{f['titulo']} · {len(f['comentarios'])}" + (f" ({f['bajas']} bajas)" if f["bajas"] else "")):
                 for c in f["comentarios"][:10]:
-                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+                    st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
         if m["sin_tema"]:
             with st.expander(f"📝 Otras sugerencias · {len(m['sin_tema'])}"):
                 for c in m["sin_tema"][:10]:
-                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+                    st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
 
 
 def _cartel_qr(donde: str) -> None:
@@ -578,17 +578,165 @@ def _planilla(cuenta: tuple, url: str):
     return gspread.service_account_from_dict(dict(cuenta)).open_by_url(url).sheet1
 
 
-def mostrar(donde: str, abierto: bool = False) -> None:
-    """Resultados para Omar: desplegable 😊 Experiencia de clientes (o a la vista, en su propia sección del ☰)."""
+# ------------------------------------------------------------------------------- aviso y resumen por área (Edu, 27/12/2026)
+SIN_AREA = "Sin área"  # las respuestas viejas no tienen área
+POCAS = 10  # con menos respuestas que esto, el resumen avisa que no se saquen conclusiones
+COLUMNAS_RESUMEN = ["mes", "area", "respuestas", "promedio", "pct_bajas_1_2_estrellas", "motivos_principales"]
+
+
+def bajas_recientes() -> tuple[str, ...]:
+    """Opiniones de 1 o 2 estrellas de los últimos 3 días (para la campanita de Omar y Germán ROC). Solo ids: no lleva
+    ningún dato del cliente."""
+    df = _leer()
+    if df.empty:
+        return ()
+    hoy = registro.ahora()
+    fechas = pd.to_datetime(df["fecha"], format=registro.FORMATO_FECHA, errors="coerce")
+    desde = (hoy - pd.Timedelta(days=DIAS["3dias"])).replace(hour=0, minute=0, second=0, microsecond=0)
+    p = pd.to_numeric(df["puntaje"], errors="coerce")
+    malas = df[(fechas >= desde) & (p <= 2) & (df["tipo"] != "detalle")]
+    return tuple(f"baja:{f}" for f in malas["fecha"])
+
+
+def _preparar(df: pd.DataFrame) -> pd.DataFrame:
+    d = df.reindex(columns=registro.COLUMNAS_EXPERIENCIA, fill_value="").copy()
+    d["_f"] = pd.to_datetime(d["fecha"], format=registro.FORMATO_FECHA, errors="coerce")
+    d = d[d["_f"].notna()].copy()
+    d["mes"] = d["_f"].dt.strftime("%Y-%m")
+    d["_p"] = pd.to_numeric(d["puntaje"], errors="coerce")
+    d["area"] = d["area"].astype(str).str.strip()
+    d["motivos"] = d["motivos"].astype(str).str.strip()
+    return d
+
+
+def _lista_motivos(texto: str) -> list[str]:
+    return [m.strip() for m in str(texto).split("|") if m.strip()]
+
+
+def por_area(df: pd.DataFrame) -> pd.DataFrame:
+    """Una fila por mes y área: respuestas, promedio de estrellas, % de bajas (1 o 2) y los motivos más repetidos.
+    Cada opinión es una carita; el área viene del "detalle" que dejó ese cliente. Lo que no tiene área (todas las
+    respuestas viejas y las que no la marcaron) va a "Sin área". Sin datos personales."""
+    from collections import Counter
+
+    d = _preparar(df)
+    filas = []
+    for mes, g in d.groupby("mes"):
+        caritas = g[(g["tipo"] != "detalle") & g["_p"].notna()]
+        det = g[(g["tipo"] == "detalle") & g["_p"].notna()]
+        con_area = det[det["area"] != ""]
+        cuentas = {a: (len(x), float(x["_p"].sum()), int((x["_p"] <= 2).sum())) for a, x in con_area.groupby("area")}
+        n_res = len(caritas) - len(con_area)
+        if n_res > 0:
+            cuentas[SIN_AREA] = (n_res, float(caritas["_p"].sum() - con_area["_p"].sum()),
+                                 int((caritas["_p"] <= 2).sum() - (con_area["_p"] <= 2).sum()))
+        for area, (n, suma, bajas) in cuentas.items():
+            origen = con_area[con_area["area"] == area] if area != SIN_AREA else det[det["area"] == ""]
+            c = Counter(m for t in origen["motivos"] for m in _lista_motivos(t))
+            filas.append({"mes": mes, "area": area, "respuestas": n, "promedio": round(suma / n, 2) if n else None,
+                          "pct_bajas_1_2_estrellas": round(100 * max(bajas, 0) / n, 1) if n else None,
+                          "motivos_principales": ", ".join(f"{m} ({k})" for m, k in c.most_common(3))})
+    return pd.DataFrame(filas, columns=COLUMNAS_RESUMEN).sort_values(["mes", "area"]).reset_index(drop=True)
+
+
+def motivos_por_area(df: pd.DataFrame) -> pd.DataFrame:
+    """Formato largo (una fila por mes, área y motivo) para tablas dinámicas o Power BI."""
+    d = _preparar(df)
+    d = d[d["tipo"] == "detalle"]
+    filas = []
+    for _, r in d.iterrows():
+        for m in _lista_motivos(r["motivos"]):
+            filas.append({"mes": r["mes"], "area": r["area"] or SIN_AREA, "motivo": m})
+    if not filas:
+        return pd.DataFrame(columns=["mes", "area", "motivo", "cantidad"])
+    return (pd.DataFrame(filas).groupby(["mes", "area", "motivo"]).size().reset_index(name="cantidad")
+            .sort_values(["mes", "area", "cantidad"], ascending=[True, True, False]).reset_index(drop=True))
+
+
+def respuestas_limpias(df: pd.DataFrame) -> pd.DataFrame:
+    """Una fila por opinión (carita) SIN comentarios, nombres ni celulares: solo fecha, puntaje, punto, área y motivos."""
+    d = _preparar(df)
+    d = d[d["tipo"] != "detalle"]
+    return pd.DataFrame({"fecha": d["_f"], "mes": d["mes"], "puntaje": d["_p"], "punto": d["punto"].astype(str).str.strip()}).reset_index(drop=True)
+
+
+def excel_resumen(df: pd.DataFrame) -> bytes:
+    """Excel en tablas limpias (encabezado en la fila 1, sin celdas combinadas), para Power BI: Resumen, Motivos y Respuestas."""
+    import io
+
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.table import Table, TableStyleInfo
+
+    hojas = {"Resumen": por_area(df), "Motivos": motivos_por_area(df), "Respuestas": respuestas_limpias(df)}
+    memoria = io.BytesIO()
+    with pd.ExcelWriter(memoria, engine="openpyxl") as w:
+        for nombre, t in hojas.items():
+            t.to_excel(w, sheet_name=nombre, index=False)
+            ws = w.sheets[nombre]
+            for i, col in enumerate(t.columns, 1):
+                ws.column_dimensions[get_column_letter(i)].width = max(12, min(60, int(max([len(str(col))] + [len(str(v)) for v in t[col].head(200)]) * 1.15)))
+            if len(t):
+                tabla = Table(displayName="t_" + nombre.lower(), ref=f"A1:{get_column_letter(len(t.columns))}{len(t) + 1}")
+                tabla.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
+                ws.add_table(tabla)
+            else:
+                for c in ws[1]:
+                    c.font = Font(bold=True)
+            ws.freeze_panes = "A2"
+    return memoria.getvalue()
+
+
+def _mostrar_resumen_mensual(df: pd.DataFrame, donde: str) -> None:
+    t = por_area(df)
+    with st.expander("📅 Resumen mensual por área", key=f"exp_mensual_{donde}"):
+        if t.empty:
+            st.caption("Todavía no hay opiniones para armar el resumen.")
+            return
+        meses = sorted(t["mes"].unique())
+        mes = st.selectbox("Mes", list(reversed(meses)), key=f"exp_mes_{donde}", label_visibility="collapsed")
+        actual = t[t["mes"] == mes].copy()
+        anterior = t[t["mes"] == meses[meses.index(mes) - 1]] if meses.index(mes) > 0 else t.iloc[0:0]
+        previo = dict(zip(anterior["area"], anterior["promedio"]))
+        actual["vs mes anterior"] = [("—" if a not in previo or previo[a] is None else f"{p - previo[a]:+.2f}".replace(".", ","))
+                                     for a, p in zip(actual["area"], actual["promedio"])]
+        actual["aviso"] = ["⚠️ pocas respuestas: no sacar conclusiones" if n < POCAS else "" for n in actual["respuestas"]]
+        vista = actual.rename(columns={"area": "Área", "respuestas": "Respuestas", "promedio": "Promedio ★",
+                                       "pct_bajas_1_2_estrellas": "% de 1 y 2 ★", "motivos_principales": "Motivos más repetidos",
+                                       "aviso": "Aviso"}).drop(columns=["mes"])
+        st.dataframe(vista, hide_index=True, width="stretch")
+        st.caption(f"Con menos de {POCAS} respuestas en un área, una sola opinión mueve mucho el promedio. "
+                   "Las respuestas viejas, o las que no marcaron área, cuentan como \"Sin área\".")
+        if len(meses) >= 2:
+            evol = t.pivot_table(index="mes", columns="area", values="promedio")
+            st.markdown("**Cómo viene cada área (promedio por mes)**")
+            st.line_chart(evol)
+        else:
+            st.caption("La evolución aparece cuando haya más de un mes de opiniones.")
+        st.download_button("⬇️ Bajar Excel (tablas limpias para Power BI)", data=excel_resumen(df),
+                           file_name="experiencia_clientes_por_area.xlsx", key=f"exp_excel_{donde}",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+def mostrar(donde: str, abierto: bool = False, ver_contacto: bool = True) -> None:
+    """Resultados para Omar y Germán ROC: desplegable 😊 Experiencia de clientes (o a la vista, en su propia sección del ☰).
+    Germán ROC los ve sin nombre ni celular de los clientes (ver_contacto=False)."""
     with st.expander("😊 Experiencia de clientes", key=f"experiencia_{donde}", expanded=abierto):
         k = f"exp_periodo_{donde}"
         if not st.session_state.get(k):
             st.session_state[k] = "hoy"
+        # ⚠️ Opiniones de 1 o 2 estrellas de los últimos 3 días, arriba de todo (es lo que avisa la campanita)
+        malas = [c for c in resumen(_leer(), "3dias", registro.ahora())["comentarios"] if c["puntaje"] <= 2]
+        if malas:
+            st.markdown(f"**⚠️ {len(malas)} " + ("opinión baja" if len(malas) == 1 else "opiniones bajas") + " (1 o 2 estrellas) en los últimos 3 días**")
+            for c in malas[:10]:
+                st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
         st.segmented_control("Período", list(PERIODOS), key=k, format_func=PERIODOS.get,
                              label_visibility="collapsed", width="stretch")
         r = resumen(_leer(), st.session_state.get(k) or "hoy", registro.ahora())
         if not r["cantidad"]:
             st.caption("Todavía no hay opiniones en este período.")
+            _mostrar_resumen_mensual(_leer(), donde)
             return
         st.markdown(f"**{r['cantidad']} opiniones · promedio {str(r['promedio']).replace('.', ',')} de 5**")
         st.markdown("  ".join(f"{CARITAS[n]} **{r['por_puntaje'][n]}**" for n in CARITAS))
@@ -596,9 +744,10 @@ def mostrar(donde: str, abierto: bool = False) -> None:
             st.markdown("**📍 Por punto del salón (QR)**")
             for nombre_punto, (cant, prom) in sorted(r["por_punto"].items(), key=lambda x: -x[1][0]):
                 st.markdown(f"- {html.escape(nombre_punto)}: {cant} opiniones · promedio {str(prom).replace('.', ',')}")
-        _mostrar_que_mejorar(r)
+        _mostrar_que_mejorar(r, ver_contacto)
         _cartel_qr(donde)
         if r["comentarios"]:
             with st.expander(f"💬 Todos los comentarios · {len(r['comentarios'])}"):
                 for c in r["comentarios"][:30]:
-                    st.markdown(_linea_comentario(c), unsafe_allow_html=True)
+                    st.markdown(_linea_comentario(c, ver_contacto), unsafe_allow_html=True)
+        _mostrar_resumen_mensual(_leer(), donde)

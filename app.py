@@ -1702,8 +1702,10 @@ def secciones_del_perfil() -> list[str]:
         que = SECCIONES[clave][0]
         if que == "entrada":
             return ve("validar")
-        if que in ("tablero", "experiencia"):
+        if que == "tablero":
             return perfiles.yo(PERFIL) == "Omar"
+        if que == "experiencia":  # Edu, 27/12/2026: Germán ROC también ve las opiniones (sin nombre ni celular de los clientes)
+            return perfiles.yo(PERFIL) in ("Omar", "Germán")
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
 
     por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
@@ -5069,7 +5071,7 @@ def seccion_experiencia() -> None:
     with st.container(key="cuerpo_experiencia"):
         import experiencia
 
-        experiencia.mostrar("omar_menu", abierto=True)
+        experiencia.mostrar("omar_menu", abierto=True, ver_contacto=perfiles.yo(PERFIL) == "Omar")
 
 
 with zona_entrada:

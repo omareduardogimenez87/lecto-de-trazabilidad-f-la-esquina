@@ -236,3 +236,82 @@ def test_archivo_viejo_sin_area_se_actualiza_sin_perder_nada(tmp_path, monkeypat
     registro._anotar_experiencia(3, "x", tipo="detalle", area="Caja", motivos="Precio")
     df = registro.leer_experiencia()
     assert len(df) == 2 and df.iloc[0]["comentario"] == "Todo bien" and df.iloc[1]["area"] == "Caja"
+
+
+# ------------------------------------------------------------------ campanita y resumen por área (Edu, 27/12/2026)
+def _df_ejemplo():
+    f = lambda d: f"{d} 10:00:00"  # noqa: E731
+    filas = [  # fecha, puntaje, comentario, celular, nombre, contactar, tipo, punto, area, motivos
+        [f("05/12/2026"), "5", "", "", "", "", "carita", "", "", ""],      # vieja, sin área
+        [f("06/12/2026"), "2", "", "", "", "", "carita", "", "", ""],      # vieja, sin área, baja
+        [f("20/12/2026"), "1", "", "", "", "", "carita", "", "", ""],
+        [f("20/12/2026"), "1", "Mucha cola", "3851234567", "Ana", "SI", "detalle", "", "Caja", "Mucha espera | Precio"],
+        [f("21/12/2026"), "5", "", "", "", "", "carita", "", "", ""],
+        [f("21/12/2026"), "5", "Genial", "", "", "", "detalle", "", "Caja", "Buena atención"],
+        [f("22/12/2026"), "4", "", "", "", "", "carita", "", "", ""],
+    ]
+    return pd.DataFrame(filas, columns=registro.COLUMNAS_EXPERIENCIA)
+
+
+def test_resumen_por_area_cuenta_las_viejas_como_sin_area():
+    t = experiencia.por_area(_df_ejemplo())
+    dic = {(r.mes, r.area): r for r in t.itertuples()}
+    caja = dic[("2026-12", "Caja")]
+    assert caja.respuestas == 2 and caja.promedio == 3.0 and caja.pct_bajas_1_2_estrellas == 50.0
+    assert "Mucha espera (1)" in caja.motivos_principales and "Buena atención (1)" in caja.motivos_principales
+    sin = dic[("2026-12", "Sin área")]
+    assert sin.respuestas == 3 and round(sin.promedio, 2) == 3.67 and round(sin.pct_bajas_1_2_estrellas, 1) == 33.3
+    assert t["respuestas"].sum() == 5 and "3851234567" not in t.to_csv()
+
+
+def test_excel_en_tablas_limpias_sin_datos_personales():
+    import io
+
+    from openpyxl import load_workbook
+
+    wb = load_workbook(io.BytesIO(experiencia.excel_resumen(_df_ejemplo())))
+    assert wb.sheetnames == ["Resumen", "Motivos", "Respuestas"]
+    assert [c.value for c in wb["Resumen"][1]] == experiencia.COLUMNAS_RESUMEN and wb["Resumen"].tables
+    todo = " ".join(str(c.value) for ws in wb for fila in ws.iter_rows() for c in fila)
+    assert "3851234567" not in todo and "Ana" not in todo and "Mucha cola" not in todo
+
+
+def test_campanita_con_opiniones_bajas_recientes(tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    experiencia.olvidar()
+    assert experiencia.bajas_recientes() == ()
+    registro._anotar_experiencia(5)
+    registro._anotar_experiencia(2)
+    registro._anotar_experiencia(1, "no me gustó", "3851234567", "Ana", True, "detalle")  # el detalle no suma otra campanita
+    experiencia.olvidar()
+    ids = experiencia.bajas_recientes()
+    assert len(ids) == 1 and "3851234567" not in "".join(ids) and "Ana" not in "".join(ids)
+
+
+def test_german_ve_experiencia_sin_celular_de_clientes():
+    c = {"cuando": "20/12 10:00", "puntaje": 1, "texto": "Mucha cola", "celular": "3851234567", "nombre": "Ana",
+         "contactar": True, "area": "Caja", "motivos": "Mucha espera | Precio"}
+    con, sin = experiencia._linea_comentario(c, True), experiencia._linea_comentario(c, False)
+    assert "3851234567" in con and "Ana" in con
+    assert "3851234567" not in sin and "Ana" not in sin and "contacten" not in sin and "Caja" in sin and "Mucha espera, Precio" in sin
+
+
+def _entrar_con(clave, tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    experiencia.olvidar()
+    registro._anotar_experiencia(1)
+    registro._anotar_experiencia(1, "Mala atención", "3851234567", "Ana", True, "detalle", area="Caja", motivos="Mucha espera")
+    experiencia.olvidar()
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets.update(clave_app="mostra", clave_german="roc", clave_omar="omar1", entran_todos_los_perfiles=True)
+    at.run()
+    at.text_input(key="clave_ingresada").input(clave).run()
+    assert not at.exception
+    return at
+
+
+def test_omar_y_german_ven_la_campanita_de_opiniones_bajas(tmp_path, monkeypatch):
+    for clave in ("omar1", "roc"):
+        at = _entrar_con(clave, tmp_path, monkeypatch)
+        botones = [b.label for b in at.sidebar.button] + [e.label for e in at.sidebar.expander]
+        assert any("Experiencia de clientes" in b and "🔔" in b for b in botones), (clave, botones)
