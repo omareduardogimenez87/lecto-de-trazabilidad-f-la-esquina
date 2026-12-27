@@ -141,7 +141,7 @@ CSS = """<style>
 .st-key-en_linea { gap: .6rem !important; align-items: flex-start; }
 .el-fila { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .2rem; }
 .el-cara { position: relative; display: inline-flex; flex-direction: column; align-items: center;
-  font-size: .72rem; color: #33691E; line-height: 1.05; width: 3.3rem; text-align: center; }
+  font-size:.9rem; color: #33691E; line-height: 1.05; width: 3.3rem; text-align: center; }
 .el-cara .el-foto { position: relative; width: 2.6rem; height: 2.6rem; border-radius: 50%;
   border: 2px solid #43A047; background: #fff; display: flex; align-items: center; justify-content: center; }
 .el-cara .el-foto::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: .7rem; height: .7rem;

@@ -41,14 +41,14 @@ def quienes() -> list[str]:
 ESTILO = """<style>
 .block-container { max-width: 720px; padding-top: 1.2rem; padding-right: 1.6rem !important; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:not(:first-child) { min-width: 0 !important; flex: 1 1 0 !important; width: auto !important; }
-[class*="st-key-pl_"] pre { padding: .3rem .35rem !important; margin: 0 !important; font-size: .7rem; overflow-x: auto; }
-[class*="st-key-pl_"] pre, [class*="st-key-pl_"] pre code, [class*="st-key-pl_"] [data-testid="stCode"] * { font-size: .7rem !important; white-space: pre; line-height: 1.3 !important; font-weight: 700 !important; }
+[class*="st-key-pl_"] pre { padding: .3rem .35rem !important; margin: 0 !important; font-size:.9rem; overflow-x: auto; }
+[class*="st-key-pl_"] pre, [class*="st-key-pl_"] pre code, [class*="st-key-pl_"] [data-testid="stCode"] * { font-size:.9rem !important; white-space: pre; line-height: 1.3 !important; font-weight: 700 !important; }
 .st-key-pl_cabecera [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; }
 .st-key-pl_cabecera [data-testid="stColumn"]:first-child { flex: 0 0 2rem !important; min-width: 2rem !important; }
 .st-key-pl_cabecera [data-testid="stColumn"]:nth-child(2) { flex: 0 0 5.4rem !important; width: 5.4rem !important; }
 .st-key-pl_cabecera [data-testid="stColumn"]:nth-child(3) { flex: 0 0 6.7rem !important; width: 6.7rem !important; }
 .st-key-pl_cabecera [data-testid="stColumn"]:nth-child(4) { flex: 1 1 auto !important; }
-.st-key-pl_cabecera p { white-space: nowrap; font-size: .8rem !important; font-weight: 900 !important; color: #5D4037; line-height: 1.1 !important; }
+.st-key-pl_cabecera p { white-space: nowrap; font-size:.9rem !important; font-weight: 900 !important; color: #5D4037; line-height: 1.1 !important; }
 [class*="st-key-pl_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; align-items: center; gap: .3rem !important; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:first-child { flex: 0 0 2rem !important; min-width: 2rem !important; width: 2rem !important; }
 [class*="st-key-pl_"] { padding: .35rem .5rem !important; gap: .2rem !important; }
@@ -56,12 +56,12 @@ ESTILO = """<style>
   background: rgba(255, 241, 224, .97); box-shadow: 0 -2px 8px rgba(0,0,0,.18); }
 .st-key-pl_barra > div { max-width: 720px; margin: 0 auto; }
 .block-container { padding-bottom: 6rem !important; }
-[class*="st-key-pl_"] [data-testid="stColumn"]:last-child p { font-size: .85rem; font-weight: 800; margin: 0; }
+[class*="st-key-pl_"] [data-testid="stColumn"]:last-child p { font-size:.9rem; font-weight: 800; margin: 0; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(2) { flex: 0 0 5.4rem !important; width: 5.4rem !important; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(3) { flex: 0 0 6.7rem !important; width: 6.7rem !important; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(4) { flex: 1 1 auto !important; }
-[class*="st-key-pl_"] [data-testid="stColumn"] p { font-size: .8rem; margin: 0; line-height: 1.25; }
-[class*="st-key-pl_"] [data-testid="stColumn"]:last-child p { font-size: .85rem; font-weight: 800; }
+[class*="st-key-pl_"] [data-testid="stColumn"] p { font-size:.9rem; margin: 0; line-height: 1.25; }
+[class*="st-key-pl_"] [data-testid="stColumn"]:last-child p { font-size:.9rem; font-weight: 800; }
 [data-testid="stCaptionContainer"], [data-testid="stRadio"] label { font-weight: 700; }
 /* Fijo arriba al desplazar: el total, "¿Quién sos?" y los títulos de las columnas (Edu, 19/12/2026) */
 :has(> .st-key-pl_fijo) { position: sticky; top: 3.5rem; z-index: 60; background: #FFF3E0; }
@@ -75,7 +75,7 @@ ESTILO = """<style>
 .st-key-quien_pl_quien strong { font-size: 1.2rem; font-weight: 900; color: #5D4037; }
 .st-key-quien_pl_quien [data-testid="stWidgetLabel"] { display: none; }
 .st-key-quien_pl_quien [data-testid="stElementContainer"] { margin: 0 !important; }
-.st-key-quien_pl_quien button p { font-size: .85rem !important; font-weight: 900 !important; letter-spacing: 0 !important; }
+.st-key-quien_pl_quien button p { font-size:.9rem !important; font-weight: 900 !important; letter-spacing: 0 !important; }
 .st-key-quien_pl_quien button { min-height: 2.7rem; }
 .st-key-quien_pl_quien button p::before { width: 1.7em !important; height: 1.7em !important; margin-right: .25em !important; }
 .st-key-quien_pl_quien [data-testid="stButtonGroup"] > div:last-child { justify-content: flex-start !important; gap: .4rem; flex-wrap: wrap !important; }

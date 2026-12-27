@@ -1216,7 +1216,7 @@ if PERFIL and not EQUIPO_PUBLICO:
                 ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"
                 " width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; overflow: hidden; display: flex; align-items: center;"
                 " justify-content: center; }"
-                ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
+                ".sesion-perfil small { display: block; font-size:.9rem; color: #5b6b4a; line-height: 1.1; }"
                 ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
     # ¿Quién sos? apenas se pone la contraseña (pedido de Edu, 7/12/2026): se elige una vez, con las personas del
@@ -2389,7 +2389,7 @@ def nota_u_observacion() -> None:
     st.session_state.setdefault("mis_notas", [])
     if not usuario:
         return
-    st.markdown("<style>.st-key-nota button p { font-size: .85rem !important; color: #6b6b6b; }</style>",
+    st.markdown("<style>.st-key-nota button p { font-size:.9rem !important; color: #6b6b6b; }</style>",
                 unsafe_allow_html=True)
     with st.container(key="nota"):
         with st.popover("📝 Nota u observación"):
@@ -4495,7 +4495,7 @@ if consultas.ARCHIVO.exists():
             col_tit.markdown(
                 f'<div style="display:flex; align-items:center; gap:.7rem; margin-bottom:.2rem;">{avatar}'
                 f'<div><div style="font-size:1.2rem; font-weight:700; line-height:1.2;">{TITULO_AYUDANTE}</div>'
-                f'<div style="font-size:.85rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
+                f'<div style="font-size:.9rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
                 unsafe_allow_html=True,
             )
             with col_ayuda.popover("❓", help="¿Cómo se usa?"):
@@ -5064,7 +5064,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                           type="primary" if _activa else "secondary")
             if LINK_MOSTRADOR or WEB_LINK:
                 continue
-            st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
+            st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.9rem;">'
                         f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
                         f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
@@ -5123,7 +5123,7 @@ if PAGINA:
     st.markdown("<style>.cinta-fiestas, [data-testid='stElementContainer']:has(.cinta-fiestas) { display: none !important; }"
                 " [class*='st-key-desplegable_'] { display: none !important; }"  # la barra con el título de la sección sobra
                 " .st-key-volver_precios button { min-height: 2rem; padding: .1rem .7rem; width: auto; }"
-                " .st-key-volver_precios button p { font-size: .85rem !important; }</style>", unsafe_allow_html=True)
+                " .st-key-volver_precios button p { font-size:.9rem !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
       if WEB_LINK:  # sin 🏠 Inicio en el menú: así se vuelve al Asistente (Edu, 26/12/2026)
         st.button("◂ Volver al Asistente", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
@@ -5149,7 +5149,7 @@ def accesos_rapidos_abajo() -> None:
                               f" white-space: normal; line-height: 1.2; }}")
     with st.container(key="ir_menu", horizontal=True, horizontal_alignment="center"):
         st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,), width="stretch")
-    st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size: .85rem; font-weight: 700; color: #6b6b6b; }"
+    st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size:.9rem; font-weight: 700; color: #6b6b6b; }"
                 ".st-key-ir_a_cuadros > div { flex: 1 1 0 !important; min-width: 0 !important; }"
                                 ".st-key-ir_menu button { border-radius: 14px; min-height: 3.6rem; padding: .3rem 1.6rem; width: 100%;"
                 " border: 2px solid #8B5A9E66; background: linear-gradient(180deg, #f3ecf6, #ffffff); }"
@@ -5257,9 +5257,9 @@ VERSION = "1.1.1"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
 st.markdown("<style>[data-testid='stElementContainer']:has(.pie-version) { order: 9999; }</style>", unsafe_allow_html=True)
 st.markdown(
-    '<div class="pie-version" style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; '
+    '<div class="pie-version" style="text-align:center; color:#6b6b6b; font-size:.9rem; margin-top:2.5rem; padding-top:1rem; '
     'border-top:1px solid rgba(49,51,63,0.1);">Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code<br>'
-    f'<span style="font-size:0.72rem">Versión {VERSION}</span></div>',
+    f'<span style="font-size:.9rem">Versión {VERSION}</span></div>',
     unsafe_allow_html=True,
 )
 

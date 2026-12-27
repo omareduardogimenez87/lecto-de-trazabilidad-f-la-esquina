@@ -529,7 +529,7 @@ _ESTILO_PUBLICA = """<style>
 .stApp { background: #eef7f1; }
 .block-container { max-width: 30rem !important; padding-top: 1.2rem !important; }
 .pub-marca { text-align: center; font-family: Georgia, serif; color: #2f6b4f; font-weight: 700; font-size: 1.05rem; letter-spacing: .04em; }
-.pub-sub { text-align: center; color: #4b5b60; font-size: .85rem; margin-bottom: .8rem; }
+.pub-sub { text-align: center; color: #4b5b60; font-size:.9rem; margin-bottom: .8rem; }
 .pub-gracias { text-align: center; font-family: Georgia, serif; color: #2f6b4f; font-size: 1.7rem; font-weight: 700; padding: 2rem 0 .6rem; }
 .pub-gracias small { display: block; font-size: 1rem; font-weight: 400; color: #4b5b60; margin-top: .6rem; }
 </style>"""

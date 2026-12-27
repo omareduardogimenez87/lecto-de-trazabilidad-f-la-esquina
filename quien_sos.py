@@ -88,7 +88,7 @@ def botones(usuarios: dict[str, dict], prefijo: str = "usuario", al_elegir=None,
     for n, u in usuarios.items():
         sectores.setdefault(u.get("sector") or u.get("rol", ""), []).append(n)
 
-    reglas = f".st-key-quien_{prefijo} [data-testid='stWidgetLabel'] p {{ font-size: .8rem; color: #8B5A9E; font-weight: 600; }}"
+    reglas = f".st-key-quien_{prefijo} [data-testid='stWidgetLabel'] p {{ font-size:.9rem; color: #8B5A9E; font-weight: 600; }}"
     # Que el nombre no se corte en el celular ("Germán ROC", "Claudia S."): si no entra, baja a dos líneas.
     # Separados, uno en cada punta con espacio en el medio (pedido de Edu, 4/12/2026).
     reglas += (f".st-key-quien_{prefijo} [data-testid='stElementContainer']:has([data-testid='stButtonGroup']),"
