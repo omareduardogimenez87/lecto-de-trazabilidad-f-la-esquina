@@ -118,6 +118,7 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
     if aviso:
         st.warning(f"🔔 {aviso}")
 
+    cierre_arriba = bool(st.session_state.get("_cierre_abrir"))  # recién marcó la salida: el cierre va arriba del botón
     msg = st.session_state.pop("_marcaje_msg", None)
     if msg:
         ok, f = msg
@@ -126,6 +127,8 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
                        f"(GPS ±{f['precision_m']} m, a {f['distancia_m']} m del punto)")
         else:
             st.error(f"❌ No se marcó: {f['motivo']}")
+    if cierre_arriba:
+        _cierre_del_dia(usuario, ahora, registros)
     if punto is None:
         st.warning(f"Falta fijar el punto de la farmacia ({marcaje.DIRECCION}). Pasá por la puerta y tocá 📍 Fijar punto.")
     else:
@@ -144,7 +147,8 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
             (st.success if pm[0] else st.error)(pm[1])
         components.html(_pagina("#5b6ed6", "📍 FIJAR PUNTO AQUÍ", "fijar"), height=120)
 
-    _cierre_del_dia(usuario, ahora, registros)
+    if not cierre_arriba:
+        _cierre_del_dia(usuario, ahora, registros)
 
     # ---- hoja de horas
     st.subheader("📋 Hoja de horas")
@@ -154,8 +158,10 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
     filas = marcaje.hoja_semana(registros, usuario, lunes, ahora)
     rech = marcaje.rechazados(registros, usuario, lunes)
     st.caption(f"Del lunes {lunes.strftime('%d/%m')} al domingo {(lunes + dt.timedelta(days=6)).strftime('%d/%m')}")
-    st.dataframe([{"Día": f["dia"], "Entrada": f["entradas"], "Salida": f["salidas"], "Horas": f["horas"],
-                   "Aviso": f["aviso"], "GPS": f["gps"]} for f in filas], hide_index=True, width="stretch")
+    # En el celular cuatro columnas entran sin deslizar; el aviso va en la misma celda de Horas y el GPS queda en el Excel.
+    st.dataframe([{"Día": f["dia"], "Entrada": f["entradas"], "Salida": f["salidas"],
+                   "Horas": f["horas"] if f["horas"] != "—" or not f["aviso"] else f["aviso"]} for f in filas],
+                 hide_index=True, width="stretch")
     st.markdown(f"**Total de la semana:** {marcaje.texto_horas(sum((f['total'] for f in filas), dt.timedelta()))}")
     if rech:
         with st.expander(f"❌ Intentos rechazados ({len(rech)})"):
