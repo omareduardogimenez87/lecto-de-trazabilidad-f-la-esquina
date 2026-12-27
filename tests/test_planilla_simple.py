@@ -68,7 +68,7 @@ def test_planilla_abre_sin_contrasena_aunque_haya_perfiles(tmp_path, monkeypatch
     at.run()
     assert any("Trazabilidad para revisar" in m.value for m in at.markdown)
     html = " ".join(str(e.proto) for e in at.sidebar)
-    assert "Reporte a Germán" in html and "Equipo TI" in html and "Escáner de precios" not in html  # Edu, 19/12/2026
+    assert "Reportar a Germán" in html and "Equipo TI" in html and "Escáner de precios" not in html  # Edu, 19/12/2026
 
 
 def test_grupos_de_5_y_guardado_solo_al_abrir_otro(tmp_path, monkeypatch):
