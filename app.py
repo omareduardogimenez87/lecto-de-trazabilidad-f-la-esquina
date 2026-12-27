@@ -83,6 +83,7 @@ if not hasattr(registro, "aplicar_cambios_pedidos") or not hasattr(registro, "le
 import cache_seguro
 cache_seguro.renovar_version()  # una vez por pantalla, después de recargar módulos (27/12/2026)
 seccion_precios.nueva_pasada()  # "🧾 Imprimir la lista" una sola vez por pantalla
+seccion_precios.precalentar()  # Excel de ofertas, proveedores y 2x1 listos antes de abrirlos (27/12/2026)
 from lector.calidad import ESTADO_OK, ESTADO_OTRA_FOTO, estado, medir
 from lector.gs1 import gtin_es_valido
 from lector.imagen import abrir, analizar, fecha_de_la_foto, leer_codigos_de_producto, ocr_disponible
@@ -154,11 +155,9 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Aviso de carga (pedidos de Edu, 30/11/2026): la pantalla se difumina con un cartel violeta encima
-# mientras la app trabaja, y se va solo cuando termina.
-# - Al sacar o elegir una foto para leer: "Cargando, espere unos segundos".
-# - Al buscar en el Asistente (🔎, Enter, 🎤 o 📷): textos que van cambiando ("Buscando…", "Procesando…").
-# - Y en todos los buscadores y cargas de la app, cada uno con sus íconos y textos (ver REGLAS).
+# Aviso de espera (Edu, 30/11/2026; regla del 27/12/2026): la pantalla se difumina con un cartel violeta mientras la app
+# trabaja, y se va solo cuando termina. Aparece SOLO al grabar ("Se está guardando, aguardá unos instantes"), al leer
+# una foto o un código y al armar carteles. Elegir, abrir, tildar y buscar no muestran nada (ver REGLAS).
 # El código se agrega a la página de la app (no a este cuadro invisible) para que siga
 # funcionando aunque Streamlit vuelva a dibujar la pantalla.
 SCRIPT_CARGANDO = """
@@ -176,52 +175,28 @@ if (!doc.getElementById('script-cargando-v10')) {
     // Las claves (los formularios no llevan nombre en la página: se reconocen por la caja de la clave).
     const CLAVES = LUGAR('clave_ingresada, clave_farmaceutica_ingresada, clave_german_txt, clave_precios_txt, clave_validar_txt, clave_dialogo_, clave_precios_');
     // form: el botón de un formulario que tiene adentro esa caja.
+    // Regla de Edu (27/12/2026): elegir, abrir, tildar y buscar NO muestran ningún "cargando". El cartel aparece solo
+    // al GRABAR (una sola espera, con "Se está guardando, aguardá unos instantes") y al leer una foto o armar carteles,
+    // que son esperas que no se pueden evitar.
+    const GUARDA = ['💾 Se está guardando, aguardá unos instantes…'];
     const REGLAS = [
-      // 📬 Pedidos y novedades para Germán (van primero: sus claves también dicen "camara" y "galeria")
-      {tipo: 'clic', en: LUGAR('btn_ir_a_german'), textos: ['👋 Abriendo Pedidos para Germán…', '📥 Trayendo la bandeja…']},
-      {tipo: 'foto', en: LUGAR('g_camara_, g_galeria_'), espera: 20000, textos: ['🖼️ Adjuntando la foto…', '🗜️ Achicando la imagen…']},
-      {tipo: 'foto', en: LUGAR('g_escanear_'), espera: 20000, textos: ['📟 Leyendo el código del producto…', '🔖 Buscando el nombre…']},
-      {tipo: 'clic', en: LUGAR('btn_pedido'), textos: ['📢 Enviando el reporte…', '📬 Llegando al buzón de Germán…']},
-      {tipo: 'clic', en: LUGAR('volver_app'), textos: ['🏠 Volviendo a la app…']},
-      {tipo: 'clic', en: LUGAR('guardar_proceso_, finalizar_, reabrir_, archivar_, volver_'),
-       textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
-      {tipo: 'clic', en: LUGAR('estado_, borrar_'), textos: ['🗃️ Actualizando la bandeja…', '📌 Guardando el estado…']},
-      // Al filtrar o cambiar de lista en la bandeja de Germán, también el cartel (pedido de Edu, 2/12/2026).
-      {tipo: 'clic', en: LUGAR('tipo_bandeja, sector_bandeja, lista_bandeja'),
-       textos: ['🔎 Buscando los reportes…', '🗂️ Ordenando la bandeja…']},
-      // 📷 Leer fotos
-      {tipo: 'foto', en: LUGAR('camara, galeria, recamara_'), espera: 20000,
-       textos: ['Cargando, espere unos segundos', '🧬 Leyendo el DataMatrix…', '📅 Anotando lote y vencimiento…']},
-      {tipo: 'clic', en: LUGAR('guardar_todas'), textos: ['💾 Guardando las fotos…', '📤 Subiendo a la planilla…']},
-      {tipo: 'clic', en: LUGAR('guardar_, reemplazar_'), textos: ['💾 Guardando el registro…', '📤 Subiendo a la planilla…']},
-      // 📄 Registros (farmacéuticas)
-      {tipo: 'enter', en: LUGAR('buscar_'), textos: ['📄 Buscando en los registros…', '🔢 Revisando GTIN, serie y lote…']},
-      {tipo: 'clic', en: LUGAR('btn_volver'), textos: ['↩️ Volviendo a A Registrar…']},
-      {tipo: 'clic', en: LUGAR('pasar_revisados, guardar1_'), textos: ['✅ Marcando revisado…', '📦 Archivando en su mes…']},
-      // 🤖 Asistente La Esquina
-      {tipo: 'foto', en: LUGAR('foto_consulta'), espera: 20000,
-       textos: ['📸 Mirando la foto…', '🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
-      {tipo: 'foto', en: LUGAR('escanear'), espera: 20000, textos: ['🧮 Leyendo el código de barras…', '🧴 Buscando el producto…']},
-      {tipo: 'enter', en: LUGAR('buscador'),
-       textos: ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
-      {tipo: 'clic', en: LUGAR('buscador') + ' [data-testid="stFormSubmitButton"]', caja: LUGAR('buscador') + ' input',
-       textos: ['🔎 Buscando…', '⚙️ Procesando…', '💊 Revisando ofertas y cajones…', '🌐 Mirando la página web…', '⏳ Ya casi…']},
-      {tipo: 'clic', en: LUGAR('btn_nota'), textos: ['✍️ Enviando la nota…']},
-      {tipo: 'clic', en: LUGAR('borrar_nota_, resuelta_, enviar_nota_precios'), textos: ['✍️ Guardando la nota…']},
-      {tipo: 'clic', en: LUGAR('aprobar_, rechazar_, volver_borrador'), textos: ['✅ Guardando la decisión…', '🗂️ Actualizando la lista…']},
-      {tipo: 'clic', en: '[class*="_2_si"]', textos: ['🗑️ Eliminando…', '🧹 Limpiando la lista…']},
-      // 🏷️ Gestión de Precios
-      {tipo: 'clic', en: LUGAR('ir_a_precios'), textos: ['🏪 Abriendo Gestión de Precios…', '📃 Trayendo las listas…']},
-      {tipo: 'enter', en: LUGAR('pistola_'), textos: ['🏷️ Buscando el precio…', '💲 Armando la tarjeta…']},
-      {tipo: 'clic', en: LUGAR('agregar_por_linea'), textos: ['📥 Cargando en la tanda…', '🗒️ Sumando a la lista…']},
-      {tipo: 'clic', form: LUGAR('n_'), textos: ['📥 Cargando en la tanda…', '🗒️ Sumando a la lista…']},
-      {tipo: 'clic', en: LUGAR('descargar_carteles'), textos: ['🧾 Armando carteles…', '🖨️ Preparando para imprimir…']},
-      {tipo: 'enter', en: LUGAR('agrupar_buscar'), textos: ['🗂️ Agrupando las ofertas…', '🔤 Ordenando de la A a la Z…']},
-      {tipo: 'enter', en: LUGAR('borr_codigo_'), textos: ['📝 Buscando el código…', '📑 Revisando la lista…']},
-      {tipo: 'clic', form: LUGAR('b_prod_'), textos: ['📨 Enviando a Edu para validar…', '🕊️ Ya sale…']},
-      // 🔐 Claves y volver
-      {tipo: 'clic', form: CLAVES, textos: ['🔐 Verificando la clave…', '🔓 Abriendo…']},
-      {tipo: 'enter', en: CLAVES, textos: ['🔐 Verificando la clave…', '🔓 Abriendo…']},
+      // 📬 Reportes a Germán: adjuntar foto, leer código, enviar y guardar el estado
+      {tipo: 'foto', en: LUGAR('g_camara_, g_galeria_'), espera: 20000, textos: ['🖼️ Adjuntando la foto…']},
+      {tipo: 'foto', en: LUGAR('g_escanear_'), espera: 20000, textos: ['📟 Leyendo el código del producto…']},
+      {tipo: 'clic', en: LUGAR('btn_pedido'), textos: GUARDA},
+      {tipo: 'clic', en: LUGAR('guardar_proceso_, finalizar_, reabrir_, archivar_, estado_, borrar_'), textos: GUARDA},
+      // 📷 Leer fotos (Trazabilidad) y guardar
+      {tipo: 'foto', en: LUGAR('camara, galeria, recamara_'), espera: 20000, textos: ['📷 Leyendo la foto, esperá unos segundos…']},
+      {tipo: 'clic', en: LUGAR('guardar_todas, guardar_, reemplazar_, pasar_revisados, guardar1_'), textos: GUARDA},
+      // 🤖 Asistente: leer la foto o el código de barras
+      {tipo: 'foto', en: LUGAR('foto_consulta'), espera: 20000, textos: ['📸 Leyendo la foto…']},
+      {tipo: 'foto', en: LUGAR('escanear'), espera: 20000, textos: ['🧮 Leyendo el código de barras…']},
+      // Notas, decisiones y borrados
+      {tipo: 'clic', en: LUGAR('btn_nota, borrar_nota_, resuelta_, enviar_nota_precios, aprobar_, rechazar_'), textos: GUARDA},
+      {tipo: 'clic', en: '[class*="_2_si"]', textos: GUARDA},
+      // 🏷️ Gestión de Precios: armar los carteles y enviar a validar
+      {tipo: 'clic', en: LUGAR('descargar_carteles'), textos: ['🧾 Armando los carteles…']},
+      {tipo: 'clic', form: LUGAR('b_prod_'), textos: GUARDA},
     ];
     // Hora, clima de Santiago del Estero y mensaje de fiestas mientras carga (pedido de Edu, 19/12/2026).
     const COD = {0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',51:'🌦️',53:'🌦️',55:'🌦️',61:'🌧️',63:'🌧️',65:'🌧️',80:'🌦️',81:'🌧️',82:'⛈️',95:'⛈️',96:'⛈️',99:'⛈️'};
@@ -282,10 +257,11 @@ if (!doc.getElementById('script-cargando-v10')) {
       if (c) c.remove();
       c = document.createElement('div');
       c.id = 'aviso-cargando';
-      // Solo una animación, sin texto ni nombre (pedido de Edu, 18/12/2026): están en animaciones_carga.py.
+      // Una animación (animaciones_carga.py) y, desde el 27/12/2026, una sola línea: qué se está esperando.
       // Se alternan siempre: una distinta cada vez, sin repetir hasta que pasaron todas.
       const a = siguienteAnimacion();
       c.innerHTML = '<div class="aviso-caja"><div class="aviso-escena">' + a.html + '</div>'
+        + '<div class="aviso-texto">' + (textos && textos[0] ? textos[0] : '') + '</div>'
         + '<div class="aviso-info"><span id="aviso-hora"></span></div>'
         + (esNavidad() ? '<div class="aviso-fiesta" id="aviso-fiesta">' + fiesta() + '</div>' : '') + '</div>';
       document.body.appendChild(c);
@@ -334,20 +310,8 @@ if (!doc.getElementById('script-cargando-v10')) {
       const r = regla('foto', t);
       if (r) mostrar(r.textos, r.espera || 2500, t);
     }, true);
-    // Cualquier otro botón de la app también muestra el cartel (pedido de Edu, 2/12/2026): botones, opciones
-    // tipo píldora y los de los formularios. No: copiar, descargas, menús que solo se abren, ni la barra de arriba.
-    const GENERICO = {textos: ['⏳ Un momento…', '⚙️ Preparando todo…'], espera: 1500};
-    function botonDeLaApp(t) {
-      const b = t && t.closest && t.closest('button');
-      if (!b || b.disabled) return false;
-      if (!b.closest('[data-testid="stMain"], [data-testid="stDialog"], [data-testid="stPopoverBody"]')) return false;
-      if (b.closest('[data-testid="stCode"], [data-testid="stDownloadButton"], [data-testid="stPopover"], '
-                    + '[data-testid="stExpander"] summary, [data-testid="stFileUploader"], [role="tab"]')) return false;
-      return !!b.closest('[data-testid="stButton"], [data-testid="stFormSubmitButton"], [data-testid="stButtonGroup"]');
-    }
     document.addEventListener('click', e => {
-      let r = regla('clic', e.target);
-      if (!r && botonDeLaApp(e.target)) r = GENERICO;
+      const r = regla('clic', e.target);
       if (!r) return;
       if (r.caja) { const c = document.querySelector(r.caja); if (!c || !c.value.trim()) return; }
       mostrar(r.textos, r.espera || 2500, e.target);
@@ -371,6 +335,7 @@ if (!doc.getElementById('script-cargando-v10')) {
       border: 2px solid #8B5A9E; border-radius: 1.2rem; padding: 1.4rem 1.6rem 1.1rem; font-size: 1.2rem; font-weight: 700;
       text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);
       animation: aviso-late 1.8s ease-in-out infinite; }
+    #aviso-cargando .aviso-texto { font-size: 1.05rem; font-weight: 800; color: #4a2a57; margin: .1rem 0 .2rem; }
     #aviso-cargando .aviso-info { font-size: 1rem; font-weight: 700; color: #156c76; margin-top: .2rem; white-space: pre; }
     #aviso-cargando .aviso-fiesta { font-size: .95rem; font-weight: 800; color: #c62828; margin-top: .25rem; }
     #aviso-cargando .aviso-escena { position: relative; width: 12rem; height: 11rem; overflow: hidden; }
@@ -5280,6 +5245,13 @@ st.markdown(
     f'<span style="font-size:0.72rem">Versión {VERSION}</span></div>',
     unsafe_allow_html=True,
 )
+
+# Cambios de precio que Google no recibió (se anotan aparte): se reintentan en cada pantalla y, si siguen sin
+# guardarse, se avisa a la vista (27/12/2026). Nunca se pierden en silencio.
+if registro.CAMBIOS_SIN_GUARDAR and registro.reintentar_cambios_pendientes():
+    st.toast("⚠️ No se pudo anotar un cambio de precio. Se reintenta solo.", icon="⚠️")
+    st.warning(f"⚠️ Hay {len(registro.CAMBIOS_SIN_GUARDAR)} cambio(s) de precio sin anotar en el historial. "
+               "El precio quedó guardado; la app vuelve a intentar anotar el cambio sola.")
 
 # ✅ Cartel de "listo" de la última operación (si hubo una): ver animacion.py.
 animacion.mostrar()
