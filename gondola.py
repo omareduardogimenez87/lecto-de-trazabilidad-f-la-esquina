@@ -133,14 +133,20 @@ def _leer_fotos(archivos, ficha) -> None:
                 register_heif_opener()
             except Exception:
                 pass
-            codigos = leer_codigos_foto(Image.open(a))
+            img = Image.open(a)
+            codigos = leer_codigos_foto(img)
+            from lector import gondola_nombres
+            _, por_nombre = gondola_nombres.leer_foto(img)
         except Exception:
-            codigos = []
+            codigos, por_nombre = [], []
         nombre = f"Foto {len(grupos) + 1}"
+        if por_nombre:
+            st.session_state.setdefault("_gondola_nombres", {})[nombre] = por_nombre
+            st.toast(f"📝 {nombre}: leí {len(por_nombre)} nombre(s). Confirmalos abajo.")
         if codigos:
             grupos[nombre] = [{"codigo": c, "nombre": "", "copias": 1, "precio": None} for c in codigos]
             st.toast(f"📷 {nombre}: leí {len(codigos)} código(s) de barras.")
-        else:
+        elif not por_nombre:
             st.session_state.setdefault("_gondola_sin_leer", []).append(nombre)
 
 
@@ -150,17 +156,38 @@ def botones_foto(ficha) -> None:
     import streamlit.components.v1 as components
 
     ronda = st.session_state.get("_gondola_ronda", 0)
-    st.markdown("<style>.st-key-gond_botones [data-testid='stFileUploaderDropzone'] { flex-direction: column; padding: 1rem; }"
-                ".st-key-gond_botones [data-testid='stFileUploaderDropzoneInstructions'] { display: none; }"
-                ".st-key-gond_botones [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .5rem; }"
-                ".st-key-gond_botones [data-testid='stColumn'] { min-width: 0 !important; }"
-                ".st-key-gond_botones label p { font-size: .95rem; text-align: center; }"
-                ".st-key-gond_botones [data-testid='stFileUploaderDropzone'] { background: #f3ecf6; border: 2px solid #6A1B9A55; }"
-                ".st-key-gond_botones button { width: 100%; min-height: 3rem; font-size: 0 !important; }"
-                ".st-key-gond_botones button * { font-size: 0 !important; }"
-                ".st-key-gond_cam button::after { content: 'Sacar foto'; font-size: 1rem; }"
-                ".st-key-gond_gal button::after { content: 'Elegir fotos'; font-size: 1rem; }</style>",
-                unsafe_allow_html=True)
+    import base64
+
+    def icono(trazos: str) -> str:
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#ffffff"/>'
+               '<g fill="none" stroke="#6A1B9A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">'
+               + trazos + "</g></svg>")
+        return "url(data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode() + ")"
+
+    cam_svg = icono('<path d="M14 22h8l3-5h14l3 5h8a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V25a3 3 0 0 1 3-3z"/>'
+                    '<circle cx="32" cy="35" r="8"/>')
+    gal_svg = icono('<rect x="12" y="14" width="40" height="36" rx="4"/><circle cx="24" cy="26" r="4"/>'
+                    '<path d="M12 44l11-10 9 8 8-7 12 11"/>')
+    st.markdown(
+        "<style>"
+        ".st-key-gond_botones [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .7rem; }"
+        ".st-key-gond_botones [data-testid='stColumn'] { min-width: 0 !important; }"
+        ".st-key-gond_botones label, .st-key-gond_botones small, .st-key-gond_botones [data-testid='stFileUploaderDropzoneInstructions'],"
+        " .st-key-gond_botones [data-testid='stFileUploaderFile'] { display: none !important; }"
+        ".st-key-gond_botones [data-testid='stFileUploaderDropzone'] { position: relative; min-height: 10.5rem; padding: 0;"
+        " border: none; border-radius: 22px; color: #fff; box-shadow: 0 6px 16px rgba(106,27,154,.28); }"
+        ".st-key-gond_cam [data-testid='stFileUploaderDropzone'] { background: linear-gradient(160deg, #8E24AA, #5E1A8C); }"
+        ".st-key-gond_gal [data-testid='stFileUploaderDropzone'] { background: linear-gradient(160deg, #1E9AA8, #156C76); }"
+        ".st-key-gond_botones [data-testid='stFileUploaderDropzone']::before { content: ''; position: absolute; left: 50%; top: 1.2rem;"
+        " width: 4.4rem; height: 4.4rem; margin-left: -2.2rem; background-size: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }"
+        f".st-key-gond_cam [data-testid='stFileUploaderDropzone']::before {{ background-image: {cam_svg}; }}"
+        f".st-key-gond_gal [data-testid='stFileUploaderDropzone']::before {{ background-image: {gal_svg}; }}"
+        ".st-key-gond_botones [data-testid='stFileUploaderDropzone']::after { position: absolute; left: 0; right: 0; bottom: 1.1rem;"
+        " text-align: center; font-weight: 800; font-size: 1.15rem; line-height: 1.2; letter-spacing: .2px; }"
+        ".st-key-gond_cam [data-testid='stFileUploaderDropzone']::after { content: 'Sacar foto'; }"
+        ".st-key-gond_gal [data-testid='stFileUploaderDropzone']::after { content: 'Elegir de la galería'; }"
+        ".st-key-gond_botones button { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }"
+        "</style>", unsafe_allow_html=True)
     # La cámara: el input abre directo la cámara trasera (capture) como en el escáner de Precios.
     components.html("<script>const d=window.parent.document;function aj(){d.querySelectorAll('.st-key-gond_cam input[type=file]')"
                     ".forEach(i=>{if(i.getAttribute('capture')!=='environment')i.setAttribute('capture','environment');"
@@ -170,23 +197,58 @@ def botones_foto(ficha) -> None:
     with st.container(key="gond_botones"):
         c1, c2 = st.columns(2)
         with c1, st.container(key="gond_cam"):
-            cam = st.file_uploader("📷 Cámara", type=tipos, key=f"gond_cam_{ronda}")
+            cam = st.file_uploader("Cámara", type=tipos, key=f"gond_cam_{ronda}")
         with c2, st.container(key="gond_gal"):
-            gal = st.file_uploader("🖼️ Galería", type=tipos, accept_multiple_files=True, key=f"gond_gal_{ronda}")
+            gal = st.file_uploader("Galería", type=tipos, accept_multiple_files=True, key=f"gond_gal_{ronda}")
     archivos = ([cam] if cam is not None else []) + list(gal or [])
     if archivos:
         _leer_fotos(archivos, ficha)
         st.session_state["_gondola_ronda"] = ronda + 1  # vacía las fotos: no se guardan
         st.rerun()
-    st.caption("Leo solo **códigos de barras** visibles en la foto (se suman por código exacto). Lo que no tiene "
-               "código a la vista no se lee ni se adivina: mandame esa foto por el chat y la leo yo.")
+    st.caption("Leo el **texto de los envases** (nombres) y los **códigos de barras** visibles. Lo que el texto no "
+               "define (varias presentaciones) lo elegís vos; nada se suma solo ni se adivina. Para fotos difíciles, "
+               "mandame la foto por el chat y la leo yo.")
     if st.session_state.get("_gondola_sin_leer"):
-        st.warning("No encontré códigos de barras legibles en: " + ", ".join(st.session_state["_gondola_sin_leer"])
+        st.warning("No pude leer nombres ni códigos en: " + ", ".join(st.session_state["_gondola_sin_leer"])
                    + ". Probá de más cerca, derecha y con buena luz, o mandame la foto por el chat.")
-    if st.session_state.get("_gondola_fotos") and st.button("🧹 Borrar las fotos leídas", key="gond_borrar_fotos"):
+    if (st.session_state.get("_gondola_fotos") or st.session_state.get("_gondola_nombres")) and st.button("🧹 Borrar las fotos leídas", key="gond_borrar_fotos"):
         st.session_state.pop("_gondola_fotos", None)
         st.session_state.pop("_gondola_sin_leer", None)
+        st.session_state.pop("_gondola_nombres", None)
         st.rerun()
+
+
+def confirmar_nombres(plata) -> None:
+    """📝 Nombres leídos de la foto (OCR): cada marca trae sus presentaciones de Zafiro y se elige a mano.
+    Nada se suma solo; lo no elegido queda afuera. Lo elegido pasa a un grupo de la lista de abajo."""
+    import streamlit as st
+
+    por_foto = st.session_state.get("_gondola_nombres") or {}
+    if not por_foto:
+        return
+    st.markdown("### 📝 Nombres leídos: confirmá cada uno")
+    st.caption("Leí estas marcas en el texto de la foto. Elegí la presentación correcta de Zafiro; si no es, dejá "
+               "«— ninguna —». Nada se suma solo.")
+    for foto, cands in por_foto.items():
+        elegidas = []
+        with st.expander(f"📷 {foto} · {len(cands)} nombre(s) leído(s)", expanded=True):
+            for i, c in enumerate(cands):
+                ops = c["opciones"]
+                etiquetas = {o["ean"]: f"{o['descripcion'].replace('|', ' ').strip()} · {plata(float(o['precio']))}"
+                             for o in ops}
+                mas = f" (hay {c['total']} en total, muestro las {len(ops)} más parecidas)" if c["total"] > len(ops) else ""
+                e = st.selectbox(f"«{c['leido'].upper()}»{mas}", ["— ninguna —"] + list(etiquetas),
+                                 format_func=lambda k, et=etiquetas: k if k == "— ninguna —" else et[k],
+                                 key=f"gond_nom_{foto}_{i}")
+                if e != "— ninguna —":
+                    elegidas.append(e)
+            if st.button(f"✅ Pasar lo elegido de «{foto}» a la lista de abajo", key=f"gond_pasar_{foto}",
+                         type="primary", disabled=not elegidas):
+                grupos = st.session_state.setdefault("_gondola_fotos", {})
+                grupos[f"{foto} (por nombre)"] = [{"codigo": c, "nombre": "", "copias": 1, "precio": None}
+                                                  for c in dict.fromkeys(elegidas)]
+                st.session_state["_gondola_nombres"].pop(foto, None)
+                st.rerun()
 
 
 def mostrar(sumar, ficha, plata, sumar_a_mano) -> None:
@@ -201,6 +263,7 @@ def mostrar(sumar, ficha, plata, sumar_a_mano) -> None:
                     "(también se puede escribir `código ; precio` o `Nombre ; precio`).")
         st.code(ejemplo())
     botones_foto(ficha)
+    confirmar_nombres(plata)
     texto = st.text_area("Pegá acá los grupos", key="gondola_texto", height=150)
     arch = st.file_uploader("o subí el archivo (.csv, .txt, .xlsx)", type=["csv", "txt", "xlsx"], key="gondola_arch")
     grupos = {g: list(f) for g, f in st.session_state.get("_gondola_fotos", {}).items()}
@@ -221,6 +284,7 @@ def mostrar(sumar, ficha, plata, sumar_a_mano) -> None:
             precio = it["precio"] or (f or {}).get("precio")
             (con_precio if precio else sin_precio).append((it, f, precio))
         with st.expander(f"📦 {g} · {len(filas)} artículos" + (" ✅" if g in hechos else "")):
+            st.caption("📦 Stock: todavía no hay stock de Mitre cargado. Cuando esté, se va a mostrar acá.")
             for it, f, precio in con_precio:
                 nombre = (f"{f['producto']} {f.get('presentacion', '')}".strip() if f
                           else it["nombre"] or it["codigo"])
