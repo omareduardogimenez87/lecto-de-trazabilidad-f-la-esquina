@@ -43,7 +43,7 @@ def test_faltante_desde_la_ficha_abre_el_chat_con_el_producto(monkeypatch):
     import chat_german
     llamadas = []
     monkeypatch.setattr(chat_german, "_avisar", lambda nombre, codigo, id_: llamadas.append((nombre, codigo, id_)))
-    monkeypatch.setattr(ui.st, "session_state", {"ofertas_faltante": "7791234|CREMA X 50|1700000"})
+    monkeypatch.setattr(ui.st, "session_state", {"ofertas_faltante": "7791234|CREMA X 50|1700000", "chat_g_persona": "Johana Gallo"})
     ui._al_avisar_faltante()
     assert llamadas == [("CREMA X 50", "7791234", "")] and ui.st.session_state["ofertas_faltante"] == ""
     ui._al_avisar_faltante()  # vacío: no hace nada

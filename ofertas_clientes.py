@@ -130,7 +130,7 @@ def panel(listas: list[list], hoy: date, firma: tuple = (), modo: str = "cliente
     try:
         d = dict(datos(listas, hoy, firma))
         d["qr"] = carteles_qr() if modo == "clientes" else []
-        d["faltante"] = modo == "equipo" and bool(st.session_state.get("chat_g_persona"))  # sin chat con Germán, sin botón
+        d["faltante"] = modo == "equipo"
         if modo == "equipo" and impresos is not None:
             d = _sin_cartel(d, impresos)
     except Exception:
@@ -140,7 +140,7 @@ def panel(listas: list[list], hoy: date, firma: tuple = (), modo: str = "cliente
     st.markdown(ESTILO, unsafe_allow_html=True)
     with st.container(key=CLAVE):
         components.html(html_panel(d, modo), height=ALTO_EQUIPO if modo == "equipo" else ALTO)
-    if modo == "equipo" and d.get("faltante"):
+    if modo == "equipo":
         _entrada_faltante()
 
 
@@ -151,6 +151,9 @@ def _al_avisar_faltante() -> None:
     partes = str(texto).split("|")
     if len(partes) >= 2 and partes[0]:
         import chat_german
+        if not st.session_state.get("chat_g_persona"):
+            st.toast("El chat con Germán todavía no está listo: probá de nuevo en un momento.")
+            return
         chat_german._avisar(partes[1] or partes[0], partes[0], "")
 
 
