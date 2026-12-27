@@ -17,7 +17,7 @@ import io
 
 import streamlit as st
 
-from lector import registro
+from lector import fotos_drive, registro
 
 MARCA = "@fotos"
 LADO = 1200
@@ -64,11 +64,28 @@ def _lugar(crear: bool = False):
     return hoja
 
 
+def _drive_listo() -> bool:
+    """Drive se usa solo si están los Secrets fotos_drive_url y fotos_drive_clave; si no, todo sigue en la planilla."""
+    if not fotos_drive.activo():
+        try:
+            fotos_drive.configurar_desde(st.secrets.to_dict())
+        except Exception:
+            pass
+    return fotos_drive.activo()
+
+
 @registro.con_reintentos
 def guardar(id_pedido: str, grande: str) -> str:
-    """Guarda la foto grande del reporte y devuelve la marca que queda en el reporte ("" si no había foto)."""
+    """Guarda la foto grande del reporte y devuelve la marca que queda en el reporte ("" si no había foto).
+    Con Drive configurado la foto va a la carpeta privada de Edu y en la pestaña queda solo "drive:<id>"; si Drive falla,
+    cae a la planilla como siempre."""
     if not grande:
         return ""
+    if _drive_listo():
+        try:
+            grande = fotos_drive.subir(base64.b64decode(grande), id_pedido)
+        except Exception as e:
+            fotos_drive.ultimo_error = str(e)[:200]
     filas = [[id_pedido, str(i), grande[p:p + TROZO]] for i, p in enumerate(range(0, len(grande), TROZO))]
     lugar = _lugar(crear=True)
     if isinstance(lugar, registro.Path):
@@ -100,11 +117,22 @@ def _leer_trozos(id_pedido: str) -> str:
     return "".join(t for _, t in partes)
 
 
+def finalizada(id_pedido: str) -> None:
+    """Reporte finalizado: avisa a Drive que su foto ya se puede limpiar si falta espacio."""
+    if _drive_listo():
+        texto = _leer_trozos(id_pedido)
+        if fotos_drive.es_de_drive(texto):
+            fotos_drive.finalizada(texto)
+
+
 def leer(id_pedido: str, foto: str) -> bytes | None:
     """La foto de un reporte, lista para mostrar. `foto` es lo que quedó en el reporte: la marca (foto grande) o la foto
     chica de los reportes viejos (base64 directo). None si no se encuentra."""
     try:
         texto = _leer_trozos(id_pedido) if foto == MARCA else foto
+        if fotos_drive.es_de_drive(texto):
+            _drive_listo()
+            return fotos_drive.leer(texto)
         return base64.b64decode(texto) if texto else None
     except Exception:
         return None
