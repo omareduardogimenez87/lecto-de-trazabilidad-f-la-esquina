@@ -3059,7 +3059,21 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas > * { flex: 1 1 100%; min-width: 0; }
 .st-key-consultas > :has(> .st-key-reloj_visible) { flex: 0 0 auto; width: auto !important; }
 .st-key-consultas > :has(> .st-key-encabezado_asistente) { flex: 1 1 100%; width: auto !important; }  /* renglón finito arriba del buscador (Edu, 24/12/2026) */
-.st-key-consultas > :has(> .st-key-icono_qr) { flex: 0 0 auto; width: auto !important; }  /* ícono de los QR (Edu, 24/12/2026): entre el reloj y el encabezado */
+.st-key-consultas > :has(> .st-key-icono_qr) { flex: 0 0 auto; width: 166px !important; }  /* ícono de los QR (Edu, 24/12/2026): al lado del reloj, del MISMO tamaño (Edu, 27/12/2026) */
+.st-key-consultas > :has(> .st-key-icono_qr) .st-key-icono_qr { width: 100%; min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* Reloj a la izquierda y QR a la derecha en la MISMA línea (también en el celular): lo demás va debajo, aunque esté antes en la pantalla. */
+.st-key-consultas > * { order: 3; }
+.st-key-consultas > :has(> .st-key-reloj_visible), .st-key-consultas .st-key-ofertas_clientes { order: 1; }
+.st-key-consultas > :has(> .st-key-icono_qr) { order: 2; }
+.st-key-consultas > :has(> .st-key-reloj_visible[style*="display: none"]) { display: none !important; }  /* mientras la oferta ocupa su lugar, el reloj no deja un hueco */
+@media (max-width: 640px) {
+  .st-key-consultas { column-gap: 0 !important; }
+  .st-key-consultas > :has(> .st-key-reloj_visible):not(:has(> .st-key-reloj_visible.grande)), .st-key-consultas > :has(> .st-key-icono_qr),
+  .st-key-consultas .st-key-ofertas_clientes { flex: 0 0 50% !important; max-width: 166px; min-width: 0; width: auto !important; }
+  .st-key-consultas .st-key-reloj_visible:not(.grande) iframe, .st-key-consultas .st-key-ofertas_clientes iframe { width: 100% !important; }
+  [data-testid="stMainBlockContainer"] { padding-bottom: 7rem !important; }  /* el ícono del chat no tapa el escáner al llegar al final */
+  .st-key-chat_flotante { bottom: 10px !important; }
+}
 .st-key-icono_qr button { padding: .15rem .5rem; min-height: 0; }
 .st-key-consultas .st-key-icono_qr button { padding: .4rem .8rem; font-size: 1.15rem; }
 .st-key-consultas .st-key-icono_qr button::before { width: 3.6rem !important; height: 2rem !important; }
@@ -3225,6 +3239,9 @@ if (guardada && Date.now() - guardada.t < 60000 && VISTAS.indexOf(guardada.id) >
 // El reloj de la esquina se re-mide un instante después (el celular termina de acomodar las columnas)
 setTimeout(() => { if (vista === 0) mostrar(0); }, 400); setTimeout(() => { if (vista === 0) mostrar(0); }, 1500);
 __CLIMA__
+(function(){ const r = document.getElementById('raiz'); if (!r) return;
+  function ajustar(){ r.style.zoom = Math.min(.71, Math.max(.4, (window.innerWidth - 2) / 230)); }  // en el celular angosto, el reloj entra en media fila
+  ajustar(); window.addEventListener('resize', ajustar); })();
 </script>"""
 # Cielo animado dentro del reloj (Edu, 27/12/2026): fondo según el momento del día (amanecer, día, atardecer, noche, con el
 # sol o la luna recorriendo el cielo) y el clima de Santiago del Estero (nubes, niebla, llovizna, lluvia, tormenta con rayos).
@@ -4392,7 +4409,7 @@ def _lector_con_barras() -> None:
 
 
 ESTILO_FILA_RELOJ = """<style>
-.st-key-fila_flechas [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; align-items: flex-start; gap: .3rem; }
+.st-key-fila_flechas [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; align-items: stretch; gap: .3rem; }  /* las dos columnas del mismo alto: el QR queda centrado frente al reloj */
 .st-key-fila_flechas [data-testid='stColumn'] { min-width: 0 !important; }
 .st-key-fila_flechas .kiosco-flechas { margin: 0; }
 .st-key-fila_flechas .st-key-icono_qr { width: 100%; display: flex; flex-direction: column; align-items: center; margin-top: .8rem; }
@@ -4405,6 +4422,7 @@ ESTILO_FILA_RELOJ = """<style>
 @media (max-width: 640px) { .st-key-fila_flechas { margin-bottom: .4rem; } }  /* lugar para el rótulo bajo el ícono de QR */
 .st-key-fila_flechas { margin-bottom: .4rem; max-width: 40rem; margin-left: auto; margin-right: auto; }  /* en PC, QR y reloj junto al ancho del escáner */
 .st-key-fila_flechas .st-key-reloj_visible { margin-top: -.4rem; }
+.st-key-fila_flechas .st-key-icono_qr { min-height: 241px; justify-content: center !important; }  /* el QR del mismo tamaño que el reloj */
 .st-key-fila_flechas .st-key-reloj_visible [data-testid="stElementContainer"] { height: auto !important; }  /* que la fila ocupe todo el reloj, con los mini íconos y la nota */
 /* calculadora / calendario a la vista (Edu, 27/12/2026): se ve SOLO la herramienta, centrada, sin el panel blanco gigante de antes */
 .st-key-fila_flechas .st-key-reloj_visible.grande iframe { position: fixed !important; z-index: 1000; left: 50% !important; right: auto !important;
@@ -4527,13 +4545,13 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
         st.markdown(ESTILO_FILA_RELOJ, unsafe_allow_html=True)
         with st.container(key="fila_flechas"):
             # Edu, 24/12/2026: sin las flechas rojas; el QR a la izquierda y el reloj a la derecha, parejos y completos
-            _izq, _der = st.columns(2)
+            _izq, _der = st.columns(2)  # Edu, 27/12/2026: reloj a la izquierda y QR a la derecha, del mismo tamaño y en la misma línea
             with _izq:
-                _icono_qr(True, False)
-            with _der:
                 with st.container(key="reloj_clientes"):
                     _reloj(con_clima=True, con_qr=False)
                 _panel_ofertas("clientes")  # afuera de reloj_clientes: ese contenedor se esconde cuando le toca a las ofertas
+            with _der:
+                _icono_qr(True, False)
     with st.container(key="pistola_verificador"):
         _caja_pistola("Escaneá o escribí el nombre", al_cambiar=_al_consultar, barras=True)
     # Felices Fiestas y la marca de la sucursal, debajo del reloj (Edu, 19/12/2026)
