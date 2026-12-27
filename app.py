@@ -1298,7 +1298,17 @@ const w = window.parent, doc = w.document;
 if (!w.__cierraMenu2) {
   w.__cierraMenu2 = true;
   doc.addEventListener("click", (e) => {
-    if (w.innerWidth > 800 || !e.target.closest) return;
+    if (!e.target.closest) return;
+    // Edu, 27/12/2026: también en la PC, y al tocar una opción del área de trabajo (ej. elegir un mensaje de la bandeja)
+    // el menú se pliega para dar lugar; "☰ Menú" queda a la vista para volver a abrirlo.
+    const trabajo = e.target.closest("[data-testid='stMain'] button, [data-testid='stMain'] [role='button'], [data-testid='stMain'] summary, [data-testid='stMain'] a");
+    if (trabajo && !trabajo.closest("[data-testid='stSidebar']")) {
+      setTimeout(() => {
+        const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
+        if (b && b.offsetParent !== null) b.click();
+      }, 250);
+      return;
+    }
     const t = e.target.closest("[data-testid='stSidebar'] button, [data-testid='stSidebar'] a");
     if (!t || t.closest("summary, .st-key-menu_instaladores, [data-testid='stPopover'], [data-testid='stPopoverButton'], [data-testid='stSidebarCollapseButton'], [data-testid='stDownloadButton']")) return;
     setTimeout(() => {
@@ -1323,11 +1333,15 @@ if (!w.__reposoMenu) {
   }, 2000);
 }
 </script>""", height=0)
+    # Edu, 27/12/2026: el menú arranca plegado también en la PC (una vez por sesión), en la app principal y en todos los links.
+    if not st.session_state.get("_menu_plegado_inicio"):
+        st.session_state["_menu_plegado_inicio"] = True
+        st.session_state["_cerrar_menu"] = True
     if st.session_state.pop("_cerrar_menu", False):
         components.html("""<script>
 /* __NONCE__ */
 const doc = window.parent.document;
-if (window.parent.innerWidth <= 800) {
+{
   let n = 0;
   const t = setInterval(() => {
     const b = doc.querySelector("[data-testid='stSidebarCollapseButton'] button");
