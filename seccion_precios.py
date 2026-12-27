@@ -3308,12 +3308,77 @@ function pintarCielo() {
     }
   }
   el.innerHTML = h;
+  fondoPagina(f, w, calor, frio, x, y, col, tapado, clave);
+}
+// Fondo difuminado detrás de TODA la pantalla (Edu, 27/12/2026): una capa fija muy tenue entre el fondo de la app y el contenido
+// (los paneles con texto, precios y campos conservan su fondo). No captura toques ni cambia tamaños. Los animales van por el borde de abajo.
+const FONDO_CSS = `#cielo-fondo { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; contain:strict; }
+#cielo-fondo .fp-c { position:absolute; inset:0; }
+#cielo-fondo .fp-c > * { filter:blur(1.5px); }
+#cielo-fondo.quieto *, #cielo-fondo.quieto { animation-play-state:paused !important; }
+#cielo-fondo .fp-sol { position:absolute; width:120px; height:120px; margin:-60px 0 0 -60px; border-radius:50%; background:radial-gradient(circle,#fff6c4,#ffcf4d 60%,rgba(255,190,40,0)); animation:fp-pulso 6s ease-in-out infinite; }
+#cielo-fondo .fp-sol.grande { width:200px; height:200px; margin:-100px 0 0 -100px; background:radial-gradient(circle,#fff0b0,#ff9f1c 60%,rgba(255,120,20,0)); }
+#cielo-fondo .fp-luna { position:absolute; width:80px; height:80px; margin:-40px 0 0 -40px; border-radius:50%; background:#f7f4d4; box-shadow:0 0 40px 14px rgba(247,244,212,.5); }
+#cielo-fondo .fp-nube { position:absolute; left:0; height:34px; border-radius:30px; animation:fp-viaja linear infinite; }
+#cielo-fondo .fp-nube:before, #cielo-fondo .fp-nube:after { content:''; position:absolute; background:inherit; border-radius:50%; }
+#cielo-fondo .fp-nube:before { left:14%; top:-55%; width:42%; height:150%; }
+#cielo-fondo .fp-nube:after { left:46%; top:-35%; width:34%; height:120%; }
+#cielo-fondo .fp-gota { position:absolute; top:-30px; width:2px; height:20px; background:#cfe6ff; transform:rotate(12deg); animation:fp-cae linear infinite; }
+#cielo-fondo .fp-copo { position:absolute; top:-10px; border-radius:50%; background:#fff; animation:fp-nevar linear infinite; }
+#cielo-fondo .fp-est { position:absolute; border-radius:50%; background:#fff; animation:fp-brillo 3s ease-in-out infinite; }
+#cielo-fondo .fp-niebla { position:absolute; left:-10vw; width:120vw; height:60px; border-radius:30px; background:rgba(255,255,255,.7); animation:fp-niebla ease-in-out infinite alternate; }
+#cielo-fondo .fp-ani { position:absolute; left:0; bottom:6px; font-size:34px; line-height:1; }
+#cielo-fondo .fp-ping { animation:fp-cruza-ping 40s linear infinite; }
+#cielo-fondo .fp-igua { animation:fp-cruza-igua 28s linear infinite; }
+#cielo-fondo .fp-llama { position:absolute; bottom:-6px; font-size:30px; animation:fp-llamear .5s ease-in-out infinite alternate; }
+@keyframes fp-viaja { from { transform:translateX(-300px); } to { transform:translateX(110vw); } }
+@keyframes fp-cae { from { transform:translateY(0) rotate(12deg); } to { transform:translateY(112vh) rotate(12deg); } }
+@keyframes fp-nevar { from { transform:translate(0,0); } to { transform:translate(40px,112vh); } }
+@keyframes fp-brillo { 0%, 100% { opacity:.25; } 50% { opacity:1; } }
+@keyframes fp-niebla { from { transform:translateX(-4vw); } to { transform:translateX(4vw); } }
+@keyframes fp-pulso { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.07); } }
+@keyframes fp-llamear { from { transform:scale(.85,.9); } to { transform:scale(1.15,1.2); } }
+@keyframes fp-cruza-ping { 0% { transform:translateX(105vw); } 25% { transform:translateX(-60px); } 100% { transform:translateX(-60px); } }
+@keyframes fp-cruza-igua { 0% { transform:translateX(-60px); } 22% { transform:translateX(105vw); } 100% { transform:translateX(105vw); } }
+@media (prefers-reduced-motion: reduce) { #cielo-fondo * { animation:none !important; } }`;
+function fondoPagina(f, w, calor, frio, x, y, col, tapado, clave) {
+  let doc, app;
+  try { doc = window.parent.document; app = doc.querySelector('[data-testid="stApp"]'); } catch (e) { return; }
+  if (!app) return;
+  if (!doc.getElementById('cielo-fondo-css')) { const st = doc.createElement('style'); st.id = 'cielo-fondo-css'; st.textContent = FONDO_CSS; doc.head.appendChild(st); }
+  let capa = doc.getElementById('cielo-fondo');
+  if (!capa) { capa = doc.createElement('div'); capa.id = 'cielo-fondo'; capa.setAttribute('aria-hidden', 'true'); app.appendChild(capa); }
+  if (capa.dataset.clave === clave) return;  // misma escena: no se reinicia la animación
+  capa.dataset.clave = clave;
+  const clientes = /consulta(-clientes)?(&|$)/.test(window.parent.location.search);  // Consulta clientes ya tiene su foto de fondo: más tenue
+  capa.style.opacity = clientes ? '.16' : '.2';
+  const oscuro = f === 'noche' || w === 'tormenta';
+  const nubeCol = oscuro ? '#56688c' : (w === 'lluvia' || w === 'llovizna' || w === 'tormenta' ? '#9fb0b8' : '#ffffff');
+  let h = '<div class="fp-c" style="background:linear-gradient(180deg,' + col[0] + ',' + col[1] + ')"></div><div class="fp-c">';
+  if (f === 'noche' && !tapado) for (let i = 0; i < 20; i++) h += '<i class="fp-est" style="left:' + (i * 53 % 100) + '%;top:' + (i * 37 % 60) + '%;width:' + (2 + i % 3) + 'px;height:' + (2 + i % 3) + 'px;animation-delay:-' + (i * .7).toFixed(1) + 's"></i>';
+  if (f === 'noche') h += '<div class="fp-luna" style="left:' + x + '%;top:' + (y * .7) + '%;opacity:' + (tapado ? .4 : 1) + '"></div>';
+  else h += '<div class="fp-sol' + (calor ? ' grande' : '') + '" style="left:' + x + '%;top:' + (y * .7) + '%;opacity:' + (tapado ? .4 : 1) + '"></div>';
+  const cant = {sereno: 0, parcial: 2, nublado: 4, niebla: 0, llovizna: 3, lluvia: 4, tormenta: 5}[w];
+  for (let i = 0; i < cant; i++) h += '<div class="fp-nube" style="width:' + (150 + i * 40 % 120) + 'px;top:' + (6 + i * 17 % 40) + '%;background:' + nubeCol + ';animation-duration:' + (70 + i * 23 % 50) + 's;animation-delay:-' + (i * 19 % 70) + 's"></div>';
+  if (w === 'niebla') for (let i = 0; i < 3; i++) h += '<div class="fp-niebla" style="top:' + (25 + i * 22) + '%;animation-duration:' + (16 + i * 5) + 's"></div>';
+  const gotas = frio ? 0 : ({llovizna: 14, lluvia: 30, tormenta: 40}[w] || 0);
+  for (let i = 0; i < gotas; i++) h += '<i class="fp-gota" style="left:' + (i * 41 % 100) + '%;animation-duration:' + (w === 'llovizna' ? 1.8 : 1.1 + (i % 4) * .1).toFixed(2) + 's;animation-delay:-' + ((i * .37) % 1.5).toFixed(2) + 's"></i>';
+  if (frio) {
+    for (let i = 0; i < 30; i++) h += '<i class="fp-copo" style="left:' + (i * 37 % 100) + '%;width:' + (4 + i % 4) + 'px;height:' + (4 + i % 4) + 'px;animation-duration:' + (7 + (i % 5)) + 's;animation-delay:-' + ((i * .9) % 9).toFixed(1) + 's"></i>';
+    h += '<div class="fp-ani fp-ping">&#128039;<u style="position:absolute;left:5px;top:14px;width:22px;height:6px;border-radius:3px;background:#e53935"></u></div>';
+  }
+  if (calor === 2) {
+    for (let i = 0; i < 12; i++) h += '<i class="fp-llama" style="left:' + (4 + i * 8.3) + '%;font-style:normal;animation-delay:-' + (i * .21).toFixed(2) + 's">&#128293;</i>';
+    h += '<div class="fp-ani fp-igua"><span style="display:inline-block;transform:scaleX(-1)">&#129422;</span></div>';
+  }
+  capa.innerHTML = h + '</div>';
 }
 pintarCielo(); setInterval(pintarCielo, 30000);
 // Edu, 27/12/2026: el fondo no distrae. Mientras alguien escribe en la página, el cielo queda quieto.
 setInterval(function () {
   try { const a = window.parent.document.activeElement, e = !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName);
-    document.getElementById('cielo').classList.toggle('quieto', e); } catch (x) {}
+    document.getElementById('cielo').classList.toggle('quieto', e);
+    const c = window.parent.document.getElementById('cielo-fondo'); if (c) c.classList.toggle('quieto', e); } catch (x) {}
 }, 700);
 """
 _CIELO_ESTILO = """<style>
