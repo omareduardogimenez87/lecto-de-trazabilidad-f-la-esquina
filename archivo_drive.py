@@ -89,7 +89,8 @@ def mostrar() -> None:
         st.info("☁️ Esto se activa cuando están cargados los Secrets de Drive (fotos_drive_url y fotos_drive_clave).")
         return
     st.caption("Todo queda privado en tu Drive y no se borra solo. Acá no subas padrones, DNI ni recetas.")
-    t1, t2, t3, t4 = st.tabs(["💾 Respaldo Zafiro", "🗂️ Historial de Excel", "🖨️ Carteles PDF", "📚 Manuales"])
+    t1, t2, t3, t4, t5 = st.tabs(["💾 Respaldo Zafiro", "🗂️ Historial de Excel", "🖨️ Carteles PDF", "📚 Manuales",
+                                  "🧾 Recibos"])
     with t1:
         st.caption("La última lista de precios de Zafiro y las ofertas, para abrirlas desde el celular si se cae Zafiro.")
         if st.button("💾 Respaldar ahora", key="arch_respaldar", type="primary"):
@@ -110,3 +111,13 @@ def mostrar() -> None:
         st.caption("Manuales y circulares de obras sociales, con el original a mano.")
         _subir("Manuales", ["pdf", "docx", "png", "jpg", "jpeg"], con_prefijo_de_fecha=False)
         _lista("Manuales")
+    with t5:
+        st.caption("Recibos de sueldo de los reclamos: se borran solos al resolverse y, si no, a los 2 meses. "
+                   "Acá no se ven nombres ni fotos, solo la cantidad.")
+        n = len(fotos_drive.listar("Recibos", 200))
+        st.write(f"Recibos guardados en Drive: **{n}**")
+        if n and st.checkbox("Quiero borrarlos todos ahora", key="arch_recibos_ok") and \
+                st.button("🗑️ Borrar todos los recibos", key="arch_recibos_borrar"):
+            malos = sum(not fotos_drive.borrar(fotos_drive.PREFIJO + r["id"], definitivo=True)
+                        for r in fotos_drive.listar("Recibos", 200))
+            st.warning(f"No pude borrar {malos}. Probá de nuevo.") if malos else st.success("Borrados.")

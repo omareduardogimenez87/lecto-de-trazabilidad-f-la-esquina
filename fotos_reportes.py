@@ -150,7 +150,59 @@ def guardar_recibo(id_pedido: str, grande: str) -> str:
     if not grande:
         return ""
     borrar_recibos([id_pedido])
-    return guardar(RECIBO + id_pedido, grande, uso="Recibos")
+    marca = guardar(RECIBO + id_pedido, grande, uso="Recibos")
+    _poner_fecha(RECIBO + id_pedido)
+    return marca
+
+
+DIAS_TOPE = 60  # un recibo sin resolver se borra a los 2 meses desde que se subió
+DIAS_AVISO = 7  # se avisa en la bandeja de Germán ROC unos días antes
+
+
+def _poner_fecha(clave: str) -> None:
+    """Anota (en la 4.ª columna de la primera fila de ese recibo) el día en que se subió, para el tope de 2 meses."""
+    hoy = registro.ahora().strftime("%Y-%m-%d")
+    lugar = _lugar()
+    if isinstance(lugar, registro.Path):
+        import csv
+        valores = _filas()
+        for r in valores[1:]:
+            if r and r[0] == clave and len(r) < 4:
+                r.append(hoy)
+        with open(lugar, "w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f, delimiter=";").writerows(valores)
+    else:
+        valores = lugar.get_all_values()
+        for i, r in enumerate(valores, start=1):
+            if r and r[0] == clave:
+                lugar.update_cell(i, 4, hoy)
+    _leer_trozos.clear()
+
+
+def dias_de_recibos() -> dict[str, int]:
+    """{id del reclamo: días desde que se subió el recibo} (de la planilla; los de Drive también se anotan acá)."""
+    import datetime as dt
+    hoy = registro.ahora().date()
+    salida = {}
+    for r in _filas()[1:]:
+        if len(r) >= 4 and r[0].startswith(RECIBO) and r[3]:
+            try:
+                clave = r[0][len(RECIBO):]
+                salida[clave] = max(salida.get(clave, 0), (hoy - dt.date.fromisoformat(r[3])).days)
+            except ValueError:
+                pass
+    return salida
+
+
+def recibos_por_vencer() -> list[str]:
+    """Reclamos cuyo recibo se borra solo en DIAS_AVISO días o menos: para avisar en la bandeja de Germán ROC."""
+    return [i for i, d in dias_de_recibos().items() if DIAS_TOPE - DIAS_AVISO <= d < DIAS_TOPE]
+
+
+def borrar_recibos_vencidos() -> int:
+    """Borra los recibos que pasaron el tope (por si nadie los resolvió). Devuelve cuántos quedaron sin borrar."""
+    viejos = [i for i, d in dias_de_recibos().items() if d >= DIAS_TOPE]
+    return borrar_recibos(viejos) if viejos else 0
 
 
 def leer_recibo(id_pedido: str) -> bytes | None:
@@ -218,5 +270,6 @@ def recibos_sin_borrar(ids_finalizados: list[str]) -> int:
 
 def reintentar_borrados(ids_finalizados: list[str]) -> int:
     """Vuelve a borrar los recibos de reclamos finalizados que quedaron. Devuelve cuántos siguen sin poder borrarse."""
+    borrar_recibos_vencidos()
     pendientes = [i for i in ids_finalizados if (RECIBO + i) in {r[0] for r in _filas()[1:] if r}]
     return borrar_recibos(pendientes) if pendientes else 0

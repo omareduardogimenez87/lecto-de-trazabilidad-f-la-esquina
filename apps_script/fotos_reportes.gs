@@ -3,6 +3,7 @@
 const CLAVE = 'CAMBIAR-POR-UNA-FRASE-LARGA-TUYA';
 const CARPETA = 'Fotos app La Esquina';
 const ID_PLANILLA = 'PEGAR-EL-ID-DE-LA-PLANILLA';   // el largo que está en el link de la planilla, entre /d/ y /edit
+const DIAS_RECIBOS = 60;    // tope: un recibo de sueldo sin resolver se borra solo a los 2 meses de subido
 const MAX_COPIAS = 14;       // copias diarias de la planilla que se guardan (las más viejas van a la papelera)
 // Lista de pestañas PERMITIDAS: solo estas van en la copia. Una pestaña nueva NO se copia hasta que la sumes acá.
 const PERMITIDAS = ['Hoja 1', 'Notas', 'Carteles impresos', 'Pedidos Germán', 'Revisados 2026-12', 'Avatares', 'Uso de Precios',
@@ -119,6 +120,7 @@ function limpiezaMensual() {
 // Se guarda en "Copias planilla" como "Copia AAAA-MM-DD", solo con las pestañas de PERMITIDAS. Quedan las últimas MAX_COPIAS.
 // La limpieza mensual NUNCA toca esta carpeta. Pide un permiso extra: "Ver y editar tus hojas de cálculo".
 function copiaDiaria() {
+  try { recibosViejos_(); } catch (e) { anotar_('recibos: error ' + e); }  // tope de recibos: corre solo todos los días
   const raiz = raiz_();
   const it = raiz.getFoldersByName('Copias planilla');
   const carpeta = it.hasNext() ? it.next() : raiz.createFolder('Copias planilla');
@@ -141,4 +143,23 @@ function copiaDiaria() {
   while (fs.hasNext()) { const f = fs.next(); if (f.getName().indexOf('Copia ') === 0) todas.push(f); }
   todas.sort(function (a, b) { return b.getName() < a.getName() ? -1 : 1; });  // la más nueva primero
   todas.slice(MAX_COPIAS).forEach(function (f) { f.setTrashed(true); });
+}
+
+// Tope de los recibos de sueldo: los de más de DIAS_RECIBOS días se borran (definitivo si está el servicio Drive API).
+function recibosViejos_() {
+  const it = raiz_().getFoldersByName('Uso - Recibos');
+  if (!it.hasNext()) return;
+  const limite = Date.now() - DIAS_RECIBOS * 86400000;
+  let borrados = 0;
+  const dias = it.next().getFolders();
+  while (dias.hasNext()) {
+    const archivos = dias.next().getFiles();
+    while (archivos.hasNext()) {
+      const f = archivos.next();
+      if (f.getDateCreated().getTime() >= limite) continue;
+      if (typeof Drive !== 'undefined') Drive.Files.remove(f.getId()); else f.setTrashed(true);
+      borrados++;
+    }
+  }
+  if (borrados) anotar_('recibos de más de ' + DIAS_RECIBOS + ' días borrados: ' + borrados);
 }

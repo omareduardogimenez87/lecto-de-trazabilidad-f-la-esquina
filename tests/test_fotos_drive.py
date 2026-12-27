@@ -225,3 +225,26 @@ def test_recibos_se_guardan_aparte_y_se_borran_al_finalizar(monkeypatch):
     fr.guardar_recibo("p9", grande)  # reclamo reabierto: se puede adjuntar de nuevo
     assert fr.leer_recibo("p9")
     fr.ARCHIVO.unlink(missing_ok=True)
+
+
+def test_recibo_sin_resolver_avisa_y_se_borra_a_los_2_meses(monkeypatch):
+    import datetime as dt
+    import fotos_reportes as fr
+    monkeypatch.setattr(fr.registro, "_planilla", None)
+    monkeypatch.setattr(fr, "ARCHIVO", fr.registro.CARPETA / "t_tope.csv")
+    fr.ARCHIVO.unlink(missing_ok=True)
+    fd.configurar("", "")  # sin Drive: queda en la planilla
+    grande, _ = fr.preparar(_foto())
+    fr.guardar_recibo("a", grande)
+    assert fr.dias_de_recibos() == {"a": 0} and fr.recibos_por_vencer() == []
+    hoy = fr.registro.ahora().date()
+    for dias in (55, 61):  # a 5 días del tope se avisa; pasado el tope se borra
+        txt = fr.ARCHIVO.read_text(encoding="utf-8-sig")
+        viejo = (hoy - dt.timedelta(days=dias)).isoformat()
+        fr.ARCHIVO.write_text(txt.replace(hoy.isoformat(), viejo) if dias == 55 else txt.replace(
+            (hoy - dt.timedelta(days=55)).isoformat(), viejo), encoding="utf-8-sig")
+        fr._leer_trozos.clear()
+        if dias == 55:
+            assert fr.recibos_por_vencer() == ["a"]
+    assert fr.borrar_recibos_vencidos() == 0 and fr.recibos_sin_borrar(["a"]) == 0
+    fr.ARCHIVO.unlink(missing_ok=True)
