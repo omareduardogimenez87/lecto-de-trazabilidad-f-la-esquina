@@ -87,6 +87,108 @@ def ejemplo() -> str:
     return "# Góndola 1\n7793742004346\n7790000000000 x2\n# Góndola 2\n7791111111111"
 
 
+def leer_codigos_foto(img) -> list[str]:
+    """Todos los códigos de barras (EAN-13, EAN-8, UPC) legibles en una foto de góndola, sin repetidos.
+
+    Prueba la foto entera y, por si los códigos salen chicos, 4 cuadrantes con solapamiento. Solo lee barras
+    exactas: lo que no tiene código a la vista (frentes de caja, nombres) NO se lee ni se adivina.
+    La foto no se guarda: se trabaja en memoria."""
+    import warnings
+
+    try:
+        import zxingcpp
+    except ImportError:
+        return []
+    from PIL import ImageOps
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        formatos = (zxingcpp.BarcodeFormat.EAN13 | zxingcpp.BarcodeFormat.EAN8 | zxingcpp.BarcodeFormat.UPCA
+                    | zxingcpp.BarcodeFormat.UPCE)
+    base = ImageOps.exif_transpose(img).convert("L")
+    base.thumbnail((3200, 3200))
+    w, h = base.size
+    trozos = [base] + [base.crop(c) for c in ((0, 0, int(w * .6), int(h * .6)), (int(w * .4), 0, w, int(h * .6)),
+                                              (0, int(h * .4), int(w * .6), h), (int(w * .4), int(h * .4), w, h))]
+    hallados: list[str] = []
+    for t in trozos:
+        for binarizador in (zxingcpp.Binarizer.LocalAverage, zxingcpp.Binarizer.GlobalHistogram):
+            for r in zxingcpp.read_barcodes(t, formats=formatos, try_rotate=True, try_invert=True,
+                                            try_downscale=True, binarizer=binarizador):
+                if r.text and r.text not in hallados:
+                    hallados.append(r.text)
+    return hallados
+
+
+def _leer_fotos(archivos, ficha) -> None:
+    """Lee las fotos subidas (cámara o galería) y deja un grupo por foto en la sesión."""
+    import streamlit as st
+    from PIL import Image
+
+    grupos = st.session_state.setdefault("_gondola_fotos", {})
+    for a in archivos:
+        try:
+            try:
+                from pillow_heif import register_heif_opener
+                register_heif_opener()
+            except Exception:
+                pass
+            codigos = leer_codigos_foto(Image.open(a))
+        except Exception:
+            codigos = []
+        nombre = f"Foto {len(grupos) + 1}"
+        if codigos:
+            grupos[nombre] = [{"codigo": c, "nombre": "", "copias": 1, "precio": None} for c in codigos]
+            st.toast(f"📷 {nombre}: leí {len(codigos)} código(s) de barras.")
+        else:
+            st.session_state.setdefault("_gondola_sin_leer", []).append(nombre)
+
+
+def botones_foto(ficha) -> None:
+    """Dos accesos directos arriba: 📷 Cámara (abre la cámara del celular) y 🖼️ Galería (elige fotos guardadas)."""
+    import streamlit as st
+    import streamlit.components.v1 as components
+
+    ronda = st.session_state.get("_gondola_ronda", 0)
+    st.markdown("<style>.st-key-gond_botones [data-testid='stFileUploaderDropzone'] { flex-direction: column; padding: 1rem; }"
+                ".st-key-gond_botones [data-testid='stFileUploaderDropzoneInstructions'] { display: none; }"
+                ".st-key-gond_botones [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .5rem; }"
+                ".st-key-gond_botones [data-testid='stColumn'] { min-width: 0 !important; }"
+                ".st-key-gond_botones label p { font-size: .95rem; text-align: center; }"
+                ".st-key-gond_botones [data-testid='stFileUploaderDropzone'] { background: #f3ecf6; border: 2px solid #6A1B9A55; }"
+                ".st-key-gond_botones button { width: 100%; min-height: 3rem; font-size: 0 !important; }"
+                ".st-key-gond_botones button * { font-size: 0 !important; }"
+                ".st-key-gond_cam button::after { content: 'Sacar foto'; font-size: 1rem; }"
+                ".st-key-gond_gal button::after { content: 'Elegir fotos'; font-size: 1rem; }</style>",
+                unsafe_allow_html=True)
+    # La cámara: el input abre directo la cámara trasera (capture) como en el escáner de Precios.
+    components.html("<script>const d=window.parent.document;function aj(){d.querySelectorAll('.st-key-gond_cam input[type=file]')"
+                    ".forEach(i=>{if(i.getAttribute('capture')!=='environment')i.setAttribute('capture','environment');"
+                    "i.setAttribute('accept','image/*');});}aj();new MutationObserver(aj).observe(d.body,{childList:true,subtree:true});</script>",
+                    height=0)
+    tipos = ["jpg", "jpeg", "png", "webp", "heic", "heif"]
+    with st.container(key="gond_botones"):
+        c1, c2 = st.columns(2)
+        with c1, st.container(key="gond_cam"):
+            cam = st.file_uploader("📷 Cámara", type=tipos, key=f"gond_cam_{ronda}")
+        with c2, st.container(key="gond_gal"):
+            gal = st.file_uploader("🖼️ Galería", type=tipos, accept_multiple_files=True, key=f"gond_gal_{ronda}")
+    archivos = ([cam] if cam is not None else []) + list(gal or [])
+    if archivos:
+        _leer_fotos(archivos, ficha)
+        st.session_state["_gondola_ronda"] = ronda + 1  # vacía las fotos: no se guardan
+        st.rerun()
+    st.caption("Leo solo **códigos de barras** visibles en la foto (se suman por código exacto). Lo que no tiene "
+               "código a la vista no se lee ni se adivina: mandame esa foto por el chat y la leo yo.")
+    if st.session_state.get("_gondola_sin_leer"):
+        st.warning("No encontré códigos de barras legibles en: " + ", ".join(st.session_state["_gondola_sin_leer"])
+                   + ". Probá de más cerca, derecha y con buena luz, o mandame la foto por el chat.")
+    if st.session_state.get("_gondola_fotos") and st.button("🧹 Borrar las fotos leídas", key="gond_borrar_fotos"):
+        st.session_state.pop("_gondola_fotos", None)
+        st.session_state.pop("_gondola_sin_leer", None)
+        st.rerun()
+
+
 def mostrar(sumar, ficha, plata, sumar_a_mano) -> None:
     """sumar(codigo) suma un cartel con el precio de Zafiro; ficha(codigo) → dict de Zafiro o None; plata(n) → "$1.234,00";
     sumar_a_mano(codigo, nombre, precio) suma un cartel con el precio escrito acá."""
@@ -98,9 +200,12 @@ def mostrar(sumar, ficha, plata, sumar_a_mano) -> None:
                     "2 carteles. Lo que no tiene precio queda aparte para que lo completes antes de imprimir "
                     "(también se puede escribir `código ; precio` o `Nombre ; precio`).")
         st.code(ejemplo())
+    botones_foto(ficha)
     texto = st.text_area("Pegá acá los grupos", key="gondola_texto", height=150)
     arch = st.file_uploader("o subí el archivo (.csv, .txt, .xlsx)", type=["csv", "txt", "xlsx"], key="gondola_arch")
-    grupos = leer(texto)
+    grupos = {g: list(f) for g, f in st.session_state.get("_gondola_fotos", {}).items()}
+    for g, filas in leer(texto).items():
+        grupos.setdefault(g, []).extend(filas)
     if arch is not None:
         for g, filas in leer_archivo(arch.name, arch.getvalue()).items():
             grupos.setdefault(g, []).extend(filas)
