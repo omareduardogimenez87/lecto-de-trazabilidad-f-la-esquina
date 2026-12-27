@@ -13,7 +13,11 @@ def abrir(at, clave):
     if at.session_state[clave] if clave in at.session_state else False:
         return at
     claves = [b.key for b in at.button]
-    return at.button(key=f"btn_{clave}" if f"btn_{clave}" in claves else f"ir_{clave}").click()
+    # En el inicio limpio los botones grandes ya no se dibujan (27/12/2026): se abre desde el ☰ Menú.
+    for k in (f"btn_{clave}", f"ir_{clave}", f"menu_{clave}"):
+        if k in claves:
+            return at.button(key=k).click()
+    return at.button(key=f"ir_{clave}").click()
 
 
 
@@ -1521,7 +1525,7 @@ def test_cada_seccion_es_su_pagina_con_accesos_abajo():
     assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_trazabilidad"]
     at.button(key="btn_ir_menu").click().run()
     claves = [b.key for b in at.button]
-    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad",))
+    assert all(f"menu_modo_{c}" in claves for c in ("trazabilidad",))  # inicio limpio: los grandes no se dibujan, están en el ☰
     assert not [k for k in claves if (k or "").startswith("ir_modo_")] and "btn_ir_menu" not in claves
 
 
