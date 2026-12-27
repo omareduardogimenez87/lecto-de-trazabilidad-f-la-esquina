@@ -288,10 +288,8 @@ def sos(nombre: str, usuarios: dict[str, dict]) -> str:
 
 # Bienvenida (Edu, 27/12/2026): una sola línea grande con el saludo según la hora de Argentina y el nombre, en rosa (mujeres) o azul
 # (varones) según el dato "genero" de cada persona en usuarios.json (dato fijo: el dibujo se puede cambiar); sin dato: verde neutro.
-FUENTES_BIENVENIDA = {"fredoka": ("Fredoka", "bienvenida-fredoka.woff2", "min(4vw, 1.25rem)"),
-                      "pacifico": ("Pacifico", "bienvenida-pacifico.woff2", "min(3.9vw, 1.2rem)"),
-                      "dancing": ("Dancing Script", "bienvenida-dancing.woff2", "min(4.8vw, 1.5rem)")}
-FUENTE_BIENVENIDA = "fredoka"
+FUENTES_BIENVENIDA = {"pacifico": ("Pacifico", "bienvenida-pacifico.woff2", "min(3.9vw, 1.2rem)")}  # letra elegida por Edu (27/12/2026)
+FUENTE_BIENVENIDA = "pacifico"
 COLORES_BIENVENIDA = {"f": ("#A3125A", "#FDE7F1", "#E91E8C"), "m": ("#0B4A9E", "#E4F0FF", "#1E6FD9"),
                       None: ("#1d6b48", "#F1F8E9", "#8BC34A")}  # (letra, fondo, borde)
 
@@ -310,12 +308,11 @@ def bienvenida(elegido: str, usuarios: dict[str, dict], prefijo: str, donde: str
     """Arriba de todo: "¡Buenas tardes, Silvia B.!" grande y de color; tocándolo se cambia de persona o de dibujo.
     `clase` = clave del contenedor que lo envuelve (para el estilo y para que el saludo se actualice solo al cambiar la hora)."""
     import base64
-    import os
     from pathlib import Path
 
     from lector import registro
 
-    familia, archivo, tam = FUENTES_BIENVENIDA.get(os.environ.get("BIENVENIDA_FUENTE") or FUENTE_BIENVENIDA, FUENTES_BIENVENIDA["fredoka"])
+    familia, archivo, tam = FUENTES_BIENVENIDA[FUENTE_BIENVENIDA]
     letra, fondo, borde = COLORES_BIENVENIDA[genero(elegido, usuarios)]
     fuente = Path(__file__).parent / "imagenes" / "fuentes" / archivo
     face = (f"@font-face {{ font-family: 'Bienvenida'; src: url(data:font/woff2;base64,{base64.b64encode(fuente.read_bytes()).decode()})"
