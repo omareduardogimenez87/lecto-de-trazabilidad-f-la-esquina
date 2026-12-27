@@ -1477,7 +1477,7 @@ def leer_agenda_reloj() -> pd.DataFrame:
 # En la PC: registros/experiencia_clientes.csv · En la nube: pestaña "Experiencia clientes".
 PESTANA_EXPERIENCIA = "Experiencia clientes"
 ARCHIVO_EXPERIENCIA = CARPETA / "experiencia_clientes.csv"
-COLUMNAS_EXPERIENCIA = ["fecha", "puntaje", "comentario", "celular", "nombre", "contactar", "tipo", "punto"]
+COLUMNAS_EXPERIENCIA = ["fecha", "puntaje", "comentario", "celular", "nombre", "contactar", "tipo", "punto", "area", "motivos"]
 
 
 def _lugar_experiencia(crear: bool = False):
@@ -1495,21 +1495,29 @@ def _lugar_experiencia(crear: bool = False):
 
 
 def anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", nombre: str = "",
-                       contactar: bool = False, tipo: str = "carita", punto: str = "") -> None:
+                       contactar: bool = False, tipo: str = "carita", punto: str = "", area: str = "", motivos: str = "") -> None:
     """tipo "carita": el toque en la carita. tipo "detalle": lo que el cliente suma después (sugerencia y contacto,
     todo opcional); no cuenta como una opinión más."""
-    _en_segundo_plano(_anotar_experiencia, puntaje, comentario, celular, nombre, contactar, tipo, punto)
+    _en_segundo_plano(_anotar_experiencia, puntaje, comentario, celular, nombre, contactar, tipo, punto, area, motivos)
 
 
 def _anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", nombre: str = "",
-                        contactar: bool = False, tipo: str = "carita", punto: str = "") -> None:
+                        contactar: bool = False, tipo: str = "carita", punto: str = "", area: str = "", motivos: str = "") -> None:
     fila = [ahora().strftime(FORMATO_FECHA), str(max(1, min(5, int(puntaje)))), " ".join(str(comentario or "").split())[:500],
             "".join(c for c in str(celular) if c.isdigit())[:15], " ".join(str(nombre or "").split())[:60],
-            "SI" if contactar else "", tipo, " ".join(str(punto or "").split())[:40]]
+            "SI" if contactar else "", tipo, " ".join(str(punto or "").split())[:40],
+            " ".join(str(area or "").split())[:40],  # "area" y "motivos": columnas nuevas al final (Edu, 27/12/2026)
+            " ".join(str(motivos or "").split())[:200]]
     lugar = _lugar_experiencia(crear=True)
     if isinstance(lugar, Path):
         lugar.parent.mkdir(parents=True, exist_ok=True)
         nuevo = not lugar.exists()
+        if not nuevo:  # el archivo viejo no tiene la columna "area": se le suma al encabezado, sin tocar lo guardado
+            with open(lugar, encoding="utf-8-sig", newline="") as f:
+                cab, sep, resto = f.read().partition("\n")
+            if "motivos" not in cab:
+                with open(lugar, "w", encoding="utf-8-sig", newline="") as f:
+                    f.write(";".join(COLUMNAS_EXPERIENCIA) + sep + resto)
         with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
             w = csv.writer(f, delimiter=";")
             if nuevo:
@@ -1517,7 +1525,7 @@ def _anotar_experiencia(puntaje: int, comentario: str = "", celular: str = "", n
             w.writerow(fila)
     else:
         try:  # la planilla ya existía sin la columna "punto" (Edu, 24/12/2026): se le agrega al encabezado
-            if "punto" not in lugar.row_values(1):
+            if "motivos" not in lugar.row_values(1):
                 lugar.update([COLUMNAS_EXPERIENCIA], "A1", value_input_option="RAW")
         except Exception:
             pass
