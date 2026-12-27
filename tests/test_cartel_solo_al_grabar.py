@@ -14,3 +14,7 @@ def test_los_botones_comunes_no_muestran_el_cartel():
 def test_al_grabar_dice_que_se_esta_guardando():
     assert "Se está guardando, aguardá unos instantes" in APP
     assert "aviso-texto" in APP  # la línea de texto del cartel
+
+
+def test_boton_lento_muestra_senal_chica_y_no_acepta_otro_toque():
+    assert "toque-espera" in APP and "pointer-events: none" in APP and "1500" in APP

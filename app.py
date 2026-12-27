@@ -83,6 +83,7 @@ if not hasattr(registro, "aplicar_cambios_pedidos") or not hasattr(registro, "le
 import cache_seguro
 cache_seguro.renovar_version()  # una vez por pantalla, después de recargar módulos (27/12/2026)
 seccion_precios.nueva_pasada()  # "🧾 Imprimir la lista" una sola vez por pantalla
+seccion_precios.precalentar()  # Excel de ofertas, proveedores y 2x1 listos antes de abrirlos (27/12/2026)
 from lector.calidad import ESTADO_OK, ESTADO_OTRA_FOTO, estado, medir
 from lector.gs1 import gtin_es_valido
 from lector.imagen import abrir, analizar, fecha_de_la_foto, leer_codigos_de_producto, ocr_disponible
@@ -309,6 +310,19 @@ if (!doc.getElementById('script-cargando-v10')) {
       const r = regla('foto', t);
       if (r) mostrar(r.textos, r.espera || 2500, t);
     }, true);
+    // Señal chica (27/12/2026): si un botón tocado tarda más de 1,5 s en responder, ese botón muestra un giro
+    // chico y no acepta otro toque (así nadie toca dos veces sin ver nada). No hay cartel grande.
+    document.addEventListener('click', e => {
+      const b = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!b || b.disabled || !e.isTrusted) return;
+      setTimeout(() => {
+        if (!b.isConnected || document.getElementById('aviso-cargando') || !trabajando()) return;
+        b.classList.add('toque-espera');
+        const t = setInterval(() => {
+          if (!trabajando() || !b.isConnected) { clearInterval(t); b.classList.remove('toque-espera'); }
+        }, 150);
+      }, 1500);
+    }, true);
     document.addEventListener('click', e => {
       const r = regla('clic', e.target);
       if (!r) return;
@@ -330,6 +344,11 @@ if (!doc.getElementById('script-cargando-v10')) {
       background: rgba(255, 255, 255, .55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
       animation: aviso-aparece .2s ease-out; }
     #aviso-cargando.saliendo { opacity: 0; transition: opacity .25s; }
+    button.toque-espera { pointer-events: none !important; position: relative; opacity: .75; }
+    button.toque-espera::after { content: ''; position: absolute; right: .5rem; top: 50%; width: .95rem; height: .95rem;
+      margin-top: -.48rem; border: 2px solid #8B5A9E; border-top-color: transparent; border-radius: 50%;
+      animation: toque-gira .7s linear infinite; }
+    @keyframes toque-gira { to { transform: rotate(360deg); } }
     #aviso-cargando .aviso-caja { background: linear-gradient(160deg, #ffffff 0%, #f6eefa 100%); color: #4a2a57;
       border: 2px solid #8B5A9E; border-radius: 1.2rem; padding: 1.4rem 1.6rem 1.1rem; font-size: 1.2rem; font-weight: 700;
       text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);

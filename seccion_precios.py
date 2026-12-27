@@ -215,6 +215,34 @@ def listas(solo_leer: bool = False) -> tuple[list[Oferta], list[Oferta]]:
             + _de_proveedores(_mtime(proveedores.ARCHIVO), dia))
 
 
+_precalentado = False
+
+
+def precalentar() -> None:
+    """Deja listos, en segundo plano y una sola vez por arranque, los Excel de Ofertas OTC, Proveedores y 2x1 y el
+    Vale Salud, para que la primera vez que alguien los abre no espere (~2 s en frío, 27/12/2026)."""
+    global _precalentado
+    if _precalentado:
+        return
+    _precalentado = True
+    import threading
+
+    def correr():
+        for paso in (listas, _vale_salud, aprobados):
+            try:
+                paso()
+            except Exception:
+                pass
+        try:
+            from lector import zafiro
+
+            zafiro._indice(zafiro._mtime())
+        except Exception:
+            pass
+
+    threading.Thread(target=correr, daemon=True).start()
+
+
 @cache_objetos(ttl=30)
 def _aprobados_cache() -> list[Oferta]:
     try:

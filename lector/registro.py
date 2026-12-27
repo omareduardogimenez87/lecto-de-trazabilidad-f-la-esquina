@@ -77,6 +77,22 @@ def usar_planilla(hoja) -> None:
 
 
 _encabezado_ok: set[int] = set()
+_encabezados_ok: set[tuple] = set()  # (pestaña, columnas) cuyo encabezado ya se verificó: no se vuelve a pedir en cada guardado
+
+
+def _id_de(lugar):
+    return getattr(lugar, "id", None) or id(lugar)
+
+
+def _encabezado_igual(lugar, columnas: list[str]) -> bool:
+    """Si el encabezado de la pestaña es el esperado. Se pregunta una sola vez (antes era 1 ida a Google en cada guardado)."""
+    clave = (_id_de(lugar), tuple(columnas))
+    if clave in _encabezados_ok:
+        return True
+    if lugar.row_values(1) == columnas:
+        _encabezados_ok.add(clave)
+        return True
+    return False
 _notas_cache: dict[int, tuple[float, list]] = {}
 _pestanas_cache: dict[int, tuple[float, list]] = {}
 SEGUNDOS_PESTANAS = 120  # cada cuánto se le vuelve a preguntar a Google qué pestañas hay
@@ -143,19 +159,49 @@ def _destino(archivo):
 
 # ------------------------------------------------------------ Google Sheets
 
-def _leer_planilla(hoja) -> pd.DataFrame:
-    global _cache
-    if hoja is _planilla and _cache and time.monotonic() - _cache[0] < SEGUNDOS_CACHE:
-        return _cache[1].copy()
+_cache_pidiendo = False
+
+
+def _refrescar_planilla_aparte(hoja) -> None:
+    global _cache_pidiendo
+    import threading
+
+    _cache_pidiendo = True
+
+    def correr():
+        global _cache_pidiendo, _cache
+        try:
+            df = _bajar_planilla(hoja)
+            if hoja is _planilla and _cache is not None:  # si grabaron en el medio, el caché ya se olvidó: no se pisa
+                _cache = (time.monotonic(), df)
+        except Exception:
+            pass
+        finally:
+            _cache_pidiendo = False
+
+    threading.Thread(target=correr, daemon=True).start()
+
+
+def _bajar_planilla(hoja) -> pd.DataFrame:
     global LECTURAS_GOOGLE
     LECTURAS_GOOGLE += 1
     valores = hoja.get_all_values()
     if not valores:
-        df = pd.DataFrame(columns=COLUMNAS)
-    else:
-        encabezado, filas = valores[0], valores[1:]
-        filas = [f + [""] * (len(encabezado) - len(f)) for f in filas]
-        df = pd.DataFrame(filas, columns=encabezado, dtype=str).reindex(columns=COLUMNAS, fill_value="")
+        return pd.DataFrame(columns=COLUMNAS)
+    encabezado, filas = valores[0], valores[1:]
+    filas = [f + [""] * (len(encabezado) - len(f)) for f in filas]
+    return pd.DataFrame(filas, columns=encabezado, dtype=str).reindex(columns=COLUMNAS, fill_value="")
+
+
+def _leer_planilla(hoja) -> pd.DataFrame:
+    global _cache
+    if hoja is _planilla and _cache and time.monotonic() - _cache[0] < SEGUNDOS_CACHE:
+        return _cache[1].copy()
+    if hoja is _planilla and _cache and time.monotonic() - _cache[0] < 600:
+        if not _cache_pidiendo:  # se muestra lo último al instante y se trae lo nuevo en segundo plano
+            _refrescar_planilla_aparte(hoja)
+        return _cache[1].copy()
+    df = _bajar_planilla(hoja)
     if hoja is _planilla:
         _cache = (time.monotonic(), df)
     return df.copy()
@@ -493,8 +539,9 @@ def guardar_nota(usuario: str, texto: str, archivo=None) -> dict:
                 w.writeheader()
             w.writerow(nota)
     else:
-        if lugar.row_values(1) != COLUMNAS_NOTAS:
+        if not _encabezado_igual(lugar, COLUMNAS_NOTAS):
             lugar.update([COLUMNAS_NOTAS], "A1", value_input_option="RAW")
+            _encabezados_ok.add((_id_de(lugar), tuple(COLUMNAS_NOTAS)))
         lugar.append_rows([[nota[c] for c in COLUMNAS_NOTAS]], value_input_option="RAW")
         _notas_cache.clear()
     return nota
@@ -551,8 +598,9 @@ def anotar_busqueda(busqueda: str, usuario: str, encontro: bool) -> bool:
                 w.writerow(COLUMNAS_BUSQUEDAS)
             w.writerow(fila)
     else:
-        if lugar.row_values(1) != COLUMNAS_BUSQUEDAS:
+        if not _encabezado_igual(lugar, COLUMNAS_BUSQUEDAS):
             lugar.update([COLUMNAS_BUSQUEDAS], "A1", value_input_option="RAW")
+            _encabezados_ok.add((_id_de(lugar), tuple(COLUMNAS_BUSQUEDAS)))
         lugar.append_rows([fila], value_input_option="RAW")
     return True
 
@@ -823,6 +871,42 @@ def _lugar_borradores(crear: bool = False):
     return _nueva_pestana(libro, title=PESTANA_BORRADORES, rows=500, cols=len(COLUMNAS_BORRADORES)) if crear else None
 
 
+_borradores_cache: dict[int, dict] = {}
+
+
+def _valores_sin_esperar(lugar, cache: dict) -> list:
+    """Lee una pestaña de Google sin hacer esperar a nadie (27/12/2026): si se leyó hace menos de 15 s se usa eso; si
+    se leyó hace menos de 10 min se muestra eso AL INSTANTE y se actualiza en segundo plano (la próxima pantalla ya
+    lo trae al día). Solo la primera vez, o después de grabar algo, se espera a Google."""
+    import threading
+
+    clave = id(lugar)
+    guardado = cache.get(clave)
+    ahora_ = time.monotonic()
+    if guardado and ahora_ - guardado["t"] < SEGUNDOS_CACHE:
+        return guardado["valores"]
+    if guardado and ahora_ - guardado["t"] < 600:
+        if not guardado.get("pidiendo"):
+            guardado["pidiendo"] = True
+
+            def refrescar():
+                global LECTURAS_GOOGLE
+                try:
+                    LECTURAS_GOOGLE += 1
+                    nuevos = lugar.get_all_values()
+                    cache[clave] = {"t": time.monotonic(), "valores": nuevos}
+                except Exception:
+                    guardado["pidiendo"] = False
+
+            threading.Thread(target=refrescar, daemon=True).start()
+        return guardado["valores"]
+    global LECTURAS_GOOGLE
+    LECTURAS_GOOGLE += 1
+    valores = lugar.get_all_values()
+    cache[clave] = {"t": time.monotonic(), "valores": valores}
+    return valores
+
+
 def leer_borradores() -> pd.DataFrame:
     """Todos los borradores (en el orden en que se cargaron)."""
     lugar = _lugar_borradores()
@@ -831,7 +915,7 @@ def leer_borradores() -> pd.DataFrame:
     if isinstance(lugar, Path):
         df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
     else:
-        valores = lugar.get_all_values()
+        valores = _valores_sin_esperar(lugar, _borradores_cache)
         if not valores:
             return pd.DataFrame(columns=COLUMNAS_BORRADORES)
         df = pd.DataFrame([f + [""] * (len(valores[0]) - len(f)) for f in valores[1:]], columns=valores[0], dtype=str)
@@ -855,9 +939,11 @@ def guardar_borrador(datos: dict, estado: str = BORRADOR) -> dict:
                 w.writeheader()
             w.writerow(fila)
     else:
-        if lugar.row_values(1) != COLUMNAS_BORRADORES:
+        if not _encabezado_igual(lugar, COLUMNAS_BORRADORES):
             lugar.update([COLUMNAS_BORRADORES], "A1", value_input_option="RAW")
+            _encabezados_ok.add((_id_de(lugar), tuple(COLUMNAS_BORRADORES)))
         lugar.append_rows([[fila[c] for c in COLUMNAS_BORRADORES]], value_input_option="RAW")
+        _borradores_cache.clear()
     return fila
 
 
@@ -887,9 +973,11 @@ def guardar_aprobados(lista: list[dict], valido: str) -> int:
                 w.writeheader()
             w.writerows(filas)
     else:
-        if lugar.row_values(1) != COLUMNAS_BORRADORES:
+        if not _encabezado_igual(lugar, COLUMNAS_BORRADORES):
             lugar.update([COLUMNAS_BORRADORES], "A1", value_input_option="RAW")
+            _encabezados_ok.add((_id_de(lugar), tuple(COLUMNAS_BORRADORES)))
         lugar.append_rows([[f[c] for c in COLUMNAS_BORRADORES] for f in filas], value_input_option="RAW")
+        _borradores_cache.clear()
     return len(filas)
 
 
@@ -917,6 +1005,7 @@ def cambiar_borrador(id_borrador: str, estado: str, cambios: dict | None = None,
     else:
         lugar.clear()
         lugar.update([COLUMNAS_BORRADORES] + df.values.tolist(), "A1", value_input_option="RAW")
+        _borradores_cache.clear()
 
 
 # ------------------------------------------------------------ pedidos y novedades para Germán
@@ -1847,6 +1936,12 @@ def _lugar_cambios(crear: bool = False):
 
 
 def _anotar_cambios_de(filas: list[dict], usuario: str, accion: str, anterior: str | None = None) -> None:
+    """Anota el cambio de precio de cada fila, todo en segundo plano (también la lectura de los precios anteriores):
+    guardar aprobados queda en una sola ida a Google (27/12/2026)."""
+    _en_segundo_plano(_anotar_cambios_ahora, [dict(f) for f in filas], usuario, accion, anterior)
+
+
+def _anotar_cambios_ahora(filas: list[dict], usuario: str, accion: str, anterior: str | None = None) -> None:
     """Anota (sin frenar el guardado) el cambio de precio de cada fila. El precio anterior es el último
     cargado para el mismo código; si no hay, queda vacío (es el primero)."""
     try:
