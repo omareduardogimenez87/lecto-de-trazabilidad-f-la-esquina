@@ -7,4 +7,4 @@
 - Usa Chrome; si no está, usa Edge. No cambia el navegador predeterminado.
 - Se pueden instalar varios en la misma PC. Para sacar uno: `Quitar <nombre>.bat`.
 - Cada instalador es autónomo: se puede copiar solo a un pendrive. Lo instalado queda en la PC aunque borres esta carpeta.
-- La versión está en `VERSION.txt`. v3: usa Chrome (o Edge), ventanas maximizadas, Clientes con su ícono, todo en una carpeta.
+- La versión está en `VERSION.txt`. v4: usa Chrome (o Edge), ventanas maximizadas, Clientes en pantalla completa tipo quiosco con su ícono, todo en una carpeta.

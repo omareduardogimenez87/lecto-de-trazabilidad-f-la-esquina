@@ -49,13 +49,13 @@ def test_lanzadores_maximizados_con_chrome_primero_y_clientes_en_pantalla_comple
             assert t.index("Chrome") < t.index("msedge"), l  # Chrome primero, Edge de respaldo
             assert 'start "" /max' in t and "--start-maximized" in t and "--user-data-dir" in t, l
             if l == "abrir-clientes.bat":
-                assert "--app=" in t and "--start-fullscreen" in t and "--kiosk" not in t  # app: la ventana lleva su propio ícono
+                assert "--app=" in t and "--kiosk" in t and "--start-fullscreen" not in t  # quiosco + app: sin salida para el público y con ícono propio
 
 
 def test_clientes_con_icono_propio_y_pantalla_que_entra_igual():
     t = _lanzador(iu.CARPETA / "Instalar Clientes.bat", "pantalla-inicio.html")
     assert 'rel="icon"' in t and "gstatic" in t  # ícono amarillo en la barra de tareas; entra aunque falle la comprobación
-    assert iu.version() and "v3" in iu.version()
+    assert iu.version() and "v4" in iu.version()
 
 
 def test_celular_un_icono_y_un_link_por_cada_uno():

@@ -1590,7 +1590,7 @@ if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.g
                     f'<div class="bienvenida">Bienvenido/a, <b>{_quien}</b> 👋</div></div>' + links_propios.estilo_bienvenida()
                     + "<style>.linea-titulo .lt-link { display: none; }"
                       "@media (min-width: 700px) { [data-testid='stHeader']::after { display: none !important; }"
-                      " .linea-titulo { position: fixed; top: .35rem; left: 10rem; right: 3.4rem; height: 2.8rem; z-index: 1000; display: flex;"
+                      " .linea-titulo { position: fixed; top: .35rem; left: 10rem; right: 3.4rem; height: 2.8rem; z-index: 1000000; display: flex;"
                       " align-items: center; justify-content: center; gap: 1.4rem; white-space: nowrap; overflow: hidden; pointer-events: none; }"
                       " .linea-titulo .lt-link { display: inline; font-family: 'Palatino Linotype', Georgia, 'Times New Roman', serif;"
                       " font-style: italic; font-weight: 800; font-size: 1.2rem; color: #0D47A1; }"

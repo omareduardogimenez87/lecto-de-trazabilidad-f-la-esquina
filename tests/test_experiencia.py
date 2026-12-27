@@ -36,10 +36,11 @@ def test_sugerencia_y_contacto_opcionales(tmp_path, monkeypatch):
     at.button(key="exp_1").click().run()  # se anota al toque
     assert list(registro.leer_experiencia()["puntaje"]) == ["1"]
     at.button(key="exp_abrir").click().run()
-    at.text_input(key="_exp_celular").input("3851234567").run()
-    at.button(key="exp_enviar").click().run()  # sin aceptar: no guarda
-    assert any("aceptás" in e.value for e in at.error) and len(registro.leer_experiencia()) == 1
+    assert not at.text_input  # nombre y celular solo aparecen si tilda que quiere que lo contacten (Edu, 27/12/2026)
+    at.button(key="exp_enviar").click().run()  # vacío: no guarda
+    assert at.error and len(registro.leer_experiencia()) == 1
     at.checkbox(key="_exp_acepta").check().run()
+    at.text_input(key="_exp_celular").input("3851234567").run()
     at.text_area(key="_exp_comentario").input("Tardaron mucho").run()
     at.button(key="exp_enviar").click().run()
     df = registro.leer_experiencia()
@@ -55,6 +56,7 @@ def test_cancelar_borra_lo_escrito(tmp_path, monkeypatch):
     at.run()
     at.button(key="exp_4").click().run()
     at.button(key="exp_abrir").click().run()
+    at.checkbox(key="_exp_acepta").check().run()
     at.text_input(key="_exp_celular").input("3851234567").run()
     at.button(key="exp_cancelar").click().run()
     assert "_exp_celular" not in at.session_state and len(registro.leer_experiencia()) == 1
@@ -92,6 +94,7 @@ def test_sin_tocar_un_minuto_vuelve_el_escaner(tmp_path, monkeypatch):
     at.run()
     at.button(key="exp_2").click().run()
     at.button(key="exp_abrir").click().run()
+    at.checkbox(key="_exp_acepta").check().run()
     at.text_input(key="_exp_celular").input("3851234567").run()
     at.button(key="exp_vencio").click().run()  # lo aprieta el navegador al pasar 1 minuto sin actividad
     assert [t for t in at.text_input if t.key == "pistola_0"] and "_exp_celular" not in at.session_state
@@ -194,3 +197,42 @@ def test_omar_ve_el_resumen_de_que_mejorar(tmp_path, monkeypatch):
     abrir(at, "modo_experiencia").run()
     assert not at.exception and any("Qué mejorar en la atención" in m.value for m in at.markdown)
     assert any("Trato y amabilidad" in e.label for e in at.expander)
+
+
+def test_area_y_motivos_van_en_columnas_propias(tmp_path, monkeypatch):
+    """Edu, 27/12/2026: el área (opcional) y los motivos para tocar se guardan aparte del texto, en columnas nuevas."""
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    at = _app()
+    at.run()
+    at.button(key="exp_2").click().run()
+    at.button(key="exp_abrir").click().run()
+    at.button(key="exp_area_2").click().run()  # Caja
+    assert at.session_state["_exp_area"] == "Caja"
+    at.pills(key="_exp_mot_baja").set_value(["Mucha espera", "Precio"]).run()
+    at.button(key="exp_enviar").click().run()
+    df = registro.leer_experiencia()
+    assert df.iloc[1]["area"] == "Caja" and df.iloc[1]["motivos"] == "Mucha espera | Precio" and df.iloc[1]["comentario"] == ""
+    assert list(df.columns)[-2:] == ["area", "motivos"]
+
+
+def test_pregunta_cambia_con_las_estrellas(tmp_path, monkeypatch):
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", tmp_path / "exp.csv")
+    at = _app()
+    at.run()
+    at.button(key="exp_5").click().run()
+    at.button(key="exp_abrir").click().run()
+    assert at.text_area(key="_exp_comentario").label == "¿Qué fue lo que más te gustó?" and at.pills(key="_exp_mot_alta")
+    at2 = _app()
+    at2.run()
+    at2.button(key="exp_1").click().run()
+    at2.button(key="exp_abrir").click().run()
+    assert at2.text_area(key="_exp_comentario").label.startswith("¿Qué pasó?")
+
+
+def test_archivo_viejo_sin_area_se_actualiza_sin_perder_nada(tmp_path, monkeypatch):
+    arch = tmp_path / "exp.csv"
+    arch.write_text("fecha;puntaje;comentario;celular;nombre;contactar;tipo;punto\n01/01/2026 10:00;4;Todo bien;;;;detalle;\n", encoding="utf-8-sig")
+    monkeypatch.setattr(registro, "ARCHIVO_EXPERIENCIA", arch)
+    registro._anotar_experiencia(3, "x", tipo="detalle", area="Caja", motivos="Precio")
+    df = registro.leer_experiencia()
+    assert len(df) == 2 and df.iloc[0]["comentario"] == "Todo bien" and df.iloc[1]["area"] == "Caja"

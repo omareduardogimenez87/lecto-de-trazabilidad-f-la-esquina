@@ -25,7 +25,7 @@ def abrir(k):
     t+='set "PERFIL=%LOCALAPPDATA%\\LaEsquina-'+k+'"\n'
     t+='set "COMUN=--user-data-dir="%PERFIL%" --no-first-run --disable-features=Translate --start-maximized"\n'
     if k=='clientes':
-        t+='set "CARPETA=%~dp0"\nset "PAGINA=file:///%CARPETA:\\=/%pantalla-inicio.html"\nrem Pantalla completa. Para salir: Alt + F4\nstart "" /max "%NAV%" --app="%PAGINA%" --start-fullscreen %COMUN% --overscroll-history-navigation=0 --disable-pinch\n'
+        t+='set "CARPETA=%~dp0"\nset "PAGINA=file:///%CARPETA:\\=/%pantalla-inicio.html"\nrem Pantalla completa tipo quiosco (el público no puede salir ni abrir otra página). Para salir: Alt + F4\nstart "" /max "%NAV%" --kiosk --app="%PAGINA%" %COMUN% --overscroll-history-navigation=0 --disable-pinch\n'
     else:
         t+='start "" /max "%NAV%" --app="'+url+'" %COMUN%\n'
     return t.replace('\n','\r\n').encode()
