@@ -8,6 +8,7 @@ Los .bat van siempre dentro de un .zip (Chrome suele frenar los .bat sueltos). L
 from __future__ import annotations
 
 import base64
+from urllib.parse import quote
 import io
 import zipfile
 from pathlib import Path
@@ -162,16 +163,23 @@ def menu_instaladores(clave: str = "menu_instaladores", solo_principal: bool = F
         if f"{clave}_donde" not in st.session_state:  # arranca marcado según desde dónde se entra; se cambia a mano (Edu, 27/12/2026)
             st.session_state[f"{clave}_donde"] = "Celular" if sistema() in ("android", "iphone") else "PC (Windows)"
         donde = st.session_state[f"{clave}_donde"]
-        st.markdown("<style>.st-key-" + clave + "_pick [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .5rem; }"
-                    ".st-key-" + clave + "_pick [data-testid='stColumn'] { min-width: 0 !important; }"
-                    ".st-key-" + clave + "_pick svg { display: block; margin: 0 auto .3rem; }"
-                    ".st-key-" + clave + " button p { font-size: 1.1rem !important; }"
-                    ".st-key-" + clave + " .letra-grande { font-size: 1.05rem; line-height: 1.45; color: #263238; margin: .4rem 0 .6rem; }</style>", unsafe_allow_html=True)
+        # El dibujo es parte del botón (fondo del botón), así tocar el dibujo elige igual que tocar el texto.
+        css = ".st-key-" + clave + "_pick [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .5rem; }"
+        css += ".st-key-" + clave + "_pick [data-testid='stColumn'] { min-width: 0 !important; }"
+        for etiqueta, svg in (("PC", _SVG_PC), ("Celular", _SVG_CEL)):
+            url = "data:image/svg+xml," + quote(svg.replace(' style="width:100%;max-width:9rem;height:auto;"', ""))
+            css += (f".st-key-{clave}_btn_{etiqueta} button {{ background-image: url(\"{url}\"); background-repeat: no-repeat;"
+                    " background-position: center .6rem; background-size: 84% auto; padding-top: 5rem; min-height: 8rem;"
+                    " align-items: flex-end; border: 2px solid #cfd8dc; }"
+                    f" .st-key-{clave}_btn_{etiqueta} button[data-testid='stBaseButton-primary'] {{ background-color: #efe3f5 !important;"
+                    " border: 3px solid #8b5a9e !important; color: #4a2a5a !important; }"
+                    f" .st-key-{clave}_btn_{etiqueta} button p {{ font-size: 1.2rem !important; font-weight: 700; }}")
+        css += ".st-key-" + clave + " .letra-grande { font-size: 1.05rem; line-height: 1.45; color: #263238; margin: .5rem 0 .8rem; }"
+        st.markdown("<style>" + css + "</style>", unsafe_allow_html=True)
         with st.container(key=f"{clave}_pick"):
             c1, c2 = st.columns(2)
-            for col, nombre, svg, etiqueta in ((c1, "PC (Windows)", _SVG_PC, "PC"), (c2, "Celular", _SVG_CEL, "Celular")):
+            for col, nombre, etiqueta in ((c1, "PC (Windows)", "PC"), (c2, "Celular", "Celular")):
                 with col:
-                    st.markdown(svg, unsafe_allow_html=True)
                     st.button(etiqueta, key=f"{clave}_btn_{etiqueta}", on_click=_elegir, args=(clave, nombre), width="stretch",
                               type="primary" if donde == nombre else "secondary")
         if donde == "Celular":
