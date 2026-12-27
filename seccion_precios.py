@@ -3071,6 +3071,14 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas .st-key-encabezado_asistente [data-testid="stMarkdownContainer"] > div { margin-bottom: 0 !important; gap: .45rem !important; }
 .st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size: .95rem !important; }
 .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
+/* PC (Edu, 27/12/2026): reloj y QR a la izquierda y el Asistente (encabezado, buscador y accesos rápidos) a su derecha, en vez de
+   debajo: la tarjeta se achica a la mitad y el escáner entra sin deslizar. En el celular sigue como estaba (uno debajo del otro). */
+@media (min-width: 900px) {
+  .st-key-consultas { display: grid !important; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 1rem; align-items: center; }
+  .st-key-consultas > :has(> .st-key-reloj_visible) { grid-column: 1; grid-row: 1 / span 4; }
+  .st-key-consultas > :has(> .st-key-icono_qr) { grid-column: 2; grid-row: 1 / span 4; }
+  .st-key-consultas > :not(:has(> .st-key-reloj_visible)):not(:has(> .st-key-icono_qr)) { grid-column: 3; min-width: 0; }
+}
 </style>"""
 def reloj_se_esconde() -> None:
     """Edu, 24/12/2026: el reloj ya NO se esconde al usar el Asistente (ni al tocar el QR): con el encabezado en un renglón
