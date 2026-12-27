@@ -1359,8 +1359,8 @@ def test_perfil_farmaceuticas_quien_sos_al_entrar_solo_ellas():
     assert any("Claudia" in o for o in entrada) and not any("Omar" in o for o in entrada)
     assert "consulta_txt" not in [t.key for t in at.text_input]  # hasta elegir, nada más
     tocar(at, "activa_entrada", "Fernanda").run()
-    abrir(at, "modo_german").run()  # 17/12/2026: farmacéuticas ya no tienen Precios
-    assert not at.exception and at.session_state["pedido_de"] == "Fernanda"
+    at.button(key="chat_flotante").click().run()  # Edu, 27/12/2026: se reporta por el chat flotante
+    assert not at.exception and at.session_state["chat_g_abierto"] and at.session_state["chat_g_persona"].startswith("Fernanda")
 
 
 def test_perfil_mostrador_solo_ve_a_los_de_mostrador():
@@ -1416,8 +1416,8 @@ def test_perfil_perfumeria_precios_y_reportes_con_sus_dibujos():
     assert at.session_state["modo_precios"] and at.session_state["quien_precios"] == "Johana"
     assert any("Perfu, Caja, Repo y Mantenimiento" in (getattr(m, "value", None) or m.label) for m in list(at.markdown) + list(at.expander))
     assert [t for t in at.text_input if t.key == "consulta_txt"]  # también el Asistente
-    abrir(at, "modo_german").run()
-    assert not at.exception and at.session_state["pedido_de"] == "Johana"
+    at.button(key="chat_flotante").click().run()  # Edu, 27/12/2026: se reporta por el chat flotante
+    assert not at.exception and at.session_state["chat_g_abierto"] and at.session_state["chat_g_persona"].startswith("Johana")
 
 
 def test_perfu_gaston_no_ve_precios():
@@ -1425,7 +1425,7 @@ def test_perfu_gaston_no_ve_precios():
     at = _entrar(_con_perfiles(), "perfu", "Gastón")
     assert not at.exception
     claves = [b.key for b in at.button]
-    assert "btn_modo_precios" not in claves and "ir_modo_precios" not in claves and "btn_modo_german" in claves
+    assert "btn_modo_precios" not in claves and "ir_modo_precios" not in claves and "btn_modo_german" not in claves  # el chat flotante reemplaza Reportar a Germán
 
 
 def test_perfil_mostrador_abre_trazabilidad_primero():
@@ -1488,13 +1488,12 @@ def test_perfil_omar_entra_como_omar_en_todo_y_ti_grande_en_farmaceuticas():
 def test_persona_elegida_queda_en_todas_las_secciones_hasta_salir():
     """Pedido de Edu (7/12/2026): la persona se elige al entrar y queda en todas las secciones hasta Salir."""
     at = _entrar(_con_perfiles(), "mostra", "Yessi")
-    abrir(at, "modo_german").run()
-    assert not at.exception and at.session_state["pedido_de"] == "Yessi"
+    at.button(key="chat_flotante").click().run()  # Edu, 27/12/2026: se reporta por el chat flotante
+    assert not at.exception and at.session_state["chat_g_abierto"] and at.session_state["chat_g_persona"].startswith("Yesi")
     abrir(at, "modo_trazabilidad").run()
     assert at.session_state["usuario"] == "Yessi"
     at.button(key="cambio_activa_arriba_Silvia").click().run()  # cambia de usuario arriba: cambia en todas
-    abrir(at, "modo_german").run()
-    assert at.session_state["pedido_de"] == "Silvia"
+    assert at.session_state["persona_activa"] == "Silvia"
     assert any("Entraste como" in t and "Mostrador" in t for t in [getattr(m, "value", None) or m.label for m in list(at.markdown) + list(at.expander)])  # tarjeta con su dibujo (18/12)
 
 
@@ -1511,7 +1510,7 @@ def test_cada_seccion_es_su_pagina_con_accesos_abajo():
     assert [k for k in claves if (k or "").startswith("ir_modo_")] == ["ir_modo_trazabilidad"]
     at.button(key="btn_ir_menu").click().run()
     claves = [b.key for b in at.button]
-    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad", "german"))
+    assert all(f"btn_modo_{c}" in claves for c in ("trazabilidad",))
     assert not [k for k in claves if (k or "").startswith("ir_modo_")] and "btn_ir_menu" not in claves
 
 
@@ -1905,7 +1904,7 @@ def test_todos_los_perfiles_tienen_menu_lateral_con_sus_opciones():
     claves = [b.key for b in at.sidebar.button]
     assert "menu_inicio" in claves and "salir_perfil" in claves
     # Mostrador abre en Trazabilidad: sigue en el menú (marcada como activa, Edu 19/12); Reportes sí; Precios no es de su perfil
-    assert "menu_modo_german" in claves and "menu_modo_trazabilidad" in claves and "menu_modo_precios" not in claves
+    assert "menu_modo_german" not in claves and "menu_modo_trazabilidad" in claves and "menu_modo_precios" not in claves
 
 
 def test_oferta_de_precio_fijo_usa_el_regular_de_zafiro_y_calcula_el_porcentaje():

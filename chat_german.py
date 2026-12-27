@@ -913,7 +913,7 @@ def flotante(persona: dict | None) -> bool:
             n = len(sin_leer(persona["nombre"]))
         except Exception:
             n = 0
-        st.markdown(_estilo() + (f'<style>.st-key-chat_flotante button::before {{ content: "🔔 {n}"; position: absolute; left: -10px; top: -8px; '
+        st.markdown(_estilo() + (f'<style>.st-key-chat_flotante button::before {{ content: "🔔 {n}"; position: absolute; right: -8px; top: -9px; '
                                  'background: #DC2626; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size: .75rem; font-weight: 800; '
                                  'padding: 0 .4rem; line-height: 1.3; z-index: 2; }</style>' if n else ""), unsafe_allow_html=True)
         st.button("💬", key="chat_flotante", help="Chat con Germán" + (f": {n} novedad{'es' if n > 1 else ''}" if n else ""),

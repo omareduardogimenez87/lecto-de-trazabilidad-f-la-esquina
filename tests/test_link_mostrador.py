@@ -42,11 +42,11 @@ def test_menu_con_lo_pedido(tmp_path, monkeypatch):
     at = _app(tmp_path, monkeypatch)
     at.pills(key="pl_quien_0").set_value("Silvia").run()  # primero iniciar sesión con el avatar (Edu, 24/12/2026)
     html = " ".join(str(e.proto) for e in at.sidebar)
-    for esperado in ("Reportar a Germán", "Codigos Dto.% Laboratorio/Proveed.", "Equipo TI", "Escáner de precios"):
+    for esperado in ("Codigos Dto.% Laboratorio/Proveed.", "Equipo TI", "Escáner de precios"):
         assert esperado in html
     assert "Precios Equipo Mitre" not in html and "Consulta clientes" not in html and "Ingresar a App" not in html
     assert "Imprimí Cartel N°" not in html  # el cartel de ventas se imprime desde el reloj (Edu, 22/12/2026)
-    assert html.index("Reportar a Germán") < html.index("Equipo TI") < html.index("Codigos Dto.% Laboratorio/Proveed.")  # mismo orden que la principal (27/12)
+    assert html.index("Equipo TI") < html.index("Codigos Dto.% Laboratorio/Proveed.")  # mismo orden que la principal (27/12)
 
 
 def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path, monkeypatch):
@@ -148,7 +148,7 @@ def test_menu_de_mostrador_y_planilla_como_el_de_la_principal(tmp_path, monkeypa
         textos = " ".join(str(e.proto) for e in at.sidebar)
         assert "☰ Menú" in textos and "Entraste como" in textos
         assert any(b.key == "menu_modo_trazabilidad" for b in at.sidebar.button)
-        assert any("Reportar a Germán" in e.label for e in at.sidebar.get("expander"))
+        assert not any("Reportar a Germán" in e.label for e in at.sidebar.get("expander"))  # lo reemplaza el chat flotante
         assert any("Otros links" in e.label for e in at.sidebar.get("expander"))
         assert any(b.key == "salir_planilla" for b in at.sidebar.button)
 
