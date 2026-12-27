@@ -60,14 +60,14 @@ def foto_buena(contenido: bytes, lado: int = 1800, calidad: int = 82) -> bytes:
     return salida.getvalue()
 
 
-def subir(jpeg: bytes, nombre: str = "foto") -> str:
+def subir(jpeg: bytes, nombre: str = "foto", uso: str = "") -> str:
     """Sube un JPEG ya preparado y devuelve "drive:<id>". Falla con error si no se puede (el que llama decide)."""
     r = _llamar({"accion": "guardar", "nombre": f"{nombre}.jpg", "mime": "image/jpeg",
-                 "datos": base64.b64encode(jpeg).decode("ascii")})
+                 "uso": uso, "datos": base64.b64encode(jpeg).decode("ascii")})
     return PREFIJO + r["id"]
 
 
-def guardar(contenido: bytes, nombre: str = "foto") -> str:
+def guardar(contenido: bytes, nombre: str = "foto", uso: str = "") -> str:
     """Sube la foto a Drive y devuelve "drive:<id>". Si no se puede, devuelve la foto chica en base64 (planilla).
     Devuelve "" solo si la foto no se pudo ni abrir."""
     global ultimo_error
@@ -76,10 +76,9 @@ def guardar(contenido: bytes, nombre: str = "foto") -> str:
     if activo():
         try:
             buena = foto_buena(contenido)
-            r = _llamar({"accion": "guardar", "nombre": f"{nombre}.jpg", "mime": "image/jpeg",
-                         "datos": base64.b64encode(buena).decode("ascii")})
+            ref = subir(buena, nombre, uso)  # uso: carpeta aparte ("Góndolas", "Precios"); sin uso, la de reportes
             ultimo_error = ""
-            return PREFIJO + r["id"]
+            return ref
         except Exception as e:  # sin internet, script caído, clave mal: cae a la planilla
             ultimo_error = str(e)[:200]
     return registro.foto_chica(contenido)
@@ -122,3 +121,14 @@ def finalizada(ref: str) -> bool:
         return True
     except Exception:
         return False
+
+
+def listo() -> bool:
+    """True si Drive está configurado (Secrets fotos_drive_url y fotos_drive_clave). Lee los Secrets la primera vez."""
+    if not activo():
+        try:
+            import streamlit as st
+            configurar_desde(st.secrets.to_dict())
+        except Exception:
+            pass
+    return activo()
