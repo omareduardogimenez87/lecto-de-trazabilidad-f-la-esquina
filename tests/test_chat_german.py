@@ -205,3 +205,25 @@ def test_se_resolvio_recordatorio_y_agregar_dato(tmp_path, monkeypatch):
     assert registro.recordar_pedido(p["id"]) and not registro.recordar_pedido(p["id"])  # una vez por día
     registro.confirmar_resuelto(p["id"])
     assert registro.leer_pedidos().iloc[0]["confirmado_el"]
+
+
+def test_varios_productos_en_un_mismo_reporte(monkeypatch):
+    """Para poder sacar "Reportar a Germán" del ☰, el chat tiene que poder lo mismo: varios productos en un reporte."""
+    monkeypatch.setattr(cg, "_buscar", lambda t: [])
+    e = cg.estado_nuevo("Silvia")
+    cg.avanzar(e, "1")
+    cg.avanzar(e, "Tafirol 1 g")
+    for r in ("No lo sé", "No lo sé", "3", "Ninguno", "Nada más"):
+        cg.avanzar(e, r)
+    assert e["paso"] == "confirmar"
+    cg._abrir  # noqa: B018
+    import streamlit as st
+    st.session_state.clear()
+    st.session_state[cg.CLAVE] = e
+    cg._otro_producto()
+    assert e["paso"] == "producto" and len(e["items"]) == 1 and e["prod"] == {}
+    cg.avanzar(e, "Ibupirac 600")
+    for r in ("No lo sé", "No lo sé", "1", "Ninguno", "Nada más"):
+        cg.avanzar(e, r)
+    texto = cg.resumen_texto(e)
+    assert texto.count("📦") == 2 and "Tafirol 1 g" in texto and "Ibupirac 600" in texto

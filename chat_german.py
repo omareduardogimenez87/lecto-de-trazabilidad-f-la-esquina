@@ -61,6 +61,11 @@ def estado_nuevo(nombre: str) -> dict:
                               "Germán lo lee después en su bandeja."), ("bot", MENU_CORTO)]}
 
 
+def _con_productos() -> tuple:
+    import seccion_german
+    return seccion_german.TIPOS_CON_PRODUCTOS
+
+
 def _tipos() -> list[str]:
     import seccion_german
     return seccion_german.TIPOS
@@ -107,9 +112,12 @@ def _siguiente_pregunta(e: dict) -> None:
 
 def resumen_texto(e: dict) -> str:
     import seccion_german
-    if e["tipo"] in seccion_german.TIPOS_CON_PRODUCTOS:
-        p = {k: ("" if v == "-" else v) for k, v in e["prod"].items()}
-        return "📦 " + seccion_german.linea_de_producto(p)
+    if e["tipo"] in seccion_german.TIPOS_CON_PRODUCTOS:  # varios productos en un mismo reporte: una línea 📦 por producto
+        lineas = []
+        for prod in [*e.get("items", []), e["prod"]]:
+            p = {k: ("" if v == "-" else v) for k, v in prod.items()}
+            lineas.append("📦 " + seccion_german.linea_de_producto(p))
+        return "\n".join(lineas)
     return e["mensaje"]
 
 
@@ -134,7 +142,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
     bajo = texto.lower()
     if bajo in ("cancelar", "salir", "empezar de nuevo") and paso != "tipo":
         e["hist"].append(("bot", "Listo, lo dejé sin mandar. Empezamos de nuevo."))
-        e.update(paso="tipo", tipo=None, prod={}, mensaje="", sugeridos=[])
+        e.update(paso="tipo", tipo=None, prod={}, items=[], mensaje="", sugeridos=[])
         e["hist"].append(("bot", MENU_CORTO))
         return
     if paso == "tipo":
@@ -144,7 +152,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         if not elegido:
             e["hist"].append(("bot", "No te entendí 🙈 Escribí el número de la opción (1 a %d)." % len(tipos)))
             return
-        e["tipo"], e["prod"], e["mensaje"] = elegido, {}, ""
+        e["tipo"], e["prod"], e["items"], e["mensaje"] = elegido, {}, [], ""
         if elegido in seccion_german.TIPOS_CON_PRODUCTOS:
             e["paso"] = "producto"
             e["hist"].append(("bot", f"{seccion_german.etiqueta_tipo(elegido)} 👍\n¿Qué artículo es? Escribí el nombre, el ID o "
@@ -194,12 +202,12 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
             e["enviado"] = (e["tipo"], resumen_texto(e))
             e["hist"].append(("bot", "✅ ¡Enviado! Germán lo va a leer en su bandeja."))
             tipo_ant = e["enviado"]
-            e.update(paso="tipo", tipo=None, prod={}, mensaje="", sugeridos=[])
+            e.update(paso="tipo", tipo=None, prod={}, items=[], mensaje="", sugeridos=[])
             e["hist"].append(("bot", "¿Querés reportar otra cosa? Tocá una opción 👇"))
             e["enviado"] = tipo_ant
         elif bajo in NO:
             e["hist"].append(("bot", "Ok, no lo mandé. Empezamos de nuevo."))
-            e.update(paso="tipo", tipo=None, prod={}, mensaje="", sugeridos=[])
+            e.update(paso="tipo", tipo=None, prod={}, items=[], mensaje="", sugeridos=[])
             e["hist"].append(("bot", MENU_CORTO))
         else:
             e["hist"].append(("bot", "Escribí *sí* para enviar o *no* para cancelar.".replace("*", "")))
@@ -772,6 +780,14 @@ def _al_tocar(n: int) -> None:
     st.session_state["chat_g_txt"] = ""
 
 
+def _otro_producto() -> None:
+    """Suma el producto de ahora al reporte y pide otro (un mismo reporte puede llevar varios productos)."""
+    e = st.session_state[CLAVE]
+    e.setdefault("items", []).append(e["prod"])
+    e["prod"], e["sugeridos"], e["paso"] = {}, [], "producto"
+    e["hist"].append(("bot", f"➕ Sumado ({len(e['items'])}). ¿Qué otro artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷."))
+
+
 def _al_tocar_tipo(n: int, persona: dict) -> None:
     avanzar(st.session_state[CLAVE], str(n))
 
@@ -791,7 +807,7 @@ def _al_foto() -> None:
         e["hist"].append(("bot", "No pude leer esa foto 🙈 Probá con otra."))
         return
     e["hist"].append(("yo", "📸 Foto"))
-    if e["paso"] == "codigo":
+    if e["paso"] in ("codigo", "producto"):
         try:
             import io
 
@@ -800,9 +816,11 @@ def _al_foto() -> None:
         except Exception:
             leidos = []
         if leidos:
+            en_producto = e["paso"] == "producto"
             avanzar(e, leidos[0])
-            e["hist"].append(("bot", "📸 Leí el código de la foto y la dejé adjunta al reporte."))
-            return
+            if not en_producto or e["paso"] != "producto":  # si lo encontró en la lista de Zafiro, ya pasó a la próxima pregunta
+                e["hist"].append(("bot", "📸 Leí el código de la foto y la dejé adjunta al reporte."))
+                return
     e["hist"].append(("bot", "📸 Listo: la foto va adjunta a tu reporte."))
 
 
@@ -942,6 +960,8 @@ def _chat_adentro(e: dict, persona: dict) -> None:
         if e["paso"] == "confirmar":
             st.button("✅ Sí, enviar y finalizar", key="chat_g_si", type="primary", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="sí") or _al_enter(persona))
+            if e["tipo"] in _con_productos():
+                st.button("➕ Agregar otro producto", key="chat_g_t_otro_producto", width="stretch", on_click=_otro_producto)
             st.button("✖ No", key="chat_g_no", width="stretch",
                       on_click=lambda: st.session_state.update(chat_g_txt="no") or _al_enter(persona))
     import streamlit.components.v1 as components
