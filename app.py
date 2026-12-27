@@ -1425,8 +1425,7 @@ def _bienvenida_con_avatar() -> None:
     st.markdown("<style>:has(> .st-key-bienvenida_av) { order: -5; } .st-key-bienvenida_av { margin-top: .5rem; }"
                 " .st-key-bienvenida_av summary p { font-size: .95rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
     with st.container(key="bienvenida_av"):
-        quien_sos.fila_de_avatares(_q, _gente, "activa", "_bien", en_secciones=False, compacta=True,
-                                   etiqueta=f"👋 Bienvenido/a, **{quien_sos.sos(_q, _gente)}**")
+        quien_sos.bienvenida(_q, _gente, "activa", "_bien", "bienvenida_av")
 
 
 def _bienvenida_planilla() -> None:
@@ -1439,8 +1438,7 @@ def _bienvenida_planilla() -> None:
     st.markdown("<style>:has(> .st-key-bienvenida_pl) { order: -5; } .st-key-bienvenida_pl { margin-top: .5rem; }"
                 " .st-key-bienvenida_pl summary p { font-size: .92rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
     with st.container(key="bienvenida_pl"):
-        quien_sos.fila_de_avatares(_q, _gente, "pl_quien", "_bien", en_secciones=False, compacta=True,
-                                   etiqueta=f"👋 Bienvenido/a, **{quien_sos.sos(_q, _gente)}**")
+        quien_sos.bienvenida(_q, _gente, "pl_quien", "_bien", "bienvenida_pl")
 
 
 def _menu_de_planilla() -> None:

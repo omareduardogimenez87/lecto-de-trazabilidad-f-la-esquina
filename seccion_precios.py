@@ -4444,6 +4444,25 @@ ESTILO_CLIENTES_UNA_PANTALLA = """<style>
 </style>"""
 
 
+def _saludo_clientes() -> str:
+    """Edu, 27/12/2026: en Clientes "¡Bienvenido!" pasa a "¡Buenos días!", "¡Buenas tardes!" o "¡Buenas noches!" según la hora de Argentina."""
+    from lector import registro
+
+    h = registro.ahora().hour
+    return "¡Buenos días!" if h < 12 else "¡Buenas tardes!" if h < 20 else "¡Buenas noches!"
+
+
+_JS_FRANJA = """<script>
+const d = window.parent.document.documentElement, w = window.parent;
+function franja() {
+  const h = +new Date().toLocaleString('en-US', {timeZone: 'America/Argentina/Buenos_Aires', hour: 'numeric', hour12: false}) % 24;
+  d.setAttribute('data-franja', h < 12 ? 'dia' : h < 20 ? 'tarde' : 'noche');
+}
+franja();
+if (!w.__franjaSaludo) { w.__franjaSaludo = true; setInterval(franja, 30000); }
+</script>"""
+
+
 def _kiosco(titulo: str) -> None:
     """Auto Consultas Clientes: fondo difuminado de La Esquina, "¡Bienvenido!" y "Escaneá tu producto" (Edu, 18/12/2026)."""
     import base64
@@ -4459,7 +4478,11 @@ def _kiosco(titulo: str) -> None:
                  "[data-testid='stAppViewContainer'] { position: relative; z-index: 1; }")
     # Los títulos se dibujan con CSS (::before): el traductor automático del celular no los toca (Edu, 19/12/2026).
     st.markdown(f"<style>{fondo}"
-                ".kiosco-hola::before { content: '¡Bienvenido!'; } .kiosco-esc::before { content: 'Escaneá tu producto'; }"
+                f".kiosco-hola::before {{ content: '{_saludo_clientes()}'; }}"
+                "html[data-franja='dia'] .kiosco-hola::before { content: '¡Buenos días!'; }"
+                "html[data-franja='tarde'] .kiosco-hola::before { content: '¡Buenas tardes!'; }"
+                "html[data-franja='noche'] .kiosco-hola::before { content: '¡Buenas noches!'; }"
+                ".kiosco-esc::before { content: 'Escaneá tu producto'; }"
                 f".kiosco-nombre::before {{ content: '{titulo}'; }}"
                 ".kiosco-hola { text-align: center; font-size: clamp(2.4rem, 11vw, 3.6rem); font-weight: 900; color: #0D47A1;"
                 " line-height: 1.1; margin-top: .6rem; }"
@@ -4469,6 +4492,7 @@ def _kiosco(titulo: str) -> None:
                 "</style>"
                 '<div class="kiosco-hola" translate="no"></div><div class="kiosco-nombre" translate="no"></div>'
                 '<div class="kiosco-esc" translate="no"></div>', unsafe_allow_html=True)
+    components.html(_JS_FRANJA, height=0)  # el saludo sigue la hora aunque la pantalla quede abierta
     # El traductor automático del navegador del celular lo cambiaba a "Escaneará tu producto" (Edu, 19/12/2026): la
     # página se marca en español y "no traducir".
     components.html("<script>const d=window.parent.document.documentElement;d.setAttribute('lang','es');d.setAttribute('translate','no');"

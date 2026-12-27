@@ -47,7 +47,7 @@ def test_planilla_no_pregunta_si_ya_entro(tmp_path, monkeypatch):
     at.run()
     assert not at.exception
     assert at.session_state["pl_quien"] == "Fernanda"  # ya elegida (tarjeta con desplegable)
-    assert any("Bienvenido/a" in e.label for e in at.expander)
+    assert any("¡Buen" in e.label for e in at.expander)
     assert any("N° de serie" in m.value for m in at.markdown)
     at.checkbox[0].check().run()
     at.button(key="pl_guardar").click().run()
@@ -100,3 +100,13 @@ def test_quien_subio():
     import planilla_simple
     assert planilla_simple._quien_subio("Yesi Guzmán") == "Yesi"
     assert planilla_simple._quien_subio("") == "—"
+
+
+def test_bienvenida_por_hora_y_genero():
+    """Edu, 27/12/2026: "¡Buenas tardes, Silvia B.!" en rosa (mujeres) o azul (varones), dato fijo en usuarios.json."""
+    import quien_sos
+
+    u = quien_sos.cargar_usuarios()
+    assert [quien_sos.saludo_hora(h) for h in (6, 12, 19, 20, 23)] == ["¡Buenos días", "¡Buenas tardes", "¡Buenas tardes", "¡Buenas noches", "¡Buenas noches"]
+    assert quien_sos.genero("Silvia", u) == "f" and quien_sos.genero("Omar", u) == "m" and quien_sos.genero("Nadie", u) is None
+    assert all(quien_sos.genero(n, u) for n in u)
