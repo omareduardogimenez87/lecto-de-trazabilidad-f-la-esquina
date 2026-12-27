@@ -98,3 +98,22 @@ def test_uso_viaja_al_script_y_sin_uso_va_vacio(monkeypatch):
     assert fd.guardar(_foto(), "g1", uso="Góndolas") == "drive:z"
     fd.guardar(_foto(), "r1")
     assert vistos[0]["uso"] == "Góndolas" and vistos[1]["uso"] == ""
+
+
+def test_boton_guardar_se_ve_solo_en_perfil_omar_y_con_drive():
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import streamlit as st
+        import guardar_en_drive as g
+        from lector import fotos_drive as fd
+        fd.configurar("https://script.google.com/x" if st.session_state.get("con_drive") else "", "k")
+        st.write("ok" if g.disponible() else "no")
+
+    def corrida(perfil, con_drive):
+        at = AppTest.from_function(app)
+        at.session_state["perfil"], at.session_state["con_drive"] = perfil, con_drive
+        return at.run().markdown[0].value
+
+    assert corrida("Omar", True) == "ok"
+    assert corrida("Silvia", True) == "no" and corrida("Omar", False) == "no"

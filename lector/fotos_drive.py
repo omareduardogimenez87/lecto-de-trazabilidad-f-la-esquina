@@ -121,3 +121,14 @@ def finalizada(ref: str) -> bool:
         return True
     except Exception:
         return False
+
+
+def listo() -> bool:
+    """True si Drive está configurado (Secrets fotos_drive_url y fotos_drive_clave). Lee los Secrets la primera vez."""
+    if not activo():
+        try:
+            import streamlit as st
+            configurar_desde(st.secrets.to_dict())
+        except Exception:
+            pass
+    return activo()

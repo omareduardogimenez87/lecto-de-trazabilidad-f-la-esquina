@@ -2,6 +2,9 @@
 // Pasos: ver apps_script/LEEME.md. Cambiá CLAVE por una frase larga tuya y copiala igual en Secrets (fotos_drive_clave).
 const CLAVE = 'CAMBIAR-POR-UNA-FRASE-LARGA-TUYA';
 const CARPETA = 'Fotos app La Esquina';
+const ID_PLANILLA = 'PEGAR-EL-ID-DE-LA-PLANILLA';   // el largo que está en el link de la planilla, entre /d/ y /edit
+const MAX_COPIAS = 14;       // copias diarias de la planilla que se guardan (las más viejas van a la papelera)
+const NO_COPIAR = ['Búsquedas', 'Informe padron_isspse'];  // pestañas que NO van en la copia (pueden tener datos de afiliados)
 const POCO_LIBRE_GB = 2;     // se limpia solo si queda menos que esto libre en tu Drive
 const DIAS_MINIMOS = 30;     // solo fotos de reportes finalizados con más de estos días
 
@@ -62,7 +65,9 @@ function limpiezaMensual() {
     const limite = Date.now() - DIAS_MINIMOS * 86400000;
     const dias = raiz.getFolders();
     while (dias.hasNext()) {
-      const archivos = dias.next().getFiles();
+      const dia = dias.next();
+      if (dia.getName().indexOf('Copias') === 0 || dia.getName().indexOf('Uso - ') === 0) continue;  // copias y fotos de uso: nunca
+      const archivos = dia.getFiles();
       while (archivos.hasNext()) {
         const f = archivos.next();
         if (f.getDescription() === 'final' && f.getDateCreated().getTime() < limite) { f.setTrashed(true); borradas++; }
@@ -75,4 +80,24 @@ function limpiezaMensual() {
   const reg = raiz.getFilesByName('limpieza.txt');
   if (reg.hasNext()) { const a = reg.next(); a.setContent(a.getBlob().getDataAsString() + linea); }
   else raiz.createFile('limpieza.txt', linea);
+}
+
+// Copia diaria de la planilla (activador: todos los días, entre las 2 y las 3 de la mañana).
+// Se guarda en "Copias planilla" como "Copia AAAA-MM-DD", sin las pestañas de NO_COPIAR. Quedan las últimas MAX_COPIAS.
+// La limpieza mensual NUNCA toca esta carpeta. Pide un permiso extra: "Ver y editar tus hojas de cálculo".
+function copiaDiaria() {
+  const raiz = raiz_();
+  const it = raiz.getFoldersByName('Copias planilla');
+  const carpeta = it.hasNext() ? it.next() : raiz.createFolder('Copias planilla');
+  const hoy = Utilities.formatDate(new Date(), 'America/Argentina/Cordoba', 'yyyy-MM-dd');
+  const nombre = 'Copia ' + hoy;
+  if (carpeta.getFilesByName(nombre).hasNext()) return;  // ya hay una de hoy
+  const copia = DriveApp.getFileById(ID_PLANILLA).makeCopy(nombre, carpeta);
+  const libro = SpreadsheetApp.openById(copia.getId());
+  NO_COPIAR.forEach(function (t) { const h = libro.getSheetByName(t); if (h && libro.getSheets().length > 1) libro.deleteSheet(h); });
+  const todas = [];
+  const fs = carpeta.getFiles();
+  while (fs.hasNext()) { const f = fs.next(); if (f.getName().indexOf('Copia ') === 0) todas.push(f); }
+  todas.sort(function (a, b) { return b.getName() < a.getName() ? -1 : 1; });  // la más nueva primero
+  todas.slice(MAX_COPIAS).forEach(function (f) { f.setTrashed(true); });
 }
