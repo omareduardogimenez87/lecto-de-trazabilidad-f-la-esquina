@@ -86,3 +86,20 @@ def test_celular_sin_qr_y_el_menu_no_se_cierra_al_tocar_celular():
     assert ".st-key-menu_instaladores" in src.split("def _oyente_cerrar_menu")[1].split("</script>")[0]
     ui = (Path(__file__).resolve().parent.parent / "instaladores_ui.py").read_text(encoding="utf-8")
     assert "popover" not in ui and "_qr_svg" not in ui and "Agregar a la pantalla principal" in ui and "Agregar a inicio" in ui
+
+
+def test_quitar_todo_solo_nombres_y_rutas_exactas():
+    """Edu, 27/12/2026: "Quitar TODO.bat" saca lo de todas las versiones con nombres exactos, pide confirmar, avisa de ventanas
+    abiertas y no usa comodines para borrar."""
+    t = (iu.CARPETA / "Quitar TODO.bat").read_bytes()
+    assert b"\r\n" in t and t.count(b"\r\n") == t.count(b"\n") and all(b < 128 for b in t)
+    txt = t.decode()
+    assert "-split" in txt and ".Split(" not in txt and "Read-Host" in txt and "-Recurse" in txt
+    for nombre in ("LaEsquina-", "LaEsquina-Chrome-", "LaEsquina-Edge-", "ConsultaClientesQuiosco", "Precios Equipo Mitre", "Consulta Clientes",
+                   "App La Esquina", "Planilla de Trazabilidad"):
+        assert nombre in txt
+    for linea in txt.splitlines():
+        if "Remove-Item" in linea:
+            assert "*" not in linea and "-LiteralPath" in linea
+    assert "Stop-Process" not in txt and "taskkill" not in txt.lower() and "Get-CimInstance" in txt  # avisa, no cierra el navegador
+    assert "Quitar TODO.bat" in [n.split("/")[-1] for n in __import__("zipfile").ZipFile(io.BytesIO(iu.zip_de_todos())).namelist()]
