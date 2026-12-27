@@ -3958,17 +3958,17 @@ _ESTILO_ICONO_QR = """<style>.st-key-icono_qr button::before { content: ''; disp
  .st-key-icono_qr, .st-key-icono_qr [data-testid="stVerticalBlock"] { gap: 0 !important; }
  .st-key-icono_qr .qr-rotulo { text-align: center; line-height: 1.1; margin-top: .15rem; }
  .st-key-icono_qr .qr-iconos { display: flex; gap: .3rem; justify-content: center; align-items: center; }
- .st-key-icono_qr .qr-iconos svg { width: 1.25rem; height: 1.25rem; }
+ .st-key-icono_qr .qr-iconos svg { width: 1.1rem; height: 1.1rem; }
  .st-key-icono_qr .qr-texto { font-size:1rem; font-weight: 800; color: #156c76; }
 /* El QR es un círculo del MISMO diámetro que el del reloj (Edu, 27/12/2026): ícono, "QR" y los logos adentro; todo el círculo se toca. */
 .st-key-icono_qr.st-key-icono_qr { width: min(163px, 100%) !important; aspect-ratio: 1; height: auto !important; min-height: 0 !important; margin: 8px auto 0 !important; position: relative;
   box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(21,108,118,.35); box-shadow: 0 6px 18px rgba(21,108,118,.18);
   background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.9), rgba(255,255,255,.4)); display: flex !important; flex-direction: column;
-  align-items: center; justify-content: center !important; gap: 0; overflow: hidden; }
+  align-items: center; justify-content: center !important; gap: 0; overflow: hidden; padding-bottom: .5rem; }
 .st-key-icono_qr.st-key-icono_qr [data-testid="stPopover"], .st-key-icono_qr.st-key-icono_qr [data-testid="stPopoverButton"] { width: auto; }
 .st-key-icono_qr.st-key-icono_qr button { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important;
   font-size:1rem !important; display: flex !important; flex-direction: column; align-items: center; gap: 0; line-height: 1.1; }
-.st-key-icono_qr.st-key-icono_qr button::before { width: 3.3rem !important; height: 1.9rem !important; margin: 0 !important; }
+.st-key-icono_qr.st-key-icono_qr button::before { width: 2.6rem !important; height: 1.5rem !important; margin: 0 !important; }
 .st-key-icono_qr.st-key-icono_qr button::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
 .st-key-icono_qr.st-key-icono_qr > * { pointer-events: none; }  /* todo el círculo se toca: lo de abajo deja pasar el toque al botón */
 .st-key-icono_qr.st-key-icono_qr button { pointer-events: auto; }

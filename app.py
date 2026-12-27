@@ -569,6 +569,7 @@ ESTILO_ESCALA = """<style>
 /* Letra chica más legible. */
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size:1rem !important; line-height: 1.35; }
 [data-testid="stMarkdownContainer"] p { line-height: 1.4; }
+@media (max-width: 640px) { .asist-sub { display: none; } }
 /* Tocables: alto mínimo 48 px y letra de 16 px o más (legibilidad). */
 [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-tertiary"] { min-height: 3rem; }
 [data-testid="stBaseButton-secondary"] p, [data-testid="stBaseButton-primary"] p { font-size: 1.05rem; }
@@ -4501,7 +4502,7 @@ if consultas.ARCHIVO.exists():
             col_tit.markdown(
                 f'<div style="display:flex; align-items:center; gap:.7rem; margin-bottom:.2rem;">{avatar}'
                 f'<div><div style="font-size:1.2rem; font-weight:700; line-height:1.2;">{TITULO_AYUDANTE}</div>'
-                f'<div style="font-size:1rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
+                f'<div class="asist-sub" style="font-size:1rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
                 unsafe_allow_html=True,
             )
             with col_ayuda.popover("❓", help="¿Cómo se usa?"):
@@ -5072,7 +5073,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                 continue
             st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:1rem;">'
                         f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
-                        f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
+                        f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:400;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
