@@ -111,3 +111,11 @@ def test_botones_pc_y_celular_con_dibujo_sin_archivos_de_imagen():
     assert iu._SVG_PC.startswith("<svg") and iu._SVG_CEL.startswith("<svg") and "#3ddc84" in iu._SVG_CEL and "#0078d4" in iu._SVG_PC
     ui = (Path(__file__).resolve().parent.parent / "instaladores_ui.py").read_text(encoding="utf-8")
     assert "segmented_control" not in ui  # "PC (Windows)" se cortaba en tres renglones
+
+
+def test_sistema_y_pasos_segun_el_celular():
+    """Edu, 27/12/2026: Instaladores arranca en Celular si se entra desde Android o iPhone, y muestra los pasos de ese sistema."""
+    a, i, t = iu.pasos_para("android"), iu.pasos_para("iphone"), iu.pasos_para("pc")
+    assert "Android (Chrome)" in a and "iPhone" not in a and "Cada link" in a
+    assert "iPhone (Safari)" in i and "Android" not in i and "Cada link" in i
+    assert "Android (Chrome)" in t and "iPhone (Safari)" in t
