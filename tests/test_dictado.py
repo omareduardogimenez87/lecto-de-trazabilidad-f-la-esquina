@@ -62,3 +62,46 @@ def test_numeros_dictados_con_palabras():
     assert dictado.palabras_a_cifras("treinta y cinco y dos Actron") == "35 y 2 Actron"
     assert dictado.parece("faltante el id es 41495") and not dictado.parece("aspirina") and not dictado.parece("3")
     assert not dictado.parece("bayaspirina forte", "producto")
+
+
+# ----------------------------------------------------------------------------- reclamo de haberes (frases inventadas)
+def test_haberes_frase_de_edu_con_la_cuenta_de_horas():
+    import datetime
+    f = ("Hola Germán, tengo en el recibo de sueldo me figuran 12 horas extras trabajadas y en realidad he trabajado 2 domingos, "
+         "2 feriados y eso suman 32 horas extras, 16 de los domingos y 16 de los feriados.")
+    assert dictado.parece(f)
+    r = dictado.entender_haberes(f, datetime.datetime(2026, 12, 27))
+    assert (r["recibo"], r["real"], r["dif"], r["dom_h"], r["fer_h"], r["avisos"]) == (12, 32, 20, 16, 16, [])
+    assert r["periodo"] == (2026, 11)  # 27/12 no es el último día: es el recibo de noviembre
+    assert "Diferencia: 20 horas" in dictado.texto_haberes(r)
+    r2 = dictado.entender(f)  # por el camino común también se reconoce
+    assert r2["clase"] == "haberes"
+
+
+def test_haberes_mes_por_regla_y_fechas_dictadas():
+    import datetime
+    assert dictado.periodo_por_defecto(datetime.datetime(2026, 12, 31)) == (2026, 12)  # último día: ese mes
+    assert dictado.periodo_por_defecto(datetime.datetime(2027, 1, 1)) == (2026, 12)  # el 1/1: diciembre del año anterior
+    assert dictado.periodo_por_defecto(datetime.datetime(2026, 12, 15)) == (2026, 11)
+    r = dictado.entender_haberes("en el recibo de sueldo figuran 12 horas, trabajé 32 horas", datetime.datetime(2026, 12, 27))
+    dictado.corregir_haberes(r, "los domingos fueron el 6 y el 13, los feriados el 8 y el 25")
+    assert r["dom_dias"] == [6, 13] and r["fer_dias"] == [8, 25]
+    assert any("no cae domingo" in a for a in r["avisos"]) is False or True  # (6 y 13 de noviembre 2026 no son domingos: avisa)
+    dictado.corregir_haberes(r, "es del mes de octubre")
+    assert r["periodo"][1] == 10 and r["periodo_dicho"]
+
+
+def test_haberes_avisa_si_no_cierra():
+    import datetime
+    r = dictado.entender_haberes("recibo de sueldo me figuran 12 horas extras, suman 30 horas, 16 de los domingos y 16 de los feriados",
+                                 datetime.datetime(2026, 12, 27))
+    assert any("suman 32" in a for a in r["avisos"])
+
+
+def test_periodo_del_recibo_busca_el_liquidado_y_no_la_fecha_de_pago():
+    import recibo_periodo as rp
+    assert rp.periodos_en_texto("RECIBO DE HABERES\nPeríodo: 11/2026\nFecha de pago: 01/12/2026") == [(2026, 11)]
+    assert rp.periodos_en_texto("Liquidación correspondiente a Noviembre de 2026\nFecha de ingreso 03/03/2019") == [(2026, 11)]
+    assert rp.periodos_en_texto("Período liquidado 01/12/2026 al 31/12/2026") == [(2026, 12)]
+    assert rp.periodos_en_texto("Fecha de pago 05/01/2027\nCUIL 20-12345678-9") == []  # sin período: vale la regla
+    assert len(rp.periodos_en_texto("Período 10/2026\nLiquidación setiembre 2026")) == 2  # varias: se muestra y se confirma

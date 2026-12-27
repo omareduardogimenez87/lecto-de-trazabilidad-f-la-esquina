@@ -258,3 +258,33 @@ def test_cambiar_quien_escribe_en_el_chat_sin_ver_lo_privado(tmp_path, monkeypat
     assert at.session_state["pl_quien"] == "Silvia"  # la sesión sigue siendo de Silvia
     at.button(key="chat_g_fin").click().run()  # finalizar: el cambio se olvida
     assert "chat_g_otra" not in at.session_state
+
+
+def test_chat_dictado_de_corrido_con_tarjeta_para_verificar(tmp_path, monkeypatch):
+    """Edu (27/12/2026): una frase en cualquier orden se separa en campos, queda una tarjeta para verificar y se corrige hablando."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("Faltante. El ID es 41495, en Zafiro figuran 7 y en físico tengo 3.").run()
+    assert not at.exception and at.session_state["chat_g"]["paso"] == "verificar"
+    texto = " ".join(str(e.proto) for e in at.main)
+    assert "BAYASPIRINA" in texto and "Faltan <b>4</b>" in texto
+    at.text_input(key="chat_g_txt").set_value("No, el físico es 5.").run()
+    assert at.session_state["chat_g"]["dict"]["items"][0]["faltan"] == 2
+    at.button(key="chat_g_d_ok").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "confirmar" and e["prod"]["id"] == "0000041495" and e["prod"]["no_encontrado"] == "2"
+    assert e["prod"]["cantidad"] == "7" and "Stock físico 5" in e["prod"]["otros"]
+
+
+def test_chat_reclamo_de_haberes_por_dictado_es_solo_horas(tmp_path, monkeypatch):
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value("En el recibo de sueldo me figuran 12 horas extras y en realidad trabajé 2 domingos, 2 feriados, "
+                                             "suman 32 horas, 16 de los domingos y 16 de los feriados.").run()
+    assert not at.exception and at.session_state["chat_g"]["dict"]["dif"] == 20
+    at.button(key="chat_g_d_ok").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "confirmar" and "haberes" in e["tipo"] and "Diferencia: 20 horas" in e["mensaje"]
+    assert "$" not in e["mensaje"]  # solo horas: nada de plata

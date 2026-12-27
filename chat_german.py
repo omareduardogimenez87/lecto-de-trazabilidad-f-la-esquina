@@ -1006,6 +1006,8 @@ def _tarjeta(e: dict) -> str:
     """Los datos entendidos, uno por renglón; marca lo que falta o quedó dudoso."""
     import html as _h
     r = e["dict"]
+    if r.get("clase") == "haberes":
+        return _tarjeta_haberes(r)
     filas = [f"<b>{TIPO_DICTADO.get(r['tipo'], '❓ Qué es: falta decirlo')}</b>"]
     falta = "<i>❓ falta</i>"
     for n, it in enumerate(r["items"], 1):
@@ -1039,6 +1041,119 @@ def _tarjeta(e: dict) -> str:
             filas.append("⚠️ " + _h.escape(d))
     filas.append(f"<span style='opacity:.6'>🗣️ Dijiste: {_h.escape(r['frase'])}</span>")
     return '<div class="wa-in"><div class="wa-b wa-bot">' + "<br>".join(filas) + "</div></div>"
+
+
+AVISO_RECIBO = ("La foto se guarda en el Drive de la app para que Germán la compare. Se borra al resolverse, o a los 2 meses como máximo. "
+                "Consejo: tapá el CUIL y el número de cuenta antes de subirla.")
+
+
+def _tarjeta_haberes(r: dict) -> str:
+    """El reclamo de horas: período, lo que dice el recibo, lo trabajado y la diferencia (solo horas, nada de plata)."""
+    import html as _h
+
+    import dictado
+    f = ["<b>💰 Diferencia en haberes / horas extras</b>",
+         f"🗓️ Recibo de <b>{dictado.nombre_periodo(r['periodo'])}</b>" + ("" if r.get("periodo_dicho") or r.get("periodo_recibo") else " <i>(lo puse por la fecha de hoy)</i>"),
+         f"El recibo dice: <b>{r['recibo'] if r.get('recibo') is not None else '❓'}</b> horas extras"]
+    det = []
+    for clave, rot in (("dom", "domingos"), ("fer", "feriados")):
+        if r.get(f"{clave}_n") is not None or r.get(f"{clave}_h") is not None:
+            det.append(f"{r.get(f'{clave}_n', '❓')} {rot} = {r.get(f'{clave}_h', '❓')} h")
+    f.append(f"Trabajadas: <b>{r['real'] if r.get('real') is not None else '❓'}</b> horas" + (f" ({'; '.join(det)})" if det else ""))
+    if r.get("dif") is not None:
+        f.append(f"➡️ Diferencia: <b>{r['dif']} horas</b>" + (" a tu favor" if r["dif"] > 0 else ""))
+    for clave, rot in (("dom", "Domingos"), ("fer", "Feriados")):
+        if r.get(f"{clave}_dias"):
+            f.append(f"📅 {rot}: {', '.join(map(str, r[f'{clave}_dias']))}")
+    f += ["⚠️ " + _h.escape(a) for a in r.get("avisos", [])]
+    f.append(f"<span style='opacity:.6'>🗣️ Dijiste: {_h.escape(r['frase'])}</span>")
+    return '<div class="wa-in"><div class="wa-b wa-bot">' + "<br>".join(f) + "</div></div>"
+
+
+def _h_editar(campo: str) -> None:
+    e = st.session_state[CLAVE]
+    e["editando"] = (None, campo)
+    rot = {"recibo": "las horas que dice el recibo", "total": "el total de horas trabajadas", "dom": "las horas de domingos", "fer": "las horas de feriados"}[campo]
+    e["hist"].append(("bot", f"✏️ Escribí o dictá {rot} (solo el número)."))
+
+
+def _h_mes(paso: int) -> None:
+    import dictado
+    dictado.mover_periodo(st.session_state[CLAVE]["dict"], paso)
+
+
+def _h_dias(clave: str, llave: str) -> None:
+    import dictado
+    r = st.session_state[CLAVE]["dict"]
+    r[f"{clave}_dias"] = sorted(int(x.split()[-1]) for x in st.session_state.get(llave, []))
+    dictado.calcular_haberes(r)
+
+
+def _h_recibo() -> None:
+    """Sube el recibo (foto, captura o PDF): solo se lee el mes y el año; lo demás no se guarda ni se muestra."""
+    import dictado
+    import recibo_periodo
+    e = st.session_state[CLAVE]
+    r = e["dict"]
+    ronda = st.session_state.get("chat_g_ronda_recibo", 0)
+    archivo = st.session_state.get(f"chat_g_recibo_{ronda}")
+    st.session_state["chat_g_ronda_recibo"] = ronda + 1
+    if archivo is None:
+        return
+    datos = archivo.getvalue()
+    es_pdf = archivo.name.lower().endswith(".pdf") or datos[:4] == b"%PDF"
+    if not es_pdf:  # la foto o captura queda adjunta al reclamo, igual que las demás fotos del chat
+        import fotos_reportes
+        grande, previa = fotos_reportes.preparar(datos)
+        if grande:
+            e["foto"], e["foto_prev"] = grande, previa
+            e["hist"].append(("yo", "📸 Recibo"))
+            e["foto_i"] = len(e["hist"]) - 1
+    else:
+        e["hist"].append(("bot", "📄 El PDF no se adjunta todavía (lo uso solo para ver de qué mes es): mostrale el recibo a Germán en persona."))
+    periodos = recibo_periodo.periodo_del_recibo(datos, archivo.name)
+    if not periodos:
+        e["hist"].append(("bot", "No pude ver de qué mes es el recibo. Dejé el mes por la fecha de hoy: si no es, cambialo con ◀ ▶."))
+        return
+    antes = r["periodo"] if not r.get("periodo_recibo") else None
+    r["periodo"], r["periodo_recibo"] = periodos[0], True
+    dictado.calcular_haberes(r)
+    msg = f"🗓️ El recibo es de {dictado.nombre_periodo(periodos[0])}."
+    if len(periodos) > 1:
+        msg += " Vi varias fechas: " + ", ".join(dictado.nombre_periodo(p) for p in periodos) + f". Usé {dictado.nombre_periodo(periodos[0])}; si no es, cambialo con ◀ ▶."
+    if antes and antes != periodos[0]:
+        msg += f" (Por la fecha de hoy sería {dictado.nombre_periodo(antes)}: vale lo que dice el recibo.)"
+    e["hist"].append(("bot", msg))
+
+
+def _botones_haberes(e: dict) -> None:
+    import calendar
+
+    import dictado
+    r = e["dict"]
+    st.markdown(f"<div style='text-align:center;font-weight:700'>🗓️ Recibo de {dictado.nombre_periodo(r['periodo'])}</div>", unsafe_allow_html=True)
+    st.button("◀ Mes anterior", key="chat_g_h_mes_menos", width="stretch", on_click=_h_mes, args=(-1,))
+    st.button("Mes siguiente ▶", key="chat_g_h_mes_mas", width="stretch", on_click=_h_mes, args=(1,))
+    cols = st.columns(2)
+    for n, (campo, rot) in enumerate((("recibo", "El recibo dice"), ("total", "Total trabajadas"), ("dom", "Horas domingos"), ("fer", "Horas feriados"))):
+        cols[n % 2].button("✏️ " + rot, key=f"chat_g_h_e_{campo}", width="stretch", on_click=_h_editar, args=(campo,))
+    a, m = r["periodo"]
+    dias = [f"{['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][calendar.weekday(a, m, d)]} {d}" for d in range(1, calendar.monthrange(a, m)[1] + 1)]
+    with st.expander("📅 Fechas de domingos y feriados (opcional)"):
+        for clave, rot in (("dom", "Domingos trabajados"), ("fer", "Feriados trabajados")):
+            llave = f"chat_g_h_{clave}_{a}_{m}"
+            if llave not in st.session_state:
+                st.session_state[llave] = [x for x in dias if int(x.split()[-1]) in r.get(f"{clave}_dias", [])]
+            st.multiselect(rot, dias, key=llave, on_change=_h_dias, args=(clave, llave), placeholder="Tocá los días")
+    with st.expander("📎 Adjuntar el recibo (opcional)"):
+        st.caption(AVISO_RECIBO)
+        st.file_uploader("Foto, captura o PDF del recibo", type=["jpg", "jpeg", "png", "webp", "heic", "heif", "pdf"],
+                         key=f"chat_g_recibo_{st.session_state.get('chat_g_ronda_recibo', 0)}", on_change=_h_recibo)
+    falta = dictado.pendientes_haberes(r)
+    st.button("✅ Está bien, seguir" if not falta else "Falta: " + ", ".join(falta), key="chat_g_d_ok", type="primary", width="stretch",
+              disabled=bool(falta), on_click=_seguir_dictado)
+    st.button("🗑️ Empezar de nuevo", key="chat_g_d_no", width="stretch",
+              on_click=lambda: avanzar(st.session_state[CLAVE], "cancelar") or st.session_state[CLAVE].update(paso="tipo", dict=None))
 
 
 def _dic(f, *a) -> None:
@@ -1088,7 +1203,10 @@ def _al_enter_dictado(e: dict, texto: str) -> None:
         if campo != "nombre" and not _cifras_ok(texto):
             e["hist"].append(("bot", "Ahí van solo números 🙈 Probá de nuevo con ✏️."))
             return
-        dictado.poner(r, i, campo, texto, _buscar)
+        if i is None:
+            dictado.poner_haberes(r, campo, texto)
+        else:
+            dictado.poner(r, i, campo, texto, _buscar)
         return
     antes = copy.deepcopy(r)
     dictado.corregir(r, texto, _buscar)
@@ -1107,6 +1225,15 @@ def _seguir_dictado() -> None:
     import seccion_german
     e = st.session_state[CLAVE]
     r = e["dict"]
+    if r.get("clase") == "haberes":
+        if dictado.pendientes_haberes(r):
+            return
+        e["tipo"] = next(t for t in _tipos() if "haberes" in t.lower())
+        e["items"], e["prod"], e["mensaje"] = [], {}, dictado.texto_haberes(r)
+        e["hist"].append(("yo", "✅ Está bien"))
+        e["editando"] = None
+        _resumir(e)
+        return
     if dictado.pendientes(r):
         return
     prods = [dictado.a_producto(it, r["tipo"]) for it in r["items"]]
@@ -1121,6 +1248,9 @@ def _tarjeta_botones(e: dict) -> None:
     import dictado
     r = e["dict"]
     if e.get("editando"):
+        return
+    if r.get("clase") == "haberes":
+        _botones_haberes(e)
         return
     if not r.get("tipo"):
         cols = st.columns(3)

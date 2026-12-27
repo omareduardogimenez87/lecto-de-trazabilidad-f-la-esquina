@@ -116,6 +116,8 @@ def parece(frase: str, paso: str = "tipo") -> bool:
     if not t or t.isdigit() or len(t.split()) < 2:
         return False
     u = sin_acentos(palabras_a_cifras(t))
+    if es_haberes(u) and re.search(r"\d", u):
+        return paso == "tipo"
     dato = bool(re.search(r"\b(?:id|codigo|zafiro|fisico)\b\D{0,25}\d", u) or re.search(r"\d\D{0,12}\b(?:en zafiro|fisic\w*)", u))
     return dato or (paso == "tipo" and _tipo_de(u) is not None and len(t.split()) >= 3)
 
@@ -280,6 +282,8 @@ def entender(frase: str, buscar=None) -> dict:
         buscar = lambda x: zafiro.buscar(x, maximo=8)  # noqa: E731
     t = palabras_a_cifras((frase or "").strip())
     u = sin_acentos(t)
+    if es_haberes(u):
+        return entender_haberes(frase)
     r: dict = {"frase": frase, "tipo": _tipo_de(u), "items": [], "observaciones": []}
     varios = _items_por_cantidad(t) if r["tipo"] else []
     if varios:
@@ -323,6 +327,8 @@ def corregir(r: dict, frase: str, buscar=None) -> dict:
     if buscar is None:
         from lector import zafiro
         buscar = lambda x: zafiro.buscar(x, maximo=8)  # noqa: E731
+    if r.get("clase") == "haberes":
+        return corregir_haberes(r, frase)
     t = palabras_a_cifras(re.sub(r"^\s*(?:no|ah|perdon|mejor dicho)[\s,.]*", "", frase.strip(), flags=re.I))
     campos, resto = _campos(t)
     item = r["items"][-1] if r["items"] else {}
@@ -424,3 +430,162 @@ def pendientes(r: dict) -> list[str]:
         if it.get("conflicto"):
             faltas.append("confirmar la cuenta de faltantes")
     return faltas
+
+
+# ======================================================================================== reclamo de haberes / horas extras
+# Edu, 27/12/2026: "me figuran 12 horas extras y en realidad trabajé 2 domingos y 2 feriados, 32 horas, 16 y 16". Solo horas:
+# no se calcula plata ni recargos (lo define Administración). Es un reporte privado (lo ven quien lo manda y Germán ROC).
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def es_haberes(u: str) -> bool:
+    return bool(re.search(r"\brecibo\b|\bhaberes\b|horas extras?|\bhs extras?\b|\bsueldo\b", u))
+
+
+def periodo_por_defecto(hoy=None) -> tuple[int, int]:
+    """(año, mes) del recibo: el último día del mes es de ese mes; cualquier otro día, del mes anterior (el 1/1 es de diciembre).
+    Regla de Edu (27/12/2026): se cobra el último día y los recibos se comparan a partir de ahí."""
+    import calendar
+    if hoy is None:
+        from lector import registro
+        hoy = registro.ahora()
+    if hoy.day == calendar.monthrange(hoy.year, hoy.month)[1]:
+        return hoy.year, hoy.month
+    return (hoy.year - 1, 12) if hoy.month == 1 else (hoy.year, hoy.month - 1)
+
+
+def _mover_mes(periodo: tuple[int, int], paso: int) -> tuple[int, int]:
+    a, m = periodo
+    m += paso
+    return (a - 1, 12) if m < 1 else (a + 1, 1) if m > 12 else (a, m)
+
+
+def nombre_periodo(periodo: tuple[int, int]) -> str:
+    return f"{MESES[periodo[1] - 1]} {periodo[0]}"
+
+
+def _campos_haberes(t: str) -> dict:
+    u = sin_acentos(t)
+    c: dict = {}
+
+    def num(patron: str, g: int = 1):
+        m = re.search(patron, u)
+        return int(m.group(g)) if m else None
+    r = num(r"(?:recibo|liquidacion|sueldo|figuran?|figura|dice|dicen|aparecen?|cobre|pagaron|liquidaron)[^.\d]{0,40}?(\d+)\s*(?:horas?|hs)\b")
+    if r is None:
+        r = num(r"\b(?:me|nos)\s+figuran?\s+(\d+)")
+    if r is not None:
+        c["recibo"] = r
+    total = num(r"\b(?:suman|suma|total(?:iza)?|en total|son|hacen)\s+(?:un total de\s+)?(\d+)\s*(?:horas?|hs)")
+    if total is None:
+        total = num(r"\b(?:en realidad|realmente|real)\D{0,40}?(\d+)\s*(?:horas?|hs)\b")
+    if total is not None:
+        c["total"] = total
+    for clave, pal in (("dom", "domingos?"), ("fer", "feriados?")):
+        n = num(rf"(\d+)\s*{pal}\b(?!\s*(?:de|el)\s+\d)")
+        if n is not None and not re.search(rf"\d+\s*(?:horas?|hs)?\s*(?:de|por)\s*(?:los\s*)?{pal}", u[max(0, u.find(str(n))):]) or n is not None:
+            c[f"{clave}_n"] = n
+        h = num(rf"(\d+)\s*(?:horas?|hs)?\s*(?:de|por|en)\s*(?:los\s*|las\s*)?{pal}\b")
+        if h is not None:
+            c[f"{clave}_h"] = h
+    # fechas: "domingos el 6 y el 13", "feriados 8 y 25"
+    for clave, pal in (("dom", "domingos?"), ("fer", "feriados?")):
+        m = re.search(rf"{pal}\s*(?:(?:fueron|son|eran|el|los|dias?)\s*)*((?:\d{{1,2}}(?:\s*(?:,|y|e)\s*(?:el\s*)?)?)+)", u)
+        if m:
+            dias = [int(x) for x in re.findall(r"\d{1,2}", m.group(1))]
+            if dias and not (len(dias) == 1 and f"{dias[0]} {pal[:7]}" in u):
+                c[f"{clave}_dias"] = dias
+    m = re.search(r"\b(?:del )?(?:mes de |de )(" + "|".join(MESES) + r")(?: de (\d{4}))?", u)
+    if m:
+        c["mes"] = MESES.index(m.group(1)) + 1
+        if m.group(2):
+            c["anio"] = int(m.group(2))
+    return c
+
+
+def calcular_haberes(r: dict) -> None:
+    """Suma las horas y avisa si algo no cierra con lo dicho. Solo horas."""
+    r["avisos"] = []
+    partes = [r.get("dom_h"), r.get("fer_h")]
+    suma = sum(p for p in partes if p is not None) if any(p is not None for p in partes) else None
+    real = r.get("total") if r.get("total") is not None else suma
+    if r.get("total") is not None and suma is not None and r["total"] != suma:
+        r["avisos"].append(f"Dijiste {r['total']} horas en total, pero domingos y feriados suman {suma}. Revisalo.")
+    r["real"] = real
+    r["dif"] = (real - r["recibo"]) if real is not None and r.get("recibo") is not None else None
+    if r["dif"] is not None and r["dif"] < 0:
+        r["avisos"].append("El recibo dice más horas de las que trabajaste: revisá los números.")
+    a, m = r["periodo"]
+    import calendar
+    for clave, rot in (("dom", "domingos"), ("fer", "feriados")):
+        malos = [d for d in r.get(f"{clave}_dias", []) if not 1 <= d <= calendar.monthrange(a, m)[1]]
+        if malos:
+            r["avisos"].append(f"Los {rot} {', '.join(map(str, malos))} no existen en {nombre_periodo(r['periodo'])}.")
+        elif r.get(f"{clave}_dias") and r.get(f"{clave}_n") and len(r[f"{clave}_dias"]) != r[f"{clave}_n"]:
+            r["avisos"].append(f"Dijiste {r[f'{clave}_n']} {rot} pero anotaste {len(r[f'{clave}_dias'])} fechas.")
+        if clave == "dom":
+            falsos = [d for d in r.get("dom_dias", []) if 1 <= d <= calendar.monthrange(a, m)[1] and calendar.weekday(a, m, d) != 6]
+            if falsos:
+                r["avisos"].append(f"El {', '.join(map(str, falsos))} de {MESES[m - 1]} no cae domingo.")
+
+
+def entender_haberes(frase: str, hoy=None) -> dict:
+    t = palabras_a_cifras((frase or "").strip())
+    c = _campos_haberes(t)
+    periodo = periodo_por_defecto(hoy)
+    if "mes" in c:
+        periodo = (c.get("anio") or (periodo[0] if c["mes"] <= periodo[1] or periodo[1] == 12 else periodo[0] - 1), c["mes"])
+    r = {"clase": "haberes", "frase": frase, "tipo": "haberes", "periodo": periodo, "periodo_dicho": "mes" in c,
+         **{k: v for k, v in c.items() if k not in ("mes", "anio")}}
+    calcular_haberes(r)
+    return r
+
+
+def corregir_haberes(r: dict, frase: str) -> dict:
+    t = palabras_a_cifras(re.sub(r"^\s*(?:no|ah|perdon|mejor dicho)[\s,.]*", "", frase.strip(), flags=re.I))
+    c = _campos_haberes(t)
+    if "mes" in c:
+        r["periodo"] = (c.get("anio") or r["periodo"][0], c.pop("mes"))
+        c.pop("anio", None)
+        r["periodo_dicho"] = True
+    for k, v in c.items():
+        if k != "anio":
+            r[k] = v
+    calcular_haberes(r)
+    return r
+
+
+def poner_haberes(r: dict, campo: str, valor: str) -> None:
+    n = int(_cifras(valor) or 0)
+    r[{"recibo": "recibo", "total": "total", "dom": "dom_h", "fer": "fer_h"}[campo]] = n
+    calcular_haberes(r)
+
+
+def mover_periodo(r: dict, paso: int) -> None:
+    r["periodo"] = _mover_mes(r["periodo"], paso)
+    r["periodo_dicho"] = True
+    calcular_haberes(r)
+
+
+def texto_haberes(r: dict) -> str:
+    """El mensaje para Germán (solo horas, sin plata)."""
+    p = [f"Período: {nombre_periodo(r['periodo'])}", f"El recibo dice: {r['recibo']} horas extras" if r.get("recibo") is not None else ""]
+    det = []
+    for clave, rot in (("dom", "domingos"), ("fer", "feriados")):
+        if r.get(f"{clave}_n") is not None or r.get(f"{clave}_h") is not None or r.get(f"{clave}_dias"):
+            dias = f" (días {', '.join(map(str, r[f'{clave}_dias']))})" if r.get(f"{clave}_dias") else ""
+            det.append(f"{r.get(f'{clave}_n', '')} {rot}{dias}" + (f" = {r[f'{clave}_h']} h" if r.get(f"{clave}_h") is not None else ""))
+    if r.get("real") is not None:
+        p.append(f"Trabajadas: {r['real']} horas" + (f" ({'; '.join(x.strip() for x in det)})" if det else ""))
+    if r.get("dif") is not None:
+        p.append(f"Diferencia: {r['dif']} horas")
+    return "\n".join(x for x in p if x)
+
+
+def pendientes_haberes(r: dict) -> list[str]:
+    f = []
+    if r.get("recibo") is None:
+        f.append("cuántas horas dice el recibo")
+    if r.get("real") is None:
+        f.append("cuántas horas trabajaste")
+    return f
