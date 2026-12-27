@@ -17,7 +17,8 @@ GENERICAS = {"comp", "caps", "soluc", "solucion", "crema", "gel", "jarabe", "got
              "aerosol", "spray", "pomada", "ampolla", "supositorios", "locion", "shampoo", "jabon", "pasta", "polvo",
              "capsulas", "vitamina", "acido", "agua", "aceite", "cinta", "gasa", "venda", "pañal", "panal", "tester",
              "combo", "pack", "kit", "set", "caja", "bolsa", "frasco", "plus", "forte", "duo", "adulto", "infantil",
-             "pediatrico", "extra", "classic", "mujer", "hombre", "rapida", "accion"}
+             "pediatrico", "extra", "classic", "mujer", "hombre", "rapida", "accion", "carbo", "manta", "oral", "para", "cada", "venta", "bajo", "receta", "industria", "argentina", "gotas",
+             "contiene", "cont", "neto", "uso", "via", "dosis", "dias", "horas", "cada", "mayor", "menor", "como"}
 
 
 @lru_cache(maxsize=1)
@@ -54,8 +55,9 @@ def candidatos(texto: str) -> list[dict]:
     for p in palabras(texto):
         if p in GENERICAS:
             continue
-        marca = p if p in marcas else next(iter(get_close_matches(p, [m for m in marcas if m[0] == p[0]], n=1,
-                                                                  cutoff=0.88)), None)
+        # Una letra mal leída solo se corrige en palabras largas (7+): en las cortas inventaba marcas.
+        marca = p if p in marcas else (next(iter(get_close_matches(p, [m for m in marcas if m[0] == p[0]], n=1,
+                                                                   cutoff=0.88)), None) if len(p) >= 7 else None)
         if not marca or marca in vistas:
             continue
         vistas.add(marca)
