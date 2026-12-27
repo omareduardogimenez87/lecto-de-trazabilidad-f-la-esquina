@@ -27,7 +27,7 @@ def test_qr_usa_el_link_y_numero_de_ventas_de_la_app():
 
 def test_html_trae_modo_y_tiempos():
     h = ui.html_panel({"cola": [], "clima": {}, "qr": []}, "equipo")
-    assert "const MODO = 'equipo'" in h and "__" not in h.replace("__ofertasTeclas", "")
+    assert "const MODO = 'equipo'" in h and "__" not in h.replace("__ofertasTeclas", "").replace("__ofertasPuntero", "")
     assert ui.QR_SEGUNDOS >= 12 and ui.QR_CADA >= 3  # el QR sale cada varias ofertas y queda al menos 12 s
 
 
@@ -54,3 +54,18 @@ def test_la_ficha_de_clientes_no_trae_botones_ni_codigos():
     h = ui.html_panel({"cola": [], "clima": {}, "qr": [], "faltante": False}, "clientes")
     # los botones y el código solo se arman cuando MODO === 'equipo'
     assert "if (MODO === 'equipo') {" in h and "o.codigo" in h.split("if (MODO === 'equipo') {")[1]
+
+
+def test_frases_aprobadas_y_oferta_grande_en_un_solo_lugar():
+    assert ui.FRASE_VENTA_LIBRE == "Ante cualquier duda, consultá a la farmacéutica"
+    assert ui.FRASE_ESCANEAR == "Escaneá tu producto y mirá el precio"
+    h = ui.html_panel({"cola": [], "clima": {}, "qr": [], "frases": {"vl": "a", "esc": "b"}}, "clientes")
+    assert "const GRANDE_ESPERA_MS = 180 * 1000" in h  # 3 minutos sin uso
+
+
+def test_otc_aprobado_sin_los_cinco_en_espera():
+    from lector import ofertas_clientes as oc
+    ap = oc.aprobados.__wrapped__() if hasattr(oc.aprobados, "__wrapped__") else oc.aprobados()
+    assert len(ap) >= 290
+    for c in ("7795338002422", "7795338002767", "7795338013428", "7798084683136", "7798084683204"):  # Pantus y Regulip: en espera
+        assert c not in ap

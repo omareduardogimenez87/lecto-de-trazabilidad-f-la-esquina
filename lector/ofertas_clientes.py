@@ -59,7 +59,7 @@ class Tarjeta:
                 "regular": round(self.regular, 2), "final": round(self.final, 2), "pct": self.pct,
                 "ahorro": round(self.ahorro, 2), "dias": self.dias,
                 "hasta": f"{self.hasta:%d/%m}" if self.hasta else "",
-                "desde": self.desde.isoformat() if self.desde else "", "lab": self.lab,
+                "desde": self.desde.isoformat() if self.desde else "", "lab": self.lab, "venta_libre": bool(self.venta_libre),
                 "vigencia": (f"{self.desde:%d/%m} al {self.hasta:%d/%m/%Y}" if self.desde and self.hasta else
                              (f"hasta el {self.hasta:%d/%m/%Y}" if self.hasta else ""))}
 
@@ -304,10 +304,12 @@ def _frio(tarjetas: list[Tarjeta]) -> list[Tarjeta]:
 
 def por_clima(tarjetas: list[Tarjeta]) -> dict[str, list[dict]]:
     """Para el navegador: las ofertas de cada situación del clima ("calor", "frio", "lluvia"), 4 como mucho."""
-    def lista(rs: tuple[str, ...], libres: bool = False) -> list[dict]:
-        return [t.a_dict() for t in _variadas(_por_rubro(tarjetas, rs, libres), 4)]
+    def lista(rs: tuple[str, ...], libres: bool = False, cuantas: int = 4) -> list[dict]:
+        return [t.a_dict() for t in _variadas(_por_rubro(tarjetas, rs, libres), cuantas)]
 
-    return {"calor": lista(CALOR), "frio": [t.a_dict() for t in _frio(tarjetas)], "lluvia": lista(FRIO_LLUVIA, True)}
+    # Con calor, más protectores solares (Edu, 27/12): los solares primero y hasta 8 ofertas.
+    calor = sorted(lista(CALOR, False, 12), key=lambda d: d["rubro"] != "Solares")[:8]
+    return {"calor": calor, "frio": [t.a_dict() for t in _frio(tarjetas)], "lluvia": lista(FRIO_LLUVIA, True)}
 
 
 def relacionada(tarjetas: list[Tarjeta], codigo: str, rubro: str | None = None) -> dict | None:
