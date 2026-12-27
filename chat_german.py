@@ -249,13 +249,16 @@ def _avatar_uri() -> str:
 # arriba la cabecera con la flecha para volver, en el medio la conversación (se desplaza sola, con las opciones como
 # botones de respuesta) y abajo la barra para escribir con 📷, 🎤 y el botón redondo de enviar. Sin logo ni fondo de WhatsApp.
 ESTILO = f"""<style>
-.st-key-chat_flotante {{ position: fixed !important; right: 14px; bottom: 78px; z-index: 999990; width: auto !important; }}
-.st-key-chat_flotante button {{ width: 58px; height: 58px; min-height: 0; padding: 0; border-radius: 50% !important; border: 3px solid #fff !important;
-  background: #fff url("{{AVATAR}}") center/cover !important; box-shadow: 0 3px 12px rgba(0,0,0,.35); position: relative; overflow: visible; }}
+.st-key-chat_flotante {{ position: fixed !important; right: 12px; bottom: 74px; z-index: 999990; width: auto !important; }}
+.st-key-chat_flotante button {{ width: 76px; height: 76px; min-height: 0; padding: 0; border: 0 !important; border-radius: 22px !important;
+  background: url("{{ICONO}}") center/cover no-repeat !important; box-shadow: 0 4px 14px rgba(0,0,0,.35); position: relative; overflow: visible; }}
 .st-key-chat_flotante button p, .st-key-chat_flotante button [data-testid="stMarkdownContainer"] {{ display: none !important; }}
-.st-key-chat_flotante button::after {{ content: "💬"; position: absolute; right: -7px; bottom: -5px; width: 25px; height: 25px; border-radius: 50%;
-  background: {VERDE}; border: 2px solid #fff; font-size: .78rem; line-height: 21px; text-align: center; }}
-.st-key-chat_flotante button:hover {{ filter: brightness(1.05); transform: scale(1.05); }}
+.st-key-chat_flotante button:hover {{ filter: brightness(1.06); transform: scale(1.04); }}
+/* El texto debajo: se entiende que es para REPORTAR (Edu, 27/12/2026) */
+.st-key-chat_flotante::after {{ content: "Reportar a Germán"; display: block; margin: 5px auto 0; width: max-content; background: #fff; color: #075E54;
+  font-size: .68rem; font-weight: 800; padding: .1rem .55rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }}
+@media (min-width: 900px) {{ .st-key-chat_flotante {{ right: 20px; bottom: 56px; }} .st-key-chat_flotante button {{ width: 84px; height: 84px; border-radius: 24px !important; }}
+  .st-key-chat_flotante::after {{ font-size: .78rem; }} }}
 
 .st-key-chat_g_pantalla {{ position: fixed !important; inset: 0; z-index: 1000003; width: 100vw !important; max-width: none !important; height: 100dvh;
   background-color: #F4EFE6; background-image: url("data:image/svg+xml;base64,{{FONDO}}"); background-size: 160px 160px;
@@ -403,8 +406,21 @@ def _fondo_uri() -> str:
     return base64.b64encode(svg.encode()).decode()
 
 
+def _icono_uri() -> str:
+    """El ícono del botón: cuadrado verde de puntas redondeadas, globo de chat con contorno blanco y colita abajo a la izquierda,
+    y adentro la cara de Germán ROC (dibujo propio, parecido en forma al de WhatsApp pero sin su logo; Edu, 27/12/2026)."""
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 100 100'>"
+           "<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#34E07A'/><stop offset='1' stop-color='#1DB954'/></linearGradient>"
+           "<clipPath id='c'><circle cx='50' cy='47' r='27'/></clipPath></defs>"
+           "<rect width='100' height='100' rx='24' fill='url(#g)'/>"
+           "<path d='M18 84l5-19a34 34 0 1 1 12 12z' fill='#fff'/>"
+           f"<circle cx='50' cy='47' r='27' fill='#fff'/><image href='{_avatar_uri()}' x='21' y='18' width='58' height='58' clip-path='url(#c)'/>"
+           "<path d='M18 84l5-19a34 34 0 1 1 12 12z' fill='none' stroke='#fff' stroke-width='3' stroke-linejoin='round'/></svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
 def _estilo() -> str:
-    return ESTILO.replace("{AVATAR}", _avatar_uri()).replace("{FONDO}", _fondo_uri())
+    return ESTILO.replace("{AVATAR}", _avatar_uri()).replace("{FONDO}", _fondo_uri()).replace("{ICONO}", _icono_uri())
 
 
 @st.cache_data(ttl=20, show_spinner=False)
