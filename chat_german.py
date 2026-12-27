@@ -265,7 +265,10 @@ ESTILO = f"""<style>
 .st-key-chat_flotante button:hover {{ filter: brightness(1.06); transform: scale(1.04); }}
 /* El texto debajo: se entiende que es para REPORTAR (Edu, 27/12/2026) */
 .st-key-chat_flotante::after {{ content: "Reportar a Germán"; display: block; margin: 5px auto 0; width: max-content; background: #fff; color: #075E54;
-  font-size: .6rem; font-weight: 800; padding: .05rem .45rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }}
+  font-size: .6rem; font-weight: 800; padding: .05rem .45rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  animation: chat-cartel 9s ease-in forwards; }}
+/* El cartelito se ve unos segundos al entrar y se va con un fundido; queda solo el ícono (Edu, 27/12/2026) */
+@keyframes chat-cartel {{ 0%, 70% {{ opacity: 1; }} 100% {{ opacity: 0; visibility: hidden; }} }}
 @media (min-width: 900px) {{ .st-key-chat_flotante {{ right: 20px; bottom: 56px; }} .st-key-chat_flotante button {{ width: 59px; height: 59px; border-radius: 17px !important; }}
   .st-key-chat_flotante::after {{ font-size: .68rem; }} }}
 
