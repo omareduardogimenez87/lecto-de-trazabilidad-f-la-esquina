@@ -47,7 +47,7 @@ def test_planilla_no_pregunta_si_ya_entro(tmp_path, monkeypatch):
     at.run()
     assert not at.exception
     assert at.session_state["pl_quien"] == "Fernanda"  # ya elegida (tarjeta con desplegable)
-    assert any("Sos" in e.label for e in at.expander)
+    assert any("Bienvenido/a" in e.label for e in at.expander)
     assert any("N° de serie" in m.value for m in at.markdown)
     at.checkbox[0].check().run()
     at.button(key="pl_guardar").click().run()

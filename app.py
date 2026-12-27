@@ -1414,6 +1414,20 @@ def _chat_flotante() -> None:
     chat_german.flotante(_persona_del_chat())
 
 
+def _bienvenida_planilla() -> None:
+    """Edu, 27/12/2026: arriba de todo "Bienvenido/a, Nombre" (con flechita): al tocarla se cambia de persona o el dibujo.
+    Reemplaza al recuadro "Sos …" que estaba en el medio de la planilla."""
+    _q = planilla_simple.quien_actual()
+    _gente = planilla_simple._usuarios()
+    if not (_q and _q in _gente):
+        return
+    st.markdown("<style>:has(> .st-key-bienvenida_pl) { order: -5; } .st-key-bienvenida_pl { margin-top: .5rem; }"
+                " .st-key-bienvenida_pl summary p { font-size: .92rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
+    with st.container(key="bienvenida_pl"):
+        quien_sos.fila_de_avatares(_q, _gente, "pl_quien", "_bien", en_secciones=False, compacta=True,
+                                   etiqueta=f"👋 Bienvenido/a, **{quien_sos.sos(_q, _gente)}**")
+
+
 def _menu_de_planilla() -> None:
     """☰ Menú de ?mostrador y ?planilla-trazabilidad, con el mismo aspecto y orden que el de la app principal."""
     _quien_pl = planilla_simple.quien_actual()
@@ -1462,6 +1476,7 @@ if links_propios.planilla_activa():
     # Edu, 27/12/2026: el ☰ de ?mostrador y ?planilla-trazabilidad se arma igual que el de la app principal: tarjeta
     # "Entraste como" con el dibujo, "☰ Menú", mismas opciones con sus íconos y colores, Otros links y 🚪 Salir.
     _menu_de_planilla()
+    _bienvenida_planilla()
     _chat_flotante()  # Edu, 27/12/2026: botón redondo del chat con Germán, abajo a la derecha
     # Edu, 19/12/2026: ☰ del mostrador/planilla con un solo estilo: todos con ícono de línea a la izquierda, texto alineado
     # a la izquierda y sin el logo de WhatsApp de color. "Felices Fiestas" sube a la barra de arriba, al lado de ☰ Menú.
