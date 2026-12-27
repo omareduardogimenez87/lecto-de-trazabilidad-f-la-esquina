@@ -1101,6 +1101,18 @@ def _padron_de_prueba(monkeypatch, clave="prueba", mes=None):
     datos = {"listas": listas, "meses": {n: mes for n in listas}, "mes": mes,
              "controles": {n: padron.control(clave) for n in listas}}
     monkeypatch.setattr(padron, "leer", lambda *a, **k: datos)
+    # La app recarga los módulos la primera vez que corre en el proceso (app.py, "recargar módulos") y eso borraría el
+    # reemplazo de padron.leer; marcándolos como ya cargados, la prueba anda aunque sea la primera en abrir la app.
+    _marcar_modulos_cargados(monkeypatch)
+
+
+def _marcar_modulos_cargados(monkeypatch):
+    import importlib
+
+    for nombre in ("personal", "consultas", "ofertas", "proveedores", "precios", "cajones", "catalogo", "ayuda",
+                   "vademecum", "padron", "matriculas", "carteles"):
+        modulo = importlib.import_module(f"lector.{nombre}")
+        monkeypatch.setattr(modulo, "_version_cargada", Path(modulo.__file__).stat().st_mtime, raising=False)
 
 
 def _buscar_dni(texto):
