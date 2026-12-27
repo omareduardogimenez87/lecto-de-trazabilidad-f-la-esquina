@@ -182,19 +182,19 @@ def test_escaner_de_precios_se_abre_adentro_de_mostrador(tmp_path, monkeypatch):
     assert not at.exception and not at.session_state["pl_escaner"]
 
 
-def test_boton_chat_con_german_en_el_menu_de_mostrador_y_planilla(tmp_path, monkeypatch):
-    """Edu (27/12/2026): botón "Chat con Germán" en el ☰ de los links; abre el chat adentro con la persona que entró."""
+def test_boton_flotante_del_chat_en_mostrador_y_planilla(tmp_path, monkeypatch):
+    """Edu (27/12/2026): botón redondo flotante del chat con Germán en los links (no en el ☰); abre el chat con la persona que entró."""
     at = _app(tmp_path, monkeypatch)
+    assert not any(b.key == "chat_flotante" for b in at.button)  # sin iniciar sesión no hay chat
     at.pills(key="pl_quien_0").set_value("Silvia B.").run()
-    assert any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button)
-    at.sidebar.button(key="abrir_chat_german_menu").click().run()
+    assert not any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button)
+    at.button(key="chat_flotante").click().run()
     assert not at.exception
-    assert at.session_state["pl_chat"] and at.session_state["pl_quien"] == "Silvia"
-    assert any("Chat con Germán" in m.value for m in at.markdown)
+    assert at.session_state["chat_g_abierto"] and at.session_state["pl_quien"] == "Silvia"
     assert any(t.key == "chat_g_txt" for t in at.text_input)  # el chat está abierto, sin pedir quién sos de nuevo
     assert not any("Tocá tu nombre" in str(e.proto) for e in at.main)
-    at.sidebar.button(key="menu_modo_trazabilidad").click().run()
-    assert not at.exception and not at.session_state["pl_chat"]
+    at.button(key="chat_g_volver").click().run()
+    assert not at.exception and not at.session_state["chat_g_abierto"]
 
 
 def test_reportar_a_german_se_abre_adentro_sin_pedir_contrasena(tmp_path, monkeypatch):
@@ -209,3 +209,34 @@ def test_reportar_a_german_se_abre_adentro_sin_pedir_contrasena(tmp_path, monkey
     assert not [t for t in at.text_input if t.label == "Contraseña"]
     assert any("Reportar a Germán" in m.value for m in at.markdown)
     assert not any("Tocá tu nombre" in str(e.proto) for e in at.main)  # no vuelve a pedir quién sos
+
+
+def test_flechita_siempre_visible_en_los_desplegables(tmp_path, monkeypatch):
+    """Edu (27/12/2026): todos los desplegables llevan una flechita a la derecha (abajo cerrado, arriba abierto)."""
+    at = _app(tmp_path, monkeypatch)
+    css = " ".join(m.value for m in at.markdown)
+    assert '[data-testid="stExpander"] summary::after' in css and "details[open] > summary::after" in css
+
+
+def test_finalizar_chat_pregunta_si_hay_reporte_sin_enviar(tmp_path, monkeypatch):
+    """Edu (27/12/2026): "Finalizar chat" cierra el panel y el próximo chat arranca de cero; si hay un reporte a medio cargar,
+    antes pregunta (Enviar a Germán / Descartar / Seguir). La flecha solo minimiza y guarda lo escrito."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.session_state["chat_g_txt"] = "borrador"
+    at.button(key="chat_g_volver").click().run()  # minimizar
+    at.button(key="chat_flotante").click().run()
+    assert at.text_input(key="chat_g_txt").value == "borrador"
+    at.button(key="chat_g_fin").click().run()  # sin reporte empezado: cierra directo
+    assert not at.exception and not at.session_state["chat_g_abierto"] and "chat_g" not in at.session_state
+    at.button(key="chat_flotante").click().run()
+    at.button(key="chat_g_t6").click().run()  # "Otro": ya hay un reporte empezado
+    at.button(key="chat_g_fin").click().run()
+    assert at.session_state["chat_g_abierto"] and at.session_state["chat_g_fin_pregunta"]
+    assert any(b.key == "chat_g_t_fin_descartar" for b in at.button) and any(b.key == "chat_g_t_fin_seguir" for b in at.button)
+    at.button(key="chat_g_t_fin_seguir").click().run()
+    assert at.session_state["chat_g_abierto"] and not at.session_state["chat_g_fin_pregunta"]
+    at.button(key="chat_g_fin").click().run()
+    at.button(key="chat_g_t_fin_descartar").click().run()
+    assert not at.exception and not at.session_state["chat_g_abierto"] and "chat_g" not in at.session_state

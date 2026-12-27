@@ -114,7 +114,7 @@ def test_los_links_entre_apps_abren_en_pestana_nueva():
 
 
 def test_chat_con_german_en_el_menu_de_los_links_con_sesion():
-    """Edu (27/12/2026): el botón "Chat con Germán" está en el ☰ de Mostrador Web, Caja y Precios Salón/Repo, y abre el
+    """Edu (27/12/2026): el botón flotante del chat con Germán está en Mostrador Web, Caja y Precios Salón/Repo, y abre el
     chat con la persona que ya entró."""
     for link, quien in (("mostrador-web", "Cecilia"), ("caja", "Blanca"), ("consulta-precios", "Johana")):
         at = AppTest.from_file(APP, default_timeout=90)
@@ -122,7 +122,7 @@ def test_chat_con_german_en_el_menu_de_los_links_con_sesion():
         at.query_params[link] = ""
         at.run()
         [p for p in at.pills if (p.key or "").startswith("pl_precios_entrar_")][0].set_value(quien).run()
-        assert any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button), link
-        at.sidebar.button(key="abrir_chat_german_menu").click().run()
+        assert not any(b.key == "abrir_chat_german_menu" for b in at.sidebar.button), link
+        at.button(key="chat_flotante").click().run()
         assert not at.exception, link
         assert any(t.key == "chat_g_txt" for t in at.text_input), link  # el chat abierto, sin volver a pedir quién sos
