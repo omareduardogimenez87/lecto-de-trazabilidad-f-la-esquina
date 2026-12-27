@@ -1183,7 +1183,7 @@ def _empezar_dictado(e: dict, texto: str) -> None:
     e["hist"].append(("yo", texto))
     r = dictado.entender(texto, _buscar)
     e.update(dict=r, paso="verificar", sugeridos=[], editando=None)
-    e["hist"].append(("bot", "Entendí esto 👇 Verificalo: si algo está mal, tocá ✏️ o decime la corrección (por ejemplo «no, el físico es 5»)."))
+    e["hist"].append(("bot", "Entendí esto 👇 Verificalo: si algo está mal, tocá ✏️ o decime la corrección (por ejemplo «no, " + ("fueron 20 horas de feriados" if r.get("clase") == "haberes" else "el físico es 5") + "»)."))
 
 
 def _tarjeta(e: dict) -> str:
@@ -1242,8 +1242,8 @@ def _tarjeta_haberes(r: dict) -> str:
     det = []
     for clave, rot in (("dom", "domingos"), ("fer", "feriados")):
         if r.get(f"{clave}_n") is not None or r.get(f"{clave}_h") is not None:
-            det.append(f"{r.get(f'{clave}_n', '')} {rot} = {r.get(f'{clave}_h', '❓')} h".strip())
-    f.append(f"Trabajadas: <b>{r['real'] if r.get('real') is not None else '❓'}</b> horas" + (f" ({'; '.join(det)})" if det else ""))
+            det.append(f"{rot}: {r[f'{clave}_h']} h" if r.get(f"{clave}_h") is not None else f"{r.get(f'{clave}_n')} {rot}")
+    f.append(f"Trabajadas: <b>{r['real'] if r.get('real') is not None else '❓'}</b> horas" + (f" ({' · '.join(det)})" if det else ""))
     faltan = dictado.pendientes_haberes(r)
     if faltan:
         f.append("❓ <b>Falta saber " + faltan[-1][0].lower() + faltan[-1][1:] + ".</b> Tocá ✏️ para ponerlo; sin ese dato no calculo la diferencia.")
