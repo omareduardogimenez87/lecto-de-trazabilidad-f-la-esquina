@@ -42,11 +42,11 @@ def test_menu_con_lo_pedido(tmp_path, monkeypatch):
     at = _app(tmp_path, monkeypatch)
     at.pills(key="pl_quien_0").set_value("Silvia").run()  # primero iniciar sesión con el avatar (Edu, 24/12/2026)
     html = " ".join(str(e.proto) for e in at.sidebar)
-    for esperado in ("Reporte a Germán", "Codigos Dto.% Laboratorio/Proveed.", "Equipo TI", "Escáner de precios"):
+    for esperado in ("Reportar a Germán", "Codigos Dto.% Laboratorio/Proveed.", "Equipo TI", "Escáner de precios"):
         assert esperado in html
     assert "Precios Equipo Mitre" not in html and "Consulta clientes" not in html and "Ingresar a App" not in html
     assert "Imprimí Cartel N°" not in html  # el cartel de ventas se imprime desde el reloj (Edu, 22/12/2026)
-    assert html.index("Reporte a Germán") < html.index("Codigos Dto.% Laboratorio/Proveed.") < html.index("Equipo TI")
+    assert html.index("Reportar a Germán") < html.index("Equipo TI") < html.index("Codigos Dto.% Laboratorio/Proveed.")  # mismo orden que la principal (27/12)
 
 
 def test_precios_equipo_mitre_entra_con_el_nombre_y_abre_sus_secciones(tmp_path, monkeypatch):
@@ -136,3 +136,33 @@ def test_farmaceuticas_en_mostrador_ven_su_planilla_y_el_resto_no(tmp_path, monk
     at2 = _app(tmp_path, monkeypatch)
     at2.pills(key="pl_quien_0").set_value("Silvia B.").run()
     assert not any("para revisar" in m.value for m in at2.markdown)
+
+
+def test_menu_de_mostrador_y_planilla_como_el_de_la_principal(tmp_path, monkeypatch):
+    """Edu (27/12/2026): ☰ con "Entraste como", Menú, Control de trazabilidad marcado, Reportar a Germán, TI, Otros links
+    y Salir, igual que la app principal."""
+    for quien, grupo in (("Fernanda", "pl_quien_1"), ("Silvia B.", "pl_quien_0")):
+        at = _app(tmp_path, monkeypatch)
+        at.pills(key=grupo).set_value(quien).run()
+        assert not at.exception
+        textos = " ".join(str(e.proto) for e in at.sidebar)
+        assert "☰ Menú" in textos and "Entraste como" in textos
+        assert any(b.key == "menu_modo_trazabilidad" for b in at.sidebar.button)
+        assert any("Reportar a Germán" in e.label for e in at.sidebar.get("expander"))
+        assert any("Otros links" in e.label for e in at.sidebar.get("expander"))
+        assert any(b.key == "salir_planilla" for b in at.sidebar.button)
+
+
+def test_cada_persona_tiene_el_mismo_avatar_en_todos_los_links():
+    """Edu (27/12/2026): el mismo dibujo en todos los links donde aparece la persona (un solo usuarios.json)."""
+    import links_propios as lp
+    import planilla_simple as ps
+    import quien_sos
+    usuarios = quien_sos.cargar_usuarios()
+    dibujos = quien_sos._dibujos(usuarios)
+    por_link = (ps.QUIENES_MOSTRADOR, ps.QUIENES, lp.PERSONAS_WEB, lp.PERSONAS_CAJA, lp.PERSONAS_PRECIOS)
+    for lista in por_link:
+        for nombre in lista:
+            assert nombre in usuarios and dibujos.get(nombre), nombre
+    for nombre in set(ps.QUIENES_MOSTRADOR) & set(ps.QUIENES):  # Fernanda y Claudia: mostrador y planilla
+        assert dibujos[nombre] == quien_sos._dibujos({nombre: usuarios[nombre]})[nombre]
