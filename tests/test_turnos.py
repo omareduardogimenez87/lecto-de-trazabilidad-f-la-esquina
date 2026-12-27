@@ -15,7 +15,7 @@ def test_tramos_de_una_celda():
 def test_cada_uno_encuentra_su_fila_por_nombre_o_sobrenombre():
     filas = consultas.leer().tabla_horario[1]
     for nombre, apellido in (("Sabri", "Sayago"), ("Yessi", "Guzmán"), ("Omar", "Giménez"), ("Majo", "Sardaña"),
-                             ("Sol", "Orellana"), ("Flor", "Stancampiano"), ("Gastón", "Colucci"), ("Germán", "Francavilla")):
+                             ("Sol", "Orellana"), ("Flor", "Stancampiano"), ("Gastón", "Colucci"), ("Germán F.", "Francavilla"), ("Germán", "Ibarra")):
         fila = turnos.fila_de(nombre, filas)
         assert fila and apellido in fila[0], nombre
     assert turnos.fila_de("Nadie", filas) is None

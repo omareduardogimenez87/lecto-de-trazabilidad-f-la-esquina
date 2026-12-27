@@ -786,23 +786,23 @@ def _al_tildar_urgente(id_pedido: str) -> None:
                                         if urgente else "Ya no está marcado como urgente.")
 
 
-def _tarjeta(p, archivado: bool) -> None:
+def _detalle(p) -> None:
+    """El reporte elegido, entero y a la vista, sin desplegables (opción A, pedido de Edu, 27/12/2026)."""
     finalizado = p.estado == registro.FINALIZADO
-    # Alerta por color: solo lo que está en la bandeja y no se finalizó.
-    horas = None if (finalizado or archivado) else horas_esperando(p.fecha)
+    horas = None if finalizado else horas_esperando(p.fecha)
+    urgente = getattr(p, "urgente", "") == "si" and not finalizado
     chip_espera = ""
-    if getattr(p, "urgente", "") == "si" and not finalizado:
+    if urgente:
         st.markdown(f"<style>.st-key-pedido_{p.id} {{ outline: 3px solid #DC2626; outline-offset: -3px; }}</style>",
                     unsafe_allow_html=True)
     if horas is not None:
         color, _, emoji = color_de_espera(horas)
-        st.markdown(f"<style>.st-key-pedido_{p.id} {{ border-left: 8px solid {color} !important; "
-                    f"background: {color}18; }}</style>", unsafe_allow_html=True)
+        st.markdown(f"<style>.st-key-pedido_{p.id} {{ border-left: 8px solid {color} !important; }}</style>",
+                    unsafe_allow_html=True)
         chip_espera = (f'<span class="chip-rep" style="background:{color};color:#fff;">{emoji} {_cuanto(horas)}'
                        '</span>')
     with st.container(border=True, key=f"pedido_{p.id}"):
         puesto = f" ({p.puesto})" if p.puesto else ""
-        urgente = getattr(p, "urgente", "") == "si"
         # Encabezado grande y de color según el tipo de reporte (pedido de Edu, 4/12/2026).
         fuerte, suave = color_de_tipo(p.tipo)
         aviso = '<span class="chip-rep" style="background:#DC2626;color:#fff;">🚨 URGENTE</span>' if urgente else ""
@@ -814,68 +814,48 @@ def _tarjeta(p, archivado: bool) -> None:
             f'<span class="chip-rep">📅 {_fecha_corta(p.fecha)}</span>{chip_espera}</div></div>',
             unsafe_allow_html=True)
         detalle = [ESTADOS.get(p.estado, p.estado) + (f" el {_fecha_corta(p.cambio_el)}" if p.cambio_el else "")]
-        if p.archivado_el:
-            detalle.append(f"archivado el {_fecha_corta(p.archivado_el)}")
-        if p.cambio_el or archivado:
-            # "👀 Visto el …" con letras más grandes (pedido de Edu, 4/12/2026).
+        if p.cambio_el:
             st.markdown(f'<div class="estado-rep">{html.escape(" · ".join(detalle))}</div>', unsafe_allow_html=True)
-        # El mensaje y el resto, en una sola línea que se despliega al tocarla (pedido de Edu, 4/12/2026).
-        with st.expander(resumen_del_mensaje(p), key=f"ver_mensaje_{p.id}"):
-            _mensaje_para_copiar(p)
-            if p.foto:
-                _ver_foto(p.foto)
-            if linea_de_proceso(p):
-                st.markdown(linea_de_proceso(p))
-        if archivado:
-            c1, c2 = st.columns(2)
-            if c1.button("↩️ A la bandeja", key=f"volver_{p.id}", use_container_width=True):
-                registro.archivar_pedidos([p.id], archivar=False)
-                animacion.listo(persona="Germán", texto='Volvió a la bandeja')
-                st.rerun()
-            with c2:
-                _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
-            return
+        if linea_de_proceso(p):
+            st.markdown(linea_de_proceso(p))
+        # Primero lo que hay que hacer, así los botones quedan a la vista; abajo, el mensaje para copiar y 🗑️ Eliminar.
         if finalizado:
-            c1, c2 = st.columns(2)
-            if c1.button("↩️ Reabrir", key=f"reabrir_{p.id}", use_container_width=True):
+            if st.button("↩️ Reabrir", key=f"reabrir_{p.id}", use_container_width=True):
                 registro.cambiar_estado_pedidos([p.id], registro.EN_PROCESO)
                 animacion.listo(persona="Germán", texto='Volvió a En proceso')
                 st.rerun()
-            with c2:
-                _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
-            return
-        # 🔧 Procesar (pedido de Edu, 4/12/2026): el área y quién lo procesa quedan cerrados hasta tocarlo;
-        # ahí se abren y abajo aparece 💾 Guardar proceso (reemplaza a "Guardar sin finalizar").
-        en_proceso = p.estado in (registro.EN_PROCESO, registro.PROCESADO)
-        abierto = en_proceso or st.session_state.get(f"abierto_{p.id}", False)
-        # Ya en proceso: todo el cuerpo queda en un desplegable cerrado (pedido de Edu, 4/12/2026).
-        cuerpo = (st.expander("🔧 Ver y seguir el proceso" + (f" · 🏢 {p.area}" if p.area else ""), key=f"cuerpo_{p.id}")
-                  if en_proceso else st.container())
-        with cuerpo:
+        else:
+            # 🔧 Procesar (pedido de Edu, 4/12/2026): el área y quién lo procesa quedan cerrados hasta tocarlo;
+            # ahí se abren y abajo aparece 💾 Guardar proceso. Ya en proceso, el área se ve directo.
+            en_proceso = p.estado in (registro.EN_PROCESO, registro.PROCESADO)
+            abierto = en_proceso or st.session_state.get(f"abierto_{p.id}", False)
             # 🚨 Urgente: Germán lo tilda en cualquier reporte sin finalizar (pedido de Edu, 4/12/2026).
-            st.checkbox("🚨 Urgente", value=urgente, key=f"urgente_{p.id}", on_change=_al_tildar_urgente,
-                        args=(p.id,))
+            st.checkbox("🚨 Urgente", value=urgente, key=f"urgente_{p.id}", on_change=_al_tildar_urgente, args=(p.id,))
             if not abierto:
                 st.button("🔧 Procesar", key=f"procesar_{p.id}", use_container_width=True,
                           help="Tocalo para empezar a procesarlo: elegís el área y quién lo procesa.",
                           on_click=lambda: st.session_state.update({f"abierto_{p.id}": True}))
             if abierto or p.area or p.procesa:
-                _editar_proceso(p, abierto=abierto, sin_desplegable=en_proceso)
-            if abierto and st.button("💾 Guardar proceso", key=f"guardar_proceso_{p.id}", use_container_width=True,
+                _editar_proceso(p, abierto=abierto, sin_desplegable=True)
+            c1, c2 = st.columns(2)
+            if abierto and c1.button("💾 Guardar proceso", key=f"guardar_proceso_{p.id}", use_container_width=True,
                                      help="Se guarda el área y quién lo procesa; el reporte sigue sin finalizar"):
                 _guardar_proceso(p)
                 # Pasa a 🔧 En proceso y sale de los Nuevos: la bandeja queda limpia (pedido de Edu, 2/12/2026).
                 registro.cambiar_estado_pedidos([p.id], registro.EN_PROCESO)
                 st.session_state.pop(f"abierto_{p.id}", None)
                 animacion.listo(persona="Germán", texto='Proceso guardado: pasó a En proceso')
-                st.session_state["aviso_german"] = "💾 Proceso guardado. Lo encontrás en 💾 Guardados en proceso."
+                st.session_state["aviso_german"] = "💾 Proceso guardado. Lo encontrás en 🔧 En proceso."
                 st.rerun()
-            if st.button("🏁 Finalizar / Resuelto", key=f"finalizar_{p.id}", type="primary", use_container_width=True):
+            if c2.button("🏁 Finalizar / Resuelto", key=f"finalizar_{p.id}", type="primary", use_container_width=True):
                 _guardar_proceso(p)
                 registro.cambiar_estado_pedidos([p.id], registro.FINALIZADO)
                 animacion.listo(persona="Germán", texto='Pedido finalizado y resuelto')
                 st.rerun()
-            _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
+        _mensaje_para_copiar(p)
+        if p.foto:
+            _ver_foto(p.foto)
+        _confirmar_y_borrar(f"borrar_{p.id}", "🗑️ Eliminar", [p.id], "🗑️ Pedido eliminado.")
 
 
 def _orden_de_sectores() -> list[str]:
@@ -982,30 +962,31 @@ ESTILO_BANDEJA = """<style>
 .chip-rep { background: #ffffffcc; border: 1px solid #d6d3d1; border-radius: 1rem; padding: .15rem .6rem;
   font-size: .95rem; font-weight: 700; color: #374151; }
 .estado-rep { font-size: 1.1rem; font-weight: 700; color: #374151; margin: .2rem 0 .4rem; }
-[class*="st-key-dia_bandeja_"] summary { min-height: 3.4rem; padding: .7rem 1rem !important; }
-[class*="st-key-dia_bandeja_"] summary p { font-size: 1.3rem !important; font-weight: 800 !important; }
-[class*="st-key-dia_bandeja_"] [class*="st-key-ver_mensaje_"] summary { min-height: 2.8rem !important; padding: .4rem .8rem !important; }
-[class*="st-key-dia_bandeja_"] [class*="st-key-ver_mensaje_"] summary p { font-size: 1rem !important;
-  font-weight: 600 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-key-elegir_lista { margin-top: 1.2rem; }
 [class*="st-key-procesar_"] button { border: 2px solid #EA580C !important; background: #FFF7ED !important;
   min-height: 3rem; border-radius: 12px !important; }
 [class*="st-key-procesar_"] button p { font-size: 1.15rem !important; font-weight: 800; color: #C2410C; }
-.st-key-lista_bandeja [data-testid="stButtonGroup"] > div:last-child { display: grid !important;
-  grid-template-columns: 1fr 1fr; gap: .6rem; width: 100% !important; max-width: none !important; }
-.st-key-lista_bandeja button { min-height: 3.6rem; border-radius: 14px !important; border-width: 2px !important;
-  width: 100% !important; }
-.st-key-lista_bandeja button p { font-size: 1.12rem !important; font-weight: 800; }
-.st-key-lista_bandeja button:nth-child(1) { border-color: #DC2626 !important; color: #B91C1C; background: #FEF2F2;
-  grid-column: 1 / -1; }
-.st-key-lista_bandeja button:nth-child(2) { border-color: #E0773C !important; color: #9a4a1c; background: #FFF4EC; }
-.st-key-lista_bandeja button:nth-child(3) { border-color: #16A34A !important; color: #166534; background: #F0FDF4; }
-.st-key-lista_bandeja button[aria-checked="true"]:nth-child(1) { background: #DC2626 !important; color: #fff; }
-.st-key-lista_bandeja button[aria-checked="true"]:nth-child(2) { background: #E0773C !important; color: #fff; }
-.st-key-lista_bandeja button[aria-checked="true"]:nth-child(3) { background: #16A34A !important; color: #fff; }
-.st-key-lista_bandeja button:nth-child(4) { border-color: #475569 !important; color: #334155; background: #F1F5F9;
-  grid-column: 1 / -1; }
-.st-key-lista_bandeja button[aria-checked="true"]:nth-child(4) { background: #475569 !important; color: #fff; }
+/* Opción A (27/12/2026): lista a la izquierda, reporte elegido a la derecha; en el celular, el reporte arriba. */
+.st-key-barra_bandeja { margin: .2rem 0 .4rem; }
+.st-key-lista_bandeja button { min-height: 2.8rem; border-radius: 999px !important; }
+.st-key-lista_bandeja button p { font-size: 1.05rem !important; font-weight: 800; }
+.st-key-lista_bandeja button[aria-checked="true"] { background: #7C3AED !important; border-color: #7C3AED !important; }
+.st-key-lista_bandeja button[aria-checked="true"] p { color: #fff !important; }
+.st-key-filtro_resolver button { border-radius: 999px !important; }
+.st-key-filtro_resolver button p { font-weight: 700; }
+.st-key-mas_bandeja button { border-radius: 10px !important; font-weight: 800; white-space: nowrap; }
+.st-key-lista_reportes [data-testid="stButton"] button { justify-content: flex-start; text-align: left; width: 100%;
+  min-height: 4rem; height: auto; padding: .55rem .8rem; border-radius: 12px; background: #fff;
+  border: 1px solid #E5E7EB; }
+.st-key-lista_reportes [data-testid="stButton"] button > div { width: 100%; justify-content: flex-start !important; }
+.st-key-lista_reportes [data-testid="stButton"] button > div > span { width: 100%; }
+.st-key-lista_reportes [data-testid="stButton"] button [data-testid="stMarkdownContainer"] { width: 100%; text-align: left; }
+.st-key-lista_reportes [data-testid="stButton"] button p { font-size: 1rem; font-weight: 600; text-align: left;
+  white-space: normal; line-height: 1.35; }
+.st-key-lista_reportes [class*="st-key-fila_sel_"] button { background: #F5F0FF !important; border-color: #7C3AED !important;
+  box-shadow: 0 0 0 2px #7C3AED33; }
+@media (max-width: 640px) {
+  .st-key-cols_bandeja [data-testid="stColumn"]:nth-child(2) { order: -1; }
+}
 .vista-general { font-size: 1rem; line-height: 1.45; }
 .vista-general .vg-rep { border-left: 6px solid; border-radius: 8px; padding: .35rem .6rem; margin: .35rem 0;
   background: #ffffffcc; }
@@ -1014,85 +995,107 @@ ESTILO_BANDEJA = """<style>
 .st-key-lista_bandeja button[aria-checked="true"] p { color: #fff !important; }
 .st-key-herramientas_bandeja summary p { font-weight: 700; }
 </style>"""
-ROJOS_POR_DIAS = [(7, "#B91C1C", "#FBD5D5"), (5, "#DC2626", "#FCE0E0"), (4, "#EF4444", "#FDE8E8"), (3, "#F87171", "#FEF0F0")]
+def _cuanto_corto(horas: float) -> str:
+    if horas < 1:
+        return "hace <1 h"
+    return f"hace {int(horas)} h" if horas < 24 else f"hace {int(horas // 24)} d"
 
 
-def _dias_de_atraso(filas) -> int | None:
-    from datetime import datetime as _dt
-
-    try:
-        dia = _dt.strptime(str(filas["fecha"].iloc[0])[:10], "%d/%m/%Y").date()
-    except (ValueError, IndexError, KeyError):
-        return None
-    return (registro.ahora().date() - dia).days
+def _quien_corto(usuario: str) -> str:
+    """'Yesica Guzmán' → 'Yesica G.'"""
+    partes = (usuario or "").split()
+    return f"{partes[0]} {partes[1][0]}." if len(partes) > 1 else (partes[0] if partes else "—")
 
 
-def _por_dias(vista, clave: str, atrasos: bool) -> None:
-    """Los reportes en desplegables por día; solo el primero abierto. Más de 2 días sin finalizar: en rojo."""
-    for n, (dia, filas) in enumerate(registro.por_dia(vista, "fecha")):
-        etiqueta = f"📅 {dia} ({len(filas)})"
-        dias = _dias_de_atraso(filas) if atrasos else None
-        if dias is not None and dias > 2:
-            fuerte, suave = next((f, c) for desde, f, c in ROJOS_POR_DIAS if dias >= desde)
-            etiqueta += f" · ⏰ {dias} días"
-            st.markdown(f"<style>.st-key-dia_bandeja_{clave}_{n} {{ border-left: 8px solid {fuerte} !important; }}"
-                        f".st-key-dia_bandeja_{clave}_{n} summary {{ background: linear-gradient(90deg, {suave}, #ffffff00)"
-                        f" !important; }} .st-key-dia_bandeja_{clave}_{n} summary p {{ color: {fuerte} !important; }}"
-                        "</style>", unsafe_allow_html=True)
-        with st.expander(etiqueta, expanded=n == 0, key=f"dia_bandeja_{clave}_{n}"):
-            for p in filas.itertuples():  # dentro del día, del más viejo (el más urgente) al más nuevo
-                # Cada reporte, plegado en una línea; se abre al tocarlo y cierra al que estaba abierto
-                # (acordeón, pedido de Edu, 4/12/2026).
-                with st.expander(_resumen_tarjeta(p), key=f"tarjeta_{p.id}"):
-                    _tarjeta(p, archivado=False)
-    components.html(SCRIPT_ACORDEON_TARJETAS, height=0)
+def _orden_de_la_lista(df, finalizados: bool):
+    """Para resolver: 🚨 urgentes primero, después los sin ver, y dentro de cada grupo el que más espera.
+    Finalizados: el último primero."""
+    if finalizados or df.empty:
+        return df.iloc[::-1]
+    d = df.copy()
+    d["_urgente"] = d["urgente"] == "si"
+    d["_nuevo"] = d["estado"].isin([registro.NUEVO, registro.VISTO])
+    d["_horas"] = d["fecha"].map(lambda f: horas_esperando(f) or 0)
+    return d.sort_values(["_urgente", "_nuevo", "_horas"], ascending=False, kind="stable").drop(
+        columns=["_urgente", "_nuevo", "_horas"])
 
 
-# Al abrir un reporte se cierra el que estaba abierto (solo los reportes, no lo de adentro).
-SCRIPT_ACORDEON_TARJETAS = """
+def _etiqueta_fila(p) -> str:
+    """El reporte en la lista: quién, qué es, hace cuánto y de qué se trata (en dos renglones)."""
+    finalizado = p.estado == registro.FINALIZADO
+    arriba = [p.tipo, _quien_corto(p.usuario)]
+    if getattr(p, "urgente", "") == "si" and not finalizado:
+        arriba.insert(0, "🚨")
+    horas = None if finalizado else horas_esperando(p.fecha)
+    arriba.append(f"{color_de_espera(horas)[2]} {_cuanto_corto(horas)}" if horas is not None else _fecha_corta(p.fecha))
+    abajo = resumen_del_mensaje(p, 48).removeprefix("💬 ")
+    return " · ".join(arriba) + "  \n" + abajo
+
+
+def _elegir(id_pedido: str) -> None:
+    st.session_state["bandeja_sel"] = id_pedido
+    st.session_state["bandeja_ir_al_detalle"] = True  # en el celular, el detalle queda arriba: subir a verlo
+
+
+SCRIPT_IR_AL_DETALLE = """
 <script>
 const doc = window.parent.document;
-function afuera(caja) { return caja.querySelector('details'); }
-function enganchar() {
-  doc.querySelectorAll('[class*="st-key-tarjeta_"]').forEach(caja => {
-    const d = afuera(caja);
-    if (!d || d.dataset.acordeon) return;
-    d.dataset.acordeon = '1';
-    d.addEventListener('toggle', () => {
-      if (!d.open) return;
-      doc.querySelectorAll('[class*="st-key-tarjeta_"]').forEach(otra => {
-        const o = afuera(otra);
-        if (o && o !== d && o.open) { const s = o.querySelector('summary'); if (s) s.click(); }
-      });
-    });
-  });
+const d = doc.querySelector('.st-key-detalle_bandeja');
+if (d && (window.parent.innerWidth < 700 || d.getBoundingClientRect().top < 0)) {
+  d.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
-enganchar();
-new MutationObserver(enganchar).observe(doc.body, {childList: true, subtree: true});
 </script>
 """
 
 
-def _resumen_tarjeta(p) -> str:
-    """La línea del reporte plegado: qué es, quién, cuándo y cuánto espera (y si es urgente)."""
-    finalizado = p.estado == registro.FINALIZADO
-    partes = [p.tipo, (p.usuario or "").split()[0] if p.usuario else "", _fecha_corta(p.fecha)]
-    horas = None if finalizado else horas_esperando(p.fecha)
-    if horas is not None:
-        partes.append(f"{color_de_espera(horas)[2]} {_cuanto(horas)}")
-    if getattr(p, "urgente", "") == "si" and not finalizado:
-        partes.insert(0, "🚨 URGENTE")
-    fuerte, suave = color_de_tipo(p.tipo)
-    k = f".st-key-tarjeta_{p.id}"
-    fuera = f"{k} details:not({k} details details)"
-    st.markdown(f"<style>{fuera} {{ border: 2px solid {fuerte} !important; border-left: 8px solid {fuerte} !important;"
-                f" border-radius: 12px !important; background: linear-gradient(90deg, {suave}, #ffffff) !important; }}"
-                f" {fuera} > summary p {{ color: {fuerte} !important; font-size: 1.1rem !important;"
-                f" font-weight: 800 !important; }}</style>", unsafe_allow_html=True)
-    return " · ".join(x for x in partes if x)
+def _ir_a(vista: str | None) -> None:
+    st.session_state["bandeja_vista"] = vista
+
+
+def _menu_mas(activos, sin_procesar, sin_finalizar, base):
+    """⋯ Más: lo poco usado, en un solo lugar (pedido de Edu, 27/12/2026). Devuelve la lista ya filtrada."""
+    with st.popover("⋯ Más", key="mas_bandeja"):
+        st.button(f"📋 Vista general ({len(activos)})", key="ir_general", use_container_width=True,
+                  on_click=_ir_a, args=("general",),
+                  help="Todos los reportes en lista compacta, por persona o faltantes repetidos.")
+        st.button("📊 Trabajar con Excel", key="ir_excel", use_container_width=True, on_click=_ir_a, args=("excel",),
+                  help="Completar estado, área y quién lo procesa en una tabla y confirmar.")
+        st.button("📈 Seguimientos de Precios", key="ir_seguimientos", use_container_width=True, on_click=_ir_a,
+                  args=("seguimientos",), help="Quién usó Gestión de Precios y qué carteles faltan imprimir.")
+        with st.expander("📥 Descargar Excel, imprimir o PDF", key="descargas_bandeja"):
+            if not sin_procesar.empty:
+                _excel(sin_procesar, "Reportes sin procesar", "sin_procesar", f"📥 Reportes sin procesar ({len(sin_procesar)})")
+            if not sin_finalizar.empty:
+                _excel(sin_finalizar, "Reportes sin finalizar", "sin_finalizar", f"🔧 Reportes sin finalizar ({len(sin_finalizar)})")
+            _excel(activos, "Todos los reportes a Germán", "todos", f"📋 Todos los reportes ({len(activos)})")
+        with st.expander("🔎 Filtrar la lista (sector, qué es, quién)", key="herramientas_bandeja"):
+            vista = _filtrar(base, "bandeja") if not base.empty else base
+        st.markdown("**🎨 Qué significan los colores**",
+                    help=f"Hasta que esté finalizado, cada reporte cambia de color: {_leyenda()}. "
+                         "Los que llevan más de 2 días sin finalizar se ponen en rojo.")
+    return vista
+
+
+def _vista_aparte(vista: str, activos) -> None:
+    """Las vistas que ocupan toda la pantalla: se entra desde ⋯ Más y se vuelve a la bandeja."""
+    import informe_precios
+    import trabajar_excel
+
+    st.button("◀ Volver a la bandeja", key="volver_bandeja", on_click=_ir_a, args=(None,))
+    if vista == "general":
+        st.markdown(f"#### 📋 Vista general ({len(activos)})",
+                    help="Todos los reportes, del más nuevo al más viejo, en una línea cada uno.")
+        _vista_general(activos)
+    elif vista == "excel":
+        trabajar_excel.boton(trabajar_excel.GERMAN, "Bandeja de Germán",
+                             lambda: trabajar_excel.hojas_german(registro.leer_pedidos(), areas()), "Germán", "german")
+    else:
+        informe_precios.mostrar("german")  # 📊 quién usó Precios y qué falta imprimir (pedido de Edu, 2/12/2026)
 
 
 def bandeja(clave: str) -> None:
+    """Opción A, estilo correo (pedido de Edu, 27/12/2026): a un lado la lista de reportes (lo urgente y lo que más
+    espera, primero) y al otro el reporte elegido, entero y con sus botones. Lo poco usado va en ⋯ Más."""
     if not pedir_clave(clave):
         return
     aviso = st.session_state.pop("aviso_german", None)
@@ -1117,71 +1120,71 @@ def bandeja(clave: str) -> None:
         st.info("No hay pedidos ni novedades en la bandeja. 🎉")
         informe_precios.mostrar("german")
         return
-    # La ayuda queda escondida en el ❓ (pedido de Edu, 4/12/2026).
-    st.markdown(f'<span style="font-size:1.7rem;font-weight:700;line-height:1.2;">📬 {len(sin_finalizar)} reporte(s) '
-                'para resolver</span>', unsafe_allow_html=True,
-                help="Tocá cada día para ver los reportes. En cada uno: 🔧 Procesar, 💾 Guardar proceso "
-                     "o 🏁 Finalizar / Resuelto. Lo más nuevo arriba.")
-    atrasados = [h for h in (horas_esperando(f) for f in sin_finalizar["fecha"]) if h is not None and h >= 48]
-    if atrasados:
-        st.error(f"⚠️ **{len(atrasados)}** pedido(s) llevan **más de 48 h** sin finalizar.")
-    urgentes = sin_finalizar[sin_finalizar["urgente"] == "si"]
-    # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): los reportes sin finalizar con Estado, Urgente, Área y Quién
-    # lo procesa para completar; al subirlo se aplica igual que con los botones de la bandeja.
-    import trabajar_excel
-
-    trabajar_excel.boton(trabajar_excel.GERMAN, "Bandeja de Germán",
-                         lambda: trabajar_excel.hojas_german(registro.leer_pedidos(), areas()), "Germán", "german")
-    # Tres botones grandes de colores (pedido de Edu, 4/12/2026): sin el botón Nuevos. Si no se toca ninguno,
-    # se ven los reportes nuevos; tocar el elegido otra vez vuelve a los nuevos.
-    listas = {"urgentes": urgentes, "nuevos": sin_procesar, "proceso": en_proceso, "finalizados": finalizados}
-    nombres = {"urgentes": f"🚨 Urgentes sin finalizar ({len(urgentes)})",
-               "proceso": f"💾 Guardados en proceso ({len(en_proceso)})", "finalizados": f"🏁 Finalizados ({len(finalizados)})",
-               # 📋 Vista general: todo de un vistazo, en lista compacta (pedido de Edu, 7/12/2026).
-               "general": f"📋 Vista general ({len(activos)})"}
-    if st.session_state.get("lista_bandeja") not in nombres:
-        st.session_state["lista_bandeja"] = None
-    with st.container(key="elegir_lista"):
-        st.markdown("**¿Qué querés ver?**")
-        st.segmented_control("Ver", list(nombres), key="lista_bandeja", format_func=nombres.get,
-                             label_visibility="collapsed", width="stretch")
-    elegida = st.session_state.get("lista_bandeja") or "nuevos"
-    if elegida == "general":
-        st.markdown(f"#### 📋 Vista general ({len(activos)})",
-                    help="Todos los reportes, del más nuevo al más viejo, en una línea cada uno. Para trabajar uno, "
-                         "tocá Urgentes, Guardados en proceso o Finalizados (o tocá Vista general otra vez para los nuevos).")
-        _vista_general(activos)
-        informe_precios.mostrar("german")
+    if st.session_state.get("bandeja_vista"):
+        _vista_aparte(st.session_state["bandeja_vista"], activos)
         return
-    lista = listas[elegida]
-    titulos = {"nuevos": f"📥 Reportes nuevos ({len(sin_procesar)})", "urgentes": f"🚨 Urgentes sin finalizar ({len(urgentes)})",
-               "proceso": f"💾 Guardados en proceso ({len(en_proceso)})", "finalizados": f"🏁 Finalizados ({len(finalizados)})"}
-    st.markdown(f"#### {titulos[elegida]}")
-    arriba, abajo = st.container(), st.container()
-    with abajo:  # se dibuja abajo, pero se arma primero: así los filtros ya cuentan para la lista de arriba
-        with st.expander("🧰 Más herramientas de la bandeja", key="herramientas_bandeja"):
-            vista = _filtrar(lista, "bandeja") if not lista.empty else lista
-            st.markdown("**📊 Descargar en Excel, imprimir o PDF** (con la fecha de hoy en el nombre)")
-            if not sin_procesar.empty:
-                _excel(sin_procesar, "Reportes sin procesar", "sin_procesar",
-                       f"📥 Reportes sin procesar ({len(sin_procesar)})")
-            if not sin_finalizar.empty:
-                _excel(sin_finalizar, "Reportes sin finalizar", "sin_finalizar",
-                       f"🔧 Reportes sin finalizar ({len(sin_finalizar)})")
-            _excel(activos, "Todos los reportes a Germán", "todos", f"📋 Todos los reportes ({len(activos)})")
-            st.markdown("**🎨 Qué significan los colores**",
-                        help=f"Hasta que esté finalizado, cada reporte cambia de color: {_leyenda()}. "
-                             "Los días con más de 2 días sin finalizar se ponen rojos.")
-        informe_precios.mostrar("german")  # 📊 quién usó Precios y qué falta imprimir (pedido de Edu, 2/12/2026)
-    with arriba:
-        if lista.empty:
-            st.info({"urgentes": "🎉 No hay reportes urgentes sin finalizar.",
-                     "nuevos": "🎉 No hay reportes nuevos. Todo al día.", "proceso": "No hay reportes en proceso.",
-                     "finalizados": "Todavía no hay reportes finalizados."}[elegida])
-        elif vista.empty:
-            st.info("Con esos filtros no queda ningún reporte. Cambialos en 🧰 Más herramientas de la bandeja.")
-        else:
-            _por_dias(vista, elegida, atrasos=elegida != "finalizados")
+    # Arriba, de un vistazo: cuántos hay, cuántos son nuevos y cuántos esperan hace más de 48 h.
+    atrasados = [h for h in (horas_esperando(f) for f in sin_finalizar["fecha"]) if h is not None and h >= 48]
+    partes = [f"🆕 {len(sin_procesar)} nuevo(s)", f"🔧 {len(en_proceso)} en proceso"]
+    if atrasados:
+        partes.append(f'<span style="color:#B91C1C;font-weight:800;">⚠️ {len(atrasados)} llevan más de 48 h</span>')
+    st.markdown(f'<div style="font-size:1.7rem;font-weight:700;line-height:1.2;">📬 {len(sin_finalizar)} para resolver</div>'
+                f'<div style="font-size:1.05rem;margin:.2rem 0 .6rem;">{" · ".join(partes)}</div>', unsafe_allow_html=True,
+                help="Tocá un reporte de la lista para verlo entero. Ahí están 🔧 Procesar, 💾 Guardar proceso y "
+                     "🏁 Finalizar. Lo urgente y lo que más espera va primero.")
+    if st.session_state.get("lista_bandeja") not in ("resolver", "finalizados"):
+        st.session_state["lista_bandeja"] = None
+    barra = st.container(horizontal=True, vertical_alignment="center", key="barra_bandeja")
+    with barra:
+        st.segmented_control("Ver", ["resolver", "finalizados"], default="resolver", key="lista_bandeja",
+                             format_func={"resolver": f"Para resolver ({len(sin_finalizar)})",
+                                          "finalizados": f"Finalizados ({len(finalizados)})"}.get,
+                             label_visibility="collapsed")
+    es_final = st.session_state.get("lista_bandeja") == "finalizados"
+    base = finalizados if es_final else sin_finalizar
+    with barra:
+        vista = _menu_mas(activos, sin_procesar, sin_finalizar, base)
+    if not es_final:
+        urgentes = vista[vista["urgente"] == "si"]
+        nuevos = vista[vista["estado"].isin([registro.NUEVO, registro.VISTO])]
+        procesos = vista[vista["estado"].isin([registro.EN_PROCESO, registro.PROCESADO])]
+        etiquetas = {"urgentes": f"🚨 Urgentes ({len(urgentes)})", "nuevos": f"🆕 Nuevos ({len(nuevos)})",
+                     "proceso": f"🔧 En proceso ({len(procesos)})"}
+        if st.session_state.get("filtro_resolver") not in etiquetas:
+            st.session_state["filtro_resolver"] = None
+        filtro = st.segmented_control("Mostrar", list(etiquetas), key="filtro_resolver", format_func=etiquetas.get,
+                                      label_visibility="collapsed")
+        vista = {"urgentes": urgentes, "nuevos": nuevos, "proceso": procesos}.get(filtro, vista)
+    if vista.empty:
+        st.info("Todavía no hay reportes finalizados." if es_final else
+                ("🎉 No hay reportes para resolver. Todo al día." if base.empty else
+                 "Con esos filtros no queda ningún reporte. Cambialos en ⋯ Más."))
+        return
+    lista = _orden_de_la_lista(vista, es_final)
+    ids = list(lista["id"])
+    if st.session_state.get("bandeja_sel") not in ids:
+        st.session_state["bandeja_sel"] = ids[0]
+    elegido = st.session_state["bandeja_sel"]
+    # La lista, con un color por tipo de reporte y el elegido resaltado.
+    st.markdown("<style>" + "".join(
+        f".st-key-fila_{'sel_' if p.id == elegido else ''}{p.id} button {{ border-left: 8px solid {color_de_tipo(p.tipo)[0]} !important; }}"
+        for p in lista.itertuples()) + "</style>", unsafe_allow_html=True)
+    with st.container(key="cols_bandeja"):
+        c_lista, c_detalle = st.columns([5, 7], gap="medium")
+    with c_lista, st.container(key="lista_reportes"):
+        cuantos = st.session_state.get("bandeja_n", 30)
+        for p in lista.head(cuantos).itertuples():
+            st.button(_etiqueta_fila(p), key=f"fila_{'sel_' if p.id == elegido else ''}{p.id}", use_container_width=True,
+                      on_click=_elegir, args=(p.id,))
+        if len(lista) > cuantos:
+            if st.button(f"⬇️ Ver {min(len(lista) - cuantos, 30)} más (quedan {len(lista) - cuantos})", key="bandeja_ver_mas",
+                         use_container_width=True):
+                st.session_state["bandeja_n"] = cuantos + 30
+                st.rerun()
+    with c_detalle, st.container(key="detalle_bandeja"):
+        _detalle(next(p for p in lista.itertuples() if p.id == elegido))
+    if st.session_state.pop("bandeja_ir_al_detalle", False):
+        components.html(SCRIPT_IR_AL_DETALLE, height=0)
 
 
 FILTROS_GENERAL = {"sin_finalizar": "🔧 Sin finalizar", "todos": "📚 Todos", "persona": "👥 Por persona",
