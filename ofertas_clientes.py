@@ -134,13 +134,14 @@ def _sin_cartel(d: dict, impresos) -> dict:
     return {**d, "cola": cola, "clima": {k: [marcar(o) for o in v] for k, v in d["clima"].items()}}
 
 
-def panel(listas: list[list], hoy: date, firma: tuple = (), modo: str = "clientes", impresos=None) -> None:
+def panel(listas: list[list], hoy: date, firma: tuple = (), modo: str = "clientes", impresos=None, imprime: bool = True) -> None:
     """Dibuja el panel (oculto hasta que le toca) en el lugar donde está. Sin ofertas, no dibuja nada.
     modo "clientes": solo mirar. Modo "equipo" (Precios Salón/Repo): se toca y entra a la lista de carteles."""
     try:
         d = dict(datos(listas, hoy, firma))
         d["qr"] = carteles_qr() if modo == "clientes" else []
         d["faltante"] = modo == "equipo"
+        d["imprime"] = modo == "equipo" and imprime  # sumar a la lista / imprimir: solo donde el link ya deja imprimir carteles
         d["frases"] = {"vl": FRASE_VENTA_LIBRE, "esc": FRASE_ESCANEAR}
         if modo == "equipo" and impresos is not None:
             d = _sin_cartel(d, impresos)
@@ -389,9 +390,11 @@ function abrirFicha(){
   if (MODO === 'equipo') {
     f.appendChild(fila(p, 'Código ' + o.codigo, 'text-align:center;font-size:13px;color:#546e7a;margin-top:6px'));
     const mas = p.createElement('div'); mas.style.cssText = 'display:none;margin-top:8px;font-size:14px;color:#37474f;line-height:1.5;border-top:1px solid #eceff1;padding-top:6px';
-    mas.textContent = [o.lab ? 'Laboratorio: ' + o.lab : '', 'Rubro: ' + o.rubro, o.sin_cartel ? 'Todavía nadie imprimió su cartel' : 'Su cartel ya se imprimió'].filter(Boolean).join('  ·  ');
-    f.appendChild(boton(p, '➕ Sumar a la lista para imprimir', b => { sumar(o.codigo, b); cerrarFicha(); }));
-    f.appendChild(boton(p, '🖨 Imprimir ahora', b => { sumar(o.codigo, b, true); cerrarFicha(); }));
+    mas.textContent = [o.lab ? 'Laboratorio: ' + o.lab : '', 'Rubro: ' + o.rubro, D.imprime ? (o.sin_cartel ? 'Todavía nadie imprimió su cartel' : 'Su cartel ya se imprimió') : ''].filter(Boolean).join('  ·  ');
+    if (D.imprime) {
+      f.appendChild(boton(p, '➕ Sumar a la lista para imprimir', b => { sumar(o.codigo, b); cerrarFicha(); }));
+      f.appendChild(boton(p, '🖨 Imprimir ahora', b => { sumar(o.codigo, b, true); cerrarFicha(); }));
+    }
     f.appendChild(boton(p, 'ℹ️ Ver más', () => { mas.style.display = mas.style.display === 'none' ? 'block' : 'none'; }));
     if (D.faltante) f.appendChild(boton(p, '🚫 Avisar faltante', () => { avisarFaltante(o); cerrarFicha(); }, '#ef9a9a'));
     f.appendChild(mas);

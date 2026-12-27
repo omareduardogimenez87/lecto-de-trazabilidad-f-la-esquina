@@ -3981,7 +3981,7 @@ def _icono_qr(con_wifi: bool, con_imprimir: bool) -> None:
         st.markdown(_ROTULO_QR, unsafe_allow_html=True)
 
 
-def _panel_ofertas(modo: str) -> None:
+def _panel_ofertas(modo: str, imprime: bool = True) -> None:
     """Ofertas animadas que se alternan con el reloj (Edu, 27/12/2026): modo "clientes" (solo mirar) o "equipo" (Precios
     Salón/Repo: tocar una la suma a la lista para imprimir, con "Sin cartel" en las que nadie imprimió)."""
     import ofertas_clientes
@@ -3991,13 +3991,13 @@ def _panel_ofertas(modo: str) -> None:
         firma = (_mtime(precios.ARCHIVO), _mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), _mtime(proveedores.ARCHIVO),
                  _mtime(ofertas_clientes.oc.APROBADOS))
         ofertas_clientes.panel([del_word, del_excel, aprobados()], hoy(), firma, modo,
-                               informe_precios._impresos() if modo == "equipo" else None)
+                               informe_precios._impresos() if (modo == "equipo" and imprime) else None, imprime)
     except Exception:
         pass  # las ofertas animadas nunca tiran la pantalla
 
 
 def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool = False, con_notas: bool = False,
-           con_qr: bool = True, ofertas_animadas: str | None = None) -> None:
+           con_qr: bool = True, ofertas_animadas: str | None = None, ofertas_imprime: bool = True) -> None:
     """Reloj con la hora de Argentina, que se actualiza solo (Edu, 18/12/2026). En Consulta clientes lleva también la fecha con el
     día y el clima de Santiago del Estero. La flecha › pasa a la calculadora, al calendario del mes y (con sesión) a las notas
     rápidas; los QR van en un ícono aparte."""
@@ -4010,7 +4010,7 @@ def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool =
                       .replace("__QRS__", caras).replace("__VISTAS__", ids))
         components.html(html_reloj, height=175)  # 29 % más chico (Edu, 20/12/2026): 246 px × 0,71
     if ofertas_animadas:
-        _panel_ofertas(ofertas_animadas)
+        _panel_ofertas(ofertas_animadas, ofertas_imprime)
     if autor:
         notas_rapidas.caja_oculta(autor)
     if con_qr:

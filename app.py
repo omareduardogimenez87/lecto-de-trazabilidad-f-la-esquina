@@ -4356,7 +4356,12 @@ if consultas.ARCHIVO.exists():
         st.markdown(seccion_precios.ESTILO_RELOJ_Y_ASISTENTE, unsafe_allow_html=True)
         seccion_precios.reloj_se_esconde()
         seccion_precios._reloj(con_clima=True, con_wifi=True, con_imprimir=True, con_notas=True,
-                               ofertas_animadas="equipo" if any(n in st.query_params for n in ("consulta-precios", "verificador")) else None)
+                               # Ofertas animadas (Edu, 27/12/2026): Precios Salón/Repo y también Mostrador, Mostrador Web y Caja. Imprimir desde la
+                               # ficha solo donde el link ya deja imprimir carteles (los que ven Gestión de Precios).
+                               ofertas_animadas="equipo" if (any(n in st.query_params for n in ("consulta-precios", "verificador"))
+                                                             or links_propios.activo(links_propios.MOSTRADOR)
+                                                             or PERFIL in ("Mostrador", "Mostrador Web", "Caja")) else None,
+                               ofertas_imprime=any(n in st.query_params for n in ("consulta-precios", "verificador")) or (not EQUIPO_PUBLICO and ve("precios")))
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
         todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
