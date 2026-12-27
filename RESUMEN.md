@@ -94,6 +94,7 @@ Para reemplazar uno: subirlo con **el mismo nombre** a `consultas/`.
 - 90: contraseña por perfil.
 - 95–96: arreglo de caché (PicklingError).
 - 32, 97, 144 y el de 19/12 al 25/12 (18/12): horarios semanales.
+- 27/12: horario del sáb 26/12 al vie 01/01 (01/01 no se trabaja; Claudia solo el 31; Rosalía Paz fuera) en la sección 2.1.
 
 ## Versión
 
