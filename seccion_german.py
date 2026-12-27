@@ -1003,7 +1003,7 @@ ESTILO_BANDEJA = """<style>
 .tipo-rep { font-size: 1.35rem; font-weight: 800; line-height: 1.2; margin-bottom: .4rem; }
 .chips-rep { display: flex; flex-wrap: wrap; gap: .35rem; }
 .chip-rep { background: #ffffffcc; border: 1px solid #d6d3d1; border-radius: 1rem; padding: .15rem .6rem;
-  font-size: .95rem; font-weight: 700; color: #374151; }
+  font-size:1rem; font-weight: 700; color: #374151; }
 .estado-rep { font-size: 1.1rem; font-weight: 700; color: #374151; margin: .2rem 0 .4rem; }
 [class*="st-key-procesar_"] button { border: 2px solid #EA580C !important; background: #FFF7ED !important;
   min-height: 3rem; border-radius: 12px !important; }
@@ -1025,23 +1025,23 @@ ESTILO_BANDEJA = """<style>
 .st-key-lista_reportes [class*="st-key-fila_sel_"] button { background: #F5F0FF !important; border-color: #7C3AED !important; }
 [class*="st-key-rapidas_"] button { border-radius: 999px; min-height: 2rem; padding: .1rem .7rem; background: #FAF7FF;
   border: 1px solid #DDD6FE; }
-[class*="st-key-rapidas_"] button p { font-size: .9rem; color: #5B21B6; }
+[class*="st-key-rapidas_"] button p { font-size:1rem; color: #5B21B6; }
 .st-key-menu_bandeja button p { white-space: nowrap; }
 @media (max-width: 640px) {
   .st-key-menu_bandeja { flex-direction: row !important; flex-wrap: wrap; gap: .4rem !important; }
   .st-key-menu_bandeja button { min-height: 2.2rem; padding: .1rem .6rem; }
-  .st-key-menu_bandeja button p { font-size: .95rem !important; }
+  .st-key-menu_bandeja button p { font-size:1rem !important; }
   .st-key-menu_bandeja > div { width: auto !important; flex: 0 0 auto; }
 }
 .env-fila { background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; padding: .5rem .8rem; margin: .35rem 0; }
-.env-cab { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .95rem; }
-.env-tit { color: #374151; font-size: .95rem; }
+.env-cab { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size:1rem; }
+.env-tit { color: #374151; font-size:1rem; }
 .env-txt { color: #111827; margin-top: .15rem; }
 .vista-general { font-size: 1rem; line-height: 1.45; }
 .vista-general .vg-rep { border-left: 6px solid; border-radius: 8px; padding: .35rem .6rem; margin: .35rem 0;
   background: #ffffffcc; }
 .vista-general .vg-cab { font-weight: 800; }
-.vista-general .vg-det { color: #374151; font-size: .95rem; }
+.vista-general .vg-det { color: #374151; font-size:1rem; }
 .st-key-herramientas_bandeja summary p { font-weight: 700; }
 </style>"""
 def _cuanto_corto(horas: float) -> str:

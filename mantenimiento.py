@@ -38,7 +38,7 @@ _CARTEL = """
   <p>Estamos trabajando para mejorarla.</p>
   <p class="vuelve">Volvemos a estar activos en unos instantes.</p>
   <div class="barra"></div>
-  <p style="font-size:.95rem;color:#777;">Gracias por la paciencia · Farmacia La Esquina</p>
+  <p style="font-size:1rem;color:#777;">Gracias por la paciencia · Farmacia La Esquina</p>
 </div></div>
 """
 

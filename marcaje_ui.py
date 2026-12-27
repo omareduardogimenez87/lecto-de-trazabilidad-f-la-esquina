@@ -21,8 +21,8 @@ ESTILO_CAJA = ("<style>.st-key-marcaje_envio { position: absolute !important; wi
 PAGINA_BOTON = """<!doctype html><meta charset="utf-8"><style>
 body{margin:0;font-family:system-ui,sans-serif}
 button{border:0;border-radius:18px;width:100%;padding:22px 10px;font-size:1.5rem;font-weight:800;color:#fff;cursor:pointer}
-#b{background:@COLOR@} #b:disabled{opacity:.6} #f{background:#ede7f6;color:#4b2a86;font-size:.95rem;padding:10px;margin-top:8px;font-weight:700}
-#m{font-size:.9rem;color:#555;margin-top:6px;min-height:1.2em}
+#b{background:@COLOR@} #b:disabled{opacity:.6} #f{background:#ede7f6;color:#4b2a86;font-size:1rem;padding:10px;margin-top:8px;font-weight:700}
+#m{font-size:1rem;color:#555;margin-top:6px;min-height:1.2em}
 </style>
 <button id="b" onclick="ir('@OP@')">@TEXTO@</button>
 <div id="m"></div>

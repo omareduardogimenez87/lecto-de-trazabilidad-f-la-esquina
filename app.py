@@ -372,7 +372,7 @@ if (!doc.getElementById('script-cargando-v10')) {
       text-align: center; min-width: 15rem; max-width: 82vw; box-shadow: 0 10px 30px rgba(109, 63, 132, .28);
       animation: aviso-late 1.8s ease-in-out infinite; }
     #aviso-cargando .aviso-info { font-size: 1rem; font-weight: 700; color: #156c76; margin-top: .2rem; white-space: pre; }
-    #aviso-cargando .aviso-fiesta { font-size: .95rem; font-weight: 800; color: #c62828; margin-top: .25rem; }
+    #aviso-cargando .aviso-fiesta { font-size:1rem; font-weight: 800; color: #c62828; margin-top: .25rem; }
     #aviso-cargando .aviso-escena { position: relative; width: 12rem; height: 11rem; overflow: hidden; }
     __CSS_ANIMACIONES__
     @keyframes aviso-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
@@ -565,8 +565,12 @@ ESTILO_ESCALA = """<style>
     position: absolute !important; height: 0 !important; width: 0 !important; margin: 0 !important; overflow: hidden; }
 [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] > div > style:only-child) { position: absolute !important; height: 0 !important; margin: 0 !important; }
 /* Letra chica más legible. */
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size: .95rem !important; line-height: 1.35; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size:1rem !important; line-height: 1.35; }
 [data-testid="stMarkdownContainer"] p { line-height: 1.4; }
+/* Tocables: alto mínimo 48 px y letra de 16 px o más (legibilidad). */
+[data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-tertiary"] { min-height: 3rem; }
+[data-testid="stBaseButton-secondary"] p, [data-testid="stBaseButton-primary"] p { font-size: 1.05rem; }
+[data-testid="stTextInput"] input, [data-testid="stSelectbox"] div[data-baseweb="select"] { font-size: 1.05rem; min-height: 3rem; }
 [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li { font-size: 1.02rem; }
 [data-testid="stExpander"] summary p, [data-testid="stWidgetLabel"] p { font-size: 1.02rem; }
 [data-testid="stExpander"] summary { padding-top: .5rem; padding-bottom: .5rem; }
@@ -1216,7 +1220,7 @@ if PERFIL and not EQUIPO_PUBLICO:
                 ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"
                 " width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; overflow: hidden; display: flex; align-items: center;"
                 " justify-content: center; }"
-                ".sesion-perfil small { display: block; font-size:.9rem; color: #5b6b4a; line-height: 1.1; }"
+                ".sesion-perfil small { display: block; font-size:1rem; color: #5b6b4a; line-height: 1.1; }"
                 ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
     # ¿Quién sos? apenas se pone la contraseña (pedido de Edu, 7/12/2026): se elige una vez, con las personas del
@@ -1494,7 +1498,7 @@ def _bienvenida_con_avatar() -> None:
     if not (_q and _q in _gente):
         return
     st.markdown("<style>:has(> .st-key-bienvenida_av) { order: -5; } .st-key-bienvenida_av { margin-top: .5rem; }"
-                " .st-key-bienvenida_av summary p { font-size: .95rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
+                " .st-key-bienvenida_av summary p { font-size:1rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
     with st.container(key="bienvenida_av"):
         quien_sos.bienvenida(_q, _gente, "activa", "_bien", "bienvenida_av")
 
@@ -1507,7 +1511,7 @@ def _bienvenida_planilla() -> None:
     if not (_q and _q in _gente):
         return
     st.markdown("<style>:has(> .st-key-bienvenida_pl) { order: -5; } .st-key-bienvenida_pl { margin-top: .5rem; }"
-                " .st-key-bienvenida_pl summary p { font-size: .92rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
+                " .st-key-bienvenida_pl summary p { font-size:1rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
     with st.container(key="bienvenida_pl"):
         quien_sos.bienvenida(_q, _gente, "pl_quien", "_bien", "bienvenida_pl")
 
@@ -2280,7 +2284,7 @@ ESTILO_BOTONES = """
 }
 .st-key-escanear section button * { display: none !important; }
 /* Ícono de código de barras (dibujado en SVG) + texto, la mitad de grande que antes. */
-.st-key-escanear section button::before { content: "Escanear código o producto"; font-size: .9rem; padding-left: 1.7rem;
+.st-key-escanear section button::before { content: "Escanear código o producto"; font-size:1rem; padding-left: 1.7rem;
   background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2016%27%20fill%3D%27white%27%3E%3Crect%20x%3D%270%27%20y%3D%270%27%20width%3D%272%27%20height%3D%2716%27/%3E%3Crect%20x%3D%273%27%20y%3D%270%27%20width%3D%271%27%20height%3D%2716%27/%3E%3Crect%20x%3D%275%27%20y%3D%270%27%20width%3D%273%27%20height%3D%2716%27/%3E%3Crect%20x%3D%279%27%20y%3D%270%27%20width%3D%271%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2711%27%20y%3D%270%27%20width%3D%272%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2714%27%20y%3D%270%27%20width%3D%271%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2716%27%20y%3D%270%27%20width%3D%273%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2720%27%20y%3D%270%27%20width%3D%271%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2722%27%20y%3D%270%27%20width%3D%272%27%20height%3D%2716%27/%3E%3C/svg%3E") no-repeat left center / 1.3rem .9rem; }
 </style>
 """
@@ -2389,7 +2393,7 @@ def nota_u_observacion() -> None:
     st.session_state.setdefault("mis_notas", [])
     if not usuario:
         return
-    st.markdown("<style>.st-key-nota button p { font-size:.9rem !important; color: #6b6b6b; }</style>",
+    st.markdown("<style>.st-key-nota button p { font-size:1rem !important; color: #6b6b6b; }</style>",
                 unsafe_allow_html=True)
     with st.container(key="nota"):
         with st.popover("📝 Nota u observación"):
@@ -2744,7 +2748,7 @@ ESTILO_VISTA_REGISTROS = """<style>
   border-left: 6px solid #0F766E; border-radius: 6px; background: #E6F4F1; color: #0F766E; }
 .vista-registros .vr-reg { border-bottom: 1px solid #E5E7EB; padding: .3rem .5rem; overflow-wrap: anywhere; }
 .vista-registros .vr-serie { font-family: monospace; font-weight: 800; font-size: 1.05rem; }
-.vista-registros .vr-det { color: #4B5563; font-size: .92rem; }
+.vista-registros .vr-det { color: #4B5563; font-size:1rem; }
 </style>"""
 
 
@@ -4495,7 +4499,7 @@ if consultas.ARCHIVO.exists():
             col_tit.markdown(
                 f'<div style="display:flex; align-items:center; gap:.7rem; margin-bottom:.2rem;">{avatar}'
                 f'<div><div style="font-size:1.2rem; font-weight:700; line-height:1.2;">{TITULO_AYUDANTE}</div>'
-                f'<div style="font-size:.9rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
+                f'<div style="font-size:1rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
                 unsafe_allow_html=True,
             )
             with col_ayuda.popover("❓", help="¿Cómo se usa?"):
@@ -4605,7 +4609,7 @@ if consultas.ARCHIVO.exists():
                     st.rerun()
 
         st.markdown(
-            "<style>.st-key-categorias [data-testid='stButtonGroup'] button p { font-size: .95rem !important; }"
+            "<style>.st-key-categorias [data-testid='stButtonGroup'] button p { font-size:1rem !important; }"
             ".st-key-categorias [data-testid='stButtonGroup'] button { min-height: 2.2rem; padding: .3rem .5rem !important; }"
             # El de psicotrópicos (último) ocupa todo el ancho, así se lee el nombre entero.
             ".st-key-categorias [data-testid='stButtonGroup'] [role='radiogroup'] > :last-child { grid-column: 1 / -1; }</style>",
@@ -5064,7 +5068,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                           type="primary" if _activa else "secondary")
             if LINK_MOSTRADOR or WEB_LINK:
                 continue
-            st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.9rem;">'
+            st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:1rem;">'
                         f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
                         f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
@@ -5123,7 +5127,7 @@ if PAGINA:
     st.markdown("<style>.cinta-fiestas, [data-testid='stElementContainer']:has(.cinta-fiestas) { display: none !important; }"
                 " [class*='st-key-desplegable_'] { display: none !important; }"  # la barra con el título de la sección sobra
                 " .st-key-volver_precios button { min-height: 2rem; padding: .1rem .7rem; width: auto; }"
-                " .st-key-volver_precios button p { font-size:.9rem !important; }</style>", unsafe_allow_html=True)
+                " .st-key-volver_precios button p { font-size:1rem !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
       if WEB_LINK:  # sin 🏠 Inicio en el menú: así se vuelve al Asistente (Edu, 26/12/2026)
         st.button("◂ Volver al Asistente", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
@@ -5149,7 +5153,7 @@ def accesos_rapidos_abajo() -> None:
                               f" white-space: normal; line-height: 1.2; }}")
     with st.container(key="ir_menu", horizontal=True, horizontal_alignment="center"):
         st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,), width="stretch")
-    st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size:.9rem; font-weight: 700; color: #6b6b6b; }"
+    st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size:1rem; font-weight: 700; color: #6b6b6b; }"
                 ".st-key-ir_a_cuadros > div { flex: 1 1 0 !important; min-width: 0 !important; }"
                                 ".st-key-ir_menu button { border-radius: 14px; min-height: 3.6rem; padding: .3rem 1.6rem; width: 100%;"
                 " border: 2px solid #8B5A9E66; background: linear-gradient(180deg, #f3ecf6, #ffffff); }"

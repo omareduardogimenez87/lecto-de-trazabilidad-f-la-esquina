@@ -59,7 +59,7 @@ ESTILO = """<style>
 .st-key-exp_areas [data-testid='stColumn'] { min-width: 42% !important; flex: 1 1 42% !important; }
 @media (min-width: 900px) { .st-key-exp_areas [data-testid='stColumn'] { min-width: 20% !important; flex: 1 1 20% !important; } }
 .st-key-exp_areas button { min-height: 3.4rem; padding: .2rem .4rem; }
-.st-key-exp_areas button p { font-size: .95rem !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15; }
+.st-key-exp_areas button p { font-size:1rem !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15; }
 /* Motivos: botoncitos en fila que se acomodan solos, se pueden tocar varios */
 .st-key-encuesta [data-testid='stButtonGroup'] { flex-wrap: wrap; justify-content: center; gap: .4rem; }
 .st-key-encuesta [data-testid='stButtonGroup'] button { min-height: 2.6rem !important; width: auto !important; flex: 0 0 auto; padding: .2rem .9rem; font-size: 1.05rem !important; }
@@ -529,7 +529,7 @@ _ESTILO_PUBLICA = """<style>
 .stApp { background: #eef7f1; }
 .block-container { max-width: 30rem !important; padding-top: 1.2rem !important; }
 .pub-marca { text-align: center; font-family: Georgia, serif; color: #2f6b4f; font-weight: 700; font-size: 1.05rem; letter-spacing: .04em; }
-.pub-sub { text-align: center; color: #4b5b60; font-size:.9rem; margin-bottom: .8rem; }
+.pub-sub { text-align: center; color: #4b5b60; font-size:1rem; margin-bottom: .8rem; }
 .pub-gracias { text-align: center; font-family: Georgia, serif; color: #2f6b4f; font-size: 1.7rem; font-weight: 700; padding: 2rem 0 .6rem; }
 .pub-gracias small { display: block; font-size: 1rem; font-weight: 400; color: #4b5b60; margin-top: .6rem; }
 </style>"""

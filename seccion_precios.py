@@ -984,7 +984,7 @@ ESTILO_AVISOS = """<style>
 .st-key-avisos_precios .aviso.urgente { background: #FEE2E2; color: #991B1B; }
 .st-key-avisos_precios .aviso.pronto { background: #FEF3C7; color: #92400E; }
 .st-key-avisos_precios .aviso.ok { color: #4B5563; }
-.st-key-avisos_precios .chip { flex: 0 0 auto; font-size:.9rem; font-weight: 800; letter-spacing: .04em;
+.st-key-avisos_precios .chip { flex: 0 0 auto; font-size:1rem; font-weight: 800; letter-spacing: .04em;
   padding: .15rem .5rem; border-radius: 1rem; margin-top: .15rem; }
 .st-key-avisos_precios .urgente .chip { background: #DC2626; color: #fff; }
 .st-key-avisos_precios .pronto .chip { background: #F59E0B; color: #fff; }
@@ -1291,7 +1291,7 @@ def _boton_limpiar_busqueda(k_buscar: str, lugar: str) -> None:
     if st.session_state.get(k_buscar) or (_tanda() and st.session_state.get(f"{lugar}_oculta_en") != _cuantos()):
         st.markdown(f"<style>.st-key-{lugar}_limpiar_busqueda button {{ min-height: 2rem; padding: .1rem .8rem; width: auto;"
                     " border: 2px solid #8B5A9E88; }}"
-                    f".st-key-{lugar}_limpiar_busqueda button p {{ font-size:.9rem !important; font-weight: 700; }}</style>",
+                    f".st-key-{lugar}_limpiar_busqueda button p {{ font-size:1rem !important; font-weight: 700; }}</style>",
                     unsafe_allow_html=True)
         st.button("🧹 Limpiar", key=f"{lugar}_limpiar_busqueda", on_click=_limpiar_busqueda, args=(k_buscar, lugar))
 
@@ -1408,8 +1408,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                "**Imprimir** los manda directo a la impresora; **PDF** es para el celular." if fuente == "vencen" else
                "Tocá un grupo: se despliega con sus artículos y tildás los que quieras. Salen de a 6 por corte. "
                "**Imprimir** los manda directo a la impresora; **PDF** es para el celular.")
-    st.markdown("<style>[class*='_ayuda_chica'] { opacity: .9; font-size:.9rem; margin: -.4rem 0 -.3rem; }"
-                "[class*='_ayuda_chica'] p, [class*='_ayuda_chica'] summary { font-size:.9rem !important; }</style>",
+    st.markdown("<style>[class*='_ayuda_chica'] { opacity: .9; font-size:1rem; margin: -.4rem 0 -.3rem; }"
+                "[class*='_ayuda_chica'] p, [class*='_ayuda_chica'] summary { font-size:1rem !important; }</style>",
                 unsafe_allow_html=True)
     if criterio == LISTA_SIMPLE:
         claves_buscar = ofertas.normalizar(buscar) if buscar else ""
@@ -1535,7 +1535,7 @@ ESTILO_VISTA = """<style>
   border-left: 6px solid #7A5AC8; border-radius: 6px; background: #F3EEFC; color: #4C2F96; }
 .vista-precios .vp-art { border-bottom: 1px solid #E5E7EB; padding: .28rem .5rem; overflow-wrap: anywhere; }
 .vista-precios .vp-nom { font-weight: 700; }
-.vista-precios .vp-det { color: #4B5563; font-size: .9rem; }
+.vista-precios .vp-det { color: #4B5563; font-size:1rem; }
 .vista-precios .vp-pct { color: #C2185B; font-weight: 800; }
 .vista-precios .vp-falta { color: #B45309; font-weight: 700; }
 </style>"""
@@ -1748,9 +1748,9 @@ def _vistas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
 
 ESTILO_COPIAR = """<style>
 [class*="st-key-copiar_"] { gap: .3rem !important; }
-[class*="st-key-copiar_"] [data-testid="stCode"] pre { padding: .15rem .5rem !important; font-size:.9rem !important;
+[class*="st-key-copiar_"] [data-testid="stCode"] pre { padding: .15rem .5rem !important; font-size:1rem !important;
   border-radius: .5rem; background: #F3EEFC !important; }
-[class*="st-key-copiar_"] [data-testid="stCode"] pre code { font-size:.9rem !important; }
+[class*="st-key-copiar_"] [data-testid="stCode"] pre code { font-size:1rem !important; }
 </style>"""
 
 
@@ -2667,7 +2667,7 @@ ESTILO_PISTOLA = """<style>
   background: linear-gradient(135deg, #e4f5f7, #ffffff); box-shadow: 0 4px 14px rgba(30, 154, 168, .25); gap: .6rem; }
 .st-key-pistola .cabeza-pistola { display: flex; align-items: center; gap: .8rem; }
 .st-key-pistola .cabeza-pistola b { display: block; font-size: 1.35rem; color: #156c76; line-height: 1.15; }
-.st-key-pistola .cabeza-pistola span { display: block; font-size: .9rem; color: #4b6b70; }
+.st-key-pistola .cabeza-pistola span { display: block; font-size:1rem; color: #4b6b70; }
 .st-key-pistola .rayo { animation: rayo 1.4s ease-in-out infinite; }
 @keyframes rayo { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .st-key-pistola input { font-size: 1.6rem !important; font-weight: 700; letter-spacing: .08em; min-height: 3.6rem;
@@ -2898,7 +2898,7 @@ def _estilo_herramientas() -> str:
 .st-key-herramientas_precios button:active {{ transform: scale(.97); }}
 .st-key-herramientas_precios button p {{ color: #fff !important; font-size: 1.05rem !important; font-weight: 800;
   line-height: 1.2; white-space: normal; }}
-.st-key-herramientas_precios button p em {{ display: block; font-style: normal; font-weight: 500; font-size:.9rem;
+.st-key-herramientas_precios button p em {{ display: block; font-style: normal; font-weight: 500; font-size:1rem;
   opacity: .92; margin-top: .25rem; }}
 .st-key-herr_escanear button {{ min-height: 5.2rem; }}
 .st-key-volver_precios button {{ min-height: 3.4rem; border-radius: 1rem; font-weight: 800; background: #f1f3f6;
@@ -2967,7 +2967,7 @@ ESTILO_VERIFICADOR = """<style>
 .verif-precio .pct-equipo small { font-size: 1.1rem; font-weight: 800; letter-spacing: .03em; }
 .verif-codigo { margin: 0 1rem .4rem; background: #eef2f4; border-radius: .8rem; text-align: center; padding: .6rem;
   font-size: 1.2rem; color: #445; }
-.verif-vigencia { text-align: center; color: #556b70; font-size: .95rem; padding-bottom: .8rem; }
+.verif-vigencia { text-align: center; color: #556b70; font-size:1rem; padding-bottom: .8rem; }
 .verif-espera { text-align: center; padding: 2.2rem 1rem; color: #156c76; }
 .verif-espera .ico { font-size: 4.5rem; line-height: 1.1; }
 .verif-espera b { display: block; font-size: 1.9rem; line-height: 1.15; margin-top: .4rem; }
@@ -3077,14 +3077,14 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas .st-key-icono_qr button { padding: .4rem .8rem; font-size: 1.15rem; }
 .st-key-consultas .st-key-icono_qr button::before { width: 3.6rem !important; height: 2rem !important; }
 .st-key-consultas .st-key-icono_qr .qr-iconos svg { width: 1.7rem; height: 1.7rem; }
-.st-key-consultas .st-key-icono_qr .qr-texto { font-size:.9rem; }
+.st-key-consultas .st-key-icono_qr .qr-texto { font-size:1rem; }
 .st-key-consultas .st-key-reloj_visible [data-testid="stElementContainer"] { flex: 0 0 auto !important; height: auto !important; }
 .st-key-consultas .st-key-reloj_visible iframe { width: 166px !important; height: 222px !important; }  /* reloj más grande + mini íconos y nota "Tocá › para ver más" abajo (Edu, 24/12/2026) */
 .st-key-consultas > :has(> .st-key-reloj_visible.grande) { flex: 1 1 100%; }
 .st-key-consultas .st-key-reloj_visible.grande iframe { width: 100% !important; height: 320px !important; }
 .st-key-consultas .st-key-encabezado_asistente img { height: 1.6rem !important; width: 1.6rem !important; padding: .15rem !important; }
 .st-key-consultas .st-key-encabezado_asistente [data-testid="stMarkdownContainer"] > div { margin-bottom: 0 !important; gap: .45rem !important; }
-.st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size: .95rem !important; }
+.st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size:1rem !important; }
 .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
 /* PC (Edu, 27/12/2026): reloj y QR a la izquierda y el Asistente (encabezado, buscador y accesos rápidos) a su derecha, en vez de
    debajo: la tarjeta se achica a la mitad y el escáner entra sin deslizar. En el celular sigue como estaba (uno debajo del otro). */
@@ -3110,7 +3110,7 @@ _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display
 <div id="f" style="font-size:19px;font-weight:800;letter-spacing:3px;color:#37474f"></div>
 <div style="line-height:1;margin:2px 0"><span id="h" style="font-size:56px;font-weight:900;letter-spacing:0"></span><span id="s" style="font-size:17px;font-weight:700;color:#4a5a60"></span></div>
 <div id="c" style="font-size:20px;font-weight:700;color:#33691E;min-height:26px"></div>
-<div id="t" style="line-height:1.15;margin-top:2px"><div id="te" style="font-size:14px;font-weight:700;color:#8a5a2b"></div>
+<div id="t" style="line-height:1.15;margin-top:2px"><div id="te" style="font-size:16px;font-weight:700;color:#8a5a2b"></div>
 <div id="tf" style="display:none;align-items:center;justify-content:center;gap:6px">
 <svg id="arena" width="22" height="26" viewBox="0 0 24 28" aria-hidden="true">
 <polygon class="a-arriba" points="7.5,5 16.5,5 12,13" fill="#E8A33D"/>
@@ -3481,61 +3481,61 @@ _CARAS_HERRAMIENTAS = """<div id="vista-calculadora" style="display:none;width:2
 <div id="calc-pantalla" style="height:30px;background:#eef6f7;border-radius:8px;text-align:right;font-size:22px;font-weight:800;color:#263238;
  line-height:30px;padding:0 8px;overflow:hidden;white-space:nowrap">0</div>
 <div id="calc-teclas" style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:3px"></div>
-<div id="calc-desc" style="text-align:center;font-size:14px;font-weight:800;color:#C2570C;line-height:1.25;margin-top:5px;min-height:30px"></div>
+<div id="calc-desc" style="text-align:center;font-size:16px;font-weight:800;color:#C2570C;line-height:1.25;margin-top:5px;min-height:30px"></div>
 <div id="calc-pie" style="position:absolute;left:50px;right:50px;bottom:7px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px"></div>
 </div>
 <div id="vista-calendario" style="display:none;width:230px;height:230px;border-radius:28px;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:#fff;box-shadow:0 6px 18px rgba(21,108,118,.18);flex-direction:column;align-items:stretch;padding:8px 8px 0;color:#156c76;position:relative">
 <div id="cal-cuerpo"><div style="display:flex;align-items:center;justify-content:space-between;height:26px">
 <button type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="mesCal(-1)" aria-label="Mes anterior">&#8249;</button>
-<div id="cal-titulo" onclick="mesCal(0)" title="Volver a este mes" style="font-size:14px;font-weight:800;color:#37474f;cursor:pointer;letter-spacing:.5px"></div>
+<div id="cal-titulo" onclick="mesCal(0)" title="Volver a este mes" style="font-size:16px;font-weight:800;color:#37474f;cursor:pointer;letter-spacing:.5px"></div>
 <button type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="mesCal(1)" aria-label="Mes siguiente">&#8250;</button></div>
 <div id="cal-grilla" style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;margin-top:3px;text-align:center"></div>
 </div>
 <div id="cal-dia" style="display:none;flex-direction:column;flex:1;min-height:0;padding-bottom:6px">
 <div style="display:flex;align-items:center;justify-content:space-between;height:26px">
-<button id="ag-volver" type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="agVolver()" style="width:auto;padding:0 8px;font-size:14px;font-weight:800">&#8249; Mes</button>
-<div id="ag-titulo" style="font-size:14px;font-weight:800;color:#37474f"></div><span style="width:46px"></span></div>
+<button id="ag-volver" type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="agVolver()" style="width:auto;padding:0 8px;font-size:16px;font-weight:800">&#8249; Mes</button>
+<div id="ag-titulo" style="font-size:16px;font-weight:800;color:#37474f"></div><span style="width:46px"></span></div>
 <div id="ag-lista" style="height:126px;overflow-y:auto;margin-top:3px"></div>
 <div id="ag-form" style="display:none;margin-top:3px">
-<input id="ag-texto" maxlength="100" placeholder="&iquest;Qu&eacute; anot&aacute;s?" style="width:100%;box-sizing:border-box;height:28px;font-size:14px;font-family:inherit;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:2px 6px">
+<input id="ag-texto" maxlength="100" placeholder="&iquest;Qu&eacute; anot&aacute;s?" style="width:100%;box-sizing:border-box;height:28px;font-size:16px;font-family:inherit;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:2px 6px">
 <div style="display:flex;gap:4px;margin-top:4px;align-items:center">
-<input id="ag-hora" type="time" oninput="agHoraCambio()" style="flex:1;min-width:0;box-sizing:border-box;height:26px;font-size:14px;font-family:inherit;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:0 4px">
+<input id="ag-hora" type="time" oninput="agHoraCambio()" style="flex:1;min-width:0;box-sizing:border-box;height:26px;font-size:16px;font-family:inherit;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:0 4px">
 <button id="ag-aviso" type="button" class="al" onmousedown="event.preventDefault()" onclick="agAvisoCambio()">&#128276; Avisarme</button></div>
 <div style="display:flex;gap:4px;margin-top:4px">
 <button id="ag-al-personal" type="button" class="al on" onmousedown="event.preventDefault()" onclick="agAlcance('personal')">&#128274; Solo para m&iacute;</button>
 <button id="ag-al-equipo" type="button" class="al" onmousedown="event.preventDefault()" onclick="agAlcance('equipo')">&#128101; Para el equipo</button></div></div>
-<div id="ag-error" style="display:none;font-size:14px;font-weight:700;color:#c62828;text-align:center;margin-top:2px"></div>
+<div id="ag-error" style="display:none;font-size:16px;font-weight:700;color:#c62828;text-align:center;margin-top:2px"></div>
 <div style="margin-top:auto;padding:0 42px"><button id="ag-boton" type="button" class="ct-grande" onmousedown="event.preventDefault()" onclick="agBoton()">&#65291; Agregar</button></div>
 </div>
 </div>
 <style>
-.ct-grande { width:100%; height:34px; border:1px solid rgba(21,108,118,.4); border-radius:10px; background:#156c76; color:#fff; font-size:15px; font-weight:800; cursor:pointer; padding:0; font-family:inherit; }
-.al { flex:1; height:26px; border:1px solid rgba(21,108,118,.35); border-radius:8px; background:#f6fafb; color:#37474f; font-size:14px; font-weight:800; padding:0; cursor:pointer; font-family:inherit; }
+.ct-grande { width:100%; height:34px; border:1px solid rgba(21,108,118,.4); border-radius:10px; background:#156c76; color:#fff; font-size:16px; font-weight:800; cursor:pointer; padding:0; font-family:inherit; }
+.al { flex:1; height:26px; border:1px solid rgba(21,108,118,.35); border-radius:8px; background:#f6fafb; color:#37474f; font-size:16px; font-weight:800; padding:0; cursor:pointer; font-family:inherit; }
 .al.on { background:#e1f1f3; border-color:#156c76; color:#156c76; }
-.nota { border-left:4px solid #156c76; background:#f6fafb; border-radius:6px; padding:3px 6px; margin-bottom:3px; font-size:14px; color:#263238; white-space:pre-wrap; word-break:break-word; }
+.nota { border-left:4px solid #156c76; background:#f6fafb; border-radius:6px; padding:3px 6px; margin-bottom:3px; font-size:16px; color:#263238; white-space:pre-wrap; word-break:break-word; }
 .nota.eq { border-left-color:#1a7f3c; }
-.nota .nc { display:flex; justify-content:space-between; font-size:14px; color:#4a5a60; font-weight:700; }
-.nota .nx { border:0; background:none; color:#c62828; font-weight:900; font-size:14px; cursor:pointer; padding:0 2px; }
+.nota .nc { display:flex; justify-content:space-between; font-size:16px; color:#4a5a60; font-weight:700; }
+.nota .nx { border:0; background:none; color:#c62828; font-weight:900; font-size:16px; cursor:pointer; padding:0 2px; }
 #vista-calculadora button.ct { height:25px; border:1px solid rgba(21,108,118,.3); border-radius:8px; background:#f6fafb; color:#263238;
-  font-size:15px; font-weight:800; padding:0; cursor:pointer; font-family:inherit; }
+  font-size:16px; font-weight:800; padding:0; cursor:pointer; font-family:inherit; }
 #vista-calculadora button.ct.op { background:#e1f1f3; color:#156c76; }
 #vista-calculadora button.ct.ig { background:#156c76; color:#fff; }
 #vista-calculadora #calc-pie button.ct { height:34px; font-size:17px; }
 #vista-calculadora button.ct:active { filter:brightness(.9); }
 .cal-nav { width:30px; height:26px; border:1px solid rgba(21,108,118,.3); border-radius:8px; background:#f6fafb; color:#156c76;
   font-size:20px; font-weight:900; line-height:1; padding:0; cursor:pointer; }
-.cal-d { font-size:14px; line-height:21px; height:21px; font-weight:700; color:#37474f; border-radius:50%; }
-.cal-sem { font-size:14px; font-weight:800; color:#4a5a60; line-height:16px; }
+.cal-d { font-size:16px; line-height:21px; height:21px; font-weight:700; color:#37474f; border-radius:50%; }
+.cal-sem { font-size:16px; font-weight:800; color:#4a5a60; line-height:16px; }
 .cal-dom { color:#C2570C; }
 .cal-hoy { background:#156c76; color:#fff !important; }
 .cal-d.tiene { position:relative; }
 .cal-d.tiene:after { content:""; position:absolute; left:50%; bottom:0; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:#C2570C; }
 .cal-d.toca { cursor:pointer; }
-.ag { border-left:4px solid #156c76; background:#f6fafb; border-radius:6px; padding:3px 6px; margin-bottom:3px; font-size:14px; color:#263238; word-break:break-word; }
+.ag { border-left:4px solid #156c76; background:#f6fafb; border-radius:6px; padding:3px 6px; margin-bottom:3px; font-size:16px; color:#263238; word-break:break-word; }
 .ag.eq { border-left-color:#1a7f3c; }
-.ag .nc { display:flex; justify-content:space-between; align-items:center; font-size:14px; color:#4a5a60; font-weight:700; }
-.ag button { border:0; background:none; font-weight:900; font-size:14px; cursor:pointer; padding:0 3px; color:#156c76; }
+.ag .nc { display:flex; justify-content:space-between; align-items:center; font-size:16px; color:#4a5a60; font-weight:700; }
+.ag button { border:0; background:none; font-weight:900; font-size:16px; cursor:pointer; padding:0 3px; color:#156c76; }
 .ag button.x { color:#c62828; }
 </style>
 <script>
@@ -3701,7 +3701,7 @@ function agPintar() {
     (e.hora ? agEsc(e.hora) + ' ' : '') + (e.aviso ? '&#128276; ' : '') + (e.alcance === 'equipo' ? '&#128101; ' + agEsc(e.autor || 'Yo') : '&#128274; Solo yo') + '</span>' +
     (e.mia ? '<span><button type="button" onmousedown="event.preventDefault()" onclick="agEditarUna(' + i + ')">&#9998;</button>' +
     '<button type="button" class="x" onmousedown="event.preventDefault()" onclick="agBorrar(' + i + ')">' + (agBorrando === e.id ? '¿Borrar?' : '&#10005;') + '</button></span>' : '') +
-    '</div>' + agEsc(e.texto) + '</div>').join('') : '<div style="font-size:14px;color:#4a5a60;text-align:center;margin-top:30px">Sin anotaciones.<br>Tocá ＋ Agregar.</div>';
+    '</div>' + agEsc(e.texto) + '</div>').join('') : '<div style="font-size:16px;color:#4a5a60;text-align:center;margin-top:30px">Sin anotaciones.<br>Tocá ＋ Agregar.</div>';
 }
 function agAlcance(a) {
   agAlc = a;
@@ -3750,7 +3750,7 @@ function agToast(e) {
     let caja = d.getElementById('ag-avisos');
     if (!caja) { caja = d.createElement('div'); caja.id = 'ag-avisos'; caja.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483000;display:flex;flex-direction:column;gap:6px;max-width:300px;font-family:Arial,sans-serif'; d.body.appendChild(caja); }
     const t = d.createElement('div');
-    t.style.cssText = 'background:#fff8e1;border:2px solid #C2570C;border-radius:12px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#263238;font-size:14px;font-weight:700';
+    t.style.cssText = 'background:#fff8e1;border:2px solid #C2570C;border-radius:12px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.25);color:#263238;font-size:16px;font-weight:700';
     t.innerHTML = '&#128276; ' + agEsc(e.hora) + (e.alcance === 'equipo' && e.autor ? ' &middot; ' + agEsc(e.autor) : '') + '<br><span style="font-weight:600">' + agEsc(e.texto) + '</span>';
     const x = d.createElement('button'); x.textContent = 'Listo'; x.style.cssText = 'display:block;margin-top:6px;border:0;border-radius:8px;background:#C2570C;color:#fff;font-weight:800;padding:3px 12px;cursor:pointer';
     x.onclick = () => t.remove(); t.appendChild(x); caja.appendChild(t);
@@ -3782,15 +3782,15 @@ try {  // si la app dibujó el reloj de nuevo (al guardar), se vuelve al mismo d
 _CARA_NOTAS = """<div id="vista-notas" style="display:none;width:230px;height:230px;border-radius:28px;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:#fff;box-shadow:0 6px 18px rgba(21,108,118,.18);flex-direction:column;align-items:stretch;padding:8px 8px 0;color:#156c76;position:relative">
 <div style="display:flex;align-items:center;justify-content:space-between;height:24px">
-<div style="font-size:14px;font-weight:800;color:#37474f;letter-spacing:.5px">&#128221; NOTAS</div>
-<button id="nota-cancelar" type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="notaVer()" style="display:none;width:auto;padding:0 8px;font-size:14px;font-weight:800">Cancelar</button></div>
+<div style="font-size:16px;font-weight:800;color:#37474f;letter-spacing:.5px">&#128221; NOTAS</div>
+<button id="nota-cancelar" type="button" class="cal-nav" onmousedown="event.preventDefault()" onclick="notaVer()" style="display:none;width:auto;padding:0 8px;font-size:16px;font-weight:800">Cancelar</button></div>
 <div id="nota-lista" style="margin-top:3px;height:138px;overflow-y:auto"></div>
 <div id="nota-nueva" style="display:none;margin-top:3px">
-<textarea id="nota-texto" maxlength="300" placeholder="Escribí tu nota..." style="width:100%;box-sizing:border-box;height:76px;font-size:14px;font-family:inherit;resize:none;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:4px 6px"></textarea>
+<textarea id="nota-texto" maxlength="300" placeholder="Escribí tu nota..." style="width:100%;box-sizing:border-box;height:76px;font-size:16px;font-family:inherit;resize:none;border-radius:8px;border:1px solid rgba(21,108,118,.4);padding:4px 6px"></textarea>
 <div style="display:flex;gap:4px;margin-top:4px">
 <button id="al-personal" type="button" class="al on" onmousedown="event.preventDefault()" onclick="notaAlcance('personal')">&#128274; Solo para m&iacute;</button>
 <button id="al-equipo" type="button" class="al" onmousedown="event.preventDefault()" onclick="notaAlcance('equipo')">&#128101; Para el equipo</button></div></div>
-<div id="nota-error" style="display:none;position:absolute;left:8px;right:8px;bottom:50px;font-size:14px;font-weight:700;color:#c62828;text-align:center"></div>
+<div id="nota-error" style="display:none;position:absolute;left:8px;right:8px;bottom:50px;font-size:16px;font-weight:700;color:#c62828;text-align:center"></div>
 <div style="position:absolute;left:50px;right:50px;bottom:7px"><button id="nota-boton" type="button" class="ct-grande" onmousedown="event.preventDefault()" onclick="notaBoton()">&#65291; Nueva</button></div>
 </div>
 """
@@ -3811,7 +3811,7 @@ function notaVer(conservar) {
     (n.alcance === 'equipo' ? '&#128101; ' + esc(n.autor || 'Yo') : '&#128274; Solo yo') + ' · ' + esc(n.fecha.slice(0, 5) + ' ' + n.fecha.slice(11, 16)) +
     '</span>' + (n.mia ? '<button type="button" class="nx" onmousedown="event.preventDefault()" onclick="notaBorrar(\\'' + n.id + '\\')">' +
     (notaBorrando === n.id ? '¿Borrar?' : '&#10005;') + '</button>' : '') + '</div>' + esc(n.texto) + '</div>').join('')
-    : '<div style="font-size:14px;color:#4a5a60;text-align:center;margin-top:30px">Sin notas todavía.<br>Tocá ＋ Nueva.</div>';
+    : '<div style="font-size:16px;color:#4a5a60;text-align:center;margin-top:30px">Sin notas todavía.<br>Tocá ＋ Nueva.</div>';
 }
 function notaAlcance(a) {
   notaAlc = a;
@@ -3872,9 +3872,9 @@ def _caras_qr(con_wifi: bool, con_imprimir: bool) -> tuple[str, list[str]]:
     foto = Path(__file__).parent / "imagenes" / "qr_wifi.png"
     if con_wifi and foto.exists():
         b64 = base64.b64encode(foto.read_bytes()).decode()
-        partes.append(f'<div id="vista-wifi" style="{cara}"><div style="font-size:15px;font-weight:800;color:#37474f;margin-bottom:4px">'
+        partes.append(f'<div id="vista-wifi" style="{cara}"><div style="font-size:16px;font-weight:800;color:#37474f;margin-bottom:4px">'
                       f'&#128246; WiFi de la sucursal</div><img src="data:image/png;base64,{b64}" alt="QR del WiFi" '
-                      'style="width:150px;height:150px;image-rendering:pixelated"><div style="font-size:14px;font-weight:700;'
+                      'style="width:150px;height:150px;image-rendering:pixelated"><div style="font-size:16px;font-weight:700;'
                       'margin-top:4px">Escaneá para conectarte</div></div>')
         ids.append("vista-wifi")
     def cara_wa(vista: str, titulo: str, numero: str, url: str, recetas: bool) -> str:
@@ -3897,15 +3897,15 @@ def _caras_qr(con_wifi: bool, con_imprimir: bool) -> tuple[str, list[str]]:
         if con_imprimir and not recetas:
             boton = ('<div style="display:flex;gap:6px;align-items:center;justify-content:center;margin-top:4px">'
                      '<select id="n_' + fn + '" aria-label="Copias" style="border:2px solid #25D366;border-radius:10px;background:#fff;'
-                     'color:#1a7f3c;font-weight:800;font-size:14px;padding:2px 2px">'
+                     'color:#1a7f3c;font-weight:800;font-size:16px;padding:2px 2px">'
                      + "".join(f'<option value="{n}">{n}</option>' for n in (1, 2, 3, 5, 10, 20)) + '</select>'
                      '<button type="button" onclick="' + fn + '()" style="border:2px solid #25D366;border-radius:14px;'
-                     'background:#fff;color:#1a7f3c;font-weight:800;font-size:14px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button></div>')
+                     'background:#fff;color:#1a7f3c;font-weight:800;font-size:16px;padding:3px 12px;cursor:pointer">&#128424;&#65039; Imprimir</button></div>')
         qr = ticket_whatsapp._qr_svg(url).replace("<svg ", "<svg width=140 height=140 ")
         toque = f' onclick="{fn}(1)" title="Tocá el QR para imprimir 1 cartel"' if toca else ""
-        return (f'<div id="{vista}" style="{cara}"><div style="font-size:14px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
+        return (f'<div id="{vista}" style="{cara}"><div style="font-size:16px;font-weight:800;color:#1a7f3c;margin-bottom:4px">'
                 f'{titulo}</div><div style="width:140px;height:140px{";cursor:pointer" if toca else ""}"{toque}>{qr}</div>'
-                f'<div style="font-size:14px;font-weight:800;margin-top:3px">{numero}</div>{boton}{script}</div>')
+                f'<div style="font-size:16px;font-weight:800;margin-top:3px">{numero}</div>{boton}{script}</div>')
 
     partes.append(cara_wa("vista-wa", "WhatsApp Ventas Web", ticket_whatsapp.NUMERO_VISTO, ticket_whatsapp.URL, False))
     ids.append("vista-wa")
@@ -3929,7 +3929,7 @@ def _vistas_reloj(notas_json: str | None, agenda_json: str | None = None) -> tup
 _PANEL_QR = """<div style="font-family:Arial,Helvetica,sans-serif;text-align:center">
 <div id="tabs" style="display:flex;gap:6px;justify-content:center;margin-bottom:6px">__TABS__</div>
 <div style="display:flex;justify-content:center">__CARAS__</div></div>
-<style>.tq { border:2px solid rgba(21,108,118,.55); border-radius:14px; background:#fff; color:#156c76; font-weight:800; font-size:14px; padding:4px 8px; cursor:pointer; white-space:nowrap; }
+<style>.tq { border:2px solid rgba(21,108,118,.55); border-radius:14px; background:#fff; color:#156c76; font-weight:800; font-size:16px; padding:4px 8px; cursor:pointer; white-space:nowrap; }
 .tq.on { background:#156c76; color:#fff; }</style>
 <script>
 const IDS = __IDS__;
@@ -3948,7 +3948,7 @@ _ESTILO_ICONO_QR = """<style>.st-key-icono_qr button::before { content: ''; disp
  .st-key-icono_qr .qr-rotulo { text-align: center; line-height: 1.1; margin-top: .15rem; }
  .st-key-icono_qr .qr-iconos { display: flex; gap: .3rem; justify-content: center; align-items: center; }
  .st-key-icono_qr .qr-iconos svg { width: 1.25rem; height: 1.25rem; }
- .st-key-icono_qr .qr-texto { font-size:.9rem; font-weight: 800; color: #156c76; }
+ .st-key-icono_qr .qr-texto { font-size:1rem; font-weight: 800; color: #156c76; }
 /* El QR es un círculo del MISMO diámetro que el del reloj (Edu, 27/12/2026): ícono, "QR" y los logos adentro; todo el círculo se toca. */
 .st-key-icono_qr.st-key-icono_qr { width: min(163px, 100%) !important; aspect-ratio: 1; height: auto !important; min-height: 0 !important; margin: 8px auto 0 !important; position: relative;
   box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(21,108,118,.35); box-shadow: 0 6px 18px rgba(21,108,118,.18);
@@ -3956,14 +3956,14 @@ _ESTILO_ICONO_QR = """<style>.st-key-icono_qr button::before { content: ''; disp
   align-items: center; justify-content: center !important; gap: 0; overflow: hidden; }
 .st-key-icono_qr.st-key-icono_qr [data-testid="stPopover"], .st-key-icono_qr.st-key-icono_qr [data-testid="stPopoverButton"] { width: auto; }
 .st-key-icono_qr.st-key-icono_qr button { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important;
-  font-size: .95rem !important; display: flex !important; flex-direction: column; align-items: center; gap: 0; line-height: 1.1; }
+  font-size:1rem !important; display: flex !important; flex-direction: column; align-items: center; gap: 0; line-height: 1.1; }
 .st-key-icono_qr.st-key-icono_qr button::before { width: 3.3rem !important; height: 1.9rem !important; margin: 0 !important; }
 .st-key-icono_qr.st-key-icono_qr button::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
 .st-key-icono_qr.st-key-icono_qr > * { pointer-events: none; }  /* todo el círculo se toca: lo de abajo deja pasar el toque al botón */
 .st-key-icono_qr.st-key-icono_qr button { pointer-events: auto; }
 .st-key-icono_qr.st-key-icono_qr .qr-rotulo { margin-top: .1rem; pointer-events: none; }
 .st-key-icono_qr.st-key-icono_qr .qr-iconos svg { width: 1.25rem !important; height: 1.25rem !important; }
-.st-key-icono_qr.st-key-icono_qr .qr-texto { font-size:.9rem !important; }
+.st-key-icono_qr.st-key-icono_qr .qr-texto { font-size:1rem !important; }
 .st-key-consultas > :has(> .st-key-icono_qr), .st-key-fila_flechas [data-testid='stColumn']:has(.st-key-icono_qr) { align-self: flex-start !important; align-items: flex-start !important; }
 </style>"""
 
@@ -4125,7 +4125,7 @@ def _cartel_pantalla(c, foto: str = "") -> str:
     texto = (f'<div class="nom" style="font-size:{letra};white-space:nowrap">{e(c.nombre)}</div>'
              f'<div class="cod">{e(c.linea2)}</div>')
     if foto:  # con el aviso de que la foto es ilustrativa (la presentación puede ser otra)
-        foto = (f'<div style="text-align:center;line-height:1.1">{foto}<div style="font-size:.9rem;color:#666;margin-top:.15rem">'
+        foto = (f'<div style="text-align:center;line-height:1.1">{foto}<div style="font-size:1rem;color:#666;margin-top:.15rem">'
                 'Imagen ilustrativa</div></div>')
         texto = f'<div class="con-foto">{foto}<div style="flex:1;min-width:0">{texto}</div></div>'
     if c.formato == "P":
@@ -4443,7 +4443,7 @@ ESTILO_FILA_RELOJ = """<style>
 .st-key-fila_flechas .st-key-icono_qr button { padding: .4rem .8rem; min-height: 0; font-size: 1.15rem; }
 .st-key-fila_flechas .st-key-icono_qr button::before { width: 3.6rem !important; height: 2rem !important; }
 .st-key-fila_flechas .st-key-icono_qr .qr-iconos svg { width: 1.8rem; height: 1.8rem; }
-.st-key-fila_flechas .st-key-icono_qr .qr-texto { font-size:.9rem; }
+.st-key-fila_flechas .st-key-icono_qr .qr-texto { font-size:1rem; }
 .st-key-fila_flechas [data-testid='stColumn'] { display: flex; align-items: center; }
 .st-key-fila_flechas [data-testid='stColumn'] > div { width: 100%; }
 @media (max-width: 640px) { .st-key-fila_flechas { margin-bottom: .4rem; } }  /* lugar para el rótulo bajo el ícono de QR */
