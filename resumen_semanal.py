@@ -57,7 +57,7 @@ def reportes(pedidos: pd.DataFrame, desde: date, hasta: date) -> dict:
     espera = (corte - abiertos["_f"]).dt.total_seconds() / 3600
     abiertos_sin_vista = abiertos[abiertos["estado"].isin(["nuevo"])]
     sin_resp = int(((corte - abiertos_sin_vista["_f"]).dt.total_seconds() / 3600 >= 48).sum())
-    medibles = resu[~resu["tipo"].map(_privado)]
+    medibles = resu[~resu["tipo"].map(_privado).astype(bool)]
     horas = (medibles["_fin"] - medibles["_f"]).dt.total_seconds() / 3600
     horas = horas[horas >= 0]
     por_tipo = []

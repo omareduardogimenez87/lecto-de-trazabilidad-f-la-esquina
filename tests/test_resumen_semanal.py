@@ -54,3 +54,10 @@ def test_opiniones_sin_datos_personales_y_pdf():
     texto = "\n".join(rs.lineas(r))
     assert "3855000000" not in texto and "Ana" not in texto and "trazabilidad" in texto.lower()
     assert rs.pdf(r)[:4] == b"%PDF"
+
+
+def test_varios_tipos_con_privado_no_rompe():
+    p = _pedidos([["22/12/2026 08:00:00", "🚫 Faltante", "finalizado", "22/12/2026 11:00:00"],
+                  ["22/12/2026 09:00:00", "💰 Reclamo diferencias en haberes/hs extras", "finalizado", "22/12/2026 12:00:00"]])
+    r = rs.reportes(p, date(2026, 12, 21), date(2026, 12, 27))
+    assert r["tardanza_h"] == 3.0
