@@ -45,13 +45,20 @@ def zips_de(navegador: str) -> dict[str, bytes]:
     """{'todos': zip completo, '<link>': zip con su Instalar + Desinstalar}. Se arma una sola vez por navegador."""
     carpeta = CARPETA / navegador
     todos = [(f"{navegador}/{p.name}", p) for p in sorted(carpeta.glob("*.bat"))]
-    if (CARPETA / "LEEME.md").exists():
-        todos.append(("LEEME.md", CARPETA / "LEEME.md"))
+    for extra in ("LEEME.md", "VERSION.txt"):
+        if (CARPETA / extra).exists():
+            todos.append((extra, CARPETA / extra))
     salida = {"todos": _zip(todos)}
     for parte in LINKS.values():
         propios = [(p.name, p) for p in sorted(carpeta.glob(f"*-{parte}-{navegador}.bat"))]
         salida[parte] = _zip(propios)
     return salida
+
+
+def version() -> str:
+    """Fecha y novedad de los instaladores (windows-instaladores/VERSION.txt), para que se vea que se baja el último."""
+    ruta = CARPETA / "VERSION.txt"
+    return ruta.read_text(encoding="utf-8").strip() if ruta.exists() else ""
 
 
 def disponible() -> bool:
@@ -114,6 +121,8 @@ def menu_instaladores(clave: str = "menu_instaladores") -> None:
     if not disponible():
         return
     with st.expander("Instaladores", icon="💾", key=clave):
+        if version():
+            st.caption(f"Última versión: {version()}")
         donde = st.segmented_control("Para", ("PC (Windows)", "Celular"), default="PC (Windows)", key=f"{clave}_donde",
                                      label_visibility="collapsed") or "PC (Windows)"
         if donde == "Celular":
