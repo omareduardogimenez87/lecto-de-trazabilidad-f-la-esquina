@@ -91,6 +91,76 @@ def test_reportes_usan_drive_si_esta_y_planilla_si_no(monkeypatch):
     fr.ARCHIVO.unlink(missing_ok=True)
 
 
+def test_uso_viaja_al_script_y_sin_uso_va_vacio(monkeypatch):
+    vistos = []
+    fd.configurar("https://script.google.com/x", "k")
+    monkeypatch.setattr(fd, "_llamar", lambda d: vistos.append(d) or {"ok": True, "id": "z"})
+    assert fd.guardar(_foto(), "g1", uso="Góndolas") == "drive:z"
+    fd.guardar(_foto(), "r1")
+    assert vistos[0]["uso"] == "Góndolas" and vistos[1]["uso"] == ""
+
+
+def test_boton_guardar_se_ve_solo_en_perfil_omar_y_con_drive():
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import streamlit as st
+        import guardar_en_drive as g
+        from lector import fotos_drive as fd
+        fd.configurar("https://script.google.com/x" if st.session_state.get("con_drive") else "", "k")
+        st.write("ok" if g.disponible() else "no")
+
+    def corrida(perfil, con_drive):
+        at = AppTest.from_function(app)
+        at.session_state["perfil"], at.session_state["con_drive"] = perfil, con_drive
+        return at.run().markdown[0].value
+
+    assert corrida("Omar", True) == "ok"
+    assert corrida("Silvia", True) == "no" and corrida("Omar", False) == "no"
+
+
+def test_formulario_de_reportes_guarda_la_foto_por_el_mismo_camino_que_el_chat():
+    import fotos_reportes as fr
+    import seccion_german as sg
+    from streamlit.testing.v1 import AppTest
+
+    def app():
+        import io
+        import streamlit as st
+        import seccion_german as sg
+        from PIL import Image
+        b = io.BytesIO()
+        Image.new("RGB", (2000, 1500), "white").save(b, "JPEG")
+
+        class F:
+            def getvalue(self):
+                return b.getvalue()
+        sg._guardar_foto(F())
+        st.write(len(st.session_state.get("pedido_foto", "")))
+
+    at = AppTest.from_function(app).run()
+    assert not at.exception and int(at.markdown[0].value.strip("`")) > 0
+    assert fr.MARCA == "@fotos" and sg
+
+
+def test_con_drive_caido_la_foto_del_reporte_queda_en_la_planilla(monkeypatch):
+    import fotos_reportes as fr
+    monkeypatch.setattr(fr.registro, "_planilla", None)
+    monkeypatch.setattr(fr, "ARCHIVO", fr.registro.CARPETA / "t_caido.csv")
+    fr.ARCHIVO.unlink(missing_ok=True)
+    fd.configurar("https://script.google.com/x", "k")
+
+    def roto(d):
+        raise OSError("sin internet")
+
+    monkeypatch.setattr(fd, "_llamar", roto)
+    grande, _ = fr.preparar(_foto())
+    fr._leer_trozos.clear()
+    assert fr.guardar("c1", grande) == fr.MARCA
+    assert fr.leer("c1", fr.MARCA) == base64.b64decode(grande)  # quedó en la planilla, no se perdió
+    fr.ARCHIVO.unlink(missing_ok=True)
+
+
 def test_archivos_listar_traer_y_respaldo(monkeypatch):
     import archivo_drive as ad
     visto = []

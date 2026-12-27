@@ -4394,8 +4394,19 @@ def _escanear_con_foto(destino=None) -> None:
     with st.container(key="foto_pub"):
         foto = st.file_uploader("📷 Escanear con una foto", type=["jpg", "jpeg", "png", "webp", "heic", "heif"],
                                 key=f"foto_pub_{ronda}")
+    ultima = st.session_state.get("_foto_pub_ultima")
+    if ultima is not None:  # solo Omar y solo si Drive está listo: la foto escaneada se guarda si él lo pide
+        import guardar_en_drive
+        if guardar_en_drive.boton("Precios", "ultima", ultima, "☁️ Guardar la última foto escaneada en Drive"):
+            st.session_state.pop("_foto_pub_ultima", None)
     if foto is None:
         return
+    try:
+        import guardar_en_drive
+        if guardar_en_drive.disponible():
+            st.session_state["_foto_pub_ultima"] = foto.getvalue()
+    except Exception:
+        pass
     try:
         codigos = leer_codigos_de_producto(abrir(foto))
     except Exception:

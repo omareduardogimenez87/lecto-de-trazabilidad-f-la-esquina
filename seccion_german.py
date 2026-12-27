@@ -203,7 +203,11 @@ def _fila_mensaje(es_repo: bool, desactivado: bool = False) -> None:
 def _guardar_foto(foto) -> None:
     """📸 Foto del faltante, del estante o de lo que haya que mostrar: se guarda chica, junto al pedido."""
     try:
-        st.session_state["pedido_foto"] = registro.foto_chica(foto.getvalue())
+        import fotos_reportes  # misma foto nítida que el chat: va a Drive si está configurado, si no a la planilla
+        grande, _ = fotos_reportes.preparar(foto.getvalue())
+        if not grande:
+            raise ValueError("foto ilegible")
+        st.session_state["pedido_foto"] = grande
     except Exception:
         st.session_state["foto_mal"] = True
 
@@ -590,8 +594,15 @@ def mandar(usuarios: dict | None = None) -> None:
             if productos:
                 texto = "\n".join(f"📦 {linea_de_producto(i)}" for i in productos) + (f"\n{texto}" if texto else "")
         try:
-            registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
-                                    st.session_state.get("pedido_foto", ""))
+            import fotos_reportes
+            grande_ = st.session_state.get("pedido_foto", "")
+            r_ = registro.guardar_pedido(persona["nombre"], st.session_state["pedido_tipo"], texto, persona["puesto"],
+                                         fotos_reportes.MARCA if grande_ else "")
+            if grande_:  # la foto nítida va aparte (Drive o pestaña "Fotos reportes"); en el reporte queda la marca
+                try:
+                    fotos_reportes.guardar(r_["id"], grande_)
+                except Exception:
+                    pass  # el reporte ya quedó; sin la foto se avisa en la bandeja
         except Exception:
             # Si la planilla no responde, no se pierde nada: todo queda cargado para volver a tocar 🚀 (Edu, 7/12/2026).
             st.session_state["pedido_no_salio"] = True
