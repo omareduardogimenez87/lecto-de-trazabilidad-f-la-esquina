@@ -594,12 +594,14 @@ def _productos_reposicion(tipo: str) -> None:
         st.markdown("**🚫 Productos que faltan**" if tipo == "🚫 Faltante" else "**📦 Productos a reponer**",
                     help="Completá lo que sepas (con una 📷 del código de barras se llena solo). "
                          "Para pedir varios, tocá ➕ Agregar otro.")
-        c1, c2 = st.columns([3, 2])
-        c1.text_input("Nombre del producto", key=f"repo_nombre_{r}", placeholder="Ej.: Tafirol Duo x 10")
-        c2.text_input("ID", key=f"repo_id_{r}", placeholder="Ej.: 0000044505", max_chars=12, on_change=_al_cambiar_numero,
-                      args=(r, "id"), help="Solo números. Si lo escribís, se completa el nombre.")
+        st.text_input("Nombre del producto", key=f"repo_nombre_{r}", placeholder="Ej.: Tafirol Duo x 10",
+                      help="Escribí el nombre y tocá una sugerencia: se completan solos el ID y el código de barras. "
+                           "Si preferís, dejalo escrito como lo pusiste.")
         _sugerir_producto(r)  # Edu, 19/12/2026: sugerencias al escribir el nombre; al elegir una, se completan ID y código
-        st.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003", max_chars=14,
+        c1, c2 = st.columns(2)
+        c1.text_input("ID", key=f"repo_id_{r}", placeholder="Ej.: 0000044505", max_chars=12, on_change=_al_cambiar_numero,
+                      args=(r, "id"), help="Solo números. Si lo escribís, se completa el nombre.")
+        c2.text_input("Código de barras", key=f"repo_codigo_{r}", placeholder="Ej.: 7790000000003", max_chars=14,
                       on_change=_al_cambiar_numero, args=(r, "codigo"), help="Solo números. Si lo escribís, se completa el nombre.")
         if st.session_state.get(f"repo_aviso_{r}"):
             st.caption("ℹ️ " + st.session_state[f"repo_aviso_{r}"])
