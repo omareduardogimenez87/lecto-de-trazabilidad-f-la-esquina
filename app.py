@@ -389,6 +389,9 @@ SCRIPT_CARGANDO = (SCRIPT_CARGANDO
                    .replace("__CSS_ANIMACIONES__", "\n".join(a["css"] for a in animaciones_carga.ANIMACIONES)))
 components.html(SCRIPT_CARGANDO, height=0)
 
+import indicador_carga
+indicador_carga.aplicar()  # aviso suave de "cargando" desde la primera apertura (Edu, 27/12/2026)
+components.html(indicador_carga.script_html(), height=0)  # por si no se pudo escribir el index.html
 import sin_traductor
 sin_traductor.aplicar()  # corrige el index.html de Streamlit (lang="es", notranslate) para las próximas visitas
 
@@ -1739,6 +1742,13 @@ LINK_MOSTRADOR = links_propios.activo(links_propios.MOSTRADOR) and bool(PERFIL) 
 if LINK_MOSTRADOR and not any(st.session_state.get(k) for k in DESPLEGABLES):
     st.session_state["modo_trazabilidad"] = True
 PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
+# Edu, 27/12/2026: en el inicio limpio los botones grandes (Precios, Reportes, Trazabilidad) NO se dibujan (desplegable()
+# sale antes) y el estilo que los esconde va acá, al principio: antes llegaba al final de la pasada y mientras tanto
+# se veían unos segundos y después desaparecían.
+INICIO_LIMPIO = not PAGINA and SOLO_ASISTENTE
+if INICIO_LIMPIO:
+    st.markdown("<style>[class*='st-key-desplegable_'], .st-key-ti_grande { display: none !important; }</style>",
+                unsafe_allow_html=True)
 
 # Fondos difuminados (pedido de Edu, 11/12/2026): una foto para el menú principal (frente de la farmacia), otra
 # para Gestión de Precios (góndola con -50%) y otra para Trazabilidad (cajas con GTIN y serie). Ya vienen
@@ -1778,6 +1788,8 @@ def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool
     abierto = bool(st.session_state.get(clave))
     if PAGINA and clave != PAGINA:  # está abierta otra página: este botón no se ve (va abajo, en los cuadros)
         return False
+    if INICIO_LIMPIO:  # inicio limpio: los botones no se ven (están en el menú ☰), así que ni se dibujan
+        return abierto
 
     def cambiar():
         st.session_state[clave] = not st.session_state.get(clave)
