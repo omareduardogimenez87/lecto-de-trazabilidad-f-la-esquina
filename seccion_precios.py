@@ -3090,9 +3090,10 @@ def reloj_se_esconde() -> None:
 
 _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;zoom:.71">
 <div style="position:relative;width:230px;height:230px">
-<div id="vista-reloj" style="width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
+<div id="vista-reloj" style="position:relative;overflow:hidden;width:230px;height:230px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(21,108,118,.35);
  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.85),rgba(255,255,255,.35));box-shadow:0 6px 18px rgba(21,108,118,.18);
  display:flex;flex-direction:column;align-items:center;justify-content:center;color:#156c76;text-align:center">
+<div id="cielo" aria-hidden="true"></div>
 <div id="f" style="font-size:19px;font-weight:800;letter-spacing:3px;color:#37474f"></div>
 <div style="line-height:1;margin:2px 0"><span id="h" style="font-size:56px;font-weight:900;letter-spacing:0"></span><span id="s" style="font-size:17px;font-weight:700;color:#6b7b80"></span></div>
 <div id="c" style="font-size:20px;font-weight:700;color:#33691E;min-height:26px"></div>
@@ -3225,16 +3226,232 @@ if (guardada && Date.now() - guardada.t < 60000 && VISTAS.indexOf(guardada.id) >
 setTimeout(() => { if (vista === 0) mostrar(0); }, 400); setTimeout(() => { if (vista === 0) mostrar(0); }, 1500);
 __CLIMA__
 </script>"""
+# Cielo animado dentro del reloj (Edu, 27/12/2026): fondo según el momento del día (amanecer, día, atardecer, noche, con el
+# sol o la luna recorriendo el cielo) y el clima de Santiago del Estero (nubes, niebla, llovizna, lluvia, tormenta con rayos).
+# Todo corre en el navegador con CSS; si no hay datos del clima usa un horario de verano aproximado y cielo despejado.
+_CIELO = """
+let CODE = 0, TEMP = 20, SR = 390, SS = 1170;  // amanecer y atardecer (minutos del día); los reemplaza el clima real
+function minAhora() {
+  const p = new Intl.DateTimeFormat('en-GB', {timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false}).formatToParts(new Date());
+  return (+p.find(x => x.type === 'hour').value % 24) * 60 + +p.find(x => x.type === 'minute').value;
+}
+function fase() {
+  const m = minAhora();
+  if (Math.abs(m - SR) <= 40) return 'amanecer';
+  if (Math.abs(m - SS) <= 40) return 'atardecer';
+  return (m > SR && m < SS) ? 'dia' : 'noche';
+}
+function tipoClima(c) {
+  if (c <= 1) return 'sereno'; if (c === 2) return 'parcial'; if (c === 45 || c === 48) return 'niebla';
+  if (c >= 51 && c <= 57) return 'llovizna'; if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return 'lluvia';
+  if (c >= 95) return 'tormenta'; return 'nublado';
+}
+const CIELOS = {
+  dia: ['#5fb8f5', '#cfeeff'], amanecer: ['#7f8fd6', '#ffb27a'], atardecer: ['#5b4b99', '#ff8a5c'], noche: ['#0a1630', '#27457d'],
+  gris: ['#8fa3b0', '#dce5ea'], lluvia: ['#6b838f', '#b4c3cb'], tormenta: ['#2f3d46', '#5f7380']
+};
+let cieloClave = '';
+function pintarCielo() {
+  const el = document.getElementById('cielo'), caja = document.getElementById('vista-reloj');
+  if (!el || !caja) return;
+  const f = fase(), w = tipoClima(CODE), m = minAhora();
+  // Posición del sol (de día) o de la luna (de noche) sobre un arco: sale a la izquierda y se pone a la derecha.
+  const largoDia = SS - SR, p = f === 'noche'
+    ? Math.min(1, ((m >= SS ? m - SS : m + 1440 - SS)) / (1440 - largoDia))
+    : Math.max(0, Math.min(1, (m - SR) / largoDia));
+  const x = 14 + 72 * p, y = 74 - 56 * Math.sin(Math.PI * p);
+  const tapado = (w === 'nublado' || w === 'lluvia' || w === 'llovizna' || w === 'tormenta' || w === 'niebla');
+  const calor = (TEMP > 40 && w !== 'lluvia' && w !== 'tormenta') ? 2 : (TEMP > 35 && w !== 'lluvia' && w !== 'tormenta' ? 1 : 0);  // Edu, 27/12/2026: más de 35° = mucho calor; más de 40° = exagerado
+  const frio = TEMP < 10;  // Edu, 27/12/2026: menos de 10° ya es helada en Santiago: nieve y un pingüino con bufanda
+  const clave = [f, w, calor, frio, Math.round(p * 100)].join('|');
+  if (clave === cieloClave) return;
+  cieloClave = clave;
+  let col = CIELOS[f];
+  if (f !== 'noche') { if (w === 'tormenta') col = CIELOS.tormenta; else if (w === 'lluvia' || w === 'llovizna') col = CIELOS.lluvia; else if (w === 'nublado' || w === 'niebla') col = CIELOS.gris; }
+  else if (w === 'tormenta') col = ['#05080f', '#26323f'];
+  if (calor && f !== 'noche') col = calor === 2 ? ['#d8431c', '#ffb43a'] : ['#f08a2c', '#ffd27a'];
+  else if (calor) col = calor === 2 ? ['#2a0d0d', '#8a2a14'] : ['#1a1026', '#6a2a2a'];
+  if (frio) col = f === 'noche' ? ['#0a1a36', '#40639a'] : ['#8ec5ee', '#eef8ff'];
+  const oscuro = f === 'noche' || w === 'tormenta';
+  caja.classList.toggle('oscuro', oscuro);
+  const nubeCol = oscuro ? (w === 'tormenta' ? '#46525c' : '#56688c') : (w === 'tormenta' ? '#6d7e88' : (w === 'lluvia' || w === 'llovizna' ? '#a7b6be' : (w === 'nublado' ? '#e9eef1' : '#ffffff')));
+  const cant = {sereno: 0, parcial: 2, nublado: 4, niebla: 0, llovizna: 3, lluvia: 4, tormenta: 5}[w];
+  let h = '<div class="cl-fondo" style="background:linear-gradient(180deg,' + col[0] + ',' + col[1] + ')"></div>';
+  if (f === 'noche' && !(w === 'lluvia' || w === 'tormenta' || w === 'llovizna')) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i * 53 % 100), b = (i * 37 % 62), t = (i % 3) + 1.5;
+      h += '<i class="cl-est" style="left:' + a + '%;top:' + b + '%;width:' + t + 'px;height:' + t + 'px;animation-delay:-' + (i * 0.7).toFixed(1) + 's;opacity:' + (tapado ? .35 : 1) + '"></i>';
+    }
+  }
+  if (f === 'noche') h += '<div class="cl-luna" style="left:' + x + '%;top:' + y + '%;opacity:' + (tapado ? .45 : 1) + '"></div>';
+  else h += '<div class="cl-sol' + (f === 'dia' ? '' : ' bajo') + (calor ? ' grande' : '') + '" style="left:' + x + '%;top:' + y + '%;opacity:' + (tapado ? .4 : 1) + '">' +
+    (calor === 2 ? '<i class="cl-sudor" style="left:22%"></i><i class="cl-sudor" style="left:70%;animation-delay:-.6s"></i><i class="cl-sudor" style="left:46%;animation-delay:-1.1s"></i>' : '') + '</div>';
+  if (f === 'amanecer' || f === 'atardecer') h += '<div class="cl-horizonte"></div>';
+  for (let i = 0; i < cant; i++) {
+    const ancho = 46 + (i * 17 % 30), alto = 10 + (i * 7 % 6), arriba = 6 + (i * 29 % 62), dur = 38 + (i * 13 % 30);
+    h += '<div class="cl-nube" style="width:' + ancho + 'px;height:' + alto + 'px;top:' + arriba + '%;background:' + nubeCol +
+         ';animation-duration:' + dur + 's;animation-delay:-' + (i * 11 % dur) + 's;opacity:' + (w === 'parcial' ? .9 : .95) + '"></div>';
+  }
+  if (w === 'niebla') for (let i = 0; i < 4; i++) h += '<div class="cl-niebla" style="top:' + (22 + i * 17) + '%;animation-duration:' + (14 + i * 5) + 's;animation-delay:-' + (i * 4) + 's"></div>';
+  const gotas = frio ? 0 : ({llovizna: 10, lluvia: 22, tormenta: 28}[w] || 0);
+  for (let i = 0; i < gotas; i++) {
+    h += '<i class="cl-gota" style="left:' + ((i * 41 % 100) + 1) + '%;animation-duration:' + (w === 'llovizna' ? 1.3 : .75 + (i % 4) * .08).toFixed(2) + 's;animation-delay:-' + ((i * 0.37) % 1.2).toFixed(2) + 's"></i>';
+  }
+  if (frio) {  // nieve cayendo y, cada tanto, un pingüino con bufanda cruzando por una franja finita abajo
+    for (let i = 0; i < 24; i++) h += '<i class="cl-copo" style="left:' + ((i * 37 % 100) + 1) + '%;width:' + (3 + i % 3) + 'px;height:' + (3 + i % 3) + 'px;animation-duration:' + (3.2 + (i % 5) * .6).toFixed(1) + 's;animation-delay:-' + ((i * 0.53) % 4).toFixed(2) + 's"></i>';
+    h += '<div class="cl-nieve"></div><div class="cl-ping"><span>&#128039;</span><u></u></div>';
+  }
+  if (w === 'tormenta') h += '<div class="cl-rayo"></div>';
+  if (calor) {  // aire que ondula; con más de 40° además llamitas y un termómetro a punto de explotar
+    for (let i = 0; i < 3; i++) h += '<div class="cl-onda" style="bottom:' + (6 + i * 9) + '%;animation-delay:-' + (i * 0.6) + 's"></div>';
+    if (calor === 2) {
+      for (let i = 0; i < 6; i++) h += '<i class="cl-llama" style="left:' + (10 + i * 15) + '%;animation-delay:-' + (i * 0.23).toFixed(2) + 's">&#128293;</i>';
+      h += '<div class="cl-termo"><b></b></div><div class="cl-igua"><span>&#129422;</span><em>&#128293;</em></div>';  // la iguana cruza cada tanto: le quema el piso
+    }
+  }
+  el.innerHTML = h;
+  fondoPagina(f, w, calor, frio, x, y, col, tapado, clave);
+}
+// Fondo difuminado detrás de TODA la pantalla (Edu, 27/12/2026): una capa fija muy tenue entre el fondo de la app y el contenido
+// (los paneles con texto, precios y campos conservan su fondo). No captura toques ni cambia tamaños. Los animales van por el borde de abajo.
+const FONDO_CSS = `#cielo-fondo { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; contain:strict; }
+#cielo-fondo .fp-c { position:absolute; inset:0; }
+#cielo-fondo .fp-c > * { filter:blur(1.5px); }
+#cielo-fondo.quieto *, #cielo-fondo.quieto { animation-play-state:paused !important; }
+#cielo-fondo .fp-sol { position:absolute; width:120px; height:120px; margin:-60px 0 0 -60px; border-radius:50%; background:radial-gradient(circle,#fff6c4,#ffcf4d 60%,rgba(255,190,40,0)); animation:fp-pulso 6s ease-in-out infinite; }
+#cielo-fondo .fp-sol.grande { width:200px; height:200px; margin:-100px 0 0 -100px; background:radial-gradient(circle,#fff0b0,#ff9f1c 60%,rgba(255,120,20,0)); }
+#cielo-fondo .fp-luna { position:absolute; width:80px; height:80px; margin:-40px 0 0 -40px; border-radius:50%; background:#f7f4d4; box-shadow:0 0 40px 14px rgba(247,244,212,.5); }
+#cielo-fondo .fp-nube { position:absolute; left:0; height:34px; border-radius:30px; animation:fp-viaja linear infinite; }
+#cielo-fondo .fp-nube:before, #cielo-fondo .fp-nube:after { content:''; position:absolute; background:inherit; border-radius:50%; }
+#cielo-fondo .fp-nube:before { left:14%; top:-55%; width:42%; height:150%; }
+#cielo-fondo .fp-nube:after { left:46%; top:-35%; width:34%; height:120%; }
+#cielo-fondo .fp-gota { position:absolute; top:-30px; width:2px; height:20px; background:#cfe6ff; transform:rotate(12deg); animation:fp-cae linear infinite; }
+#cielo-fondo .fp-copo { position:absolute; top:-10px; border-radius:50%; background:#fff; animation:fp-nevar linear infinite; }
+#cielo-fondo .fp-est { position:absolute; border-radius:50%; background:#fff; animation:fp-brillo 3s ease-in-out infinite; }
+#cielo-fondo .fp-niebla { position:absolute; left:-10vw; width:120vw; height:60px; border-radius:30px; background:rgba(255,255,255,.7); animation:fp-niebla ease-in-out infinite alternate; }
+#cielo-fondo .fp-ani { position:absolute; left:0; bottom:6px; font-size:34px; line-height:1; }
+#cielo-fondo .fp-ping { animation:fp-cruza-ping 40s linear infinite; }
+#cielo-fondo .fp-igua { animation:fp-cruza-igua 28s linear infinite; }
+#cielo-fondo .fp-llama { position:absolute; bottom:-6px; font-size:30px; animation:fp-llamear .5s ease-in-out infinite alternate; }
+@keyframes fp-viaja { from { transform:translateX(-300px); } to { transform:translateX(110vw); } }
+@keyframes fp-cae { from { transform:translateY(0) rotate(12deg); } to { transform:translateY(112vh) rotate(12deg); } }
+@keyframes fp-nevar { from { transform:translate(0,0); } to { transform:translate(40px,112vh); } }
+@keyframes fp-brillo { 0%, 100% { opacity:.25; } 50% { opacity:1; } }
+@keyframes fp-niebla { from { transform:translateX(-4vw); } to { transform:translateX(4vw); } }
+@keyframes fp-pulso { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.07); } }
+@keyframes fp-llamear { from { transform:scale(.85,.9); } to { transform:scale(1.15,1.2); } }
+@keyframes fp-cruza-ping { 0% { transform:translateX(105vw); } 25% { transform:translateX(-60px); } 100% { transform:translateX(-60px); } }
+@keyframes fp-cruza-igua { 0% { transform:translateX(-60px); } 22% { transform:translateX(105vw); } 100% { transform:translateX(105vw); } }
+@media (prefers-reduced-motion: reduce) { #cielo-fondo * { animation:none !important; } }`;
+function fondoPagina(f, w, calor, frio, x, y, col, tapado, clave) {
+  let doc, app;
+  try { doc = window.parent.document; app = doc.querySelector('[data-testid="stApp"]'); } catch (e) { return; }
+  if (!app) return;
+  if (!doc.getElementById('cielo-fondo-css')) { const st = doc.createElement('style'); st.id = 'cielo-fondo-css'; st.textContent = FONDO_CSS; doc.head.appendChild(st); }
+  let capa = doc.getElementById('cielo-fondo');
+  if (!capa) { capa = doc.createElement('div'); capa.id = 'cielo-fondo'; capa.setAttribute('aria-hidden', 'true'); app.appendChild(capa); }
+  if (capa.dataset.clave === clave) return;  // misma escena: no se reinicia la animación
+  capa.dataset.clave = clave;
+  const clientes = /consulta(-clientes)?(&|$)/.test(window.parent.location.search);  // Consulta clientes ya tiene su foto de fondo: más tenue
+  capa.style.opacity = clientes ? '.16' : '.2';
+  const oscuro = f === 'noche' || w === 'tormenta';
+  const nubeCol = oscuro ? '#56688c' : (w === 'lluvia' || w === 'llovizna' || w === 'tormenta' ? '#9fb0b8' : '#ffffff');
+  let h = '<div class="fp-c" style="background:linear-gradient(180deg,' + col[0] + ',' + col[1] + ')"></div><div class="fp-c">';
+  if (f === 'noche' && !tapado) for (let i = 0; i < 20; i++) h += '<i class="fp-est" style="left:' + (i * 53 % 100) + '%;top:' + (i * 37 % 60) + '%;width:' + (2 + i % 3) + 'px;height:' + (2 + i % 3) + 'px;animation-delay:-' + (i * .7).toFixed(1) + 's"></i>';
+  if (f === 'noche') h += '<div class="fp-luna" style="left:' + x + '%;top:' + (y * .7) + '%;opacity:' + (tapado ? .4 : 1) + '"></div>';
+  else h += '<div class="fp-sol' + (calor ? ' grande' : '') + '" style="left:' + x + '%;top:' + (y * .7) + '%;opacity:' + (tapado ? .4 : 1) + '"></div>';
+  const cant = {sereno: 0, parcial: 2, nublado: 4, niebla: 0, llovizna: 3, lluvia: 4, tormenta: 5}[w];
+  for (let i = 0; i < cant; i++) h += '<div class="fp-nube" style="width:' + (150 + i * 40 % 120) + 'px;top:' + (6 + i * 17 % 40) + '%;background:' + nubeCol + ';animation-duration:' + (70 + i * 23 % 50) + 's;animation-delay:-' + (i * 19 % 70) + 's"></div>';
+  if (w === 'niebla') for (let i = 0; i < 3; i++) h += '<div class="fp-niebla" style="top:' + (25 + i * 22) + '%;animation-duration:' + (16 + i * 5) + 's"></div>';
+  const gotas = frio ? 0 : ({llovizna: 14, lluvia: 30, tormenta: 40}[w] || 0);
+  for (let i = 0; i < gotas; i++) h += '<i class="fp-gota" style="left:' + (i * 41 % 100) + '%;animation-duration:' + (w === 'llovizna' ? 1.8 : 1.1 + (i % 4) * .1).toFixed(2) + 's;animation-delay:-' + ((i * .37) % 1.5).toFixed(2) + 's"></i>';
+  if (frio) {
+    for (let i = 0; i < 30; i++) h += '<i class="fp-copo" style="left:' + (i * 37 % 100) + '%;width:' + (4 + i % 4) + 'px;height:' + (4 + i % 4) + 'px;animation-duration:' + (7 + (i % 5)) + 's;animation-delay:-' + ((i * .9) % 9).toFixed(1) + 's"></i>';
+    h += '<div class="fp-ani fp-ping">&#128039;<u style="position:absolute;left:5px;top:14px;width:22px;height:6px;border-radius:3px;background:#e53935"></u></div>';
+  }
+  if (calor === 2) {
+    for (let i = 0; i < 12; i++) h += '<i class="fp-llama" style="left:' + (4 + i * 8.3) + '%;font-style:normal;animation-delay:-' + (i * .21).toFixed(2) + 's">&#128293;</i>';
+    h += '<div class="fp-ani fp-igua"><span style="display:inline-block;transform:scaleX(-1)">&#129422;</span></div>';
+  }
+  capa.innerHTML = h + '</div>';
+}
+pintarCielo(); setInterval(pintarCielo, 30000);
+// Edu, 27/12/2026: el fondo no distrae. Mientras alguien escribe en la página, el cielo queda quieto.
+setInterval(function () {
+  try { const a = window.parent.document.activeElement, e = !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName);
+    document.getElementById('cielo').classList.toggle('quieto', e);
+    const c = window.parent.document.getElementById('cielo-fondo'); if (c) c.classList.toggle('quieto', e); } catch (x) {}
+}, 700);
+"""
+_CIELO_ESTILO = """<style>
+#cielo { position:absolute; inset:0; border-radius:50%; overflow:hidden; pointer-events:none; z-index:0; }
+#vista-reloj > :not(#cielo) { position:relative; z-index:1; }
+#cielo .cl-fondo { position:absolute; inset:0; opacity:.6; }
+#cielo > :not(.cl-fondo) { filter:blur(.5px); }
+#cielo.quieto * { animation-play-state:paused !important; }
+#cielo .cl-copo, #cielo .cl-gota, #cielo .cl-nube, #cielo .cl-onda { opacity:.6; }
+#cielo .cl-ping, #cielo .cl-igua, #cielo .cl-llama, #cielo .cl-termo { opacity:.55; }
+#cielo .cl-sol { position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%;
+  background:radial-gradient(circle,#fffbe0 0,#ffe066 55%,#ffb300 100%); box-shadow:0 0 18px 8px rgba(255,214,64,.55); animation:cl-pulso 4s ease-in-out infinite; }
+#cielo .cl-sol.grande { width:70px; height:70px; margin:-35px 0 0 -35px; box-shadow:0 0 26px 14px rgba(255,170,30,.65); }
+#cielo .cl-sudor { position:absolute; top:70%; width:6px; height:9px; border-radius:50% 50% 50% 50% / 65% 65% 35% 35%; background:#7fd3ff; animation:cl-sudar 1.6s ease-in infinite; }
+#cielo .cl-onda { position:absolute; left:-10%; width:120%; height:10px; border-radius:50%; background:rgba(255,255,255,.28); filter:blur(3px); animation:cl-ondular 1.4s ease-in-out infinite alternate; }
+#cielo .cl-llama { position:absolute; bottom:-4px; font-size:20px; font-style:normal; transform-origin:50% 100%; animation:cl-llamear .5s ease-in-out infinite alternate; }
+#cielo .cl-termo { position:absolute; right:6%; top:30%; width:10px; height:46px; border-radius:6px; background:#fff; border:2px solid #b71c1c; animation:cl-tiembla .18s linear infinite; }
+#cielo .cl-termo b { position:absolute; left:1px; right:1px; bottom:0; top:2px; border-radius:4px; background:#e53935; }
+#cielo .cl-termo:after { content:''; position:absolute; left:-5px; bottom:-10px; width:16px; height:16px; border-radius:50%; background:#e53935; border:2px solid #b71c1c; box-sizing:border-box; }
+#cielo .cl-copo { position:absolute; top:-6px; border-radius:50%; background:#fff; box-shadow:0 0 3px #fff; animation:cl-nevar linear infinite; }
+#cielo .cl-nieve { position:absolute; left:0; right:0; bottom:0; height:12%; background:linear-gradient(0deg,#fff,rgba(255,255,255,0)); }
+#cielo .cl-ping { position:absolute; left:0; bottom:1%; font-size:22px; line-height:1; animation:cl-cruza-ping 24s linear infinite; }
+#cielo .cl-ping span { display:block; animation:cl-anda .5s ease-in-out infinite alternate; }
+#cielo .cl-ping u { position:absolute; left:3px; top:9px; width:16px; height:4px; border-radius:2px; background:#e53935; }
+#cielo .cl-igua { position:absolute; left:0; bottom:0; font-size:22px; line-height:1; animation:cl-cruza-igua 16s linear infinite; }
+#cielo .cl-igua span { display:inline-block; transform:scaleX(-1); animation:cl-salta .32s ease-out infinite alternate; }
+#cielo .cl-igua em { position:absolute; left:-14px; top:4px; font-style:normal; font-size:16px; animation:cl-llamear .25s ease-in-out infinite alternate; }
+#cielo .cl-sol.bajo { background:radial-gradient(circle,#fff3d0 0,#ffb347 55%,#ff7043 100%); box-shadow:0 0 22px 10px rgba(255,138,76,.6); }
+#cielo .cl-luna { position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; background:#f7f4d4;
+  box-shadow:inset -8px -3px 0 rgba(140,140,120,.35), 0 0 16px 5px rgba(247,244,212,.45); }
+#cielo .cl-horizonte { position:absolute; left:0; right:0; bottom:0; height:38%; background:linear-gradient(0deg,rgba(255,150,80,.55),rgba(255,150,80,0)); }
+#cielo .cl-est { position:absolute; border-radius:50%; background:#fff; animation:cl-brillo 3s ease-in-out infinite; }
+#cielo .cl-nube { position:absolute; left:0; border-radius:20px; animation:cl-viaja linear infinite; }
+#cielo .cl-nube:before, #cielo .cl-nube:after { content:''; position:absolute; background:inherit; border-radius:50%; }
+#cielo .cl-nube:before { left:14%; top:-60%; width:42%; height:150%; }
+#cielo .cl-nube:after { left:46%; top:-40%; width:34%; height:120%; }
+#cielo .cl-niebla { position:absolute; left:-40px; width:310px; height:16px; border-radius:10px; background:rgba(255,255,255,.5); filter:blur(4px); animation:cl-niebla ease-in-out infinite alternate; }
+#cielo .cl-gota { position:absolute; top:-14px; width:2px; height:13px; border-radius:2px; background:rgba(210,232,255,.8); transform:rotate(12deg); animation:cl-cae linear infinite; }
+#cielo .cl-rayo { position:absolute; inset:0; background:#fff; opacity:0; animation:cl-rayo 6s linear infinite; }
+#vista-reloj.oscuro #f, #vista-reloj.oscuro #h, #vista-reloj.oscuro #s, #vista-reloj.oscuro #c, #vista-reloj.oscuro #te { color:#eef3ff !important; text-shadow:0 1px 3px rgba(0,0,0,.45); }
+@keyframes cl-viaja { from { transform:translateX(-70px); } to { transform:translateX(300px); } }
+@keyframes cl-niebla { from { transform:translateX(-30px); } to { transform:translateX(40px); } }
+@keyframes cl-cae { from { transform:translate(0,0) rotate(12deg); } to { transform:translate(-40px,260px) rotate(12deg); } }
+@keyframes cl-sudar { from { transform:translateY(0); opacity:1; } to { transform:translateY(34px); opacity:0; } }
+@keyframes cl-ondular { from { transform:translateX(-10px) scaleY(1); } to { transform:translateX(10px) scaleY(1.8); } }
+@keyframes cl-llamear { from { transform:scale(.85,.9) rotate(-5deg); } to { transform:scale(1.15,1.2) rotate(5deg); } }
+@keyframes cl-tiembla { 0% { transform:translate(0,0); } 25% { transform:translate(1px,-1px); } 50% { transform:translate(-1px,1px); } 100% { transform:translate(0,0); } }
+@keyframes cl-nevar { from { transform:translate(0,0); } to { transform:translate(14px,240px); } }
+@keyframes cl-cruza-ping { 0%, 100% { transform:translateX(250px); } 22% { transform:translateX(-30px); } 23% { transform:translateX(250px); } }
+@keyframes cl-cruza-igua { 0% { transform:translateX(-50px); } 20% { transform:translateX(260px); } 100% { transform:translateX(260px); } }
+@keyframes cl-anda { from { transform:rotate(-8deg); } to { transform:rotate(8deg); } }
+@keyframes cl-salta { from { transform:scaleX(-1) translateY(0); } to { transform:scaleX(-1) translateY(-9px); } }
+@keyframes cl-pulso { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.08); } }
+@keyframes cl-brillo { 0%, 100% { opacity:.25; } 50% { opacity:1; } }
+@keyframes cl-rayo { 0%, 86%, 92%, 100% { opacity:0; } 87% { opacity:.75; } 89% { opacity:.1; } 90% { opacity:.6; } }
+@media (prefers-reduced-motion: reduce) { #cielo * { animation:none !important; } }
+</style>
+"""
 # Clima de Santiago del Estero (Open-Meteo, sin clave; solo se piden las coordenadas de la ciudad) - Edu, 18/12/2026.
 _CLIMA = """
 const CODIGOS = {0:['☀️','Despejado'],1:['🌤️','Casi despejado'],2:['⛅','Parcialmente nublado'],3:['☁️','Nublado'],45:['🌫️','Niebla'],48:['🌫️','Niebla'],
   51:['🌦️','Llovizna'],53:['🌦️','Llovizna'],55:['🌦️','Llovizna'],61:['🌧️','Lluvia'],63:['🌧️','Lluvia'],65:['🌧️','Lluvia fuerte'],
   80:['🌦️','Chubascos'],81:['🌧️','Chubascos'],82:['⛈️','Chubascos fuertes'],95:['⛈️','Tormenta'],96:['⛈️','Tormenta'],99:['⛈️','Tormenta']};
 function clima() {
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=-27.7951&longitude=-64.2615&current=temperature_2m,weather_code&timezone=America%2FArgentina%2FBuenos_Aires')
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=-27.7951&longitude=-64.2615&current=temperature_2m,weather_code&daily=sunrise,sunset&forecast_days=1&timezone=America%2FArgentina%2FBuenos_Aires')
     .then(r => r.json()).then(j => {
-      const t = Math.round(j.current.temperature_2m), c = CODIGOS[j.current.weather_code] || ['🌡️', ''];
-      document.getElementById('c').textContent = c[0] + ' ' + t + '° ' + c[1];
+      const t = Math.round(j.current.temperature_2m), cod = j.current.weather_code, c = CODIGOS[cod] || ['🌡️', ''];
+      try { const hm = x => +x.slice(11, 13) * 60 + +x.slice(14, 16); SR = hm(j.daily.sunrise[0]); SS = hm(j.daily.sunset[0]); } catch (e) {}
+      CODE = cod; TEMP = j.current.temperature_2m; pintarCielo();
+      const icono = (fase() === 'noche' && cod <= 1) ? '🌙' : c[0];  // de noche no hay sol
+      document.getElementById('c').textContent = icono + ' ' + t + '° ' + c[1];
     }).catch(() => {});
 }
 clima(); setInterval(clima, 600000);
@@ -3772,7 +3989,7 @@ def _reloj(con_clima: bool = False, con_wifi: bool = False, con_imprimir: bool =
     with st.container(key="reloj_visible"):  # el único iframe con alto: no se saca del flujo (app.py)
         caras, ids = _vistas_reloj(notas_rapidas.para_reloj(autor) if autor else None,
                                   notas_rapidas.agenda_para_reloj(autor) if autor else None)
-        html_reloj = (_RELOJ.replace("__CLIMA__", _CLIMA if con_clima else "").replace("__TURNOS__", _turnos_de_la_sesion())
+        html_reloj = ((_CIELO_ESTILO + _RELOJ).replace("__CLIMA__", _CIELO + (_CLIMA if con_clima else "")).replace("__TURNOS__", _turnos_de_la_sesion())
                       .replace("__QRS__", caras).replace("__VISTAS__", ids))
         components.html(html_reloj, height=175)  # 29 % más chico (Edu, 20/12/2026): 246 px × 0,71
     if ofertas_animadas:
