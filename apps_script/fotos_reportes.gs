@@ -4,7 +4,11 @@ const CLAVE = 'CAMBIAR-POR-UNA-FRASE-LARGA-TUYA';
 const CARPETA = 'Fotos app La Esquina';
 const ID_PLANILLA = 'PEGAR-EL-ID-DE-LA-PLANILLA';   // el largo que está en el link de la planilla, entre /d/ y /edit
 const MAX_COPIAS = 14;       // copias diarias de la planilla que se guardan (las más viejas van a la papelera)
-const NO_COPIAR = ['Búsquedas', 'Informe padron_isspse'];  // pestañas que NO van en la copia (pueden tener datos de afiliados)
+// Lista de pestañas PERMITIDAS: solo estas van en la copia. Una pestaña nueva NO se copia hasta que la sumes acá.
+const PERMITIDAS = ['Hoja 1', 'Notas', 'Carteles impresos', 'Pedidos Germán', 'Revisados 2026-12', 'Avatares', 'Uso de Precios',
+                    'Precios borradores', 'Carteles vencidos', 'Cambios de precio', 'Experiencia clientes'];
+// Pestañas ya revisadas que NO se copian a propósito (datos de afiliados, fotos, entradas y salidas): no avisan como "nuevas".
+const EXCLUIDAS = ['Búsquedas', 'Informe padron_isspse', 'Fotos reportes', 'Góndola pendientes', 'Marcajes'];
 const POCO_LIBRE_GB = 2;     // se limpia solo si queda menos que esto libre en tu Drive
 const DIAS_MINIMOS = 30;     // solo fotos de reportes finalizados con más de estos días
 
@@ -15,6 +19,12 @@ function raiz_() {
 function dia_(raiz, hoy) {
   const it = raiz.getFoldersByName(hoy);
   return it.hasNext() ? it.next() : raiz.createFolder(hoy);
+}
+function anotar_(linea) {  // una línea en limpieza.txt (dentro de la carpeta de la app)
+  const raiz = raiz_();
+  const reg = raiz.getFilesByName('limpieza.txt');
+  if (reg.hasNext()) { const a = reg.next(); a.setContent(a.getBlob().getDataAsString() + linea + '\n'); }
+  else raiz.createFile('limpieza.txt', linea + '\n');
 }
 function salida_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -83,7 +93,7 @@ function limpiezaMensual() {
 }
 
 // Copia diaria de la planilla (activador: todos los días, entre las 2 y las 3 de la mañana).
-// Se guarda en "Copias planilla" como "Copia AAAA-MM-DD", sin las pestañas de NO_COPIAR. Quedan las últimas MAX_COPIAS.
+// Se guarda en "Copias planilla" como "Copia AAAA-MM-DD", solo con las pestañas de PERMITIDAS. Quedan las últimas MAX_COPIAS.
 // La limpieza mensual NUNCA toca esta carpeta. Pide un permiso extra: "Ver y editar tus hojas de cálculo".
 function copiaDiaria() {
   const raiz = raiz_();
@@ -94,7 +104,15 @@ function copiaDiaria() {
   if (carpeta.getFilesByName(nombre).hasNext()) return;  // ya hay una de hoy
   const copia = DriveApp.getFileById(ID_PLANILLA).makeCopy(nombre, carpeta);
   const libro = SpreadsheetApp.openById(copia.getId());
-  NO_COPIAR.forEach(function (t) { const h = libro.getSheetByName(t); if (h && libro.getSheets().length > 1) libro.deleteSheet(h); });
+  const nuevas = [];
+  libro.getSheets().forEach(function (h) {
+    const t = h.getName();
+    if (PERMITIDAS.indexOf(t) >= 0 || t.indexOf('Revisados ') === 0) return;  // Revisados AAAA-MM: una pestaña por mes
+    if (EXCLUIDAS.indexOf(t) < 0) nuevas.push(t);
+    if (libro.getSheets().length > 1) libro.deleteSheet(h);
+  });
+  anotar_('copia ' + hoy + ': ' + libro.getSheets().length + ' pestañas copiadas' +
+          (nuevas.length ? ' · AVISO pestañas NUEVAS sin copiar (clasificalas en PERMITIDAS o EXCLUIDAS): ' + nuevas.join(', ') : ''));
   const todas = [];
   const fs = carpeta.getFiles();
   while (fs.hasNext()) { const f = fs.next(); if (f.getName().indexOf('Copia ') === 0) todas.push(f); }
