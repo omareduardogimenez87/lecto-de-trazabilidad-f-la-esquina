@@ -27,3 +27,23 @@ def test_los_bat_usan_split_de_texto_no_de_caracteres():
         if bat.name.startswith("Instalar-"):
             assert "-split" in cabecera, bat.name
             assert b"\r\n" in bat.read_bytes() and b"\n" not in bat.read_bytes().replace(b"\r\n", b"")
+
+
+def test_celular_un_icono_y_un_link_por_cada_uno():
+    filas = iu.links_celular()
+    assert [f[0] for f in filas][0] == "principal" and len(filas) == 7
+    for clave, nombre, url in filas:
+        assert (iu.STATIC / f"cel_{clave}_192.png").exists() and (iu.STATIC / f"cel_{clave}_512.png").exists()
+        assert url.startswith("https://trazabilidad-mitre.streamlit.app/~/+/")
+    assert len({f[2] for f in filas}) == 7
+
+
+def test_datos_celular_por_link(monkeypatch):
+    import links_propios as lp
+    casos = {"caja": "caja", "mostrador-web": "mostrador_web", "consulta-precios": "precios_equipo_mitre",
+             "consulta-clientes": "consulta_clientes", "planilla-trazabilidad": "planilla_trazabilidad", "mostrador": "mostrador"}
+    for param, clave in casos.items():
+        monkeypatch.setattr(lp.st, "query_params", {param: ""})
+        assert lp.datos_celular()["clave"] == clave, param
+    monkeypatch.setattr(lp.st, "query_params", {})
+    assert lp.datos_celular()["clave"] == "principal"
