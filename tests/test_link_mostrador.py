@@ -235,3 +235,26 @@ def test_finalizar_chat_pregunta_si_hay_reporte_sin_enviar(tmp_path, monkeypatch
     at.button(key="chat_g_fin").click().run()
     at.button(key="chat_g_t_fin_descartar").click().run()
     assert not at.exception and not at.session_state["chat_g_abierto"] and "chat_g" not in at.session_state
+
+
+def test_cambiar_quien_escribe_en_el_chat_sin_ver_lo_privado(tmp_path, monkeypatch):
+    """Edu (27/12/2026): en el saludo, "¿No sos X? Cambiar" elige otra persona del link; el reporte va a su nombre y no se ve
+    el historial ni las respuestas de Germán de quien tiene la sesión."""
+    import chat_german
+    monkeypatch.setattr(chat_german, "_historial_html", lambda *a, **k: "<details>REPORTE PRIVADO</details>")
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    assert any("REPORTE PRIVADO" in str(e.proto) for e in at.main)  # a Silvia sí se lo muestra
+    at.button(key="chat_g_quien_cambiar").click().run()
+    assert at.button(key="chat_g_quien_Yessi")
+    at.button(key="chat_g_quien_Yessi").click().run()
+    assert not at.exception
+    assert at.session_state["chat_g_otra"] == "Yessi"
+    texto = " ".join(str(e.proto) for e in at.main)
+    assert "REPORTE PRIVADO" not in texto
+    assert "Hola Yesica" in texto
+    assert "Tus reportes anteriores no se muestran" in texto
+    assert at.session_state["pl_quien"] == "Silvia"  # la sesión sigue siendo de Silvia
+    at.button(key="chat_g_fin").click().run()  # finalizar: el cambio se olvida
+    assert "chat_g_otra" not in at.session_state
