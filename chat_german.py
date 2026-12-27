@@ -1,11 +1,12 @@
-"""Chat de prueba para reportar a Germán, con aspecto de WhatsApp (pedido de Edu, 26/12/2026).
+"""Chat para reportar a Germán, con aspecto de WhatsApp (pedido de Edu, 26/12/2026).
 
 - No se conecta a WhatsApp: es un chat dentro de la app, con respuestas fijas (reglas), sin IA y sin costo.
 - Hace de a una pregunta por vez (las mismas de cada tipo de reporte); se contesta escribiendo y Enter.
 - Para Faltante y Pedido de reposición, el artículo se busca en la lista de Zafiro: si se elige de las sugerencias,
   el ID y el código de barras se completan solos.
 - Al final pregunta "¿Enviar y finalizar?" y, con el sí, guarda igual que "Hacer un reporte" y queda listo para otro.
-- PRUEBA: mientras GUARDAR_REAL sea False no se manda nada a la bandeja real. El "Reportar a Germán" de siempre sigue igual.
+- Edu (27/12/2026): ya guarda de verdad en la bandeja de Germán (GUARDAR_REAL). Si el guardado falla, lo avisa en el chat y
+  no lo da por enviado. El "Reportar a Germán" de siempre sigue igual.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import streamlit as st
 
-GUARDAR_REAL = False  # Edu, 26/12/2026: solo para probar; con True guarda en la bandeja de Germán como siempre
+GUARDAR_REAL = True  # Edu, 27/12/2026: activado; cada chat terminado entra en la bandeja de Germán como un reporte más
 
 VERDE = "#25D366"
 VERDE_OSCURO = "#075E54"
@@ -153,10 +154,14 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
     elif paso == "confirmar":
         if bajo in SI:
             if guardar:
-                guardar(e["tipo"], resumen_texto(e))
+                try:
+                    guardar(e["tipo"], resumen_texto(e))
+                except Exception:  # Google ocupado o sin conexión: se avisa y NO se da por enviado
+                    e["hist"].append(("bot", "⚠️ No se pudo enviar a Germán (la planilla está ocupada o sin conexión).\n"
+                                             "Tocá *Sí, enviar y finalizar* de nuevo en unos segundos.".replace("*", "")))
+                    return
             e["enviado"] = (e["tipo"], resumen_texto(e))
-            e["hist"].append(("bot", "✅ ¡Enviado! Germán lo va a leer en su bandeja." + ("" if GUARDAR_REAL else
-                              "\n(Modo prueba: no se guardó en la bandeja real.)")))
+            e["hist"].append(("bot", "✅ ¡Enviado! Germán lo va a leer en su bandeja."))
             tipo_ant = e["enviado"]
             e.update(paso="tipo", tipo=None, prod={}, mensaje="", sugeridos=[])
             e["hist"].append(("bot", "¿Querés reportar otra cosa?\n" + _menu_tipos()))
@@ -250,7 +255,7 @@ doc.addEventListener('input', al_escribir, true);
 
 def _html(e: dict) -> str:
     burbujas = "".join(f'<div class="wa-b wa-{q}">{html.escape(t)}</div>' for q, t in e["hist"])
-    aviso = ("" if GUARDAR_REAL else '<div class="wa-aviso">🧪 PRUEBA: este reporte NO le llega a Germán (no se guarda en su bandeja)</div>')
+    aviso = ""
     return (f'{ESTILO.replace("{AVATAR}", "")}<div class="wa-caja"><div class="wa-cab"><img src="{_avatar_uri()}"><div><b>Germán ROC</b>'
             f'<small>🤖 asistente automático · Germán lo lee después en su bandeja</small></div></div>{aviso}'
             f'<div class="wa-fondo"><div class="wa-in">{burbujas}</div></div></div>')
@@ -319,11 +324,19 @@ def chat(persona: dict) -> None:
     st.caption("Escribí *cancelar* en cualquier momento para empezar de nuevo.")
 
 
+def persona_de(nombre: str, puesto: str = "") -> dict:
+    """La persona que reporta para el chat, a partir de quien ya inició sesión en un link (nombre corto o completo).
+    Si no está en personal.json (Mostrador Web, "Otro"...), se usa el nombre tal cual y el puesto del link."""
+    from lector import personal
+    p = personal.buscar(nombre, personal.cargar())
+    return p if p else {"nombre": nombre, "sobrenombres": [], "puesto": puesto}
+
+
 def abrir_chat(persona: dict) -> bool:
     """Botón verde estilo WhatsApp. Devuelve True si el chat está abierto (y ya se dibujó)."""
     st.markdown(ESTILO.replace("{AVATAR}", _avatar_uri()), unsafe_allow_html=True)
     if not st.session_state.get("chat_g_abierto"):
-        st.button("💬 Chatear con Germán (prueba)", key="abrir_chat_german", width="stretch",
+        st.button("💬 Chatear con Germán", key="abrir_chat_german", width="stretch",
                   on_click=lambda: st.session_state.update(chat_g_abierto=True))
         return False
     st.button("✕ Cerrar el chat", key="cerrar_chat_german",

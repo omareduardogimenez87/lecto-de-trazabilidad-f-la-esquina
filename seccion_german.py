@@ -369,7 +369,13 @@ def elegir_persona(key: str, titulo: str = "¿Quién lo manda? Tocá tu nombre",
         nombre = st.session_state.get(key)
     else:
         nombre = quien_sos.botones(usuarios, key, titulo=titulo)
-    return personal.buscar(nombre, personal.cargar()) if nombre else None
+    if not nombre:
+        return None
+    hallada = personal.buscar(nombre, personal.cargar())
+    if hallada:
+        return hallada
+    # Edu, 27/12/2026: quien no está en personal.json (Mostrador Web, "Otro"…) igual reporta, con su nombre y su rol.
+    return {"nombre": nombre, "sobrenombres": [], "puesto": str(usuarios.get(nombre, {}).get("rol", ""))}
 
 
 # ------------------------------------------------------------ 📦 pedido de reposición: producto por producto

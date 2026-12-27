@@ -1345,7 +1345,7 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
 
 def _salir_de_planilla() -> None:
     """Salir de ?mostrador / ?planilla-trazabilidad: vuelve a la pantalla de Iniciar sesión."""
-    for k in [k for k in st.session_state if str(k) in ("pl_quien", "persona_activa") or re.match(r"(pl_quien|activa)_", str(k))]:
+    for k in [k for k in st.session_state if str(k) in ("pl_quien", "persona_activa", "pl_escaner", "pl_chat", "pl_reporte") or re.match(r"(pl_quien|activa)_", str(k))]:
         st.session_state.pop(k, None)
 
 
@@ -1359,12 +1359,61 @@ def _seguro_de_salir_planilla() -> None:
         st.rerun()
 
 
+def _escaner_adentro() -> bool:
+    """¿Está abierto el escáner de precios adentro de ?mostrador? (no existe en ?planilla-trazabilidad)"""
+    return bool(links_propios.activo(links_propios.MOSTRADOR) and st.session_state.get("pl_escaner"))
+
+
+def _chat_adentro() -> bool:
+    """¿Está abierto el chat con Germán adentro de ?mostrador / ?planilla-trazabilidad?"""
+    return bool(st.session_state.get("pl_chat"))
+
+
+def _reporte_adentro() -> bool:
+    """¿Está abierto "Reportar a Germán" adentro de ?mostrador / ?planilla-trazabilidad?"""
+    return bool(st.session_state.get("pl_reporte"))
+
+
+def _ver_en_planilla(vista: str | None, tipo: str | None = None) -> None:
+    """Cambia lo que se ve adentro de ?mostrador / ?planilla-trazabilidad: None = trazabilidad, "escaner", "chat" o
+    "reporte". Siempre con la persona que ya entró (Edu, 27/12/2026): no se vuelve a pedir quién sos ni la contraseña."""
+    st.session_state["pl_escaner"] = vista == "escaner"
+    st.session_state["pl_chat"] = vista == "chat"
+    st.session_state["pl_reporte"] = vista == "reporte"
+    if vista == "reporte":
+        st.session_state["pedido_tipo"] = tipo
+        _q = planilla_simple.quien_actual()
+        if _q:
+            st.session_state["pedido_de_app"] = _q
+    st.session_state["_cerrar_menu"] = True
+
+
+def _ver_escaner(si: bool) -> None:
+    _ver_en_planilla("escaner" if si else None)
+
+
+def _ver_chat_planilla() -> None:
+    _ver_en_planilla("chat")
+
+
+def _boton_chat_german(al_tocar, activo: bool = False) -> None:
+    """Botón verde "Chat con Germán" con su dibujo, en el ☰ de todos los links del equipo y de la app principal (Edu, 27/12/2026)."""
+    import chat_german
+    st.markdown(chat_german.ESTILO.replace("{AVATAR}", chat_german._avatar_uri()), unsafe_allow_html=True)
+    st.button(("● " if activo else "") + "Chat con Germán", key="abrir_chat_german_menu", on_click=al_tocar, width="stretch")
+
+
+def _abrir_chat_menu() -> None:
+    """App principal y links con sesión: abre Reportar a Germán con el chat ya abierto, con la persona que entró."""
+    ir_a_pagina("modo_german")
+    st.session_state["chat_g_abierto"] = True
+
+
 def _menu_de_planilla() -> None:
     """☰ Menú de ?mostrador y ?planilla-trazabilidad, con el mismo aspecto y orden que el de la app principal."""
     _quien_pl = planilla_simple.quien_actual()
     _gente = planilla_simple._usuarios()
     _perfil_pl = (perfiles.buscar_nombre(_quien_pl) or ("Mostrador", _quien_pl))[0] if _quien_pl else ""
-    _extra = f"&quien={urllib.parse.quote(_quien_pl)}" if _quien_pl else ""
     with st.sidebar:
         if _quien_pl and _quien_pl in _gente:  # tarjeta "Entraste como" con el dibujo (como en la principal)
             _et = f"✅ Entraste como **{_perfil_pl}**" + (f" · {quien_sos.sos(_quien_pl, _gente)}" if _perfil_pl != _quien_pl else "")
@@ -1372,15 +1421,21 @@ def _menu_de_planilla() -> None:
                 quien_sos.fila_de_avatares(_quien_pl, _gente, "pl_quien", "_menu", en_secciones=False, compacta=True, etiqueta=_et)
         st.markdown("### ☰ Menú")
         st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_menu_angosto(), unsafe_allow_html=True)
-        st.button("● Control de trazabilidad", key="menu_modo_trazabilidad", icon=IC["trazabilidad"],
-                  width="stretch")  # ya estás acá (la pantalla de estos links es la trazabilidad): queda marcada
-        with st.expander("Reportar a Germán", icon=IC["german"], key="menu_reporte_german_pl"):
-            for _i, _t in enumerate(seccion_german.TIPOS):
-                st.link_button(seccion_german.etiqueta_tipo(_t), f"{links_propios.LINK_REPORTES_GERMAN}{_extra}&tipo={_i}",
-                               width="stretch")
-            st.link_button("Ver todos los reportes", f"{links_propios.LINK_REPORTES_GERMAN}{_extra}", width="stretch")
-        if links_propios.activo(links_propios.MOSTRADOR):  # el mostrador también lleva al escáner de precios
-            st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
+        _esc = _escaner_adentro()
+        _cha = _chat_adentro()
+        _rep = _reporte_adentro()
+        st.button(("" if (_esc or _cha or _rep) else "● ") + "Control de trazabilidad", key="menu_modo_trazabilidad", icon=IC["trazabilidad"],
+                  on_click=_ver_escaner, args=(False,), width="stretch")  # la pantalla de estos links es la trazabilidad
+        with st.expander(("● " if _rep else "") + "Reportar a Germán", icon=IC["german"], key="menu_reporte_german_pl"):
+            for _i, _t in enumerate(seccion_german.TIPOS):  # se abren acá adentro: el link a la app principal pedía contraseña
+                st.button(seccion_german.etiqueta_tipo(_t), key=f"menu_reporte_pl_{_i}", on_click=_ver_en_planilla,
+                          args=("reporte", _t), width="stretch")
+            st.button("Ver todos los reportes", key="menu_reporte_pl_todos", on_click=_ver_en_planilla,
+                      args=("reporte", None), width="stretch")
+        _boton_chat_german(_ver_chat_planilla, _cha)  # Edu, 27/12/2026
+        if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
+            st.button(("● " if _esc else "") + "Escáner de precios", key="menu_escaner_precios", icon=IC["escaner"],
+                      on_click=_ver_escaner, args=(True,), width="stretch")
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], width="stretch")
         machete_codigos_operacion()
         machete_wifi()
@@ -1421,10 +1476,28 @@ if links_propios.planilla_activa():
 .st-key-ticket_wa_pop button p::after { content: " Ventas Online" !important; }
 </style>""", unsafe_allow_html=True)
     zona_plegar = st.container()  # lo que pliega la planilla cuando se usa el Asistente de abajo
-    with st.container(key="planilla_cuerpo"):
-        planilla_simple.mostrar()
-    with zona_plegar:
-        seccion_precios.plegar_escaner_si_asistente(".st-key-planilla_cuerpo", "📝 Volver a la planilla", False)
+    if _reporte_adentro():  # Edu, 27/12/2026: Reportar a Germán adentro, con la persona que ya entró
+        links_propios.aplicar("planilla")
+        st.markdown("## 📢 Reportar a Germán")
+        seccion_german.mandar()
+    elif _chat_adentro():  # Edu, 27/12/2026: chat con Germán adentro, con la persona que ya entró
+        import chat_german
+        links_propios.aplicar("planilla")
+        _q = planilla_simple.quien_actual()
+        st.markdown("## 💬 Chat con Germán")
+        chat_german.chat(chat_german.persona_de(_q or "", (perfiles.buscar_nombre(_q) or ("Mostrador", _q))[0] if _q else ""))
+    elif _escaner_adentro():  # Edu, 27/12/2026: Escáner de precios adentro de Mostrador, con la persona que ya entró
+        links_propios.aplicar("planilla")
+        with st.container(key="escaner_equipo"):
+            seccion_precios.mostrar_verificador_publico(None, titulo="Escáner de precios", equipo=True,
+                                                        segundos=seccion_precios.SEGUNDOS_EQUIPO)
+        with zona_plegar:
+            seccion_precios.plegar_escaner_si_asistente()
+    else:
+        with st.container(key="planilla_cuerpo"):
+            planilla_simple.mostrar()
+        with zona_plegar:
+            seccion_precios.plegar_escaner_si_asistente(".st-key-planilla_cuerpo", "📝 Volver a la planilla", False)
 
 # App con Android (en la nube): si hay una clave configurada, se pide una vez.
 CLAVE = str(SECRETOS.get("clave_acceso", "") or "")
@@ -4850,6 +4923,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
+        if perfiles.yo(PERFIL) != "Germán" and "modo_german" in secciones_del_perfil():  # Edu, 27/12/2026: chat directo con Germán
+            _boton_chat_german(_abrir_chat_menu)
         # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
         st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")
         if not ESCANER and not LINK_MOSTRADOR:
