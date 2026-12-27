@@ -25,16 +25,33 @@ IMAGENES = Path(__file__).resolve().parent / "imagenes"
 CLAVE = "chat_g"
 SI = ("si", "sí", "s", "ok", "dale", "enviar", "1")
 NO = ("no", "n", "cancelar", "2")
-SALTAR = ("", "-", "no", "no sé", "no se", "nada", "ninguno", "ninguna")
+SALTAR = ("", "-", "no", "no sé", "no se", "nada", "ninguno", "ninguna", "nada más", "nada mas", "no lo sé", "no lo se")
 
 # Preguntas de cada producto, en el orden de seccion_german.CAMPOS_REPO
+# Edu (27/12/2026): sin "escribí -": en su lugar va un botón para saltear la pregunta (SALTEOS).
 PREGUNTAS = {
-    "id": "¿Qué *ID* tiene? (si no lo sabés, escribí -)",
-    "codigo": "¿Y el *código de barras*? (si no lo sabés, escribí -)",
-    "cantidad": "¿Cuánto *stock actual en Zafiro* tiene?",
-    "no_encontrado": "¿Y la *cantidad de stock no encontrado*? (si no hay, escribí -)",
-    "otros": "¿Algo más para aclarar? (si no, escribí -)",
+    "id": "¿Qué *ID* tiene? Son solo números, como 0000044505. Si no lo sabés, tocá el botón.",
+    "codigo": "¿Y el *código de barras*? Son solo números (de 8 a 14). Si no lo sabés, tocá el botón.",
+    "cantidad": "¿Cuánto *stock actual en Zafiro* tiene? Escribí solo el número.",
+    "no_encontrado": "¿Cuántas unidades no encontraste en la góndola o el depósito? Escribí el número. Si las encontraste todas, tocá el botón.",
+    "otros": "¿Algo más para aclarar? Si no, tocá el botón.",
 }
+# Botón de cada pregunta que se puede saltear (la respuesta que manda es la palabra del botón)
+SALTEOS = {"id": "No lo sé", "codigo": "No lo sé", "no_encontrado": "Ninguno", "otros": "Nada más"}
+# Preguntas que piden un número: cuál es el error si no lo es
+SOLO_NUMEROS = {
+    "id": "El ID tiene solo números (por ejemplo 0000044505).",
+    "codigo": "El código de barras tiene solo números, de 8 a 14.",
+    "cantidad": "Ahí va solo un número (por ejemplo 19).",
+    "no_encontrado": "Ahí va solo un número (por ejemplo 2).",
+}
+
+
+def _numero_valido(campo: str, texto: str) -> bool:
+    t = texto.strip().replace(" ", "")
+    if not t.isdigit():
+        return False
+    return 8 <= len(t) <= 14 if campo == "codigo" else True
 
 
 def estado_nuevo(nombre: str) -> dict:
@@ -109,6 +126,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
     if not texto and paso in ("tipo", "producto", "mensaje", "confirmar"):
         return
     e["hist"].append(("yo", texto or "-"))
+    i_yo = len(e["hist"]) - 1  # el globo de lo que se acaba de escribir (para su tilde si es el "sí")
     bajo = texto.lower()
     if bajo in ("cancelar", "salir", "empezar de nuevo") and paso != "tipo":
         e["hist"].append(("bot", "Listo, lo dejé sin mandar. Empezamos de nuevo."))
@@ -146,7 +164,15 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
             e["hist"].append(("bot", "No lo encontré en la lista de Zafiro, lo anoto como lo escribiste."))
             _siguiente_pregunta(e)
     elif paso in PREGUNTAS:
-        e["prod"][paso] = "-" if bajo in SALTAR else texto
+        if paso in SALTEOS and bajo in SALTAR:
+            e["prod"][paso] = "-"
+        elif paso in SOLO_NUMEROS and not _numero_valido(paso, texto):
+            # Edu, 27/12/2026: no acepta "prueba" ni "1231413+": avisa y vuelve a preguntar, con la opción de saltear
+            extra = f' O tocá "{SALTEOS[paso]}".' if paso in SALTEOS else ""
+            e["hist"].append(("bot", f"No es un número válido 🙈 {SOLO_NUMEROS[paso]} Escribilo de nuevo.{extra}"))
+            return
+        else:
+            e["prod"][paso] = texto.replace(" ", "") if paso in SOLO_NUMEROS else texto
         _siguiente_pregunta(e)
     elif paso == "mensaje":
         e["mensaje"] = texto
@@ -155,7 +181,8 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         if bajo in SI:
             if guardar:
                 try:
-                    guardar(e["tipo"], resumen_texto(e))
+                    r = guardar(e["tipo"], resumen_texto(e))
+                    e.setdefault("enviados", {})[i_yo] = str(r.get("id", "")) if isinstance(r, dict) else ""
                 except Exception:  # Google ocupado o sin conexión: se avisa y NO se da por enviado
                     e["hist"].append(("bot", "⚠️ No se pudo enviar a Germán (la planilla está ocupada o sin conexión).\n"
                                              "Tocá *Sí, enviar y finalizar* de nuevo en unos segundos.".replace("*", "")))
@@ -215,22 +242,37 @@ def _avatar_uri() -> str:
 
 
 ESTILO = f"""<style>
-.wa-caja {{ border-radius: 14px; overflow: hidden; border: 1px solid #cfd8d3; max-width: 560px; margin: 0 auto; }}
-.wa-cab {{ background: {VERDE_OSCURO}; color: #fff; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }}
-.wa-cab img {{ width: 42px; height: 42px; border-radius: 50%; background: #fff; }}
-.wa-cab b {{ font-size: 1.05rem; }} .wa-cab small {{ display: block; opacity: .85; font-size: .78rem; }}
-.wa-fondo {{ background: #ECE5DD; padding: 10px; min-height: 160px; max-height: 460px; overflow-y: auto; display: flex;
-  flex-direction: column-reverse; }}
+.wa-caja {{ border-radius: 14px; overflow: hidden; border: 1px solid #ddd6c8; max-width: 560px; margin: 0 auto; background: #fff; }}
+.wa-cab {{ background: #fff; color: #111; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  position: relative; z-index: 1; }}
+.wa-cab img {{ width: 44px; height: 44px; border-radius: 50%; background: #eee; object-fit: cover; flex: none; }}
+.wa-cab b {{ font-size: 1.1rem; font-weight: 600; }} .wa-cab small {{ display: block; color: #667781; font-size: .78rem; line-height: 1.25; }}
+.wa-fondo {{ background-color: #F4EFE6; background-image: url("data:image/svg+xml;base64,{{FONDO}}"); background-size: 160px 160px;
+  padding: 10px 10px 12px; min-height: 160px; max-height: 460px; overflow-y: auto; display: flex; flex-direction: column-reverse; }}
 .wa-in {{ display: flex; flex-direction: column; gap: 6px; }}
-.wa-b {{ max-width: 82%; padding: 6px 10px; border-radius: 10px; font-size: .95rem; line-height: 1.3;
-  box-shadow: 0 1px 1px rgba(0,0,0,.15); white-space: pre-wrap; color: #111; }}
+.wa-dia {{ align-self: center; background: #fff; color: #54656f; font-size: .8rem; font-weight: 600; padding: 4px 12px; border-radius: 8px;
+  box-shadow: 0 1px 1px rgba(0,0,0,.1); margin: 2px 0 4px; }}
+.wa-b {{ max-width: 82%; padding: 6px 9px 4px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
+  box-shadow: 0 1px 1px rgba(0,0,0,.13); white-space: pre-wrap; color: #111; }}
 .wa-bot {{ background: #fff; align-self: flex-start; border-top-left-radius: 2px; }}
-.wa-yo {{ background: #DCF8C6; align-self: flex-end; border-top-right-radius: 2px; }}
+.wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
+.wa-h {{ float: right; margin: 6px 0 0 12px; font-size: .68rem; color: #667781; line-height: 1; white-space: nowrap; }}
+.wa-t {{ color: #8696a0; margin-left: 2px; font-size: .8rem; letter-spacing: -2px; }} .wa-t.visto {{ color: #53bdeb; }}
 .wa-aviso {{ background: #FFF3C4; color: #6b5300; text-align: center; font-size: .8rem; padding: 4px 8px; }}
+/* Toda la letra igual en el chat (Edu, 27/12/2026): sin letra de máquina en botones, avisos ni en la caja de escribir */
+.st-key-chat_g_todo, .st-key-chat_g_todo :not([data-testid="stIconMaterial"]):not([data-testid="stIconEmoji"]) {{
+  font-family: "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif !important; }}
+.st-key-chat_g_txt input {{ background: #fff !important; border-radius: 999px !important; border: 0 !important; padding: .75rem 1.2rem !important;
+  box-shadow: 0 1px 4px rgba(0,0,0,.2); font-size: 1rem; }}
+.st-key-chat_g_txt [data-baseweb="input"], .st-key-chat_g_txt [data-baseweb="base-input"] {{ border-radius: 999px !important; border: 0 !important;
+  background: #fff !important; }}
 [class*="st-key-abrir_chat_german"] button {{ background: {VERDE} !important; color: #fff !important; border: 0 !important;
   font-weight: 800 !important; border-radius: 999px !important; min-height: 3.2rem; position: relative; }}
 [class*="st-key-abrir_chat_german"] button::before {{ content: ""; width: 38px; height: 38px; border-radius: 50%;
   background: #fff url("{{AVATAR}}") center/cover; border: 2px solid #fff; margin-right: 10px; flex: none; }}
+[class*="st-key-chat_g_t"] button p, [class*="st-key-chat_g_s"] button p {{ white-space: normal !important; overflow: visible !important;
+  text-overflow: clip !important; line-height: 1.25; }}
+[class*="st-key-chat_g_t"] button, [class*="st-key-chat_g_s"] button {{ height: auto; min-height: 3rem; padding-top: .35rem; padding-bottom: .35rem; }}
 [class*="st-key-chat_g_si"] button {{ background: {VERDE} !important; border-color: {VERDE} !important; color: #fff !important; }}
 </style>"""
 
@@ -253,11 +295,52 @@ doc.addEventListener('input', al_escribir, true);
 </script>"""
 
 
+def _fondo_uri() -> str:
+    """Dibujitos propios de farmacia (cruz, cápsula, gota, corazón, termómetro, jeringa, frasco, pastilla), suaves, en mosaico."""
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none' stroke='#cdbfa9' "
+           "stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' opacity='.6'>"
+           "<path d='M24 14v22M13 25h22'/>"
+           "<g transform='rotate(-35 100 30)'><rect x='84' y='22' width='32' height='16' rx='8'/><path d='M100 22v16'/></g>"
+           "<path d='M138 12c8 10 12 16 12 22a12 12 0 0 1-24 0c0-6 4-12 12-22z'/>"
+           "<path d='M30 98c-10-8-18-14-18-24a10 10 0 0 1 18-6 10 10 0 0 1 18 6c0 10-8 16-18 24z'/>"
+           "<path d='M92 76v34a8 8 0 1 0 8 0V76a4 4 0 0 0-8 0z'/>"
+           "<g transform='rotate(40 130 100)'><rect x='112' y='94' width='34' height='12' rx='3'/><path d='M146 100h8M112 100h-10M122 94v-6M122 106v6'/></g>"
+           "<path d='M30 124h20v26H30zM34 124v-6h12v6'/><circle cx='80' cy='142' r='9'/><path d='M74 142h12'/></svg>")
+    return base64.b64encode(svg.encode()).decode()
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def _estado_del_pedido(pedido_id: str) -> str:
+    """Estado del pedido en la bandeja de Germán ("nuevo", "visto"…), para las tildes. Vacío si no se pudo leer."""
+    try:
+        from lector import registro
+        df = registro.leer_pedidos()
+        hallado = df[df["id"] == pedido_id]
+        return str(hallado.iloc[0]["estado"]) if len(hallado) else ""
+    except Exception:
+        return ""
+
+
+def _tildes(e: dict, i: int) -> str:
+    """Una tilde cuando el reporte se guardó en la bandeja; dos (azules) solo si Germán lo vio de verdad."""
+    pedido_id = e.get("enviados", {}).get(i)
+    if pedido_id is None:
+        return ""
+    estado = _estado_del_pedido(pedido_id) if pedido_id else ""
+    return '<span class="wa-t visto">✓✓</span>' if estado and estado != "nuevo" else '<span class="wa-t">✓</span>'
+
+
 def _html(e: dict) -> str:
-    burbujas = "".join(f'<div class="wa-b wa-{q}">{html.escape(t)}</div>' for q, t in e["hist"])
-    aviso = ""
-    return (f'{ESTILO.replace("{AVATAR}", "")}<div class="wa-caja"><div class="wa-cab"><img src="{_avatar_uri()}"><div><b>Germán ROC</b>'
-            f'<small>🤖 asistente automático · Germán lo lee después en su bandeja</small></div></div>{aviso}'
+    from datetime import datetime
+    horas = e.setdefault("horas", [])
+    while len(horas) < len(e["hist"]):  # la hora de cada globo: la del momento en que apareció
+        horas.append(datetime.now().strftime("%H:%M"))
+    burbujas = '<div class="wa-dia">Hoy</div>' + "".join(
+        f'<div class="wa-b wa-{q}">{html.escape(t)}<span class="wa-h">{horas[i]}{_tildes(e, i) if q == "yo" else ""}</span></div>'
+        for i, (q, t) in enumerate(e["hist"]))
+    estilo = ESTILO.replace("{AVATAR}", _avatar_uri()).replace("{FONDO}", _fondo_uri())
+    return (f'{estilo}<div class="wa-caja"><div class="wa-cab"><img src="{_avatar_uri()}"><div><b>Germán I.</b>'
+            f'<small>🤖 Contesta el asistente automático · Germán lo lee después en su bandeja</small></div></div>'
             f'<div class="wa-fondo"><div class="wa-in">{burbujas}</div></div></div>')
 
 
@@ -274,7 +357,7 @@ def _al_enter(persona: dict) -> None:
         def guardar(tipo, texto_):
             if GUARDAR_REAL:
                 from lector import registro
-                registro.guardar_pedido(persona["nombre"], tipo, texto_, persona["puesto"], "")
+                return registro.guardar_pedido(persona["nombre"], tipo, texto_, persona["puesto"], "")
         avanzar(e, texto, guardar)
     st.session_state["chat_g_txt"] = ""
 
@@ -294,12 +377,19 @@ def chat(persona: dict) -> None:
         st.session_state[CLAVE] = estado_nuevo(persona["nombre"])
         st.session_state["chat_g_de"] = persona["nombre"]
     e = st.session_state[CLAVE]
+    with st.container(key="chat_g_todo"):
+        _chat_adentro(e, persona)
+
+
+def _chat_adentro(e: dict, persona: dict) -> None:
     st.markdown(_html(e), unsafe_allow_html=True)
     if e["paso"] == "tipo":
         import seccion_german
-        cols = st.columns(2)
-        for i, t in enumerate(_tipos()):
-            cols[i % 2].button(f"{i + 1}. {seccion_german.etiqueta_tipo(t)}", key=f"chat_g_t{i}", width="stretch",
+        tipos = _tipos()
+        for fila in range(0, len(tipos), 2):  # de a dos por fila: en el celu queda en orden 1, 2, 3…
+            cols = st.columns(2)
+            for j, i in enumerate(range(fila, min(fila + 2, len(tipos)))):
+                cols[j].button(f"{i + 1}. {seccion_german.etiqueta_tipo(tipos[i])}", key=f"chat_g_t{i}", width="stretch",
                                on_click=_al_tocar_tipo, args=(i + 1, persona))
     if e["paso"] == "producto":
         if not e["sugeridos"]:
@@ -310,6 +400,9 @@ def chat(persona: dict) -> None:
         if len((st.session_state.get("chat_g_txt") or "").strip()) >= 3:
             st.button("✏️ Usar lo que escribí, tal cual", key="chat_g_tal_cual", width="stretch",
                       on_click=lambda: usar_lo_escrito(st.session_state[CLAVE]) or st.session_state.update(chat_g_txt=""))
+    if e["paso"] in SALTEOS:
+        st.button(SALTEOS[e["paso"]], key="chat_g_saltar", width="stretch",
+                  on_click=lambda: avanzar(st.session_state[CLAVE], SALTEOS[st.session_state[CLAVE]["paso"]]))
     if e["paso"] == "confirmar":
         c1, c2 = st.columns(2)
         c1.button("✅ Sí, enviar y finalizar", key="chat_g_si", type="primary", width="stretch",
@@ -321,6 +414,7 @@ def chat(persona: dict) -> None:
         components.html(SCRIPT_EN_VIVO, height=0)
     st.text_input("Escribí tu respuesta y tocá Enter", key="chat_g_txt", on_change=_al_enter, args=(persona,),
                   placeholder="Escribí un mensaje…", label_visibility="collapsed")
+    _cursor_en_la_caja(e["paso"])
     st.caption("Escribí *cancelar* en cualquier momento para empezar de nuevo.")
 
 
@@ -330,6 +424,26 @@ def persona_de(nombre: str, puesto: str = "") -> dict:
     from lector import personal
     p = personal.buscar(nombre, personal.cargar())
     return p if p else {"nombre": nombre, "sobrenombres": [], "puesto": puesto}
+
+
+def _cursor_en_la_caja(paso: str) -> None:
+    """Edu, 27/12/2026: el cursor queda solo en "Escribí un mensaje…" al abrir el chat, tras cada respuesta, tras tocar un
+    botón y tras enviar. En el celular, mientras se muestran las 7 opciones (paso "tipo") no se abre el teclado: taparía los
+    botones. Dentro del marco de streamlit.app el navegador puede no dejarlo hasta el primer toque."""
+    import streamlit.components.v1 as components
+    st.session_state["chat_g_foco"] = st.session_state.get("chat_g_foco", 0) + 1  # un script distinto por recarga
+    components.html(f"""<!-- {st.session_state['chat_g_foco']} --><script>
+const doc = window.parent.document, w = window.parent;
+const tactil = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
+if (!(tactil && {'true' if paso == 'tipo' else 'false'})) {{
+  let n = 0;
+  const t = setInterval(() => {{
+    const c = doc.querySelector('.st-key-chat_g_txt input');
+    if (c) {{ w.focus(); c.focus({{preventScroll: true}}); if (doc.activeElement === c) clearInterval(t); }}
+    if (++n > 20) clearInterval(t);
+  }}, 150);
+}}
+</script>""", height=0)
 
 
 def abrir_chat(persona: dict) -> bool:

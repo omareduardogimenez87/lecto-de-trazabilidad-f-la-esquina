@@ -209,3 +209,10 @@ def test_reportar_a_german_se_abre_adentro_sin_pedir_contrasena(tmp_path, monkey
     assert not [t for t in at.text_input if t.label == "Contraseña"]
     assert any("Reportar a Germán" in m.value for m in at.markdown)
     assert not any("Tocá tu nombre" in str(e.proto) for e in at.main)  # no vuelve a pedir quién sos
+
+
+def test_flechita_siempre_visible_en_los_desplegables(tmp_path, monkeypatch):
+    """Edu (27/12/2026): todos los desplegables llevan una flechita a la derecha (abajo cerrado, arriba abierto)."""
+    at = _app(tmp_path, monkeypatch)
+    css = " ".join(m.value for m in at.markdown)
+    assert '[data-testid="stExpander"] summary::after' in css and "details[open] > summary::after" in css

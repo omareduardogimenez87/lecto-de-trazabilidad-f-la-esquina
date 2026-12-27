@@ -569,6 +569,15 @@ ESTILO_ESCALA = """<style>
 [data-testid="stExpander"] summary { padding-top: .5rem; padding-bottom: .5rem; }
 [data-testid="stExpanderDetails"] { padding-top: .5rem; padding-bottom: .5rem; }
 [data-testid="stBaseButton-secondary"] p, [data-testid="stBaseButton-primary"] p { font-size: 1.02rem; }
+/* Flechita siempre visible en TODOS los desplegables (Edu, 27/12/2026): a la derecha, hacia abajo cerrado y hacia arriba abierto,
+   igual en toda la app y en el celular. El ícono de cada opción se mantiene; la flechita de Streamlit de la izquierda se
+   esconde para no duplicarla. Los botones que no se despliegan no la llevan. */
+[data-testid="stExpander"] summary { position: relative; padding-right: 2.4rem !important; }
+[data-testid="stExpander"] summary::after { content: ""; position: absolute; right: 1rem; top: 50%; width: .55rem; height: .55rem;
+  border-right: .17rem solid currentColor; border-bottom: .17rem solid currentColor; border-radius: 1px; opacity: .75;
+  transform: translateY(-75%) rotate(45deg); transition: transform .15s; pointer-events: none; }
+[data-testid="stExpander"] details[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
+[data-testid="stExpander"] summary:not(:has([data-testid="stExpanderIcon"])) > span > span:first-child:has(> [data-testid="stIconMaterial"]) { display: none !important; }
 </style>"""
 st.markdown(ESTILO_ESCALA, unsafe_allow_html=True)
 if MARCA_DE_AGUA.exists():
@@ -767,7 +776,7 @@ def estilo_menu_angosto() -> str:
             " [data-testid='stSidebar'] [data-testid='stIconEmoji'], [data-testid='stSidebar'] [data-testid='stExpanderIcon']"
             " { flex: none; }"
             " [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'] p, [data-testid='stSidebar'] button p { min-width: 0; overflow-wrap: anywhere; }"
-            " @container (max-width: 270px) { [data-testid='stSidebar'] summary p::before, [data-testid='stSidebar'] summary p::after,"
+            " @container (max-width: 200px) { [data-testid='stSidebar'] summary p::before, [data-testid='stSidebar'] summary p::after,"
             " [data-testid='stSidebar'] [class*='st-key-menu_modo_'] button p::before, [data-testid='stSidebar'] [class*='st-key-menu_modo_'] button p::after"
             " { display: none !important; } }</style>")
 
