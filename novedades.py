@@ -79,11 +79,11 @@ def avisos(secciones: list[str], es_german: bool, ofertas, hoy) -> dict[str, tup
         novedades["modo_german"] = _pedidos_nuevos()
     if "modo_entrada" in secciones:
         novedades["modo_entrada"] = _borradores_pendientes()
-    if "modo_experiencia" in secciones:  # opiniones de 1 o 2 estrellas (Edu, 27/12/2026); sin datos del cliente en el aviso
+    if "modo_tablero" in secciones:  # la Experiencia de clientes va dentro del Tablero (Edu, 27/12/2026); opiniones de 1 o 2 estrellas (Edu, 27/12/2026); sin datos del cliente en el aviso
         try:
             import experiencia
 
-            novedades["modo_experiencia"] = experiencia.bajas_recientes()
+            novedades["modo_tablero"] = experiencia.bajas_recientes()
         except Exception:
             pass
     if "modo_marcaje" in secciones:  # aviso si pasó la hora de salida y no marcó (Edu, 27/12/2026)
