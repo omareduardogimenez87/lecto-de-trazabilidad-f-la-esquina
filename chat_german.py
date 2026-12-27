@@ -583,6 +583,9 @@ def _acciones_mensajes(persona: dict) -> None:
     for m in list(_mis_mensajes(nombre, persona.get("puesto", "")))[:3]:
         titulo = m["asunto"] or m["mensaje"][:30]
         if m["para_tipo"] == "persona":
+            charla = registro_charla(m["charla"])
+            if charla and charla[-1][1] != "Germán":
+                continue  # ya contestaste: queda esperando a Germán
             st.text_input(f"↩️ Contestarle a Germán ({titulo})", key=f"chat_g_re_{m['id']}", placeholder="Escribí tu respuesta")
             st.button("↩️ Enviar respuesta", key=f"chat_g_env_{m['id']}", width="stretch", on_click=_contestar, args=(m["id"], nombre))
         elif nombre not in m["entendido_por"].split(" ¦ "):
