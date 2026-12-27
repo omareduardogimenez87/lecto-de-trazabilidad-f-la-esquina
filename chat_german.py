@@ -88,7 +88,16 @@ def _nombre_de(z: dict) -> str:
 def _buscar(texto: str) -> list[dict]:
     """Sugerencias de Zafiro. Si el nombre no coincide entero (por ejemplo dictado: "valla aspirina" por Bayaspirina), prueba
     juntando palabras pegadas ("baya aspirina" -> "bayaspirina") y, si no, con menos palabras (la más larga primero)."""
+    import re
+
     from lector import zafiro
+    # El micrófono escribe "valla / vaya / va y aspirina" cuando se dice Bayaspirina: primero esa, después las Aspirina
+    arreglado = re.sub(r"\b(?:valla|vaya|va y|baya|baja|baia|valla y)\s*(aspirina)", r"bay\1", texto, flags=re.I)
+    if arreglado != texto:
+        primeros = zafiro.buscar(arreglado, maximo=5)
+        otros = [z for z in zafiro.buscar(re.sub(r"\b(?:valla|vaya|va y|baya|baja|baia|valla y)\s*", "", texto, flags=re.I), maximo=5)
+                 if z["ean"] not in {p["ean"] for p in primeros}]
+        return (primeros[:3] + otros)[:5]
     hallados = zafiro.buscar(texto, maximo=5)
     palabras = texto.split()
     if hallados or len(palabras) < 2 or texto.strip().isdigit():
@@ -145,7 +154,7 @@ def _snap(e: dict) -> None:
     import copy
     if e["paso"] == "tipo":
         e["pila"] = []
-    e.setdefault("pila", []).append(copy.deepcopy({k: e.get(k) for k in ("paso", "tipo", "prod", "items", "mensaje", "sugeridos")}))
+    e.setdefault("pila", []).append(copy.deepcopy({k: e.get(k) for k in ("paso", "tipo", "prod", "items", "mensaje", "sugeridos", "dict")}))
     del e["pila"][:-15]
 
 
@@ -158,6 +167,8 @@ def _pregunta_de(e: dict) -> str:
         return "¿Qué artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷 al código."
     if p == "mensaje":
         return "Contame el mensaje para Germán:"
+    if p == "verificar":
+        return "Verificá lo que entendí 👇"
     if p == "confirmar":
         return f"Esto es lo que voy a mandar:\n{seccion_german.etiqueta_tipo(e['tipo'])}\n{resumen_texto(e)}\n\n¿Enviar y finalizar? Tocá Sí o No."
     return PREGUNTAS.get(p, "").replace("*", "")
@@ -184,7 +195,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
     import seccion_german
     texto = (texto or "").strip()
     paso = e["paso"]
-    if paso == "fin":
+    if paso in ("fin", "verificar"):
         return
     if not texto and paso in ("tipo", "producto", "mensaje", "confirmar"):
         return
@@ -976,6 +987,164 @@ def _guardador(persona: dict, e: dict):
     return guardar
 
 
+# ---------------------------------------------------------------- dictado de corrido (Edu, 27/12/2026)
+CAMPOS_DICTADO = (("nombre", "Artículo"), ("id", "ID"), ("codigo", "Código"), ("zafiro", "Zafiro"), ("fisico", "Físico"))
+TIPO_DICTADO = {"faltante": "🚫 Faltante", "sobrante": "🚫 Sobrante", "reposicion": "📦 Reposición"}
+
+
+def _empezar_dictado(e: dict, texto: str) -> None:
+    """Una frase dicha o escrita de corrido: se separa en campos y queda una tarjeta para verificar antes de seguir."""
+    import dictado
+    _snap(e)
+    e["hist"].append(("yo", texto))
+    r = dictado.entender(texto, _buscar)
+    e.update(dict=r, paso="verificar", sugeridos=[], editando=None)
+    e["hist"].append(("bot", "Entendí esto 👇 Verificalo: si algo está mal, tocá ✏️ o decime la corrección (por ejemplo «no, el físico es 5»)."))
+
+
+def _tarjeta(e: dict) -> str:
+    """Los datos entendidos, uno por renglón; marca lo que falta o quedó dudoso."""
+    import html as _h
+    r = e["dict"]
+    filas = [f"<b>{TIPO_DICTADO.get(r['tipo'], '❓ Qué es: falta decirlo')}</b>"]
+    falta = "<i>❓ falta</i>"
+    for n, it in enumerate(r["items"], 1):
+        pref = f"{n}) " if len(r["items"]) > 1 else ""
+        nombre = it.get("nombre") or it.get("nombre_dicho")
+        marca = " ⚠️ elegí cuál" if it.get("estado") == "elegir" else " ⚠️ no está en Zafiro" if it.get("estado") in ("no_encontrado", "id_no_esta") else ""
+        filas.append(f"📦 {pref}<b>{_h.escape(nombre) if nombre else falta}</b>{marca}")
+        if it.get("conflicto_nombre"):
+            filas.append(f"⚠️ Dijiste «{_h.escape(it['conflicto_nombre'])}», pero ese ID es otro artículo.")
+        filas.append(f"ID {_h.escape(it['id']) if it.get('id') else falta} · Cód. {_h.escape(it['codigo']) if it.get('codigo') else falta}")
+        if "pedir" in it:
+            filas.append(f"Reponer: <b>{it['pedir']}</b>")
+        if "zafiro" in it or "fisico" in it or "pedir" not in it:
+            prop = " ⚠️ propuesto, confirmalo" if "fisico" in it.get("propuestos", []) else ""
+            filas.append(f"Zafiro: <b>{it.get('zafiro', '❓')}</b> · Físico: <b>{it.get('fisico', '❓')}</b>{prop}")
+        if it.get("faltan"):
+            filas.append(f"➡️ Faltan <b>{it['faltan']}</b>")
+        if it.get("sobran"):
+            filas.append(f"➡️ Sobran <b>{it['sobran']}</b>")
+        if it.get("conflicto"):
+            c = it["conflicto"]
+            filas.append(f"⚠️ Dijiste que faltan {c['dicho']}, pero de {it['zafiro']} a {it['fisico']} faltan {c['cuenta']}.")
+        for extra in ("donde", "ingreso"):
+            if it.get(extra):
+                filas.append(("Dónde busqué: " if extra == "donde" else "Último ingreso: ") + _h.escape(it[extra]))
+        if it.get("equipo") and not it.get("donde"):
+            filas.append("Lo buscó todo el equipo")
+        for o in it.get("observaciones", []):
+            filas.append("📝 " + _h.escape(o))
+        for d in it.get("dudas", []):
+            filas.append("⚠️ " + _h.escape(d))
+    filas.append(f"<span style='opacity:.6'>🗣️ Dijiste: {_h.escape(r['frase'])}</span>")
+    return '<div class="wa-in"><div class="wa-b wa-bot">' + "<br>".join(filas) + "</div></div>"
+
+
+def _dic(f, *a) -> None:
+    import dictado
+    e = st.session_state[CLAVE]
+    f(e["dict"], *a)
+    e["editando"] = None
+
+
+def _tipo_dictado(t: str) -> None:
+    st.session_state[CLAVE]["dict"]["tipo"] = t
+
+
+def _editar_campo(i: int, campo: str) -> None:
+    e = st.session_state[CLAVE]
+    e["editando"] = (i, campo)
+    nombre = dict(CAMPOS_DICTADO)[campo]
+    e["hist"].append(("bot", f"✏️ {nombre}: escribilo o dictalo." + (" Solo números." if campo != "nombre" else "")))
+
+
+def _confirmar_cuenta(i: int, usar_cuenta: bool) -> None:
+    it = st.session_state[CLAVE]["dict"]["items"][i]
+    c = it.pop("conflicto", None)
+    if c and usar_cuenta:
+        it["faltan_dicho"] = str(c["cuenta"])
+    elif c:
+        it["faltan"] = c["dicho"]  # se deja lo que dijo, a propósito
+        it["faltan_forzado"] = True
+
+
+def _sacar_propuesta(i: int) -> None:
+    st.session_state[CLAVE]["dict"]["items"][i].pop("propuestos", None)
+
+
+def _al_enter_dictado(e: dict, texto: str) -> None:
+    """Con la tarjeta a la vista: un dato que se estaba editando, o una corrección dicha ('no, el físico es 5')."""
+    import copy
+
+    import dictado
+    texto = (texto or "").strip()
+    if not texto:
+        return
+    r = e["dict"]
+    e["hist"].append(("yo", texto))
+    if e.get("editando"):
+        i, campo = e.pop("editando")
+        if campo != "nombre" and not _cifras_ok(texto):
+            e["hist"].append(("bot", "Ahí van solo números 🙈 Probá de nuevo con ✏️."))
+            return
+        dictado.poner(r, i, campo, texto, _buscar)
+        return
+    antes = copy.deepcopy(r)
+    dictado.corregir(r, texto, _buscar)
+    if r == antes:
+        e["hist"].append(("bot", "No entendí qué cambiar 🙈 Tocá ✏️ en el dato o decilo de otra forma."))
+
+
+def _cifras_ok(texto: str) -> bool:
+    import dictado
+    return bool(dictado.palabras_a_cifras(texto).replace(" ", "").isdigit())
+
+
+def _seguir_dictado() -> None:
+    """Lo verificado pasa al reporte (mismos campos que el formulario) y sigue el resumen para enviar."""
+    import dictado
+    import seccion_german
+    e = st.session_state[CLAVE]
+    r = e["dict"]
+    if dictado.pendientes(r):
+        return
+    prods = [dictado.a_producto(it, r["tipo"]) for it in r["items"]]
+    e["tipo"] = next(t for t in seccion_german.TIPOS_CON_PRODUCTOS if ("repos" in t.lower()) == (r["tipo"] == "reposicion"))
+    e["items"], e["prod"], e["mensaje"] = prods[:-1], prods[-1], ""
+    e["hist"].append(("yo", "✅ Está bien"))
+    e["editando"] = None
+    _resumir(e)
+
+
+def _tarjeta_botones(e: dict) -> None:
+    import dictado
+    r = e["dict"]
+    if e.get("editando"):
+        return
+    if not r.get("tipo"):
+        cols = st.columns(3)
+        for col, (t, rot) in zip(cols, TIPO_DICTADO.items()):
+            col.button(rot, key=f"chat_g_dt_{t}", width="stretch", on_click=_tipo_dictado, args=(t,))
+    for i, it in enumerate(r["items"]):
+        for j, z in enumerate(it.get("candidatos", [])):
+            st.button(f"{j + 1}. {_nombre_de(z)}", key=f"chat_g_d{i}_c{j}", width="stretch", on_click=_dic, args=(dictado.elegir, i, z))
+        if it.get("conflicto"):
+            c = it["conflicto"]
+            st.button(f"Usar {c['cuenta']} (la cuenta)", key=f"chat_g_d{i}_cc", width="stretch", on_click=_confirmar_cuenta, args=(i, True))
+            st.button(f"Dejar {c['dicho']} como dije", key=f"chat_g_d{i}_cd", width="stretch", on_click=_confirmar_cuenta, args=(i, False))
+        if "fisico" in it.get("propuestos", []):
+            st.button(f"✅ Sí, físico {it['fisico']}", key=f"chat_g_d{i}_pf", width="stretch", on_click=_sacar_propuesta, args=(i,))
+        cols = st.columns(len(CAMPOS_DICTADO))
+        for col, (campo, rot) in zip(cols, CAMPOS_DICTADO):
+            col.button("✏️ " + rot, key=f"chat_g_d{i}_e_{campo}", width="stretch", on_click=_editar_campo, args=(i, campo))
+    falta = dictado.pendientes(r)
+    st.button("✅ Está bien, seguir" if not falta else "Falta: " + ", ".join(falta), key="chat_g_d_ok", type="primary", width="stretch",
+              disabled=bool(falta), on_click=_seguir_dictado)
+    st.button("🗑️ Empezar de nuevo", key="chat_g_d_no", width="stretch",
+              on_click=lambda: avanzar(st.session_state[CLAVE], "cancelar") or st.session_state[CLAVE].update(paso="tipo", dict=None))
+
+
 def _al_enter(persona: dict) -> None:
     e = st.session_state[CLAVE]
     texto = st.session_state.get("chat_g_txt", "")
@@ -993,6 +1162,16 @@ def _al_enter(persona: dict) -> None:
                 e["hist"].append(("bot", "⚠️ No pude conectar con la planilla. Probá de nuevo en unos segundos."))
                 return
         e["agregando"] = None
+        st.session_state["chat_g_txt"] = ""
+        return
+    if e["paso"] == "verificar":
+        _al_enter_dictado(e, texto)
+        st.session_state["chat_g_txt"] = ""
+        return
+    import dictado as _dic_mod
+    manual = st.session_state.pop("chat_g_envio_manual", False)
+    if e["paso"] in ("tipo", "producto") and _dic_mod.parece(texto, e["paso"]) and (e["paso"] == "tipo" or manual or len(texto.split()) >= 8):
+        _empezar_dictado(e, texto)  # en "producto" la pausa al escribir dispara una búsqueda: la frase entra con ➤ o ya larga
         st.session_state["chat_g_txt"] = ""
         return
     if e["paso"] == "producto":
@@ -1247,6 +1426,9 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
                 st.button("📤 Enviar a Germán", key="chat_g_t_fin_enviar", width="stretch", on_click=_fin_enviar, args=(persona,))
             st.button("🗑️ Descartar", key="chat_g_t_fin_descartar", width="stretch", on_click=_finalizar)
             st.button("↩️ Seguir", key="chat_g_t_fin_seguir", width="stretch", on_click=_fin_seguir)
+        elif e["paso"] == "verificar" and e.get("dict"):
+            st.markdown(_tarjeta(e), unsafe_allow_html=True)
+            _tarjeta_botones(e)
         elif e["paso"] == "tipo":
             import seccion_german
             for i, t in enumerate(_tipos()):
@@ -1292,7 +1474,7 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
                              label_visibility="collapsed", on_change=_al_foto)
         c_txt.text_input("Escribí tu respuesta y tocá Enter", key="chat_g_txt", on_change=_al_enter, args=(persona,),
                          placeholder="Escribí un mensaje…", label_visibility="collapsed")
-        c_env.button("➤", key="chat_g_enviar", on_click=_al_enter, args=(persona,), help="Enviar")
+        c_env.button("➤", key="chat_g_enviar", on_click=lambda: st.session_state.update(chat_g_envio_manual=True) or _al_enter(persona), help="Enviar")
     _cursor_en_la_caja(e["paso"])
 
 
