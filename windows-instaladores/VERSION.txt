@@ -1,1 +1,1 @@
-27/12/2026 - v2 (Clientes entra aunque falle la comprobacion de internet)
+27/12/2026 - v3: usa Chrome (o Edge), ventanas maximizadas, Clientes con su icono, todo en una carpeta

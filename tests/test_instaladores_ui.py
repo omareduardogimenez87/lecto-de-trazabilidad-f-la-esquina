@@ -1,32 +1,61 @@
+import base64
 import io
+import re
 import zipfile
 
 import instaladores_ui as iu
 
+BATS = sorted(iu.CARPETA.glob("*.bat"))
+
 
 def test_hay_instaladores_en_el_repo():
     assert iu.disponible()
+    nombres = {p.name for p in BATS}
+    for link in ("Mostrador", "Mostrador Web", "Caja", "Trazabilidad", "Precios Salon-Repo", "Clientes", "App Principal"):
+        assert f"Instalar {link}.bat" in nombres and f"Quitar {link}.bat" in nombres
+    assert not (iu.CARPETA / "Chrome").exists() and not (iu.CARPETA / "Edge").exists()  # una sola carpeta (Edu, 27/12/2026)
 
 
-def test_zips_de_cada_navegador():
-    for nav in iu.NAVEGADORES:
-        z = iu.zips_de.__wrapped__(nav) if hasattr(iu.zips_de, "__wrapped__") else iu.zips_de(nav)
-        assert set(z) == {"todos", *iu.LINKS.values()}
-        nombres = zipfile.ZipFile(io.BytesIO(z["Caja"])).namelist()
-        assert nombres == [f"Desinstalar-Caja-{nav}.bat", f"Instalar-Caja-{nav}.bat"]
-        todos = zipfile.ZipFile(io.BytesIO(z["todos"])).namelist()
-        assert f"{nav}/Instalar-Clientes-{nav}.bat" in todos and "LEEME.md" in todos
+def test_un_solo_zip_con_todos_en_una_carpeta():
+    z = zipfile.ZipFile(io.BytesIO(iu.zip_de_todos.__wrapped__()))
+    nombres = z.namelist()
+    assert all(n.startswith(iu.NOMBRE_ZIP + "/") and n.count("/") == 1 for n in nombres)  # sin subcarpetas
+    assert f"{iu.NOMBRE_ZIP}/Instalar Clientes.bat" in nombres and f"{iu.NOMBRE_ZIP}/LEEME.md" in nombres
+    assert f"{iu.NOMBRE_ZIP}/VERSION.txt" in nombres
 
 
 def test_los_bat_usan_split_de_texto_no_de_caracteres():
     """Bug del 26/12: .Split('#PS#') en PowerShell 5.1 corta por cada letra '#', 'P' y 'S' (falla en Windows 10)."""
-    import re
-    for bat in iu.CARPETA.glob("*/*.bat"):
-        cabecera = bat.read_text(encoding="ascii").split("#PS#")[0]
+    for bat in BATS:
+        crudo = bat.read_bytes()
+        cabecera = crudo.decode("ascii").split("#PS#")[0]
         assert ".Split(" not in cabecera, bat.name
-        if bat.name.startswith("Instalar-"):
+        if bat.name.startswith("Instalar "):
             assert "-split" in cabecera, bat.name
-            assert b"\r\n" in bat.read_bytes() and b"\n" not in bat.read_bytes().replace(b"\r\n", b"")
+        assert b"\r\n" in crudo and b"\n" not in crudo.replace(b"\r\n", b""), bat.name
+
+
+def _lanzador(bat, nombre):
+    m = re.search(r'W "%s" "([^"]+)"' % re.escape(nombre), bat.read_text(encoding="ascii"))
+    return base64.b64decode(m.group(1)).decode()
+
+
+def test_lanzadores_maximizados_con_chrome_primero_y_clientes_en_pantalla_completa():
+    for bat in BATS:
+        if not bat.name.startswith("Instalar "):
+            continue
+        for l in re.findall(r'W "(abrir-[^"]+\.bat)"', bat.read_text(encoding="ascii")):
+            t = _lanzador(bat, l)
+            assert t.index("Chrome") < t.index("msedge"), l  # Chrome primero, Edge de respaldo
+            assert 'start "" /max' in t and "--start-maximized" in t and "--user-data-dir" in t, l
+            if l == "abrir-clientes.bat":
+                assert "--app=" in t and "--start-fullscreen" in t and "--kiosk" not in t  # app: la ventana lleva su propio ícono
+
+
+def test_clientes_con_icono_propio_y_pantalla_que_entra_igual():
+    t = _lanzador(iu.CARPETA / "Instalar Clientes.bat", "pantalla-inicio.html")
+    assert 'rel="icon"' in t and "gstatic" in t  # ícono amarillo en la barra de tareas; entra aunque falle la comprobación
+    assert iu.version() and "v3" in iu.version()
 
 
 def test_celular_un_icono_y_un_link_por_cada_uno():
@@ -47,11 +76,3 @@ def test_datos_celular_por_link(monkeypatch):
         assert lp.datos_celular()["clave"] == clave, param
     monkeypatch.setattr(lp.st, "query_params", {})
     assert lp.datos_celular()["clave"] == "principal"
-
-
-def test_version_y_clientes_con_la_pantalla_nueva():
-    import base64, re
-    assert iu.version()
-    for bat in iu.CARPETA.glob("*/Instalar-*Clientes-*.bat"):
-        m = re.search(r'W "pantalla-inicio.html" "([^"]+)"', bat.read_text(encoding="ascii"))
-        assert "gstatic" in base64.b64decode(m.group(1)).decode(), bat.name  # versión que entra igual si falla la comprobación
