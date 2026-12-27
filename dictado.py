@@ -109,6 +109,19 @@ def _tipo_de(u: str) -> str | None:
     return min(hallados)[1] if hallados else None
 
 
+def tipo_libre(frase: str) -> tuple[str, str] | None:
+    """Frases que dicen el tipo de reporte y después el mensaje: «tengo una sugerencia: poner sillas», «pedido de insumos: ...».
+    Devuelve (palabra clave del tipo, mensaje) o None. Los faltantes, sobrantes, reposición y haberes tienen su propia tarjeta."""
+    t = (frase or "").strip()
+    u = sin_acentos(t)
+    m = re.match(r"\s*(?:(?:quiero|queria|tengo|dejame|anotame|cargame|carga|carga en|manda|mandale|hace|haceme)\s+)*(?:(?:una|un|el|la|de|en|para)\s+)*"
+                 r"(?:(?:pedido|pedir|pedi|reposicion|repo)\s+(?:de\s+)?)?(sugerencia|insumos?|datos? (?:de )?clientes?|otro)\b[\s:,.\-]*(?:(?:de|que|para|es|en)\s+)?", u)
+    if not m or len(u[m.end():].split()) < 2:
+        return None
+    clave = "sugerencia" if m.group(1) == "sugerencia" else "insumos" if m.group(1).startswith("insumo") else "otro" if m.group(1) == "otro" else "zafiro"
+    return clave, t[m.end():].strip()
+
+
 def parece(frase: str, paso: str = "tipo") -> bool:
     """¿Es una frase dictada de corrido (y no una respuesta suelta)? En el menú alcanza con decir qué es o dar un dato con su
     nombre; con el artículo ya pedido, hace falta un dato con nombre (ID, código, Zafiro, físico)."""
@@ -119,7 +132,7 @@ def parece(frase: str, paso: str = "tipo") -> bool:
     if es_haberes(u) and re.search(r"\d", u):
         return paso == "tipo"
     dato = bool(re.search(r"\b(?:id|codigo|zafiro|fisico)\b\D{0,25}\d", u) or re.search(r"\d\D{0,12}\b(?:en zafiro|fisic\w*)", u))
-    return dato or (paso == "tipo" and _tipo_de(u) is not None and len(t.split()) >= 3)
+    return dato or (paso == "tipo" and _tipo_de(u) is not None and len(t.split()) >= 2)
 
 
 # ------------------------------------------------------------------------------------------------- campos sueltos

@@ -1508,6 +1508,16 @@ def _al_enter(persona: dict) -> None:
         st.session_state["chat_g_txt"] = ""
         return
     import dictado as _dic_mod
+    if e["paso"] == "tipo" and not e.get("libre") and (libre := _dic_mod.tipo_libre(texto)):
+        clave, mensaje = libre  # "tengo una sugerencia: ...": ya se sabe el tipo, se salta el menú
+        tipo = next((t for t in _tipos() if clave in t.lower() or (clave == "zafiro" and "zafiro" in t.lower())), None)
+        if tipo and tipo not in _con_productos():
+            _snap(e)
+            e["hist"].append(("yo", texto))
+            e["tipo"], e["prod"], e["items"], e["mensaje"] = tipo, {}, [], mensaje
+            _resumir(e)
+            st.session_state["chat_g_txt"] = ""
+            return
     manual = st.session_state.pop("chat_g_envio_manual", False)
     if e["paso"] in ("tipo", "producto") and _dic_mod.parece(texto, e["paso"]) and (e["paso"] == "tipo" or manual or len(texto.split()) >= 8):
         _empezar_dictado(e, texto)  # en "producto" la pausa al escribir dispara una búsqueda: la frase entra con ➤ o ya larga
