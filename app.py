@@ -970,6 +970,7 @@ def _entrar_por_dibujo(persona: str | None) -> None:
 
 def _salir_del_perfil() -> None:
     st.session_state["borrar_ficha"] = True  # la compu deja de recordar el perfil
+    st.session_state["borrar_persona"] = True
     en_linea.salir()  # deja de figurar en línea enseguida
     for k in ("entro", "perfil", "precios_ok", "solo_precios", "farmaceutica_ok", "german_ok", "validar_ok",
               "clave_ingresada", "usuario", "modo_trazabilidad", "modo_precios", "modo_german",
@@ -984,12 +985,37 @@ def _salir_del_perfil() -> None:
 # nuevo. Ahora al entrar queda una ficha firmada (12 h) en la dirección y en el navegador de esa compu; al volver,
 # entra solo. Se borra con Salir y deja de valer si se cambia la contraseña.
 _FICHA = "trz_ficha"  # nombre de la cookie (la ficha firmada)
+# 27/12/2026: el marco donde corre el código (srcdoc con sandbox) NO puede mover la página (location.replace queda
+# bloqueado), así que la ficha guardada en el celular se pasa por un campo escondido de Streamlit, como la clave.
 SCRIPT_RECORDAR = """<script>try{
-const p=window.parent, f=p.localStorage.getItem('trz_ficha'), t=+(p.sessionStorage.getItem('trz_intento')||0);
-if(f && Date.now()-t>20000){
-  p.sessionStorage.setItem('trz_intento', String(Date.now()));
-  const u=new URL(p.location.href); u.searchParams.set('f', f); p.location.replace(u.toString());
-}}catch(e){}</script>"""
+const p=window.parent, d=p.document, f=p.localStorage.getItem('trz_ficha');
+if(f){let n=0; const t=setInterval(()=>{
+  const i=d.querySelector('.st-key-ficha_celu input');
+  if(!i&&++n<60) return; clearInterval(t);
+  if(!i||i.dataset.hecho) return; i.dataset.hecho='1';
+  Object.getOwnPropertyDescriptor(p.HTMLInputElement.prototype,'value').set.call(i,f);
+  i.dispatchEvent(new p.Event('input',{bubbles:true}));
+  i.dispatchEvent(new p.KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));
+  i.blur();
+},200);}
+}catch(e){}</script>"""
+# Pasar de un link a otro sin elegir el avatar de nuevo (Edu, 27/12/2026): el nombre de la última persona queda en el
+# celular (no es una clave: es lo mismo que tocar su avatar) y el link de destino la usa solo si esa persona está
+# habilitada ahí. La app principal y Archivados siguen con su clave; Clientes no tiene persona.
+SCRIPT_PERSONA = """<script>try{
+const p=window.parent, d=p.document, v=p.localStorage.getItem('trz_persona');
+if(v){let n=0; const t=setInterval(()=>{
+  const i=d.querySelector('.st-key-persona_celu input');
+  if(!i&&++n<60) return; clearInterval(t);
+  if(!i||i.dataset.hecho) return; i.dataset.hecho='1';
+  Object.getOwnPropertyDescriptor(p.HTMLInputElement.prototype,'value').set.call(i,v);
+  i.dispatchEvent(new p.Event('input',{bubbles:true}));
+  i.dispatchEvent(new p.KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));
+  i.blur();
+},200);}
+}catch(e){}</script>"""
+SCRIPT_BORRAR_PERSONA = """<script>try{window.parent.localStorage.removeItem('trz_persona')}catch(e){}</script>"""
+SCRIPT_BORRAR_FICHA = """<script>try{window.parent.localStorage.removeItem('trz_ficha')}catch(e){}</script>"""
 _COOKIE = "path=/; max-age=%d; samesite=none; secure" % (perfiles.HORAS_RECORDAR * 3600)
 _acaba_de_salir = st.session_state.pop("borrar_ficha", False)
 if _acaba_de_salir:
@@ -997,22 +1023,28 @@ if _acaba_de_salir:
     components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}=; path=/; max-age=0; samesite=none; secure'}}catch(e){{}}"
                     f"try{{window.parent.localStorage.removeItem('{_FICHA}')}}catch(e){{}}</script>",
                     height=0)
+def _entrar_con_ficha(origen: str | None, del_celu: bool = False) -> bool:
+    """Entra con una ficha firmada y vigente (cookie o guardada en el celular). Devuelve si entró."""
+    nombre = perfiles.leer_ficha(origen, secretos())
+    if nombre in CLAVES_PERFILES and (nombre in PERFILES_LINK_PRINCIPAL
+                                      or links_propios.activo(links_propios.MOSTRADOR)
+                                      or links_propios.activo(links_propios.PRECIOS)):
+        st.session_state.update(perfiles.al_entrar(nombre, perfiles.persona_de_ficha(origen)))
+        if del_celu:
+            st.session_state["recordar"] = True  # vino de "Recordarme": se renueva por otros 90 días
+        return True
+    return False
+
+
+def _ficha_del_celu() -> None:
+    """Llega por el campo escondido (lo llena el código de SCRIPT_RECORDAR con lo guardado en el celular)."""
+    if not _entrar_con_ficha(st.session_state.get("ficha_celu"), True):
+        st.session_state["ficha_mala"] = True  # vencida o anulada: se borra del celular
+
+
 if CLAVES_PERFILES and not st.session_state.get("entro") and not st.session_state.get("ficha_leida"):
     st.session_state["ficha_leida"] = True  # solo al abrir; después de Salir no vuelve a entrar sola
-    _nombre_ficha, _persona_ficha = None, None
-    # 26/12/2026 (Edu, urgente): en el celu instalado la cookie no llega (la app corre dentro de otro marco), así que
-    # la ficha también queda guardada en el celular (localStorage) y, si hay, vuelve en la dirección como ?f=.
-    _de_celu = st.query_params.get("f")
-    st.query_params.pop("f", None)
-    for _origen in (_de_celu, st.context.cookies.get(_FICHA)):
-        if not _nombre_ficha and perfiles.leer_ficha(_origen, secretos()):
-            _nombre_ficha, _persona_ficha = perfiles.leer_ficha(_origen, secretos()), perfiles.persona_de_ficha(_origen)
-            if _origen == _de_celu:
-                st.session_state["recordar"] = True  # vino de "Recordarme": se renueva por otros 90 días
-    if _nombre_ficha in CLAVES_PERFILES and (_nombre_ficha in PERFILES_LINK_PRINCIPAL
-                                             or links_propios.activo(links_propios.MOSTRADOR)
-                                             or links_propios.activo(links_propios.PRECIOS)):
-        st.session_state.update(perfiles.al_entrar(_nombre_ficha, _persona_ficha))
+    _entrar_con_ficha(st.context.cookies.get(_FICHA))
 # Verificador de precios con enlace propio (?verificador), sin contraseña (Edu, 18/12/2026): solo consultar.
 CONSULTA_PUBLICA = links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro")  # ?consulta: solo el precio
 VERIFICADOR_PUBLICO = (CONSULTA_PUBLICA or links_propios.activo(links_propios.PRECIOS)) and not st.session_state.get("entro")
@@ -1054,7 +1086,12 @@ if (CLAVES_PERFILES and not st.session_state.get("entro") and not VERIFICADOR_PU
                     ".accesos-links img { width: 100%; height: auto; border-radius: 1.1rem; box-shadow: 0 2px 8px #0003; }</style>",
                     unsafe_allow_html=True)
     components.html(SCRIPT_CLAVE_SOLA, height=0)
-    components.html(SCRIPT_RECORDAR, height=0)
+    if not _acaba_de_salir:
+        with st.container(key="ficha_celu_caja"):
+            st.text_input("ficha", key="ficha_celu", label_visibility="collapsed", on_change=_ficha_del_celu)
+        st.markdown("<style>.st-key-ficha_celu_caja{position:absolute;left:-9999px;height:0;overflow:hidden}</style>",
+                    unsafe_allow_html=True)
+        components.html(SCRIPT_BORRAR_FICHA if st.session_state.pop("ficha_mala", False) else SCRIPT_RECORDAR, height=0)
     st.stop()
 
 PERFIL = st.session_state.get("perfil") if CLAVES_PERFILES else None
@@ -1076,6 +1113,16 @@ if PERFIL and not st.session_state.get("ficha_puesta"):  # recién entró con la
                     else f"window.parent.localStorage.removeItem('{_FICHA}')")
         components.html(f"<script>for(const d of [window.parent.document,document])try{{d.cookie='{_FICHA}={_ficha}; {_cookie}'}}catch(e){{}}"
                         f"try{{{_guardar}}}catch(e){{}}</script>", height=0)
+_acaba_de_salir_persona = bool(st.session_state.pop("borrar_persona", False))
+if _acaba_de_salir_persona:
+    st.session_state.pop("persona_guardada", None)
+    components.html(SCRIPT_BORRAR_PERSONA, height=0)
+else:
+    _persona_ahora = st.session_state.get(quien_sos.ACTIVA) or st.session_state.get("pl_quien")
+    if _persona_ahora and _persona_ahora != st.session_state.get("persona_guardada") and _persona_ahora in quien_sos.cargar_usuarios():
+        st.session_state["persona_guardada"] = _persona_ahora
+        components.html(f"<script>try{{window.parent.localStorage.setItem('trz_persona',{json.dumps(_persona_ahora)})}}catch(e){{}}</script>",
+                        height=0)
 # Lo que es de un perfil sin contraseña cargada todavía se sigue viendo como antes (con su clave de adentro).
 _DUENO = {"registros": "Farmacéuticas", "bandeja": "Germán", "validar": "Omar"}
 
@@ -1290,6 +1337,16 @@ if (window.parent.innerWidth <= 800) {
 </script>""".replace("__NONCE__", str(time.time())), height=0)  # contenido distinto cada vez: se vuelve a ejecutar
 
 
+def _persona_del_celu(habilitadas: tuple, prefijo: str, al_elegir) -> None:
+    """Igual que tocar el avatar de esa persona, pero solo si está habilitada en este link."""
+    persona = st.session_state.get("persona_celu")
+    if persona and persona in habilitadas:
+        st.session_state[prefijo] = persona
+        st.session_state[quien_sos.ACTIVA] = persona
+        if al_elegir:
+            al_elegir(persona)
+
+
 def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_precios_entrar", al_elegir=None) -> None:
     """Precios Equipo Mitre (Edu, 24/12/2026): lo primero que pide es iniciar sesión. Atrás, la pantalla difusa y
     quieta con el ícono 🔑; al tocar el avatar (sin clave) arranca todo: escáner, Asistente y menú."""
@@ -1347,6 +1404,13 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
             _gente_s = quien_sos.cargar_usuarios()
             quienes = {n: _gente_s[n] for n in links_propios.personas_precios() if n in _gente_s}
             al_elegir = _entrar_por_dibujo
+        if not _acaba_de_salir_persona:  # entra solo con la persona de otro link, si está habilitada acá
+            with st.container(key="persona_celu_caja"):
+                st.text_input("persona", key="persona_celu", label_visibility="collapsed", on_change=_persona_del_celu,
+                              args=(tuple(quienes), prefijo, al_elegir))
+            st.markdown("<style>.st-key-persona_celu_caja{position:absolute;left:-9999px;height:0;overflow:hidden}</style>",
+                        unsafe_allow_html=True)
+            components.html(SCRIPT_PERSONA, height=0)
         quien_sos.botones(quienes, prefijo, al_elegir=al_elegir, titulo="Tocá tu nombre")
         if prefijo == "pl_quien":  # ?mostrador: "Otro" pide el nombre (Edu, 26/12/2026)
             planilla_simple.formulario_otro()
@@ -1354,6 +1418,7 @@ def _pantalla_iniciar_sesion(quienes: dict | None = None, prefijo: str = "pl_pre
 
 def _salir_de_planilla() -> None:
     """Salir de ?mostrador / ?planilla-trazabilidad: vuelve a la pantalla de Iniciar sesión."""
+    st.session_state["borrar_persona"] = True
     for k in [k for k in st.session_state if str(k) in ("pl_quien", "persona_activa", "pl_escaner", "pl_reporte") or re.match(r"(pl_quien|activa)_", str(k))]:
         st.session_state.pop(k, None)
 
