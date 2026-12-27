@@ -150,6 +150,29 @@ def icono_pestana() -> str | None:
     return None
 
 
+# Acceso directo del celular (Edu, 27/12/2026): cada link se deja en la pantalla de inicio con su nombre y su ícono de color.
+# clave de ícono -> (nombre en el celular, query del link, nombres del link en la URL)
+CELULAR = {
+    "principal": ("App La Esquina", "", ()),
+    "mostrador": ("Mostrador", "?mostrador", MOSTRADOR),
+    "mostrador_web": ("Mostrador Web", "?mostrador-web", WEB),
+    "caja": ("Caja", "?caja", CAJA),
+    "planilla_trazabilidad": ("Trazabilidad", "?planilla-trazabilidad", PLANILLA),
+    "precios_equipo_mitre": ("Precios Salón/Repo", "?consulta-precios", PRECIOS),
+    "consulta_clientes": ("Consulta Clientes", "?consulta-clientes", CLIENTES),
+}
+
+
+def datos_celular() -> dict:
+    """Nombre, ícono (static/cel_<clave>_192|512.png) y dirección de inicio del link abierto, para el manifest del celular.
+    Sin ninguno de los links propios es la app principal. Mostrador Web y Caja van antes que Precios (comparten su formato)."""
+    for clave in ("mostrador_web", "caja", "mostrador", "planilla_trazabilidad", "consulta_clientes", "precios_equipo_mitre"):
+        nombre, query, nombres = CELULAR[clave]
+        if activo(nombres):
+            return {"clave": clave, "nombre": nombre, "query": query}
+    return {"clave": "principal", "nombre": CELULAR["principal"][0], "query": ""}
+
+
 # Color de cada link (el mismo del ícono, herramientas/armar_iconos_links.py) y estilo de la bienvenida: letra de la web de
 # Farmacia La Esquina (parecida a Plus Jakarta Sans, a ojo; licencia libre OFL) en el color del link y con borde negro fino.
 COLORES = {"mostrador_web": "#1E8C50", "caja": "#F07D1E", "mostrador": "#7B3FA0", "planilla_trazabilidad": "#42A5F5",

@@ -487,30 +487,31 @@ components.html(barra.SCRIPT, height=0)
 # Ícono para "Agregar a la pantalla de inicio" del celular (Streamlit no trae opción para esto).
 # En Streamlit Cloud la app corre dentro de otra página (la de afuera trae el ícono rojo de
 # Streamlit), así que se cambia el ícono y el manifest en las dos: la de la app y la de afuera.
+_CEL = links_propios.datos_celular()  # Edu, 27/12/2026: cada link con su nombre, su ícono de color y su propia dirección de inicio
 if ICONO_CELULAR.exists():
     components.html(
         f"""<script>
-        const DATA = "data:image/png;base64,{en_base64(ICONO_CELULAR)}";
+        const CEL = {json.dumps(_CEL)};
         const app = window.parent;
-        const icono = n => new URL("app/static/icono_" + n + ".png", app.location.href).href;
+        const icono = n => new URL("app/static/cel_" + CEL.clave + "_" + n + ".png", app.location.href).href;
         function aplicar(w) {{
             const doc = w.document;
             for (const rel of ["apple-touch-icon", "icon", "shortcut icon"]) {{
                 doc.querySelectorAll(`link[rel="${{rel}}"]:not([data-celular])`).forEach(l => l.remove());
                 let link = doc.querySelector(`link[rel="${{rel}}"][data-celular]`);
                 if (!link) {{ link = doc.createElement("link"); link.rel = rel; link.dataset.celular = "1"; doc.head.appendChild(link); }}
-                link.href = rel === "apple-touch-icon" ? icono(512) : DATA;
+                link.href = rel === "apple-touch-icon" ? icono(512) : icono(192);
             }}
             for (const name of ["apple-mobile-web-app-title", "application-name"]) {{
                 let meta = doc.querySelector(`meta[name="${{name}}"]`);
                 if (!meta) {{ meta = doc.createElement("meta"); meta.name = name; doc.head.appendChild(meta); }}
-                meta.content = "App Compa IA F La Esquina";
+                meta.content = CEL.nombre;
             }}
-            // Manifest propio (Android usa este para el ícono del acceso directo).
+            // Manifest propio de cada link (Android usa este para el nombre y el ícono del acceso directo).
             if (!doc.querySelector('link[rel="manifest"][data-celular]')) {{
-                const inicio = w.location.origin + w.location.pathname;
+                const inicio = w.location.origin + w.location.pathname + CEL.query;
                 const manifest = {{
-                    name: "App Compa IA F La Esquina", short_name: "App Compa IA",
+                    id: inicio, name: CEL.nombre, short_name: CEL.nombre,
                     start_url: inicio, scope: w.location.origin + "/", display: "standalone",
                     background_color: "#F8FBEA", theme_color: "#8B5A9E",
                     icons: [192, 512].map(n => ({{ src: icono(n), sizes: n + "x" + n, type: "image/png", purpose: "any" }})),

@@ -16,6 +16,7 @@ LINKS = {
     "precios_equipo_mitre": ((233, 84, 140), "PRECIOS SALÓN\n/REPO"),    # rosa (Edu, 26/12/2026)
     "planilla_trazabilidad": ((66, 165, 245), "PLANILLA"),  # celeste (Edu, 26/12/2026)
     "consulta_clientes": ((245, 190, 20), "CLIENTES"),      # amarillo
+    "principal": ((176, 38, 48), "APP"),                     # bordó: la app completa de Omar y Germán ROC (Edu, 26/12/2026)
 }
 
 
@@ -35,10 +36,10 @@ def caja_registradora(d: ImageDraw.ImageDraw, lado: int, tinta) -> None:
     d.ellipse([46 * u, 64 * u, 54 * u, 69 * u], fill=tinta)
 
 
-def icono(color, rotulo, lado=512, dibujo="cruz") -> Image.Image:
+def icono(color, rotulo, lado=512, dibujo="cruz", cuadrado=False) -> Image.Image:
     im = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, lado - 1, lado - 1], radius=lado // 5, fill=color + (255,))
+    d.rounded_rectangle([0, 0, lado - 1, lado - 1], radius=0 if cuadrado else lado // 5, fill=color + (255,))
     if dibujo == "caja":  # Edu, 26/12/2026: Caja lleva una caja registradora
         capa = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
         caja_registradora(ImageDraw.Draw(capa), lado, (255, 255, 255, 255))
@@ -73,5 +74,16 @@ def armar(*carpetas: Path) -> None:
             grande.save(carpeta / f"{nombre}.ico", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
 
 
+def armar_celular() -> None:
+    """Íconos del acceso directo del celular (Edu, 27/12/2026): cuadrados y sin transparencia (iPhone rellena de negro lo
+    transparente; el sistema les pone su propia máscara redonda). Van a static/ (se sirven en app/static/)."""
+    carpeta = RAIZ / "static"
+    for nombre, (color, rotulo) in LINKS.items():
+        grande = icono(color, rotulo, 512, "caja" if nombre == "caja" else "cruz", cuadrado=True).convert("RGB")
+        grande.save(carpeta / f"cel_{nombre}_512.png")
+        grande.resize((192, 192), Image.LANCZOS).save(carpeta / f"cel_{nombre}_192.png")
+
+
 if __name__ == "__main__":
     armar(RAIZ / "imagenes" / "iconos_links", *[Path(a) for a in sys.argv[1:]])
+    armar_celular()
