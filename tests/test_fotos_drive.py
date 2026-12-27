@@ -141,3 +141,21 @@ def test_formulario_de_reportes_guarda_la_foto_por_el_mismo_camino_que_el_chat()
     at = AppTest.from_function(app).run()
     assert not at.exception and int(at.markdown[0].value.strip("`")) > 0
     assert fr.MARCA == "@fotos" and sg
+
+
+def test_con_drive_caido_la_foto_del_reporte_queda_en_la_planilla(monkeypatch):
+    import fotos_reportes as fr
+    monkeypatch.setattr(fr.registro, "_planilla", None)
+    monkeypatch.setattr(fr, "ARCHIVO", fr.registro.CARPETA / "t_caido.csv")
+    fr.ARCHIVO.unlink(missing_ok=True)
+    fd.configurar("https://script.google.com/x", "k")
+
+    def roto(d):
+        raise OSError("sin internet")
+
+    monkeypatch.setattr(fd, "_llamar", roto)
+    grande, _ = fr.preparar(_foto())
+    fr._leer_trozos.clear()
+    assert fr.guardar("c1", grande) == fr.MARCA
+    assert fr.leer("c1", fr.MARCA) == base64.b64decode(grande)  # quedó en la planilla, no se perdió
+    fr.ARCHIVO.unlink(missing_ok=True)
