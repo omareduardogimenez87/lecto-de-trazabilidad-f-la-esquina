@@ -313,7 +313,12 @@ function colaAhora(){
   }
   const todas = [], vistos = new Set(), a = extra.slice(), b = D.cola.slice();
   while (a.length || b.length) { [a.shift(), b.shift()].forEach(o => { if (o && !vistos.has(o.codigo)) { vistos.add(o.codigo); todas.push(o); } }); }
-  return todas;
+  // Las de último día salen más seguido (una de cada tres), recorriéndolas todas para que no sea siempre la misma.
+  const ult = todas.filter(o => o.tipo === 'ultimos'), resto = todas.filter(o => o.tipo !== 'ultimos');
+  if (!ult.length || !resto.length) return todas;
+  const sal = []; let u = 0, r = 0;
+  while (r < resto.length) { sal.push(resto[r++]); if (r < resto.length) sal.push(resto[r++]); sal.push(ult[u++ % ult.length]); }
+  return sal;
 }
 function enReloj(){ estado = 'reloj'; ver(false); programar(RELOJ_MS, comenzar); }
 function comenzar(){
@@ -416,7 +421,7 @@ function avisarFaltante(o){
 // ---- Oferta grande (solo Clientes): si nadie usa la pantalla durante 3 minutos, una oferta ocupa todo el ancho.
 // Cualquier toque, tecla o escaneo la cierra al instante; no toma el foco: el cursor sigue en el escáner y la primera tecla le llega.
 const GRANDE_ESPERA_MS = __GRANDE__ * 1000, GRANDE_DURA_MS = 15000;
-let actividad = Date.now(), grande = null, grandeT = null, grandeN = 0;
+let actividad = Date.now(), grande = null, grandeT = null, grandeN = 0, grandeBuscando = false;
 function cerrarGrande(volverAlEscaner){
   if (!grande) return;
   const g = grande; grande = null; clearTimeout(grandeT); g.style.opacity = '0'; setTimeout(() => g.remove(), 600);
@@ -424,8 +429,17 @@ function cerrarGrande(volverAlEscaner){
   if (estado === 'grande') enReloj();
 }
 function mostrarGrande(){
-  const p = padre(); if (!p || grande || !D.cola.length) return;
-  const o = D.cola[grandeN++ % D.cola.length];
+  // Solo productos con foto real: si todavía no hay ninguna (o no carga), no sale.
+  const p = padre(); if (!p || grande || grandeBuscando) return;
+  const conFoto = D.cola.filter(o => o.foto); if (!conFoto.length) return;
+  const o = conFoto[grandeN++ % conFoto.length];
+  grandeBuscando = true;
+  const im = new Image();
+  im.onload = () => { grandeBuscando = false; if (!grande && estado !== 'ficha' && !ocupado()) armarGrande(p, o); };
+  im.onerror = () => { grandeBuscando = false; };
+  im.src = o.foto;
+}
+function armarGrande(p, o){
   clearTimeout(timer); estado = 'grande'; ver(false);
   const g = p.createElement('div'); grande = g;
   g.style.cssText = 'position:fixed;z-index:99990;left:0;right:0;top:50%;transform:translateY(-50%);box-sizing:border-box;padding:24px 4vw 46px;display:flex;align-items:center;justify-content:center;gap:5vw;background:linear-gradient(90deg,#fff3e0,#ffffff 45%,#ffebee);box-shadow:0 0 0 100vmax rgba(255,255,255,.72);font-family:Arial,Helvetica,sans-serif;color:#263238;opacity:0;transition:opacity .6s ease;cursor:pointer';
