@@ -3073,6 +3073,14 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas .st-key-encabezado_asistente [data-testid="stMarkdownContainer"] > div { margin-bottom: 0 !important; gap: .45rem !important; }
 .st-key-consultas .st-key-encabezado_asistente [style*="1.2rem"] { font-size: .95rem !important; }
 .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
+/* PC (Edu, 27/12/2026): reloj y QR a la izquierda y el Asistente (encabezado, buscador y accesos rápidos) a su derecha, en vez de
+   debajo: la tarjeta se achica a la mitad y el escáner entra sin deslizar. En el celular sigue como estaba (uno debajo del otro). */
+@media (min-width: 900px) {
+  .st-key-consultas { display: grid !important; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 1rem; align-items: center; }
+  .st-key-consultas > :has(> .st-key-reloj_visible) { grid-column: 1; grid-row: 1 / span 4; }
+  .st-key-consultas > :has(> .st-key-icono_qr) { grid-column: 2; grid-row: 1 / span 4; }
+  .st-key-consultas > :not(:has(> .st-key-reloj_visible)):not(:has(> .st-key-icono_qr)) { grid-column: 3; min-width: 0; }
+}
 </style>"""
 def reloj_se_esconde() -> None:
     """Edu, 24/12/2026: el reloj ya NO se esconde al usar el Asistente (ni al tocar el QR): con el encabezado en un renglón
@@ -3086,7 +3094,7 @@ _RELOJ = """<div id="raiz" style="font-family:Arial,Helvetica,sans-serif;display
  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.85),rgba(255,255,255,.35));box-shadow:0 6px 18px rgba(21,108,118,.18);
  display:flex;flex-direction:column;align-items:center;justify-content:center;color:#156c76;text-align:center">
 <div id="f" style="font-size:19px;font-weight:800;letter-spacing:3px;color:#37474f"></div>
-<div style="line-height:1;margin:2px 0"><span id="h" style="font-size:62px;font-weight:900;letter-spacing:1px"></span><span id="s" style="font-size:20px;font-weight:700;color:#6b7b80"></span></div>
+<div style="line-height:1;margin:2px 0"><span id="h" style="font-size:56px;font-weight:900;letter-spacing:0"></span><span id="s" style="font-size:17px;font-weight:700;color:#6b7b80"></span></div>
 <div id="c" style="font-size:20px;font-weight:700;color:#33691E;min-height:26px"></div>
 <div id="t" style="line-height:1.15;margin-top:2px"><div id="te" style="font-size:12px;font-weight:700;color:#8a5a2b"></div>
 <div id="tf" style="display:none;align-items:center;justify-content:center;gap:6px">
@@ -3170,7 +3178,9 @@ function mostrar(n) {
   try { esquina = !!window.frameElement.closest('.st-key-fila_flechas'); } catch (e) {}
   // En la esquina (Consulta clientes) se achica para entrar en el hueco de la derecha de las flechas: se ajusta al ancho
   // de la columna (celular o PC a pantalla completa).
-  const zEsquina = Math.max(.42, Math.min(.85, (window.innerWidth || 120) / 236));
+  let zAlto = 9;  // en PC el alto de la pantalla manda (Edu, 27/12/2026): el reloj ocupa ~22 % del alto
+  try { if (window.parent.innerWidth >= 900) zAlto = window.parent.innerHeight * .22 / 230; } catch (e) {}
+  const zEsquina = Math.max(.42, Math.min(.85, (window.innerWidth || 120) / 236, zAlto));
   const z = grande ? (esquina ? 1.15 : 1.3) : (enAsistente ? .7 : (esquina ? zEsquina : .71));  // en el recuadro del Asistente va chico, en el mismo renglón
   document.getElementById('raiz').style.zoom = z;
   document.getElementById('atras').style.display = grande ? 'block' : 'none';
@@ -4162,10 +4172,41 @@ ESTILO_FILA_RELOJ = """<style>
 .st-key-fila_flechas { margin-bottom: .4rem; max-width: 40rem; margin-left: auto; margin-right: auto; }  /* en PC, QR y reloj junto al ancho del escáner */
 .st-key-fila_flechas .st-key-reloj_visible { margin-top: -.4rem; }
 .st-key-fila_flechas .st-key-reloj_visible [data-testid="stElementContainer"] { height: auto !important; }  /* que la fila ocupe todo el reloj, con los mini íconos y la nota */
-/* con un QR a la vista, el reloj se abre grande en el centro de la pantalla (vuelve al tocar cualquier otra cosa) */
-.st-key-fila_flechas .st-key-reloj_visible.grande iframe { position: fixed !important; z-index: 1000; left: 4vw; right: 4vw; top: 8vh;
-  width: 92vw !important; max-width: 40rem; margin: 0 auto; height: 70vh !important; background: rgba(255,255,255,.96); border-radius: 1.2rem;
-  box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+/* calculadora / calendario a la vista (Edu, 27/12/2026): se ve SOLO la herramienta, centrada, sin el panel blanco gigante de antes */
+.st-key-fila_flechas .st-key-reloj_visible.grande iframe { position: fixed !important; z-index: 1000; left: 50% !important; right: auto !important;
+  transform: translate(-50%, -50%); top: 50%; width: 320px !important; max-width: 94vw; margin: 0; height: 310px !important;
+  background: transparent !important; border-radius: 0; box-shadow: none; }
+</style>"""
+
+
+# Auto Consultas Clientes en una sola pantalla de notebook (Edu, 27/12/2026): título, reloj, QR, escáner y encuesta sin deslizar.
+# Todo se mide con el alto de la pantalla (vh); en el celular (angosto) queda como estaba.
+ESTILO_CLIENTES_UNA_PANTALLA = """<style>
+@media (min-width: 900px) {
+  [data-testid='stHeader'] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  [data-testid='stMainBlockContainer'] { padding-top: 1rem !important; padding-bottom: .4rem !important; }
+  .kiosco-hola { font-size: clamp(1.8rem, 6vh, 3.6rem) !important; margin-top: 0 !important; }
+  .kiosco-nombre { font-size: clamp(.8rem, 2.1vh, 1.05rem) !important; }
+  .kiosco-esc { font-size: clamp(1.35rem, 4.4vh, 2.4rem) !important; margin-top: .1rem !important; }
+  .st-key-fila_flechas { max-width: 34rem !important; margin-bottom: .1rem !important; }
+  .st-key-fila_flechas [data-testid='stColumn'] { justify-content: center; }
+  .st-key-fila_flechas .st-key-icono_qr { margin-top: 0 !important; }
+  .st-key-fila_flechas .st-key-icono_qr button { font-size: clamp(1.2rem, 3.2vh, 1.9rem) !important; padding: .55rem 1.1rem !important; }
+  .st-key-fila_flechas .st-key-icono_qr button::before { width: clamp(4rem, 9.6vh, 6.4rem) !important; height: clamp(2.2rem, 5.6vh, 3.6rem) !important; }
+  .st-key-fila_flechas .st-key-icono_qr .qr-iconos svg { width: clamp(2rem, 4.6vh, 3.1rem) !important; height: clamp(2rem, 4.6vh, 3.1rem) !important; }
+  .st-key-fila_flechas .st-key-icono_qr .qr-texto { font-size: clamp(.95rem, 2.5vh, 1.35rem) !important; }
+  .st-key-pistola_verificador { margin-top: -.3rem; }
+  .logo-publico { justify-content: center; font-size: clamp(.9rem, 2.3vh, 1.15rem) !important; margin: .1rem 0 !important; }
+  .logo-publico img { height: 1.6rem !important; width: 1.6rem !important; }
+  .fiesta-fondo span { font-size: clamp(1.2rem, 3.4vh, 2rem) !important; }
+  .st-key-experiencia { margin-top: .1rem !important; }
+  .st-key-experiencia .exp-t { font-size: clamp(1rem, 2.6vh, 1.25rem) !important; padding: 0 !important; line-height: 1.3 !important; }
+  .st-key-experiencia .exp-prev { min-height: clamp(2.4rem, 6vh, 4rem) !important; font-size: clamp(1rem, 2.4vh, 1.4rem) !important; }
+  .st-key-experiencia .exp-prev .cara { font-size: clamp(2rem, 5vh, 3.2rem) !important; }
+  .st-key-experiencia [data-testid='stVerticalBlock'] { gap: .2rem !important; }
+  .st-key-exp_estrellas button { min-height: clamp(2.6rem, 7vh, 4.4rem) !important; }
+  .st-key-exp_estrellas button p, .st-key-exp_estrellas button span { font-size: clamp(2rem, 5.6vh, 3.6rem) !important; }
+}
 </style>"""
 
 
@@ -4229,6 +4270,8 @@ def mostrar_verificador_publico(al_ingresar=None, titulo: str = "", segundos: in
     if subtitulo and not resultado_arriba:
         st.markdown(f'<div style="font-size:1.15rem;font-weight:700;margin-top:-.8rem;opacity:.85">{html.escape(subtitulo)}</div>',
                     unsafe_allow_html=True)
+    if resultado_arriba and not equipo:
+        st.markdown(ESTILO_CLIENTES_UNA_PANTALLA, unsafe_allow_html=True)
     if resultado_arriba:  # clientes: sin la lupa ni el micrófono (dictar por voz) adentro de la caja (Edu, 18/12/2026)
         st.markdown("<style>.st-key-pistola_verificador .barra-lupa, .st-key-pistola_verificador .barra-mic, "
                     ".st-key-pistola_verificador .barra-sep { display: none !important; }</style>", unsafe_allow_html=True)

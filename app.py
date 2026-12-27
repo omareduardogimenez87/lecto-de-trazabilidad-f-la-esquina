@@ -1579,7 +1579,19 @@ zona_volver = st.container()  # ◂ Volver al menú, arriba de todo dentro de un
 if links_propios.activo(links_propios.PRECIOS) and PERFIL and st.session_state.get("persona_activa"):
     # Edu, 19/12/2026: al elegir el avatar en Precios Equipo Mitre, "Bienvenido/a" + el nombre, arriba de todo.
     with zona_volver:
-        st.markdown(f'<div class="bienvenida">Bienvenido/a, <b>{html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))}</b> 👋</div>' + links_propios.estilo_bienvenida(),
+        # Edu, 27/12/2026: en PC el nombre del link y la bienvenida van en UNA sola línea, a la altura del ☰ Menú (antes eran
+        # dos renglones y el escáner quedaba cortado); en el celular vuelven a ser dos renglones.
+        _quien = html.escape(str(quien_sos.cargar_usuarios().get(st.session_state["persona_activa"], {}).get("boton") or st.session_state["persona_activa"]))
+        st.markdown(f'<div class="linea-titulo" translate="no"><span class="lt-link">{html.escape(links_propios.titulo_precios())}</span>'
+                    f'<div class="bienvenida">Bienvenido/a, <b>{_quien}</b> 👋</div></div>' + links_propios.estilo_bienvenida()
+                    + "<style>.linea-titulo .lt-link { display: none; }"
+                      "@media (min-width: 700px) { [data-testid='stHeader']::after { display: none !important; }"
+                      " .linea-titulo { position: fixed; top: .35rem; left: 10rem; right: 3.4rem; height: 2.8rem; z-index: 1000000; display: flex;"
+                      " align-items: center; justify-content: center; gap: 1.4rem; white-space: nowrap; overflow: hidden; pointer-events: none; }"
+                      " .linea-titulo .lt-link { display: inline; font-family: 'Palatino Linotype', Georgia, 'Times New Roman', serif;"
+                      " font-style: italic; font-weight: 800; font-size: 1.2rem; color: #0D47A1; }"
+                      " .linea-titulo .bienvenida { margin: 0; font-size: 1.3rem; }"
+                      " [data-testid='stElementContainer']:has(.linea-titulo) { position: absolute; width: 0; height: 0; margin: 0; } }</style>",
                     unsafe_allow_html=True)
 # 18/12/2026 (Edu): en una ventana nueva (?seccion=...) la sección va primero y el Asistente al final.
 if st.query_params.get("seccion"):
@@ -1686,8 +1698,10 @@ def secciones_del_perfil() -> list[str]:
         que = SECCIONES[clave][0]
         if que == "entrada":
             return ve("validar")
-        if que in ("tablero", "experiencia"):
+        if que == "tablero":
             return perfiles.yo(PERFIL) == "Omar"
+        if que == "experiencia":  # Edu, 27/12/2026: Germán ROC también ve las opiniones (sin nombre ni celular de los clientes)
+            return perfiles.yo(PERFIL) in ("Omar", "Germán")
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
 
     por_que = {que: clave for clave, (que, _) in SECCIONES.items()}
@@ -5070,7 +5084,7 @@ def seccion_experiencia() -> None:
     with st.container(key="cuerpo_experiencia"):
         import experiencia
 
-        experiencia.mostrar("omar_menu", abierto=True)
+        experiencia.mostrar("omar_menu", abierto=True, resumen_primero=perfiles.yo(PERFIL) == "Germán")
 
 
 with zona_entrada:
