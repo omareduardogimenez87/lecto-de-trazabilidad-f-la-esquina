@@ -28,7 +28,7 @@ function doPost(e) {
     if (d.clave !== CLAVE) return salida_({ok: false, error: 'clave'});
     const raiz = raiz_();
     if (d.accion === 'guardar') {
-      const hoy = Utilities.formatDate(new Date(), 'America/Argentina/Santiago_del_Estero', 'yyyy-MM-dd');
+      const hoy = Utilities.formatDate(new Date(), 'America/Argentina/Cordoba', 'yyyy-MM-dd');
       const blob = Utilities.newBlob(Utilities.base64Decode(d.datos), d.mime || 'image/jpeg', d.nombre || 'foto.jpg');
       const f = dia_(raiz, hoy).createFile(blob);  // queda privado: nunca se comparte
       return salida_({ok: true, id: f.getId()});
@@ -62,7 +62,7 @@ function limpiezaMensual() {
       }
     }
   }
-  const linea = Utilities.formatDate(new Date(), 'America/Argentina/Santiago_del_Estero', 'yyyy-MM-dd') +
+  const linea = Utilities.formatDate(new Date(), 'America/Argentina/Cordoba', 'yyyy-MM-dd') +
     ' · libre ' + libreGB.toFixed(1) + ' GB · mandadas a la papelera: ' + borradas +
     (libreGB < POCO_LIBRE_GB && borradas === 0 ? ' · AVISO: poco espacio y nada para borrar, vaciá la papelera o liberá lugar' : '') + '\n';
   const reg = raiz.getFilesByName('limpieza.txt');
