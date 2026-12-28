@@ -228,22 +228,34 @@ def _ayuda(texto: str) -> None:
         st.markdown(texto)
 
 
-def _solapa_indicadores(lista, hoy: date) -> None:
+def _bloque_ventas() -> None:
     ventas = _leer("ventas")
     st.markdown("##### 💰 Ventas por día")
     if ventas.empty:
-        st.info("Falta el informe de ventas. Subilo en la solapa 📥 Cargar informes y acá aparece el gráfico.")
+        st.info("Falta el informe de ventas. Tocá 📥 Cargar ventas, arriba, y acá aparece el gráfico.")
     else:
         v = ventas_por_dia(ventas)
         if v.empty:
-            st.warning("El informe de ventas no tiene fechas que pueda leer. Revisá las columnas en 📥 Cargar informes.")
+            st.warning("El informe de ventas no tiene fechas que pueda leer. Revisá las columnas al cargarlo.")
         else:
-            ult = v.tail(30).set_index("dia")
+            ult = v.tail(30).assign(dia=lambda d: pd.to_datetime(d["dia"])).set_index("dia")
             a, b, c = st.columns(3)
             a.metric("Ayer / último día", _pesos(ult["importe"].iloc[-1]))
             b.metric("Promedio diario", _pesos(ult["importe"].mean()))
             c.metric("Días con datos", len(v))
-            st.bar_chart(ult["importe"], height=220)
+            maximo = float(ult["importe"].max() or 1)
+            filas = "".join(
+                f"<div style='display:flex;align-items:center;gap:.5rem;margin:.25rem 0;font-size:1rem;color:#1b1b1b'>"
+                f"<span style='flex:0 0 3.2rem'>{d:%d/%m}</span>"
+                f"<span style='flex:1;background:#e3f4f4;border-radius:6px'><span style='display:block;height:1.2rem;border-radius:6px;"
+                f"background:#0F8B8D;width:{max(2.0, imp / maximo * 100):.0f}%'></span></span>"
+                f"<span style='flex:0 0 7.2rem;text-align:right;font-weight:600'>{_pesos(imp)}</span></div>"
+                for d, imp in ult["importe"].items())
+            st.markdown(filas, unsafe_allow_html=True)  # barras propias: se leen grandes y no dependen del gráfico
+
+
+def _solapa_indicadores(lista, hoy: date) -> None:
+    _bloque_ventas()
     st.markdown("##### 🔎 Lo más buscado")
     dias = st.segmented_control("Período", [7, 30, 90], default=30, key="tab_dias", format_func=lambda d: f"{d} días",
                                 label_visibility="collapsed") or 30
@@ -267,7 +279,7 @@ def _solapa_alertas(lista, hoy: date) -> None:
     st.markdown("##### ⏳ Vencimientos")
     stock = _leer("stock")
     if stock.empty:
-        st.info("Falta el informe de stock con vencimientos (📥 Cargar informes).")
+        st.info("Falta el informe de stock. Tocá 📥 Cargar stock, arriba.")
     else:
         v = vencimientos_proximos(stock, hoy, dias)
         if v.empty:
@@ -286,7 +298,7 @@ def _solapa_alertas(lista, hoy: date) -> None:
             _tabla(pend[["gtin", "serie", "lote", "vence", "faltan", "usuario"]].rename(columns={"faltan": "días"}))
     st.markdown("##### 📉 Stock bajo")
     if stock.empty:
-        st.info("Falta el informe de stock.")
+        st.info("Falta el informe de stock. Tocá \"📥 Cargar stock\" arriba.")
     else:
         umbral = st.number_input("Si el informe no trae mínimo, es bajo con", 0, 50, STOCK_BAJO, key="tab_umbral")
         b = stock_bajo(stock, int(umbral))
@@ -382,6 +394,39 @@ def _padron_isspse(clave: str) -> None:
         st.success(f"Listo: {padron.guardar_isspse(dnis, clave, mes.strip())} DNI guardados.")
 
 
+def _cargar_informe(tipo: str, titulo: str) -> None:
+    st.markdown(f"##### {titulo}")
+    actual = _leer(tipo)
+    st.caption(f"Cargado: {len(actual)} filas." if not actual.empty else "Todavía no hay informe cargado.")
+    arch = st.file_uploader("Archivo", type=["xlsx", "xls", "csv"], key=f"tab_sub_{tipo}", label_visibility="collapsed")
+    if not arch:
+        return
+    try:
+        df = leer_archivo(arch.getvalue(), arch.name)
+    except Exception as e:
+        st.error(f"No pude leer el archivo: {e}")
+        return
+    sug = adivinar_columnas(df, tipo)
+    elegidas = {}
+    cols = st.columns(len(CAMPOS[tipo]))
+    for col, campo in zip(cols, CAMPOS[tipo]):
+        opciones = ["(ninguna)"] + list(df.columns)
+        elegidas[campo] = col.selectbox(campo.capitalize(), opciones, key=f"tab_col_{tipo}_{campo}",
+                                        index=opciones.index(sug[campo]) if sug[campo] in opciones else 0)
+        elegidas[campo] = None if elegidas[campo] == "(ninguna)" else elegidas[campo]
+    _tabla(df.head(5))
+    faltan = [c for c in OBLIGATORIOS[tipo] if not elegidas.get(c)]
+    if faltan:
+        st.warning(f"Falta elegir la columna: {', '.join(faltan)}.")
+    elif tipo == "stock" and not st.checkbox("Confirmo que este informe es SOLO de la sucursal Mitre (no el stock total)",
+                                              key="tab_stock_solo_mitre"):
+        st.info("Tildá la confirmación para poder guardar.")
+    elif st.button(f"💾 Guardar informe de {tipo}", key=f"tab_guardar_{tipo}", type="primary"):
+        registro.guardar_informe(tipo, normalizar_informe(df, tipo, elegidas))
+        olvidar()
+        st.success(f"Listo: {len(df)} filas guardadas.")
+
+
 def _solapa_cargar(clave: str = "") -> None:
     _CLAVE_PADRON[0] = clave
     _archivos_periodicos()
@@ -389,33 +434,7 @@ def _solapa_cargar(clave: str = "") -> None:
     _ayuda("Subí el informe de Zafiro como Excel o CSV. La app adivina las columnas; si alguna está mal, cambiala acá. "
            "Al guardar, reemplaza el informe anterior.")
     for tipo, titulo in (("ventas", "💰 Informe de ventas"), ("stock", "📦 Informe de stock y vencimientos")):
-        st.markdown(f"##### {titulo}")
-        actual = _leer(tipo)
-        st.caption(f"Cargado: {len(actual)} filas." if not actual.empty else "Todavía no hay informe cargado.")
-        arch = st.file_uploader("Archivo", type=["xlsx", "xls", "csv"], key=f"tab_sub_{tipo}", label_visibility="collapsed")
-        if not arch:
-            continue
-        try:
-            df = leer_archivo(arch.getvalue(), arch.name)
-        except Exception as e:
-            st.error(f"No pude leer el archivo: {e}")
-            continue
-        sug = adivinar_columnas(df, tipo)
-        elegidas = {}
-        cols = st.columns(len(CAMPOS[tipo]))
-        for col, campo in zip(cols, CAMPOS[tipo]):
-            opciones = ["(ninguna)"] + list(df.columns)
-            elegidas[campo] = col.selectbox(campo.capitalize(), opciones, key=f"tab_col_{tipo}_{campo}",
-                                            index=opciones.index(sug[campo]) if sug[campo] in opciones else 0)
-            elegidas[campo] = None if elegidas[campo] == "(ninguna)" else elegidas[campo]
-        _tabla(df.head(5))
-        faltan = [c for c in OBLIGATORIOS[tipo] if not elegidas.get(c)]
-        if faltan:
-            st.warning(f"Falta elegir la columna: {', '.join(faltan)}.")
-        elif st.button(f"💾 Guardar informe de {tipo}", key=f"tab_guardar_{tipo}", type="primary"):
-            registro.guardar_informe(tipo, normalizar_informe(df, tipo, elegidas))
-            olvidar()
-            st.success(f"Listo: {len(df)} filas guardadas.")
+        _cargar_informe(tipo, titulo)
     st.divider()
     _padron_isspse(clave)
 
@@ -529,6 +548,60 @@ _CLAVE_PADRON = [""]
 _COLOR = {"verde": "#2e9e44", "naranja": "#e8900c", "rojo": "#d33", "gris": "#999"}
 
 
+def _archivo_periodico(av, clave: str, a, abierto: bool = False) -> None:
+    """Un archivo periódico: botón que se abre con qué subir, cuándo se cargó y cómo guardarlo."""
+    color, texto = av.estado(clave)
+    with st.expander(av.etiqueta(clave), expanded=abierto):
+        st.markdown(f"<span style='color:{_COLOR[color]};font-weight:bold'>●</span> {texto}", unsafe_allow_html=True)
+        if st.session_state.get("av_aviso", ("", ""))[0] == clave:
+            st.success(st.session_state["av_aviso"][1])
+        st.caption(f"{a.que_subir} · {a.frecuencia.capitalize()}.")
+        if clave == "osdop":
+            _osdop(av, a)
+            return
+        if clave == "horarios":
+            _horarios(av, a)
+            return
+        arch = st.file_uploader("Archivo", type=list(a.tipos), key=f"av_{clave}", label_visibility="collapsed")
+        if arch:
+            datos = arch.getvalue()
+            try:
+                rev = a.revisar(datos, arch.name, av.actual(clave))
+                if rev.pide_vigencia:
+                    for linea in rev.resumen:
+                        st.info(linea)
+                    c1, c2 = st.columns(2)
+                    desde = c1.date_input("Vigente desde", value=date.today(), format="DD/MM/YYYY", key=f"av_d_{clave}")
+                    hasta = c2.date_input("Vigente hasta", value=date.today() + timedelta(days=14), format="DD/MM/YYYY", key=f"av_h_{clave}")
+                    rev = a.revisar(datos, arch.name, av.actual(clave), vigencia=(desde, hasta))
+            except Exception as e:
+                rev = av.Revision(errores=[f"No pude revisar el archivo: {e}"])
+            for e in rev.errores:
+                st.error(e)
+            for linea in rev.resumen:
+                st.markdown("- " + linea)
+            for w in rev.avisos:
+                st.warning(w)
+            seguro = True
+            if rev.confirmar:
+                st.error(rev.confirmar)
+                seguro = st.checkbox("Sé lo que hago, guardar igual", key=f"av_c_{clave}")
+            if rev.ok and seguro and st.button("💾 Guardar", key=f"av_g_{clave}", type="primary"):
+                try:
+                    av.guardar(clave, rev, arch.name, "Omar")
+                    olvidar()
+                    st.session_state["av_aviso"] = (clave, "Listo: guardado. Ya se usa en toda la app.")
+                    st.session_state.pop(f"av_{clave}", None)
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"No se pudo guardar: {e}")
+        if av.hay_anterior(clave) and st.button("↩️ Volver a la versión anterior", key=f"av_v_{clave}"):
+            if av.volver_a_anterior(clave, "Omar"):
+                st.session_state["av_aviso"] = (clave, "Listo, volvió a la versión anterior.")
+                st.rerun()
+            st.error("No hay versión anterior.")
+
+
 def _archivos_periodicos() -> None:
     """Un botón por archivo que Omar sube cada tanto (Zafiro, ofertas...): dice qué subir y cuándo se cargó por última vez."""
     import archivos_subidos as av
@@ -537,56 +610,7 @@ def _archivos_periodicos() -> None:
            "Si algo no cuadra, no guarda nada. Siempre podés volver a la versión anterior.")
     av.sincronizar()
     for clave, a in av.ARCHIVOS.items():
-        color, texto = av.estado(clave)
-        with st.expander(av.etiqueta(clave), expanded=False):
-            st.markdown(f"<span style='color:{_COLOR[color]};font-weight:bold'>●</span> {texto}", unsafe_allow_html=True)
-            if st.session_state.get("av_aviso", ("", ""))[0] == clave:
-                st.success(st.session_state["av_aviso"][1])
-            st.caption(f"{a.que_subir} · {a.frecuencia.capitalize()}.")
-            if clave == "osdop":
-                _osdop(av, a)
-                continue
-            if clave == "horarios":
-                _horarios(av, a)
-                continue
-            arch = st.file_uploader("Archivo", type=list(a.tipos), key=f"av_{clave}", label_visibility="collapsed")
-            if arch:
-                datos = arch.getvalue()
-                try:
-                    rev = a.revisar(datos, arch.name, av.actual(clave))
-                    if rev.pide_vigencia:
-                        for linea in rev.resumen:
-                            st.info(linea)
-                        c1, c2 = st.columns(2)
-                        desde = c1.date_input("Vigente desde", value=date.today(), format="DD/MM/YYYY", key=f"av_d_{clave}")
-                        hasta = c2.date_input("Vigente hasta", value=date.today() + timedelta(days=14), format="DD/MM/YYYY", key=f"av_h_{clave}")
-                        rev = a.revisar(datos, arch.name, av.actual(clave), vigencia=(desde, hasta))
-                except Exception as e:
-                    rev = av.Revision(errores=[f"No pude revisar el archivo: {e}"])
-                for e in rev.errores:
-                    st.error(e)
-                for linea in rev.resumen:
-                    st.markdown("- " + linea)
-                for w in rev.avisos:
-                    st.warning(w)
-                seguro = True
-                if rev.confirmar:
-                    st.error(rev.confirmar)
-                    seguro = st.checkbox("Sé lo que hago, guardar igual", key=f"av_c_{clave}")
-                if rev.ok and seguro and st.button("💾 Guardar", key=f"av_g_{clave}", type="primary"):
-                    try:
-                        av.guardar(clave, rev, arch.name, "Omar")
-                        olvidar()
-                        st.session_state["av_aviso"] = (clave, "Listo: guardado. Ya se usa en toda la app.")
-                        st.session_state.pop(f"av_{clave}", None)
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"No se pudo guardar: {e}")
-            if av.hay_anterior(clave) and st.button("↩️ Volver a la versión anterior", key=f"av_v_{clave}"):
-                if av.volver_a_anterior(clave, "Omar"):
-                    st.session_state["av_aviso"] = (clave, "Listo, volvió a la versión anterior.")
-                    st.rerun()
-                st.error("No hay versión anterior.")
+        _archivo_periodico(av, clave, a)
 
 
 SOLAPA_EXPERIENCIA = "😊 Experiencia de clientes"
@@ -600,38 +624,206 @@ def _solapa_experiencia(solo_experiencia: bool) -> None:
     experiencia.mostrar("omar_menu", abierto=True, resumen_primero=solo_experiencia)
 
 
-def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "", solo_experiencia: bool = False) -> None:
-    """Pantalla del tablero. vademecums = {nombre de obra: lista de Cobertura}.
-    solo_experiencia (Germán ROC, Edu 27/12/2026): ve del Tablero solo la Experiencia de clientes."""
-    st.markdown("### 📊 Tablero de información")
-    if solo_experiencia:
-        # Germán ROC ve la Experiencia de clientes y el Resumen semanal (Edu, 27/12/2026)
-        dos = [SOLAPA_EXPERIENCIA, SOLAPA_RESUMEN]
-        sel = st.segmented_control("Tablero", dos, default=dos[0], key="tab_solapa_roc", label_visibility="collapsed") or dos[0]
-        if sel == SOLAPA_RESUMEN:
+# ------------------------------------------------------------ portada (Edu, 28/12/2026)
+# Un botón por tema, con la fecha de su último dato. Omar carga y mira; Germán ROC solo mira.
+TEMAS = [("ventas", "💰", "Ventas"), ("stock", "📦", "Stock"), ("precios", "💲", "Cambios de precio"),
+         ("novedades", "📰", "Novedades"), ("horarios", "🗓️", "Horarios"), ("clientes", "😊", "Clientes"),
+         ("semana", "📅", "Semana"), ("drive", "☁️", "Drive")]
+SOLO_OMAR = ("drive",)
+
+
+def _dmy(d) -> str:
+    return d.strftime("%d/%m/%Y")
+
+
+def _ultima_fecha(df: pd.DataFrame, col: str = "fecha") -> str:
+    """Fecha (dd/mm/aaaa) del dato más nuevo de la tabla, o 'sin datos'."""
+    if df.empty or col not in df:
+        return "sin datos"
+    f = df[col].map(fecha).dropna()
+    return _dmy(max(f)) if len(f) else "sin datos"
+
+
+def ultimo_dato(tema: str, hoy: date, es_omar: bool = True) -> str:
+    """Texto chico de cada botón de la portada: de cuándo es lo último que hay."""
+    vacio = "Falta cargar · tocá para subir" if es_omar else "Todavía sin datos"
+    try:
+        if tema == "ventas":
+            v = _leer("ventas")
+            return vacio if v.empty else "Último día " + _ultima_fecha(v)
+        if tema == "stock":
+            f = _leer("stock_meta")
+            return vacio if _leer("stock").empty else ("Al " + str(f["fecha"].iloc[0]) if not f.empty and "fecha" in f else "Cargado")
+        if tema == "precios":
+            return "Último cambio " + _ultima_fecha(_leer("cambios"))
+        if tema == "novedades":
+            import novedades
+            n = len(novedades._pedidos_nuevos())
+            return f"{n} reportes nuevos" if n else "Al día"
+        if tema == "horarios":
+            import archivos_subidos as av
+            u = av.ultima_carga("horarios")
+            return "Cargado el " + _dmy(u["fecha"].date()) if u else vacio
+        if tema == "clientes":
+            import experiencia
+            o = _ultima_fecha(experiencia._leer())
+            return "Todavía sin opiniones" if o == "sin datos" else "Última opinión " + o
+        if tema == "semana":
             import resumen_semanal
+            d, h = resumen_semanal.semana_cerrada(hoy, DIA_CIERRE_RESUMEN)
+            return f"Semana del {d:%d/%m} al {h:%d/%m}"
+    except Exception:
+        return "No se pudo leer"
+    return "Estado de las copias"
 
-            resumen_semanal.mostrar(dia_cierre=DIA_CIERRE_RESUMEN)
-        else:
-            _solapa_experiencia(True)
-        return
-    import estado_drive
-    estado_drive.tarjeta()  # ☁️ estado de Drive (solo Omar), sin frenar la pantalla
-    nombres = ["📈 Indicadores", "🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", SOLAPA_EXPERIENCIA, SOLAPA_RESUMEN, "📥 Cargar informes"]
-    sel = st.segmented_control("Tablero", nombres, default=nombres[0], key="tab_solapa", label_visibility="collapsed") or nombres[0]
-    if sel == nombres[0]:
-        _solapa_indicadores(lista_ofertas, hoy)
-    elif sel == nombres[1]:
-        _solapa_alertas(lista_ofertas, hoy)
-    elif sel == nombres[2]:
-        _solapa_uso(hoy)
-    elif sel == nombres[3]:
-        _solapa_rapido(lista_ofertas, vademecums, hoy)
-    elif sel == SOLAPA_EXPERIENCIA:
-        _solapa_experiencia(False)
-    elif sel == SOLAPA_RESUMEN:
-        import resumen_semanal
 
-        resumen_semanal.mostrar(dia_cierre=DIA_CIERRE_RESUMEN)
+def _abrir_tema(tema) -> None:
+    st.session_state["tab_tema"] = tema
+
+
+def _portada(es_omar: bool, hoy: date, pie=None) -> None:
+    temas = [t for t in TEMAS if es_omar or t[0] not in SOLO_OMAR]
+    # Todo sobre un panel blanco y letra oscura y grande (que lo lea quien ve mal). Cada tarjeta es UN botón entero:
+    # el nombre arriba y, debajo, el estado del último dato. En el celular se fuerzan 2 tarjetas por fila.
+    st.markdown("<style>.st-key-tab_portada_grilla { background: #ffffff; border: 1px solid #cfd8dc; border-radius: 16px;"
+                " padding: .9rem .8rem 1rem; }"
+                ".st-key-tab_portada_grilla [data-testid='stHorizontalBlock'] { flex-direction: row !important;"
+                " flex-wrap: nowrap !important; gap: .6rem !important; margin-bottom: .6rem; }"
+                ".st-key-tab_portada_grilla [data-testid='stColumn'] { min-width: 0 !important; width: 50% !important; flex: 1 1 50% !important; }"
+                ".st-key-tab_portada_grilla button { min-height: 6.2rem; width: 100%; border: 2px solid #0F8B8D; border-left: 8px solid #0F8B8D;"
+                " background: #f2fafa; border-radius: 12px; padding: .5rem .4rem; }"
+                ".st-key-tab_portada_grilla button p { white-space: pre-line !important; overflow: visible !important; text-overflow: clip !important;"
+                " line-height: 1.3; text-align: center; color: #1b1b1b !important; font-size: 1.02rem !important; margin: 0; }"
+                ".st-key-tab_portada_grilla button strong { font-size: 1.15rem; display: block; margin-bottom: .25rem; }</style>",
+                unsafe_allow_html=True)
+    with st.container(key="tab_portada_grilla"):
+        st.markdown("**Tocá un tema.**" + ("" if es_omar else " Acá solo se mira."))
+        for fila in range(0, len(temas), 2):
+            cols = st.columns(2)
+            for col, (clave, icono, nombre) in zip(cols, temas[fila:fila + 2]):
+                col.button(f"**{icono} {nombre}**\n{ultimo_dato(clave, hoy, es_omar)}", key=f"tab_tema_{clave}",
+                           width="stretch", on_click=_abrir_tema, args=(clave,))
+    if es_omar:
+        with st.expander("🧰 Más herramientas"):
+            for clave, rotulo in HERRAMIENTAS.items():
+                st.button(rotulo, key=f"tab_tema_{clave}", width="stretch", on_click=_abrir_tema, args=(clave,))
+            if pie:
+                st.caption(pie())
+
+
+HERRAMIENTAS = {"h_indicadores": "📈 Lo más buscado y consultado", "h_uso": "👥 Uso por persona", "h_rapido": "⚡ Modo rápido",
+                "h_archivos": "📂 Archivos periódicos y padrones"}
+
+
+def _novedades(lista, hoy: date) -> None:
+    import novedades
+    a, b, c = st.columns(3)
+    a.metric("Reportes nuevos", len(novedades._pedidos_nuevos()))
+    b.metric("Precios por validar", len(novedades._borradores_pendientes()))
+    c.metric("Cambios de precio hoy", len(novedades.cambios_de_precio_hoy()))
+    st.markdown("##### 🏷️ Ofertas que vencen esta semana")
+    por = ofertas_por_vencer(lista, hoy)
+    if not por:
+        st.caption("Ninguna oferta vence en los próximos 7 días.")
     else:
+        _tabla(pd.DataFrame([{"Producto": f"{o.producto} {o.presentacion}".strip(), "Oferta": o.texto_oferta(),
+                              "Hasta": o.hasta.strftime("%d/%m/%Y")} for o in por]))
+
+
+def _horarios_hoy(hoy: date, es_omar: bool) -> None:
+    from lector import consultas
+    base = consultas.leer()
+    r = consultas.quien_trabaja(base, hoy)
+    if r:
+        columna, gente = r
+        st.markdown(f"**🕒 ¿Quién trabaja hoy? ({columna})**")
+        st.markdown("\n".join(f"- **{p}** ({puesto}): {h}" for p, puesto, h in gente))
+    else:
+        st.caption("No hay horario cargado para hoy.")
+
+
+# Qué carga cada tema (solo Omar): ("informe", tipo, título) o ("archivo", clave de archivos_subidos).
+CARGAS = {"ventas": ("📥 Cargar ventas", [("informe", "ventas", "💰 Informe de ventas")]),
+          "stock": ("📥 Cargar stock", [("informe", "stock", "📦 Informe de stock y vencimientos")]),
+          "precios": ("📥 Cargar lista de precios de Zafiro", [("archivo", "zafiro")]),
+          "novedades": ("📥 Cargar ofertas", [("archivo", "ofertas_sucursales"), ("archivo", "ofertas_otc"), ("archivo", "proveedores")]),
+          "horarios": ("📥 Cargar horario", [("archivo", "horarios")])}
+
+
+def _alternar_carga(tema: str) -> None:
+    k = f"tab_cargando_{tema}"
+    st.session_state[k] = not st.session_state.get(k)
+
+
+def _boton_cargar(tema: str) -> None:
+    """El botón de cargar de cada tema (solo Omar): abre abajo lo que corresponde."""
+    rotulo, items = CARGAS[tema]
+    abierto = bool(st.session_state.get(f"tab_cargando_{tema}"))
+    st.button(("✖️ Cerrar" if abierto else rotulo), key=f"tab_cargar_{tema}", width="stretch", type="primary",
+              on_click=_alternar_carga, args=(tema,))
+    if not abierto:
+        return
+    with st.container(border=True):
+        if tema == "stock":
+            st.warning("Falta el informe de stock de Zafiro **solo de la sucursal Mitre**. El que trae el stock total "
+                       "(todas las sucursales) no sirve: da cantidades dobles. Antes de guardar vas a tener que confirmarlo.")
+        if any(i[0] == "archivo" for i in items):
+            import archivos_subidos as av
+            av.sincronizar()
+        for it in items:
+            if it[0] == "informe":
+                _cargar_informe(it[1], it[2])
+            else:
+                _archivo_periodico(av, it[1], av.ARCHIVOS[it[1]], abierto=True)
+
+
+def _tema(clave: str, lista, vademecums, hoy: date, clave_padron: str, es_omar: bool) -> None:
+    """El contenido de un tema, abierto al entrar; el botón de cargar solo lo ve Omar."""
+    if es_omar and clave in CARGAS:
+        _boton_cargar(clave)
+    if clave == "ventas":
+        _bloque_ventas()
+    elif clave == "stock":
+        _solapa_alertas(lista, hoy)
+    elif clave == "precios":
+        import quien_cambio
+        quien_cambio.mostrar("tablero", abierto=True)
+    elif clave == "novedades":
+        _novedades(lista, hoy)
+    elif clave == "horarios":
+        _horarios_hoy(hoy, es_omar)
+    elif clave == "clientes":
+        _solapa_experiencia(not es_omar)
+    elif clave == "semana":
+        import resumen_semanal
+        resumen_semanal.mostrar(dia_cierre=DIA_CIERRE_RESUMEN)
+    elif clave == "drive" and es_omar:
+        import estado_drive
+        estado_drive.tarjeta()
+    elif clave == "h_indicadores" and es_omar:
+        _solapa_indicadores(lista, hoy)
+    elif clave == "h_uso" and es_omar:
+        _solapa_uso(hoy)
+    elif clave == "h_rapido" and es_omar:
+        _solapa_rapido(lista, vademecums, hoy)
+    elif clave == "h_archivos" and es_omar:
         _solapa_cargar(clave_padron)
+
+
+def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "", solo_experiencia: bool = False, pie=None) -> None:
+    """Pantalla del tablero: portada con un botón por tema. vademecums = {nombre de obra: lista de Cobertura}.
+    solo_experiencia = Germán ROC (Edu, 28/12/2026): ve los temas para mirar, sin cargar nada ni Drive."""
+    es_omar = not solo_experiencia
+    st.markdown("### 📊 Tablero de información")
+    validos = {t[0] for t in TEMAS if es_omar or t[0] not in SOLO_OMAR} | (set(HERRAMIENTAS) if es_omar else set())
+    tema = st.session_state.get("tab_tema")
+    if tema not in validos:
+        _portada(es_omar, hoy, pie)
+        return
+    st.button("◂ Portada", key="tab_portada", on_click=_abrir_tema, args=(None,), width="stretch")
+    nombre = next((f"{i} {n}" for c, i, n in TEMAS if c == tema), HERRAMIENTAS.get(tema, ""))
+    st.markdown(f"#### {nombre}")
+    st.markdown("<style>.st-key-tab_contenido { background: #ffffff; border: 1px solid #cfd8dc; border-radius: 16px; padding: .9rem .8rem; }"
+                ".st-key-tab_contenido, .st-key-tab_contenido p, .st-key-tab_contenido label { color: #1b1b1b; }</style>", unsafe_allow_html=True)
+    with st.container(key="tab_contenido"):
+        _tema(tema, lista_ofertas, vademecums, hoy, clave_padron, es_omar)

@@ -1714,6 +1714,12 @@ ESTILO_DESPLEGABLES = """<style>
 [data-testid="stButtonGroup"] button > div > span > span { display: inline !important; }
 [data-testid="stButtonGroup"] button [data-testid="stIconEmoji"] { margin-right: .3em; }
 [data-testid="stButtonGroup"] button[data-variant="pills"] { border-radius: 1.4rem; }
+/* La opción elegida de pestañas y píldoras: fondo sólido y letra blanca, bien marcada (Edu, 28/12/2026). */
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-pillsActive"] {
+  background: #5d3a6b !important; border-color: #5d3a6b !important; opacity: 1 !important; }
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] *,
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
 [data-testid="stButtonGroup"] button [data-testid="stMarkdownContainer"],
 [data-testid="stButtonGroup"] button [data-testid="stMarkdownContainer"] p { display: inline; }
 [data-testid="stButtonGroup"] button div, [data-testid="stButtonGroup"] button p {
@@ -1870,7 +1876,7 @@ if _FONDO.exists():
              else "rgba(251,248,238,.86), rgba(251,248,238,.62)")
     if links_propios.activo(links_propios.WEB):  # velo más claro para que el texto se lea bien
         _velo = "rgba(251,248,238,.68), rgba(251,248,238,.62)" if not PAGINA else "rgba(251,248,238,.92), rgba(251,248,238,.88)"
-    if PAGINA == "modo_german":  # Edu, 19/12/2026: en Reportes el dibujo de fondo se confundía con la información: velo casi opaco
+    if PAGINA in ("modo_german", "modo_tablero", "modo_entrada", "modo_experiencia", "modo_marcaje", "modo_organigrama"):  # 28/12: el fondo "entrada" (texto de terminal) distraía; velo casi opaco  # Edu, 19/12/2026: en Reportes el dibujo de fondo se confundía con la información: velo casi opaco
         _velo = "rgba(251,248,238,.96), rgba(251,248,238,.93)"
     _pc_css = ""
     if links_propios.activo(links_propios.WEB) and (IMAGENES / "fondo_mostrador_web_pc.jpg").exists():  # PC: la versión ancha
@@ -5201,7 +5207,8 @@ def seccion_tablero() -> None:
         _vades: dict = {}
         for _n, _c in todos_los_vademecum():
             _vades.setdefault(_n, []).append(_c)
-        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron(), solo_experiencia=perfiles.yo(PERFIL) == "Germán")
+        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron(), solo_experiencia=perfiles.yo(PERFIL) == "Germán",
+                        pie=lambda: f"⏱ Servidor: {time.perf_counter() - _INICIO_PASADA:.2f} s · Lecturas a Google desde que se abrió la app: {registro.LECTURAS_GOOGLE}")
 
 
 def seccion_experiencia() -> None:

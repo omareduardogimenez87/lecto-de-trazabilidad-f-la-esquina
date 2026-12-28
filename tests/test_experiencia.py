@@ -151,7 +151,7 @@ def test_omar_ve_los_resultados_a_un_toque_en_el_menu_y_los_demas_no(tmp_path, m
     at = _entrar(_con_perfiles(), "omar1")
     assert "menu_modo_tablero" in [b.key for b in at.sidebar.button]  # va adentro del Tablero (Edu, 27/12/2026)
     abrir(at, "modo_tablero")
-    at.session_state["tab_solapa"] = "😊 Experiencia de clientes"
+    at.session_state["tab_tema"] = "clientes"
     at.run()
     assert not at.exception and any("Mucha espera" in m.value and "3851234567" in m.value for m in at.markdown)
     for clave in ("mostra", "farma", "perfu"):
@@ -197,7 +197,7 @@ def test_omar_ve_el_resumen_de_que_mejorar(tmp_path, monkeypatch):
     experiencia.olvidar()  # la lectura se guarda 60 s: que no traiga datos de otra prueba
     at = _entrar(_con_perfiles(), "omar1")
     abrir(at, "modo_tablero")
-    at.session_state["tab_solapa"] = "😊 Experiencia de clientes"
+    at.session_state["tab_tema"] = "clientes"
     at.run()
     assert not at.exception and any("Qué mejorar en la atención" in m.value for m in at.markdown)
     assert any("Trato y amabilidad" in e.label for e in at.expander)
@@ -324,5 +324,7 @@ def test_omar_y_german_ven_la_campanita_de_opiniones_bajas(clave, tmp_path, monk
         botones = [b.label for b in at.sidebar.button] + [e.label for e in at.sidebar.expander]
         assert any("Tablero de información" in b and "🔔" in b for b in botones), (clave, botones)
         at.sidebar.button(key="menu_modo_tablero").click().run()
+        at.session_state["tab_tema"] = "clientes"  # desde la portada del 28/12: el tema Clientes
+        at.run()
         txt = " ".join(str(m.value) for m in at.markdown)
         assert "3851234567" in txt and "Ana" in txt and "opinión baja" in txt, clave  # Germán ROC ve lo mismo que Omar (Edu, 27/12/2026)

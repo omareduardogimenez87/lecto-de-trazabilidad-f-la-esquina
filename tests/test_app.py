@@ -1965,17 +1965,41 @@ def test_menu_desplegables_abren_directo_el_reporte_y_la_herramienta():
 
 
 def test_perfil_omar_abre_el_tablero_y_los_demas_no_lo_ven():
+    import tablero
     at = _entrar(_con_perfiles(), "omar1")
     abrir(at, "modo_tablero").run()
     assert not at.exception
-    for solapa in ("🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", "📥 Cargar informes"):
-        at.session_state["tab_solapa"] = solapa
+    claves = {b.key for b in at.button}
+    assert {f"tab_tema_{t[0]}" for t in tablero.TEMAS} <= claves  # portada: un botón por tema, con Drive
+    for tema in [t[0] for t in tablero.TEMAS] + list(tablero.HERRAMIENTAS):
+        at.session_state["tab_tema"] = tema
         at.run()
-        assert not at.exception, solapa
+        assert not at.exception, tema
+    for tema in tablero.CARGAS:  # cada tema con carga tiene su botón y, al tocarlo, abre el cargador sin romper
+        at.session_state["tab_tema"] = tema
+        at.run()
+        assert f"tab_cargar_{tema}" in [b.key for b in at.button], tema
+        at.button(key=f"tab_cargar_{tema}").click().run()
+        assert not at.exception, tema
+        at.session_state[f"tab_cargando_{tema}"] = False
     for clave in ("mostra", "farma", "perfu"):
         otro = _entrar(_con_perfiles(), clave)
         assert "btn_modo_tablero" not in [b.key for b in otro.button]
         assert "menu_modo_tablero" not in [b.key for b in otro.button]
+
+
+def test_german_ve_los_temas_del_tablero_para_mirar_sin_cargar_ni_drive():
+    import tablero
+    at = _entrar(_con_perfiles(), "roc")
+    abrir(at, "modo_tablero").run()
+    claves = {b.key for b in at.button}
+    assert "tab_tema_drive" not in claves and "tab_tema_h_archivos" not in claves and "tab_tema_ventas" in claves
+    for tema in ("ventas", "stock", "horarios", "drive"):  # "drive" no le corresponde: vuelve a la portada
+        at.session_state["tab_tema"] = tema
+        at.run()
+        assert not at.exception, tema
+        assert not any("Cargar" in str(e.label) for e in at.expander), tema
+        assert not any((b.key or "").startswith("tab_cargar_") for b in at.button), tema
 
 
 def test_pantalla_equipo_no_se_actualiza_sola_sin_precio_a_la_vista():
