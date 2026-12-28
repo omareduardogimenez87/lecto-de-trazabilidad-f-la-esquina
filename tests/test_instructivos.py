@@ -243,3 +243,13 @@ def test_instructivos_se_buscan_en_singular_plural_y_con_palabras_de_relleno():
     assert hay("vale de entrega", "Vales de entrega")  # "vales" = "vale"
     assert hay("tiras ospe", "OSPE") and hay("ospe tiras", "OSPE")
     assert not instructivos.buscar(lista, "tafirol", hoy) and not instructivos.buscar(lista, "instructivo", hoy)
+
+
+def test_instructivo_obra_y_producto_juntos_sale_directo():
+    """"iosep insulinas" (obra + producto) tiene que mostrar el instructivo, no solo la cobertura."""
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("iosep insulinas")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert any("Instructivo" in m.value and "Insulinas" in m.value for m in at.markdown)

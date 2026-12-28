@@ -120,7 +120,13 @@ def especificos(obra: Obra, lista: list, pregunta: str, hoy=None) -> list:
     salen directo como tarjeta, no escondidos en el desplegable de la obra social."""
     chicas = {w for a in obra.alias for w in _plano(a).split()}
     salida = []
+    pidio = bool(re.search(r"\b(instructivos?|manual|paso a paso|procedimiento)\b", normalizar(pregunta)))
     for i in propios(obra, lista):
+        if hoy and i.hasta and i.hasta < hoy:
+            continue
+        if pidio:  # "instructivo osdop": pide el instructivo, no el cartel: salen directo los de esa obra social
+            salida.append(i)
+            continue
         if not instructivos.buscar([i], pregunta, hoy):
             continue
         q = instructivos._palabras(pregunta)

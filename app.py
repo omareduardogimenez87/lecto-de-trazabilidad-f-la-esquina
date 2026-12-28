@@ -4213,7 +4213,7 @@ def cartel_de_obra_social(obra, resto: str, excluir=()) -> str:
         # Desplegable con el instructivo detallado (pedido de Edu, 14/12/2026).
         paso_a_paso = instructivo_obra.detalle(obra, excluir=excluir)
         if paso_a_paso:
-            with st.expander(f"📋 Instructivo detallado de {obra.nombre}"):
+            with st.expander(f"📋 Instructivo detallado de {obra.nombre}", expanded=True):
                 st.markdown(paso_a_paso)
     return producto
 
@@ -4718,6 +4718,7 @@ if consultas.ARCHIVO.exists():
                             or (any(k in cargadas for k in posible[1]) and len(posible[0]) >= 3
                                 and not respuesta.es_de_tramite(posible[0]))):
                 cobertura = posible  # "montelukast pami" también (PAMI se consulta en AlfaBeta)
+        pregunta_completa = pregunta  # antes de que "cobertura" la reemplace por el medicamento
         obra_nombrada = None
         if not cobertura and pregunta.strip():
             # "bramed trabaja en sucursal bolivia": qué sucursales trabajan cada obra social (pedido de Edu, 2/12).
@@ -4818,8 +4819,12 @@ if consultas.ARCHIVO.exists():
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
             else:
                 # Instructivos paso a paso (consultas/Instructivos_Zafiro.md): "megalabs" -> cómo se carga el bono.
-                de_instructivos = instructivos.buscar(instructivos_cargados(
-                    instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0), pregunta, hoy)
+                _cargados = instructivos_cargados(
+                    instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0)
+                de_instructivos = instructivos.buscar(_cargados, pregunta, hoy)
+                if pregunta_completa != pregunta:  # "iosep insulinas" también busca con la frase entera
+                    _ya = {i.titulo for i in de_instructivos}
+                    de_instructivos += [i for i in instructivos.buscar(_cargados, pregunta_completa, hoy) if i.titulo not in _ya]
                 if obra_nombrada and instructivo_obra.aplica(*obra_nombrada):
                     # Ya están en el desplegable de la obra social: no se repiten como tarjeta.
                     en_desplegable = {i.titulo for i in instructivo_obra.propios(obra_nombrada[0], instructivos_cargados(

@@ -26,7 +26,8 @@ def fuentes(carpeta: Path = CARPETA) -> dict[str, tuple[str, Path]]:
     Clave = primera palabra del nombre en minúscula ("Vademecum_Vale_Salud.csv" -> "vale").
     """
     salida = {}
-    for ruta in sorted(carpeta.glob("Vademecum_*")):
+    # Vale Salud primero, después el resto (OSDOP y demás) por orden alfabético (pedido de Edu, 28/12/2026).
+    for ruta in sorted(carpeta.glob("Vademecum_*"), key=lambda r: (not r.name.lower().startswith("vademecum_vale"), r.name)):
         if ruta.suffix.lower() in (".csv", ".xlsx"):
             nombre = ruta.stem.removeprefix("Vademecum_").replace("_", " ").strip()
             salida.setdefault(normalizar(nombre.split()[0]), (nombre, ruta))
