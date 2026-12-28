@@ -1409,3 +1409,27 @@ def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
     assert not at.exception
     assert any("Última carga: Cargados el 26/12" in m.value for m in at.markdown)
     assert at.dataframe
+
+
+def test_algabo_50_solo_en_sus_rubros(monkeypatch):
+    """Edu, 28/12/2026: el 50% de Algabo va por rubro (capilares, dentales, dermo masivo, jabones); el alcohol en gel
+    (primeros auxilios), pañales o Vais no tienen oferta; lo dudoso queda sin oferta hasta confirmar."""
+    from datetime import date
+    import seccion_precios
+    from lector import linea_por_rubro
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 28))
+
+    def oferta(desc, precio=3000.0):
+        return seccion_precios.oferta_sin_oferta("7790000000001", desc, "", "ALGABO", precio)
+
+    assert oferta("ALGABO SH COCO Y LECHE X400").descuento == 0.5          # capilares
+    assert oferta("ALGABO enjuague bucal 500").descuento == 0.5            # dentales
+    assert oferta("ALGABO enj bucal s/alcohol 250").descuento == 0.5       # no es alcohol en gel
+    assert oferta("ALGABO CREMA AVENA-KARITE 200").descuento == 0.5        # dermo masivo
+    assert oferta("ALGABO JAB DE TOCADOR CREAM 80").descuento == 0.5       # jabones
+    for desc in ("ALGABO ULTRA SANITI GEL 75", "ALGABO SALLY ALCOHOL GEL PERF 75", "ALGABO HISOPOS TUBO 100",
+                 "ALGABO BABY PANALES M X 16", "ALGABO Vais limpiavidrios gatillo 500", "ALGABO BABY COLONIA SUAVE BRISA 200"):
+        o = oferta(desc)
+        assert not o.descuento and o.origen == "precio", desc
+    assert linea_por_rubro.clasificar("ALGABO ULTRA SANITI GEL 75")[1] == "sin"
+    assert linea_por_rubro.clasificar("ALGABO BABY COLONIA SUAVE BRISA 200")[1] == "dudoso"
