@@ -13,7 +13,8 @@ import unicodedata
 from pathlib import Path
 
 PESTANA = "Organigrama"
-COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso", "a_confirmar", "dia_a_dia", "tambien_responde_a", "rol"]  # rol = función especial ("Dirección Técnica Mitre"; "-" = sin rol, aunque la base tenga uno); dia_a_dia = con quién trabaja en la sucursal si no le responde; ingreso (AAAA-MM-DD) opcional; a_confirmar = "si"
+COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso", "a_confirmar", "dia_a_dia", "tambien_responde_a", "rol", "sector"]  # sector = agrupador visual (Mostrador, Caja...), NO es un jefe; rol = función especial ("Dirección Técnica Mitre"; "-" = sin rol, aunque la base tenga uno); dia_a_dia = con quién trabaja en la sucursal si no le responde; ingreso (AAAA-MM-DD) opcional; a_confirmar = "si"
+NUEVAS_DE_LA_BASE: set[str] = set()  # se completa al cargar (_nuevas_de_la_base)
 FALTA = "❓"  # lo que falta completar se escribe así en la planilla
 ARCHIVO = Path(__file__).parent / "organigrama.json"  # base real (con ❓ donde falta)
 ARCHIVO_EJEMPLO = Path(__file__).parent / "organigrama_ejemplo.json"  # solo para pruebas y capturas
@@ -39,6 +40,19 @@ def _base() -> list[dict]:
     return _ejemplo(ARCHIVO)
 
 
+def _nuevas_de_la_base() -> None:
+    """Las áreas sin responsable (la tarjeta «Otras áreas ❓» y sus hijas) se suman solas a una pestaña ya existente si no están."""
+    for b in _base():
+        if _clave(b["nombre"]) == _clave("Otras áreas ❓") or _clave(b["responde_a"]) == _clave("Otras áreas ❓"):
+            NUEVAS_DE_LA_BASE.add(_clave(b["nombre"]))
+
+
+ORDEN_SECTORES = ["Farmacia", "Mostrador", "Caja", "Perfumería", "Reposición", "Mantenimiento"]
+
+
+_nuevas_de_la_base()
+
+
 def cargar(refrescar: bool = False) -> tuple[list[dict], str]:
     """(filas, origen): origen = 'planilla' o 'ejemplo'. Con caché corto para no ir a Google en cada toque."""
     if not refrescar and _cache["filas"] is not None and time.time() - _cache["t"] < _TTL:
@@ -51,10 +65,20 @@ def cargar(refrescar: bool = False) -> tuple[list[dict], str]:
         if leidas:
             filas, origen = leidas, "planilla"
             # lo nuevo de la base (por ejemplo un rol) se ve igual, sin pisar lo que Omar completó: solo rellena huecos
-            roles = {_clave(b["nombre"]): b["rol"] for b in _base() if b.get("rol")}
+            base = {_clave(b["nombre"]): b for b in _base()}
             for f in filas:
-                if not f.get("rol", "").strip() and roles.get(_clave(f["nombre"])):
-                    f["rol"] = roles[_clave(f["nombre"])]
+                for c in ("rol", "sector"):
+                    if not f.get(c, "").strip() and base.get(_clave(f["nombre"]), {}).get(c):
+                        f[c] = base[_clave(f["nombre"])][c]
+            # áreas sin responsable: se suman solo si la pestaña no tiene esa ÁREA (así no se duplican si Omar ya les puso nombre)
+            areas = {_clave(f["area"]): f["nombre"] for f in filas}
+            for k, b in base.items():
+                if k in NUEVAS_DE_LA_BASE and _clave(b["area"]) not in areas:
+                    nueva = dict(b)
+                    if _clave(b["responde_a"]) == _clave("Otras áreas ❓"):
+                        nueva["responde_a"] = areas.get(_clave("Otras áreas"), b["responde_a"])
+                    filas.append(nueva)
+                    areas[_clave(b["area"])] = nueva["nombre"]
     except Exception:
         pass
     if not filas:
@@ -94,7 +118,7 @@ def escribir(filas: list[dict]) -> None:
     _cache["filas"] = None
 
 
-CAMPOS_EDITABLES = ("nombre", "puesto", "area", "sucursal", "ingreso", "dia_a_dia", "responde_a", "tambien_responde_a", "rol")
+CAMPOS_EDITABLES = ("nombre", "puesto", "area", "sucursal", "ingreso", "dia_a_dia", "responde_a", "tambien_responde_a", "rol", "sector")
 
 
 def aplicar_cambio(filas: list[dict], original: str, cambios: dict) -> list[dict]:
@@ -223,6 +247,8 @@ def _nodo(est: dict, k: str, nivel: int, visitados: set) -> str:
     chips = []
     if p["area"]:
         chips.append(f'<span class="org-chip">{e(p["area"])}</span>')
+    if str(p.get("sector", "")).strip():
+        chips.append(f'<span class="org-chip org-suc">{e(p["sector"].strip())}</span>')
     if p["sucursal"]:
         chips.append(f'<span class="org-chip org-suc">{e(p["sucursal"])}</span>')
     cuenta = f'<span class="org-n">{directos}</span>' if directos else ""
@@ -347,11 +373,30 @@ def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None, 
                       "falta": [c for c in ("nombre", "puesto", "area") if FALTA in p[c] or not p[c].strip()],
                       "sin_ant": bool(editor and (not str(p.get("ingreso", "")).strip() or FALTA in str(p.get("ingreso", "")))),
                       "con": p.get("dia_a_dia", "").strip(), "rol": ("" if str(p.get("rol", "")).strip() == "-" else str(p.get("rol", "")).strip()), "conf": str(p.get("a_confirmar", "")).strip().lower() in ("si", "sí", "1", "x"),
-                      "raw": {c: ("" if FALTA in str(p.get(c, "")) else str(p.get(c, ""))) for c in CAMPOS_EDITABLES}})
+                      "raw": {c: ("" if FALTA in str(p.get(c, "")) else str(p.get(c, ""))) for c in CAMPOS_EDITABLES},
+                      "sector": str(p.get("sector", "")).strip(), "vj": None, "grupo": False})
+    # Sectores: agrupador visual debajo de un jefe (no es un jefe). Se arma si ese jefe tiene personas de 2 o más sectores.
+    por_jefe: dict = {}
+    for n in nodos:
+        if n["jefe"] is not None and n["sector"]:
+            por_jefe.setdefault(n["jefe"], {}).setdefault(n["sector"], []).append(n)
+    gid = 10000
+    for jefe_id, grupos in por_jefe.items():
+        if len(grupos) < 2:
+            continue
+        for sec in sorted(grupos, key=lambda x: (ORDEN_SECTORES.index(x) if x in ORDEN_SECTORES else 99, x)):
+            gid += 1
+            miembros = grupos[sec]
+            nodos.append({"id": gid, "nombre": sec, "puesto": f"Sector · {len(miembros)} " + ("persona" if len(miembros) == 1 else "personas"),
+                          "area": "", "sucursal": "", "antig": "", "jefe": jefe_id, "jefe2": None, "vj": None, "av": "", "falta": [],
+                          "sin_ant": False, "conf": False, "con": "", "rol": "", "raw": {}, "sector": "", "grupo": True})
+            for m in miembros:
+                m["vj"] = gid
     raiz = ids[raices[0]] if len(raices) == 1 else None
     if len(raices) > 1:  # varias cabezas: una tarjeta aparte las junta para poder verlas y corregirlas
         nodos.append({"id": -1, "nombre": "Sin jefe asignado", "puesto": "Revisar la planilla", "area": "", "sucursal": "",
-                      "antig": "", "jefe": None, "jefe2": None, "av": "", "falta": [], "sin_ant": False, "conf": False, "con": "", "rol": "", "raw": {}})
+                      "antig": "", "jefe": None, "jefe2": None, "av": "", "falta": [], "sin_ant": False, "conf": False, "con": "", "rol": "", "raw": {},
+                      "sector": "", "vj": None, "grupo": False})
         for n in nodos:
             if n["id"] != -1 and n["jefe"] is None:
                 n["jefe"] = -1
@@ -384,7 +429,7 @@ button{font:inherit;cursor:pointer}
 .nodo.en-camino{border-color:#9db2ff}
 .av{position:absolute;top:-30px;left:calc(50% - 30px);width:60px;height:60px;border-radius:50%;border:3px solid #fff;background:#ede7f6;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:800;color:#53307f;font-size:1.2rem;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .av img{width:100%;height:100%;object-fit:cover}
-.area{font-size:1rem;font-weight:800;color:#1b6fd1;min-height:1.2em}
+.area{font-size:1rem;font-weight:800;color:#1b6fd1;min-height:1.2em;overflow-wrap:anywhere}
 .nom{font-size:1.1rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
 .pue{font-size:1rem;color:#444;line-height:1.25}
 .pie{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px}
@@ -419,9 +464,10 @@ button{font:inherit;cursor:pointer}
 <script>
 const D=@DATOS@;
 const N={};D.nodos.forEach(n=>N[n.id]=n);
-const H={};D.nodos.forEach(n=>{(H[n.jefe]=H[n.jefe]||[]).push(n.id);if(n.jefe2!=null)(H[n.jefe2]=H[n.jefe2]||[]).push(n.id)});
+const padreVista=n=>n.vj!=null?n.vj:n.jefe;
+const H={};D.nodos.forEach(n=>{(H[padreVista(n)]=H[padreVista(n)]||[]).push(n.id);if(n.jefe2!=null)(H[n.jefe2]=H[n.jefe2]||[]).push(n.id)});
 const via={};  // por cuál de sus dos jefes se llegó a una persona
-function jefeDe(id){const n=N[id];return(n.jefe2!=null&&via[id]===n.jefe2)?n.jefe2:n.jefe}
+function jefeDe(id){const n=N[id];return(n.jefe2!=null&&via[id]===n.jefe2)?n.jefe2:padreVista(n)}
 const kids=id=>H[id]||[];
 let sel=D.raiz!==null?D.raiz:null, todo=false;
 try{const g=sessionStorage.getItem('org_sel');if(g!==null&&N[+g])sel=+g}catch(e){}
@@ -432,10 +478,10 @@ function ini(n){return n.nombre.replace(/❓/g,'').split(/\s+/).filter(Boolean).
 function tarjeta(id,clase,padre){
   const n=N[id],b=el('div','nodo '+(clase||''));b.dataset.id=id;
   const av=el('div','av');
-  if(n.av){const i=el('img');i.src='data:image/svg+xml;base64,'+n.av;i.alt='';av.appendChild(i)}else av.textContent=ini(n);
+  if(n.grupo)av.textContent='👥';else if(n.av){const i=el('img');i.src='data:image/svg+xml;base64,'+n.av;i.alt='';av.appendChild(i)}else av.textContent=ini(n);
   b.appendChild(av);
-  const i=el('button','ficha-b','ⓘ');i.title='Ver la ficha';i.setAttribute('aria-label','Ficha de '+n.nombre);
-  i.onclick=e=>{e.stopPropagation();ficha(id)};b.appendChild(i);
+  if(!n.grupo){const i=el('button','ficha-b','ⓘ');i.title='Ver la ficha';i.setAttribute('aria-label','Ficha de '+n.nombre);
+  i.onclick=e=>{e.stopPropagation();ficha(id)};b.appendChild(i)}
   b.appendChild(el('div','area',n.area||(n.sucursal?'':' ')));
   b.appendChild(el('div','nom',n.nombre));b.appendChild(el('div','pue',n.puesto));
   const mk=el('div','marcas');
@@ -490,7 +536,7 @@ function dibujar(){
 }
 function ficha(id){
   const n=N[id],h=$('hoja');h.textContent='';
-  h.appendChild(el('h2','',n.nombre));h.appendChild(el('div','sub',[n.puesto,n.rol,n.area,n.sucursal,n.antig].filter((x,i,l)=>x&&l.indexOf(x)===i).join(' · ')));
+  h.appendChild(el('h2','',n.nombre));h.appendChild(el('div','sub',[n.puesto,n.rol,n.sector,n.area,n.sucursal,n.antig].filter((x,i,l)=>x&&l.indexOf(x)===i).join(' · ')));
   const jefes=[n.jefe,n.jefe2].filter(x=>x!==null&&x!==undefined);
   if(jefes.length){const c=el('div','camino');c.appendChild(el('div','', '⬆️ Responde a '+jefes.map(x=>N[x].nombre).join(' y ')));
     jefes.forEach(j=>{const r=[j,...ruta(j)];if(r.length>1||jefes.length>1)c.appendChild(el('div','',(jefes.length>1?'Por '+N[j].nombre+': ':'Camino hasta arriba: ')+r.map(x=>N[x].nombre).join(' › ')))});h.appendChild(c)}
@@ -507,9 +553,9 @@ function ficha(id){
   const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);abrir()}
 function editar(id){
   const n=N[id],h=$('hoja');h.textContent='';h.appendChild(el('h2','','Completar: '+n.nombre));
-  const campos=[['nombre','Nombre y apellido'],['puesto','Puesto'],['area','Área'],['sucursal','Sucursal (si corresponde)'],['ingreso','Fecha de ingreso (AAAA-MM-DD)'],['responde_a','Responde a (jefe/a)'],['tambien_responde_a','También responde a (segundo jefe/a, opcional)'],['dia_a_dia','Trabaja en el día a día con (si no le responde)'],['rol','Rol especial (ej.: Dirección Técnica Mitre)']],ins={};
+  const campos=[['nombre','Nombre y apellido'],['puesto','Puesto'],['area','Área'],['sucursal','Sucursal (si corresponde)'],['ingreso','Fecha de ingreso (AAAA-MM-DD)'],['responde_a','Responde a (jefe/a)'],['tambien_responde_a','También responde a (segundo jefe/a, opcional)'],['dia_a_dia','Trabaja en el día a día con (si no le responde)'],['rol','Rol especial (ej.: Dirección Técnica Mitre)'],['sector','Sector (solo agrupa: Mostrador, Caja, Farmacia...)']],ins={};
   campos.forEach(([k,t])=>{const l=el('label','',t);l.htmlFor='f_'+k;h.appendChild(l);const i=el('input');i.id='f_'+k;if(k==='responde_a'||k==='tambien_responde_a')i.setAttribute('list','nombres');i.value=n.raw[k]||'';i.placeholder='❓ falta';ins[k]=i;h.appendChild(i)});
-  const dl=el('datalist');dl.id='nombres';D.nodos.filter(x=>x.id!==-1).forEach(x=>{const o=el('option');o.value=x.nombre;dl.appendChild(o)});h.appendChild(dl);
+  const dl=el('datalist');dl.id='nombres';D.nodos.filter(x=>x.id!==-1&&!x.grupo).forEach(x=>{const o=el('option');o.value=x.nombre;dl.appendChild(o)});h.appendChild(dl);
   let chk=null;
   if(n.conf){const l=el('label','ok');chk=el('input');chk.type='checkbox';l.appendChild(chk);l.appendChild(document.createTextNode(' Ya está confirmado'));h.appendChild(l)}
   const g=el('button','cerrar','💾 Guardar');
@@ -528,7 +574,7 @@ function buscar(){
   const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);
   const sin=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   function lista(){l.textContent='';const t=sin(q.value.trim());
-    D.nodos.filter(n=>n.id!==-1&&(!t||sin(n.nombre+' '+n.puesto+' '+(n.rol||'')+' '+n.area+' '+n.sucursal+' '+(n.con||'')).includes(t))).slice(0,40).forEach(n=>{
+    D.nodos.filter(n=>n.id!==-1&&!n.grupo&&(!t||sin(n.nombre+' '+n.puesto+' '+(n.sector||'')+' '+(n.rol||'')+' '+n.area+' '+n.sucursal+' '+(n.con||'')).includes(t))).slice(0,40).forEach(n=>{
       const b=el('button','item');b.appendChild(el('b','',n.nombre));b.appendChild(el('small','',[n.puesto,n.rol,n.area,n.sucursal,n.con?'con '+n.con:''].filter(Boolean).join(' · ')));
       b.onclick=()=>{sel=n.id;todo=false;cerrar();vista();dibujar()};l.appendChild(b)})}
   q.oninput=lista;lista();abrir();setTimeout(()=>q.focus(),50)}

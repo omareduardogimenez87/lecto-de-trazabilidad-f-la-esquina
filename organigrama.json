@@ -11,7 +11,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": ""
   },
   {
    "nombre": "Eliseo Santiago",
@@ -23,7 +24,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": ""
   },
   {
    "nombre": "Débora ❓",
@@ -35,7 +37,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": ""
   },
   {
    "nombre": "Antonio ❓",
@@ -47,7 +50,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": ""
   },
   {
    "nombre": "Andrés ❓",
@@ -59,7 +63,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": ""
   },
   {
    "nombre": "Gerenta ❓",
@@ -71,7 +76,112 @@
    "a_confirmar": "si",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": ""
+  },
+  {
+   "nombre": "Otras áreas ❓",
+   "puesto": "Áreas sin responsable cargado",
+   "area": "Otras áreas",
+   "sucursal": "",
+   "responde_a": "Marcelo Santiago",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": ""
+  },
+  {
+   "nombre": "Compras Medicamentos ❓",
+   "puesto": "Responsable de Compras Medicamentos",
+   "area": "Compras Medicamentos",
+   "sucursal": "",
+   "responde_a": "Otras áreas ❓",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": ""
+  },
+  {
+   "nombre": "Compras Perfumería ❓",
+   "puesto": "Responsable de Compras Perfumería",
+   "area": "Compras Perfumería",
+   "sucursal": "",
+   "responde_a": "Otras áreas ❓",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": ""
+  },
+  {
+   "nombre": "Administración ❓",
+   "puesto": "Responsable de Administración",
+   "area": "Administración",
+   "sucursal": "",
+   "responde_a": "Otras áreas ❓",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": ""
+  },
+  {
+   "nombre": "Auditoría ❓",
+   "puesto": "Responsable de Auditoría",
+   "area": "Auditoría",
+   "sucursal": "",
+   "responde_a": "Otras áreas ❓",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": ""
+  },
+  {
+   "nombre": "Control de Gestión ❓",
+   "puesto": "Responsable de Control de Gestión",
+   "area": "Control de Gestión",
+   "sucursal": "",
+   "responde_a": "Otras áreas ❓",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": ""
+  },
+  {
+   "nombre": "Infraestructura ❓",
+   "puesto": "Responsable de Infraestructura",
+   "area": "Infraestructura",
+   "sucursal": "",
+   "responde_a": "Otras áreas ❓",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": ""
+  },
+  {
+   "nombre": "E-commerce ❓",
+   "puesto": "Responsable de E-commerce",
+   "area": "E-commerce",
+   "sucursal": "",
+   "responde_a": "Otras áreas ❓",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": ""
   },
   {
    "nombre": "Germán Ibarra",
@@ -83,7 +193,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": ""
   },
   {
    "nombre": "Blanca Rueda",
@@ -95,7 +206,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Caja"
   },
   {
    "nombre": "Sabrina Sayago",
@@ -107,7 +219,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Caja"
   },
   {
    "nombre": "M. José Sardaña",
@@ -119,7 +232,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Caja"
   },
   {
    "nombre": "Fernanda Caro",
@@ -131,7 +245,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "Gerenta ❓",
-   "rol": "Dirección Técnica Mitre"
+   "rol": "Dirección Técnica Mitre",
+   "sector": "Farmacia"
   },
   {
    "nombre": "Claudia Spinatto",
@@ -143,7 +258,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "Gerenta ❓",
-   "rol": ""
+   "rol": "",
+   "sector": "Farmacia"
   },
   {
    "nombre": "Yesica Guzmán",
@@ -155,7 +271,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Mostrador"
   },
   {
    "nombre": "Heber Bautista",
@@ -167,7 +284,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Mostrador"
   },
   {
    "nombre": "Silvia Beltrán",
@@ -179,7 +297,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Mostrador"
   },
   {
    "nombre": "Omar Giménez",
@@ -191,7 +310,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Mostrador"
   },
   {
    "nombre": "Johana Gallo",
@@ -203,7 +323,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Perfumería"
   },
   {
    "nombre": "Florencia Stancampiano",
@@ -215,7 +336,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Perfumería"
   },
   {
    "nombre": "Daiana Garnica",
@@ -227,7 +349,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Perfumería"
   },
   {
    "nombre": "Solana Orellana",
@@ -239,7 +362,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Perfumería"
   },
   {
    "nombre": "Gastón Colucci",
@@ -251,7 +375,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Reposición"
   },
   {
    "nombre": "Germán Francavilla",
@@ -263,7 +388,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Reposición"
   },
   {
    "nombre": "Analía Vásquez",
@@ -275,7 +401,8 @@
    "a_confirmar": "",
    "dia_a_dia": "",
    "tambien_responde_a": "",
-   "rol": ""
+   "rol": "",
+   "sector": "Mantenimiento"
   }
  ]
 }

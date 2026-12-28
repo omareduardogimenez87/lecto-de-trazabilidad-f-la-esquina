@@ -52,7 +52,7 @@ def test_antiguedad_y_tarjetas():
     assert d["raiz"] is not None and len(d["nodos"]) == 9 and d["yo"] is None
     d2 = o.datos_tarjetas([F("A"), F("B"), F("C", "A")], "")
     assert d2["raiz"] == -1 and any(n["id"] == -1 for n in d2["nodos"])
-    assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "jefe2", "av", "falta", "sin_ant", "conf", "con", "rol", "raw"}  # sin otros datos
+    assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "jefe2", "av", "falta", "sin_ant", "conf", "con", "rol", "raw", "sector", "vj", "grupo"}  # sin otros datos
 
 
 def test_base_real_sin_avisos_y_con_faltantes():
@@ -99,7 +99,7 @@ def test_farmaceuticas_con_dos_jefes_sin_duplicarse():
     assert o.camino(est, fer) == ["Germán Ibarra", "Andrés ❓", "Marcelo Santiago"]
     d = o.datos_tarjetas(filas)
     nombres = [n["nombre"] for n in d["nodos"]]
-    assert nombres.count("Fernanda Caro") == 1 and len(nombres) == len(filas)  # una sola persona, buscador una sola vez
+    assert nombres.count("Fernanda Caro") == 1 and len([n for n in d["nodos"] if not n["grupo"]]) == len(filas)  # una sola persona, buscador una sola vez
     por = {n["nombre"]: n for n in d["nodos"]}
     assert por["Fernanda Caro"]["jefe2"] == por["Gerenta ❓"]["id"] and por["Gerenta ❓"]["conf"]
     # al completar el nombre de la gerenta se actualiza en los dos lados
@@ -138,3 +138,38 @@ def test_direccion_tecnica_de_fernanda(tmp_path, monkeypatch):
     o._cache.update(t=0, filas=None)
     assert next(f for f in o.cargar(refrescar=True)[0] if f["nombre"] == "Fernanda Caro")["rol"] == "-"  # no vuelve solo
     assert {n["nombre"]: n for n in o.datos_tarjetas(sin)["nodos"]}["Fernanda Caro"]["rol"] == ""
+
+
+def test_sectores_agrupan_sin_ser_jefes_y_areas_sin_duplicar(tmp_path, monkeypatch):
+    filas = o._base()
+    est = o.armar(filas)
+    assert est["avisos"] == []
+    d = o.datos_tarjetas(filas)
+    por = {n["nombre"]: n for n in d["nodos"]}
+    grupos = [n["nombre"] for n in d["nodos"] if n["grupo"]]
+    assert grupos == ["Farmacia", "Mostrador", "Caja", "Perfumería", "Reposición", "Mantenimiento"]
+    omar = por["Omar Giménez"]
+    assert omar["jefe"] == por["Germán Ibarra"]["id"] and omar["vj"] == next(n["id"] for n in d["nodos"] if n["nombre"] == "Mostrador")
+    assert por["Fernanda Caro"]["jefe2"] == por["Gerenta ❓"]["id"]  # sigue respondiendo a Germán y a la gerenta
+    assert o.camino(est, o._clave("Omar Giménez"))[0] == "Germán Ibarra"  # el sector no es un jefe
+    # áreas: sin responsable bajo "Otras áreas ❓", y las que ya tienen gerente no se repiten
+    assert por["Otras áreas ❓"]["jefe"] == por["Marcelo Santiago"]["id"] and por["Compras Medicamentos ❓"]["conf"]
+    areas = [f["area"] for f in filas]
+    for ya in ("Recursos Humanos", "TI", "Comercial"):
+        assert areas.count(ya) == 1
+    assert not any(f["nombre"].startswith(("Desarrollo", "Gerencia", "Área T.I")) for f in filas)
+    # pestaña vieja: se suman las áreas faltantes, no se pisa lo de Omar, y no se duplican si ya les puso nombre
+    monkeypatch.setattr(o, "ARCHIVO_LOCAL", tmp_path / "o.csv")
+    viejas = [dict(f, sector="", rol="") for f in o._base() if f["nombre"] not in ("Otras áreas ❓",) and not f["responde_a"] == "Otras áreas ❓"]
+    viejas[8]["puesto"] = "Lo de Omar"
+    n8 = viejas[8]["nombre"]
+    o.escribir(viejas)
+    o._cache.update(t=0, filas=None)
+    cargadas, _ = o.cargar(refrescar=True)
+    por2 = {f["nombre"]: f for f in cargadas}
+    assert por2[n8]["puesto"] == "Lo de Omar" and por2["Omar Giménez"]["sector"] == "Mostrador" and "Otras áreas ❓" in por2
+    assert o.armar(cargadas)["avisos"] == []
+    o.escribir(o.aplicar_cambio(cargadas, "Compras Medicamentos ❓", {"nombre": "Alguien Real"}))
+    o._cache.update(t=0, filas=None)
+    otra, _ = o.cargar(refrescar=True)
+    assert sum(1 for f in otra if f["area"] == "Compras Medicamentos") == 1
