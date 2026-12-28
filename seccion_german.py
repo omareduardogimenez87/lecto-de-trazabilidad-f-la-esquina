@@ -1431,16 +1431,182 @@ def _quien_corto(usuario: str) -> str:
 
 
 def _orden_de_la_lista(df, finalizados: bool):
-    """Para resolver: 🚨 urgentes primero, después los sin ver, y dentro de cada grupo el que más espera.
-    Finalizados: el último primero."""
+    """Orden fijo y claro: 🚨 urgentes, después los que esperan respuesta (nuevo o visto) y al final los que están en proceso.
+    Dentro de cada grupo, primero el que más hace que espera. Resueltos: el último primero."""
     if finalizados or df.empty:
         return df.iloc[::-1]
     d = df.copy()
-    d["_urgente"] = d["urgente"] == "si"
-    d["_nuevo"] = d["estado"].isin([registro.NUEVO, registro.VISTO])
+    d["_g"] = [{"urgente": 0, "espera": 1, "proceso": 2}.get(_grupo_de_la_lista(p), 2) for p in d.itertuples()]
     d["_horas"] = d["fecha"].map(lambda f: horas_esperando(f) or 0)
-    return d.sort_values(["_urgente", "_nuevo", "_horas"], ascending=False, kind="stable").drop(
-        columns=["_urgente", "_nuevo", "_horas"])
+    return d.sort_values(["_g", "_horas"], ascending=[True, False], kind="stable").drop(columns=["_g", "_horas"])
+
+
+def _grupo_de_la_lista(p) -> str:
+    """Para ordenar y rotular la lista: 🚨 urgentes, los que esperan respuesta y los que están en proceso."""
+    if p.estado == registro.FINALIZADO:
+        return ""
+    if getattr(p, "urgente", "") == "si":
+        return "urgente"
+    return "espera" if p.estado in (registro.NUEVO, registro.VISTO) else "proceso"
+
+
+ROTULOS_GRUPO = {"urgente": "🚨 Urgentes", "espera": "⏳ Esperan respuesta", "proceso": "🔧 En proceso"}
+PALABRAS_ESTADO = {"enviado": "Nuevo", "visto": "Visto", "proceso": "En proceso", "resuelto": "Resuelto", "sin_respuesta": "Atrasado"}
+COLORES_AVATAR = ["#7C3AED", "#2563EB", "#0E9F6E", "#D97706", "#DB2777", "#0891B2", "#65A30D", "#9333EA"]
+
+
+def _fila_html(p, elegido: bool, marcada: bool, dibujos: dict | None = None) -> str:
+    """Un reporte al estilo Gmail: redondel con la inicial, nombre, cuánto hace, tipo, renglón del mensaje y etiquetas con palabras.
+    Sin leer (nuevo) = en negrita y fondo blanco; ya visto = letra normal y fondo apenas más suave."""
+    import estados_reporte
+    finalizado = p.estado == registro.FINALIZADO
+    horas = horas_esperando(p.fecha)
+    clave = estados_reporte.clave(p.estado, horas, bool(p.archivado_el))
+    color = estados_reporte.ESTADOS[clave][0]
+    nombre = _quien_corto(p.usuario)
+    cuando = _fecha_corta(p.fecha) if finalizado or horas is None else _cuanto_corto(horas)
+    etiquetas = ""
+    if getattr(p, "urgente", "") == "si" and not finalizado:
+        etiquetas += '<span class="pl" style="background:#DC2626">🚨 Urgente</span>'
+    etiquetas += f'<span class="pl" style="background:{color}">{PALABRAS_ESTADO[clave]}</span>'
+    if not finalizado and horas is not None and horas >= 48 and clave != "sin_respuesta":
+        etiquetas += '<span class="pl" style="background:#DC2626">⏰ Atrasado</span>'
+    estrella = '<span class="fl-est">⭐</span>' if getattr(p, "estrella", "") == "si" else ""
+    cls = ("fl-nuevo" if p.estado == registro.NUEVO else "fl-leido") + (" fl-sel" if elegido else "") + (" fl-marcada" if marcada else "")
+    fondo = "#16A34A" if marcada else COLORES_AVATAR[sum(map(ord, p.usuario or "?")) % len(COLORES_AVATAR)]
+    dibujo = (dibujos or {}).get(p.usuario)
+    if marcada:
+        redondel = "✓"
+    elif dibujo:  # el dibujo de la persona que ya tiene la app; la inicial solo si no hay
+        redondel = f'<img src="data:image/svg+xml;base64,{dibujo}" alt="">'
+        fondo = "#FFFFFF"
+    else:
+        redondel = html.escape((nombre[:1] or "?").upper())
+    return (f'<div class="fl {cls}" style="border-left-color:{color_de_tipo(p.tipo)[0]}">'
+            f'<div class="fl-av" style="background:{fondo}">{redondel}</div>'
+            f'<div class="fl-cuerpo"><div class="fl-l1"><span class="fl-nombre">{html.escape(nombre)}</span>'
+            f'<span class="fl-fecha">{estrella}{html.escape(cuando)}</span></div>'
+            f'<div class="fl-l2">{html.escape(p.tipo)}</div>'
+            f'<div class="fl-l3">{html.escape(resumen_del_mensaje(p, 70).removeprefix("💬 "))}</div>'
+            f'<div class="fl-pls">{etiquetas}</div></div></div>')
+
+
+def _dibujos_de(usuarios_reportes) -> dict:
+    """{usuario del reporte: dibujo en base64} para el redondel de cada fila (solo de quienes tienen dibujo)."""
+    import avatar_propio
+    import quien_sos
+    try:
+        todos = avatar_propio.con_propios(quien_sos.cargar_usuarios())
+        dib = quien_sos._dibujos(todos)
+    except Exception:
+        return {}
+    salida = {}
+    for u in set(usuarios_reportes):
+        n = quien_sos.usuario_de(u or "", todos)
+        if n and dib.get(n):
+            salida[u] = dib[n]
+    return salida
+
+
+def _leidos_varios(ids: list[str]) -> None:
+    """Marca como leídos (vistos) varios reportes juntos."""
+    n = registro.marcar_leidos_pedidos(list(ids))
+    for i in ids:
+        st.session_state.pop(f"multi_{i}", None)
+    st.session_state["bandeja_multi"] = False
+    st.session_state["aviso_german"] = f"👁 {n} reporte(s) marcados como leídos."
+
+
+def _actualizar_multi() -> None:
+    ss = st.session_state
+    ss["bandeja_multi"] = any(ss.get(k) for k in _claves_multi())
+
+
+def _claves_multi() -> list[str]:
+    return [k for k in list(st.session_state) if k.startswith("multi_") and k not in ("multi_resolver", "multi_cancelar", "multi_leidos")]
+
+
+def _alternar_marca(id_pedido: str) -> None:
+    ss = st.session_state
+    ss[f"multi_{id_pedido}"] = not ss.get(f"multi_{id_pedido}")
+    _actualizar_multi()
+
+
+def _tocar_redondel(id_pedido: str) -> None:
+    """Tocar el redondel de un reporte empieza a elegir varios (como en Gmail)."""
+    _alternar_marca(id_pedido)
+
+
+def _cancelar_multi() -> None:
+    ss = st.session_state
+    for k in _claves_multi():
+        ss.pop(k, None)
+    ss["bandeja_multi"] = False
+
+
+def _carpetas(cuentas: dict, nav: str, prefijo: str) -> None:
+    """Las carpetas como el menú de Gmail: un renglón por carpeta, ícono, nombre y número a la derecha; la elegida, con color y negrita."""
+    for k, etiqueta in MENU_BANDEJA:
+        icono, _, nombre = etiqueta.partition(" ")
+        with st.container(key=f"ov_car_{prefijo}{k}"):
+            st.markdown(f'<div class="car {"car-sel" if k == nav else ""}"><span class="car-ic">{icono}</span>'
+                        f'<span class="car-n">{html.escape(nombre)}</span><span class="car-c">{cuentas[k]}</span></div>',
+                        unsafe_allow_html=True)
+            st.button(f"{etiqueta}  {cuentas[k]}", key=f"nav{'m' if prefijo else ''}_{k}", on_click=_ir_menu, args=(k,),
+                      help="Más de 48 h sin que se resuelvan." if k == "atrasados" else None)
+
+
+ESTILO_LISTA = """<style>
+/* Lista de la bandeja al estilo Gmail (Edu, 28/12/2026). Cada fila es una tarjeta (HTML) con un botón invisible encima. */
+[class*="st-key-ov_"] { position: relative; }
+[class*="st-key-ov_"] [class*="st-key-fila_"], [class*="st-key-ov_"] [class*="st-key-nav"] { position: absolute !important; inset: 0; z-index: 3; margin: 0 !important; }
+[class*="st-key-ov_"] [class*="st-key-av_"] { position: absolute !important; left: 0; top: 0; width: 4.2rem; height: 100%; z-index: 4; margin: 0 !important; }
+[class*="st-key-ov_"] [data-testid="stButton"] { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+[class*="st-key-ov_"] button { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; min-height: 0 !important;
+  opacity: 0; cursor: pointer; padding: 0 !important; }
+.fl { display: flex; gap: .7rem; padding: .7rem .8rem; border-radius: 14px; border-left: 6px solid #d1d5db; margin: .15rem 0;
+      border: 1px solid #E5E7EB; border-left-width: 6px; }
+.fl-nuevo { background: #FFFFFF; } .fl-nuevo .fl-nombre, .fl-nuevo .fl-l2 { font-weight: 800; color: #111827; }
+.fl-leido { background: #F3F4F6; } .fl-leido .fl-nombre { font-weight: 500; color: #374151; }
+@media (min-width: 641px) { .fl-sel { background: #EDE9FE !important; border-color: #7C3AED !important; border-left-color: #7C3AED !important; } }
+.fl-marcada { background: #DCFCE7 !important; border-color: #16A34A !important; }
+.fl-av { flex: 0 0 2.7rem; height: 2.7rem; border-radius: 50%; color: #fff; font-weight: 800; font-size: 1.25rem; display: flex;
+         align-items: center; justify-content: center; }
+.fl-marcada .fl-av { font-size: 1.6rem; }
+.fl-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.fl-cuerpo { flex: 1 1 auto; min-width: 0; }
+.fl-l1 { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
+.fl-nombre { font-size: 1.1rem; } .fl-fecha { font-size: 1rem; color: #4B5563; white-space: nowrap; }
+.fl-est { margin-right: .3rem; }
+.fl-l2 { font-size: 1rem; color: #374151; } .fl-l3 { font-size: 1rem; color: #4B5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-pls { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+.pl { color: #fff; font-size: .92rem; font-weight: 700; padding: .05rem .6rem; border-radius: 1rem; }
+.fl-sec { font-size: 1rem; font-weight: 800; color: #4B5563; margin: .7rem .2rem .1rem; }
+.car { display: flex; align-items: center; gap: .7rem; padding: .65rem .9rem; border-radius: 0 28px 28px 0; font-size: 1.1rem; color: #1F2937; }
+.car-ic { font-size: 1.3rem; } .car-n { flex: 1 1 auto; } .car-c { font-weight: 700; color: #4B5563; }
+.car-sel { background: #E9D5FF; font-weight: 800; color: #4C1D95; } .car-sel .car-c { color: #4C1D95; }
+/* fondo liso detrás de la lista y de las carpetas: nada de nubes, luna ni logo que distraigan */
+.st-key-panel_lista, .st-key-menu_bandeja { background: #F7F7FA; border-radius: 16px; padding: .5rem; position: relative; z-index: 2; }
+.st-key-barra_multi { background: #EDE9FE; border-radius: 12px; padding: .4rem .6rem; align-items: center; flex-wrap: nowrap !important; gap: .4rem !important; }
+.st-key-barra_multi button { padding: .2rem .45rem !important; white-space: nowrap; }
+.st-key-barra_multi p { margin: 0; }
+.st-key-barra_multi p { white-space: nowrap; }
+/* PC y celular */
+.st-key-menu_cel { display: none; }
+@media (max-width: 640px) {
+  .st-key-menu_pc { display: none !important; } .st-key-menu_cel { display: block; }
+  .st-key-menu_bandeja { z-index: 20 !important; flex-direction: row !important; flex-wrap: wrap; align-items: flex-start; gap: .4rem !important; }
+  .st-key-menu_bandeja > *:has(.st-key-menu_cel) { flex: 1 1 0; min-width: 0; }
+  .st-key-menu_bandeja > *:has([class*="st-key-mas_bandeja"]) { flex: 0 0 auto; }
+  [class*="st-key-mas_bandeja"] button p { font-size: 0 !important; }  /* en el celular, solo el ícono 📊: la barra de carpetas usa el ancho */
+  [class*="st-key-mas_bandeja"] button p::first-letter { font-size: 1.6rem; }
+  .st-key-desplegar_carpetas { display: none; }
+  .st-key-panel_lista { padding-bottom: 5.5rem; }
+  .st-key-nav_redactar_cel { position: fixed !important; left: 1rem; bottom: 1rem; z-index: 60; width: auto !important; }
+  .st-key-nav_redactar_cel button { border-radius: 28px; min-height: 3.4rem; padding: 0 1.4rem; font-size: 1.15rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  [class*="st-key-exp_carpetas"] summary p { font-size: 1.15rem !important; font-weight: 800; }
+}
+</style>"""
 
 
 def _etiqueta_fila(p) -> str:
@@ -1739,10 +1905,10 @@ def bandeja(clave: str) -> None:
     if abierto_cel:
         reglas = (f"{col}:nth-child(1), {col}:nth-child(2) {{ display: none !important; }} "
                   f"{col}:nth-child(3) {{ flex: 1 1 100% !important; width: 100% !important; }}")
-    elif plegada:
-        reglas = (f"{col}:nth-child(1) {{ display: none !important; }} "
+    elif plegada:  # (solo en PC: en el celular las carpetas ya son una barra)
+        reglas = ("@media (min-width: 641px) {" + f"{col}:nth-child(1) {{ display: none !important; }} "
                   f"{col}:nth-child(2) {{ flex: 6 1 0 !important; width: auto !important; min-width: 0 !important; }} "
-                  f"{col}:nth-child(3) {{ flex: 8 1 0 !important; width: auto !important; min-width: 0 !important; }}")
+                  f"{col}:nth-child(3) {{ flex: 8 1 0 !important; width: auto !important; min-width: 0 !important; }}" + "}")
     st.markdown("<style>" + reglas + "@media (max-width: 640px) {"
                 + ("" if abierto_cel else f"{col}:nth-child(3) {{ display: none !important; }}")
                 + "}</style>", unsafe_allow_html=True)
@@ -1750,18 +1916,21 @@ def bandeja(clave: str) -> None:
         etiqueta_actual = dict(MENU_BANDEJA).get(nav, "")
         st.button(f"📂 Carpetas · {etiqueta_actual} {cuentas.get(nav, '')}", key="desplegar_carpetas", on_click=_desplegar_carpetas,
                   help="Muestra otra vez todas las carpetas.")
-    st.markdown(f"<style>.st-key-nav_{nav} button {{ background: #EDE9FE !important; border-color: #7C3AED !important; }}"
-                f".st-key-nav_{nav} button p {{ color: #5B21B6 !important; }}</style>", unsafe_allow_html=True)
+    st.markdown(ESTILO_LISTA, unsafe_allow_html=True)
     st.markdown("### 📬 Bandeja de Germán", help="Recibidos: los reportes sin finalizar, lo urgente y lo que más espera primero. "
-                "Tocá uno para verlo entero y contestarlo. ✏️ Redactar es para escribirle a alguien sin que haya un reporte.")
+                "Tocá uno para verlo entero y contestarlo. Tocando el redondel de un reporte elegís varios. "
+                "✏️ Redactar es para escribirle a alguien sin que haya un reporte.")
     with st.container(key="cols_bandeja"):
         c_menu, c_lista, c_detalle = st.columns([3, 6, 8], gap="medium")
     with c_menu, st.container(key="menu_bandeja"):
-        st.button("✏️ Redactar", key="nav_redactar", type="primary", use_container_width=True, on_click=_ir_menu, args=("redactar",))
-        for k, etiqueta in MENU_BANDEJA:
-            st.button(f"{etiqueta}  {cuentas[k]}", key=f"nav_{k}", use_container_width=True,
-                      on_click=_ir_menu, args=(k,),
-                      help="Más de 48 h sin que se resuelvan." if k == "atrasados" else None)
+        with st.container(key="menu_pc"):  # PC: las carpetas siempre a la vista, como el menú de Gmail
+            st.button("✏️ Redactar", key="nav_redactar", type="primary", use_container_width=True, on_click=_ir_menu, args=("redactar",))
+            _carpetas(cuentas, nav, "")
+        with st.container(key="menu_cel"):  # celular: una sola barra con la carpeta elegida; al tocarla se abren todas
+            icono_actual, _, nombre_actual = dict(MENU_BANDEJA).get(nav, "✏️ Redactar").partition(" ")
+            with st.expander(f"{icono_actual} {nombre_actual} · {cuentas.get(nav, '')}", key=f"exp_carpetas_{nav}"):
+                _carpetas(cuentas, nav, "m_")
+            st.button("✏️ Redactar", key="nav_redactar_cel", type="primary", on_click=_ir_menu, args=("redactar",))
         base_activa = {"recibidos": sin_finalizar, "atrasados": atrasados, "proceso": en_proceso, "estrella": con_estrella,
                        "finalizados": finalizados}.get(nav, sin_finalizar)
         vista = _menu_mas(activos, sin_procesar, sin_finalizar, base_activa)
@@ -1782,39 +1951,44 @@ def bandeja(clave: str) -> None:
         with c_lista:
             st.info("Con esos filtros no queda ningún reporte. Cambialos en 📊 Excel y más.")
         return
-    with c_lista:
+    with c_lista, st.container(key="panel_lista"):  # fondo liso: nada de nubes ni logo detrás de lo que se lee
         if nav == "recibidos":
             _respuestas_a_mis_mensajes()
         vista = vista_general.buscador(vista, ["usuario", "tipo", "mensaje", "area", "procesa", "respuesta"], "bandeja",
                                        "Tafirol, Silvia")
         if vista.empty:
             return
-        multi = st.toggle("☑️ Elegir varios", key="bandeja_multi", help="Tildá varios reportes y pasalos juntos a Resueltos.") \
-            if nav != "finalizados" else False
-    lista = _orden_de_la_lista(vista, nav == "finalizados")
-    ids = list(lista["id"])
-    if st.session_state.get("bandeja_sel") not in ids:
-        st.session_state["bandeja_sel"] = ids[0]
-    elegido = st.session_state["bandeja_sel"]
-    # La lista, con un color por tipo de reporte y el elegido resaltado.
-    st.markdown("<style>" + "".join(
-        f".st-key-fila_{'sel_' if p.id == elegido else ''}{p.id} button {{ border-left: 6px solid {color_de_tipo(p.tipo)[0]} !important; }}"
-        for p in lista.itertuples()) + "</style>", unsafe_allow_html=True)
-    with c_lista, st.container(key="lista_reportes"):
+        lista = _orden_de_la_lista(vista, nav == "finalizados")
+        ids = list(lista["id"])
+        if st.session_state.get("bandeja_sel") not in ids:
+            st.session_state["bandeja_sel"] = ids[0]
+        elegido = st.session_state["bandeja_sel"]
+        puede_varios = nav != "finalizados"
+        marcadas = [i for i in ids if st.session_state.get(f"multi_{i}")] if puede_varios else []
+        multi = bool(marcadas) and puede_varios
+        if multi:  # como en Gmail: arriba «2 elegidos» con lo que se puede hacer
+            with st.container(horizontal=True, key="barra_multi"):
+                st.markdown(f"**{len(marcadas)} elegido{'s' if len(marcadas) > 1 else ''}**")
+                st.button("Resolver", key="multi_resolver", type="primary", on_click=_resolver_varios, args=(marcadas,),
+                          help="Pasa los elegidos a Resueltos.")
+                st.button("Leído", key="multi_leidos", on_click=_leidos_varios, args=(marcadas,),
+                          help="Los marca como leídos sin resolverlos.")
+                st.button("✖", key="multi_cancelar", on_click=_cancelar_multi, help="Cancelar la elección")
         cuantos = st.session_state.get("bandeja_n", 30)
-        if multi:
-            tildados = [i for i in ids if st.session_state.get(f"multi_{i}")]
-            st.button(f"🏁 Pasar {len(tildados)} a Resueltos", key="multi_resolver", type="primary", use_container_width=True,
-                      disabled=not tildados, on_click=_resolver_varios, args=(tildados,))
+        dibujos = _dibujos_de(lista.head(cuantos)["usuario"])
+        grupo_anterior = None
         for p in lista.head(cuantos).itertuples():
-            if multi:
-                c_tilde, c_fila = st.columns([1, 9], vertical_alignment="center")
-                c_tilde.checkbox("Elegir", key=f"multi_{p.id}", label_visibility="collapsed")
-                c_fila.button(_etiqueta_fila(p), key=f"fila_{'sel_' if p.id == elegido else ''}{p.id}", use_container_width=True,
-                              on_click=_elegir, args=(p.id,))
-                continue
-            st.button(_etiqueta_fila(p), key=f"fila_{'sel_' if p.id == elegido else ''}{p.id}", use_container_width=True,
-                      on_click=_elegir, args=(p.id,))
+            g = _grupo_de_la_lista(p)
+            if g and g != grupo_anterior:
+                st.markdown(f'<div class="fl-sec">{ROTULOS_GRUPO[g]}</div>', unsafe_allow_html=True)
+            grupo_anterior = g
+            with st.container(key=f"ov_fila_{p.id}"):
+                st.markdown(_fila_html(p, p.id == elegido, bool(st.session_state.get(f"multi_{p.id}")), dibujos), unsafe_allow_html=True)
+                st.button(_etiqueta_fila(p), key=f"fila_{'sel_' if p.id == elegido else ''}{p.id}",
+                          on_click=_alternar_marca if multi else _elegir, args=(p.id,))
+                if puede_varios:
+                    st.button("Elegir", key=f"av_{p.id}", on_click=_tocar_redondel, args=(p.id,),
+                              help="Tocá el redondel para elegir varios")
         if len(lista) > cuantos:
             if st.button(f"⬇️ Ver {min(len(lista) - cuantos, 30)} más (quedan {len(lista) - cuantos})", key="bandeja_ver_mas",
                          use_container_width=True):

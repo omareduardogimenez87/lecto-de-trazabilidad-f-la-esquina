@@ -119,9 +119,11 @@ def test_estrella_buscador_y_resolver_varios(tmp_path, monkeypatch):
     assert [x.key for x in at.button if (x.key or "").startswith("fila_")] == [f"fila_sel_{b['id']}"]
     at.text_input(key="buscar_vg_bandeja").input("").run()
     # ☑️ elegir varios y pasarlos juntos a Resueltos
-    at.toggle(key="bandeja_multi").set_value(True).run()
-    at.checkbox(key=f"multi_{a['id']}").check()
-    at.checkbox(key=f"multi_{c['id']}").check().run()
+    # tocando el redondel de un reporte empieza a elegir varios (como en Gmail); arriba dice «2 elegidos»
+    at.button(key=f"av_{a['id']}").click().run()
+    assert any("1 elegido" in m.value for m in at.markdown)
+    at.button(key=f"fila_{c['id']}").click().run()  # ya eligiendo, tocar otro fila lo suma
+    assert any("2 elegidos" in m.value for m in at.markdown)
     at.button(key="multi_resolver").click().run()
     estados = dict(zip(registro.leer_pedidos()["id"], registro.leer_pedidos()["estado"]))
     assert estados[a["id"]] == registro.FINALIZADO and estados[c["id"]] == registro.FINALIZADO and estados[b["id"]] != registro.FINALIZADO
