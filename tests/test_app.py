@@ -2066,3 +2066,20 @@ def test_organigrama_lo_ven_omar_y_german_y_los_demas_no():
         otro = _entrar(_con_perfiles(), clave)
         assert "menu_modo_organigrama" not in [b.key for b in otro.sidebar.button]
         assert "btn_modo_organigrama" not in [b.key for b in otro.button]
+
+
+def test_organigrama_omar_edita_y_german_solo_mira(tmp_path, monkeypatch):
+    import json as _json
+
+    import organigrama
+
+    monkeypatch.setattr(organigrama, "ARCHIVO_LOCAL", tmp_path / "org.csv")
+    organigrama._cache.update(t=0, filas=None)
+    at = _entrar(_con_perfiles(), "omar1")
+    abrir(at, "modo_organigrama").run()
+    assert not at.exception
+    at.text_input(key="org_envio").set_value(_json.dumps({"orig": "Antonio ❓", "nombre": "Antonio Prueba", "ingreso": "2019-05-01"}) + "#1").run()
+    assert not at.exception
+    guardado = (tmp_path / "org.csv").read_text(encoding="utf-8-sig")
+    assert "Antonio Prueba" in guardado and "2019-05-01" in guardado and "Débora" in guardado
+    organigrama._cache.update(t=0, filas=None)

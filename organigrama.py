@@ -13,8 +13,10 @@ import unicodedata
 from pathlib import Path
 
 PESTANA = "Organigrama"
-COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso"]  # ingreso (AAAA-MM-DD) es opcional
-ARCHIVO = Path(__file__).parent / "organigrama.json"
+COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso", "a_confirmar"]  # ingreso (AAAA-MM-DD) opcional; a_confirmar = "si"
+FALTA = "❓"  # lo que falta completar se escribe así en la planilla
+ARCHIVO = Path(__file__).parent / "organigrama.json"  # base real (con ❓ donde falta)
+ARCHIVO_EJEMPLO = Path(__file__).parent / "organigrama_ejemplo.json"  # solo para pruebas y capturas
 ARCHIVO_LOCAL = Path(__file__).parent / "lector" / "registros" / "organigrama.csv"
 _TTL = 120  # segundos: la planilla se lee a lo sumo cada 2 minutos
 _cache: dict = {"t": 0.0, "filas": None, "origen": ""}
@@ -25,19 +27,23 @@ def _clave(texto: str) -> str:
     return " ".join("".join(c for c in t if unicodedata.category(c) != "Mn").split())
 
 
-def _ejemplo() -> list[dict]:
+def _ejemplo(archivo: Path | None = None) -> list[dict]:
     try:
-        datos = json.loads(ARCHIVO.read_text(encoding="utf-8"))["personas"]
+        datos = json.loads((archivo or ARCHIVO_EJEMPLO).read_text(encoding="utf-8"))["personas"]
     except Exception:
         return []
     return [{c: str(p.get(c, "") or "") for c in COLUMNAS} for p in datos]
+
+
+def _base() -> list[dict]:
+    return _ejemplo(ARCHIVO)
 
 
 def cargar(refrescar: bool = False) -> tuple[list[dict], str]:
     """(filas, origen): origen = 'planilla' o 'ejemplo'. Con caché corto para no ir a Google en cada toque."""
     if not refrescar and _cache["filas"] is not None and time.time() - _cache["t"] < _TTL:
         return _cache["filas"], _cache["origen"]
-    filas, origen = [], "ejemplo"
+    filas, origen = [], "base"
     try:
         import marcaje
 
@@ -47,21 +53,68 @@ def cargar(refrescar: bool = False) -> tuple[list[dict], str]:
     except Exception:
         pass
     if not filas:
-        filas = _ejemplo()
+        filas = _base()
     _cache.update(t=time.time(), filas=filas, origen=origen)
     return filas, origen
 
 
 def crear_pestana_con_ejemplo() -> bool:
-    """Crea la pestaña en la planilla con el ejemplo (solo si todavía no tiene filas). Devuelve si escribió."""
+    """Crea la pestaña en la planilla con la base (solo si todavía no tiene filas). Devuelve si escribió."""
     import marcaje
 
     if [f for f in marcaje._leer_tabla(PESTANA, COLUMNAS, ARCHIVO_LOCAL) if f["nombre"].strip()]:
         return False
-    for fila in _ejemplo():
+    for fila in _base():
         marcaje._agregar_fila(PESTANA, COLUMNAS, ARCHIVO_LOCAL, fila)
     _cache["filas"] = None
     return True
+
+
+def escribir(filas: list[dict]) -> None:
+    """Guarda TODA la tabla en la pestaña Organigrama (la crea si falta) con una sola escritura."""
+    import csv
+
+    import marcaje
+
+    lugar = marcaje._lugar(PESTANA, COLUMNAS, ARCHIVO_LOCAL, crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        with open(lugar, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=COLUMNAS, delimiter=";")
+            w.writeheader()
+            w.writerows({c: fila.get(c, "") for c in COLUMNAS} for fila in filas)
+    else:
+        lugar.clear()
+        lugar.update([COLUMNAS] + [[fila.get(c, "") for c in COLUMNAS] for fila in filas], "A1", value_input_option="RAW")
+    _cache["filas"] = None
+
+
+CAMPOS_EDITABLES = ("nombre", "puesto", "area", "sucursal", "ingreso")
+
+
+def aplicar_cambio(filas: list[dict], original: str, cambios: dict) -> list[dict]:
+    """Devuelve las filas con la persona `original` cambiada. Nombre, puesto y área en blanco no se tocan (siguen con ❓ si faltaban);
+    sucursal e ingreso en blanco quedan vacíos. Si cambia el nombre, a quienes le respondían se les actualiza responde_a."""
+    clave = _clave(original)
+    nuevas = [dict(f) for f in filas]
+    fila = next((f for f in nuevas if _clave(f["nombre"]) == clave), None)
+    if fila is None:
+        return nuevas
+    viejo = fila["nombre"]
+    for c in CAMPOS_EDITABLES:
+        if c not in cambios:
+            continue
+        v = " ".join(str(cambios[c] or "").split())[:80]
+        if c in ("nombre", "puesto", "area") and not v:
+            continue
+        fila[c] = v
+    if cambios.get("confirmado"):
+        fila["a_confirmar"] = ""
+    if fila["nombre"] != viejo:
+        for f in nuevas:
+            if _clave(f["responde_a"]) == clave:
+                f["responde_a"] = fila["nombre"]
+    return nuevas
 
 
 def armar(filas: list[dict]) -> dict:
@@ -251,7 +304,7 @@ def _avatar(nombre: str) -> str:
 YO = {"Omar": "Omar Giménez", "Germán": "Germán Ibarra"}  # quién es cada perfil en el organigrama (para "Mi lugar")
 
 
-def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None) -> dict:
+def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None, editor: bool = False) -> dict:
     """Todo lo que necesita la vista de tarjetas, listo para pasar al navegador (solo nombre, puesto, área, sucursal, antigüedad)."""
     est = armar(filas)
     raices = est["raices"]
@@ -262,11 +315,16 @@ def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None) 
             continue
         j = est["jefe"].get(k)
         nodos.append({"id": ids[k], "nombre": p["nombre"], "puesto": p["puesto"], "area": p["area"], "sucursal": p["sucursal"],
-                      "antig": antiguedad(p.get("ingreso", ""), hoy), "jefe": ids[j] if j else None, "av": _avatar(p["nombre"])})
+                      "antig": antiguedad(p.get("ingreso", ""), hoy), "jefe": ids[j] if j else None, "av": _avatar(p["nombre"]),
+                      # lo que falta completar (lo ven todos), la antigüedad faltante (solo quien edita) y "a confirmar"
+                      "falta": [c for c in ("nombre", "puesto", "area") if FALTA in p[c] or not p[c].strip()],
+                      "sin_ant": bool(editor and (not str(p.get("ingreso", "")).strip() or FALTA in str(p.get("ingreso", "")))),
+                      "conf": str(p.get("a_confirmar", "")).strip().lower() in ("si", "sí", "1", "x"),
+                      "raw": {c: ("" if FALTA in str(p.get(c, "")) else str(p.get(c, ""))) for c in CAMPOS_EDITABLES}})
     raiz = ids[raices[0]] if len(raices) == 1 else None
     if len(raices) > 1:  # varias cabezas: una tarjeta aparte las junta para poder verlas y corregirlas
         nodos.append({"id": -1, "nombre": "Sin jefe asignado", "puesto": "Revisar la planilla", "area": "", "sucursal": "",
-                      "antig": "", "jefe": None, "av": ""})
+                      "antig": "", "jefe": None, "av": "", "falta": [], "sin_ant": False, "conf": False, "raw": {}})
         for n in nodos:
             if n["id"] != -1 and n["jefe"] is None:
                 n["jefe"] = -1
@@ -277,7 +335,7 @@ def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None) 
         for k in est["personas"]:
             if k == quiero and k not in est["circulo"]:
                 mi = ids[k]
-    return {"nodos": nodos, "raiz": raiz, "yo": mi, "avisos": est["avisos"]}
+    return {"nodos": nodos, "raiz": raiz, "yo": mi, "avisos": est["avisos"], "editor": editor}
 
 
 COMPONENTE = r"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -317,6 +375,13 @@ button{font:inherit;cursor:pointer}
 .hoja input{width:100%;min-height:48px;font-size:1.05rem;border:2px solid #c9c3d9;border-radius:12px;padding:8px 12px}
 .camino{background:#f6f4fb;border-radius:10px;padding:8px 10px;margin:6px 0}
 #todo{display:none}
+.marcas{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.marca{font-size:.92rem;font-weight:800;border-radius:8px;padding:3px 8px;background:#fff3cd;color:#5a4300;border:2px solid #e0b100}
+.marca.c{background:#ffe9d6;border-color:#e0773c;color:#8a3d0c}
+.hoja label{display:block;font-weight:800;margin:10px 0 2px}
+.hoja .ed{background:#fff;color:#53307f;border:2px solid #7a4fb5;border-radius:12px;min-height:48px;width:100%;font-weight:800;margin:8px 0}
+.hoja .ok{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700}
+.hoja .ok input{width:24px;min-height:24px}
 </style>
 <div class="barra"><button id="b-buscar">🔍 Buscar</button><button id="b-yo">📍 Mi lugar</button><button id="b-todo">📋 Ver todo</button></div>
 <div id="vista"><div class="lienzo" id="lienzo"></div></div><div id="todo">@TODO@</div>
@@ -327,10 +392,11 @@ const N={};D.nodos.forEach(n=>N[n.id]=n);
 const H={};D.nodos.forEach(n=>{(H[n.jefe]=H[n.jefe]||[]).push(n.id)});
 const kids=id=>H[id]||[];
 let sel=D.raiz!==null?D.raiz:null, todo=false;
+try{const g=sessionStorage.getItem('org_sel');if(g!==null&&N[+g])sel=+g}catch(e){}
 const $=i=>document.getElementById(i);
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
 function ruta(id){const r=[];let j=N[id]&&N[id].jefe;const v=new Set([id]);while(j!==null&&j!==undefined&&!v.has(j)){r.push(j);v.add(j);j=N[j].jefe}return r}
-function ini(n){return n.nombre.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')}
+function ini(n){return n.nombre.replace(/❓/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')}
 function tarjeta(id,clase){
   const n=N[id],b=el('div','nodo '+(clase||''));b.dataset.id=id;
   const av=el('div','av');
@@ -340,11 +406,17 @@ function tarjeta(id,clase){
   i.onclick=e=>{e.stopPropagation();ficha(id)};b.appendChild(i);
   b.appendChild(el('div','area',n.area||(n.sucursal?'':' ')));
   b.appendChild(el('div','nom',n.nombre));b.appendChild(el('div','pue',n.puesto));
-  const p=el('div','pie');p.appendChild(el('span','ant',n.antig||(n.sucursal||'')));
+  const mk=el('div','marcas');
+  if(n.falta&&n.falta.length)mk.appendChild(el('span','marca','❓ Completar'));
+  if(D.editor&&n.sin_ant)mk.appendChild(el('span','marca','❓ Antigüedad'));
+  if(n.conf)mk.appendChild(el('span','marca c','⚠️ A confirmar'));
+  if(mk.firstChild)b.appendChild(mk);
+  const p=el('div','pie');if(n.antig||n.sucursal)p.appendChild(el('span','ant',n.antig||n.sucursal));else p.appendChild(el('span'));
   const c=kids(id).length;p.appendChild(el('span','cuenta',c?'👥 '+c:''));b.appendChild(p);
   b.onclick=()=>{ if(id===sel){ if(N[id].jefe!==null) sel=N[id].jefe; } else sel=id; dibujar(true)};
   return b}
 function dibujar(){
+  try{sessionStorage.setItem('org_sel',sel)}catch(e){}
   const L=$('lienzo');L.textContent='';
   if(sel===null){L.appendChild(el('div','pue','No hay personas cargadas.'));ajustar();return}
   const r=ruta(sel).reverse(), padre=N[sel].jefe;
@@ -391,7 +463,26 @@ function ficha(id){
   const k=kids(id);
   h.appendChild(el('div','',k.length?'⬇️ Le responden '+k.length+':':'Nadie le responde directamente'));
   k.forEach(x=>{const b=el('button','item');b.appendChild(el('b','',N[x].nombre));b.appendChild(el('small','',N[x].puesto));b.onclick=()=>{sel=x;cerrar();dibujar()};h.appendChild(b)});
+  if(n.falta&&n.falta.length)h.appendChild(el('div','camino','❓ Falta completar: '+n.falta.map(x=>({nombre:'nombre y apellido',puesto:'puesto',area:'área'})[x]).join(', ')+'.'));
+  if(n.conf)h.appendChild(el('div','camino','⚠️ A confirmar: este lugar en el organigrama todavía no está confirmado.'));
+  if(D.editor){const e=el('button','ed','✏️ Editar / completar');e.onclick=()=>editar(id);h.appendChild(e)}
   const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);abrir()}
+function editar(id){
+  const n=N[id],h=$('hoja');h.textContent='';h.appendChild(el('h2','','Completar: '+n.nombre));
+  const campos=[['nombre','Nombre y apellido'],['puesto','Puesto'],['area','Área'],['sucursal','Sucursal (si corresponde)'],['ingreso','Fecha de ingreso (AAAA-MM-DD)']],ins={};
+  campos.forEach(([k,t])=>{const l=el('label','',t);l.htmlFor='f_'+k;h.appendChild(l);const i=el('input');i.id='f_'+k;i.value=n.raw[k]||'';i.placeholder='❓ falta';ins[k]=i;h.appendChild(i)});
+  let chk=null;
+  if(n.conf){const l=el('label','ok');chk=el('input');chk.type='checkbox';l.appendChild(chk);l.appendChild(document.createTextNode(' Ya está confirmado'));h.appendChild(l)}
+  const g=el('button','cerrar','💾 Guardar');
+  g.onclick=()=>{const o={orig:n.nombre};campos.forEach(([k])=>{o[k]=ins[k].value});if(chk&&chk.checked)o.confirmado=1;
+    g.disabled=true;g.textContent='Se está guardando, aguardá unos instantes…';
+    if(!enviar(o)){g.disabled=false;g.textContent='No se pudo guardar. Probá de nuevo'}};
+  h.appendChild(g);const c=el('button','cerrar','Cancelar');c.style.background='#999';c.onclick=cerrar;h.appendChild(c);abrir()}
+function enviar(o){
+  try{const i=window.parent.document.querySelector('.st-key-org_envio input');if(!i)return false;
+    Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype,'value').set.call(i,JSON.stringify(o)+'#'+Date.now());
+    i.dispatchEvent(new Event('input',{bubbles:true}));
+    i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));return true}catch(e){return false}}
 function buscar(){
   const h=$('hoja');h.textContent='';const q=el('input');q.placeholder='Escribí un nombre, puesto o área';q.setAttribute('aria-label','Buscar persona');h.appendChild(q);
   const l=el('div');h.appendChild(l);
@@ -416,27 +507,57 @@ vista();dibujar();
 </script>"""
 
 
+ESTILO_CAJA = ("<style>.st-key-org_envio { position: absolute !important; width: 1px; height: 1px; overflow: hidden; "
+               "opacity: 0; pointer-events: none; }</style>")
+
+
+def _recibir(editor: bool) -> None:
+    """Recibe lo que manda la ficha (solo si quien está es Omar) y lo guarda en la pestaña Organigrama con una sola escritura."""
+    import streamlit as st
+
+    crudo = str(st.session_state.get("org_envio", "") or "")
+    st.session_state["org_envio"] = ""
+    if not crudo or not editor:
+        return
+    try:
+        orden = json.loads(crudo.rsplit("#", 1)[0])
+    except ValueError:
+        return
+    if not isinstance(orden, dict) or not orden.get("orig"):
+        return
+    filas, _ = cargar(refrescar=True)
+    nuevas = aplicar_cambio(filas, str(orden["orig"]), orden)
+    try:
+        escribir(nuevas)
+    except Exception:
+        st.session_state["org_error"] = True
+        return
+    _cache.update(t=time.time(), filas=nuevas, origen="planilla")
+
+
 def mostrar(puede_editar: bool = False, yo: str = "") -> None:
     import streamlit as st
     import streamlit.components.v1 as components
 
+    st.markdown(ESTILO_CAJA, unsafe_allow_html=True)
+    st.text_input("org_envio", key="org_envio", label_visibility="collapsed", max_chars=700, on_change=_recibir, args=(puede_editar,))
+    if st.session_state.pop("org_error", False):
+        st.error("No se pudo guardar el cambio. Probá de nuevo en un rato.")
     filas, origen = cargar()
-    datos = datos_tarjetas(filas, yo)
+    datos = datos_tarjetas(filas, yo, editor=puede_editar)
     todo, _ = html_arbol(filas)
-    if origen == "ejemplo":
-        st.info("Esto es un ejemplo: todavía no hay datos reales cargados.")
     with st.expander("❓ Cómo se usa y cómo se edita", expanded=False):
         st.markdown(
             "**Tocá una tarjeta** para abrir a quienes le responden; tocala otra vez para cerrarlos. Deslizá con el dedo para ver a los "
             "compañeros del mismo nivel. La línea azul marca el camino desde arriba. **ⓘ** abre la ficha: a quién responde y quiénes le "
             "responden. **Buscar** encuentra a una persona, **Mi lugar** te lleva a vos y **Ver todo** muestra la lista completa.\n\n"
-            "**Para cambiar la estructura:** pestaña **Organigrama** de la planilla, una fila por persona: `nombre`, `puesto`, `area`, "
-            "`sucursal`, `responde_a` (nombre exacto de su jefe/a; el dueño lo deja vacío) e `ingreso` (fecha AAAA-MM-DD, opcional: "
-            "muestra la antigüedad). Solo nombre y puesto, sin otros datos. Los cambios se ven en unos 2 minutos.")
-        if puede_editar and origen == "ejemplo":
-            if st.button("📄 Crear la pestaña «Organigrama» con este ejemplo", key="org_crear"):
-                st.success("Pestaña creada. Ya podés editarla en la planilla." if crear_pestana_con_ejemplo()
-                           else "La pestaña ya tiene datos.")
+            "**❓ Completar** marca lo que todavía falta. **⚠️ A confirmar** marca un lugar que no está confirmado. "
+            + ("Para completarlo, abrí la ficha (ⓘ) y tocá **✏️ Editar / completar**: se guarda en la pestaña **Organigrama** de la planilla "
+               "(columnas `nombre`, `puesto`, `area`, `sucursal`, `responde_a`, `ingreso` y `a_confirmar`). Solo nombre y puesto, sin otros datos."
+               if puede_editar else "Lo completa Omar."))
+        if puede_editar and origen == "base":
+            if st.button("📄 Crear la pestaña «Organigrama» en la planilla", key="org_crear"):
+                st.success("Pestaña creada." if crear_pestana_con_ejemplo() else "La pestaña ya tiene datos.")
     for a in datos["avisos"]:
         st.warning(a)
     pagina = COMPONENTE.replace("@DATOS@", json.dumps(datos, ensure_ascii=False).replace("</", "<\\/")).replace("@TODO@", todo)

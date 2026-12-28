@@ -1,77 +1,203 @@
 {
- "_ayuda": "Organigrama de ejemplo. La estructura real va en la pestaña 'Organigrama' de la planilla (columnas: nombre, puesto, area, sucursal, responde_a). Si esa pestaña no existe, la app usa este archivo. 'responde_a' es el nombre EXACTO de la persona a la que responde; el dueño lo deja vacío. Solo nombre y puesto: sin otros datos personales.",
+ "_ayuda": "Organigrama base (28/12/2026). La estructura real vive en la pestaña 'Organigrama' de la planilla (columnas: nombre, puesto, area, sucursal, responde_a, ingreso, a_confirmar); si no existe, la app usa este archivo. ❓ = falta completar. Solo nombre y puesto: sin otros datos personales.",
  "personas": [
   {
-   "nombre": "Ejemplo Dueño",
-   "puesto": "Dueño",
+   "nombre": "Marcelo Santiago",
+   "puesto": "Dueño y director",
    "area": "Dirección",
    "sucursal": "",
    "responde_a": "",
-   "ingreso": "2015-03-01"
+   "ingreso": "❓",
+   "a_confirmar": ""
   },
   {
-   "nombre": "Ejemplo Gerente 1",
+   "nombre": "Eliseo Santiago",
    "puesto": "Gerente Comercial",
    "area": "Comercial",
    "sucursal": "",
-   "responde_a": "Ejemplo Dueño",
-   "ingreso": "2021-06-15"
+   "responde_a": "Marcelo Santiago",
+   "ingreso": "❓",
+   "a_confirmar": ""
   },
   {
-   "nombre": "Ejemplo Gerente 2",
-   "puesto": "Gerente de Operaciones",
-   "area": "Operaciones",
+   "nombre": "Débora ❓",
+   "puesto": "Gerente de RR. HH.",
+   "area": "Recursos Humanos",
    "sucursal": "",
-   "responde_a": "Ejemplo Dueño",
-   "ingreso": "2025-09-01"
+   "responde_a": "Marcelo Santiago",
+   "ingreso": "❓",
+   "a_confirmar": ""
   },
   {
-   "nombre": "Ejemplo Jefe A",
-   "puesto": "Jefe de Compras",
-   "area": "Compras",
+   "nombre": "Antonio ❓",
+   "puesto": "Gerente de TI",
+   "area": "TI",
    "sucursal": "",
-   "responde_a": "Ejemplo Gerente 1",
-   "ingreso": "2021-06-15"
+   "responde_a": "Marcelo Santiago",
+   "ingreso": "❓",
+   "a_confirmar": ""
   },
   {
-   "nombre": "Ejemplo Jefe B",
-   "puesto": "Jefe de Ventas",
-   "area": "Ventas",
+   "nombre": "Andrés ❓",
+   "puesto": "Gerente de ROC",
+   "area": "ROC",
    "sucursal": "",
-   "responde_a": "Ejemplo Gerente 1",
-   "ingreso": "2025-09-01"
+   "responde_a": "Marcelo Santiago",
+   "ingreso": "❓",
+   "a_confirmar": ""
   },
   {
-   "nombre": "Ejemplo Encargado",
-   "puesto": "Encargado de sucursal",
-   "area": "Sucursales",
-   "sucursal": "Ejemplo",
-   "responde_a": "Ejemplo Gerente 2",
-   "ingreso": "2021-06-15"
+   "nombre": "Germán Ibarra",
+   "puesto": "ROC",
+   "area": "ROC",
+   "sucursal": "Mitre",
+   "responde_a": "Andrés ❓",
+   "ingreso": "❓",
+   "a_confirmar": "si"
   },
   {
-   "nombre": "Ejemplo Persona 1",
-   "puesto": "Mostrador",
-   "area": "Sucursales",
-   "sucursal": "Ejemplo",
-   "responde_a": "Ejemplo Encargado",
-   "ingreso": "2025-09-01"
-  },
-  {
-   "nombre": "Ejemplo Persona 2",
+   "nombre": "Blanca Rueda",
    "puesto": "Caja",
-   "area": "Sucursales",
-   "sucursal": "Ejemplo",
-   "responde_a": "Ejemplo Encargado",
-   "ingreso": "2021-06-15"
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
   },
   {
-   "nombre": "Ejemplo Persona 3",
-   "puesto": "Comprador",
-   "area": "Compras",
-   "sucursal": "",
-   "responde_a": "Ejemplo Jefe A",
-   "ingreso": "2025-09-01"
+   "nombre": "Sabrina Sayago",
+   "puesto": "Caja",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "M. José Sardaña",
+   "puesto": "Caja",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Fernanda Caro",
+   "puesto": "Farmacéutica",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Claudia Spinatto",
+   "puesto": "Farmacéutica",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Yesica Guzmán",
+   "puesto": "Ventas",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Heber Bautista",
+   "puesto": "Ventas",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Silvia Beltrán",
+   "puesto": "Ventas",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Omar Giménez",
+   "puesto": "Ventas",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Johana Gallo",
+   "puesto": "Perfumería",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Florencia Stancampiano",
+   "puesto": "Perfumería",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Daiana Garnica",
+   "puesto": "Perfumería",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Solana Orellana",
+   "puesto": "Perfumería",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Gastón Colucci",
+   "puesto": "Repo/Carga",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Germán Francavilla",
+   "puesto": "Repo/Carga",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
+  },
+  {
+   "nombre": "Analía Vásquez",
+   "puesto": "Mantenimiento",
+   "area": "Sucursal Mitre",
+   "sucursal": "Mitre",
+   "responde_a": "Germán Ibarra",
+   "ingreso": "❓",
+   "a_confirmar": "si"
   }
  ]
 }
