@@ -1409,3 +1409,17 @@ def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
     assert not at.exception
     assert any("Última carga: Cargados el 26/12" in m.value for m in at.markdown)
     assert at.dataframe
+
+
+def test_todo_artículo_de_la_lista_sale_por_su_propio_codigo():
+    """Edu (28/12/2026): por nombre salía y por código no. Cada código de la lista debe encontrarse, con o sin ceros
+    adelante, y los artículos con stock de fecha vieja están (sin precio) para que el código los reconozca."""
+    import csv
+    from lector import zafiro
+    with open(zafiro.ARCHIVO, encoding="utf-8") as f:
+        filas = list(csv.DictReader(f))
+    assert [r["ean"] for r in filas if not zafiro.ficha(r["ean"])] == []
+    assert zafiro.ficha("0000077964359")["producto"] == zafiro.ficha("77964359")["producto"]
+    assert zafiro.buscar("7791 2742 00472") == zafiro.buscar("7791274200472") != []
+    sin_precio = zafiro.ficha("7791274197185")  # Algabo shampoo, en stock pero con precio de 2024: se reconoce, sin precio
+    assert sin_precio and sin_precio["precio"] is None
