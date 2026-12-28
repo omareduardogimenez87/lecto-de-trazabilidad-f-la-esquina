@@ -5354,8 +5354,5 @@ if registro.CAMBIOS_SIN_GUARDAR and registro.reintentar_cambios_pendientes():
 # ✅ Cartel de "listo" de la última operación (si hubo una): ver animacion.py.
 animacion.mostrar()
 
-# ⏱ Cronómetro solo para Omar (19/12/2026): cuánto tardó el servidor en esta pantalla y cuántas veces le preguntó a
-# Google. Sirve para medir la lentitud en la nube real; las demás personas no lo ven.
-if CLAVES_PERFILES and perfiles.yo(PERFIL) == "Omar":
-    st.caption(f"⏱ Servidor: {time.perf_counter() - _INICIO_PASADA:.2f} s · Lecturas a Google desde que se abrió la app: "
-               f"{registro.LECTURAS_GOOGLE}")
+# ⏱ El cronómetro del servidor (solo Omar) ya no va en Inicio: está en Tablero → 🧰 Más herramientas (Edu, 28/12/2026).
+

@@ -3094,7 +3094,7 @@ def _foco_inicial() -> None:
 # Edu, 23/12/2026: reloj y encabezado del Asistente en una sola línea (también en el celular); con un QR a la vista el
 # reloj vuelve a ocupar todo el ancho (clase "grande", la pone el propio reloj).
 ESTILO_RELOJ_Y_ASISTENTE = """<style>
-.st-key-consultas { flex-flow: row wrap !important; align-items: center; column-gap: .4rem; }
+.st-key-consultas { flex-flow: row wrap !important; align-items: center; column-gap: .8rem; }
 .st-key-consultas > * { flex: 1 1 100%; min-width: 0; }
 .st-key-consultas > :has(> .st-key-reloj_visible) { flex: 0 0 auto; width: auto !important; }
 .st-key-consultas > :has(> .st-key-encabezado_asistente) { flex: 1 1 100%; width: auto !important; }  /* renglón finito arriba del buscador (Edu, 24/12/2026) */
@@ -3127,11 +3127,18 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
 /* PC (Edu, 27/12/2026): reloj y QR a la izquierda y el Asistente (encabezado, buscador y accesos rápidos) a su derecha, en vez de
    debajo: la tarjeta se achica a la mitad y el escáner entra sin deslizar. En el celular sigue como estaba (uno debajo del otro). */
-@media (min-width: 900px) {
-  .st-key-consultas { display: grid !important; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 1rem; align-items: center; }
+[data-testid="stMainBlockContainer"] { container-type: inline-size; container-name: bloque; }
+@container bloque (min-width: 480px) { .st-key-consultas { column-gap: 1.6rem; } }
+@container bloque (min-width: 880px) {
+  /* Edu, 28/12/2026: reloj a la izquierda, Asistente con la búsqueda en el medio y QR a la derecha, con aire entre los tres. */
+  .st-key-consultas { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 2rem; align-items: center; }
   .st-key-consultas > :has(> .st-key-reloj_visible) { grid-column: 1; grid-row: 1 / span 4; }
-  .st-key-consultas > :has(> .st-key-icono_qr) { grid-column: 2; grid-row: 1 / span 4; }
-  .st-key-consultas > :not(:has(> .st-key-reloj_visible)):not(:has(> .st-key-icono_qr)) { grid-column: 3; min-width: 0; }
+  .st-key-consultas > :has(> .st-key-icono_qr) { grid-column: 3; grid-row: 1 / span 4; justify-self: end; }
+  .st-key-consultas > :not(:has(> .st-key-reloj_visible)):not(:has(> .st-key-icono_qr)) { grid-column: 2; min-width: 0; }
+  /* Reloj desplegado con la flecha ›: ocupa su renglón y el resto baja, sin montarse. */
+  .st-key-consultas > :has(> .st-key-reloj_visible.grande) { grid-column: 1 / -1; grid-row: auto; }
+  .st-key-consultas:has(.st-key-reloj_visible.grande) > :not(:has(> .st-key-reloj_visible)) { grid-column: 1 / -1; }
+  .st-key-consultas:has(.st-key-reloj_visible.grande) > :has(> .st-key-icono_qr) { grid-row: auto; grid-column: 1 / -1; order: 99; justify-self: center; }
 }
 </style>"""
 def reloj_se_esconde() -> None:
