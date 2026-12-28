@@ -396,6 +396,9 @@ ESTILO = f"""<style>
 .st-key-chat_g_h_meses button p {{ font-size:1rem !important; white-space: nowrap; }}
 .wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
 [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ content: ""; position: fixed; inset: 0; background: #EFEAE2; z-index: 1000002; }}
+/* Con el chat abierto, la página no arma su propia capa (app.py le da z-index:1 a stMain): si no, el telón de arriba (::after) tapa el
+   chat y la pantalla queda en blanco (28/12/2026). */
+[data-testid="stApp"]:has(.st-key-chat_g_pantalla) [data-testid="stMain"] {{ z-index: auto !important; }}
 @media (min-width: 900px) {{ [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ display: none; }} }}
 .st-key-chat_g_txt [data-testid="stTextInputRootElement"] {{ border: 1px solid #d9dde1 !important; border-radius: 999px !important; background: #fff !important; box-shadow: none !important; overflow: hidden; }}
 .st-key-chat_g_txt [data-testid="stTextInputRootElement"]:focus-within {{ border-color: #8B5A9E !important; }}
