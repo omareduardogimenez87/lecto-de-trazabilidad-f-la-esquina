@@ -187,40 +187,40 @@ _HTML = """<div id="raiz" class="__MODO__" style="font-family:Arial,Helvetica,sa
 #foto{flex:0 0 84px;height:84px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:44px;overflow:hidden;border:1px solid #f0c8c8}
 #foto img{max-width:100%;max-height:100%;object-fit:contain}
 #txt{flex:1;min-width:0;line-height:1.1}
-#tit{display:inline-block;font-size:12px;font-weight:900;color:#fff;background:#e53935;border-radius:10px;padding:2px 8px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tit{display:inline-block;font-size:16px;font-weight:900;color:#fff;background:#e53935;border-radius:10px;padding:2px 8px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tit.ult{background:#ef6c00}#tit.cli{background:#1e88e5}#tit.fec{background:#8e24aa}
-#nom{padding-right:46px;font-size:13px;font-weight:800;color:#37474f;margin-top:4px;max-height:3.4em;overflow:hidden}
-#ant{font-size:12px;color:#78909c;text-decoration:line-through;margin-top:2px}
+#nom{padding-right:46px;font-size:16px;font-weight:800;color:#37474f;margin-top:4px;max-height:3.4em;overflow:hidden}
+#ant{font-size:16px;color:#78909c;text-decoration:line-through;margin-top:2px}
 #fin{font-size:27px;font-weight:900;color:#c62828;letter-spacing:.5px}
-#aho{font-size:12px;font-weight:800;color:#2e7d32}
-#hasta{font-size:11px;color:#546e7a;font-weight:700}
-#dud{font-size:10px;line-height:1.2;color:#455a64;font-weight:600;margin-top:2px}
+#aho{font-size:16px;font-weight:800;color:#2e7d32}
+#hasta{font-size:16px;color:#546e7a;font-weight:700}
+#dud{font-size:16px;line-height:1.2;color:#455a64;font-weight:600;margin-top:2px}
 #pct{position:absolute;right:6px;top:4px;width:50px;height:50px;border-radius:50%;background:#e53935;color:#fff;font-weight:900;font-size:16px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 0 0 2px #e53935}
-.flecha{position:absolute;bottom:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.08);color:#455a64;font-size:14px;line-height:20px;padding:0;cursor:pointer;opacity:.55}
+.flecha{position:absolute;bottom:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.08);color:#455a64;font-size:16px;line-height:20px;padding:0;cursor:pointer;opacity:.55}
 .flecha:hover{opacity:1}#f1{right:30px}#f2{right:5px}
-#sc{display:none;position:absolute;left:10px;bottom:6px;background:#fff3cd;color:#8a5a00;border:1px solid #ffc107;border-radius:10px;font-size:11px;font-weight:900;padding:1px 7px}
-#imp{display:none;font-size:11px;font-weight:800;color:#546e7a}
+#sc{display:none;position:absolute;left:10px;bottom:6px;background:#fff3cd;color:#8a5a00;border:1px solid #ffc107;border-radius:10px;font-size:16px;font-weight:900;padding:1px 7px}
+#imp{display:none;font-size:16px;font-weight:800;color:#546e7a}
 #card{cursor:pointer}.equipo #imp{display:block}
 #qr{display:none;position:absolute;inset:0;background:#fff;align-items:center;gap:6px;padding:4px 6px;z-index:3}
 #qr .cuadro{flex:0 0 140px;height:140px;border:3px solid var(--c);border-radius:12px;padding:3px;background:#fff}
 #qr svg{width:100%;height:100%;display:block}
 #qr .tt{flex:1;min-width:0;text-align:center;line-height:1.15}
-#qr .t1{font-size:14px;font-weight:900;color:var(--c)}#qr .t2{font-size:11px;font-weight:800;color:#37474f;margin-top:3px;word-break:break-all}
-#qr .t3{font-size:11px;font-weight:700;color:#546e7a;margin-top:4px}#qr .em{font-size:22px}
+#qr .t1{font-size:16px;font-weight:900;color:var(--c)}#qr .t2{font-size:16px;font-weight:800;color:#37474f;margin-top:3px;word-break:break-all}
+#qr .t3{font-size:16px;font-weight:700;color:#546e7a;margin-top:4px}#qr .em{font-size:22px}
 #ok{display:none;position:absolute;inset:0;background:rgba(46,125,50,.93);color:#fff;font-size:16px;font-weight:900;text-align:center;align-items:center;justify-content:center;padding:10px;line-height:1.2;z-index:4}
 /* Precios Salón/Repo: más discreto que Clientes (sin colores fuertes ni sellos). */
 .equipo #card{background:#fff;border:1px solid #b0bec5;border-radius:12px}
 .equipo #tit,.equipo #tit.ult,.equipo #tit.cli,.equipo #tit.fec{background:#e3eef0;color:#37474f;font-weight:800}
-.equipo #fin{color:#b71c1c}.equipo #pct{background:#546e7a;box-shadow:0 0 0 2px #546e7a;border-color:#f6fafb;width:40px;height:40px;font-size:13px}
+.equipo #fin{color:#b71c1c}.equipo #pct{background:#546e7a;box-shadow:0 0 0 2px #546e7a;border-color:#f6fafb;width:40px;height:40px;font-size:16px}
 .equipo #aho{color:#2e7d32}.equipo #foto{border-color:#e0e6e8}
 @media (max-width:220px){
  #card{flex-direction:column;align-items:stretch;gap:3px;padding:7px 8px 6px}
  #foto{flex:0 0 58px;height:58px;width:100%;font-size:32px}
- #pct{width:38px;height:38px;font-size:12px;right:4px;top:4px}
- #nom{padding-right:0;font-size:11.5px;max-height:2.3em;margin-top:2px}
- #fin{font-size:23px}#ant,#aho,#hasta{font-size:11px}
- #tit{font-size:11px;max-width:100px}
- #sc{left:10px;right:auto;top:44px;bottom:auto;font-size:10px}
+ #pct{width:38px;height:38px;font-size:16px;right:4px;top:4px}
+ #nom{padding-right:0;font-size:16px;max-height:2.3em;margin-top:2px}
+ #fin{font-size:23px}#ant,#aho,#hasta{font-size:16px}
+ #tit{font-size:16px;max-width:100px}
+ #sc{left:10px;right:auto;top:44px;bottom:auto;font-size:16px}
 }
 </style>
 <div id="card" class="fuera"><div id="ok"></div><div id="qr"></div><div id="foto"></div>
@@ -382,14 +382,14 @@ function abrirFicha(){
   if (o.foto) { const im = p.createElement('img'); im.src = o.foto; im.style.cssText = 'max-height:120px;max-width:70%;object-fit:contain'; im.onerror = () => { foto.textContent = o.emoji; }; foto.appendChild(im); } else foto.textContent = o.emoji;
   f.appendChild(foto);
   f.appendChild(fila(p, (o.nombre + ' ' + (o.pres || '')).trim(), 'font:800 17px Arial;text-align:center;padding:0 24px'));
-  f.appendChild(fila(p, 'Precio regular ' + pesos(o.regular), 'text-align:center;color:#78909c;text-decoration:line-through;margin-top:8px;font-size:15px'));
+  f.appendChild(fila(p, 'Precio regular ' + pesos(o.regular), 'text-align:center;color:#78909c;text-decoration:line-through;margin-top:8px;font-size:16px'));
   f.appendChild(fila(p, pesos(o.final), 'text-align:center;font:900 38px Arial;color:#c62828'));
   f.appendChild(fila(p, '-' + o.pct + '%  ·  Ahorrás ' + pesos(o.ahorro), 'text-align:center;font:800 16px Arial;color:#2e7d32'));
-  if (o.vigencia) f.appendChild(fila(p, 'Oferta ' + o.vigencia, 'text-align:center;font-size:14px;color:#546e7a;margin-top:4px'));
-  if (o.venta_libre) f.appendChild(fila(p, D.frases.vl, 'text-align:center;font-size:13px;color:#455a64;margin-top:6px'));
+  if (o.vigencia) f.appendChild(fila(p, 'Oferta ' + o.vigencia, 'text-align:center;font-size:16px;color:#546e7a;margin-top:4px'));
+  if (o.venta_libre) f.appendChild(fila(p, D.frases.vl, 'text-align:center;font-size:16px;color:#455a64;margin-top:6px'));
   if (MODO === 'equipo') {
-    f.appendChild(fila(p, 'Código ' + o.codigo, 'text-align:center;font-size:13px;color:#546e7a;margin-top:6px'));
-    const mas = p.createElement('div'); mas.style.cssText = 'display:none;margin-top:8px;font-size:14px;color:#37474f;line-height:1.5;border-top:1px solid #eceff1;padding-top:6px';
+    f.appendChild(fila(p, 'Código ' + o.codigo, 'text-align:center;font-size:16px;color:#546e7a;margin-top:6px'));
+    const mas = p.createElement('div'); mas.style.cssText = 'display:none;margin-top:8px;font-size:16px;color:#37474f;line-height:1.5;border-top:1px solid #eceff1;padding-top:6px';
     mas.textContent = [o.lab ? 'Laboratorio: ' + o.lab : '', 'Rubro: ' + o.rubro, D.imprime ? (o.sin_cartel ? 'Todavía nadie imprimió su cartel' : 'Su cartel ya se imprimió') : ''].filter(Boolean).join('  ·  ');
     if (D.imprime) {
       f.appendChild(boton(p, '➕ Sumar a la lista para imprimir', b => { sumar(o.codigo, b); cerrarFicha(); }));

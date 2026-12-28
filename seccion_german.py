@@ -915,24 +915,102 @@ def _al_tildar_urgente(id_pedido: str) -> None:
 RESPUESTAS_RAPIDAS = ["¿Podés darme más detalle?", "Ya lo pedí", "Llega mañana", "Lo reviso", "Gracias, listo"]
 
 
+SCRIPT_PASOS = r"""
+<script>
+(function () {
+  const W = window.parent, doc = W.document;
+  if (W.__pasosGerman) return;
+  W.__pasosGerman = true;
+  // Se instala en la página (no en este marco, que se destruye en cada recarga) para que siga vivo.
+  function instalar() {
+  const W = window, doc = document;
+  const ESPERA = 700;  // ms: deja tildar varias respuestas seguidas antes de plegar
+  function pasoDe(el) { return el.closest('[class*="st-key-paso"]'); }
+  function form(el) { return el.closest('[class*="st-key-formu_"]'); }
+  function pasos(f) { return [1, 2, 3].map(n => f.querySelector('[class*="st-key-paso' + n + '_"]')); }
+  function textoPaso(n, c) {
+    if (n === 1) {
+      const t = [...c.querySelectorAll('input[type="checkbox"]:checked')].map(i => i.closest('label').innerText.trim());
+      const e = c.querySelector('input[type="text"]'); if (e && e.value.trim()) t.push(e.value.trim());
+      return t.length ? '✅ Respuesta: ' + t.join(' · ') : '↩️ Respuesta: ninguna';
+    }
+    if (n === 2) {
+      const t = [...c.querySelectorAll('input[type="checkbox"]:checked')].map(i => i.closest('label').innerText.trim());
+      return t.length ? '✅ Marcas: ' + t.join(' · ') : '🚩 Marcas: ninguna';
+    }
+    const r = c.querySelector('input[type="radio"]:checked');
+    const quedaTxt = r ? r.closest('label').innerText.trim() : 'Sin cambiar';
+    const ar = c.querySelector('[data-baseweb="select"]'); const area = ar ? ar.innerText.trim() : '';
+    return '🏁 Queda: ' + quedaTxt + (/^Elegí|^Choose/.test(area) || !area ? '' : ' · ' + area.split('\n')[0]);
+  }
+  function plegar(f, n, plegado) {
+    const c = pasos(f)[n - 1]; if (!c) return;
+    c.classList.toggle('paso-plegado', plegado);
+    const cab = c.querySelector('.paso-cab');
+    if (cab) cab.innerHTML = plegado ? textoPaso(n, c) + ' <span class="paso-lapiz">✏️</span>' : cab.dataset.base || cab.innerHTML;
+  }
+  function iniciar(f) {
+    if (f.dataset.pasos) return; f.dataset.pasos = '1';
+    pasos(f).forEach((c, i) => { const cab = c && c.querySelector('.paso-cab'); if (cab) cab.dataset.base = cab.innerHTML; });
+    plegar(f, 2, true); plegar(f, 3, true); plegar(f, 1, false);
+  }
+  function abrirSolo(f, n) { [1, 2, 3].forEach(k => plegar(f, k, k !== n)); }
+  const temporizadores = new WeakMap();
+  function despues(el) {
+    const c = pasoDe(el), f = el.closest('[class*="st-key-formu_"]'); if (!c || !f) return;
+    const n = +/st-key-paso([0-9])_/.exec(c.className)[1]; if (n >= 3) return;  // el último paso no se pliega solo
+    clearTimeout(temporizadores.get(c));
+    temporizadores.set(c, setTimeout(function () {
+      const vacio = n === 1 && !c.querySelector('input[type="checkbox"]:checked') && !(c.querySelector('input[type="text"]') || {value: ''}).value.trim();
+      if (vacio) return;
+      abrirSolo(f, n + 1);
+    }, ESPERA));
+  }
+  doc.addEventListener('click', function (e) {
+    const cab = e.target.closest && e.target.closest('.paso-cab');
+    if (cab) { const f = form(cab), c = pasoDe(cab); if (c && c.classList.contains('paso-plegado')) abrirSolo(f, +cab.dataset.paso); return; }
+    const inp = e.target.closest && e.target.closest('[data-testid="stCheckbox"], [data-testid="stRadio"]');
+    if (inp && pasoDe(inp)) despues(inp);
+  }, true);
+  doc.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('input[type="text"]') && pasoDe(e.target)) despues(e.target); }, true);
+  new MutationObserver(function () { doc.querySelectorAll('[class*="st-key-formu_"]').forEach(iniciar); }).observe(doc.body, {childList: true, subtree: true});
+  doc.querySelectorAll('[class*="st-key-formu_"]').forEach(iniciar);
+  }
+  const el = doc.createElement('script');
+  el.textContent = '(' + instalar.toString() + ')();';
+  doc.head.appendChild(el);
+})();
+</script>
+"""
+
+
 def _formulario_respuesta(p) -> None:
     """Todo lo que Germán hace con un reporte, en UN formulario (Edu, 27/12/2026: «al responder tiene una demora que molesta»).
     Tildar o escribir no recarga la página ni toca la planilla: recién al apretar el botón de abajo se manda la respuesta y
     se cambia el estado, con una sola lectura y una sola escritura de la planilla (registro.resolver_reporte)."""
     urgente = getattr(p, "urgente", "") == "si"
-    with st.form(key=f"form_{p.id}", border=True):
-        st.markdown("### ↩️ Responder a " + html.escape(p.usuario.split()[0]))
-        izq, der = st.columns(2)  # en la PC, en dos columnas: así el botón de guardar se ve sin deslizar
-        for i, r in enumerate(RESPUESTAS_RAPIDAS):
-            (izq if i % 2 == 0 else der).checkbox(r, key=f"rapida_{p.id}_{i}")
-        st.text_input("O escribí otra respuesta", key=f"resp_{p.id}", placeholder="Ej.: Ya lo pedí, llega el martes")
-        st.checkbox("🚨 Urgente", value=urgente, key=f"urgente_{p.id}")
-        st.checkbox("⭐ Para ver después", value=getattr(p, "estrella", "") == "si", key=f"estrella_{p.id}")
-        # 🔧 Procesar: se abre al instante (el desplegable es del navegador, no recarga ni guarda nada); se guarda con el botón final.
-        with st.expander("🔧 Procesar: área y quién lo procesa", expanded=bool(p.area or p.procesa), key=f"procesar_{p.id}"):
-            _editar_proceso(p, abierto=True, sin_desplegable=True)
-        st.radio("¿Cómo queda?", ["Sin cambiar", "🔧 En proceso", "✅ Resuelto"], key=f"queda_{p.id}", horizontal=True,
-                 index=1 if p.estado in (registro.EN_PROCESO, registro.PROCESADO) else 0)
+    components.html(SCRIPT_PASOS, height=0)
+    with st.container(key=f"formu_{p.id}"), st.form(key=f"form_{p.id}", border=True):
+        # Tres pasos que se pliegan solos al tildar (Edu, 27/12/2026): se ve abierto uno solo y no hace falta bajar con el scroll.
+        # El plegado lo hace SCRIPT_PASOS en el navegador: no recarga ni va a la planilla. Todos los pasos son opcionales.
+        with st.container(key=f"paso1_{p.id}"):
+            st.markdown('<div class="paso-cab" data-paso="1">↩️ Responder a ' + html.escape(p.usuario.split()[0]) + "</div>",
+                        unsafe_allow_html=True)
+            izq, der = st.columns(2)  # en la PC, en dos columnas
+            for i, r in enumerate(RESPUESTAS_RAPIDAS):
+                (izq if i % 2 == 0 else der).checkbox(r, key=f"rapida_{p.id}_{i}")
+            st.text_input("O escribí otra respuesta", key=f"resp_{p.id}", placeholder="Ej.: Ya lo pedí, llega el martes")
+        with st.container(key=f"paso2_{p.id}"):
+            st.markdown('<div class="paso-cab" data-paso="2">🚩 Marcas</div>', unsafe_allow_html=True)
+            st.checkbox("🚨 Urgente", value=urgente, key=f"urgente_{p.id}")
+            st.checkbox("⭐ Para ver después", value=getattr(p, "estrella", "") == "si", key=f"estrella_{p.id}")
+        with st.container(key=f"paso3_{p.id}"):
+            st.markdown('<div class="paso-cab" data-paso="3">🏁 ¿Cómo queda?</div>', unsafe_allow_html=True)
+            st.radio("¿Cómo queda?", ["Sin cambiar", "🔧 En proceso", "✅ Resuelto"], key=f"queda_{p.id}", horizontal=True,
+                     index=1 if p.estado in (registro.EN_PROCESO, registro.PROCESADO) else 0, label_visibility="collapsed")
+            # 🔧 Procesar: se abre al instante (el desplegable es del navegador, no recarga ni guarda nada)
+            with st.expander("🔧 Procesar: área y quién lo procesa", expanded=bool(p.area or p.procesa), key=f"procesar_{p.id}"):
+                _editar_proceso(p, abierto=True, sin_desplegable=True)
         enviar = st.form_submit_button("📨 Guardar y enviar", key=f"guardar_{p.id}", type="primary", use_container_width=True,
                                        help="Manda la respuesta y cambia el estado, todo junto.")
     if not enviar:
@@ -1127,7 +1205,7 @@ ESTILO_BANDEJA = """<style>
 .tipo-rep { font-size: 1.35rem; font-weight: 800; line-height: 1.2; margin-bottom: .4rem; }
 .chips-rep { display: flex; flex-wrap: wrap; gap: .35rem; }
 .chip-rep { background: #ffffffcc; border: 1px solid #d6d3d1; border-radius: 1rem; padding: .15rem .6rem;
-  font-size: .95rem; font-weight: 700; color: #374151; }
+  font-size: 1rem; font-weight: 700; color: #374151; }
 .estado-rep { font-size: 1.1rem; font-weight: 700; color: #374151; margin: .2rem 0 .4rem; }
 [class*="st-key-procesar_"] button { border: 2px solid #EA580C !important; background: #FFF7ED !important;
   min-height: 3rem; border-radius: 12px !important; }
@@ -1148,32 +1226,49 @@ ESTILO_BANDEJA = """<style>
 .st-key-lista_reportes [class*="st-key-fila_sel_"] button { background: #F5F0FF !important; border-color: #7C3AED !important; }
 [class*="st-key-rapidas_"] button { border-radius: 999px; min-height: 2rem; padding: .1rem .7rem; background: #FAF7FF;
   border: 1px solid #DDD6FE; }
-[class*="st-key-form_"] label p, [class*="st-key-form_"] [data-testid="stWidgetLabel"] p { font-size: 1.1rem !important; }
-[class*="st-key-form_"] input { font-size: 1.1rem !important; min-height: 3rem; }
-[class*="st-key-form_"] [data-testid="stCheckbox"] { min-height: 2.8rem; display: flex; align-items: center; }
-[class*="st-key-form_"] [data-testid="stFormSubmitButton"] button { min-height: 3.6rem; }
-[class*="st-key-form_"] [data-testid="stFormSubmitButton"] button p { font-size: 1.2rem !important; font-weight: 800; }
-.st-key-detalle_bandeja, [class*="st-key-pedido_"], [class*="st-key-form_"] {
+[class*="st-key-formu_"] label p, [class*="st-key-formu_"] [data-testid="stWidgetLabel"] p { font-size: 1.1rem !important; }
+[class*="st-key-formu_"] input { font-size: 1.1rem !important; min-height: 3rem; }
+[class*="st-key-formu_"] [data-testid="stCheckbox"] { min-height: 2.8rem; display: flex; align-items: center; }
+[class*="st-key-formu_"] [data-testid="stFormSubmitButton"] button { min-height: 3.6rem; }
+[class*="st-key-formu_"] [data-testid="stFormSubmitButton"] button p { font-size: 1.2rem !important; font-weight: 800; }
+.st-key-detalle_bandeja, [class*="st-key-pedido_"], [class*="st-key-formu_"] {
   position: relative; z-index: 2; background: rgba(255, 255, 255, .97) !important; border-radius: 14px; }  /* nada de sol ni logo detrás de lo que se trabaja */
 [class*="st-key-borrar_"] button, .st-key-barra_mensaje button { min-height: 3rem; }
 .st-key-barra_mensaje { scroll-margin-top: 5.5rem; }
+.paso-cab { font-size: 1.15rem; font-weight: 800; color: #374151; }
+[class*="st-key-paso"] { border-top: 1px solid #E5E7EB; padding-top: .3rem; }
+[class*="st-key-paso"].paso-plegado .paso-cab { cursor: pointer; background: #F3F4F6; border-radius: 10px; padding: .55rem .8rem; font-weight: 700; }
+[class*="st-key-paso"].paso-plegado > *:not(:first-child) { display: none !important; }
+.paso-lapiz { float: right; opacity: .6; }
+@media (max-width: 640px) {  /* celular: el mensaje y «Guardar y enviar» entran juntos en pantalla (360 x 740) */
+  [class*="st-key-formu_"] [data-testid="stFormSubmitButton"] { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 60;
+    padding: .5rem 1rem calc(.5rem + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 14px rgba(0,0,0,.18); }
+  [class*="st-key-formu_"] { margin-bottom: 4.5rem; }
+  .cabeza-rep { padding: .35rem .6rem !important; }
+  .tipo-rep { font-size: 1.2rem !important; margin-bottom: .2rem !important; }
+  .chips-rep { gap: .25rem !important; }
+  .chip-rep { padding: .1rem .55rem !important; font-size: 1rem !important; }
+  .st-key-barra_mensaje { flex-wrap: nowrap !important; gap: .4rem !important; }
+  .st-key-barra_mensaje button { padding: 0 .7rem !important; }
+}
+[class*="st-key-formu_"] [data-testid="stFormSubmitButton"] { position: sticky; bottom: 0; z-index: 5; background: #fff; padding: .4rem 0 .2rem; }
 [class*="st-key-borrar_"] button p, .st-key-barra_mensaje button p { font-size: 1.05rem !important; }
 .st-key-menu_bandeja button p { white-space: nowrap; }
 @media (max-width: 640px) {
   .st-key-menu_bandeja { flex-direction: row !important; flex-wrap: wrap; gap: .4rem !important; }
   .st-key-menu_bandeja button { min-height: 2.2rem; padding: .1rem .6rem; }
-  .st-key-menu_bandeja button p { font-size: .95rem !important; }
+  .st-key-menu_bandeja button p { font-size: 1rem !important; }
   .st-key-menu_bandeja > div { width: auto !important; flex: 0 0 auto; }
 }
 .env-fila { background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; padding: .5rem .8rem; margin: .35rem 0; }
-.env-cab { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .95rem; }
-.env-tit { color: #374151; font-size: .95rem; }
+.env-cab { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: 1rem; }
+.env-tit { color: #374151; font-size: 1rem; }
 .env-txt { color: #111827; margin-top: .15rem; }
 .vista-general { font-size: 1rem; line-height: 1.45; }
 .vista-general .vg-rep { border-left: 6px solid; border-radius: 8px; padding: .35rem .6rem; margin: .35rem 0;
   background: #ffffffcc; }
 .vista-general .vg-cab { font-weight: 800; }
-.vista-general .vg-det { color: #374151; font-size: .95rem; }
+.vista-general .vg-det { color: #374151; font-size: 1rem; }
 .st-key-herramientas_bandeja summary p { font-weight: 700; }
 </style>"""
 def _cuanto_corto(horas: float) -> str:
@@ -1590,8 +1685,8 @@ def bandeja(clave: str) -> None:
                             height=0)
             with st.container(horizontal=True, key="barra_mensaje"):  # (no columnas: el plegado por CSS cuenta las columnas)
                 st.button("◂ Volver a la lista", key="volver_lista", on_click=_volver_a_la_lista, type="primary")
-                st.button("◂ Anterior", key="vecino_ant", on_click=_vecino, args=(ids, elegido, -1), disabled=pos == 0)
-                st.button("Siguiente ▸", key="vecino_sig", on_click=_vecino, args=(ids, elegido, 1), disabled=pos == len(ids) - 1)
+                st.button("◂", key="vecino_ant", help="Mensaje anterior", on_click=_vecino, args=(ids, elegido, -1), disabled=pos == 0)
+                st.button("▸", key="vecino_sig", help="Mensaje siguiente", on_click=_vecino, args=(ids, elegido, 1), disabled=pos == len(ids) - 1)
         _detalle(next(p for p in lista.itertuples() if p.id == elegido))
 
 
