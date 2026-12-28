@@ -1841,7 +1841,7 @@ if INICIO_LIMPIO:
 # "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
 FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
-            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada", "modo_marcaje": "entrada", "modo_perfil": "entrada"}
+            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada", "modo_marcaje": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
 if links_propios.activo(links_propios.WEB):  # Mostrador Web (Edu, 26/12/2026): fondo difuso con WhatsApp y carritos, en todas las pantallas
     _FONDO = IMAGENES / "fondo_mostrador_web.jpg"

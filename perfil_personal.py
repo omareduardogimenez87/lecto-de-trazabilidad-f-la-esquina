@@ -27,7 +27,7 @@ COLUMNAS = ["usuario", "nombre", "sucursal", "telefono", "direccion", "localidad
             "altura_cm", "peso_kg", "cuil", "emergencia", "acepto_el", "muestra_cumple", "actualizado"]
 
 AVISO = ("Estos datos los cargás vos y se usan para: uniformes (talle), recordar cumpleaños, ART y llamarte si hay una emergencia. "
-         "Los ve solo la persona que los cargó y Germán ROC. El cumpleaños (solo día y mes, nunca la edad) lo ve el equipo si vos lo permitís. "
+         "Los ven vos, Germán ROC y quien administra la app. El cumpleaños (solo día y mes, nunca la edad) lo ve el equipo si vos lo permitís. "
          "Podés corregirlos o borrarlos cuando quieras.")
 
 # Personas INVENTADAS para mostrarle a Germán cómo se vería con todo el equipo (Edu, 27/12/2026).
