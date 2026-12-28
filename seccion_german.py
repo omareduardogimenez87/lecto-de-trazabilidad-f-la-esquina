@@ -1455,7 +1455,7 @@ PALABRAS_ESTADO = {"enviado": "Nuevo", "visto": "Visto", "proceso": "En proceso"
 COLORES_AVATAR = ["#7C3AED", "#2563EB", "#0E9F6E", "#D97706", "#DB2777", "#0891B2", "#65A30D", "#9333EA"]
 
 
-def _fila_html(p, elegido: bool, marcada: bool) -> str:
+def _fila_html(p, elegido: bool, marcada: bool, dibujos: dict | None = None) -> str:
     """Un reporte al estilo Gmail: redondel con la inicial, nombre, cuánto hace, tipo, renglón del mensaje y etiquetas con palabras.
     Sin leer (nuevo) = en negrita y fondo blanco; ya visto = letra normal y fondo apenas más suave."""
     import estados_reporte
@@ -1474,7 +1474,14 @@ def _fila_html(p, elegido: bool, marcada: bool) -> str:
     estrella = '<span class="fl-est">⭐</span>' if getattr(p, "estrella", "") == "si" else ""
     cls = ("fl-nuevo" if p.estado == registro.NUEVO else "fl-leido") + (" fl-sel" if elegido else "") + (" fl-marcada" if marcada else "")
     fondo = "#16A34A" if marcada else COLORES_AVATAR[sum(map(ord, p.usuario or "?")) % len(COLORES_AVATAR)]
-    redondel = "✓" if marcada else html.escape((nombre[:1] or "?").upper())
+    dibujo = (dibujos or {}).get(p.usuario)
+    if marcada:
+        redondel = "✓"
+    elif dibujo:  # el dibujo de la persona que ya tiene la app; la inicial solo si no hay
+        redondel = f'<img src="data:image/svg+xml;base64,{dibujo}" alt="">'
+        fondo = "#FFFFFF"
+    else:
+        redondel = html.escape((nombre[:1] or "?").upper())
     return (f'<div class="fl {cls}" style="border-left-color:{color_de_tipo(p.tipo)[0]}">'
             f'<div class="fl-av" style="background:{fondo}">{redondel}</div>'
             f'<div class="fl-cuerpo"><div class="fl-l1"><span class="fl-nombre">{html.escape(nombre)}</span>'
@@ -1484,13 +1491,39 @@ def _fila_html(p, elegido: bool, marcada: bool) -> str:
             f'<div class="fl-pls">{etiquetas}</div></div></div>')
 
 
+def _dibujos_de(usuarios_reportes) -> dict:
+    """{usuario del reporte: dibujo en base64} para el redondel de cada fila (solo de quienes tienen dibujo)."""
+    import avatar_propio
+    import quien_sos
+    try:
+        todos = avatar_propio.con_propios(quien_sos.cargar_usuarios())
+        dib = quien_sos._dibujos(todos)
+    except Exception:
+        return {}
+    salida = {}
+    for u in set(usuarios_reportes):
+        n = quien_sos.usuario_de(u or "", todos)
+        if n and dib.get(n):
+            salida[u] = dib[n]
+    return salida
+
+
+def _leidos_varios(ids: list[str]) -> None:
+    """Marca como leídos (vistos) varios reportes juntos."""
+    n = registro.marcar_leidos_pedidos(list(ids))
+    for i in ids:
+        st.session_state.pop(f"multi_{i}", None)
+    st.session_state["bandeja_multi"] = False
+    st.session_state["aviso_german"] = f"👁 {n} reporte(s) marcados como leídos."
+
+
 def _actualizar_multi() -> None:
     ss = st.session_state
     ss["bandeja_multi"] = any(ss.get(k) for k in _claves_multi())
 
 
 def _claves_multi() -> list[str]:
-    return [k for k in list(st.session_state) if k.startswith("multi_") and k not in ("multi_resolver", "multi_cancelar")]
+    return [k for k in list(st.session_state) if k.startswith("multi_") and k not in ("multi_resolver", "multi_cancelar", "multi_leidos")]
 
 
 def _alternar_marca(id_pedido: str) -> None:
@@ -1540,6 +1573,7 @@ ESTILO_LISTA = """<style>
 .fl-av { flex: 0 0 2.7rem; height: 2.7rem; border-radius: 50%; color: #fff; font-weight: 800; font-size: 1.25rem; display: flex;
          align-items: center; justify-content: center; }
 .fl-marcada .fl-av { font-size: 1.6rem; }
+.fl-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .fl-cuerpo { flex: 1 1 auto; min-width: 0; }
 .fl-l1 { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
 .fl-nombre { font-size: 1.1rem; } .fl-fecha { font-size: 1rem; color: #4B5563; white-space: nowrap; }
@@ -1553,11 +1587,19 @@ ESTILO_LISTA = """<style>
 .car-sel { background: #E9D5FF; font-weight: 800; color: #4C1D95; } .car-sel .car-c { color: #4C1D95; }
 /* fondo liso detrás de la lista y de las carpetas: nada de nubes, luna ni logo que distraigan */
 .st-key-panel_lista, .st-key-menu_bandeja { background: #F7F7FA; border-radius: 16px; padding: .5rem; position: relative; z-index: 2; }
-.st-key-barra_multi { background: #EDE9FE; border-radius: 12px; padding: .4rem .6rem; align-items: center; }
+.st-key-barra_multi { background: #EDE9FE; border-radius: 12px; padding: .4rem .6rem; align-items: center; flex-wrap: nowrap !important; gap: .4rem !important; }
+.st-key-barra_multi button { padding: .2rem .45rem !important; white-space: nowrap; }
+.st-key-barra_multi p { margin: 0; }
+.st-key-barra_multi p { white-space: nowrap; }
 /* PC y celular */
 .st-key-menu_cel { display: none; }
 @media (max-width: 640px) {
   .st-key-menu_pc { display: none !important; } .st-key-menu_cel { display: block; }
+  .st-key-menu_bandeja { z-index: 20 !important; flex-direction: row !important; flex-wrap: wrap; align-items: flex-start; gap: .4rem !important; }
+  .st-key-menu_bandeja > *:has(.st-key-menu_cel) { flex: 1 1 0; min-width: 0; }
+  .st-key-menu_bandeja > *:has([class*="st-key-mas_bandeja"]) { flex: 0 0 auto; }
+  [class*="st-key-mas_bandeja"] button p { font-size: 0 !important; }  /* en el celular, solo el ícono 📊: la barra de carpetas usa el ancho */
+  [class*="st-key-mas_bandeja"] button p::first-letter { font-size: 1.6rem; }
   .st-key-desplegar_carpetas { display: none; }
   .st-key-panel_lista { padding-bottom: 5.5rem; }
   .st-key-nav_redactar_cel { position: fixed !important; left: 1rem; bottom: 1rem; z-index: 60; width: auto !important; }
@@ -1927,9 +1969,13 @@ def bandeja(clave: str) -> None:
         if multi:  # como en Gmail: arriba «2 elegidos» con lo que se puede hacer
             with st.container(horizontal=True, key="barra_multi"):
                 st.markdown(f"**{len(marcadas)} elegido{'s' if len(marcadas) > 1 else ''}**")
-                st.button("🏁 Pasar a Resueltos", key="multi_resolver", type="primary", on_click=_resolver_varios, args=(marcadas,))
-                st.button("✖ Cancelar", key="multi_cancelar", on_click=_cancelar_multi)
+                st.button("Resolver", key="multi_resolver", type="primary", on_click=_resolver_varios, args=(marcadas,),
+                          help="Pasa los elegidos a Resueltos.")
+                st.button("Leído", key="multi_leidos", on_click=_leidos_varios, args=(marcadas,),
+                          help="Los marca como leídos sin resolverlos.")
+                st.button("✖", key="multi_cancelar", on_click=_cancelar_multi, help="Cancelar la elección")
         cuantos = st.session_state.get("bandeja_n", 30)
+        dibujos = _dibujos_de(lista.head(cuantos)["usuario"])
         grupo_anterior = None
         for p in lista.head(cuantos).itertuples():
             g = _grupo_de_la_lista(p)
@@ -1937,7 +1983,7 @@ def bandeja(clave: str) -> None:
                 st.markdown(f'<div class="fl-sec">{ROTULOS_GRUPO[g]}</div>', unsafe_allow_html=True)
             grupo_anterior = g
             with st.container(key=f"ov_fila_{p.id}"):
-                st.markdown(_fila_html(p, p.id == elegido, bool(st.session_state.get(f"multi_{p.id}"))), unsafe_allow_html=True)
+                st.markdown(_fila_html(p, p.id == elegido, bool(st.session_state.get(f"multi_{p.id}")), dibujos), unsafe_allow_html=True)
                 st.button(_etiqueta_fila(p), key=f"fila_{'sel_' if p.id == elegido else ''}{p.id}",
                           on_click=_alternar_marca if multi else _elegir, args=(p.id,))
                 if puede_varios:
