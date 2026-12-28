@@ -20,6 +20,8 @@ if "_dentro_del_resguardo" not in globals():
     _st.stop()
 
 import urllib.parse
+
+import botones_foto
 import html
 import os
 import base64
@@ -2241,35 +2243,10 @@ TIPOS_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif"]  # heic/heif: fotos 
 # Estilo de los dos botones grandes (📷 cámara y 🖼️ galería), en lugar del "Subir" de Streamlit.
 ESTILO_BOTONES = """
 <style>
-.st-key-camara [data-testid="stFileUploaderDropzoneInstructions"],
-.st-key-camara [data-testid="stFileChip"],
-.st-key-camara [data-testid="stFileChips"] > div:not(:has(button[aria-label="Add files"])) { display: none !important; }
-.st-key-camara section { padding: 0; background: transparent; border: none; display: block; }
-.st-key-camara section > span, .st-key-camara [data-testid="stFileChips"], .st-key-camara [data-testid="stFileChips"] > *, .st-key-camara section button {
-  display: block; width: 100%; max-width: none;
-}
-.st-key-camara section button {
-  min-height: 4.5rem; font-size: 0 !important; border-radius: 0.75rem; border: 1px solid rgba(49, 51, 63, 0.2);
-}
-.st-key-camara section button * { display: none !important; }
-.st-key-galeria [data-testid="stFileUploaderDropzoneInstructions"],
-.st-key-galeria [data-testid="stFileChip"],
-.st-key-galeria [data-testid="stFileChips"] > div:not(:has(button[aria-label="Add files"])) { display: none !important; }
-.st-key-galeria section { padding: 0; background: transparent; border: none; display: block; }
-.st-key-galeria section > span, .st-key-galeria [data-testid="stFileChips"], .st-key-galeria [data-testid="stFileChips"] > *, .st-key-galeria section button {
-  display: block; width: 100%; max-width: none;
-}
-.st-key-galeria section button {
-  min-height: 4.5rem; font-size: 0 !important; border-radius: 0.75rem; border: 1px solid rgba(49, 51, 63, 0.2);
-}
-.st-key-galeria section button * { display: none !important; }
-.st-key-camara section button::before { content: "📷  Sacar foto a trazabilidad"; font-size: 1.05rem; font-weight: 800; white-space: normal; text-align: center; line-height: 1.2; }
-.st-key-galeria section button::before { content: "🖼️  Galería"; font-size: 1.15rem; }
+/* 📷 / 🖼️ de Control de trazabilidad: estilo común (botones_foto.py), se agrega abajo */
 /* Los dos botones en una sola línea, también en el celular. */
 .st-key-fotos [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.5rem; }
 .st-key-fotos [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
-.st-key-camara section button { background: #c62f3f; color: white; border-color: #c62f3f; }
-.st-key-galeria section button { background: white; color: #31333f !important; opacity: 1 !important; }
 /* "Sacar de nuevo" en las tarjetas ❌: mismo estilo que "Sacar foto", del alto de un botón común. */
 [class*="st-key-recamara_"] [data-testid="stFileUploaderDropzoneInstructions"],
 [class*="st-key-recamara_"] [data-testid="stFileChip"] { display: none !important; }
@@ -2319,6 +2296,9 @@ ajustar();
 new MutationObserver(ajustar).observe(doc.body, {childList: true, subtree: true});
 </script>
 """
+
+
+ESTILO_BOTONES = ESTILO_BOTONES.replace("</style>", botones_foto.css("camara", "galeria") + "</style>", 1)
 
 
 def botones_de_foto(ronda: int) -> list:
