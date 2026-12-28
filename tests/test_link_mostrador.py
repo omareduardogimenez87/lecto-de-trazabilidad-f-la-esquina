@@ -385,3 +385,16 @@ def test_dictado_con_duda_de_tipo_pregunta_con_botones_sin_perder_lo_dictado(tmp
     at.button(key="chat_g_dt_reposicion").click().run()
     e = at.session_state["chat_g"]
     assert e["dict"]["tipo"] == "reposicion" and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA")
+
+
+def test_chat_pregunta_donde_cargar_con_botones_y_no_pierde_lo_dictado(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "Germán, ¿cuándo cobramos?")
+    assert e["duda"]["opciones"] == ["haberes", "otro"] and at.button(key="chat_g_dd_haberes") and at.button(key="chat_g_dd_otro")
+    at.button(key="chat_g_dd_otro").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "confirmar" and "Otro" in e["tipo"] and "cobramos" in e["mensaje"]
+
+
+def test_chat_ausencia_no_se_carga_como_faltante(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "faltó Silvia hoy")
+    assert e["paso"] == "confirmar" and "Otro" in e["tipo"]

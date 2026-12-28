@@ -17,3 +17,27 @@ NUEVAS = [
     ("faltó Silvia hoy", "otro"),
     ("alcohol en gel y barbijos, no queda nada", "faltante"),
 ]
+
+# Segunda vuelta a ciegas (27/12/2026). Las que dicen "D:" aceptan dudar (o el destino indicado), nunca cargar en otro lado.
+CIEGAS2 = [
+    ("no tenemos más ibupirac, en stock me dice cuatro", "faltante"),
+    ("apareció un omeprazol de más atrás del estante", "sobrante"),
+    ("llegaron 12 y facturaron 10 de lotrial", "sobrante"),
+    ("vinieron 3 cajas menos de losartan", "faltante"),
+    ("necesito que bajen leche nutrilon, ya casi no hay", "reposicion"),
+    ("reponé protector solar en la góndola de la entrada", "reposicion"),
+    ("no hay más papel para los tickets", "insumos"),
+    ("la lapicera del mostrador no anda, traigan otra", "insumos"),
+    ("en el recibo me falta el domingo 20", "haberes"),
+    ("me descontaron un día que vine", "haberes"),
+    ("propongo cambiar el horario de reposición", "sugerencia"),
+    ("para mí habría que tener más carteles", "sugerencia"),
+    ("la señora González se mudó, actualizar dirección", "zafiro"),
+    ("se cortó la luz en el depósito", "otro"),
+    ("hay una caja de amoxidal rota", "otro"),
+    ("vence mañana el lote de curitas", "otro"),
+    ("Germán, ¿cuándo cobramos?", "duda:haberes|otro"),
+    ("me falta plata en la caja", "otro"),
+    ("sobró un turno el sábado", "otro"),
+    ("físico 5 zafiro 9 tafirol forte", "faltante"),
+]

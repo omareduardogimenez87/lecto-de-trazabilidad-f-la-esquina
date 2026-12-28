@@ -18,7 +18,7 @@ def test_hay_al_menos_60_frases_de_todos_los_tipos():
 def test_cada_frase_va_a_su_lugar(frase, esperado):
     got = dictado.destino(frase, chat_german._buscar)
     if esperado.startswith("duda:"):
-        assert got.startswith("duda:") and set(got[5:].split("|")) <= set(esperado[5:].split("|")) | {"faltante", "reposicion"}, got
+        assert got.startswith("duda:") and set(got[5:].split("|")) <= set(esperado[5:].split("|")) | {"faltante", "sobrante", "reposicion"}, got
     else:
         assert got == esperado, got
 
@@ -43,3 +43,18 @@ def test_productos_mal_dictados_se_encuentran(frase, palabra):
 def test_dos_articulos_sin_cantidad_se_cargan_los_dos():
     r = dictado.entender("alcohol en gel y barbijos, no queda nada", chat_german._buscar)
     assert len(r["items"]) == 2 and "barbijos" in str(r["items"][1]).lower() and "alcohol" in str(r["items"][0]).lower()
+
+
+from frases_nuevas import CIEGAS2  # noqa: E402
+
+
+@pytest.mark.parametrize("frase,esperado", CIEGAS2)
+def test_segunda_vuelta_a_ciegas(frase, esperado):
+    assert dictado.destino(frase, chat_german._buscar) == esperado
+
+
+def test_regla_general_sin_articulo_reconocido_no_carga_directo():
+    for f in ("me falta plata en la caja", "faltó Silvia hoy", "falta el precio en la góndola de solares"):
+        assert not dictado.destino(f, chat_german._buscar).split(":")[0] in ("faltante", "sobrante", "reposicion")
+    assert dictado.destino("falta zzxqv por 30", chat_german._buscar) == "duda:faltante|otro"
+    assert dictado.destino("Bayaspirina por 30", chat_german._buscar).startswith("duda:")

@@ -103,10 +103,10 @@ def _numero(m: re.Match | None, grupo: int = 1) -> str | None:
     return str(int(m.group(grupo))) if m else None
 
 
-_FALTANTE = (r"\bfalt\w*", r"\bno hay\b", r"\bno habia\b", r"\bsin stock\b", r"\bse (?:termino|acabo|agoto)\b", r"\bme quede sin\b", r"\bnos quedamos sin\b",
+_FALTANTE = (r"\bfalt\w*", r"(?<!casi )\bno hay\b", r"\bno tenemos mas\b", r"\b(?:vinieron|llegaron)\b[^.]*\bmenos\b", r"\b\d+ (?:cajas?|unidades?)?\s*menos\b", r"\bno habia\b", r"\bsin stock\b", r"\bse (?:termino|acabo|agoto)\b", r"\bme quede sin\b", r"\bnos quedamos sin\b",
              r"\bya no queda\b", r"\bno queda\b", r"\bno tengo mas\b", r"\bagotad\w*", r"\bse (?:nos )?acaba\w*", r"\bse esta acabando\b", r"\bno (?:lo |la )?(?:encuentro|encontramos|encuentra|venimos encontrando)\b")
 _SOBRANTE = (r"\bsobr\w*", r"\bde mas\b", r"\bmas \w+ de lo que (?:dice|figura|hay)", r"\bno figura\b", r"\bapareci\w+ mercaderia\b")
-_REPOSICION = (r"\brepon\w*", r"\breposicion\b", r"\bpedir\b", r"\bpedi\b", r"\bpedido\b", r"\bpidan\b", r"\bmandame\b", r"\bmandanos\b",
+_REPOSICION = (r"\bbajen\b", r"\bbajame\b", r"\bbajar\b", r"\bcasi no (?:hay|queda\w*|tenemos)\b", r"\brepon\w*", r"\breposicion\b", r"\bpedir\b", r"\bpedi\b", r"\bpedido\b", r"\bpidan\b", r"\bmandame\b", r"\bmandanos\b",
                r"\bqueda(?:n)? poc[oa]s?\b", r"\bnecesit\w+ mas\b", r"\bhace falta pedir\b", r"\bpedime\b", r"\btraeme\b", r"\btraenos\b", r"\btraigan\b")
 
 
@@ -129,8 +129,10 @@ def _tipo_de(u: str) -> str | None:
 
 _INSUMOS = r"\b(?:insumos?|bolsas?|rollos? (?:de )?(?:ticket|tickets|impresora)|tickets?|cintas?|lapiceras?|biromes?|etiquetas?|ganchos?|toner|tinta)\b"
 _OTRO = (r"\b(?:se rompio|roto|rota|se quemo|perdida de agua|gotera|gotea|goteando|no funciona|se cayo|se tapo|pierde agua|humedad|no enciende|no prende|no anda)\b",
-         r"\bfalta(?:n)? (?:el |la |los |las )?(?:precios?|carteles?|cartel|etiquetas? de precio|luz)\b", r"\bfalto\b[^.]*\b(?:hoy|ayer|manana)\b", r"\bno vino\b")
-_SUGERENCIA = (r"\bsugerenc\w*", r"\bsugier\w+", r"\bsugiero\b", r"\bpropongo\b", r"\bidea\b", r"\bse me ocurre\b", r"\bseria bueno\b",
+         r"\bfalta(?:n)? (?:el |la |los |las )?(?:precios?|carteles?|cartel|etiquetas? de precio|luz)\b", r"\bfalto\b[^.]*\b(?:hoy|ayer|manana)\b", r"\bno vino\b",
+         r"\bfalta(?:n)? (?:la |el )?(?:plata|dinero|efectivo|vuelto|cambio|billetes?)\b", r"\b(?:sobr\w*|falt\w*) (?:un |una |el |la )?(?:turno|guardia|persona|personal|empleado|horario)\b",
+         r"\bvence\w*\b", r"\bvencid\w*\b", r"\bvencimiento\b", r"\bse corto\b", r"\bcorte de luz\b", r"\bsin (?:luz|agua)\b", r"\bse inundo\b")
+_SUGERENCIA = (r"\bhabria que\b", r"\bpara mi\b", r"\bconvendria\b", r"\btendriamos que\b", r"\bsugerenc\w*", r"\bsugier\w+", r"\bsugiero\b", r"\bpropongo\b", r"\bidea\b", r"\bse me ocurre\b", r"\bseria bueno\b",
                r"\bpodriamos\b", r"\bdeberiamos\b", r"\bestaria bueno\b")
 
 
@@ -140,7 +142,7 @@ def categoria_libre(frase: str) -> str | None:
     if re.search(r"\bcliente\w*\b", u) and re.search(r"\b(?:zafiro|dni|telefono|domicilio)\b", u) and \
             re.search(r"\b(?:mal|duplicad\w+|equivocad\w+|corregi\w*|cargad\w+|datos|cambi\w+)\b", u):
         return "zafiro"
-    if re.search(r"\bdatos? (?:de )?clientes?\b", u):
+    if re.search(r"\bdatos? (?:de )?clientes?\b", u) or re.search(r"\b(?:actualizar|cambiar|corregir)\b[^.]*\b(?:direccion|telefono|dni|domicilio)\b", u) or re.search(r"\b(?:senora|senor|cliente)\b[^.]*\bse mudo\b", u):
         return "zafiro"
     if any(re.search(p, u) for p in _SUGERENCIA):
         return "sugerencia"
@@ -159,8 +161,13 @@ def destino(frase: str, buscar=None) -> str:
     """Dónde se carga lo dictado: faltante, sobrante, reposicion, haberes, sugerencia, insumos, zafiro, otro, o
     'duda:a|b' si no se puede saber (no se adivina: se pregunta)."""
     u = sin_acentos(palabras_a_cifras(frase or ""))
-    if es_haberes(u) and re.search(r"\d", u):
+    if es_haberes(u) and (re.search(r"\d", u) or re.search(r"\bdescont\w+|\bdescuent\w+", u)):
         return "haberes"
+    if re.search(r"\bcuando (?:cobramos|cobro|pagan|nos pagan|cobran)\b", u):
+        return "duda:haberes|otro"
+    m = re.search(r"\bllegaron (\d+)\b[^.]*\bfacturaron (\d+)\b", u)
+    if m and m.group(1) != m.group(2):  # llegó más de lo facturado = sobrante; menos = faltante
+        return "sobrante" if int(m.group(1)) > int(m.group(2)) else "faltante"
     c = categoria_libre(frase)
     if c:
         return c
@@ -168,12 +175,16 @@ def destino(frase: str, buscar=None) -> str:
     dichos = tipos_dichos(u)
     if len(dichos) > 1:
         return "duda:" + "|".join(dichos)
-    sin_nada = r["items"] and all(i.get("estado") in ("no_encontrado", "sin_nombre") and not any(k in i for k in ("zafiro", "fisico", "id", "codigo", "pedir")) for i in r["items"])
-    if r["tipo"] and sin_nada:
-        return f"duda:{r['tipo']}|otro"  # no hay ningún artículo de Zafiro: puede no ser de stock (ausencia, precio, etc.)
+    sin_nada = not r["items"] or all(i.get("estado") in ("no_encontrado", "sin_nombre") and not any(k in i for k in ("zafiro", "fisico", "id", "codigo", "pedir")) for i in r["items"])
+    reconocido = bool(r["items"]) and all(i.get("estado") in ("ok", "elegir") for i in r["items"])
+    if sin_nada and not r["tipo"]:
+        return "duda:otro"  # ni tipo ni artículo ni datos: se ofrece mandarlo como Otro (o elegir del menú)
+    # regla general: faltante, sobrante y reposición solo se cargan directo con un artículo reconocido con seguridad en Zafiro
+    if r["tipo"] and not reconocido:
+        return f"duda:{r['tipo']}|otro"
     if r["tipo"]:
         return r["tipo"]
-    return "duda:faltante|reposicion"
+    return "duda:faltante|sobrante|reposicion"
 
 
 def tipo_libre(frase: str) -> tuple[str, str] | None:
@@ -228,7 +239,8 @@ def _campos(t: str) -> tuple[dict, str]:
     buscar("codigo", r"\bcodigo(?: de barras?)?[\s:]*(?:es )?[\s:]*(\d[\d ]*\d|\d)")
     if not buscar("zafiro", r"\bzafiro\b[\s:]*(?:me |nos )?(?:figura\w*|dice|hay|tiene|marca|tengo|es|aparece\w*|muestra)?[\s:]*(\d+)", f=lambda x: str(int(x))):
         if not buscar("zafiro", r"(\d+)\s*(?:unidades |u )?(?:en|segun|de) zafiro", f=lambda x: str(int(x))):
-            if not buscar("zafiro", r"\b(?:me|nos)\s+figura\w*\s+(\d+)", f=lambda x: str(int(x))):
+            if not buscar("zafiro", r"\b(?:me|nos)\s+figura\w*\s+(\d+)", f=lambda x: str(int(x))) and \
+                    not buscar("zafiro", r"\ben stock\s*(?:me |nos )?(?:dice|figura|hay|aparece|marca)\s*(\d+)", f=lambda x: str(int(x))):
                 buscar("zafiro", r"\b(?:en )?(?:el )?sistema\s*(?:dice|figura|tiene|marca)?\s*(?:que )?(?:hay|tiene|figura)?\s*(\d+)", f=lambda x: str(int(x)))
     if not buscar("fisico", r"\bfisic\w*[\s:]*(?:tengo|hay|es|tiene|son|contado|conte|cuento)?[\s:]*(\d+)", f=lambda x: str(int(x))):
         if not buscar("fisico", r"(?:tengo|hay|conte|cuento)\s*(\d+)\s*(?:en\s*)?(?:fisic\w*|el estante|la gondola)", f=lambda x: str(int(x))):
@@ -410,7 +422,7 @@ def entender(frase: str, buscar=None) -> dict:
         if not any(k in item for k in ("id", "codigo", "zafiro", "fisico", "pedir")) and re.search(r"\s+y\s+|,\s*\w", resto):
             # "alcohol en gel y barbijos, no queda nada": dos artículos sin cantidades; nunca se pierde uno en silencio
             trozos = [x for x in re.split(r"\s+y\s+|,\s*", resto) if x.strip()]
-            nombres = [n for n in (_tokens_nombre(x) for x in trozos) if n]
+            nombres = [n for n in (_tokens_nombre(x) for x in trozos) if n and any(re.fullmatch(r"[a-z]{4,}", sin_acentos(w)) for w in n)]
             if len(nombres) > 1 and not _entero_en_zafiro(" ".join(nombre), buscar):
                 r["items"] = [{"nombre_dicho": " ".join(n)} for n in nombres]
                 nombre = None
@@ -568,7 +580,8 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
 
 def es_haberes(u: str) -> bool:
     return bool(re.search(r"\brecibo\b|\bhaberes\b|horas extras?|\bhs extras?\b|\bsueldo\b", u)
-                or re.search(r"\b(?:me )?(?:pagaron|liquidaron|abonaron)\b[^.]*\b(?:horas?|hs|feriados?|domingos?)\b", u))
+                or re.search(r"\b(?:me )?(?:pagaron|liquidaron|abonaron)\b[^.]*\b(?:horas?|hs|feriados?|domingos?)\b", u)
+                or re.search(r"\bme descontaron\b|\bme descuentan\b", u))
 
 
 def periodo_por_defecto(hoy=None) -> tuple[int, int]:
