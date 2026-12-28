@@ -1,0 +1,43 @@
+"""Frases que NO se usaron para ajustar el dictado (las pidió el coordinador a ciegas) y su destino."""
+NUEVAS = [
+    ("che no hay más actron, el sistema dice que hay 2", "faltante"),
+    ("fijate que no aparece el dominium 100, en Zafiro 3 y acá uno", "faltante"),
+    ("me sobran dos bayaspirina forte", "sobrante"),
+    ("conté 10 y en el sistema hay 8 de ibuprofeno 400", "sobrante"),
+    ("hay que pedir pañales, quedan dos paquetes nada más", "reposicion"),
+    ("traeme del depósito 6 alcohol en gel", "reposicion"),
+    ("se nos acaban los rollos de la impresora", "insumos"),
+    ("faltan bolsas para los clientes", "insumos"),
+    ("me pagaron 12 horas y trabajé 20", "haberes"),
+    ("no me pagaron el feriado del 8", "haberes"),
+    ("estaría bueno poner las ofertas al lado de la caja", "sugerencia"),
+    ("un cliente cambió el teléfono, hay que corregirlo en Zafiro", "zafiro"),
+    ("el aire acondicionado gotea", "otro"),
+    ("falta el precio en la góndola de solares", "otro"),
+    ("faltó Silvia hoy", "otro"),
+    ("alcohol en gel y barbijos, no queda nada", "faltante"),
+]
+
+# Segunda vuelta a ciegas (27/12/2026). Las que dicen "D:" aceptan dudar (o el destino indicado), nunca cargar en otro lado.
+CIEGAS2 = [
+    ("no tenemos más ibupirac, en stock me dice cuatro", "faltante"),
+    ("apareció un omeprazol de más atrás del estante", "sobrante"),
+    ("llegaron 12 y facturaron 10 de lotrial", "sobrante"),
+    ("vinieron 3 cajas menos de losartan", "faltante"),
+    ("necesito que bajen leche nutrilon, ya casi no hay", "reposicion"),
+    ("reponé protector solar en la góndola de la entrada", "reposicion"),
+    ("no hay más papel para los tickets", "insumos"),
+    ("la lapicera del mostrador no anda, traigan otra", "insumos"),
+    ("en el recibo me falta el domingo 20", "haberes"),
+    ("me descontaron un día que vine", "haberes"),
+    ("propongo cambiar el horario de reposición", "sugerencia"),
+    ("para mí habría que tener más carteles", "sugerencia"),
+    ("la señora González se mudó, actualizar dirección", "zafiro"),
+    ("se cortó la luz en el depósito", "otro"),
+    ("hay una caja de amoxidal rota", "otro"),
+    ("vence mañana el lote de curitas", "otro"),
+    ("Germán, ¿cuándo cobramos?", "duda:haberes|otro"),
+    ("me falta plata en la caja", "otro"),
+    ("sobró un turno el sábado", "otro"),
+    ("físico 5 zafiro 9 tafirol forte", "faltante"),
+]

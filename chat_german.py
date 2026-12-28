@@ -212,6 +212,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         return
     if paso == "tipo":
         e.pop("libre", None)
+        e.pop("duda", None)
         tipos = _tipos()
         elegido = tipos[int(texto) - 1] if texto.isdigit() and 1 <= int(texto) <= len(tipos) else next(
             (t for t in tipos if bajo and bajo in seccion_german.etiqueta_tipo(t).lower()), None)
@@ -470,7 +471,7 @@ const doc = window.parent.document, w = window.parent;
 let ocupado = false, fin = null, corrio = false;
 const pantalla = () => doc.querySelector('.st-key-chat_g_pantalla');
 const app = () => doc.querySelector('[data-testid="stApp"]');
-const RESPUESTAS = /st-key-chat_g_(t\\d+|s\\d+|saltar|si|no|tal_cual|t_otro_producto|t_fin_\\w+|libre_\\w+|editar|eb_(?:si|no)|d_ok|d\\d+_c\\d+|d\\d+_c[cd]|d\\d+_pf|dt_\\w+|quien_\\w+)\\b/;
+const RESPUESTAS = /st-key-chat_g_(t\\d+|s\\d+|saltar|si|no|tal_cual|t_otro_producto|t_fin_\\w+|libre_\\w+|dd_\\w+|editar|eb_(?:si|no)|d_ok|d\\d+_c\\d+|d\\d+_c[cd]|d\\d+_pf|dt_\\w+|quien_\\w+)\\b/;
 function limpiar() {
   ocupado = false; corrio = false; clearTimeout(fin);
   const p = pantalla(); if (p) p.classList.remove('chat-ocupado');
@@ -1176,11 +1177,12 @@ CAMPOS_DICTADO = (("nombre", "Artículo"), ("id", "ID"), ("codigo", "Código"), 
 TIPO_DICTADO = {"faltante": "🚫 Faltante", "sobrante": "🚫 Sobrante", "reposicion": "📦 Reposición"}
 
 
-def _empezar_dictado(e: dict, texto: str) -> None:
+def _empezar_dictado(e: dict, texto: str, ya_dicho: bool = False) -> None:
     """Una frase dicha o escrita de corrido: se separa en campos y queda una tarjeta para verificar antes de seguir."""
     import dictado
-    _snap(e)
-    e["hist"].append(("yo", texto))
+    if not ya_dicho:
+        _snap(e)
+        e["hist"].append(("yo", texto))
     r = dictado.entender(texto, _buscar)
     e.update(dict=r, paso="verificar", sugeridos=[], editando=None)
     e["hist"].append(("bot", "Entendí esto 👇 Verificalo: si algo está mal, tocá ✏️ o decime la corrección (por ejemplo «no, " + ("fueron 20 horas de feriados" if r.get("clase") == "haberes" else "el físico es 5") + "»)."))
@@ -1192,7 +1194,12 @@ def _tarjeta(e: dict) -> str:
     r = e["dict"]
     if r.get("clase") == "haberes":
         return _tarjeta_haberes(r)
-    filas = [f"<b>{TIPO_DICTADO.get(r['tipo'], '❓ Qué es: falta decirlo')}</b>"]
+    if r.get("tipo"):
+        filas = [f"📍 Lo voy a cargar en: <b>{TIPO_DICTADO[r['tipo']]}</b>"]
+    elif r.get("duda_tipos"):
+        filas = ["❓ <b>¿Es " + " o ".join(TIPO_DICTADO[t].split(" ", 1)[1].lower() for t in r["duda_tipos"]) + "?</b> Tocá una opción para cargarlo."]
+    else:
+        filas = ["❓ <b>¿Dónde lo cargo?</b> Tocá una opción."]
     falta = "<i>❓ falta</i>"
     for n, it in enumerate(r["items"], 1):
         pref = f"{n}) " if len(r["items"]) > 1 else ""
@@ -1236,7 +1243,7 @@ def _tarjeta_haberes(r: dict) -> str:
     import html as _h
 
     import dictado
-    f = ["<b>💰 Diferencia en haberes / horas extras</b>",
+    f = ["📍 Lo voy a cargar en: <b>💰 Reclamo de haberes</b>",
          f"🗓️ Recibo de <b>{dictado.nombre_periodo(r['periodo'])}</b>" + ("" if r.get("periodo_dicho") or r.get("periodo_recibo") else " <i>(lo puse por la fecha de hoy)</i>"),
          f"El recibo dice: <b>{r['recibo'] if r.get('recibo') is not None else '❓'}</b> horas extras"]
     det = []
@@ -1461,8 +1468,9 @@ def _tarjeta_botones(e: dict) -> None:
         _botones_haberes(e)
         return
     if not r.get("tipo"):
-        cols = st.columns(3)
-        for col, (t, rot) in zip(cols, TIPO_DICTADO.items()):
+        opciones = {t: TIPO_DICTADO[t] for t in r.get("duda_tipos") or TIPO_DICTADO}
+        cols = st.columns(len(opciones))
+        for col, (t, rot) in zip(cols, opciones.items()):
             col.button(rot, key=f"chat_g_dt_{t}", width="stretch", on_click=_tipo_dictado, args=(t,))
     for i, it in enumerate(r["items"]):
         for j, z in enumerate(it.get("candidatos", [])):
@@ -1508,7 +1516,27 @@ def _al_enter(persona: dict) -> None:
         st.session_state["chat_g_txt"] = ""
         return
     import dictado as _dic_mod
+    if e["paso"] == "tipo" and not e.get("libre") and (libre := _dic_mod.tipo_libre(texto)):
+        clave, mensaje = libre  # "tengo una sugerencia: ...": ya se sabe el tipo, se salta el menú
+        tipo = next((t for t in _tipos() if clave in t.lower() or (clave == "zafiro" and "zafiro" in t.lower())), None)
+        if tipo and tipo not in _con_productos():
+            _snap(e)
+            e["hist"].append(("yo", texto))
+            e["tipo"], e["prod"], e["items"], e["mensaje"] = tipo, {}, [], mensaje
+            _resumir(e)
+            st.session_state["chat_g_txt"] = ""
+            return
     manual = st.session_state.pop("chat_g_envio_manual", False)
+    if e["paso"] == "tipo" and not e.get("duda") and len(texto.split()) >= 3 and not texto.strip().isdigit():
+        dest = _dic_mod.destino(texto, _buscar)
+        if dest == "haberes":
+            _empezar_dictado(e, texto)
+            st.session_state["chat_g_txt"] = ""
+            return
+        if dest.startswith("duda:") and (set(dest[5:].split("|")) - {"faltante", "sobrante", "reposicion"} or dest == "duda:otro"):
+            _preguntar_destino(e, texto, dest[5:].split("|"))
+            st.session_state["chat_g_txt"] = ""
+            return
     if e["paso"] in ("tipo", "producto") and _dic_mod.parece(texto, e["paso"]) and (e["paso"] == "tipo" or manual or len(texto.split()) >= 8):
         _empezar_dictado(e, texto)  # en "producto" la pausa al escribir dispara una búsqueda: la frase entra con ➤ o ya larga
         st.session_state["chat_g_txt"] = ""
@@ -1551,6 +1579,40 @@ def _otro_producto() -> None:
     e.setdefault("items", []).append(e["prod"])
     e["prod"], e["sugeridos"], e["paso"] = {}, [], "producto"
     e["hist"].append(("bot", f"➕ Sumado ({len(e['items'])}). ¿Qué otro artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷."))
+
+
+ROTULO_DESTINO = {"faltante": "🚫 Faltante", "sobrante": "➕ Sobrante", "reposicion": "📦 Reposición", "haberes": "💰 Haberes / horas",
+                  "otro": "📝 Otro", "sugerencia": "💡 Sugerencia", "insumos": "🧴 Insumos", "zafiro": "🖥️ Datos clientes Zafiro"}
+
+
+def _preguntar_destino(e: dict, texto: str, opciones: list[str]) -> None:
+    """No se sabe dónde cargarlo: se pregunta con botones y se guarda lo dictado (no se adivina)."""
+    _snap(e)
+    e["hist"].append(("yo", texto))
+    e["duda"] = {"texto": texto, "opciones": opciones}
+    nombres = " o ".join(ROTULO_DESTINO[o].split(" ", 1)[1].lower() for o in opciones[:3])
+    e["hist"].append(("bot", f"No estoy seguro dónde cargarlo: ¿es {nombres}? Tocá una opción y no se pierde lo que dijiste."))
+
+
+def _duda_elegir(opcion: str) -> None:
+    e = st.session_state[CLAVE]
+    duda = e.pop("duda", None)
+    if not duda:
+        return
+    texto = duda["texto"]
+    if opcion == "menu":
+        e["hist"].append(("bot", MENU_CORTO))
+    elif opcion in ("faltante", "sobrante", "reposicion"):
+        _empezar_dictado(e, texto, ya_dicho=True)
+        e["dict"]["tipo"] = opcion
+        e["dict"].pop("duda_tipos", None)
+    elif opcion == "haberes":
+        _empezar_dictado(e, texto, ya_dicho=True)
+    else:
+        tipo = next((t for t in _tipos() if opcion in t.lower()), None)
+        if tipo:
+            e["tipo"], e["prod"], e["items"], e["mensaje"] = tipo, {}, [], texto
+            _resumir(e)
 
 
 def _libre_si() -> None:
@@ -1831,6 +1893,10 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
         elif e["paso"] == "verificar" and e.get("dict"):
             st.markdown(_tarjeta(e), unsafe_allow_html=True)
             _tarjeta_botones(e)
+        elif e["paso"] == "tipo" and e.get("duda"):
+            for o in e["duda"]["opciones"][:3]:
+                st.button(ROTULO_DESTINO[o], key=f"chat_g_dd_{o}", width="stretch", on_click=_duda_elegir, args=(o,))
+            st.button("📋 Elegir del menú", key="chat_g_dd_menu", width="stretch", on_click=_duda_elegir, args=("menu",))
         elif e["paso"] == "tipo" and e.get("libre"):
             st.button("✅ Sí, mandarlo como Otro", key="chat_g_libre_si", width="stretch", on_click=_libre_si)
             st.button("↩️ No, elegir una opción", key="chat_g_libre_no", width="stretch", on_click=_libre_no)
