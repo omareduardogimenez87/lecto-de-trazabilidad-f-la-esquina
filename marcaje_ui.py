@@ -14,6 +14,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import marcaje
+import resumen_dia
 
 ESTILO_CAJA = ("<style>.st-key-marcaje_envio { position: absolute !important; width: 1px; height: 1px; overflow: hidden; "
                "opacity: 0; pointer-events: none; }</style>")
@@ -56,6 +57,8 @@ def _pagina(color: str, texto: str, op: str) -> str:
 def _guardar_y_decir(fila: dict) -> None:
     marcaje.guardar_marca(fila)
     st.session_state["_marcaje_msg"] = (fila["resultado"] == "ok", fila)
+    if fila["resultado"] == "ok" and fila["tipo"] == "salida":
+        st.session_state["_cierre_abrir"] = fila["fecha"]  # al salir se ofrece cerrar el día (se puede saltear)
     st.session_state.pop("_marcaje_marcas", None)
 
 
@@ -115,6 +118,7 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
     if aviso:
         st.warning(f"🔔 {aviso}")
 
+    cierre_arriba = bool(st.session_state.get("_cierre_abrir"))  # recién marcó la salida: el cierre va arriba del botón
     msg = st.session_state.pop("_marcaje_msg", None)
     if msg:
         ok, f = msg
@@ -123,6 +127,8 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
                        f"(GPS ±{f['precision_m']} m, a {f['distancia_m']} m del punto)")
         else:
             st.error(f"❌ No se marcó: {f['motivo']}")
+    if cierre_arriba:
+        _cierre_del_dia(usuario, ahora, registros)
     if punto is None:
         st.warning(f"Falta fijar el punto de la farmacia ({marcaje.DIRECCION}). Pasá por la puerta y tocá 📍 Fijar punto.")
     else:
@@ -141,6 +147,9 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
             (st.success if pm[0] else st.error)(pm[1])
         components.html(_pagina("#5b6ed6", "📍 FIJAR PUNTO AQUÍ", "fijar"), height=120)
 
+    if not cierre_arriba:
+        _cierre_del_dia(usuario, ahora, registros)
+
     # ---- hoja de horas
     st.subheader("📋 Hoja de horas")
     lunes_actual = marcaje.lunes_de(ahora.date())
@@ -149,8 +158,10 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
     filas = marcaje.hoja_semana(registros, usuario, lunes, ahora)
     rech = marcaje.rechazados(registros, usuario, lunes)
     st.caption(f"Del lunes {lunes.strftime('%d/%m')} al domingo {(lunes + dt.timedelta(days=6)).strftime('%d/%m')}")
-    st.dataframe([{"Día": f["dia"], "Entrada": f["entradas"], "Salida": f["salidas"], "Horas": f["horas"],
-                   "Aviso": f["aviso"], "GPS": f["gps"]} for f in filas], hide_index=True, width="stretch")
+    # En el celular cuatro columnas entran sin deslizar; el aviso va en la misma celda de Horas y el GPS queda en el Excel.
+    st.dataframe([{"Día": f["dia"], "Entrada": f["entradas"], "Salida": f["salidas"],
+                   "Horas": f["horas"] if f["horas"] != "—" or not f["aviso"] else f["aviso"]} for f in filas],
+                 hide_index=True, width="stretch")
     st.markdown(f"**Total de la semana:** {marcaje.texto_horas(sum((f['total'] for f in filas), dt.timedelta()))}")
     if rech:
         with st.expander(f"❌ Intentos rechazados ({len(rech)})"):
@@ -176,3 +187,72 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
                     marcaje.guardar_marca(fila)
                     st.success("Corrección guardada.")
                     st.rerun()
+
+
+ESTILO_CIERRE = ("<style>.st-key-cierre_dia, .st-key-cierre_dia p, .st-key-cierre_dia label, .st-key-cierre_dia button, "
+                 ".st-key-cierre_dia input, .st-key-cierre_dia [data-baseweb='select'] { font-size: 16px !important; } "
+                 ".st-key-cierre_dia .cd-fila { display:flex; justify-content:space-between; gap:.6rem; padding:.35rem 0; "
+                 "border-bottom:1px solid #eee; font-size:16px; } .st-key-cierre_dia .cd-fila b { color:#1e6b3c; }</style>")
+
+
+def _guardar_cierre(usuario: str, dia: str) -> None:
+    """Se guarda todo junto al tocar el botón (los sectores, el principal y los pasos no recargan la pantalla al tildar)."""
+    ss = st.session_state
+    sectores = list(ss.get("cd_sectores") or [])
+    principal = ss.get("cd_principal") or ""
+    fila = resumen_dia.guardar(usuario, dia, sectores, "" if principal.startswith("—") else principal,
+                               ss.get("cd_pasos", ""), marcaje.ahora_ar())
+    ss["_cierre_msg"] = (fila is not None, dia)
+    ss.pop("_cierre_abrir", None)
+    ss["cd_sectores"] = []
+
+
+def _cierre_del_dia(usuario: str, ahora: dt.datetime, registros: list[dict]) -> None:
+    ss = st.session_state
+    cerrados = resumen_dia.vigentes(resumen_dia.leer(), usuario)
+    pendientes = resumen_dia.dias_sin_cerrar(registros, cerrados, usuario, ahora)
+    hoy = ahora.strftime("%Y-%m-%d")
+    abrir = bool(ss.get("_cierre_abrir"))
+    titulo = "📝 Cerrar el día" + (f" ({len(pendientes)} sin completar)" if pendientes else "")
+    st.markdown(ESTILO_CIERRE, unsafe_allow_html=True)
+    cm = ss.pop("_cierre_msg", None)
+    if cm:
+        (st.success if cm[0] else st.error)("✅ Día guardado." if cm[0] else "Tildá al menos un sector para guardar.")
+    with st.container(key="cierre_dia"), st.expander(titulo, expanded=abrir):
+        if abrir:
+            st.markdown("**Marcaste la salida. ¿En qué sectores trabajaste hoy?** (Podés dejarlo para después.)")
+        opciones = pendientes or [hoy]
+        if hoy not in opciones:
+            opciones = [hoy] + opciones
+        dia = st.selectbox("Día", opciones, format_func=lambda d: f"{marcaje.DIAS[dt.date.fromisoformat(d).weekday()]} "
+                           f"{d[8:]}/{d[5:7]}" + (" (hoy)" if d == hoy else ""), key="cd_dia")
+        datos = resumen_dia.resumen_del_dia(usuario, dt.date.fromisoformat(dia))
+        st.markdown("".join(f'<div class="cd-fila"><span>{t}</span><b>{v}</b></div>' for t, v in datos), unsafe_allow_html=True)
+        st.caption("Solo lo que la app registró a tu nombre. Ventas y pasos caminados no se miden por persona.")
+        previo = cerrados.get(dia)
+        if previo:
+            st.info(f"Ya cargado: {previo['sectores']}" + (f" (principal: {previo['principal']})" if previo["principal"] else ""))
+        with st.form("cd_form", border=False):
+            st.pills("Sectores donde trabajaste", resumen_dia.SECTORES, selection_mode="multi", key="cd_sectores")
+            st.selectbox("¿Cuál fue el principal? (opcional)", ["— ninguno —"] + resumen_dia.SECTORES, key="cd_principal")
+            st.text_input("Pasos de tu celular (opcional)", key="cd_pasos", max_chars=6)
+            st.form_submit_button("💾 Guardar el día", on_click=_guardar_cierre, args=(usuario, dia), type="primary")
+
+    with st.expander("📆 Resumen del mes"):
+        anio, nmes = ahora.year, ahora.month
+        r = resumen_dia.mes(registros, resumen_dia.vigentes(resumen_dia.leer(), usuario), usuario, anio, nmes)
+        st.markdown(f"**Horas:** {marcaje.texto_horas(r['horas'])} · **Días trabajados:** {r['dias_trabajados']}"
+                    + (f" · **Pasos anotados:** {r['pasos']}" if r["pasos"] else ""))
+        st.dataframe([{"Sector": s, "Días": r["por_sector"][s], "Principal": r["principal"][s]} for s in resumen_dia.SECTORES],
+                     hide_index=True, width="stretch")
+        if r["sin_cerrar"]:
+            st.caption(f"{r['sin_cerrar']} día(s) sin sectores cargados.")
+        import pandas as pd
+
+        sal = io.BytesIO()
+        with pd.ExcelWriter(sal, engine="openpyxl") as w:
+            pd.DataFrame([{"Sector": s, "Días": r["por_sector"][s], "Días como principal": r["principal"][s]}
+                          for s in resumen_dia.SECTORES]).to_excel(w, sheet_name="Sectores", index=False)
+            pd.DataFrame([{"Horas": marcaje.texto_horas(r["horas"]), "Días trabajados": r["dias_trabajados"],
+                           "Pasos anotados": r["pasos"]}]).to_excel(w, sheet_name="Totales", index=False)
+        st.download_button("📊 Bajar el mes en Excel", sal.getvalue(), file_name=f"resumen_{anio}-{nmes:02d}.xlsx", key="cd_excel")
