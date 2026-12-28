@@ -630,12 +630,159 @@ def _productos_reposicion(tipo: str) -> None:
                 st.rerun()
 
 
+# ------------------------------------------------------------ dictado natural en el formulario (Edu, 28/12/2026)
+# La persona dicta o escribe todo junto, sin elegir el tipo antes; el MISMO motor del chat (dictado.py) decide dónde va, completa
+# el formulario y dice "Lo voy a cargar en…". Si duda, pregunta. Nada se manda solo, y nunca se pisa lo que ya escribió a mano.
+DESTINO_A_TIPO = {"faltante": "🚫 Faltante", "sobrante": "🚫 Faltante", "reposicion": "📦 Pedido de reposición", "sugerencia": "💡 Sugerencia",
+                  "insumos": "🧴 Pedido reposición insumos", "haberes": "💰 Reclamo diferencias en haberes/hs extras",
+                  "zafiro": "🧾 Datos clientes Zafiro", "otro": "📝 Otro"}
+ROTULO_DESTINO = {"faltante": "🚫 Faltante", "sobrante": "➕ Sobrante", "reposicion": "📦 Reposición", "haberes": "💰 Haberes / horas",
+                  "otro": "📝 Otro", "sugerencia": "💡 Sugerencia", "insumos": "🧴 Insumos", "zafiro": "🖥️ Datos clientes Zafiro"}
+
+
+def _buscar_zafiro(texto: str) -> list[dict]:
+    import chat_german
+    return chat_german._buscar(texto)
+
+
+def _campo_vacio(clave: str) -> bool:
+    return st.session_state.get(clave) in (None, "")
+
+
+def _aplicar_dictado(texto: str, destino: str) -> None:
+    """Completa el formulario con lo dictado según el destino elegido (por el motor o por la persona)."""
+    import dictado
+    st.session_state["pedido_tipo"] = DESTINO_A_TIPO[destino]
+    lineas = [f"📍 Lo voy a cargar en: **{etiqueta_tipo(DESTINO_A_TIPO[destino])}**"]
+    if destino in ("faltante", "sobrante", "reposicion"):
+        r = dictado.entender(texto, _buscar_zafiro)
+        r["tipo"] = destino
+        productos = [dictado.a_producto(it, destino) for it in r["items"]]
+        ronda = st.session_state.setdefault("ronda_repo", 0)
+        lista = st.session_state.setdefault("repo_lista", [])
+        en_carga = bool(_producto_en_carga())  # si ya hay algo escrito a mano en el producto actual, no se pisa: lo dictado va a la lista
+        for n, prod in enumerate(productos):
+            if n == 0 and not en_carga:
+                for campo, _ in CAMPOS_REPO:
+                    if campo in prod:
+                        valor = int(prod[campo]) if campo in ("cantidad", "no_encontrado") and prod[campo].isdigit() else prod[campo]
+                        st.session_state[f"repo_{campo}_{ronda}"] = valor
+            else:
+                lista.append(prod)
+        for it, prod in zip(r["items"], productos):
+            lineas.append("📦 " + linea_de_producto(prod))
+            if it.get("estado") == "elegir":
+                lineas.append("⚠️ Hay varias presentaciones: elegí la que es entre las sugerencias del nombre.")
+            elif it.get("estado") in ("no_encontrado", "id_no_esta"):
+                lineas.append("⚠️ No lo encontré en Zafiro: revisá el nombre.")
+        lineas += ["⚠️ " + d for it in r["items"] for d in it.get("dudas", [])]
+    else:
+        if destino == "haberes":
+            h = dictado.entender_haberes(texto)
+            mensaje = dictado.texto_haberes(h)
+            lineas += ["⚠️ " + a for a in h.get("avisos", [])] + ["❓ Falta: " + f for f in dictado.pendientes_haberes(h)]
+        else:
+            libre = dictado.tipo_libre(texto)
+            mensaje = libre[1] if libre and libre[0] == destino else texto
+        actual = (st.session_state.get("pedido_texto") or "").strip()
+        st.session_state["pedido_texto"] = f"{actual}\n{mensaje}".strip() if actual else mensaje  # lo escrito a mano se conserva
+        lineas.append(f"✍️ {mensaje}")
+    st.session_state["dictado_resumen"] = lineas
+    st.session_state["dictado_duda"] = None
+    st.session_state["dictado_form"] = ""
+
+
+def _entender_dictado() -> None:
+    import dictado
+    texto = (st.session_state.get("dictado_form") or "").strip()
+    if not texto:
+        return
+    destino = dictado.destino(texto, _buscar_zafiro)
+    if destino.startswith("duda:"):
+        st.session_state["dictado_duda"] = {"texto": texto, "opciones": destino[5:].split("|")}
+        st.session_state["dictado_resumen"] = None
+    else:
+        _aplicar_dictado(texto, destino)
+
+
+def _elegir_destino_dictado(opcion: str) -> None:
+    duda = st.session_state.get("dictado_duda") or {}
+    if duda:
+        _aplicar_dictado(duda["texto"], opcion)
+
+
+# 🎤 de "Dictá todo junto" (Edu, 28/12/2026): mismo reconocimiento de voz del navegador que el mensaje y el chat. Al terminar de hablar
+# la app entiende sola (toca "Entender y completar"); sin micrófono en el navegador el botón no aparece y se puede escribir igual.
+SCRIPT_VOZ_DICTADO = """<script>
+const win = window.parent, doc = win.document;
+const Reconocer = win.SpeechRecognition || win.webkitSpeechRecognition;
+let rec = null, base = '';
+function escribir(caja, texto) {
+  Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value').set.call(caja, texto);
+  caja.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function poner() {
+  const caja = doc.querySelector('.st-key-dictado_form textarea');
+  if (!Reconocer || !caja || doc.querySelector('.boton-voz-dictado')) return;
+  const b = doc.createElement('button');
+  b.type = 'button'; b.className = 'boton-voz-dictado'; b.textContent = '🎤 Hablar'; b.title = 'Dictar todo de corrido';
+  b.style.cssText = 'width:100%;margin:.3rem 0;padding:.65rem;font-size:1.05rem;font-weight:700;border-radius:12px;border:2px solid #8B5A9E;background:#fff;color:#6b3f7d;cursor:pointer';
+  function terminar() {
+    b.textContent = '🎤 Hablar'; b.style.background = '#fff'; b.style.color = '#6b3f7d';
+    const c = doc.querySelector('.st-key-dictado_form textarea');
+    rec = null;
+    if (!c || !c.value.trim()) return;
+    c.focus(); setTimeout(() => c.blur(), 60);  // así la app toma el texto
+    setTimeout(() => { const e = doc.querySelector('.st-key-dictado_entender button'); if (e) e.click(); }, 900);  // y lo entiende sola
+  }
+  b.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    const c = doc.querySelector('.st-key-dictado_form textarea');
+    base = c.value ? c.value.trimEnd() + ' ' : '';
+    rec = new Reconocer(); rec.lang = 'es-AR'; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = (ev) => {
+      let t = '';
+      for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+      const c2 = doc.querySelector('.st-key-dictado_form textarea');
+      if (c2) escribir(c2, (base + t).replace(/\\s+/g, ' '));
+    };
+    rec.onend = terminar; rec.onerror = terminar;
+    try { rec.start(); } catch (err) { rec = null; return; }
+    b.textContent = '⏹️ Escuchando… tocá cuando termines'; b.style.background = '#c62828'; b.style.color = '#fff';
+  };
+  const lugar = caja.closest('[data-testid="stTextArea"]') || caja.parentElement;
+  lugar.after(b);
+}
+poner();
+new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
+</script>"""
+
+
+def _dictado_natural() -> None:
+    with st.expander("🎙️ Dictá o escribí todo junto (opcional)", expanded=bool(st.session_state.get("dictado_duda") or st.session_state.get("dictado_resumen"))):
+        st.text_area("Contame todo de corrido", key="dictado_form", height=90,
+                     placeholder="Ej.: me quedé sin Bayaspirina por 30, en Zafiro hay 7 y físico 3",
+                     help="Sin elegir qué es antes: la app decide dónde cargarlo, completa el formulario y te lo muestra. "
+                          "Tocá 🎤 Hablar (o usá el micrófono del teclado). Si no está segura, te pregunta. Revisá todo antes de enviar.")
+        components.html(SCRIPT_VOZ_DICTADO, height=0)
+        st.button("✨ Entender y completar el formulario", key="dictado_entender", use_container_width=True, on_click=_entender_dictado)
+        if duda := st.session_state.get("dictado_duda"):
+            nombres = " o ".join(ROTULO_DESTINO[o].split(" ", 1)[1].lower() for o in duda["opciones"][:3])
+            st.warning(f"No estoy seguro dónde cargarlo: ¿es {nombres}? Tocá una opción y no se pierde lo que dijiste.")
+            for o in duda["opciones"][:3]:
+                st.button(ROTULO_DESTINO[o], key=f"dictado_dd_{o}", use_container_width=True, on_click=_elegir_destino_dictado, args=(o,))
+        elif resumen := st.session_state.get("dictado_resumen"):
+            st.info("\n\n".join(resumen))
+            st.caption("Revisá y corregí lo que haga falta: nada se manda hasta que toques 🚀 Enviar el reporte a Germán.")
+
+
 def mandar(usuarios: dict | None = None) -> None:
     persona = elegir_persona("pedido_de", titulo="¿Quién hace el reporte? Tocá tu nombre",
                              desde_app=st.session_state.pop("pedido_de_app", "") or "")
     quien = persona["nombre"] if persona else None
     if not persona:  # primero la persona; recién después las opciones de reporte (pedido de Edu, 2/12)
         return
+    _dictado_natural()
     ayuda = ("Un faltante, un pedido de reposición, una sugerencia, un pedido de reposición de insumos o un reclamo: le llega a "
              "Germán con tu nombre, tu puesto y la fecha.")
     elegido = st.session_state.get("pedido_tipo")
