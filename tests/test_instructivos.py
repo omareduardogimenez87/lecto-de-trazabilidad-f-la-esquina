@@ -226,3 +226,20 @@ def test_iosep_insulinas_se_encuentra_por_coseguro_complemento_y_cierre():
     for q in ("iosep insulinas", "iosep coseguro", "complemento iosep", "cierre iosep insulinas", "opf"):
         hallados = [i for i in instructivos.buscar(lista, q, date(2026, 12, 28)) if "Plan Insulinas" in i.titulo]
         assert hallados and "$15.000" in hallados[0].texto and "Coseguro Crédito Iosep" in hallados[0].texto, q
+
+
+def test_instructivos_se_buscan_en_singular_plural_y_con_palabras_de_relleno():
+    from datetime import date
+
+    lista = instructivos.leer()
+    hoy = date(2026, 12, 28)
+
+    def hay(q, parte):
+        return any(parte in i.titulo for i in instructivos.buscar(lista, q, hoy))
+
+    assert hay("instructivo iosep insulina", "Plan Insulinas")  # con "instructivo" adelante
+    assert hay("insulinas iosep", "Plan Insulinas")  # otro orden, plural
+    assert hay("cómo cargo el bono megalabs", "Megalabs")
+    assert hay("vale de entrega", "Vales de entrega")  # "vales" = "vale"
+    assert hay("tiras ospe", "OSPE") and hay("ospe tiras", "OSPE")
+    assert not instructivos.buscar(lista, "tafirol", hoy) and not instructivos.buscar(lista, "instructivo", hoy)
