@@ -173,3 +173,21 @@ def test_formulario_en_tres_pasos_que_se_pliegan(tmp_path, monkeypatch):
     assert registro.leer_pedidos().loc[0, "respuesta"] == "Gracias, listo"
     import seccion_german
     assert "__pasosGerman" in seccion_german.SCRIPT_PASOS
+
+
+def test_orden_por_fecha_como_gmail_y_atrasados_el_que_mas_espera():
+    import pandas as pd
+    import seccion_german
+    from lector import registro
+    ahora = registro.ahora()
+    fecha = lambda h: (ahora - __import__("datetime").timedelta(hours=h)).strftime(registro.FORMATO_FECHA)
+    df = pd.DataFrame({"id": ["viejo", "nuevo", "medio"], "fecha": [fecha(60), fecha(1), fecha(10)]})
+    assert list(seccion_german._orden_de_la_lista(df, "recibidos")["id"]) == ["nuevo", "medio", "viejo"]
+    assert list(seccion_german._orden_de_la_lista(df, "atrasados")["id"]) == ["viejo", "medio", "nuevo"]
+
+
+def test_toda_la_tarjeta_es_tocable():
+    """Bug del 28/12: el botón invisible de la tarjeta medía solo 16 px de ancho y solo respondía el redondel."""
+    import seccion_german
+    regla = [r for r in seccion_german.ESTILO_LISTA.split("}") if 'st-key-fila_' in r][0]
+    assert "width: 100% !important" in regla and "height: 100% !important" in regla
