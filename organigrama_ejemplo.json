@@ -8,7 +8,8 @@
    "sucursal": "",
    "responde_a": "",
    "ingreso": "2015-03-01",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "sector": ""
   },
   {
    "nombre": "Ejemplo Gerente 1",
@@ -17,7 +18,8 @@
    "sucursal": "",
    "responde_a": "Ejemplo Dueño",
    "ingreso": "2021-06-15",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "sector": ""
   },
   {
    "nombre": "Ejemplo Gerente 2",
@@ -26,7 +28,8 @@
    "sucursal": "",
    "responde_a": "Ejemplo Dueño",
    "ingreso": "2025-09-01",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "sector": ""
   },
   {
    "nombre": "Ejemplo Jefe A",
@@ -35,7 +38,8 @@
    "sucursal": "",
    "responde_a": "Ejemplo Gerente 1",
    "ingreso": "2021-06-15",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "sector": ""
   },
   {
    "nombre": "Ejemplo Jefe B",
@@ -44,7 +48,8 @@
    "sucursal": "",
    "responde_a": "Ejemplo Gerente 1",
    "ingreso": "2025-09-01",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "sector": ""
   },
   {
    "nombre": "Ejemplo Encargado",
@@ -53,7 +58,8 @@
    "sucursal": "Ejemplo",
    "responde_a": "Ejemplo Gerente 2",
    "ingreso": "2021-06-15",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "sector": ""
   },
   {
    "nombre": "Ejemplo Persona 1",
@@ -62,7 +68,8 @@
    "sucursal": "Ejemplo",
    "responde_a": "Ejemplo Encargado",
    "ingreso": "2025-09-01",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "sector": "Mostrador"
   },
   {
    "nombre": "Ejemplo Persona 2",
@@ -71,7 +78,8 @@
    "sucursal": "Ejemplo",
    "responde_a": "Ejemplo Encargado",
    "ingreso": "2021-06-15",
-   "tambien_responde_a": "Ejemplo Gerente 1"
+   "tambien_responde_a": "Ejemplo Gerente 1",
+   "sector": "Caja"
   },
   {
    "nombre": "Ejemplo Persona 3",
@@ -80,7 +88,34 @@
    "sucursal": "",
    "responde_a": "Ejemplo Jefe A",
    "ingreso": "2025-09-01",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "sector": ""
+  },
+  {
+   "nombre": "Ejemplo Persona 4",
+   "puesto": "Mostrador",
+   "area": "Sucursales",
+   "sucursal": "Ejemplo",
+   "responde_a": "Ejemplo Encargado",
+   "ingreso": "2024-02-01",
+   "a_confirmar": "",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "",
+   "sector": "Mostrador"
+  },
+  {
+   "nombre": "Ejemplo Persona 5",
+   "puesto": "Farmacéutica",
+   "area": "Sucursales",
+   "sucursal": "Ejemplo",
+   "responde_a": "Ejemplo Encargado",
+   "ingreso": "2022-02-01",
+   "a_confirmar": "",
+   "dia_a_dia": "",
+   "tambien_responde_a": "",
+   "rol": "Dirección Técnica",
+   "sector": "Farmacia"
   }
  ]
 }
