@@ -34,21 +34,36 @@ def test_si_google_falla_queda_pendiente_y_se_reintenta(monkeypatch):
 
 
 def test_antes_de_grabar_se_lee_lo_actual_no_lo_viejo(monkeypatch):
+    """Sin carreras: la lectura de fondo se frena a mano para probar el orden exacto."""
+    import threading
+
     class Planilla:
         def __init__(self):
             self.valores = [registro.COLUMNAS]
-            self.lecturas = 0
+            self.suelta = threading.Event()
+            self.frenar = False
 
         def get_all_values(self):
-            self.lecturas += 1
-            return [list(f) for f in self.valores]
+            datos = [list(f) for f in self.valores]
+            if self.frenar:
+                self.suelta.wait(5)
+            return datos
 
     hoja = Planilla()
     monkeypatch.setattr(registro, "_planilla", hoja)
     monkeypatch.setattr(registro, "_cache", None)
+    monkeypatch.setattr(registro, "_cache_pidiendo", False)
     registro.leer(hoja)
-    hoja.valores.append([""] * len(registro.COLUMNAS))  # otra persona agregó una fila
     registro._cache = (registro.time.monotonic() - 30, registro._cache[1])  # lo guardado ya está viejo
-    assert len(registro.leer(hoja)) == 0                  # para mostrar: lo último, al instante
+    hoja.frenar = True
+    assert len(registro.leer(hoja)) == 0                  # para mostrar: lo último, al instante (la actualización queda frenada)
+    hoja.valores.append([""] * len(registro.COLUMNAS))    # otra persona agrega una fila
+    hoja.frenar = False
     registro._olvidar_cache()                             # lo que hacen los que graban
     assert len(registro.leer(hoja)) == 1                  # para grabar: lo actual
+    hoja.suelta.set()                                     # la lectura vieja termina DESPUÉS: no puede pisar el dato nuevo
+    for _ in range(100):
+        if not registro._cache_pidiendo:
+            break
+        registro.time.sleep(0.02)
+    assert len(registro.leer(hoja)) == 1
