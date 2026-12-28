@@ -38,3 +38,17 @@ def test_cargar_cae_al_ejemplo(monkeypatch):
     o._cache.update(t=0, filas=None)
     filas, origen = o.cargar(refrescar=True)
     assert origen == "ejemplo" and filas
+
+
+def test_antiguedad_y_tarjetas():
+    import datetime as dt
+
+    hoy = dt.date(2026, 12, 28)
+    assert o.antiguedad("2023-12-29", hoy) == "2 años" or o.antiguedad("2023-12-29", hoy) == "2 años"
+    assert o.antiguedad("2026-10-01", hoy) == "2 meses" and o.antiguedad("2026-12-20", hoy) == "Nuevo"
+    assert o.antiguedad("", hoy) == "" and o.antiguedad("basura", hoy) == ""
+    d = o.datos_tarjetas(o._ejemplo(), "Omar")
+    assert d["raiz"] is not None and len(d["nodos"]) == 9 and d["yo"] is None
+    d2 = o.datos_tarjetas([F("A"), F("B"), F("C", "A")], "")
+    assert d2["raiz"] == -1 and any(n["id"] == -1 for n in d2["nodos"])
+    assert d["nodos"][0].keys() == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "av"}  # sin otros datos

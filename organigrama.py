@@ -1,7 +1,7 @@
 """🧭 Organigrama (Edu, 27/12/2026): el dueño arriba, abajo los gerentes y, tocando cada uno, se van abriendo las áreas y los nombres.
 
 Solo para Omar y Germán ROC. Solo nombre, puesto, área y sucursal (sin otros datos personales).
-Datos: pestaña "Organigrama" de la planilla (nombre, puesto, area, sucursal, responde_a); si no existe, organigrama.json (ejemplo).
+Datos: pestaña "Organigrama" de la planilla (nombre, puesto, area, sucursal, responde_a, y ingreso opcional); si no existe, organigrama.json (ejemplo).
 Se desplega con <details> del navegador: no vuelve a correr la página (sin "cargando"). Letra grande, apto celular de 360 px.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import unicodedata
 from pathlib import Path
 
 PESTANA = "Organigrama"
-COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a"]
+COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso"]  # ingreso (AAAA-MM-DD) es opcional
 ARCHIVO = Path(__file__).parent / "organigrama.json"
 ARCHIVO_LOCAL = Path(__file__).parent / "lector" / "registros" / "organigrama.csv"
 _TTL = 120  # segundos: la planilla se lee a lo sumo cada 2 minutos
@@ -208,24 +208,218 @@ def html_arbol(filas: list[dict]) -> tuple[str, list[str]]:
     return f'{ESTILO}<div class="org">{cuerpo}</div>', est["avisos"]
 
 
-def mostrar(puede_editar: bool = False) -> None:
+import datetime as dt
+import base64
+
+
+def antiguedad(ingreso: str, hoy: dt.date | None = None) -> str:
+    """'3 años', '8 meses' o 'Nuevo' desde la fecha de ingreso AAAA-MM-DD (o DD/MM/AAAA). Vacío si no hay fecha válida."""
+    texto = str(ingreso or "").strip()
+    f = None
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            f = dt.datetime.strptime(texto[:10], fmt).date()
+            break
+        except ValueError:
+            pass
+    if f is None:
+        return ""
+    hoy = hoy or dt.date.today()
+    meses = (hoy.year - f.year) * 12 + hoy.month - f.month - (1 if hoy.day < f.day else 0)
+    if meses < 0:
+        return ""
+    if meses < 1:
+        return "Nuevo"
+    if meses < 12:
+        return f"{meses} mes" + ("es" if meses > 1 else "")
+    a = meses // 12
+    return f"{a} año" + ("s" if a > 1 else "")
+
+
+def _avatar(nombre: str) -> str:
+    """Dibujo de la app para esa persona (base64 SVG) o vacío: entonces se ve un círculo con las iniciales."""
+    try:
+        import quien_sos
+
+        usuarios = quien_sos.cargar_usuarios()
+        n = quien_sos.usuario_de(nombre, usuarios)
+        return (quien_sos._dibujos({n: usuarios[n]}).get(n) or "") if n else ""
+    except Exception:
+        return ""
+
+
+YO = {"Omar": "Omar Giménez", "Germán": "Germán Ibarra"}  # quién es cada perfil en el organigrama (para "Mi lugar")
+
+
+def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None) -> dict:
+    """Todo lo que necesita la vista de tarjetas, listo para pasar al navegador (solo nombre, puesto, área, sucursal, antigüedad)."""
+    est = armar(filas)
+    raices = est["raices"]
+    ids = {k: i for i, k in enumerate(est["personas"])}
+    nodos = []
+    for k, p in est["personas"].items():
+        if k in est["circulo"]:
+            continue
+        j = est["jefe"].get(k)
+        nodos.append({"id": ids[k], "nombre": p["nombre"], "puesto": p["puesto"], "area": p["area"], "sucursal": p["sucursal"],
+                      "antig": antiguedad(p.get("ingreso", ""), hoy), "jefe": ids[j] if j else None, "av": _avatar(p["nombre"])})
+    raiz = ids[raices[0]] if len(raices) == 1 else None
+    if len(raices) > 1:  # varias cabezas: una tarjeta aparte las junta para poder verlas y corregirlas
+        nodos.append({"id": -1, "nombre": "Sin jefe asignado", "puesto": "Revisar la planilla", "area": "", "sucursal": "",
+                      "antig": "", "jefe": None, "av": ""})
+        for n in nodos:
+            if n["id"] != -1 and n["jefe"] is None:
+                n["jefe"] = -1
+        raiz = -1
+    mi = None
+    quiero = _clave(YO.get(yo, ""))
+    if quiero:
+        for k in est["personas"]:
+            if k == quiero and k not in est["circulo"]:
+                mi = ids[k]
+    return {"nodos": nodos, "raiz": raiz, "yo": mi, "avisos": est["avisos"]}
+
+
+COMPONENTE = r"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1d1d2b;background:transparent}
+button{font:inherit;cursor:pointer}
+.barra{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+.barra button{flex:1 1 90px;min-height:48px;border:2px solid #7a4fb5;background:#fff;color:#53307f;border-radius:14px;font-size:1rem;font-weight:800;padding:8px 10px}
+.barra button.on{background:#7a4fb5;color:#fff}
+#vista{display:flex;flex-direction:column;align-items:center}
+.cadena{width:min(100%,300px)}
+.conector{width:4px;height:24px;background:#3b63ff;margin:0 auto;border-radius:2px}
+.fila{width:100%;overflow-x:auto;scroll-snap-type:x proximity;padding:20px 8px 10px;-webkit-overflow-scrolling:touch}
+.fila-in{display:flex;gap:12px;width:max-content;margin:0 auto;position:relative;padding-top:18px}
+.fila-in::before{content:"";position:absolute;top:0;left:115px;right:115px;height:3px;background:#c9c3d9}
+.nodo{position:relative;width:230px;flex:0 0 230px;scroll-snap-align:center;background:#fff;border:3px solid #e4e0ee;border-radius:18px;padding:34px 12px 10px;margin-top:30px;text-align:left;box-shadow:0 2px 6px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:4px}
+.cadena .nodo{width:100%;flex:none;margin-top:30px}
+.fila-in .nodo::after{content:"";position:absolute;top:-48px;left:calc(50% - 1.5px);width:3px;height:18px;background:#c9c3d9}
+.fila-in .nodo.sel::after,.fila-in .nodo.sel::before{background:#3b63ff}
+.nodo.sel{border-color:#3b63ff;box-shadow:0 0 0 3px rgba(59,99,255,.22)}
+.nodo.en-camino{border-color:#9db2ff}
+.av{position:absolute;top:-30px;left:calc(50% - 30px);width:60px;height:60px;border-radius:50%;border:3px solid #fff;background:#ede7f6;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:800;color:#53307f;font-size:1.2rem;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.av img{width:100%;height:100%;object-fit:cover}
+.area{font-size:1rem;font-weight:800;color:#1b6fd1;min-height:1.2em}
+.nom{font-size:1.1rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.pue{font-size:1rem;color:#444;line-height:1.25}
+.pie{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px}
+.ant{font-size:.95rem;font-weight:700;background:#e4eeff;color:#1d3f7a;border-radius:8px;padding:3px 9px}
+.cuenta{font-size:1.05rem;font-weight:800;color:#2f55d4}
+.ficha-b{min-width:44px;min-height:44px;border:2px solid #c9c3d9;background:#fff;border-radius:12px;font-size:1.2rem;position:absolute;top:6px;right:6px;min-height:40px;min-width:40px}
+.caja{position:fixed;inset:0;background:rgba(20,20,40,.5);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.caja.ver{display:flex}
+.hoja{background:#fff;width:min(100%,520px);max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 22px;font-size:1.05rem}
+.hoja h2{margin:0 0 2px;font-size:1.25rem}
+.hoja .sub{color:#444;margin-bottom:10px}
+.hoja .item{display:block;width:100%;text-align:left;min-height:48px;border:2px solid #e4e0ee;background:#fff;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:1.02rem}
+.hoja .item small{display:block;color:#555}
+.hoja .cerrar{width:100%;min-height:48px;border:0;border-radius:12px;background:#7a4fb5;color:#fff;font-weight:800;font-size:1.05rem;margin-top:10px}
+.hoja input{width:100%;min-height:48px;font-size:1.05rem;border:2px solid #c9c3d9;border-radius:12px;padding:8px 12px}
+.camino{background:#f6f4fb;border-radius:10px;padding:8px 10px;margin:6px 0}
+#todo{display:none}
+</style>
+<div class="barra"><button id="b-buscar">🔍 Buscar</button><button id="b-yo">📍 Mi lugar</button><button id="b-todo">📋 Ver todo</button></div>
+<div id="vista"></div><div id="todo">@TODO@</div>
+<div class="caja" id="caja"><div class="hoja" id="hoja"></div></div>
+<script>
+const D=@DATOS@;
+const N={};D.nodos.forEach(n=>N[n.id]=n);
+const H={};D.nodos.forEach(n=>{(H[n.jefe]=H[n.jefe]||[]).push(n.id)});
+const kids=id=>H[id]||[];
+let sel=D.raiz!==null?D.raiz:null, todo=false;
+const $=i=>document.getElementById(i);
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function ruta(id){const r=[];let j=N[id]&&N[id].jefe;const v=new Set([id]);while(j!==null&&j!==undefined&&!v.has(j)){r.push(j);v.add(j);j=N[j].jefe}return r}
+function ini(n){return n.nombre.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')}
+function tarjeta(id,clase){
+  const n=N[id],b=el('div','nodo '+(clase||''));b.dataset.id=id;
+  const av=el('div','av');
+  if(n.av){const i=el('img');i.src='data:image/svg+xml;base64,'+n.av;i.alt='';av.appendChild(i)}else av.textContent=ini(n);
+  b.appendChild(av);
+  const i=el('button','ficha-b','ⓘ');i.title='Ver la ficha';i.setAttribute('aria-label','Ficha de '+n.nombre);
+  i.onclick=e=>{e.stopPropagation();ficha(id)};b.appendChild(i);
+  b.appendChild(el('div','area',n.area||(n.sucursal?'':' ')));
+  b.appendChild(el('div','nom',n.nombre));b.appendChild(el('div','pue',n.puesto));
+  const p=el('div','pie');p.appendChild(el('span','ant',n.antig||(n.sucursal||'')));
+  const c=kids(id).length;p.appendChild(el('span','cuenta',c?'👥 '+c:''));b.appendChild(p);
+  b.onclick=()=>{ if(id===sel){ if(N[id].jefe!==null) sel=N[id].jefe; } else sel=id; dibujar(true)};
+  return b}
+function dibujar(sube){
+  const v=$('vista');v.textContent='';
+  if(sel===null){v.appendChild(el('div','pue','No hay personas cargadas.'));ajustar();return}
+  const r=ruta(sel).reverse(), padre=N[sel].jefe;
+  r.forEach(id=>{const c=el('div','cadena');c.appendChild(tarjeta(id,'en-camino'));v.appendChild(c);v.appendChild(el('div','conector'))});
+  const pares=padre!==null?kids(padre):[sel];
+  v.appendChild(fila(pares,sel));
+  const hijos=kids(sel);
+  if(hijos.length){v.appendChild(el('div','conector'));v.appendChild(fila(hijos,null))}
+  ajustar();
+  const s=v.querySelector('.nodo.sel');
+  if(s){const f=s.closest('.fila');f.scrollLeft=s.offsetLeft-(f.clientWidth-s.offsetWidth)/2}
+  if(sube&&s){try{window.parent.scrollTo?0:0}catch(e){}}
+}
+function fila(ids,seleccionado){
+  const f=el('div','fila'),i=el('div','fila-in');
+  ids.forEach(id=>i.appendChild(tarjeta(id,id===seleccionado?'sel':'')));
+  f.appendChild(i);return f}
+function ficha(id){
+  const n=N[id],h=$('hoja');h.textContent='';
+  h.appendChild(el('h2','',n.nombre));h.appendChild(el('div','sub',[n.puesto,n.area,n.sucursal,n.antig].filter(Boolean).join(' · ')));
+  const r=ruta(id);
+  if(r.length){const c=el('div','camino');c.appendChild(el('div','', '⬆️ Responde a '+N[r[0]].nombre));
+    if(r.length>1)c.appendChild(el('div','','Camino hasta arriba: '+r.map(x=>N[x].nombre).join(' › ')));h.appendChild(c)}
+  else h.appendChild(el('div','camino','🔝 Está arriba de todo'));
+  const k=kids(id);
+  h.appendChild(el('div','',k.length?'⬇️ Le responden '+k.length+':':'Nadie le responde directamente'));
+  k.forEach(x=>{const b=el('button','item');b.appendChild(el('b','',N[x].nombre));b.appendChild(el('small','',N[x].puesto));b.onclick=()=>{sel=x;cerrar();dibujar()};h.appendChild(b)});
+  const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);abrir()}
+function buscar(){
+  const h=$('hoja');h.textContent='';const q=el('input');q.placeholder='Escribí un nombre, puesto o área';q.setAttribute('aria-label','Buscar persona');h.appendChild(q);
+  const l=el('div');h.appendChild(l);
+  const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);
+  const sin=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  function lista(){l.textContent='';const t=sin(q.value.trim());
+    D.nodos.filter(n=>n.id!==-1&&(!t||sin(n.nombre+' '+n.puesto+' '+n.area).includes(t))).slice(0,40).forEach(n=>{
+      const b=el('button','item');b.appendChild(el('b','',n.nombre));b.appendChild(el('small','',[n.puesto,n.area].filter(Boolean).join(' · ')));
+      b.onclick=()=>{sel=n.id;todo=false;cerrar();vista();dibujar()};l.appendChild(b)})}
+  q.oninput=lista;lista();abrir();setTimeout(()=>q.focus(),50)}
+function abrir(){$('caja').classList.add('ver')} function cerrar(){$('caja').classList.remove('ver')}
+$('caja').onclick=e=>{if(e.target.id==='caja')cerrar()};
+function vista(){$('todo').style.display=todo?'block':'none';$('vista').style.display=todo?'none':'flex';$('b-todo').classList.toggle('on',todo);$('b-todo').textContent=todo?'🧭 Ver tarjetas':'📋 Ver todo';ajustar()}
+$('b-buscar').onclick=buscar;
+$('b-yo').onclick=()=>{if(D.yo===null){const h=$('hoja');h.textContent='';h.appendChild(el('div','camino','Todavía no estás en el organigrama (tu nombre no figura en la planilla).'));const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);abrir();return}
+  sel=D.yo;todo=false;vista();dibujar()};
+$('b-todo').onclick=()=>{todo=!todo;vista()};
+function ajustar(){try{const f=window.frameElement;if(f)f.style.height=(document.documentElement.scrollHeight+8)+'px'}catch(e){}}
+new ResizeObserver(ajustar).observe(document.body);
+vista();dibujar();
+</script>"""
+
+
+def mostrar(puede_editar: bool = False, yo: str = "") -> None:
     import streamlit as st
+    import streamlit.components.v1 as components
 
     filas, origen = cargar()
-    cuerpo, avisos = html_arbol(filas)
+    datos = datos_tarjetas(filas, yo)
+    todo, _ = html_arbol(filas)
     if origen == "ejemplo":
         st.info("Esto es un ejemplo: todavía no hay datos reales cargados.")
     with st.expander("❓ Cómo se usa y cómo se edita", expanded=False):
         st.markdown(
-            "**Tocá una persona** para ver a quién responde, el camino hasta arriba y quiénes le responden. "
-            "El número violeta es cuántos le responden directo.\n\n"
-            "**Para cambiar la estructura:** pestaña **Organigrama** de la planilla, una fila por persona, con las columnas "
-            "`nombre`, `puesto`, `area`, `sucursal`, `responde_a`. En `responde_a` va el nombre exacto de su jefe/a; "
-            "el dueño lo deja vacío. Solo nombre y puesto, sin otros datos. Los cambios se ven en unos 2 minutos.")
+            "**Tocá una tarjeta** para abrir a quienes le responden; tocala otra vez para cerrarlos. Deslizá con el dedo para ver a los "
+            "compañeros del mismo nivel. La línea azul marca el camino desde arriba. **ⓘ** abre la ficha: a quién responde y quiénes le "
+            "responden. **Buscar** encuentra a una persona, **Mi lugar** te lleva a vos y **Ver todo** muestra la lista completa.\n\n"
+            "**Para cambiar la estructura:** pestaña **Organigrama** de la planilla, una fila por persona: `nombre`, `puesto`, `area`, "
+            "`sucursal`, `responde_a` (nombre exacto de su jefe/a; el dueño lo deja vacío) e `ingreso` (fecha AAAA-MM-DD, opcional: "
+            "muestra la antigüedad). Solo nombre y puesto, sin otros datos. Los cambios se ven en unos 2 minutos.")
         if puede_editar and origen == "ejemplo":
             if st.button("📄 Crear la pestaña «Organigrama» con este ejemplo", key="org_crear"):
                 st.success("Pestaña creada. Ya podés editarla en la planilla." if crear_pestana_con_ejemplo()
                            else "La pestaña ya tiene datos.")
-    for a in avisos:
+    for a in datos["avisos"]:
         st.warning(a)
-    st.markdown(cuerpo, unsafe_allow_html=True)
+    pagina = COMPONENTE.replace("@DATOS@", json.dumps(datos, ensure_ascii=False).replace("</", "<\\/")).replace("@TODO@", todo)
+    components.html(pagina, height=620, scrolling=False)

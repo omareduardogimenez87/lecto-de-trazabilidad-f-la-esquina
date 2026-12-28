@@ -5217,7 +5217,7 @@ def seccion_organigrama() -> None:
     with st.container(key="cuerpo_organigrama"):
         import organigrama
 
-        organigrama.mostrar(puede_editar=perfiles.yo(PERFIL) == "Omar")
+        organigrama.mostrar(puede_editar=perfiles.yo(PERFIL) == "Omar", yo=perfiles.yo(PERFIL))
 
 
 with zona_entrada:
