@@ -13,7 +13,7 @@ import unicodedata
 from pathlib import Path
 
 PESTANA = "Organigrama"
-COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso", "a_confirmar"]  # ingreso (AAAA-MM-DD) opcional; a_confirmar = "si"
+COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso", "a_confirmar", "dia_a_dia"]  # dia_a_dia = con quién trabaja en la sucursal si no le responde; ingreso (AAAA-MM-DD) opcional; a_confirmar = "si"
 FALTA = "❓"  # lo que falta completar se escribe así en la planilla
 ARCHIVO = Path(__file__).parent / "organigrama.json"  # base real (con ❓ donde falta)
 ARCHIVO_EJEMPLO = Path(__file__).parent / "organigrama_ejemplo.json"  # solo para pruebas y capturas
@@ -89,7 +89,7 @@ def escribir(filas: list[dict]) -> None:
     _cache["filas"] = None
 
 
-CAMPOS_EDITABLES = ("nombre", "puesto", "area", "sucursal", "ingreso")
+CAMPOS_EDITABLES = ("nombre", "puesto", "area", "sucursal", "ingreso", "dia_a_dia")
 
 
 def aplicar_cambio(filas: list[dict], original: str, cambios: dict) -> list[dict]:
@@ -319,12 +319,12 @@ def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None, 
                       # lo que falta completar (lo ven todos), la antigüedad faltante (solo quien edita) y "a confirmar"
                       "falta": [c for c in ("nombre", "puesto", "area") if FALTA in p[c] or not p[c].strip()],
                       "sin_ant": bool(editor and (not str(p.get("ingreso", "")).strip() or FALTA in str(p.get("ingreso", "")))),
-                      "conf": str(p.get("a_confirmar", "")).strip().lower() in ("si", "sí", "1", "x"),
+                      "con": p.get("dia_a_dia", "").strip(), "conf": str(p.get("a_confirmar", "")).strip().lower() in ("si", "sí", "1", "x"),
                       "raw": {c: ("" if FALTA in str(p.get(c, "")) else str(p.get(c, ""))) for c in CAMPOS_EDITABLES}})
     raiz = ids[raices[0]] if len(raices) == 1 else None
     if len(raices) > 1:  # varias cabezas: una tarjeta aparte las junta para poder verlas y corregirlas
         nodos.append({"id": -1, "nombre": "Sin jefe asignado", "puesto": "Revisar la planilla", "area": "", "sucursal": "",
-                      "antig": "", "jefe": None, "av": "", "falta": [], "sin_ant": False, "conf": False, "raw": {}})
+                      "antig": "", "jefe": None, "av": "", "falta": [], "sin_ant": False, "conf": False, "con": "", "raw": {}})
         for n in nodos:
             if n["id"] != -1 and n["jefe"] is None:
                 n["jefe"] = -1
@@ -377,6 +377,7 @@ button{font:inherit;cursor:pointer}
 #todo{display:none}
 .marcas{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .marca{font-size:.92rem;font-weight:800;border-radius:8px;padding:3px 8px;background:#fff3cd;color:#5a4300;border:2px solid #e0b100}
+.marca.m{background:#e6f6ec;border-color:#2e9e5b;color:#1e6b3c}
 .marca.c{background:#ffe9d6;border-color:#e0773c;color:#8a3d0c}
 .hoja label{display:block;font-weight:800;margin:10px 0 2px}
 .hoja .ed{background:#fff;color:#53307f;border:2px solid #7a4fb5;border-radius:12px;min-height:48px;width:100%;font-weight:800;margin:8px 0}
@@ -410,6 +411,7 @@ function tarjeta(id,clase){
   if(n.falta&&n.falta.length)mk.appendChild(el('span','marca','❓ Completar'));
   if(D.editor&&n.sin_ant)mk.appendChild(el('span','marca','❓ Antigüedad'));
   if(n.conf)mk.appendChild(el('span','marca c','⚠️ A confirmar'));
+  if(n.con)mk.appendChild(el('span','marca m','🏪 '+(n.sucursal||'En la sucursal')+' con '+n.con));
   if(mk.firstChild)b.appendChild(mk);
   const p=el('div','pie');if(n.antig||n.sucursal)p.appendChild(el('span','ant',n.antig||n.sucursal));else p.appendChild(el('span'));
   const c=kids(id).length;p.appendChild(el('span','cuenta',c?'👥 '+c:''));b.appendChild(p);
@@ -464,12 +466,15 @@ function ficha(id){
   h.appendChild(el('div','',k.length?'⬇️ Le responden '+k.length+':':'Nadie le responde directamente'));
   k.forEach(x=>{const b=el('button','item');b.appendChild(el('b','',N[x].nombre));b.appendChild(el('small','',N[x].puesto));b.onclick=()=>{sel=x;cerrar();dibujar()};h.appendChild(b)});
   if(n.falta&&n.falta.length)h.appendChild(el('div','camino','❓ Falta completar: '+n.falta.map(x=>({nombre:'nombre y apellido',puesto:'puesto',area:'área'})[x]).join(', ')+'.'));
+  if(n.con)h.appendChild(el('div','camino','🏪 En la sucursal'+(n.sucursal?' '+n.sucursal:'')+': trabaja en el día a día con '+n.con+' (responde a otra gerencia).'));
+  const aca=D.nodos.filter(x=>x.con&&N[x.id]&&x.con===n.nombre);
+  if(aca.length)h.appendChild(el('div','camino','🏪 En su sucursal trabajan con '+n.nombre+' sin responderle: '+aca.map(x=>x.nombre).join(', ')+'.'));
   if(n.conf)h.appendChild(el('div','camino','⚠️ A confirmar: este lugar en el organigrama todavía no está confirmado.'));
   if(D.editor){const e=el('button','ed','✏️ Editar / completar');e.onclick=()=>editar(id);h.appendChild(e)}
   const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);abrir()}
 function editar(id){
   const n=N[id],h=$('hoja');h.textContent='';h.appendChild(el('h2','','Completar: '+n.nombre));
-  const campos=[['nombre','Nombre y apellido'],['puesto','Puesto'],['area','Área'],['sucursal','Sucursal (si corresponde)'],['ingreso','Fecha de ingreso (AAAA-MM-DD)']],ins={};
+  const campos=[['nombre','Nombre y apellido'],['puesto','Puesto'],['area','Área'],['sucursal','Sucursal (si corresponde)'],['ingreso','Fecha de ingreso (AAAA-MM-DD)'],['dia_a_dia','Trabaja en el día a día con (si no le responde)']],ins={};
   campos.forEach(([k,t])=>{const l=el('label','',t);l.htmlFor='f_'+k;h.appendChild(l);const i=el('input');i.id='f_'+k;i.value=n.raw[k]||'';i.placeholder='❓ falta';ins[k]=i;h.appendChild(i)});
   let chk=null;
   if(n.conf){const l=el('label','ok');chk=el('input');chk.type='checkbox';l.appendChild(chk);l.appendChild(document.createTextNode(' Ya está confirmado'));h.appendChild(l)}
@@ -489,8 +494,8 @@ function buscar(){
   const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);
   const sin=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   function lista(){l.textContent='';const t=sin(q.value.trim());
-    D.nodos.filter(n=>n.id!==-1&&(!t||sin(n.nombre+' '+n.puesto+' '+n.area).includes(t))).slice(0,40).forEach(n=>{
-      const b=el('button','item');b.appendChild(el('b','',n.nombre));b.appendChild(el('small','',[n.puesto,n.area].filter(Boolean).join(' · ')));
+    D.nodos.filter(n=>n.id!==-1&&(!t||sin(n.nombre+' '+n.puesto+' '+n.area+' '+n.sucursal+' '+(n.con||'')).includes(t))).slice(0,40).forEach(n=>{
+      const b=el('button','item');b.appendChild(el('b','',n.nombre));b.appendChild(el('small','',[n.puesto,n.area,n.sucursal,n.con?'con '+n.con:''].filter(Boolean).join(' · ')));
       b.onclick=()=>{sel=n.id;todo=false;cerrar();vista();dibujar()};l.appendChild(b)})}
   q.oninput=lista;lista();abrir();setTimeout(()=>q.focus(),50)}
 function abrir(){$('caja').classList.add('ver')} function cerrar(){$('caja').classList.remove('ver')}

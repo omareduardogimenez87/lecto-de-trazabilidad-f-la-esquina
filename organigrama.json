@@ -8,7 +8,8 @@
    "sucursal": "",
    "responde_a": "",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Eliseo Santiago",
@@ -17,7 +18,8 @@
    "sucursal": "",
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Débora ❓",
@@ -26,7 +28,8 @@
    "sucursal": "",
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Antonio ❓",
@@ -35,7 +38,8 @@
    "sucursal": "",
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Andrés ❓",
@@ -44,7 +48,18 @@
    "sucursal": "",
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
+  },
+  {
+   "nombre": "Gerenta ❓",
+   "puesto": "Gerenta general de Farmacéuticas",
+   "area": "Farmacéutica",
+   "sucursal": "",
+   "responde_a": "Marcelo Santiago",
+   "ingreso": "❓",
+   "a_confirmar": "si",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Germán Ibarra",
@@ -53,7 +68,8 @@
    "sucursal": "Mitre",
    "responde_a": "Andrés ❓",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Blanca Rueda",
@@ -62,7 +78,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Sabrina Sayago",
@@ -71,7 +88,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "M. José Sardaña",
@@ -80,25 +98,28 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Fernanda Caro",
    "puesto": "Farmacéutica",
-   "area": "Sucursal Mitre",
+   "area": "Farmacéutica",
    "sucursal": "Mitre",
-   "responde_a": "Germán Ibarra",
+   "responde_a": "Gerenta ❓",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": "Germán Ibarra"
   },
   {
    "nombre": "Claudia Spinatto",
    "puesto": "Farmacéutica",
-   "area": "Sucursal Mitre",
+   "area": "Farmacéutica",
    "sucursal": "Mitre",
-   "responde_a": "Germán Ibarra",
+   "responde_a": "Gerenta ❓",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": "Germán Ibarra"
   },
   {
    "nombre": "Yesica Guzmán",
@@ -107,7 +128,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Heber Bautista",
@@ -116,7 +138,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Silvia Beltrán",
@@ -125,7 +148,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Omar Giménez",
@@ -134,7 +158,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Johana Gallo",
@@ -143,7 +168,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Florencia Stancampiano",
@@ -152,7 +178,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Daiana Garnica",
@@ -161,7 +188,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Solana Orellana",
@@ -170,7 +198,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Gastón Colucci",
@@ -179,7 +208,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Germán Francavilla",
@@ -188,7 +218,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   },
   {
    "nombre": "Analía Vásquez",
@@ -197,7 +228,8 @@
    "sucursal": "Mitre",
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
-   "a_confirmar": ""
+   "a_confirmar": "",
+   "dia_a_dia": ""
   }
  ]
 }

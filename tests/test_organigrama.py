@@ -52,7 +52,7 @@ def test_antiguedad_y_tarjetas():
     assert d["raiz"] is not None and len(d["nodos"]) == 9 and d["yo"] is None
     d2 = o.datos_tarjetas([F("A"), F("B"), F("C", "A")], "")
     assert d2["raiz"] == -1 and any(n["id"] == -1 for n in d2["nodos"])
-    assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "av", "falta", "sin_ant", "conf", "raw"}  # sin otros datos
+    assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "av", "falta", "sin_ant", "conf", "con", "raw"}  # sin otros datos
 
 
 def test_base_real_sin_avisos_y_con_faltantes():
@@ -88,3 +88,14 @@ def test_escribir_y_leer_local(tmp_path, monkeypatch):
     o._cache.update(t=0, filas=None)
     filas, origen = o.cargar(refrescar=True)
     assert origen == "planilla" and len(filas) == len(o._base()) and filas[2]["nombre"] == "Débora ❓"
+
+
+def test_farmaceuticas_responden_a_la_gerenta_y_trabajan_con_german():
+    filas = o._base()
+    est = o.armar(filas)
+    assert est["avisos"] == []
+    assert o.camino(est, o._clave("Fernanda Caro")) == ["Gerenta ❓", "Marcelo Santiago"]
+    assert o.camino(est, o._clave("Omar Giménez")) == ["Germán Ibarra", "Andrés ❓", "Marcelo Santiago"]
+    por = {n["nombre"]: n for n in o.datos_tarjetas(filas)["nodos"]}
+    assert por["Fernanda Caro"]["con"] == "Germán Ibarra" and por["Claudia Spinatto"]["sucursal"] == "Mitre"
+    assert por["Gerenta ❓"]["conf"] and por["Gerenta ❓"]["falta"] == ["nombre"] and por["Omar Giménez"]["con"] == ""
