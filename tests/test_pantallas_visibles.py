@@ -54,6 +54,48 @@ def servidor(tmp_path_factory):
         proc.terminate()
 
 
+def revisar(pagina, opciones):
+    """Toca cada opción del ☰ y devuelve las fallas: poco texto, cuadros de contenido colapsados, organigrama que no se ve."""
+    fallas = []
+    for opcion in opciones:
+        boton = pagina.locator(f".st-key-{opcion} button").first
+        expandir = pagina.locator('[data-testid="stExpandSidebarButton"]')
+        if expandir.count():  # el botón ☰ solo existe con el menú plegado (arranca plegado y se pliega solo al elegir)
+            expandir.first.click()
+            pagina.wait_for_timeout(1500)
+        if not boton.is_visible():  # las herramientas de Precios están en un grupo plegado del ☰: se abren los grupos
+            for grupo in pagina.locator('[data-testid="stSidebar"] summary').all():
+                try:
+                    grupo.click(timeout=1500)
+                except Exception:
+                    pass
+        boton.wait_for(state="visible", timeout=15000)
+        boton.dispatch_event("click")  # sin comprobar posición: lo que se mide es la pantalla que se abre
+        pagina.wait_for_timeout(4500)
+        medidas = pagina.evaluate("""() => {
+            const main = document.querySelector('[data-testid="stMain"]');
+            const cuadros = [...main.querySelectorAll('iframe')].map(f => f.getBoundingClientRect()).filter(r => r.height > 40);
+            return {texto: main.innerText.replace(/\\s+/g, ' ').trim().length, colapsados: cuadros.filter(r => r.width < 100).length,
+                    cuadros: cuadros.length};
+        }""")
+        if medidas["texto"] < 80:
+            fallas.append(f"{opcion}: casi sin texto ({medidas['texto']})")
+        if medidas["colapsados"]:
+            fallas.append(f"{opcion}: {medidas['colapsados']} cuadro(s) de contenido colapsado(s) (iframe angosto)")
+        if opcion == "menu_modo_organigrama":
+            marco = next((f for f in pagina.frames if f.url == "about:srcdoc" and f.locator("#lienzo").count()), None)
+            if marco is None:
+                fallas.append("organigrama: no está el cuadro")
+            else:
+                caja = marco.locator(".nodo").first.bounding_box()
+                if not caja or caja["width"] < 150 or caja["x"] < -5:
+                    fallas.append(f"organigrama: la primera tarjeta no se ve bien ({caja})")
+                ancho = pagina.evaluate("() => { const f=[...document.querySelectorAll('iframe')].find(f=>(f.srcdoc||'').includes('lienzo')); return f.getBoundingClientRect().width }")
+                if ancho < 280:
+                    fallas.append(f"organigrama: el cuadro mide {ancho:.0f} px de ancho")
+    return fallas
+
+
 @pytest.mark.parametrize("clave", list(OPCIONES))
 def test_cada_opcion_del_menu_se_ve_en_el_celular(servidor, clave):
     with sync_playwright() as pw:
@@ -67,36 +109,30 @@ def test_cada_opcion_del_menu_se_ve_en_el_celular(servidor, clave):
         pagina.fill("input", clave)
         pagina.keyboard.press("Enter")
         pagina.wait_for_timeout(6000)
-        fallas = []
-        for opcion in OPCIONES[clave]:
-            boton = pagina.locator(f".st-key-{opcion} button").first
-            expandir = pagina.locator('[data-testid="stExpandSidebarButton"]')
-            if expandir.count():  # el botón ☰ solo existe con el menú plegado (arranca plegado y se pliega solo al elegir)
-                expandir.first.click()
-                pagina.wait_for_timeout(1500)
-            boton.wait_for(state="visible", timeout=15000)
-            boton.dispatch_event("click")  # sin comprobar posición: lo que se mide es la pantalla que se abre
-            pagina.wait_for_timeout(4500)
-            medidas = pagina.evaluate("""() => {
-                const main = document.querySelector('[data-testid="stMain"]');
-                const cuadros = [...main.querySelectorAll('iframe')].map(f => f.getBoundingClientRect()).filter(r => r.height > 40);
-                return {texto: main.innerText.replace(/\\s+/g, ' ').trim().length, colapsados: cuadros.filter(r => r.width < 100).length,
-                        cuadros: cuadros.length};
-            }""")
-            if medidas["texto"] < 80:
-                fallas.append(f"{opcion}: casi sin texto ({medidas['texto']})")
-            if medidas["colapsados"]:
-                fallas.append(f"{opcion}: {medidas['colapsados']} cuadro(s) de contenido colapsado(s) (iframe angosto)")
-            if opcion == "menu_modo_organigrama":
-                marco = next((f for f in pagina.frames if f.url == "about:srcdoc" and f.locator("#lienzo").count()), None)
-                if marco is None:
-                    fallas.append("organigrama: no está el cuadro")
-                else:
-                    caja = marco.locator(".nodo").first.bounding_box()
-                    if not caja or caja["width"] < 150 or caja["x"] < -5:
-                        fallas.append(f"organigrama: la primera tarjeta no se ve bien ({caja})")
-                    ancho = pagina.evaluate("() => { const f=[...document.querySelectorAll('iframe')].find(f=>(f.srcdoc||'').includes('lienzo')); return f.getBoundingClientRect().width }")
-                    if ancho < 280:
-                        fallas.append(f"organigrama: el cuadro mide {ancho:.0f} px de ancho")
+        fallas = revisar(pagina, OPCIONES[clave])
+        nav.close()
+        assert not fallas, "; ".join(fallas)
+
+
+# links propios: (dirección, nombre en "Tocá tu nombre", clave si la pide, opciones del ☰ que tienen que verse)
+LINKS = [("?mostrador", "Silvia", "", ["menu_modo_trazabilidad", "menu_escaner_precios"]),
+         ("?caja", "Blanca", "", ["menu_herr_escanear", "menu_herr_mes", "menu_modo_precios"]),
+         ("?consulta-precios", "Johana", "", ["menu_herr_escanear", "menu_modo_precios"])]
+
+
+@pytest.mark.parametrize("ruta,nombre,clave,opciones", LINKS)
+def test_las_opciones_de_cada_link_propio_se_ven(servidor, ruta, nombre, clave, opciones):
+    with sync_playwright() as pw:
+        try:
+            nav = pw.chromium.launch(executable_path=NAVEGADOR) if NAVEGADOR else pw.chromium.launch()
+        except Exception:
+            pytest.skip("no hay navegador para la prueba")
+        pagina = nav.new_context(viewport={"width": 360, "height": 780}, is_mobile=True, has_touch=True).new_page()
+        pagina.goto(f"{servidor}/{ruta}")
+        avatar = pagina.locator('[data-testid="stMain"] button', has_text=nombre).first
+        avatar.wait_for(timeout=60000)
+        avatar.click()
+        pagina.wait_for_timeout(6000)
+        fallas = revisar(pagina, opciones)
         nav.close()
         assert not fallas, "; ".join(fallas)
