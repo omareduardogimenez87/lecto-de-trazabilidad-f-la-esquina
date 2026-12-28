@@ -751,15 +751,29 @@ def estilo_precios() -> str:
             " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::after { content:' 💲'; }</style>")
 
 
-ESTILO_FLECHAS_MENU = ("<style>[data-testid='stSidebar'] [data-testid='stElementContainer']:has(.abrir-vent) { position: relative; height: 0;"
-                       " min-height: 0; margin-top: -1rem; }"
-                       " [data-testid='stSidebar'] .abrir-vent { position: absolute; right: .45rem; bottom: .2rem; width: 2.4rem; height: 2.2rem;"
-                       " display: flex; align-items: center; justify-content: center; border-radius: .7rem; font-size: 1.35rem; font-weight: 800;"
-                       " color: #5d3a6b !important; text-decoration: none !important; z-index: 3; background: #f3ecf6; }"
-                       " [data-testid='stSidebar'] .abrir-vent.con-flecha { right: 2.7rem; }"
-                       " [data-testid='stSidebar'] [class*='st-key-menu_modo_'] button, [data-testid='stSidebar'] [class*='st-key-menu_tipos'] summary,"
-                       " [data-testid='stSidebar'] [class*='st-key-menu_herramientas'] summary { padding-right: 3.6rem !important; }"
-                       " [data-testid='stSidebar'] [class*='st-key-menu_herramientas'] summary { padding-right: 5.8rem !important; }</style>")
+ESTILO_FLECHAS_MENU = ("<style>[data-testid='stSidebar'] [class*='st-key-menu_fila_'] { position: relative; gap: 0 !important; }"
+                       " [data-testid='stSidebar'] [class*='st-key-menu_fila_'] [data-testid='stElementContainer']:has(.abrir-vent)"
+                       " { position: static; height: 0; min-height: 0; margin: 0; }"
+                       " [data-testid='stSidebar'] .abrir-vent { position: absolute; right: .45rem; top: 50%; transform: translateY(-50%);"
+                       " width: 2.4rem; height: 2.2rem; display: flex; align-items: center; justify-content: center; border-radius: .7rem;"
+                       " font-size: 1.35rem; font-weight: 800; color: #5d3a6b !important; text-decoration: none !important; z-index: 3;"
+                       " background: #f3ecf6; }"
+                       " [data-testid='stSidebar'] .abrir-vent.con-flecha { right: 2.7rem; top: 1.4rem; }"
+                       " [data-testid='stSidebar'] [class*='st-key-menu_fila_'] button, [data-testid='stSidebar'] [class*='st-key-menu_fila_'] summary"
+                       " { padding-right: 3.6rem !important; }"
+                       " [data-testid='stSidebar'] .st-key-menu_fila_modo_precios summary { padding-right: 5.8rem !important; }"
+                       # Lista pareja: ícono y texto a la izquierda en todas las opciones (Edu, 28/12/2026).
+                       " [data-testid='stSidebar'] button, [data-testid='stSidebar'] summary, [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton']"
+                       " { justify-content: flex-start !important; text-align: left !important; }"
+                       " [data-testid='stSidebar'] button p, [data-testid='stSidebar'] summary p, [data-testid='stSidebar'] a[data-testid^='stBaseLinkButton'] p"
+                       " { text-align: left !important; }"
+                       " [data-testid='stSidebar'] button > div { justify-content: flex-start !important; width: 100%; }"
+                       " [data-testid='stSidebar'] button > div > span { justify-content: flex-start !important; flex: 1 1 auto; }"
+                       " [data-testid='stSidebar'] button [data-testid='stMarkdownContainer'] { flex: 1 1 auto; }"
+                       " [data-testid='stSidebar'] .st-key-salir_perfil button, [data-testid='stSidebar'] .st-key-salir_planilla button"
+                       " { justify-content: center !important; }"
+                       " [data-testid='stSidebar'] [class*='st-key-salir_'] button > div, [data-testid='stSidebar'] [class*='st-key-salir_'] button > div > span"
+                       " { justify-content: center !important; }</style>")
 
 
 def estilo_menu_angosto() -> str:
@@ -5071,32 +5085,33 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                 _nombre = novedades.con_campanita(_nombre, _c, con_numero=_c != "modo_precios")
             if _activa:
                 _nombre = "● " + _nombre
-            if _c == "modo_german" and perfiles.yo(PERFIL) != "Germán":
-                # Desplegable con los tipos de reporte: al elegir uno, abre directo ese formulario (Edu, 19/12/2026).
-                with st.expander(_nombre, icon=_icono, key=f"menu_tipos_reporte_{st.session_state.get('menu_vez', 0)}"):
-                    for _i, _t in enumerate(seccion_german.TIPOS):
-                        st.button(seccion_german.etiqueta_tipo(_t), key=f"menu_reporte_{_i}", on_click=ir_a_reporte, args=(_t,), width="stretch")
-                    st.button("Ver todos los reportes", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
-            elif _c == "modo_precios":
-                # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
-                with st.expander(_nombre, icon=_icono, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
-                    for _h in seccion_precios.HERRAMIENTAS:
-                        if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
-                            continue
-                        st.button(f"{_h[1]} {_h[2].replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
-                                  on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
-                    st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
-            elif _c == "modo_trazabilidad":  # ícono tipo código DataMatrix de la caja (Edu, 19/12/2026)
-                st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina,
-                          args=(_c,), width="stretch")
-            else:
-                st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina, args=(_c,), width="stretch",
-                          type="primary" if _activa else "secondary")
-            if LINK_MOSTRADOR or WEB_LINK:
-                continue
-            # Edu, 28/12/2026: "Abrir en otra ventana" ya no es un renglón aparte: una flechita ↗ dentro del mismo botón (CSS en estilo_flechas_menu).
-            st.markdown(f'<a class="abrir-vent{" con-flecha" if _c == "modo_precios" else ""}" href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
-                        f'rel="noopener" title="Abrir en otra ventana" aria-label="Abrir en otra ventana">↗</a>', unsafe_allow_html=True)
+            with st.container(key=f"menu_fila_{_c}"):
+                if _c == "modo_german" and perfiles.yo(PERFIL) != "Germán":
+                    # Desplegable con los tipos de reporte: al elegir uno, abre directo ese formulario (Edu, 19/12/2026).
+                    with st.expander(_nombre, icon=_icono, key=f"menu_tipos_reporte_{st.session_state.get('menu_vez', 0)}"):
+                        for _i, _t in enumerate(seccion_german.TIPOS):
+                            st.button(seccion_german.etiqueta_tipo(_t), key=f"menu_reporte_{_i}", on_click=ir_a_reporte, args=(_t,), width="stretch")
+                        st.button("Ver todos los reportes", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+                elif _c == "modo_precios":
+                    # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
+                    with st.expander(_nombre, icon=_icono, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
+                        for _h in seccion_precios.HERRAMIENTAS:
+                            if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
+                                continue
+                            st.button(f"{_h[1]} {_h[2].replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
+                                      on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
+                        st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
+                elif _c == "modo_trazabilidad":  # ícono tipo código DataMatrix de la caja (Edu, 19/12/2026)
+                    st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina,
+                              args=(_c,), width="stretch")
+                else:
+                    st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina, args=(_c,), width="stretch",
+                              type="primary" if _activa else "secondary")
+
+                if not (LINK_MOSTRADOR or WEB_LINK):
+                    # Edu, 28/12/2026: "Abrir en otra ventana" ya no es un renglón aparte: una flechita ↗ dentro del mismo botón (CSS en estilo_flechas_menu).
+                    st.markdown(f'<a class="abrir-vent{" con-flecha" if _c == "modo_precios" else ""}" href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
+                                f'rel="noopener" title="Abrir en otra ventana" aria-label="Abrir en otra ventana">↗</a>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
         # Edu, 19/12/2026: Equipo TI, el cartel de WhatsApp y los códigos de descuentos van sueltos, antes de "Otros accesos".
