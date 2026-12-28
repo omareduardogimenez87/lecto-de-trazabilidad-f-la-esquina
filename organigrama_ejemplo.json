@@ -7,7 +7,8 @@
    "area": "Dirección",
    "sucursal": "",
    "responde_a": "",
-   "ingreso": "2015-03-01"
+   "ingreso": "2015-03-01",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Ejemplo Gerente 1",
@@ -15,7 +16,8 @@
    "area": "Comercial",
    "sucursal": "",
    "responde_a": "Ejemplo Dueño",
-   "ingreso": "2021-06-15"
+   "ingreso": "2021-06-15",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Ejemplo Gerente 2",
@@ -23,7 +25,8 @@
    "area": "Operaciones",
    "sucursal": "",
    "responde_a": "Ejemplo Dueño",
-   "ingreso": "2025-09-01"
+   "ingreso": "2025-09-01",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Ejemplo Jefe A",
@@ -31,7 +34,8 @@
    "area": "Compras",
    "sucursal": "",
    "responde_a": "Ejemplo Gerente 1",
-   "ingreso": "2021-06-15"
+   "ingreso": "2021-06-15",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Ejemplo Jefe B",
@@ -39,7 +43,8 @@
    "area": "Ventas",
    "sucursal": "",
    "responde_a": "Ejemplo Gerente 1",
-   "ingreso": "2025-09-01"
+   "ingreso": "2025-09-01",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Ejemplo Encargado",
@@ -47,7 +52,8 @@
    "area": "Sucursales",
    "sucursal": "Ejemplo",
    "responde_a": "Ejemplo Gerente 2",
-   "ingreso": "2021-06-15"
+   "ingreso": "2021-06-15",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Ejemplo Persona 1",
@@ -55,7 +61,8 @@
    "area": "Sucursales",
    "sucursal": "Ejemplo",
    "responde_a": "Ejemplo Encargado",
-   "ingreso": "2025-09-01"
+   "ingreso": "2025-09-01",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Ejemplo Persona 2",
@@ -63,7 +70,8 @@
    "area": "Sucursales",
    "sucursal": "Ejemplo",
    "responde_a": "Ejemplo Encargado",
-   "ingreso": "2021-06-15"
+   "ingreso": "2021-06-15",
+   "tambien_responde_a": "Ejemplo Gerente 1"
   },
   {
    "nombre": "Ejemplo Persona 3",
@@ -71,7 +79,8 @@
    "area": "Compras",
    "sucursal": "",
    "responde_a": "Ejemplo Jefe A",
-   "ingreso": "2025-09-01"
+   "ingreso": "2025-09-01",
+   "tambien_responde_a": ""
   }
  ]
 }

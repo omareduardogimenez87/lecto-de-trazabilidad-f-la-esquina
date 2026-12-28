@@ -52,7 +52,7 @@ def test_antiguedad_y_tarjetas():
     assert d["raiz"] is not None and len(d["nodos"]) == 9 and d["yo"] is None
     d2 = o.datos_tarjetas([F("A"), F("B"), F("C", "A")], "")
     assert d2["raiz"] == -1 and any(n["id"] == -1 for n in d2["nodos"])
-    assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "av", "falta", "sin_ant", "conf", "con", "raw"}  # sin otros datos
+    assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "jefe2", "av", "falta", "sin_ant", "conf", "con", "raw"}  # sin otros datos
 
 
 def test_base_real_sin_avisos_y_con_faltantes():
@@ -90,12 +90,26 @@ def test_escribir_y_leer_local(tmp_path, monkeypatch):
     assert origen == "planilla" and len(filas) == len(o._base()) and filas[2]["nombre"] == "Débora ❓"
 
 
-def test_farmaceuticas_responden_a_la_gerenta_y_trabajan_con_german():
+def test_farmaceuticas_con_dos_jefes_sin_duplicarse():
     filas = o._base()
     est = o.armar(filas)
     assert est["avisos"] == []
-    assert o.camino(est, o._clave("Fernanda Caro")) == ["Gerenta ❓", "Marcelo Santiago"]
-    assert o.camino(est, o._clave("Omar Giménez")) == ["Germán Ibarra", "Andrés ❓", "Marcelo Santiago"]
-    por = {n["nombre"]: n for n in o.datos_tarjetas(filas)["nodos"]}
-    assert por["Fernanda Caro"]["con"] == "Germán Ibarra" and por["Claudia Spinatto"]["sucursal"] == "Mitre"
-    assert por["Gerenta ❓"]["conf"] and por["Gerenta ❓"]["falta"] == ["nombre"] and por["Omar Giménez"]["con"] == ""
+    fer, ger, gta = (o._clave(x) for x in ("Fernanda Caro", "Germán Ibarra", "Gerenta ❓"))
+    assert est["jefe"][fer] == ger and est["jefe2"][fer] == gta
+    assert o.camino(est, fer) == ["Germán Ibarra", "Andrés ❓", "Marcelo Santiago"]
+    d = o.datos_tarjetas(filas)
+    nombres = [n["nombre"] for n in d["nodos"]]
+    assert nombres.count("Fernanda Caro") == 1 and len(nombres) == len(filas)  # una sola persona, buscador una sola vez
+    por = {n["nombre"]: n for n in d["nodos"]}
+    assert por["Fernanda Caro"]["jefe2"] == por["Gerenta ❓"]["id"] and por["Gerenta ❓"]["conf"]
+    # al completar el nombre de la gerenta se actualiza en los dos lados
+    nuevas = o.aplicar_cambio(filas, "Gerenta ❓", {"nombre": "Gerenta Prueba"})
+    assert all(f["tambien_responde_a"] == "Gerenta Prueba" for f in nuevas if f["nombre"] in ("Fernanda Caro", "Claudia Spinatto"))
+    # segundo jefe cargado desde la edición, y se puede sacar
+    otra = o.aplicar_cambio(filas, "Omar Giménez", {"tambien_responde_a": "Eliseo Santiago"})
+    assert o.armar(otra)["jefe2"][o._clave("Omar Giménez")] == o._clave("Eliseo Santiago")
+    assert o.armar(o.aplicar_cambio(otra, "Omar Giménez", {"tambien_responde_a": ""}))["jefe2"][o._clave("Omar Giménez")] is None
+    rota = o.aplicar_cambio(filas, "Omar Giménez", {"tambien_responde_a": "Nadie"})
+    assert any("Nadie" in a for a in o.armar(rota)["avisos"])
+    html_todo, _ = o.html_arbol(filas)
+    assert "también le responde" in html_todo

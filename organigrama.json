@@ -9,7 +9,8 @@
    "responde_a": "",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Eliseo Santiago",
@@ -19,7 +20,8 @@
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Débora ❓",
@@ -29,7 +31,8 @@
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Antonio ❓",
@@ -39,7 +42,8 @@
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Andrés ❓",
@@ -49,7 +53,8 @@
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Gerenta ❓",
@@ -59,7 +64,8 @@
    "responde_a": "Marcelo Santiago",
    "ingreso": "❓",
    "a_confirmar": "si",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Germán Ibarra",
@@ -69,7 +75,8 @@
    "responde_a": "Andrés ❓",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Blanca Rueda",
@@ -79,7 +86,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Sabrina Sayago",
@@ -89,7 +97,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "M. José Sardaña",
@@ -99,27 +108,30 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Fernanda Caro",
    "puesto": "Farmacéutica",
    "area": "Farmacéutica",
    "sucursal": "Mitre",
-   "responde_a": "Gerenta ❓",
+   "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": "Germán Ibarra"
+   "dia_a_dia": "",
+   "tambien_responde_a": "Gerenta ❓"
   },
   {
    "nombre": "Claudia Spinatto",
    "puesto": "Farmacéutica",
    "area": "Farmacéutica",
    "sucursal": "Mitre",
-   "responde_a": "Gerenta ❓",
+   "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": "Germán Ibarra"
+   "dia_a_dia": "",
+   "tambien_responde_a": "Gerenta ❓"
   },
   {
    "nombre": "Yesica Guzmán",
@@ -129,7 +141,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Heber Bautista",
@@ -139,7 +152,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Silvia Beltrán",
@@ -149,7 +163,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Omar Giménez",
@@ -159,7 +174,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Johana Gallo",
@@ -169,7 +185,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Florencia Stancampiano",
@@ -179,7 +196,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Daiana Garnica",
@@ -189,7 +207,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Solana Orellana",
@@ -199,7 +218,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Gastón Colucci",
@@ -209,7 +229,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Germán Francavilla",
@@ -219,7 +240,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   },
   {
    "nombre": "Analía Vásquez",
@@ -229,7 +251,8 @@
    "responde_a": "Germán Ibarra",
    "ingreso": "❓",
    "a_confirmar": "",
-   "dia_a_dia": ""
+   "dia_a_dia": "",
+   "tambien_responde_a": ""
   }
  ]
 }

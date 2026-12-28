@@ -13,7 +13,7 @@ import unicodedata
 from pathlib import Path
 
 PESTANA = "Organigrama"
-COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso", "a_confirmar", "dia_a_dia"]  # dia_a_dia = con quién trabaja en la sucursal si no le responde; ingreso (AAAA-MM-DD) opcional; a_confirmar = "si"
+COLUMNAS = ["nombre", "puesto", "area", "sucursal", "responde_a", "ingreso", "a_confirmar", "dia_a_dia", "tambien_responde_a"]  # dia_a_dia = con quién trabaja en la sucursal si no le responde; ingreso (AAAA-MM-DD) opcional; a_confirmar = "si"
 FALTA = "❓"  # lo que falta completar se escribe así en la planilla
 ARCHIVO = Path(__file__).parent / "organigrama.json"  # base real (con ❓ donde falta)
 ARCHIVO_EJEMPLO = Path(__file__).parent / "organigrama_ejemplo.json"  # solo para pruebas y capturas
@@ -89,7 +89,7 @@ def escribir(filas: list[dict]) -> None:
     _cache["filas"] = None
 
 
-CAMPOS_EDITABLES = ("nombre", "puesto", "area", "sucursal", "ingreso", "dia_a_dia")
+CAMPOS_EDITABLES = ("nombre", "puesto", "area", "sucursal", "ingreso", "dia_a_dia", "responde_a", "tambien_responde_a")
 
 
 def aplicar_cambio(filas: list[dict], original: str, cambios: dict) -> list[dict]:
@@ -105,7 +105,7 @@ def aplicar_cambio(filas: list[dict], original: str, cambios: dict) -> list[dict
         if c not in cambios:
             continue
         v = " ".join(str(cambios[c] or "").split())[:80]
-        if c in ("nombre", "puesto", "area") and not v:
+        if c in ("nombre", "puesto", "area", "responde_a") and not v:
             continue
         fila[c] = v
     if cambios.get("confirmado"):
@@ -114,6 +114,8 @@ def aplicar_cambio(filas: list[dict], original: str, cambios: dict) -> list[dict
         for f in nuevas:
             if _clave(f["responde_a"]) == clave:
                 f["responde_a"] = fila["nombre"]
+            if _clave(f.get("tambien_responde_a", "")) == clave:
+                f["tambien_responde_a"] = fila["nombre"]
     return nuevas
 
 
@@ -148,6 +150,18 @@ def armar(filas: list[dict]) -> dict:
         else:
             jefe[k] = j
             hijos[j].append(k)
+    # Segundo jefe (opcional): la persona se ve también debajo de él, pero sigue siendo UNA sola (no se duplica en la lista).
+    jefe2: dict[str, str | None] = {k: None for k in por_clave}
+    extra: dict[str, list[str]] = {k: [] for k in por_clave}
+    for k, f in por_clave.items():
+        j2 = _clave(f.get("tambien_responde_a", ""))
+        if not j2 or j2 == k or j2 == jefe[k]:
+            continue
+        if j2 not in por_clave:
+            avisos.append(f"«{f['nombre']}» también responde a «{f['tambien_responde_a']}», que no está en la lista.")
+            continue
+        jefe2[k] = j2
+        extra[j2].append(k)
     # Raíces: con jefe vacío. La primera es la cabeza (dueño); el resto queda marcado "sin jefe".
     if len(sin_jefe) > 1:
         for k in sin_jefe[1:]:
@@ -166,7 +180,7 @@ def armar(filas: list[dict]) -> dict:
     if en_circulo:
         nombres = ", ".join(por_clave[k]["nombre"] for k in en_circulo)
         avisos.append(f"Hay un círculo (se responden entre sí): {nombres}.")
-    return {"personas": por_clave, "hijos": hijos, "jefe": jefe, "raices": sin_jefe, "circulo": en_circulo, "avisos": avisos}
+    return {"personas": por_clave, "hijos": hijos, "jefe": jefe, "jefe2": jefe2, "extra": extra, "raices": sin_jefe, "circulo": en_circulo, "avisos": avisos}
 
 
 def camino(est: dict, k: str) -> list[str]:
@@ -195,7 +209,8 @@ def _nodo(est: dict, k: str, nivel: int, visitados: set) -> str:
     p = est["personas"][k]
     e = html.escape
     hijos = [h for h in est["hijos"][k] if h not in visitados]
-    directos = len(hijos)
+    extras = est["extra"][k]
+    directos = len(hijos) + len(extras)
     total = _total_debajo(est, k)
     chips = []
     if p["area"]:
@@ -207,7 +222,9 @@ def _nodo(est: dict, k: str, nivel: int, visitados: set) -> str:
                f'<span class="org-p">{e(p["puesto"])}</span></span>{"".join(chips)}{cuenta}</summary>')
     ruta = camino(est, k)
     if ruta:
-        quien = f'<div class="org-i">⬆️ Responde a <b>{e(ruta[0])}</b>'
+        otro = est["jefe2"].get(k)
+        y = f' y <b>{e(est["personas"][otro]["nombre"])}</b>' if otro else ""
+        quien = f'<div class="org-i">⬆️ Responde a <b>{e(ruta[0])}</b>{y}'
         if len(ruta) > 1:
             quien += f'<br>Camino hasta arriba: {" › ".join(e(x) for x in ruta)}'
         quien += "</div>"
@@ -218,6 +235,7 @@ def _nodo(est: dict, k: str, nivel: int, visitados: set) -> str:
     else:
         abajo = '<div class="org-i">Nadie le responde directamente</div>'
     cuerpo = "".join(_nodo(est, h, nivel + 1, visitados) for h in hijos)
+    cuerpo += "".join(f'<div class="org-i">↪ <b>{e(est["personas"][x]["nombre"])}</b> (también le responde)</div>' for x in extras)
     return f'<details class="org-d">{resumen}<div class="org-c">{quien}{abajo}{cuerpo}</div></details>'
 
 
@@ -314,8 +332,9 @@ def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None, 
         if k in est["circulo"]:
             continue
         j = est["jefe"].get(k)
+        j2 = est["jefe2"].get(k)
         nodos.append({"id": ids[k], "nombre": p["nombre"], "puesto": p["puesto"], "area": p["area"], "sucursal": p["sucursal"],
-                      "antig": antiguedad(p.get("ingreso", ""), hoy), "jefe": ids[j] if j else None, "av": _avatar(p["nombre"]),
+                      "antig": antiguedad(p.get("ingreso", ""), hoy), "jefe": ids[j] if j else None, "jefe2": ids[j2] if j2 else None, "av": _avatar(p["nombre"]),
                       # lo que falta completar (lo ven todos), la antigüedad faltante (solo quien edita) y "a confirmar"
                       "falta": [c for c in ("nombre", "puesto", "area") if FALTA in p[c] or not p[c].strip()],
                       "sin_ant": bool(editor and (not str(p.get("ingreso", "")).strip() or FALTA in str(p.get("ingreso", "")))),
@@ -324,7 +343,7 @@ def datos_tarjetas(filas: list[dict], yo: str = "", hoy: dt.date | None = None, 
     raiz = ids[raices[0]] if len(raices) == 1 else None
     if len(raices) > 1:  # varias cabezas: una tarjeta aparte las junta para poder verlas y corregirlas
         nodos.append({"id": -1, "nombre": "Sin jefe asignado", "puesto": "Revisar la planilla", "area": "", "sucursal": "",
-                      "antig": "", "jefe": None, "av": "", "falta": [], "sin_ant": False, "conf": False, "con": "", "raw": {}})
+                      "antig": "", "jefe": None, "jefe2": None, "av": "", "falta": [], "sin_ant": False, "conf": False, "con": "", "raw": {}})
         for n in nodos:
             if n["id"] != -1 and n["jefe"] is None:
                 n["jefe"] = -1
@@ -377,6 +396,7 @@ button{font:inherit;cursor:pointer}
 #todo{display:none}
 .marcas{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .marca{font-size:.92rem;font-weight:800;border-radius:8px;padding:3px 8px;background:#fff3cd;color:#5a4300;border:2px solid #e0b100}
+.marca.d{background:#e4eeff;border-color:#3b63ff;color:#1d3f7a}
 .marca.m{background:#e6f6ec;border-color:#2e9e5b;color:#1e6b3c}
 .marca.c{background:#ffe9d6;border-color:#e0773c;color:#8a3d0c}
 .hoja label{display:block;font-weight:800;margin:10px 0 2px}
@@ -390,15 +410,17 @@ button{font:inherit;cursor:pointer}
 <script>
 const D=@DATOS@;
 const N={};D.nodos.forEach(n=>N[n.id]=n);
-const H={};D.nodos.forEach(n=>{(H[n.jefe]=H[n.jefe]||[]).push(n.id)});
+const H={};D.nodos.forEach(n=>{(H[n.jefe]=H[n.jefe]||[]).push(n.id);if(n.jefe2!=null)(H[n.jefe2]=H[n.jefe2]||[]).push(n.id)});
+const via={};  // por cuál de sus dos jefes se llegó a una persona
+function jefeDe(id){const n=N[id];return(n.jefe2!=null&&via[id]===n.jefe2)?n.jefe2:n.jefe}
 const kids=id=>H[id]||[];
 let sel=D.raiz!==null?D.raiz:null, todo=false;
 try{const g=sessionStorage.getItem('org_sel');if(g!==null&&N[+g])sel=+g}catch(e){}
 const $=i=>document.getElementById(i);
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
-function ruta(id){const r=[];let j=N[id]&&N[id].jefe;const v=new Set([id]);while(j!==null&&j!==undefined&&!v.has(j)){r.push(j);v.add(j);j=N[j].jefe}return r}
+function ruta(id,desde){const r=[];let j=desde!==undefined?desde:(N[id]&&jefeDe(id));const v=new Set([id]);while(j!==null&&j!==undefined&&!v.has(j)){r.push(j);v.add(j);j=jefeDe(j)}return r}
 function ini(n){return n.nombre.replace(/❓/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')}
-function tarjeta(id,clase){
+function tarjeta(id,clase,padre){
   const n=N[id],b=el('div','nodo '+(clase||''));b.dataset.id=id;
   const av=el('div','av');
   if(n.av){const i=el('img');i.src='data:image/svg+xml;base64,'+n.av;i.alt='';av.appendChild(i)}else av.textContent=ini(n);
@@ -411,23 +433,24 @@ function tarjeta(id,clase){
   if(n.falta&&n.falta.length)mk.appendChild(el('span','marca','❓ Completar'));
   if(D.editor&&n.sin_ant)mk.appendChild(el('span','marca','❓ Antigüedad'));
   if(n.conf)mk.appendChild(el('span','marca c','⚠️ A confirmar'));
+  if(n.jefe2!=null)mk.appendChild(el('span','marca d','🔀 Responde a 2 jefes'));
   if(n.con)mk.appendChild(el('span','marca m','🏪 '+(n.sucursal||'En la sucursal')+' con '+n.con));
   if(mk.firstChild)b.appendChild(mk);
   const p=el('div','pie');if(n.antig||n.sucursal)p.appendChild(el('span','ant',n.antig||n.sucursal));else p.appendChild(el('span'));
   const c=kids(id).length;p.appendChild(el('span','cuenta',c?'👥 '+c:''));b.appendChild(p);
-  b.onclick=()=>{ if(id===sel){ if(N[id].jefe!==null) sel=N[id].jefe; } else sel=id; dibujar(true)};
+  b.onclick=()=>{ if(id===sel){ const p=jefeDe(id); if(p!==null) sel=p; } else { sel=id; if(padre!==undefined&&N[id].jefe2===padre)via[id]=padre; else delete via[id]; } dibujar(true)};
   return b}
 function dibujar(){
   try{sessionStorage.setItem('org_sel',sel)}catch(e){}
   const L=$('lienzo');L.textContent='';
   if(sel===null){L.appendChild(el('div','pue','No hay personas cargadas.'));ajustar();return}
-  const r=ruta(sel).reverse(), padre=N[sel].jefe;
+  const r=ruta(sel).reverse(), padre=N[sel].jefe===undefined?null:jefeDe(sel);
   const niveles=[];  // {ids, padreId}
-  r.forEach(id=>niveles.push({ids:[id],cadena:true}));
-  niveles.push({ids:padre!==null?kids(padre):[sel],sel:true});
+  r.forEach(id=>niveles.push({ids:[id],cadena:true,p:jefeDe(id)}));
+  niveles.push({ids:padre!==null?kids(padre):[sel],sel:true,p:padre});
   const hijos=kids(sel);
-  if(hijos.length)niveles.push({ids:hijos,hijos:true});
-  const filas=niveles.map(n=>{const f=el('div','nivel'+(n.cadena?' cad':''));n.ids.forEach(id=>f.appendChild(tarjeta(id,n.sel&&id===sel?'sel':n.cadena?'en-camino':'')));L.appendChild(f);return f});
+  if(hijos.length)niveles.push({ids:hijos,hijos:true,p:sel});
+  const filas=niveles.map(n=>{const f=el('div','nivel'+(n.cadena?' cad':''));n.ids.forEach(id=>f.appendChild(tarjeta(id,n.sel&&id===sel?'sel':n.cadena?'en-camino':'',n.p)));L.appendChild(f);return f});
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');L.insertBefore(svg,L.firstChild);
   function tr(){
     svg.textContent='';const b0=L.getBoundingClientRect();
@@ -458,9 +481,9 @@ function dibujar(){
 function ficha(id){
   const n=N[id],h=$('hoja');h.textContent='';
   h.appendChild(el('h2','',n.nombre));h.appendChild(el('div','sub',[n.puesto,n.area,n.sucursal,n.antig].filter(Boolean).join(' · ')));
-  const r=ruta(id);
-  if(r.length){const c=el('div','camino');c.appendChild(el('div','', '⬆️ Responde a '+N[r[0]].nombre));
-    if(r.length>1)c.appendChild(el('div','','Camino hasta arriba: '+r.map(x=>N[x].nombre).join(' › ')));h.appendChild(c)}
+  const jefes=[n.jefe,n.jefe2].filter(x=>x!==null&&x!==undefined);
+  if(jefes.length){const c=el('div','camino');c.appendChild(el('div','', '⬆️ Responde a '+jefes.map(x=>N[x].nombre).join(' y ')));
+    jefes.forEach(j=>{const r=[j,...ruta(j)];if(r.length>1||jefes.length>1)c.appendChild(el('div','',(jefes.length>1?'Por '+N[j].nombre+': ':'Camino hasta arriba: ')+r.map(x=>N[x].nombre).join(' › ')))});h.appendChild(c)}
   else h.appendChild(el('div','camino','🔝 Está arriba de todo'));
   const k=kids(id);
   h.appendChild(el('div','',k.length?'⬇️ Le responden '+k.length+':':'Nadie le responde directamente'));
@@ -474,8 +497,9 @@ function ficha(id){
   const c=el('button','cerrar','Cerrar');c.onclick=cerrar;h.appendChild(c);abrir()}
 function editar(id){
   const n=N[id],h=$('hoja');h.textContent='';h.appendChild(el('h2','','Completar: '+n.nombre));
-  const campos=[['nombre','Nombre y apellido'],['puesto','Puesto'],['area','Área'],['sucursal','Sucursal (si corresponde)'],['ingreso','Fecha de ingreso (AAAA-MM-DD)'],['dia_a_dia','Trabaja en el día a día con (si no le responde)']],ins={};
-  campos.forEach(([k,t])=>{const l=el('label','',t);l.htmlFor='f_'+k;h.appendChild(l);const i=el('input');i.id='f_'+k;i.value=n.raw[k]||'';i.placeholder='❓ falta';ins[k]=i;h.appendChild(i)});
+  const campos=[['nombre','Nombre y apellido'],['puesto','Puesto'],['area','Área'],['sucursal','Sucursal (si corresponde)'],['ingreso','Fecha de ingreso (AAAA-MM-DD)'],['responde_a','Responde a (jefe/a)'],['tambien_responde_a','También responde a (segundo jefe/a, opcional)'],['dia_a_dia','Trabaja en el día a día con (si no le responde)']],ins={};
+  campos.forEach(([k,t])=>{const l=el('label','',t);l.htmlFor='f_'+k;h.appendChild(l);const i=el('input');i.id='f_'+k;if(k==='responde_a'||k==='tambien_responde_a')i.setAttribute('list','nombres');i.value=n.raw[k]||'';i.placeholder='❓ falta';ins[k]=i;h.appendChild(i)});
+  const dl=el('datalist');dl.id='nombres';D.nodos.filter(x=>x.id!==-1).forEach(x=>{const o=el('option');o.value=x.nombre;dl.appendChild(o)});h.appendChild(dl);
   let chk=null;
   if(n.conf){const l=el('label','ok');chk=el('input');chk.type='checkbox';l.appendChild(chk);l.appendChild(document.createTextNode(' Ya está confirmado'));h.appendChild(l)}
   const g=el('button','cerrar','💾 Guardar');
