@@ -115,7 +115,7 @@ def test_cada_opcion_del_menu_se_ve_en_el_celular(servidor, clave):
 
 
 # links propios: (dirección, nombre en "Tocá tu nombre", clave si la pide, opciones del ☰ que tienen que verse)
-LINKS = [("?mostrador", "Silvia", "", ["menu_modo_trazabilidad", "menu_escaner_precios"]),
+LINKS = [("?mostrador", "Silvia", "", ["menu_escaner_precios"]),  # 28/12: sin "Control de trazabilidad" en el ☰ (Edu)
          ("?caja", "Blanca", "", ["menu_herr_escanear", "menu_herr_mes", "menu_modo_precios"]),
          ("?consulta-precios", "Johana", "", ["menu_herr_escanear", "menu_modo_precios"])]
 
