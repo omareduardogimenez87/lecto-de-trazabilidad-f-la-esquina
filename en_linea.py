@@ -141,13 +141,13 @@ CSS = """<style>
 .st-key-en_linea { gap: .6rem !important; align-items: flex-start; }
 .el-fila { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .2rem; }
 .el-cara { position: relative; display: inline-flex; flex-direction: column; align-items: center;
-  font-size: .72rem; color: #33691E; line-height: 1.05; width: 3.3rem; text-align: center; }
+  font-size:1rem; color: #33691E; line-height: 1.3; width: 4.6rem; text-align: center; }
 .el-cara .el-foto { position: relative; width: 2.6rem; height: 2.6rem; border-radius: 50%;
   border: 2px solid #43A047; background: #fff; display: flex; align-items: center; justify-content: center; }
 .el-cara .el-foto::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: .7rem; height: .7rem;
   border-radius: 50%; background: #22C55E; border: 2px solid #fff; }
 .el-cara.el-yo .el-foto { border-color: #7E57C2; }
-.el-cara span.el-n { margin-top: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
+.el-cara span.el-n { margin-top: .15rem; padding-bottom: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
 .el-pastilla { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .75rem .25rem .6rem;
   border-radius: 2rem; background: #E8F5E9; border: 2px solid #43A047; font-weight: 800; color: #1B5E20; }
 .el-punto { width: .7rem; height: .7rem; border-radius: 50%; background: #22C55E; box-shadow: 0 0 0 0 #22C55E99;

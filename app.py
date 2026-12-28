@@ -337,7 +337,7 @@ if (!doc.getElementById('script-cargando-v10')) {
       animation: aviso-late 1.8s ease-in-out infinite; }
     #aviso-cargando .aviso-texto { font-size: 1.05rem; font-weight: 800; color: #4a2a57; margin: .1rem 0 .2rem; }
     #aviso-cargando .aviso-info { font-size: 1rem; font-weight: 700; color: #156c76; margin-top: .2rem; white-space: pre; }
-    #aviso-cargando .aviso-fiesta { font-size: .95rem; font-weight: 800; color: #c62828; margin-top: .25rem; }
+    #aviso-cargando .aviso-fiesta { font-size:1rem; font-weight: 800; color: #c62828; margin-top: .25rem; }
     #aviso-cargando .aviso-escena { position: relative; width: 12rem; height: 11rem; overflow: hidden; }
     __CSS_ANIMACIONES__
     @keyframes aviso-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
@@ -524,6 +524,19 @@ st.markdown(
 ESTILO_ESCALA = """<style>
 /* Menos aire entre elementos (antes 1rem) y menos margen arriba de la página. */
 [data-testid="stMainBlockContainer"] { padding-top: 3.2rem !important; padding-bottom: 3rem !important; }
+/* Contraste (Edu, 27/12/2026): las respuestas, avisos, tarjetas y desplegables llevan fondo casi opaco para que no se vean la luna,
+   el logo ni la foto del local a través del texto; la animación queda de fondo. */
+[data-testid="stMain"] [data-testid="stAlert"], [data-testid="stMain"] [data-testid="stExpander"] details,
+[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]:has(> [data-testid="stVerticalBlock"] [data-testid="stMarkdownContainer"]),
+[data-testid="stMain"] .respuesta-principal, [data-testid="stMain"] [data-testid="stCode"] { background-color: rgba(255,255,255,.95) !important; }
+/* El cielo de fondo (luna, sol, nubes) queda DETRÁS del contenido y no encima. */
+[data-testid="stMain"] { position: relative; z-index: 1; }
+/* Todo el recuadro del Asistente (buscador y resultados) es UNA tarjeta casi opaca, no parches por texto. */
+.st-key-consultas { background-color: rgba(255,255,255,.96) !important; }
+[data-testid="stMain"] [data-testid="stCaptionContainer"], [data-testid="stMain"] [data-testid="stCaptionContainer"] p { color: #374151 !important; }
+[data-testid="stMain"] [data-testid="stBaseButton-secondary"] { background-color: rgba(255,255,255,.95); }
+/* El ícono flotante de Germán no tapa el final de la página. */
+[data-testid="stMainBlockContainer"] { padding-bottom: 9rem !important; }
 [data-testid="stVerticalBlock"] { gap: .6rem; }
 [data-testid="stVerticalBlockBorderWrapper"] > [data-testid="stVerticalBlock"] { gap: .5rem; }
 /* Los cuadros invisibles (scripts, iframes de alto 0, avisos vacíos) no dejan hueco: salen del flujo. */
@@ -532,9 +545,14 @@ ESTILO_ESCALA = """<style>
     position: absolute !important; height: 0 !important; width: 0 !important; margin: 0 !important; overflow: hidden; }
 [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] > div > style:only-child) { position: absolute !important; height: 0 !important; margin: 0 !important; }
 /* Letra chica más legible. */
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size: .95rem !important; line-height: 1.35; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size:1rem !important; line-height: 1.35; }
 [data-testid="stMarkdownContainer"] p { line-height: 1.4; }
-[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li { font-size: 1.02rem; }
+@media (max-width: 640px) { .asist-sub { display: none; } }
+/* Tocables: alto mínimo 48 px y letra de 16 px o más (legibilidad). */
+[data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-tertiary"] { min-height: 3rem; }
+[data-testid="stBaseButton-secondary"] p, [data-testid="stBaseButton-primary"] p { font-size: 1.05rem; }
+[data-testid="stTextInput"] input, [data-testid="stSelectbox"] div[data-baseweb="select"] { font-size: 1.05rem; min-height: 3rem; }
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li { font-size: 1.125rem; }
 [data-testid="stExpander"] summary p, [data-testid="stWidgetLabel"] p { font-size: 1.02rem; }
 [data-testid="stExpander"] summary { padding-top: .5rem; padding-bottom: .5rem; }
 [data-testid="stExpanderDetails"] { padding-top: .5rem; padding-bottom: .5rem; }
@@ -702,7 +720,7 @@ def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> No
 
 
 # Edu, 22/12/2026: íconos de colores y con gracia en todos los ☰ (iguales en todos los links y sesiones).
-IC = {"perfil": "👤", "marcaje": "🕒", "precios": "🖥️", "entrada": "📥", "tablero": "📊", "experiencia": "😊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
+IC = {"perfil": "👤", "organigrama": "🧭", "marcaje": "🕒", "precios": "🖥️", "entrada": "📥", "tablero": "📊", "experiencia": "😊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
       "codigos": "🧾", "wifi": "📶", "escaner": "🔎", "sesion": "🔑", "clientes": "🛒", "equipo": "💲",
       "planilla": "📋", "mostrador": "🧑‍⚕️"}
 
@@ -1183,7 +1201,7 @@ if PERFIL and not EQUIPO_PUBLICO:
                 ".sesion-perfil .sesion-ico { font-size: 1.7rem; line-height: 1; background: #fff; border-radius: 50%;"
                 " width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; overflow: hidden; display: flex; align-items: center;"
                 " justify-content: center; }"
-                ".sesion-perfil small { display: block; font-size: .8rem; color: #5b6b4a; line-height: 1.1; }"
+                ".sesion-perfil small { display: block; font-size:1rem; color: #5b6b4a; line-height: 1.1; }"
                 ".sesion-perfil b { display: block; font-size: 1.2rem; color: #33691E; line-height: 1.2; }</style>",
                 unsafe_allow_html=True)
     # ¿Quién sos? apenas se pone la contraseña (pedido de Edu, 7/12/2026): se elige una vez, con las personas del
@@ -1475,7 +1493,7 @@ def _bienvenida_con_avatar() -> None:
     if not (_q and _q in _gente):
         return
     st.markdown("<style>:has(> .st-key-bienvenida_av) { order: -5; } .st-key-bienvenida_av { margin-top: .5rem; }"
-                " .st-key-bienvenida_av summary p { font-size: .95rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
+                " .st-key-bienvenida_av summary p { font-size:1rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
     with st.container(key="bienvenida_av"):
         quien_sos.bienvenida(_q, _gente, "activa", "_bien", "bienvenida_av")
 
@@ -1488,7 +1506,7 @@ def _bienvenida_planilla() -> None:
     if not (_q and _q in _gente):
         return
     st.markdown("<style>:has(> .st-key-bienvenida_pl) { order: -5; } .st-key-bienvenida_pl { margin-top: .5rem; }"
-                " .st-key-bienvenida_pl summary p { font-size: .92rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
+                " .st-key-bienvenida_pl summary p { font-size:1rem !important; line-height: 1.2; }</style>", unsafe_allow_html=True)
     with st.container(key="bienvenida_pl"):
         quien_sos.bienvenida(_q, _gente, "pl_quien", "_bien", "bienvenida_pl")
 
@@ -1727,6 +1745,7 @@ COLORES_MENUS = {
     "modo_experiencia": ("#E08A1E", "#fdf1e0", "#8a5410", []),
     "modo_marcaje": ("#2E9E5B", "#e6f6ec", "#1e6b3c", []),
     "modo_perfil": ("#7B5CD6", "#efeafb", "#4b3496", []),
+    "modo_organigrama": ("#7A4FB5", "#f1eafa", "#53307f", []),
 }
 
 
@@ -1753,7 +1772,7 @@ def estilo_de_colores() -> str:
 st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 
-DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero", "modo_experiencia", "modo_marcaje", "modo_perfil")
+DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero", "modo_experiencia", "modo_marcaje", "modo_organigrama", "modo_perfil")
 
 # Cada sección es su propia página (pedido de Edu, 7/12/2026): al tocarla se ve solo ella, con el Asistente
 # siempre arriba, y al final dos cuadros para ir directo a las otras secciones del perfil + 🏠 Menú principal.
@@ -1769,7 +1788,8 @@ SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad
              "modo_experiencia": ("experiencia", "😊 Experiencia de clientes"),
              # 27/12/2026 (Edu): marcar entrada y salida por ubicación; PRUEBA solo para Omar.
              "modo_marcaje": ("marcaje", "🕒 Marcar entrada y salida"),
-             # 27/12/2026 (Edu): perfil personal con los datos de cada uno; PRUEBA solo Omar y Germán ROC.
+             # 27/12/2026 (Edu): organigrama desplegable (dueño, gerentes, áreas, personas); solo Omar y Germán ROC.
+             "modo_organigrama": ("organigrama", "🧭 Organigrama"),
              "modo_perfil": ("perfil", "👤 Mi perfil")}
 if perfiles.yo(PERFIL) == "Germán":  # Edu, 19/12/2026: para Germán su sección principal se llama Bandeja de Entrada
     SECCIONES["modo_german"] = ("reportes", "📥 Bandeja de Entrada")
@@ -1786,7 +1806,7 @@ def secciones_del_perfil() -> list[str]:
             return perfiles.yo(PERFIL) in ("Omar", "Germán")
         if que == "marcaje":
             return perfiles.yo(PERFIL) == "Omar"
-        if que == "perfil":
+        if que in ("organigrama", "perfil"):
             return perfiles.yo(PERFIL) in ("Omar", "Germán")
         if que == "experiencia":  # ya no es una opción aparte: va adentro del Tablero (Edu, 27/12/2026)
             return False
@@ -1798,7 +1818,7 @@ def secciones_del_perfil() -> list[str]:
 
 # Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
 _SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada", "tablero": "modo_tablero",
-                "experiencia": "modo_experiencia", "marcaje": "modo_marcaje", "perfil": "modo_perfil"}
+                "experiencia": "modo_experiencia", "marcaje": "modo_marcaje", "organigrama": "modo_organigrama", "perfil": "modo_perfil"}
 def _reportes_por_chat() -> bool:
     """Edu, 27/12/2026: quien no recibe los reportes (todo el equipo menos Germán ROC y Omar, que ve la bandeja) reporta solo por el
     chat flotante: "Reportar a Germán" ya no figura en sus menús ni atajos."""
@@ -1841,7 +1861,7 @@ if INICIO_LIMPIO:
 # "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
 FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
-            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada", "modo_marcaje": "entrada"}
+            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada", "modo_marcaje": "entrada", "modo_organigrama": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
 if links_propios.activo(links_propios.WEB):  # Mostrador Web (Edu, 26/12/2026): fondo difuso con WhatsApp y carritos, en todas las pantallas
     _FONDO = IMAGENES / "fondo_mostrador_web.jpg"
@@ -1864,7 +1884,7 @@ if _FONDO.exists():
 
 
 _SECCION_LINK = {"modo_trazabilidad": "trazabilidad", "modo_precios": "precios", "modo_german": "reportes",
-                 "modo_entrada": "entrada", "modo_tablero": "tablero", "modo_experiencia": "experiencia", "modo_marcaje": "marcaje", "modo_perfil": "perfil"}
+                 "modo_entrada": "entrada", "modo_tablero": "tablero", "modo_experiencia": "experiencia", "modo_marcaje": "marcaje", "modo_organigrama": "organigrama", "modo_perfil": "perfil"}
 
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
@@ -2266,7 +2286,7 @@ ESTILO_BOTONES = """
 }
 .st-key-escanear section button * { display: none !important; }
 /* Ícono de código de barras (dibujado en SVG) + texto, la mitad de grande que antes. */
-.st-key-escanear section button::before { content: "Escanear código o producto"; font-size: .9rem; padding-left: 1.7rem;
+.st-key-escanear section button::before { content: "Escanear código o producto"; font-size:1rem; padding-left: 1.7rem;
   background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2016%27%20fill%3D%27white%27%3E%3Crect%20x%3D%270%27%20y%3D%270%27%20width%3D%272%27%20height%3D%2716%27/%3E%3Crect%20x%3D%273%27%20y%3D%270%27%20width%3D%271%27%20height%3D%2716%27/%3E%3Crect%20x%3D%275%27%20y%3D%270%27%20width%3D%273%27%20height%3D%2716%27/%3E%3Crect%20x%3D%279%27%20y%3D%270%27%20width%3D%271%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2711%27%20y%3D%270%27%20width%3D%272%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2714%27%20y%3D%270%27%20width%3D%271%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2716%27%20y%3D%270%27%20width%3D%273%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2720%27%20y%3D%270%27%20width%3D%271%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2722%27%20y%3D%270%27%20width%3D%272%27%20height%3D%2716%27/%3E%3C/svg%3E") no-repeat left center / 1.3rem .9rem; }
 </style>
 """
@@ -2375,7 +2395,7 @@ def nota_u_observacion() -> None:
     st.session_state.setdefault("mis_notas", [])
     if not usuario:
         return
-    st.markdown("<style>.st-key-nota button p { font-size: .85rem !important; color: #6b6b6b; }</style>",
+    st.markdown("<style>.st-key-nota button p { font-size:1rem !important; color: #6b6b6b; }</style>",
                 unsafe_allow_html=True)
     with st.container(key="nota"):
         with st.popover("📝 Nota u observación"):
@@ -2730,7 +2750,7 @@ ESTILO_VISTA_REGISTROS = """<style>
   border-left: 6px solid #0F766E; border-radius: 6px; background: #E6F4F1; color: #0F766E; }
 .vista-registros .vr-reg { border-bottom: 1px solid #E5E7EB; padding: .3rem .5rem; overflow-wrap: anywhere; }
 .vista-registros .vr-serie { font-family: monospace; font-weight: 800; font-size: 1.05rem; }
-.vista-registros .vr-det { color: #4B5563; font-size: .92rem; }
+.vista-registros .vr-det { color: #4B5563; font-size:1rem; }
 </style>"""
 
 
@@ -3291,7 +3311,7 @@ CAJONES_ETIQUETA = "🗄️ Cajones"
 
 
 def mostrar_cajones(encontrados) -> None:
-    st.markdown("<small>¿En qué cajón está?</small>", unsafe_allow_html=True)
+    st.markdown("<span style='font-size:1rem'>¿En qué cajón está?</span>", unsafe_allow_html=True)
     st.markdown("  \n".join(cajones.texto(it) for it in encontrados))
     st.divider()
 
@@ -4481,7 +4501,7 @@ if consultas.ARCHIVO.exists():
             col_tit.markdown(
                 f'<div style="display:flex; align-items:center; gap:.7rem; margin-bottom:.2rem;">{avatar}'
                 f'<div><div style="font-size:1.2rem; font-weight:700; line-height:1.2;">{TITULO_AYUDANTE}</div>'
-                f'<div style="font-size:.85rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
+                f'<div class="asist-sub" style="font-size:1rem; color:#6b6b6b;">Consultas rápidas y ayuda de la app</div></div></div>',
                 unsafe_allow_html=True,
             )
             with col_ayuda.popover("❓", help="¿Cómo se usa?"):
@@ -4591,7 +4611,7 @@ if consultas.ARCHIVO.exists():
                     st.rerun()
 
         st.markdown(
-            "<style>.st-key-categorias [data-testid='stButtonGroup'] button p { font-size: .95rem !important; }"
+            "<style>.st-key-categorias [data-testid='stButtonGroup'] button p { font-size:1rem !important; }"
             ".st-key-categorias [data-testid='stButtonGroup'] button { min-height: 2.2rem; padding: .3rem .5rem !important; }"
             # El de psicotrópicos (último) ocupa todo el ancho, así se lee el nombre entero.
             ".st-key-categorias [data-testid='stButtonGroup'] [role='radiogroup'] > :last-child { grid-column: 1 / -1; }</style>",
@@ -4980,7 +5000,7 @@ def ir_a_herramienta(clave: str) -> None:
 # también se puede abrir en otra ventana (la ficha hace que entre sola).
 # Edu, 20/12/2026: un solo ícono por opción, igual en todos los menús ☰ (links y sesiones).
 _ICONO_SECCION = {"modo_trazabilidad": IC["trazabilidad"], "modo_precios": IC["precios"], "modo_german": IC["german"],
-                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"], "modo_experiencia": IC["experiencia"], "modo_marcaje": IC["marcaje"], "modo_perfil": IC["perfil"]}
+                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"], "modo_experiencia": IC["experiencia"], "modo_marcaje": IC["marcaje"], "modo_organigrama": IC["organigrama"], "modo_perfil": IC["perfil"]}
 if perfiles.yo(PERFIL) == "Germán":
     _ICONO_SECCION["modo_german"] = IC["entrada"]  # su Bandeja de Entrada
 
@@ -5050,9 +5070,9 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                           type="primary" if _activa else "secondary")
             if LINK_MOSTRADOR or WEB_LINK:
                 continue
-            st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:.78rem;">'
+            st.markdown(f'<div style="text-align:right; margin:-.5rem .2rem .4rem 0; font-size:1rem;">'
                         f'<a href="{planilla_simple.APP_PRINCIPAL}?seccion={_SECCION_LINK[_c]}" target="_blank" '
-                        f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:700;">'
+                        f'rel="noopener" style="color:#5d3a6b; text-decoration:none; font-weight:400;">'
                         f'↗ Abrir en otra ventana</a></div>', unsafe_allow_html=True)
         if LINK_MOSTRADOR:
             st.link_button("Escáner de precios", links_propios.LINK_ESCANER_PRECIOS, icon=IC["escaner"], width="stretch")
@@ -5111,7 +5131,7 @@ if PAGINA:
     st.markdown("<style>.cinta-fiestas, [data-testid='stElementContainer']:has(.cinta-fiestas) { display: none !important; }"
                 " [class*='st-key-desplegable_'] { display: none !important; }"  # la barra con el título de la sección sobra
                 " .st-key-volver_precios button { min-height: 2rem; padding: .1rem .7rem; width: auto; }"
-                " .st-key-volver_precios button p { font-size: .85rem !important; }</style>", unsafe_allow_html=True)
+                " .st-key-volver_precios button p { font-size:1rem !important; }</style>", unsafe_allow_html=True)
     with zona_volver:
       if WEB_LINK:  # sin 🏠 Inicio en el menú: así se vuelve al Asistente (Edu, 26/12/2026)
         st.button("◂ Volver al Asistente", key="volver_menu_arriba", on_click=ir_a_pagina, args=(None,), width="stretch")
@@ -5137,7 +5157,7 @@ def accesos_rapidos_abajo() -> None:
                               f" white-space: normal; line-height: 1.2; }}")
     with st.container(key="ir_menu", horizontal=True, horizontal_alignment="center"):
         st.button("🏠 Menú principal", key="btn_ir_menu", on_click=ir_a_pagina, args=(None,), width="stretch")
-    st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size: .85rem; font-weight: 700; color: #6b6b6b; }"
+    st.markdown("<style>.ir-a-titulo { margin-top: 1.6rem; font-size:1rem; font-weight: 700; color: #6b6b6b; }"
                 ".st-key-ir_a_cuadros > div { flex: 1 1 0 !important; min-width: 0 !important; }"
                                 ".st-key-ir_menu button { border-radius: 14px; min-height: 3.6rem; padding: .3rem 1.6rem; width: 100%;"
                 " border: 2px solid #8B5A9E66; background: linear-gradient(180deg, #f3ecf6, #ffffff); }"
@@ -5228,7 +5248,19 @@ def seccion_perfil() -> None:
         perfil_ui.mostrar(yo, "Omar Giménez" if yo == "Omar" else "Germán Ibarra")
 
 
+def seccion_organigrama() -> None:
+    """🧭 Organigrama (Edu, 27/12/2026): dueño, gerentes, áreas y personas; se despliega sin recargar la página."""
+    if not desplegable("modo_organigrama", "🧭 Organigrama", "Quién responde a quién, de arriba hacia abajo"):
+        return
+    with st.container(key="cuerpo_organigrama"):
+        import organigrama
+
+        organigrama.mostrar(puede_editar=perfiles.yo(PERFIL) == "Omar", yo=perfiles.yo(PERFIL))
+
+
 with zona_entrada:
+    if "modo_organigrama" in secciones_del_perfil():
+        seccion_organigrama()
     if "modo_perfil" in secciones_del_perfil():
         seccion_perfil()
     if "modo_marcaje" in secciones_del_perfil():
@@ -5265,9 +5297,9 @@ VERSION = "1.1.1"
 # Leyenda al final de la app, en gris y letra chica, visible en todas las pantallas.
 st.markdown("<style>[data-testid='stElementContainer']:has(.pie-version) { order: 9999; }</style>", unsafe_allow_html=True)
 st.markdown(
-    '<div class="pie-version" style="text-align:center; color:#9a9a9a; font-size:0.8rem; margin-top:2.5rem; padding-top:1rem; '
+    '<div class="pie-version" style="text-align:center; color:#6b6b6b; font-size:.9rem; margin-top:2.5rem; padding-top:1rem; '
     'border-top:1px solid rgba(49,51,63,0.1);">Diseño y desarrollo: Omar Eduardo Giménez · Con la ayuda de Claude Code<br>'
-    f'<span style="font-size:0.72rem">Versión {VERSION}</span></div>',
+    f'<span style="font-size:.9rem">Versión {VERSION}</span></div>',
     unsafe_allow_html=True,
 )
 

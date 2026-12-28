@@ -61,7 +61,7 @@ PERFILES = {
     # tercero el Asistente. No se le pide ninguna otra clave.
     "Germán": {"clave": "clave_german", "yo": "Germán", "ve": ["bandeja", "precios", "asistente"], "abre": "bandeja",
                "primero": "reportes",  # 17/12 (Edu): primero los reportes que le llegan, después Asistente y Precios
-               "orden": ["reportes", "tablero", "asistente", "precios", "perfil"],  # 27/12: Experiencia de clientes a mano, es lo que más mira "solo_bandeja": True,
+               "orden": ["reportes", "tablero", "organigrama", "asistente", "precios", "perfil"],  # 27/12: Experiencia de clientes a mano, es lo que más mira "solo_bandeja": True,
                # Entra como Germán en todo, sin elegir dibujo (Edu, 4/12/2026).
                "personas": {"precios": ["Germán"]}},  # en Reportes ve directo su bandeja
     # Pedido de Edu (4/12/2026): Omar ve todo y no se le pide ninguna otra clave.
@@ -70,7 +70,7 @@ PERFILES = {
     # 11/12/2026: menú reordenado: Asistente, Gestión de Precios, Bandeja de entrada (Validar + novedades),
     # Reportes a Germán y, al final, Control de trazabilidad.
     "Omar": {"clave": "clave_omar", "ve": TODO, "abre": None, "yo": "Omar",
-             "orden": ["asistente", "precios", "entrada", "tablero", "marcaje", "perfil", "reportes", "trazabilidad"]},
+             "orden": ["asistente", "precios", "entrada", "tablero", "organigrama", "marcaje", "perfil", "reportes", "trazabilidad"]},
     # Pedido de Edu (4/12/2026): perfumeras, caja, repo y mantenimiento. Primero Precios (solo Perfumería y Caja),
     # después el Asistente y después Reportes a Germán (todos menos Omar, farmacéuticas y mostrador).
     # 17/12/2026 (Edu): Gastón y Analía entran con su nombre; menú: Asistente, Reportes a Germán y Equipo TI. Sin Precios.

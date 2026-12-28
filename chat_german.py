@@ -212,6 +212,7 @@ def avanzar(e: dict, texto: str, guardar=None) -> None:
         return
     if paso == "tipo":
         e.pop("libre", None)
+        e.pop("duda", None)
         tipos = _tipos()
         elegido = tipos[int(texto) - 1] if texto.isdigit() and 1 <= int(texto) <= len(tipos) else next(
             (t for t in tipos if bajo and bajo in seccion_german.etiqueta_tipo(t).lower()), None)
@@ -340,12 +341,12 @@ ESTILO = f"""<style>
 .st-key-chat_flotante button:hover {{ filter: brightness(1.06); transform: scale(1.04); }}
 /* El texto debajo: se entiende que es para REPORTAR (Edu, 27/12/2026) */
 .st-key-chat_flotante::after {{ content: "Reportar a Germán"; display: block; margin: 5px auto 0; width: max-content; background: #fff; color: #075E54;
-  font-size: .6rem; font-weight: 800; padding: .05rem .45rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  font-size:1rem; font-weight: 800; padding: .05rem .45rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
   animation: chat-cartel 9s ease-in forwards; }}
 /* El cartelito se ve unos segundos al entrar y se va con un fundido; queda solo el ícono (Edu, 27/12/2026) */
 @keyframes chat-cartel {{ 0%, 70% {{ opacity: 1; }} 100% {{ opacity: 0; visibility: hidden; }} }}
 @media (min-width: 900px) {{ .st-key-chat_flotante {{ right: 20px; bottom: 56px; }} .st-key-chat_flotante button {{ width: 59px; height: 59px; border-radius: 17px !important; }}
-  .st-key-chat_flotante::after {{ font-size: .68rem; }} }}
+  .st-key-chat_flotante::after {{ font-size:1rem; }} }}
 
 .st-key-chat_g_pantalla {{ position: fixed !important; inset: 0; z-index: 1000003; width: 100vw !important; max-width: none !important; height: 100dvh;
   background-color: #F4EFE6; background-image: url("data:image/svg+xml;base64,{{FONDO}}"); background-size: 160px 160px;
@@ -358,7 +359,7 @@ ESTILO = f"""<style>
 .st-key-chat_g_cab [data-testid="stColumn"] {{ min-width: 0 !important; }}
 .st-key-chat_g_cab [data-testid="stColumn"]:has(.st-key-chat_g_fin) {{ flex: 0 0 auto !important; width: auto !important; }}
 .st-key-chat_g_fin button {{ min-height: 2.2rem; padding: .1rem .7rem; border-radius: 999px; border: 1px solid #d0d5d9; background: #fff; }}
-.st-key-chat_g_fin button p {{ font-size: .82rem !important; font-weight: 700; color: #b91c1c; white-space: nowrap; }}
+.st-key-chat_g_fin button p {{ font-size:1rem !important; font-weight: 700; color: #b91c1c; white-space: nowrap; }}
 .st-key-chat_g_volver button {{ border: 0 !important; background: #E7F8EE !important; box-shadow: none; padding: 0; min-height: 3.1rem; width: 3.1rem;
   border-radius: 50% !important; }}
 .st-key-chat_g_volver button:active, .st-key-chat_g_volver button:hover {{ background: #CDEFDB !important; }}
@@ -367,7 +368,7 @@ ESTILO = f"""<style>
 .wa-cab {{ display: flex; align-items: center; gap: 12px; color: #111; }}
 .wa-cab img {{ width: 44px; height: 44px; border-radius: 50%; background: #eee; object-fit: cover; flex: none; }}
 .wa-cab > div {{ min-width: 0; }}
-.wa-cab b {{ font-size: 1.1rem; font-weight: 600; }} .wa-cab small {{ display: block; color: #667781; font-size: .76rem; line-height: 1.25;
+.wa-cab b {{ font-size: 1.1rem; font-weight: 600; }} .wa-cab small {{ display: block; color: #667781; font-size:1rem; line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 
 .st-key-chat_g_pantalla > [data-testid="stLayoutWrapper"]:has(> .st-key-chat_g_msgs) {{ flex: 1 1 0 !important; min-height: 0; }}
@@ -379,20 +380,20 @@ ESTILO = f"""<style>
 .wa-hist {{ background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.15); padding: .2rem .6rem; margin-bottom: 1.1rem; }}
 .wa-hist > summary {{ font-weight: 700; padding: .5rem .1rem; cursor: pointer; color: #111; }}
 .wa-rep {{ border-left: 4px solid #ccc; background: #fff; border: 1px solid #e6e6e6; border-left-width: 4px; border-radius: 8px; margin: .35rem 0; padding: .1rem .6rem; }}
-.wa-rep > summary {{ cursor: pointer; padding: .4rem 0; font-size: .92rem; color: #111; }}
-.wa-rep > summary small {{ display: block; font-weight: 700; font-size: .8rem; }}
+.wa-rep > summary {{ cursor: pointer; padding: .4rem 0; font-size:1rem; color: #111; }}
+.wa-rep > summary small {{ display: block; font-weight: 700; font-size:1rem; }}
 .wa-rep .wa-in {{ padding: .3rem 0 .5rem; background: #F4EFE6; border-radius: 8px; padding: .5rem; }}
-.wa-nuevo {{ background: #DC2626; color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; padding: .05rem .45rem; margin-left: .3rem; }}
-.wa-dia {{ align-self: center; background: #fff; color: #54656f; font-size: .8rem; font-weight: 600; padding: 4px 12px; border-radius: 8px;
+.wa-nuevo {{ background: #DC2626; color: #fff; border-radius: 999px; font-size:1rem; font-weight: 800; padding: .05rem .45rem; margin-left: .3rem; }}
+.wa-dia {{ align-self: center; background: #fff; color: #54656f; font-size:1rem; font-weight: 600; padding: 4px 12px; border-radius: 8px;
   box-shadow: 0 1px 1px rgba(0,0,0,.1); margin: 2px 0 4px; }}
-.wa-b {{ max-width: 82%; padding: 6px 9px 2px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
+.wa-b {{ max-width: 82%; padding: 6px 9px 2px 10px; border-radius: 9px; font-size:1rem; line-height: 1.32;
   box-shadow: 0 1px 1px rgba(0,0,0,.13); white-space: pre-wrap; color: #111; }}
 .wa-bot {{ background: #fff; align-self: flex-start; border-top-left-radius: 2px; }}
 [class*="st-key-chat_g_eb_"]:not(.st-key-chat_g_eb_si):not(.st-key-chat_g_eb_no) {{ display: none !important; }}
 .wa-edit {{ cursor: pointer; }}
 .st-key-chat_g_h_meses {{ flex-wrap: nowrap !important; gap: .4rem !important; }}
 .st-key-chat_g_h_meses > * {{ flex: 1 1 0 !important; min-width: 0 !important; }}
-.st-key-chat_g_h_meses button p {{ font-size: .9rem !important; white-space: nowrap; }}
+.st-key-chat_g_h_meses button p {{ font-size:1rem !important; white-space: nowrap; }}
 .wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
 [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ content: ""; position: fixed; inset: 0; background: #EFEAE2; z-index: 1000002; }}
 @media (min-width: 900px) {{ [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ display: none; }} }}
@@ -407,8 +408,8 @@ ESTILO = f"""<style>
 .st-key-chat_g_pantalla.chat-ocupado .st-key-chat_g_barra {{ pointer-events: none; opacity: .55; transition: opacity .15s; }}
 .st-key-chat_g_pantalla.chat-ocupado .st-key-chat_g_cab {{ pointer-events: auto; opacity: 1; }}
 .wa-foto {{ display: block; width: min(100%, 300px); height: auto; border-radius: 8px; object-fit: contain; }}
-.wa-h {{ float: right; margin: 4px 0 -2px 12px; font-size: .68rem; color: #667781; line-height: 1; white-space: nowrap; }}
-.wa-t {{ color: #8696a0; margin-left: 2px; font-size: .8rem; letter-spacing: -2px; }} .wa-t.visto {{ color: #53bdeb; }}
+.wa-h {{ float: right; margin: 4px 0 -2px 12px; font-size:1rem; color: #667781; line-height: 1; white-space: nowrap; }}
+.wa-t {{ color: #8696a0; margin-left: 2px; font-size:1rem; letter-spacing: -2px; }} .wa-t.visto {{ color: #53bdeb; }}
 /* Botones de respuesta, adentro de la conversación (como los de WhatsApp Business) */
 [class*="st-key-chat_g_t"] button, [class*="st-key-chat_g_s"] button, .st-key-chat_g_tal_cual button, .st-key-chat_g_saltar button,
 .st-key-chat_g_no button {{ background: #fff !important; color: #00A884 !important; border: 0 !important; border-radius: 999px !important;
@@ -470,7 +471,7 @@ const doc = window.parent.document, w = window.parent;
 let ocupado = false, fin = null, corrio = false;
 const pantalla = () => doc.querySelector('.st-key-chat_g_pantalla');
 const app = () => doc.querySelector('[data-testid="stApp"]');
-const RESPUESTAS = /st-key-chat_g_(t\\d+|s\\d+|saltar|si|no|tal_cual|t_otro_producto|t_fin_\\w+|libre_\\w+|editar|eb_(?:si|no)|d_ok|d\\d+_c\\d+|d\\d+_c[cd]|d\\d+_pf|dt_\\w+|quien_\\w+)\\b/;
+const RESPUESTAS = /st-key-chat_g_(t\\d+|s\\d+|saltar|si|no|tal_cual|t_otro_producto|t_fin_\\w+|libre_\\w+|dd_\\w+|editar|eb_(?:si|no)|d_ok|d\\d+_c\\d+|d\\d+_c[cd]|d\\d+_pf|dt_\\w+|quien_\\w+)\\b/;
 function limpiar() {
   ocupado = false; corrio = false; clearTimeout(fin);
   const p = pantalla(); if (p) p.classList.remove('chat-ocupado');
@@ -1176,11 +1177,12 @@ CAMPOS_DICTADO = (("nombre", "Artículo"), ("id", "ID"), ("codigo", "Código"), 
 TIPO_DICTADO = {"faltante": "🚫 Faltante", "sobrante": "🚫 Sobrante", "reposicion": "📦 Reposición"}
 
 
-def _empezar_dictado(e: dict, texto: str) -> None:
+def _empezar_dictado(e: dict, texto: str, ya_dicho: bool = False) -> None:
     """Una frase dicha o escrita de corrido: se separa en campos y queda una tarjeta para verificar antes de seguir."""
     import dictado
-    _snap(e)
-    e["hist"].append(("yo", texto))
+    if not ya_dicho:
+        _snap(e)
+        e["hist"].append(("yo", texto))
     r = dictado.entender(texto, _buscar)
     e.update(dict=r, paso="verificar", sugeridos=[], editando=None)
     e["hist"].append(("bot", "Entendí esto 👇 Verificalo: si algo está mal, tocá ✏️ o decime la corrección (por ejemplo «no, " + ("fueron 20 horas de feriados" if r.get("clase") == "haberes" else "el físico es 5") + "»)."))
@@ -1192,7 +1194,12 @@ def _tarjeta(e: dict) -> str:
     r = e["dict"]
     if r.get("clase") == "haberes":
         return _tarjeta_haberes(r)
-    filas = [f"<b>{TIPO_DICTADO.get(r['tipo'], '❓ Qué es: falta decirlo')}</b>"]
+    if r.get("tipo"):
+        filas = [f"📍 Lo voy a cargar en: <b>{TIPO_DICTADO[r['tipo']]}</b>"]
+    elif r.get("duda_tipos"):
+        filas = ["❓ <b>¿Es " + " o ".join(TIPO_DICTADO[t].split(" ", 1)[1].lower() for t in r["duda_tipos"]) + "?</b> Tocá una opción para cargarlo."]
+    else:
+        filas = ["❓ <b>¿Dónde lo cargo?</b> Tocá una opción."]
     falta = "<i>❓ falta</i>"
     for n, it in enumerate(r["items"], 1):
         pref = f"{n}) " if len(r["items"]) > 1 else ""
@@ -1236,7 +1243,7 @@ def _tarjeta_haberes(r: dict) -> str:
     import html as _h
 
     import dictado
-    f = ["<b>💰 Diferencia en haberes / horas extras</b>",
+    f = ["📍 Lo voy a cargar en: <b>💰 Reclamo de haberes</b>",
          f"🗓️ Recibo de <b>{dictado.nombre_periodo(r['periodo'])}</b>" + ("" if r.get("periodo_dicho") or r.get("periodo_recibo") else " <i>(lo puse por la fecha de hoy)</i>"),
          f"El recibo dice: <b>{r['recibo'] if r.get('recibo') is not None else '❓'}</b> horas extras"]
     det = []
@@ -1461,8 +1468,9 @@ def _tarjeta_botones(e: dict) -> None:
         _botones_haberes(e)
         return
     if not r.get("tipo"):
-        cols = st.columns(3)
-        for col, (t, rot) in zip(cols, TIPO_DICTADO.items()):
+        opciones = {t: TIPO_DICTADO[t] for t in r.get("duda_tipos") or TIPO_DICTADO}
+        cols = st.columns(len(opciones))
+        for col, (t, rot) in zip(cols, opciones.items()):
             col.button(rot, key=f"chat_g_dt_{t}", width="stretch", on_click=_tipo_dictado, args=(t,))
     for i, it in enumerate(r["items"]):
         for j, z in enumerate(it.get("candidatos", [])):
@@ -1508,7 +1516,27 @@ def _al_enter(persona: dict) -> None:
         st.session_state["chat_g_txt"] = ""
         return
     import dictado as _dic_mod
+    if e["paso"] == "tipo" and not e.get("libre") and (libre := _dic_mod.tipo_libre(texto)):
+        clave, mensaje = libre  # "tengo una sugerencia: ...": ya se sabe el tipo, se salta el menú
+        tipo = next((t for t in _tipos() if clave in t.lower() or (clave == "zafiro" and "zafiro" in t.lower())), None)
+        if tipo and tipo not in _con_productos():
+            _snap(e)
+            e["hist"].append(("yo", texto))
+            e["tipo"], e["prod"], e["items"], e["mensaje"] = tipo, {}, [], mensaje
+            _resumir(e)
+            st.session_state["chat_g_txt"] = ""
+            return
     manual = st.session_state.pop("chat_g_envio_manual", False)
+    if e["paso"] == "tipo" and not e.get("duda") and len(texto.split()) >= 3 and not texto.strip().isdigit():
+        dest = _dic_mod.destino(texto, _buscar)
+        if dest == "haberes":
+            _empezar_dictado(e, texto)
+            st.session_state["chat_g_txt"] = ""
+            return
+        if dest.startswith("duda:") and (set(dest[5:].split("|")) - {"faltante", "sobrante", "reposicion"} or dest == "duda:otro"):
+            _preguntar_destino(e, texto, dest[5:].split("|"))
+            st.session_state["chat_g_txt"] = ""
+            return
     if e["paso"] in ("tipo", "producto") and _dic_mod.parece(texto, e["paso"]) and (e["paso"] == "tipo" or manual or len(texto.split()) >= 8):
         _empezar_dictado(e, texto)  # en "producto" la pausa al escribir dispara una búsqueda: la frase entra con ➤ o ya larga
         st.session_state["chat_g_txt"] = ""
@@ -1551,6 +1579,40 @@ def _otro_producto() -> None:
     e.setdefault("items", []).append(e["prod"])
     e["prod"], e["sugeridos"], e["paso"] = {}, [], "producto"
     e["hist"].append(("bot", f"➕ Sumado ({len(e['items'])}). ¿Qué otro artículo es? Escribí el nombre, el ID o el código de barras, o sacale una foto 📷."))
+
+
+ROTULO_DESTINO = {"faltante": "🚫 Faltante", "sobrante": "➕ Sobrante", "reposicion": "📦 Reposición", "haberes": "💰 Haberes / horas",
+                  "otro": "📝 Otro", "sugerencia": "💡 Sugerencia", "insumos": "🧴 Insumos", "zafiro": "🖥️ Datos clientes Zafiro"}
+
+
+def _preguntar_destino(e: dict, texto: str, opciones: list[str]) -> None:
+    """No se sabe dónde cargarlo: se pregunta con botones y se guarda lo dictado (no se adivina)."""
+    _snap(e)
+    e["hist"].append(("yo", texto))
+    e["duda"] = {"texto": texto, "opciones": opciones}
+    nombres = " o ".join(ROTULO_DESTINO[o].split(" ", 1)[1].lower() for o in opciones[:3])
+    e["hist"].append(("bot", f"No estoy seguro dónde cargarlo: ¿es {nombres}? Tocá una opción y no se pierde lo que dijiste."))
+
+
+def _duda_elegir(opcion: str) -> None:
+    e = st.session_state[CLAVE]
+    duda = e.pop("duda", None)
+    if not duda:
+        return
+    texto = duda["texto"]
+    if opcion == "menu":
+        e["hist"].append(("bot", MENU_CORTO))
+    elif opcion in ("faltante", "sobrante", "reposicion"):
+        _empezar_dictado(e, texto, ya_dicho=True)
+        e["dict"]["tipo"] = opcion
+        e["dict"].pop("duda_tipos", None)
+    elif opcion == "haberes":
+        _empezar_dictado(e, texto, ya_dicho=True)
+    else:
+        tipo = next((t for t in _tipos() if opcion in t.lower()), None)
+        if tipo:
+            e["tipo"], e["prod"], e["items"], e["mensaje"] = tipo, {}, [], texto
+            _resumir(e)
 
 
 def _libre_si() -> None:
@@ -1737,7 +1799,7 @@ def flotante(persona: dict | None, gente: list | None = None) -> bool:
         except Exception:
             n = 0
         st.markdown(_estilo() + (f'<style>.st-key-chat_flotante button::before {{ content: "🔔 {n}"; position: absolute; right: -8px; top: -9px; '
-                                 'background: #DC2626; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size: .75rem; font-weight: 800; '
+                                 'background: #DC2626; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size:1rem; font-weight: 800; '
                                  'padding: 0 .4rem; line-height: 1.3; z-index: 2; }</style>' if n else ""), unsafe_allow_html=True)
         import streamlit.components.v1 as components
         components.html(SCRIPT_ICONO_QUIETO, height=0)
@@ -1831,6 +1893,10 @@ def _chat_adentro(e: dict, persona: dict, ajena: bool = False, dueno: str = "") 
         elif e["paso"] == "verificar" and e.get("dict"):
             st.markdown(_tarjeta(e), unsafe_allow_html=True)
             _tarjeta_botones(e)
+        elif e["paso"] == "tipo" and e.get("duda"):
+            for o in e["duda"]["opciones"][:3]:
+                st.button(ROTULO_DESTINO[o], key=f"chat_g_dd_{o}", width="stretch", on_click=_duda_elegir, args=(o,))
+            st.button("📋 Elegir del menú", key="chat_g_dd_menu", width="stretch", on_click=_duda_elegir, args=("menu",))
         elif e["paso"] == "tipo" and e.get("libre"):
             st.button("✅ Sí, mandarlo como Otro", key="chat_g_libre_si", width="stretch", on_click=_libre_si)
             st.button("↩️ No, elegir una opción", key="chat_g_libre_no", width="stretch", on_click=_libre_no)

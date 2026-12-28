@@ -35,7 +35,7 @@ ANIMACIONES = [
       .an-cruz i:nth-child(1) { left: 1.55rem; top: 0; width: 1.3rem; height: 4.4rem; }
       .an-cruz i:nth-child(2) { left: 0; top: 1.55rem; width: 4.4rem; height: 1.3rem; }
       .an-gorro { position: absolute; left: 50%; top: 12%; margin-left: -2rem; font-size: 3.3rem; transform-origin: 20% 90%; animation: an-gorro 1s ease-in-out infinite; }
-      .an-nieve { position: absolute; top: -1rem; font-size: .9rem; animation: an-cae 2.4s linear infinite; }
+      .an-nieve { position: absolute; top: -1rem; font-size:1rem; animation: an-cae 2.4s linear infinite; }
       @keyframes an-late { 50% { transform: scale(1.12); } }
       @keyframes an-gorro { 0%, 100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-.5rem); } }
       @keyframes an-cae { to { transform: translateY(15rem) rotate(180deg); } }"""},

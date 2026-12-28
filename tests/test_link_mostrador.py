@@ -337,3 +337,64 @@ def test_chat_editar_tocando_una_burbuja(tmp_path, monkeypatch):
         at.button(key="chat_g_eb_si").click().run()
         e = at.session_state["chat_g"]
     assert len(e["hist"]) <= i + 1 and e["hist"][-1][0] == "bot" and "corregilo" in e["hist"][-1][1]
+
+
+def _dictar(tmp_path, monkeypatch, frase):
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia B.").run()
+    at.button(key="chat_flotante").click().run()
+    at.text_input(key="chat_g_txt").set_value(frase).run()
+    return at, at.session_state["chat_g"]
+
+
+def test_dictado_natural_faltante_sobrante_reposicion(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "Cargá en faltantes Bayaspirina por 30, en Zafiro hay 7 y físico 3")
+    it = e["dict"]["items"][0]
+    assert e["paso"] == "verificar" and e["dict"]["tipo"] == "faltante" and it["nombre"].startswith("BAYASPIRINA") and it["faltan"] == 4
+    at, e = _dictar(tmp_path, monkeypatch, "Anotame un sobrante de Bayaspirina por 30, en Zafiro 3 y físico 7")
+    assert e["dict"]["tipo"] == "sobrante" and e["dict"]["items"][0]["sobran"] == 4
+    at, e = _dictar(tmp_path, monkeypatch, "Pedí reposición de Bayaspirina por 30")
+    assert e["dict"]["tipo"] == "reposicion" and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA")
+
+
+def test_dictado_natural_nombre_con_varias_presentaciones_y_dato_que_falta(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "Me falta Bayaspirina")
+    assert e["paso"] == "verificar" and e["dict"]["tipo"] == "faltante" and e["dict"]["items"][0]["estado"] == "elegir"
+    import dictado
+    assert dictado.pendientes(e["dict"])  # pregunta lo que falta, sin perder lo dictado
+
+
+def test_dictado_natural_haberes_sugerencia_e_insumos(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "Tengo un reclamo de haberes, me figuran 12 horas extras, trabajé 32, 16 de domingos y 16 de feriados")
+    assert e["dict"]["clase"] == "haberes" and e["dict"]["dif"] == 20
+    at, e = _dictar(tmp_path, monkeypatch, "Tengo una sugerencia: poner más sillas en la espera")
+    assert e["paso"] == "confirmar" and "Sugerencia" in e["tipo"] and e["mensaje"] == "poner más sillas en la espera"
+    at, e = _dictar(tmp_path, monkeypatch, "Pedido de insumos: bolsas chicas y cinta")
+    assert e["paso"] == "confirmar" and "insumos" in e["tipo"].lower() and e["mensaje"].startswith("bolsas chicas")
+
+
+def test_dictado_natural_sin_tipo_claro_pregunta_el_tipo_sin_perder_lo_dictado(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "Bayaspirina por 30, en Zafiro hay 7 y físico 3")
+    assert e["paso"] == "verificar" and e["dict"]["tipo"] in (None, "faltante") and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA")
+
+
+def test_dictado_con_duda_de_tipo_pregunta_con_botones_sin_perder_lo_dictado(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "Falta Bayaspirina por 30, pedí más")
+    assert e["paso"] == "verificar" and e["dict"]["tipo"] is None and set(e["dict"]["duda_tipos"]) == {"faltante", "reposicion"}
+    assert at.button(key="chat_g_dt_faltante") and at.button(key="chat_g_dt_reposicion") and "chat_g_dt_sobrante" not in [b.key for b in at.button]
+    at.button(key="chat_g_dt_reposicion").click().run()
+    e = at.session_state["chat_g"]
+    assert e["dict"]["tipo"] == "reposicion" and e["dict"]["items"][0]["nombre"].startswith("BAYASPIRINA")
+
+
+def test_chat_pregunta_donde_cargar_con_botones_y_no_pierde_lo_dictado(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "Germán, ¿cuándo cobramos?")
+    assert e["duda"]["opciones"] == ["haberes", "otro"] and at.button(key="chat_g_dd_haberes") and at.button(key="chat_g_dd_otro")
+    at.button(key="chat_g_dd_otro").click().run()
+    e = at.session_state["chat_g"]
+    assert e["paso"] == "confirmar" and "Otro" in e["tipo"] and "cobramos" in e["mensaje"]
+
+
+def test_chat_ausencia_no_se_carga_como_faltante(tmp_path, monkeypatch):
+    at, e = _dictar(tmp_path, monkeypatch, "faltó Silvia hoy")
+    assert e["paso"] == "confirmar" and "Otro" in e["tipo"]
