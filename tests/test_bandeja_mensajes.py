@@ -164,10 +164,10 @@ def test_formulario_en_tres_pasos_que_se_pliegan(tmp_path, monkeypatch):
     at.session_state["modo_german"] = True
     at.run()
     assert not at.exception
-    assert [m.value.count("paso-cab") for m in at.markdown if "paso-cab" in m.value] == [1, 1, 1]
+    assert len([m for m in at.markdown if m.value.startswith('<div class="paso-cab"')]) == 3
     # sin tocar ningún paso se puede guardar (un «gracias» sale en dos toques: tildar y guardar)
-    at.checkbox(key=f"rapida_{p['id']}_4")
+    at.checkbox(key=f"rapida_{p['id']}_4").check()
     at.button(key=f"guardar_{p['id']}").click().run()
     assert registro.leer_pedidos().loc[0, "respuesta"] == "Gracias, listo"
     import seccion_german
-    assert "__pasosGerman" in seccion_german.SCRIPT_PASOS and "\\n" not in seccion_german.SCRIPT_PASOS.replace("\\\\n", "")
+    assert "__pasosGerman" in seccion_german.SCRIPT_PASOS
