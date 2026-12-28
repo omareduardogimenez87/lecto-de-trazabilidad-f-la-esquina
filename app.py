@@ -5207,7 +5207,8 @@ def seccion_tablero() -> None:
         _vades: dict = {}
         for _n, _c in todos_los_vademecum():
             _vades.setdefault(_n, []).append(_c)
-        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron(), solo_experiencia=perfiles.yo(PERFIL) == "Germán")
+        tablero.mostrar(_ofs, _vades, _hoy, clave_del_padron(), solo_experiencia=perfiles.yo(PERFIL) == "Germán",
+                        pie=lambda: f"⏱ Servidor: {time.perf_counter() - _INICIO_PASADA:.2f} s · Lecturas a Google desde que se abrió la app: {registro.LECTURAS_GOOGLE}")
 
 
 def seccion_experiencia() -> None:

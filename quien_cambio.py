@@ -70,8 +70,8 @@ def linea(f) -> str:
     return f"🕒 **{cuando}** · **{t(f['usuario'])}** · {t(f['accion'])}  \n{producto}  \n{cambio}"
 
 
-def mostrar(donde: str = "omar") -> None:
-    with st.expander("🕵️ Trazabilidad de precios", key=f"quien_cambio_{donde}"):
+def mostrar(donde: str = "omar", abierto: bool = False) -> None:
+    with st.expander("🕵️ Trazabilidad de precios", key=f"quien_cambio_{donde}", expanded=abierto):
         k = f"cambios_periodo_{donde}"
         if not st.session_state.get(k):
             st.session_state[k] = "hoy"

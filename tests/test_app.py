@@ -1975,6 +1975,13 @@ def test_perfil_omar_abre_el_tablero_y_los_demas_no_lo_ven():
         at.session_state["tab_tema"] = tema
         at.run()
         assert not at.exception, tema
+    for tema in tablero.CARGAS:  # cada tema con carga tiene su botón y, al tocarlo, abre el cargador sin romper
+        at.session_state["tab_tema"] = tema
+        at.run()
+        assert f"tab_cargar_{tema}" in [b.key for b in at.button], tema
+        at.button(key=f"tab_cargar_{tema}").click().run()
+        assert not at.exception, tema
+        at.session_state[f"tab_cargando_{tema}"] = False
     for clave in ("mostra", "farma", "perfu"):
         otro = _entrar(_con_perfiles(), clave)
         assert "btn_modo_tablero" not in [b.key for b in otro.button]
@@ -1992,6 +1999,7 @@ def test_german_ve_los_temas_del_tablero_para_mirar_sin_cargar_ni_drive():
         at.run()
         assert not at.exception, tema
         assert not any("Cargar" in str(e.label) for e in at.expander), tema
+        assert not any((b.key or "").startswith("tab_cargar_") for b in at.button), tema
 
 
 def test_pantalla_equipo_no_se_actualiza_sola_sin_precio_a_la_vista():
