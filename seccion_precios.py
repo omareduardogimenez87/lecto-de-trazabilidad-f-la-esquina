@@ -31,7 +31,7 @@ import animacion
 import links_propios
 from cache_seguro import cache_objetos
 
-from lector import bonos, carteles, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, turnos, zafiro
+from lector import bonos, carteles, linea_por_rubro, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, turnos, zafiro
 from lector.ofertas import Oferta
 
 AVISO_DIAS = 2  # avisar cuando falten estos días (o menos) para que venza el período
@@ -489,7 +489,8 @@ def _oferta_de_marca(producto: str, precio: float | None) -> Oferta | None:
     return max(mejores, key=lambda o: o.descuento, default=None)
 
 
-def oferta_de_linea(laboratorio: str, producto: str = "", precio: float | None = None) -> Oferta | None:
+def oferta_de_linea(laboratorio: str, producto: str = "", precio: float | None = None,
+                    presentacion: str = "") -> Oferta | None:
     """La oferta "Toda la línea / Todas las referencias" vigente de ese laboratorio (la de más %), si hay. Va por el
     nombre del laboratorio (ej. ENA 30%, Edu 15/12/2026: Zafiro la aplica a todos sus productos)."""
     marca = _oferta_de_marca(producto, precio) if producto else None
@@ -498,8 +499,17 @@ def oferta_de_linea(laboratorio: str, producto: str = "", precio: float | None =
         return marca
     word, excel = listas(solo_leer=True)
     dia = hoy()
-    candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
-                  and o.precio is None and o.precio_oferta is None and _lab_plano(o.producto) == lab]
+    if lab in linea_por_rubro.LABS_POR_RUBRO:
+        # Algabo (Edu, 28/12/2026): el 50% va por rubro del Excel, no a todo el laboratorio (el alcohol en gel, los
+        # pañales o Vais no tienen oferta). Lo dudoso queda sin oferta hasta que Edu lo confirme.
+        rubro, _estado, _motivo = linea_por_rubro.clasificar(f"{producto} {presentacion}".strip())
+        candidatas = [o for o in word + excel if rubro and not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
+                      and o.precio is None and o.precio_oferta is None
+                      and any(_lab_plano(o.producto).startswith(m) for m in linea_por_rubro.MARCAS)
+                      and linea_por_rubro.rubro_de_oferta(o.rubro) == rubro]
+    else:
+        candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
+                      and o.precio is None and o.precio_oferta is None and _lab_plano(o.producto) == lab]
     if lab in bonos.DESCUENTO_LABORATORIO:  # descuento fijo de todo el laboratorio (ej. Domínguez 35%)
         candidatas.append(Oferta(id="", producto=laboratorio.strip(), presentacion="Todos sus productos", codigo="",
                                  laboratorio=laboratorio, oferta="Descuento", descuento=bonos.DESCUENTO_LABORATORIO[lab],
@@ -515,7 +525,7 @@ def oferta_sin_oferta(codigo: str, producto: str, presentacion: str, laboratorio
     Vale Salud le hace descuento (código exacto del vademécum), va como oferta con el MAYOR % (un solo descuento,
     Edu, 15/12/2026); si no, como cartel de precio regular."""
     pct_vale = _vale_salud().get(str(codigo).lstrip("0"))
-    linea = oferta_de_linea(laboratorio, producto, precio)
+    linea = oferta_de_linea(laboratorio, producto, precio, presentacion)
     base = dict(id="", producto=producto, presentacion=presentacion, codigo=codigo, laboratorio=laboratorio,
                 precio=float(precio))
     fijo = bonos.DESCUENTO_CODIGO.get(str(codigo).lstrip("0"))
@@ -541,7 +551,7 @@ def con_vale_salud(o: Oferta | None) -> Oferta | None:
         return o
     z = zafiro.ficha(o.codigo) or {}
     pct_vale = _vale_salud().get(str(o.codigo).lstrip("0"), 0)
-    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio, o.producto, regular)
+    linea = oferta_de_linea(z.get("laboratorio") or o.laboratorio, o.producto, regular, o.presentacion)
     pct_vale = max(pct_vale, bonos.DESCUENTO_CODIGO.get(str(o.codigo).lstrip("0"), 0))
     if max(pct_vale, linea.descuento if linea else 0) > carteles.beneficio(o):
         return oferta_sin_oferta(o.codigo, o.producto, o.presentacion, z.get("laboratorio") or o.laboratorio, regular)

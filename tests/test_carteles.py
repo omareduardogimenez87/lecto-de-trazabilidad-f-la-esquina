@@ -1409,3 +1409,48 @@ def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
     assert not at.exception
     assert any("Última carga: Cargados el 26/12" in m.value for m in at.markdown)
     assert at.dataframe
+
+
+def test_algabo_50_solo_en_sus_rubros(monkeypatch):
+    """Edu, 28/12/2026: el 50% de Algabo va por rubro (capilares, dentales, dermo masivo, jabones); el alcohol en gel
+    (primeros auxilios), pañales o Vais no tienen oferta; lo dudoso queda sin oferta hasta confirmar."""
+    from datetime import date
+    import seccion_precios
+    from lector import linea_por_rubro
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 28))
+
+    def oferta(desc, precio=3000.0):
+        return seccion_precios.oferta_sin_oferta("7790000000001", desc, "", "ALGABO", precio)
+
+    assert oferta("ALGABO SH COCO Y LECHE X400").descuento == 0.5          # capilares
+    assert oferta("ALGABO enjuague bucal 500").descuento == 0.5            # dentales
+    assert oferta("ALGABO enj bucal s/alcohol 250").descuento == 0.5       # no es alcohol en gel
+    assert oferta("ALGABO CREMA AVENA-KARITE 200").descuento == 0.5        # dermo masivo
+    assert oferta("ALGABO JAB DE TOCADOR CREAM 80").descuento == 0.5       # jabones
+    for desc in ("ALGABO ULTRA SANITI GEL 75", "ALGABO SALLY ALCOHOL GEL PERF 75", "ALGABO HISOPOS TUBO 100",
+                 "ALGABO BABY PANALES M X 16", "ALGABO Vais limpiavidrios gatillo 500", "ALGABO BABY COLONIA SUAVE BRISA 200"):
+        o = oferta(desc)
+        assert not o.descuento and o.origen == "precio", desc
+    assert linea_por_rubro.clasificar("ALGABO ULTRA SANITI GEL 75")[1] == "sin"
+    assert linea_por_rubro.clasificar("ALGABO BABY COLONIA SUAVE BRISA 200")[1] == "dudoso"
+
+
+def test_algabo_sin_oferta_a_retirar():
+    from datetime import date
+    from lector import carteles
+    grupos = dict(carteles.retirar_por_fecha([], carteles.tanda_anterior(), date(2026, 12, 28), 3))
+    nombres = grupos[date(2026, 12, 28)]
+    assert any("ULTRA SANITI GEL 75" in n for n in nombres)
+    assert any(n.startswith("ALGABO SIN OFERTA: línea Vais") for n in nombres)
+def test_todo_artículo_de_la_lista_sale_por_su_propio_codigo():
+    """Edu (28/12/2026): por nombre salía y por código no. Cada código de la lista debe encontrarse, con o sin ceros
+    adelante, y los artículos con stock de fecha vieja están (sin precio) para que el código los reconozca."""
+    import csv
+    from lector import zafiro
+    with open(zafiro.ARCHIVO, encoding="utf-8") as f:
+        filas = list(csv.DictReader(f))
+    assert [r["ean"] for r in filas if not zafiro.ficha(r["ean"])] == []
+    assert zafiro.ficha("0000077964359")["producto"] == zafiro.ficha("77964359")["producto"]
+    assert zafiro.buscar("7791 2742 00472") == zafiro.buscar("7791274200472") != []
+    sin_precio = zafiro.ficha("7791274197185")  # Algabo shampoo, en stock pero con precio de 2024: se reconoce, sin precio
+    assert sin_precio and sin_precio["precio"] is None
