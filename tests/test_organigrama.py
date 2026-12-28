@@ -49,7 +49,7 @@ def test_antiguedad_y_tarjetas():
     assert o.antiguedad("2026-10-01", hoy) == "2 meses" and o.antiguedad("2026-12-20", hoy) == "Nuevo"
     assert o.antiguedad("", hoy) == "" and o.antiguedad("basura", hoy) == ""
     d = o.datos_tarjetas(o._ejemplo(), "Omar")
-    assert d["raiz"] is not None and len(d["nodos"]) == 9 and d["yo"] is None
+    assert d["raiz"] is not None and len([n for n in d["nodos"] if not n["grupo"]]) == len(o._ejemplo()) and d["yo"] is None
     d2 = o.datos_tarjetas([F("A"), F("B"), F("C", "A")], "")
     assert d2["raiz"] == -1 and any(n["id"] == -1 for n in d2["nodos"])
     assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "jefe2", "av", "falta", "sin_ant", "conf", "con", "rol", "raw", "sector", "vj", "grupo"}  # sin otros datos
