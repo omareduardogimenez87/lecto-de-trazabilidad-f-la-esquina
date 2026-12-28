@@ -61,7 +61,7 @@ def test_base_real_sin_avisos_y_con_faltantes():
     assert est["avisos"] == [] and len(est["raices"]) == 1
     d = o.datos_tarjetas(filas, "Omar", editor=True)
     por = {n["nombre"]: n for n in d["nodos"]}
-    assert por["Débora ❓"]["falta"] == ["nombre"] and por["Germán Ibarra"]["conf"]
+    assert por["Débora ❓"]["falta"] == ["nombre"] and not por["Germán Ibarra"]["conf"]
     assert por["Marcelo Santiago"]["sin_ant"] and not o.datos_tarjetas(filas, "Germán")["nodos"][0]["sin_ant"]  # el ❓ de antigüedad es solo de Omar
     assert o.camino(est, o._clave("Omar Giménez"))[-1] == "Marcelo Santiago"
     texto = open(o.ARCHIVO, encoding="utf-8").read().lower()
