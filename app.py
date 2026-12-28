@@ -4293,7 +4293,7 @@ def resumen_del_producto(pregunta: str, encontradas: list, en_cajon: list) -> No
     texto = "📋 **Lo que hay cargado de este producto:** " + " · ".join(figura)
     if no_figura:
         texto += f"  \nNo figura en: {', '.join(no_figura)}."
-    texto += "  \nPAMI y OSDOP no tienen vademécum cargado: PAMI se consulta en Alfabeta."
+    texto += "  \nPAMI no tiene vademécum cargado: se consulta en Alfabeta."
     st.info(texto)
     marca = vademecum.marca_corta(next(iter(obras.values()), vademecum.Cobertura(pregunta, "", "", "")))
     s_m = "-".join(re.findall(r"[a-z0-9]+", consultas.normalizar(marca)))
