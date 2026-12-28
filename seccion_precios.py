@@ -3477,6 +3477,10 @@ _CIELO_ESTILO = """<style>
 #cielo .cl-rayo { position:absolute; inset:0; background:#fff; opacity:0; animation:cl-rayo 6s linear infinite; }
 #vista-reloj.oscuro #f, #vista-reloj.oscuro #h, #vista-reloj.oscuro #s, #vista-reloj.oscuro #c, #vista-reloj.oscuro #te { color:#eef3ff !important; text-shadow:0 1px 3px rgba(0,0,0,.45); }
 #vista-reloj #t { background: rgba(255,255,255,.86); border-radius: 10px; padding: 2px 8px; }
+#vista-reloj #f, #vista-reloj #h, #vista-reloj #s { background: rgba(255,255,255,.8); border-radius: 8px; padding: 0 6px; }
+#vista-reloj #f { color:#263238 !important; display: inline-block; padding: 0 8px 0 11px; font-size:16px !important; }
+#vista-reloj #h { color:#0b4650 !important; } #vista-reloj #s { color:#37474f !important; }
+#vista-reloj.oscuro #f, #vista-reloj.oscuro #h, #vista-reloj.oscuro #s { background: rgba(8,18,40,.62); color:#eef3ff !important; }
 #vista-reloj #tc { color:#A8470A !important; }
 #vista-reloj.oscuro #t { background: rgba(8,18,40,.62); }
 #vista-reloj.oscuro #tc { color:#FFD9A8 !important; }

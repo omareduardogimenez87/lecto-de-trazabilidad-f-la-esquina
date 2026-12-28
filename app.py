@@ -529,8 +529,10 @@ ESTILO_ESCALA = """<style>
 [data-testid="stMain"] [data-testid="stAlert"], [data-testid="stMain"] [data-testid="stExpander"] details,
 [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]:has(> [data-testid="stVerticalBlock"] [data-testid="stMarkdownContainer"]),
 [data-testid="stMain"] .respuesta-principal, [data-testid="stMain"] [data-testid="stCode"] { background-color: rgba(255,255,255,.95) !important; }
-[data-testid="stMain"] [data-testid="stMarkdownContainer"]:not(:has(style:only-child)):has(p, li, small) { background: rgba(255,255,255,.88); border-radius: .5rem; padding: .05rem .4rem; }
-[data-testid="stMain"] [data-testid="stCaptionContainer"] { background: rgba(255,255,255,.88); border-radius: .5rem; padding: .1rem .4rem; }
+/* El cielo de fondo (luna, sol, nubes) queda DETRÁS del contenido y no encima. */
+[data-testid="stMain"] { position: relative; z-index: 1; }
+/* Todo el recuadro del Asistente (buscador y resultados) es UNA tarjeta casi opaca, no parches por texto. */
+.st-key-consultas { background-color: rgba(255,255,255,.96) !important; }
 [data-testid="stMain"] [data-testid="stCaptionContainer"], [data-testid="stMain"] [data-testid="stCaptionContainer"] p { color: #374151 !important; }
 [data-testid="stMain"] [data-testid="stBaseButton-secondary"] { background-color: rgba(255,255,255,.95); }
 /* El ícono flotante de Germán no tapa el final de la página. */
