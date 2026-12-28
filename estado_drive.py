@@ -27,12 +27,26 @@ _cache: dict = {"datos": None, "hora": 0.0, "hilo": None}
 
 
 # ---- anotar eventos de fotos ---------------------------------------------------------------------------------------
-def anotar(evento: str) -> None:
-    """Anota 'ok' (foto en Drive) o 'planilla' (Drive no respondió y cayó a la planilla). Nunca frena el guardado."""
+SINCRONO = False  # solo las pruebas lo ponen en True
+
+
+def _anotar_ahora(evento: str, ahora: str) -> None:
     try:
         import fotos_reportes
-        ahora = registro.ahora().strftime("%Y-%m-%d %H:%M:%S")
         fotos_reportes._agregar_filas([[ID_ESTADO, ahora, evento]])
+    except Exception:
+        pass  # anotar es un extra: si falla, no pasa nada
+
+
+def anotar(evento: str) -> None:
+    """Anota 'ok' (foto en Drive) o 'planilla' (Drive no respondió y cayó a la planilla). Va en segundo plano y nunca
+    frena ni rompe el guardado: el reporte se envía igual y sin demora."""
+    try:
+        ahora = registro.ahora().strftime("%Y-%m-%d %H:%M:%S")
+        if SINCRONO:
+            _anotar_ahora(evento, ahora)
+        else:
+            threading.Thread(target=_anotar_ahora, args=(evento, ahora), daemon=True).start()
     except Exception:
         pass
 

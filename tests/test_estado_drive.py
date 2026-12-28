@@ -88,3 +88,43 @@ def test_la_tarjeta_no_frena_y_se_completa(monkeypatch):
     assert ed._cache["datos"]["copia"] == "2026-12-28"
     at = AppTest.from_function(app, default_timeout=30).run()
     assert not at.exception and any("Estado de Drive" in m.value for m in at.markdown)
+
+
+def test_las_fotos_que_ya_estaban_se_leen_igual_con_filas_de_estado(monkeypatch):
+    grande, _ = fr.preparar(base64.b64decode(_foto()))
+    fr._leer_trozos.clear()
+    fr.guardar("viejo", grande)  # sin Drive: queda en la pestaña
+    ed.anotar("ok")
+    ed.anotar("planilla")
+    fr._leer_trozos.clear()
+    assert fr.leer("viejo", fr.MARCA) == base64.b64decode(grande)
+    assert fr.recibos_sin_borrar(["viejo"]) == 0 and fr.borrar_recibos(["viejo"]) == 0
+    assert len(ed._eventos()) == 2
+
+
+def test_si_falla_anotar_el_reporte_se_envia_igual(monkeypatch):
+    import time
+    fd.configurar("https://script.google.com/x", "k")
+    monkeypatch.setattr(fd, "_llamar", lambda d: {"ok": True, "id": "z"})
+    monkeypatch.setattr(fr, "_agregar_filas_estado_roto", None, raising=False)
+    original = fr._agregar_filas
+
+    def roto(filas):
+        if filas and filas[0][0] == ed.ID_ESTADO:
+            raise OSError("la planilla no responde")
+        return original(filas)
+
+    monkeypatch.setattr(fr, "_agregar_filas", roto)
+    grande, _ = fr.preparar(base64.b64decode(_foto()))
+    assert fr.guardar("r1", grande) == fr.MARCA  # el guardado termina bien aunque anotar falle
+
+    def lento(filas):
+        time.sleep(3)
+        return original(filas)
+
+    monkeypatch.setattr(ed, "SINCRONO", False)
+    monkeypatch.setattr(fr, "_agregar_filas", lento)
+    t = time.time()
+    ed.anotar("ok")
+    assert time.time() - t < 0.5  # anotar no hace esperar
+    time.sleep(3.3)  # que el hilo termine antes de que se borre el archivo de la prueba
