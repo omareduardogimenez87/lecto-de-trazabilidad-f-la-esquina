@@ -96,6 +96,13 @@ def calcular(hoy: dt.date | None = None) -> dict:
     return d
 
 
+def _fecha(iso: str) -> str:
+    """AAAA-MM-DD [HH:MM[:SS]] → DD/MM/AAAA [HH:MM]"""
+    dia, _, hora = iso.partition(" ")
+    a, m, d = dia.split("-")
+    return f"{d}/{m}/{a}" + (f" {hora[:5]}" if hora else "")
+
+
 def semaforo(d: dict) -> dict:
     """{'copia': (color, texto), 'foto': (color, texto), 'que_hacer': [pasos]}"""
     pasos = []
@@ -112,18 +119,18 @@ def semaforo(d: dict) -> dict:
         dias = (hoy - dt.date.fromisoformat(d["copia"])).days
         cuando = "hoy" if dias == 0 else "ayer" if dias == 1 else f"hace {dias} días"
         if dias > DIAS_SIN_COPIA:
-            copia = (ROJO, f"Última copia: {d['copia']} ({cuando}). Hace más de {DIAS_SIN_COPIA} días que no se copia.")
+            copia = (ROJO, f"Última copia: {_fecha(d['copia'])} ({cuando}). Hace más de {DIAS_SIN_COPIA} días que no se copia.")
             pasos.append("En Apps Script → Ejecuciones mirá si copiaDiaria falló; si no está el activador, agregalo (diario, 2 a 3 a. m.).")
         else:
-            copia = (VERDE, f"Última copia: {d['copia']} ({cuando}).")
+            copia = (VERDE, f"Última copia: {_fecha(d['copia'])} ({cuando}).")
         if d["aviso"]:
             pasos.append("La copia avisa pestañas nuevas sin clasificar: sumalas a PERMITIDAS o EXCLUIDAS del script.")
     if d["en_planilla"]:
         foto = (ROJO, f"{d['en_planilla']} foto(s) cayeron en la planilla porque Drive no respondió"
-                      + (f" (última en Drive: {d['foto']})." if d["foto"] else "."))
+                      + (f" (última en Drive: {_fecha(d['foto'])})." if d["foto"] else "."))
         pasos.append("Comprobá que la URL y la clave de Secrets sigan siendo las del script, y que el script esté implementado; después Reboot app.")
     elif d["foto"]:
-        foto = (VERDE, f"Última foto guardada en Drive: {d['foto'][:16]}.")
+        foto = (VERDE, f"Última foto guardada en Drive: {_fecha(d['foto'])}.")
     else:
         foto = (GRIS, "Todavía no se guardó ninguna foto en Drive.")
     return {"copia": copia, "foto": foto, "que_hacer": pasos}
