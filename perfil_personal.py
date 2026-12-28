@@ -126,6 +126,13 @@ def usar_planilla(hoja) -> None:
     _hoja = hoja
 
 
+def sin_donde_guardar() -> bool:
+    """En la nube (planilla de registros conectada) sin planilla de perfiles: los datos se perderían al reiniciar."""
+    from lector import registro
+
+    return _hoja is None and registro.en_la_nube()
+
+
 def _todas() -> list[dict]:
     if _hoja is None:
         if not ARCHIVO_LOCAL.exists():

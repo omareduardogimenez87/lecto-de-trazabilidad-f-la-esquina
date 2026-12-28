@@ -51,3 +51,13 @@ def test_mi_perfil_solo_omar_y_german(tmp_path, monkeypatch):
     for clave in ("mostra", "farma", "perfu"):
         otro = _entrar(_con_perfiles(), clave)
         assert "btn_modo_perfil" not in [b.key for b in otro.button]
+
+
+def test_en_la_nube_sin_planilla_de_perfiles_no_guarda(monkeypatch):
+    from lector import registro
+
+    monkeypatch.setattr(pp, "_hoja", None)
+    monkeypatch.setattr(registro, "en_la_nube", lambda: True)
+    assert pp.sin_donde_guardar()
+    monkeypatch.setattr(pp, "_hoja", object())
+    assert not pp.sin_donde_guardar()

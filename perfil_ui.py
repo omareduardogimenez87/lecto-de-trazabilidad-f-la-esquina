@@ -41,6 +41,9 @@ def _mis_datos(usuario: str, nombre_completo: str) -> None:
     if msg:
         (st.success if msg[0] else st.error)(msg[1])
     st.markdown(f'<div class="aviso-datos">🔒 {pp.AVISO}</div>', unsafe_allow_html=True)
+    if pp.sin_donde_guardar():  # en la nube sin planilla de perfiles: no se aceptan datos que se perderían al reiniciar
+        st.warning("Falta conectar la planilla de perfiles. Por ahora no se pueden guardar datos.")
+        return
     with st.form("perfil_form", border=False):
         nombre = st.text_input("Nombre y apellido", value=d.get("nombre") or nombre_completo)
         sucursal = st.text_input("Sucursal donde trabajo ahora", value=d.get("sucursal") or "Mitre")
@@ -120,7 +123,7 @@ def mostrar(usuario: str, nombre_completo: str) -> None:
     if usuario not in pp.USUARIOS:
         st.info("El perfil personal está en prueba solo para Omar y Germán ROC.")
         return
-    if pp._hoja is None:
+    if pp._hoja is None and not pp.sin_donde_guardar():
         st.caption("⚠️ Prueba: todavía no está conectada la planilla privada de perfiles; en la nube los datos se pierden al reiniciar.")
     if pp.URL_RECIBOS:
         st.link_button("🧾 Mis recibos de sueldo", pp.URL_RECIBOS, use_container_width=True)
