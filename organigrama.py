@@ -496,6 +496,11 @@ function tarjeta(id,clase,padre){
   const c=kids(id).length;p.appendChild(el('span','cuenta',c?'👥 '+c:''));b.appendChild(p);
   b.onclick=()=>{ if(id===sel){ const p=jefeDe(id); if(p!==null) sel=p; } else { sel=id; if(padre!==undefined&&N[id].jefe2===padre)via[id]=padre; else delete via[id]; } dibujar(true)};
   return b}
+function centrar(){
+  // Centra la tarjeta elegida. Si el cuadro todavía está angosto (recién abierto, mide 16-30 px) no hace nada: se repite al ensancharse.
+  const v=$('vista'),s=document.querySelector('.nodo.sel');
+  if(!s||v.clientWidth<s.offsetWidth+20)return;
+  v.scrollLeft=Math.max(0,s.offsetLeft-(v.clientWidth-s.offsetWidth)/2)}
 function dibujar(){
   try{sessionStorage.setItem('org_sel',sel)}catch(e){}
   const L=$('lienzo');L.textContent='';
@@ -531,8 +536,7 @@ function dibujar(){
   const sl=L.querySelector('.nodo.sel');
   if(hijos.length){const lb=L.getBoundingClientRect().left;filas[filas.length-1].style.marginLeft=(sl.getBoundingClientRect().left-lb-8)+'px'}
   tr();ajustar();L._tr=tr;
-  const s=L.querySelector('.nodo.sel');
-  if(s){const v=$('vista');v.scrollLeft=s.offsetLeft-(v.clientWidth-s.offsetWidth)/2}
+  L._manual=false;centrar();
 }
 function ficha(id){
   const n=N[id],h=$('hoja');h.textContent='';
@@ -587,7 +591,8 @@ $('b-yo').onclick=()=>{if(D.yo===null){const h=$('hoja');h.textContent='';h.appe
 $('b-todo').onclick=()=>{todo=!todo;vista()};
 function ajustar(){try{const f=window.frameElement;if(f)f.style.height=(document.documentElement.scrollHeight+8)+'px'}catch(e){}}
 $('vista').addEventListener('scroll',()=>{const L=$('lienzo');if(L&&L._tr&&!L._q){L._q=1;requestAnimationFrame(()=>{L._q=0;L._tr()})}},{passive:true});
-new ResizeObserver(()=>{ajustar();const L=$('lienzo');if(L&&L._tr)L._tr()}).observe(document.body);
+new ResizeObserver(()=>{ajustar();const L=$('lienzo');if(L&&L._tr){L._tr();if(!L._manual)centrar()}}).observe(document.body);
+['touchstart','wheel','pointerdown'].forEach(e=>$('vista').addEventListener(e,()=>{$('lienzo')._manual=true},{passive:true}));
 vista();dibujar();
 </script>"""
 

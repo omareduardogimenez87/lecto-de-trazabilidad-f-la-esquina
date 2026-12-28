@@ -591,6 +591,8 @@ _PUBLICO_SIMPLE = _PUBLICO_SIMPLE or _PRECIOS_CON_SESION
 # Edu, 19/12/2026: los scripts invisibles (iframes de alto 0) dejaban un hueco de 1 rem cada uno arriba de la pantalla
 # (en toda la app y en los links): se sacan del flujo, así el contenido sube. El reloj (iframe con alto) queda como está.
 st.markdown("<style>[data-testid='stElementContainer']:has(iframe):not(.st-key-reloj_visible [data-testid='stElementContainer']):not(.st-key-qr_cuerpo [data-testid='stElementContainer']):not(.st-key-ofertas_clientes [data-testid='stElementContainer'])"
+            # Edu, 28/12/2026: el Organigrama y el Marcaje son iframes CON contenido: sin esta excepción quedaban de 16 px de ancho (vacíos)
+            ":not(.st-key-cuerpo_organigrama [data-testid='stElementContainer']):not(.st-key-cuerpo_marcaje [data-testid='stElementContainer'])"
             " { position: absolute; width: 0; height: 0; overflow: hidden; margin: 0; }"
             # Lo mismo con los bloques que solo traen un <style> (alto 0 pero cada uno suma el hueco): ~80 px arriba (Edu, 19/12).
             "[data-testid='stElementContainer']:has(> [data-testid='stMarkdown'] [data-testid='stMarkdownContainer'] > style:only-child)"
