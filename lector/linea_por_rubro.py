@@ -17,12 +17,14 @@ import re
 from .ofertas import normalizar
 
 # Laboratorios (nombre plano de Zafiro) cuya oferta de línea va por rubro.
-LABS_POR_RUBRO = ("algabo",)
+LABS_POR_RUBRO = ("algabo", "ena")
 
 CAPILARES, DENTALES, DERMO, JABONES = "Capilares", "Dentales", "Dermo - Dermo Masivo", "Jabones"
 PROTECCION = "Proteccion Femenina"
 # Marcas del laboratorio que tienen su propia oferta en el Excel (además de "ALGABO").
 MARCAS = ("algabo", "asana", "go to be")
+NUTRICION = "Alimentos - Nutricion"
+MARCAS_DE = {"algabo": MARCAS, "ena": ("ena",)}
 
 # Sin oferta con seguridad (no entran en ningún rubro con oferta).
 _SIN = [
@@ -47,9 +49,13 @@ _CON = [
 _INFANTIL = r"baby|kids|set |spider|avengers|frozen|hello kitt|paw patrol|star wars|zombies|turtles|toy story|el 10|sally"
 
 
-def clasificar(descripcion: str) -> tuple[str, str, str]:
+def clasificar(descripcion: str, lab: str = "algabo") -> tuple[str, str, str]:
     """(rubro con oferta o "", estado "con"/"sin"/"dudoso", motivo)."""
     d = normalizar(descripcion or "")
+    if lab == "ena":  # ENA: nutrición deportiva y suplementos llevan el 30%; los shakers (accesorios) no
+        if re.search(r"shaker", d):
+            return "", "sin", "Accesorios (shakers)"
+        return NUTRICION, "con", NUTRICION
     for motivo, patron in _SIN:
         if re.search(patron, d):
             return "", "sin", motivo
@@ -63,7 +69,7 @@ def clasificar(descripcion: str) -> tuple[str, str, str]:
 def rubro_de_oferta(rubro_excel: str) -> str:
     """El rubro del Excel de comercial ("Dermo - Dermo Masivo", "Capilares"...) en la misma forma que clasificar()."""
     r = normalizar(rubro_excel or "")
-    for rubro, clave in ((CAPILARES, "capilar"), (DENTALES, "dental"), (JABONES, "jabon"), (DERMO, "dermo"),
+    for rubro, clave in ((NUTRICION, "nutricion"), (CAPILARES, "capilar"), (DENTALES, "dental"), (JABONES, "jabon"), (DERMO, "dermo"),
                          (PROTECCION, "proteccion")):
         if clave in r:
             return rubro

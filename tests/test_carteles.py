@@ -1454,3 +1454,14 @@ def test_todo_artículo_de_la_lista_sale_por_su_propio_codigo():
     assert zafiro.buscar("7791 2742 00472") == zafiro.buscar("7791274200472") != []
     sin_precio = zafiro.ficha("7791274197185")  # Algabo shampoo, en stock pero con precio de 2024: se reconoce, sin precio
     assert sin_precio and sin_precio["precio"] is None
+
+
+def test_ena_30_no_lleva_a_los_shakers(monkeypatch):
+    """Edu, 28/12/2026: el 30% de ENA es de Alimentos - Nutrición; los shakers (accesorios) no llevan oferta."""
+    from datetime import date
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: date(2026, 12, 28))
+    o = seccion_precios.oferta_sin_oferta("7790000000009", "ENA WHEY X PRO VAINILLA", "2 LB", "LAB ENA", 110000.0)
+    assert o.descuento == 0.3
+    o = seccion_precios.oferta_sin_oferta("7792981072857", "SHAKER PREMIUM WHITE", "x 1 unidad", "LAB ENA", 34990.0)
+    assert not o.descuento and o.origen == "precio"
