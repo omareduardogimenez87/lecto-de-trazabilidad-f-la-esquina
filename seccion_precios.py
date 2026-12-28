@@ -502,10 +502,10 @@ def oferta_de_linea(laboratorio: str, producto: str = "", precio: float | None =
     if lab in linea_por_rubro.LABS_POR_RUBRO:
         # Algabo (Edu, 28/12/2026): el 50% va por rubro del Excel, no a todo el laboratorio (el alcohol en gel, los
         # pañales o Vais no tienen oferta). Lo dudoso queda sin oferta hasta que Edu lo confirme.
-        rubro, _estado, _motivo = linea_por_rubro.clasificar(f"{producto} {presentacion}".strip())
+        rubro, _estado, _motivo = linea_por_rubro.clasificar(f"{producto} {presentacion}".strip(), lab)
         candidatas = [o for o in word + excel if rubro and not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
                       and o.precio is None and o.precio_oferta is None
-                      and any(_lab_plano(o.producto).startswith(m) for m in linea_por_rubro.MARCAS)
+                      and any(_lab_plano(o.producto).startswith(m) for m in linea_por_rubro.MARCAS_DE[lab])
                       and linea_por_rubro.rubro_de_oferta(o.rubro) == rubro]
     else:
         candidatas = [o for o in word + excel if not o.codigo and o.descuento and o.vigencia(dia) == "vigente"
