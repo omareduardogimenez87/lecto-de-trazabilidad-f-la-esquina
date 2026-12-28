@@ -1433,3 +1433,12 @@ def test_algabo_50_solo_en_sus_rubros(monkeypatch):
         assert not o.descuento and o.origen == "precio", desc
     assert linea_por_rubro.clasificar("ALGABO ULTRA SANITI GEL 75")[1] == "sin"
     assert linea_por_rubro.clasificar("ALGABO BABY COLONIA SUAVE BRISA 200")[1] == "dudoso"
+
+
+def test_algabo_sin_oferta_a_retirar():
+    from datetime import date
+    from lector import carteles
+    grupos = dict(carteles.retirar_por_fecha([], carteles.tanda_anterior(), date(2026, 12, 28), 3))
+    nombres = grupos[date(2026, 12, 28)]
+    assert any("ULTRA SANITI GEL 75" in n for n in nombres)
+    assert any(n.startswith("ALGABO SIN OFERTA: línea Vais") for n in nombres)
