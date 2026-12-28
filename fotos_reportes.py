@@ -82,15 +82,22 @@ def guardar(id_pedido: str, grande: str, uso: str = "") -> str:
     if not grande:
         return ""
     if _drive_listo():
+        import estado_drive
         try:
             crudo = base64.b64decode(grande)
             if crudo[:4] == b"%PDF":  # un PDF (recibo) va como archivo, no como foto
                 grande = fotos_drive.subir_archivo(crudo, id_pedido + ".pdf", "application/pdf", uso)
             else:
                 grande = fotos_drive.subir(crudo, id_pedido, uso)
+            estado_drive.anotar("ok")
         except Exception as e:
             fotos_drive.ultimo_error = str(e)[:200]
-    filas = [[id_pedido, str(i), grande[p:p + TROZO]] for i, p in enumerate(range(0, len(grande), TROZO))]
+            estado_drive.anotar("planilla")  # Drive no respondió: la foto cae a la planilla
+    _agregar_filas([[id_pedido, str(i), grande[p:p + TROZO]] for i, p in enumerate(range(0, len(grande), TROZO))])
+    return MARCA
+
+
+def _agregar_filas(filas: list[list[str]]) -> None:
     lugar = _lugar(crear=True)
     if isinstance(lugar, registro.Path):
         import csv
@@ -103,7 +110,6 @@ def guardar(id_pedido: str, grande: str, uso: str = "") -> str:
             w.writerows(filas)
     else:
         lugar.append_rows(filas, value_input_option="RAW")
-    return MARCA
 
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=40)

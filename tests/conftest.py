@@ -26,3 +26,11 @@ def busquedas_en_carpeta_temporal(tmp_path, monkeypatch):
     monkeypatch.setattr(registro, "ARCHIVO_BORRADORES", tmp_path / "precios_borradores.csv")
     monkeypatch.setattr(registro, "ARCHIVO_PEDIDOS", tmp_path / "pedidos_german.csv")
     monkeypatch.setattr(registro, "ARCHIVO_ORDEN", tmp_path / "orden_columnas.csv")
+
+
+@pytest.fixture(autouse=True)
+def estado_drive_sincrono(monkeypatch):
+    """El estado de Drive se anota en segundo plano en la app; en las pruebas, al instante (sin hilos sueltos)."""
+    import estado_drive
+
+    monkeypatch.setattr(estado_drive, "SINCRONO", True)
