@@ -328,3 +328,10 @@ def test_el_recibo_en_pdf_se_guarda_y_lo_ve_quien_lo_mando(tmp_path, monkeypatch
     r = cg._guardador({"nombre": "Silvia B.", "puesto": "Mostrador"}, e)("💰 Reclamo diferencias en haberes/hs extras", "Período: noviembre 2026")
     assert fr.leer_recibo(r["id"]) == pdf
     assert r["id"] in fr.dias_de_recibos()
+
+
+def test_chat_abierto_no_queda_tapado_por_el_telon():
+    """28/12/2026: stMain tiene z-index:1 (PR 365) y el telón del chat (z-index 1000002) lo tapaba: pantalla en blanco en el celular."""
+    import chat_german
+    css = chat_german._estilo()
+    assert 'has(.st-key-chat_g_pantalla) [data-testid="stMain"] { z-index: auto !important; }' in css
