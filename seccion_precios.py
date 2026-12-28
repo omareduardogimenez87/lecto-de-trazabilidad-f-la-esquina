@@ -3138,7 +3138,7 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
   /* Reloj desplegado con la flecha ›: ocupa su renglón y el resto baja, sin montarse. */
   .st-key-consultas > :has(> .st-key-reloj_visible.grande) { grid-column: 1 / -1; grid-row: auto; }
   .st-key-consultas:has(.st-key-reloj_visible.grande) > :not(:has(> .st-key-reloj_visible)) { grid-column: 1 / -1; }
-  .st-key-consultas:has(.st-key-reloj_visible.grande) > :has(> .st-key-icono_qr) { grid-row: auto; justify-self: start; }
+  .st-key-consultas:has(.st-key-reloj_visible.grande) > :has(> .st-key-icono_qr) { grid-row: auto; grid-column: 1 / -1; order: 99; justify-self: center; }
 }
 </style>"""
 def reloj_se_esconde() -> None:
