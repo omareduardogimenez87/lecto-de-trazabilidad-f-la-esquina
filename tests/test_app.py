@@ -1345,7 +1345,7 @@ def test_perfil_omar_ve_validar_sin_otra_clave():
 def test_perfil_omar_menu_en_el_orden_pedido():
     from perfiles import orden
 
-    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "marcaje", "reportes", "trazabilidad"]
+    assert orden("Omar") == ["asistente", "precios", "entrada", "tablero", "marcaje", "perfil", "reportes", "trazabilidad"]
     assert "entrada" not in orden("Mostrador")  # los demás perfiles no la ven
 
 
@@ -1451,7 +1451,7 @@ def test_perfil_mostrador_abre_trazabilidad_primero():
     assert perfiles.orden("Mostrador") == ["trazabilidad", "asistente", "reportes", "ti"]
     assert perfiles.orden("Farmacéuticas") == ["trazabilidad", "asistente", "reportes", "ti"]
     assert perfiles.orden("Repo y Mantenimiento") == ["asistente", "reportes", "ti"]
-    assert perfiles.orden("Germán") == ["reportes", "tablero", "asistente", "precios"]  # Edu, 27/12/2026: Germán ROC ve las opiniones de clientes
+    assert perfiles.orden("Germán") == ["reportes", "tablero", "asistente", "precios", "perfil"]  # Edu, 27/12/2026: Germán ROC ve las opiniones de clientes
     perfu = "Perfu, Caja, Repo y Mantenimiento"  # Edu, 14/12/2026: Precios (escáner) primero, después el Asistente
     assert perfiles.orden(perfu)[:3] == ["precios", "asistente", "reportes"]
     assert all(perfiles.orden(n)[0] == "asistente" for n in [*perfiles.PERFILES, None] if n not in (perfu, "Escáner de Precios", "Mostrador", "Farmacéuticas", "Germán"))

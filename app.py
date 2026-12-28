@@ -702,7 +702,7 @@ def mostrar_codigos_operacion(pregunta: str, laboratorios: list[str] = ()) -> No
 
 
 # Edu, 22/12/2026: íconos de colores y con gracia en todos los ☰ (iguales en todos los links y sesiones).
-IC = {"marcaje": "🕒", "precios": "🖥️", "entrada": "📥", "tablero": "📊", "experiencia": "😊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
+IC = {"perfil": "👤", "marcaje": "🕒", "precios": "🖥️", "entrada": "📥", "tablero": "📊", "experiencia": "😊", "german": "📣", "trazabilidad": "📷", "ti": "🧑‍💻", "apps": "🚀",
       "codigos": "🧾", "wifi": "📶", "escaner": "🔎", "sesion": "🔑", "clientes": "🛒", "equipo": "💲",
       "planilla": "📋", "mostrador": "🧑‍⚕️"}
 
@@ -1726,6 +1726,7 @@ COLORES_MENUS = {
     "modo_tablero": ("#0F8B8D", "#e3f4f4", "#0b5f61", []),
     "modo_experiencia": ("#E08A1E", "#fdf1e0", "#8a5410", []),
     "modo_marcaje": ("#2E9E5B", "#e6f6ec", "#1e6b3c", []),
+    "modo_perfil": ("#7B5CD6", "#efeafb", "#4b3496", []),
 }
 
 
@@ -1752,7 +1753,7 @@ def estilo_de_colores() -> str:
 st.markdown(estilo_de_colores(), unsafe_allow_html=True)
 
 
-DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero", "modo_experiencia", "modo_marcaje")
+DESPLEGABLES = ("modo_trazabilidad", "modo_precios", "modo_german", "modo_entrada", "modo_tablero", "modo_experiencia", "modo_marcaje", "modo_perfil")
 
 # Cada sección es su propia página (pedido de Edu, 7/12/2026): al tocarla se ve solo ella, con el Asistente
 # siempre arriba, y al final dos cuadros para ir directo a las otras secciones del perfil + 🏠 Menú principal.
@@ -1767,7 +1768,9 @@ SECCIONES = {"modo_trazabilidad": ("trazabilidad", "💊 Control de trazabilidad
              # 24/12/2026 (Edu): resultados de la encuesta de clientes, a un toque en el ☰ Menú del perfil Omar.
              "modo_experiencia": ("experiencia", "😊 Experiencia de clientes"),
              # 27/12/2026 (Edu): marcar entrada y salida por ubicación; PRUEBA solo para Omar.
-             "modo_marcaje": ("marcaje", "🕒 Marcar entrada y salida")}
+             "modo_marcaje": ("marcaje", "🕒 Marcar entrada y salida"),
+             # 27/12/2026 (Edu): perfil personal con los datos de cada uno; PRUEBA solo Omar y Germán ROC.
+             "modo_perfil": ("perfil", "👤 Mi perfil")}
 if perfiles.yo(PERFIL) == "Germán":  # Edu, 19/12/2026: para Germán su sección principal se llama Bandeja de Entrada
     SECCIONES["modo_german"] = ("reportes", "📥 Bandeja de Entrada")
 
@@ -1783,6 +1786,8 @@ def secciones_del_perfil() -> list[str]:
             return perfiles.yo(PERFIL) in ("Omar", "Germán")
         if que == "marcaje":
             return perfiles.yo(PERFIL) == "Omar"
+        if que == "perfil":
+            return perfiles.yo(PERFIL) in ("Omar", "Germán")
         if que == "experiencia":  # ya no es una opción aparte: va adentro del Tablero (Edu, 27/12/2026)
             return False
         return ve("reportes") or ve("bandeja") if que == "reportes" else ve(que)
@@ -1793,7 +1798,7 @@ def secciones_del_perfil() -> list[str]:
 
 # Links para abrir cada sección en otra ventana (18/12/2026): ?seccion=trazabilidad | reportes | entrada
 _SEC_VENTANA = {"trazabilidad": "modo_trazabilidad", "reportes": "modo_german", "entrada": "modo_entrada", "tablero": "modo_tablero",
-                "experiencia": "modo_experiencia", "marcaje": "modo_marcaje"}
+                "experiencia": "modo_experiencia", "marcaje": "modo_marcaje", "perfil": "modo_perfil"}
 def _reportes_por_chat() -> bool:
     """Edu, 27/12/2026: quien no recibe los reportes (todo el equipo menos Germán ROC y Omar, que ve la bandeja) reporta solo por el
     chat flotante: "Reportar a Germán" ya no figura en sus menús ni atajos."""
@@ -1836,7 +1841,7 @@ if INICIO_LIMPIO:
 # "a" = muy difuminado y velo fuerte; "b" = menos difuminado y velo más suave abajo.
 FONDO_MENU = os.environ.get("FONDO_MENU", "b")
 _FONDOS = {None: "menu", "modo_precios": "precios", "modo_trazabilidad": "trazabilidad",
-            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada", "modo_marcaje": "entrada"}
+            "modo_german": "german", "modo_entrada": "entrada", "modo_tablero": "entrada", "modo_experiencia": "entrada", "modo_marcaje": "entrada", "modo_perfil": "entrada"}
 _FONDO = IMAGENES / f"fondo_{_FONDOS.get(PAGINA, 'ninguno')}_{FONDO_MENU}.jpg"
 if links_propios.activo(links_propios.WEB):  # Mostrador Web (Edu, 26/12/2026): fondo difuso con WhatsApp y carritos, en todas las pantallas
     _FONDO = IMAGENES / "fondo_mostrador_web.jpg"
@@ -1859,7 +1864,7 @@ if _FONDO.exists():
 
 
 _SECCION_LINK = {"modo_trazabilidad": "trazabilidad", "modo_precios": "precios", "modo_german": "reportes",
-                 "modo_entrada": "entrada", "modo_tablero": "tablero", "modo_experiencia": "experiencia", "modo_marcaje": "marcaje"}
+                 "modo_entrada": "entrada", "modo_tablero": "tablero", "modo_experiencia": "experiencia", "modo_marcaje": "marcaje", "modo_perfil": "perfil"}
 
 
 def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool:
@@ -4975,7 +4980,7 @@ def ir_a_herramienta(clave: str) -> None:
 # también se puede abrir en otra ventana (la ficha hace que entre sola).
 # Edu, 20/12/2026: un solo ícono por opción, igual en todos los menús ☰ (links y sesiones).
 _ICONO_SECCION = {"modo_trazabilidad": IC["trazabilidad"], "modo_precios": IC["precios"], "modo_german": IC["german"],
-                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"], "modo_experiencia": IC["experiencia"], "modo_marcaje": IC["marcaje"]}
+                  "modo_entrada": IC["entrada"], "modo_tablero": IC["tablero"], "modo_experiencia": IC["experiencia"], "modo_marcaje": IC["marcaje"], "modo_perfil": IC["perfil"]}
 if perfiles.yo(PERFIL) == "Germán":
     _ICONO_SECCION["modo_german"] = IC["entrada"]  # su Bandeja de Entrada
 
@@ -5205,7 +5210,27 @@ def seccion_marcaje() -> None:
         marcaje_ui.mostrar("Omar", _hor)
 
 
+def seccion_perfil() -> None:
+    """👤 Mi perfil (Edu, 27/12/2026): datos personales de cada uno; prueba solo Omar y Germán ROC."""
+    if not desplegable("modo_perfil", "👤 Mi perfil", "Tus datos: uniforme, cumpleaños, ART y contacto"):
+        return
+    with st.container(key="cuerpo_perfil"):
+        import perfil_personal
+        import perfil_ui
+
+        url = SECRETOS.get("planilla_perfiles_url")  # planilla APARTE: no es la que se copia a Drive
+        if url and CUENTA and perfil_personal._hoja is None:
+            try:
+                perfil_personal.usar_planilla(abrir_planilla(tuple(sorted(CUENTA.items())), url))
+            except Exception:
+                st.warning("No se pudo abrir la planilla de perfiles.")
+        yo = perfiles.yo(PERFIL)
+        perfil_ui.mostrar(yo, "Omar Giménez" if yo == "Omar" else "Germán Ibarra")
+
+
 with zona_entrada:
+    if "modo_perfil" in secciones_del_perfil():
+        seccion_perfil()
     if "modo_marcaje" in secciones_del_perfil():
         seccion_marcaje()
     if "modo_tablero" in secciones_del_perfil():
