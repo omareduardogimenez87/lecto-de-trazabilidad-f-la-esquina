@@ -23,6 +23,8 @@ def boton(uso: str, clave: str, contenido: bytes, etiqueta: str = "☁️ Guarda
         return False
     nombre = f"{uso}-{registro.ahora().strftime('%H%M%S')}-{clave}".replace(" ", "_")
     ref = fotos_drive.guardar(contenido, nombre, uso=uso)
+    import estado_drive
+    estado_drive.anotar("ok" if fotos_drive.es_de_drive(ref) else "planilla")
     if fotos_drive.es_de_drive(ref):
         st.toast(f"☁️ Guardada en tu Drive: carpeta «Uso - {uso}».")
         return True
