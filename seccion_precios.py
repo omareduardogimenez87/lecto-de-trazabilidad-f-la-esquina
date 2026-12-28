@@ -4521,6 +4521,8 @@ ESTILO_CLIENTES_UNA_PANTALLA = """<style>
   .kiosco-nombre { font-size: clamp(.8rem, 2.1vh, 1.05rem) !important; }
   .kiosco-esc { font-size: clamp(1.35rem, 4.4vh, 2.4rem) !important; margin-top: .1rem !important; }
   .st-key-fila_flechas { max-width: 34rem !important; margin-bottom: .1rem !important; }
+  /* Edu, 28/12/2026: en PC el reloj queda a la izquierda y el QR a la derecha, con el escáner (la búsqueda) al medio, como en los demás links */
+  @media (min-width: 1000px) { .st-key-fila_flechas { max-width: min(48rem, 92vw) !important; } .st-key-fila_flechas [data-testid='stHorizontalBlock'] { justify-content: space-between; } .st-key-fila_flechas [data-testid='stColumn'] { flex: 0 0 12rem !important; width: 12rem !important; min-width: 0 !important; } .st-key-fila_flechas [data-testid='stColumn']:last-child { justify-content: flex-end; } }
   .st-key-fila_flechas [data-testid='stColumn'] { justify-content: center; }
   .st-key-fila_flechas .st-key-icono_qr { margin-top: 0 !important; }
   .st-key-fila_flechas .st-key-icono_qr button { font-size: clamp(1.2rem, 3.2vh, 1.9rem) !important; padding: .55rem 1.1rem !important; }
