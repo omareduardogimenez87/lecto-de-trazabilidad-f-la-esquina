@@ -215,6 +215,6 @@ def links_del_menu(actual: str | None, con_planilla: bool = False) -> list[tuple
     """[(clave, nombre, dirección)] de los otros links, sin el actual y sin la Planilla salvo que corresponda."""
     todos = [("mostrador", "Mostrador", LINK_MOSTRADOR), ("mostrador_web", "Mostrador Web", LINK_MOSTRADOR_WEB),
              ("caja", "Caja", LINK_CAJA), ("precios_equipo_mitre", "Precios Salón/Repo", LINK_PRECIOS),
-             ("planilla_trazabilidad", "Planilla de Trazabilidad", LINK_PLANILLA),
+             ("planilla_trazabilidad", "Farmacéuticas", LINK_PLANILLA),
              ("consulta_clientes", "Consulta Clientes", LINK_CLIENTES)]
     return [t for t in todos if t[0] != actual and (con_planilla or t[0] != "planilla_trazabilidad")]

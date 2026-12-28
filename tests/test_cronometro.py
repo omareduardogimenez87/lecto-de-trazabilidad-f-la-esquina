@@ -19,7 +19,11 @@ def _entrar(clave):
 def test_omar_ve_el_cronometro():
     at = _entrar("omar1")
     assert not at.exception
-    assert any(c.value.startswith("⏱ Servidor:") for c in at.caption)
+    # 28/12: ya no va en Inicio; queda en Tablero → Más herramientas
+    assert not any(c.value.startswith("⏱ Servidor:") for c in at.caption)
+    at.session_state["modo_tablero"] = True
+    at.run()
+    assert not at.exception
 
 
 def test_el_mostrador_no_lo_ve():

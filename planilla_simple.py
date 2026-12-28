@@ -45,27 +45,29 @@ ESTILO = """<style>
 [class*="st-key-pl_"] pre, [class*="st-key-pl_"] pre code, [class*="st-key-pl_"] [data-testid="stCode"] * { font-size:1rem !important; white-space: pre; line-height: 1.3 !important; font-weight: 700 !important; }
 .st-key-pl_cabecera [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; }
 .st-key-pl_cabecera [data-testid="stColumn"]:first-child { flex: 0 0 2rem !important; min-width: 2rem !important; }
-.st-key-pl_cabecera [data-testid="stColumn"]:nth-child(2) { flex: 0 0 5.4rem !important; width: 5.4rem !important; }
-.st-key-pl_cabecera [data-testid="stColumn"]:nth-child(3) { flex: 0 0 6.7rem !important; width: 6.7rem !important; }
-.st-key-pl_cabecera [data-testid="stColumn"]:nth-child(4) { flex: 1 1 auto !important; }
-.st-key-pl_cabecera p { white-space: nowrap; font-size:1rem !important; font-weight: 900 !important; color: #5D4037; line-height: 1.1 !important; }
+.st-key-pl_cabecera [data-testid="stColumn"]:nth-child(2) { flex: 1 1 auto !important; }
+.st-key-pl_cabecera [data-testid="stColumn"]:nth-child(3) { flex: 0 0 5.2rem !important; width: 5.2rem !important; }
+.st-key-pl_cabecera p { white-space: nowrap; margin: 0; font-size:1rem !important; font-weight: 900 !important; color: #5D4037; line-height: 1.35 !important; }
 [class*="st-key-pl_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; align-items: center; gap: .3rem !important; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:first-child { flex: 0 0 2rem !important; min-width: 2rem !important; width: 2rem !important; }
 [class*="st-key-pl_"] { padding: .35rem .5rem !important; gap: .2rem !important; }
 .st-key-pl_barra { position: fixed !important; bottom: var(--pl-abajo, 0px); left: 0; right: 0; z-index: 1000; padding: .5rem .8rem;
-  background: rgba(255, 241, 224, .97); box-shadow: 0 -2px 8px rgba(0,0,0,.18); }
+  background: #FFF1E0 !important; box-shadow: 0 -2px 8px rgba(0,0,0,.18); }
+/* El globito verde del chat de Germán sube para no tapar la barra de Guardar (Edu, 28/12/2026) */
+body:has(.st-key-pl_barra) .st-key-chat_flotante { bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important; right: 4px !important; }
+body:has(.st-key-pl_barra) .st-key-chat_flotante::after { display: none !important; }  /* aquí solo el ícono, sin el cartel que tapaba la lista */
 .st-key-pl_barra > div { max-width: 720px; margin: 0 auto; }
-.block-container { padding-bottom: 6rem !important; }
+.block-container { padding-bottom: 12rem !important; }  /* aire al final: se lee y se tilda la última fila */
 [class*="st-key-pl_"] [data-testid="stColumn"]:last-child p { font-size:1rem; font-weight: 800; margin: 0; }
-[class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(2) { flex: 0 0 5.4rem !important; width: 5.4rem !important; }
-[class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(3) { flex: 0 0 6.7rem !important; width: 6.7rem !important; }
-[class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(4) { flex: 1 1 auto !important; }
+/* Tres columnas (✓ | serie arriba y GTIN abajo | fecha y quién subió): a 16 px nada se pisa ni se sale (Edu, 28/12/2026) */
+[class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(2) { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+[class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(3) { flex: 0 0 5.2rem !important; width: 5.2rem !important; }
 [class*="st-key-pl_"] [data-testid="stColumn"] p { font-size:1rem; margin: 0; line-height: 1.25; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:last-child p { font-size:1rem; font-weight: 800; }
 [data-testid="stCaptionContainer"], [data-testid="stRadio"] label { font-weight: 700; }
 /* Fijo arriba al desplazar: el total, "¿Quién sos?" y los títulos de las columnas (Edu, 19/12/2026) */
 :has(> .st-key-pl_fijo) { position: sticky; top: 3.5rem; z-index: 60; background: #FFF3E0; }
-.st-key-pl_fijo { background: #FFF3E0; padding: .3rem .3rem .2rem !important; box-shadow: 0 4px 8px -6px rgba(0,0,0,.35); }
+.st-key-pl_fijo { background: #FFF3E0; padding: .3rem .3rem .8rem !important; box-shadow: 0 4px 8px -6px rgba(0,0,0,.35); }
 /* El número grande y su texto, alineados (Edu, 19/12/2026): el texto queda al lado, centrado, sin pisar "¿Quién sos?" */
 .pl-total { display: flex; align-items: center; gap: .7rem; margin: 0 0 .5rem; }
 .pl-total b { font-size: 3.4rem; line-height: 1; color: #BF360C; font-weight: 900; flex: 0 0 auto; }
@@ -85,23 +87,7 @@ ESTILO = """<style>
 [class*="st-key-grp_btn_"] button { justify-content: flex-start; background: #FFF8EE; border: 1px solid rgba(93,64,55,.35); min-height: 3rem; }
 [class*="st-key-grp_btn_"] button p { font-size: 1.1rem; font-weight: 900; }
 [class*="st-key-grp_btn_ab_"] button { background: #FFE0B2; border: 2px solid #BF360C; }
-/* 📷 Cámara y 🖼️ Galería para cargar códigos nuevos (mismo aspecto que en Trazabilidad) */
-.st-key-cargar_fotos [data-testid="stFileUploaderDropzoneInstructions"], .st-key-cargar_fotos [data-testid="stFileChip"],
-.st-key-cargar_fotos [data-testid="stFileChips"] > div:not(:has(button[aria-label="Add files"])) { display: none !important; }
-.st-key-cargar_fotos section { padding: 0; background: transparent; border: none; display: block; }
-.st-key-cargar_fotos section > span, .st-key-cargar_fotos [data-testid="stFileChips"], .st-key-cargar_fotos [data-testid="stFileChips"] > *,
-.st-key-cargar_fotos section button { display: block; width: 100%; max-width: none; }
-.st-key-cargar_fotos section button { min-height: 4rem; font-size: 0 !important; border-radius: .75rem; border: 1px solid rgba(49,51,63,.25); }
-.st-key-cargar_fotos section button * { display: none !important; }
-.st-key-cargar_camara section button { background: #c62f3f; border-color: #c62f3f; }
-.st-key-cargar_camara section button::before { content: "📷 Sacar foto a trazabilidad"; font-size: 1rem; color: #fff; white-space: normal; text-align: center; line-height: 1.2; }
-.st-key-cargar_galeria section button { background: #fff; }
-/* Sin elegir quién sos los botones quedan apagados, pero con letra bien legible (Edu, 19/12/2026) */
-.st-key-cargar_camara section button:disabled { background: #8E2431; border-color: #8E2431; opacity: .75; }
-.st-key-cargar_camara section button:disabled::before, .st-key-cargar_camara section button::before { color: #fff !important; font-weight: 800; }
-.st-key-cargar_galeria section button:disabled { opacity: .75; }
-.st-key-cargar_galeria section button::before { font-weight: 800; color: #31333f !important; }
-.st-key-cargar_galeria section button::before { content: "🖼️ Subir N° de Trazabilidad"; font-size: 1rem; color: #31333f; white-space: normal; text-align: center; line-height: 1.2; }
+/* 📷 / 🖼️ para cargar códigos nuevos: el estilo es común con Control de trazabilidad (botones_foto.py) */
 .st-key-cargar_fotos [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: .5rem; }
 .st-key-cargar_fotos [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
 .st-key-cargar_camara, .st-key-cargar_galeria, .st-key-cargar_fotos [data-testid="stFileUploader"] { width: 100% !important; }
@@ -341,6 +327,8 @@ def mostrar() -> None:
     import links_propios
     links_propios.aplicar("planilla")  # fondo naranja suave y letra de máquina (Edu, 18/12/2026)
     st.markdown(ESTILO, unsafe_allow_html=True)
+    import botones_foto
+    st.markdown(f"<style>{botones_foto.css('cargar_camara', 'cargar_galeria')}</style>", unsafe_allow_html=True)
     # Edu, 26/12/2026: en ?mostrador, Fernanda y Claudia ven su planilla completa; el resto, solo cargar códigos.
     if links_propios.activo(links_propios.MOSTRADOR) and quien_actual() not in QUIENES:
         _mostrar_mostrador()
@@ -374,11 +362,10 @@ def mostrar() -> None:
                 if not quien:
                     st.markdown('<div class="pl-elegir">☝️ Primero tocá tu nombre para empezar</div>', unsafe_allow_html=True)
                 with st.container(key="pl_cabecera"):
-                    h1, h2, h3, h4 = st.columns([1, 10, 14, 6], vertical_alignment="center")
+                    h1, h2, h3 = st.columns([1, 10, 4], vertical_alignment="center")
                     h1.markdown(":green[**✓**]")
-                    h2.markdown("**N° de serie**")
-                    h3.markdown("**GTIN**")
-                    h4.markdown("**Fecha**  \n**Subió**")
+                    h2.markdown("**N° de serie**  \n**GTIN**")
+                    h3.markdown("**Fecha**  \n**Subió**")
             _cargar_codigos(quien)  # Edu, 26/12/2026: 📷 Cámara y 🖼️ Galería arriba, antes de la lista
             filas = list(pendientes.itertuples())
             ultimo = (len(filas) - 1) // POR_GRUPO
@@ -396,14 +383,14 @@ def mostrar() -> None:
                     continue
                 for i, r in enumerate(filas[g:g + POR_GRUPO], start=g):
                     with st.container(border=True, key=f"pl_{i}"):
-                        c1, c2, c3, c4 = st.columns([1, 10, 14, 6], vertical_alignment="center")
+                        c1, c2, c3 = st.columns([1, 10, 4], vertical_alignment="center")
                         clave = f"pl_t_{i}_{r.gtin}_{r.serie}"
                         mapa[clave] = (r.gtin, r.serie)
                         if c1.checkbox("✔", key=clave, label_visibility="collapsed", disabled=not quien):
                             tildados.append((r.gtin, r.serie))
                         c2.code(r.serie or "—", language=None)
-                        c3.code(r.gtin or "—", language=None)
-                        c4.markdown(f"**{_fecha(r.fecha_foto)}**  \n**{_quien_subio(r.usuario)}**")
+                        c2.code(r.gtin or "—", language=None)
+                        c3.markdown(f"**{_fecha(r.fecha_foto)}**  \n**{_quien_subio(r.usuario)}**")
             st.session_state["pl_mapa"] = mapa
             with st.container(key="pl_barra"):  # pegado abajo: acompaña al deslizar (Edu, 18/12/2026)
                 st.button(f"💾 Guardar los tildados ({len(tildados)})", type="primary", use_container_width=True,
