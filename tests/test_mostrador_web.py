@@ -30,7 +30,7 @@ def test_menu_sin_inicio_y_con_boton_para_volver_al_asistente():
     assert "reloj_visible" in claves and "icono_qr" in claves  # el reloj y el QR se mantienen (Edu, 26/12/2026)
     assert not any("escaner_equipo" in str(getattr(e, "key", "")) for e in at.main)  # solo el Asistente, sin escáner
     assert "Abrir en otra ventana" not in html and "Acceso a otras Apps" not in html and "Auto Consultas Clientes" not in html
-    assert "Otros links" in html and "Planilla de Trazabilidad" not in html and "Consulta Clientes" in html  # los otros links, sin la Planilla
+    assert "Otros links" in html and "planilla-trazabilidad" not in html and "Consulta Clientes" in html  # los otros links, sin la Planilla
     assert not any(b.key == "menu_modo_german" for b in at.sidebar.button)  # Reportar a Germán lo reemplaza el chat flotante
     assert any(b.key == "chat_flotante" for b in at.button) and not at.exception
 
