@@ -52,7 +52,7 @@ def test_antiguedad_y_tarjetas():
     assert d["raiz"] is not None and len(d["nodos"]) == 9 and d["yo"] is None
     d2 = o.datos_tarjetas([F("A"), F("B"), F("C", "A")], "")
     assert d2["raiz"] == -1 and any(n["id"] == -1 for n in d2["nodos"])
-    assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "jefe2", "av", "falta", "sin_ant", "conf", "con", "raw"}  # sin otros datos
+    assert set(d["nodos"][0]) == {"id", "nombre", "puesto", "area", "sucursal", "antig", "jefe", "jefe2", "av", "falta", "sin_ant", "conf", "con", "rol", "raw"}  # sin otros datos
 
 
 def test_base_real_sin_avisos_y_con_faltantes():
@@ -113,3 +113,28 @@ def test_farmaceuticas_con_dos_jefes_sin_duplicarse():
     assert any("Nadie" in a for a in o.armar(rota)["avisos"])
     html_todo, _ = o.html_arbol(filas)
     assert "también le responde" in html_todo
+
+
+def test_direccion_tecnica_de_fernanda(tmp_path, monkeypatch):
+    por = {n["nombre"]: n for n in o.datos_tarjetas(o._base())["nodos"]}
+    assert por["Fernanda Caro"]["rol"] == "Dirección Técnica Mitre" and por["Claudia Spinatto"]["rol"] == ""
+    assert por["Fernanda Caro"]["jefe2"] is not None  # las dos dependencias siguen igual
+    # pestaña ya existente sin la columna rol: el dato se ve, y lo completado por Omar no se pisa
+    monkeypatch.setattr(o, "ARCHIVO_LOCAL", tmp_path / "o.csv")
+    viejas = [dict(f, rol="") for f in o._base()]
+    viejas[7]["puesto"] = "Puesto cambiado por Omar"
+    nombre7 = viejas[7]["nombre"]
+    o.escribir(viejas)
+    o._cache.update(t=0, filas=None)
+    filas, origen = o.cargar(refrescar=True)
+    por = {f["nombre"]: f for f in filas}
+    assert origen == "planilla" and por["Fernanda Caro"]["rol"] == "Dirección Técnica Mitre" and por[nombre7]["puesto"] == "Puesto cambiado por Omar"
+    # Omar le pone otro rol / se lo saca
+    nuevas = o.aplicar_cambio(filas, "Fernanda Caro", {"rol": "Otro rol"})
+    assert next(f for f in nuevas if f["nombre"] == "Fernanda Caro")["rol"] == "Otro rol"
+    sin = o.aplicar_cambio(filas, "Fernanda Caro", {"rol": ""})
+    assert next(f for f in sin if f["nombre"] == "Fernanda Caro")["rol"] == "-"
+    o.escribir(sin)
+    o._cache.update(t=0, filas=None)
+    assert next(f for f in o.cargar(refrescar=True)[0] if f["nombre"] == "Fernanda Caro")["rol"] == "-"  # no vuelve solo
+    assert {n["nombre"]: n for n in o.datos_tarjetas(sin)["nodos"]}["Fernanda Caro"]["rol"] == ""

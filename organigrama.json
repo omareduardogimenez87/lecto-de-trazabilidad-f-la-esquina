@@ -10,7 +10,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Eliseo Santiago",
@@ -21,7 +22,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Débora ❓",
@@ -32,7 +34,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Antonio ❓",
@@ -43,7 +46,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Andrés ❓",
@@ -54,7 +58,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Gerenta ❓",
@@ -65,7 +70,8 @@
    "ingreso": "❓",
    "a_confirmar": "si",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Germán Ibarra",
@@ -76,7 +82,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Blanca Rueda",
@@ -87,7 +94,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Sabrina Sayago",
@@ -98,7 +106,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "M. José Sardaña",
@@ -109,7 +118,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Fernanda Caro",
@@ -120,7 +130,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": "Gerenta ❓"
+   "tambien_responde_a": "Gerenta ❓",
+   "rol": "Dirección Técnica Mitre"
   },
   {
    "nombre": "Claudia Spinatto",
@@ -131,7 +142,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": "Gerenta ❓"
+   "tambien_responde_a": "Gerenta ❓",
+   "rol": ""
   },
   {
    "nombre": "Yesica Guzmán",
@@ -142,7 +154,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Heber Bautista",
@@ -153,7 +166,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Silvia Beltrán",
@@ -164,7 +178,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Omar Giménez",
@@ -175,7 +190,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Johana Gallo",
@@ -186,7 +202,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Florencia Stancampiano",
@@ -197,7 +214,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Daiana Garnica",
@@ -208,7 +226,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Solana Orellana",
@@ -219,7 +238,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Gastón Colucci",
@@ -230,7 +250,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Germán Francavilla",
@@ -241,7 +262,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   },
   {
    "nombre": "Analía Vásquez",
@@ -252,7 +274,8 @@
    "ingreso": "❓",
    "a_confirmar": "",
    "dia_a_dia": "",
-   "tambien_responde_a": ""
+   "tambien_responde_a": "",
+   "rol": ""
   }
  ]
 }
