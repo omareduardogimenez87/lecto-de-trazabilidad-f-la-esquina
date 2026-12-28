@@ -47,16 +47,17 @@ ESTILO = """<style>
 .st-key-pl_cabecera [data-testid="stColumn"]:first-child { flex: 0 0 2rem !important; min-width: 2rem !important; }
 .st-key-pl_cabecera [data-testid="stColumn"]:nth-child(2) { flex: 1 1 auto !important; }
 .st-key-pl_cabecera [data-testid="stColumn"]:nth-child(3) { flex: 0 0 5.2rem !important; width: 5.2rem !important; }
-.st-key-pl_cabecera p { white-space: nowrap; margin: 0; font-size:1rem !important; font-weight: 900 !important; color: #5D4037; line-height: 1.1 !important; }
+.st-key-pl_cabecera p { white-space: nowrap; margin: 0; font-size:1rem !important; font-weight: 900 !important; color: #5D4037; line-height: 1.35 !important; }
 [class*="st-key-pl_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; align-items: center; gap: .3rem !important; }
 [class*="st-key-pl_"] [data-testid="stColumn"]:first-child { flex: 0 0 2rem !important; min-width: 2rem !important; width: 2rem !important; }
 [class*="st-key-pl_"] { padding: .35rem .5rem !important; gap: .2rem !important; }
 .st-key-pl_barra { position: fixed !important; bottom: var(--pl-abajo, 0px); left: 0; right: 0; z-index: 1000; padding: .5rem .8rem;
   background: #FFF1E0 !important; box-shadow: 0 -2px 8px rgba(0,0,0,.18); }
 /* El globito verde del chat de Germán sube para no tapar la barra de Guardar (Edu, 28/12/2026) */
-body:has(.st-key-pl_barra) .st-key-chat_flotante { bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
+body:has(.st-key-pl_barra) .st-key-chat_flotante { bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important; right: 4px !important; }
+body:has(.st-key-pl_barra) .st-key-chat_flotante::after { display: none !important; }  /* aquí solo el ícono, sin el cartel que tapaba la lista */
 .st-key-pl_barra > div { max-width: 720px; margin: 0 auto; }
-.block-container { padding-bottom: 6rem !important; }
+.block-container { padding-bottom: 12rem !important; }  /* aire al final: se lee y se tilda la última fila */
 [class*="st-key-pl_"] [data-testid="stColumn"]:last-child p { font-size:1rem; font-weight: 800; margin: 0; }
 /* Tres columnas (✓ | serie arriba y GTIN abajo | fecha y quién subió): a 16 px nada se pisa ni se sale (Edu, 28/12/2026) */
 [class*="st-key-pl_"] [data-testid="stColumn"]:nth-child(2) { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
@@ -66,7 +67,7 @@ body:has(.st-key-pl_barra) .st-key-chat_flotante { bottom: calc(96px + env(safe-
 [data-testid="stCaptionContainer"], [data-testid="stRadio"] label { font-weight: 700; }
 /* Fijo arriba al desplazar: el total, "¿Quién sos?" y los títulos de las columnas (Edu, 19/12/2026) */
 :has(> .st-key-pl_fijo) { position: sticky; top: 3.5rem; z-index: 60; background: #FFF3E0; }
-.st-key-pl_fijo { background: #FFF3E0; padding: .3rem .3rem .45rem !important; box-shadow: 0 4px 8px -6px rgba(0,0,0,.35); }
+.st-key-pl_fijo { background: #FFF3E0; padding: .3rem .3rem .8rem !important; box-shadow: 0 4px 8px -6px rgba(0,0,0,.35); }
 /* El número grande y su texto, alineados (Edu, 19/12/2026): el texto queda al lado, centrado, sin pisar "¿Quién sos?" */
 .pl-total { display: flex; align-items: center; gap: .7rem; margin: 0 0 .5rem; }
 .pl-total b { font-size: 3.4rem; line-height: 1; color: #BF360C; font-weight: 900; flex: 0 0 auto; }
