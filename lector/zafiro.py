@@ -8,6 +8,7 @@ La lista es toda la de Zafiro Mitre con precio (consultas/Zafiro_Precios.csv: c�
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -21,7 +22,7 @@ def _filas(mtime: float = 0.0) -> dict[str, dict]:
     if not ARCHIVO.exists():
         return {}
     with open(ARCHIVO, encoding="utf-8") as f:
-        return {r["ean"]: r for r in csv.DictReader(f)}
+        return {r["ean"].strip().lstrip("0"): r for r in csv.DictReader(f)}  # sin ceros adelante: se busca igual con o sin ellos
 
 
 @lru_cache(maxsize=1)
@@ -84,6 +85,8 @@ def _indice(mtime: float = 0.0) -> list[tuple[dict, str]]:
 def buscar(texto: str, maximo: int = 8) -> list[dict]:
     """Código exacto o todas las palabras en el nombre (sin tildes ni mayúsculas). Los que tienen precio, primero."""
     t = (texto or "").strip()
+    if re.fullmatch(r"\d[\d ]{5,}", t):  # código con espacios de más ("7791 2742 00472")
+        t = t.replace(" ", "")
     if t.isdigit() and len(t) >= 6:
         f = ficha(t)
         return [f] if f else []
