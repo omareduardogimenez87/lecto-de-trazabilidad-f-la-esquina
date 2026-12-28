@@ -114,11 +114,11 @@ def test_menu_otros_links_en_mostrador_y_planilla_solo_para_omar(tmp_path, monke
     at = _app(tmp_path, monkeypatch)
     at.pills(key="pl_quien_0").set_value("Silvia B.").run()
     html = " ".join(str(e.proto) for e in at.sidebar)
-    assert "Otros links" in html and "Mostrador Web" in html and "Planilla de Trazabilidad" not in html
+    assert "Otros links" in html and "Mostrador Web" in html and "planilla-trazabilidad" not in html
     assert "otro-link" in html and "?mostrador\"" not in html.split("otros-links")[1]  # no se lista a sí mismo
     at = _app(tmp_path, monkeypatch)
     at.pills(key="pl_quien_0").set_value("Omar G.").run()
-    assert "Planilla de Trazabilidad" in " ".join(str(e.proto) for e in at.sidebar)
+    assert "planilla-trazabilidad" in " ".join(str(e.proto) for e in at.sidebar)
 
 
 def test_farmaceuticas_en_mostrador_ven_su_planilla_y_el_resto_no(tmp_path, monkeypatch):
@@ -147,7 +147,7 @@ def test_menu_de_mostrador_y_planilla_como_el_de_la_principal(tmp_path, monkeypa
         assert not at.exception
         textos = " ".join(str(e.proto) for e in at.sidebar)
         assert "☰ Menú" in textos and "Entraste como" in textos
-        assert any(b.key == "menu_modo_trazabilidad" for b in at.sidebar.button)
+        assert not any(b.key in ("menu_modo_trazabilidad", "menu_inicio_planilla") for b in at.sidebar.button)  # ya está en su planilla (Edu, 28/12/2026)
         assert not any("Reportar a Germán" in e.label for e in at.sidebar.get("expander"))  # lo reemplaza el chat flotante
         assert any("Otros links" in e.label for e in at.sidebar.get("expander"))
         assert any(b.key == "salir_planilla" for b in at.sidebar.button)
@@ -178,8 +178,9 @@ def test_escaner_de_precios_se_abre_adentro_de_mostrador(tmp_path, monkeypatch):
     assert at.session_state["pl_escaner"] and at.session_state["pl_quien"] == "Silvia"
     assert any("pistola" in str(getattr(e, "key", "")) for e in at.main) or at.get("text_input")  # el escáner está
     assert not any("Tocá tu nombre" in str(e.proto) for e in at.main)  # no vuelve a pedir quién sos
-    at.sidebar.button(key="menu_modo_trazabilidad").click().run()
+    at.sidebar.button(key="menu_inicio_planilla").click().run()  # 🏠 Inicio aparece solo mientras está en otra pantalla
     assert not at.exception and not at.session_state["pl_escaner"]
+    assert not any(b.key == "menu_inicio_planilla" for b in at.sidebar.button)
 
 
 def test_boton_flotante_del_chat_en_mostrador_y_planilla(tmp_path, monkeypatch):
