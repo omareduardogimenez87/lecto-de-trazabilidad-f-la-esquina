@@ -84,7 +84,7 @@ estado: ✅ machete de las farmacéuticas, anotado por Edu (14/12/2026; la excep
 - ⚠️ A confirmar con Germán: cómo se validan y se cargan esos casos de alto costo y planes especiales. No se inventa.
 
 ## IOSEP: Plan Insulinas por FarmaObserver (desde el 17/12/2026)
-claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf, farmaobserver
+claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf, farmaobserver, iosep coseguro, coseguro credito iosep, complemento iosep, iosep producto no reconocido, cierre iosep insulinas, factura iosep insulinas
 estado: ✅ comunicado del Colegio Farmacéutico, versión actualizada del 19/12/2026 (reemplaza al del 16/12) · la Mitre está adherida (confirmado por Edu, 17/12/2026)
 vigencia: desde 17/12/2026
 **Validar la receta**

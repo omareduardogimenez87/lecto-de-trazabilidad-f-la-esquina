@@ -217,3 +217,12 @@ def test_osde_panales_tope_de_180():
         hallados = [i for i in instructivos.buscar(lista, q, date(2026, 12, 27)) if "pañales" in i.titulo]
         assert hallados and "180" in hallados[0].texto, q
     assert not any("pañales" in i.titulo for i in instructivos.buscar(lista, "pañales", date(2026, 12, 27)))  # solo con OSDE
+
+
+def test_iosep_insulinas_se_encuentra_por_coseguro_complemento_y_cierre():
+    from datetime import date
+
+    lista = instructivos.leer()
+    for q in ("iosep insulinas", "iosep coseguro", "complemento iosep", "cierre iosep insulinas", "opf"):
+        hallados = [i for i in instructivos.buscar(lista, q, date(2026, 12, 28)) if "Plan Insulinas" in i.titulo]
+        assert hallados and "$15.000" in hallados[0].texto and "Coseguro Crédito Iosep" in hallados[0].texto, q
