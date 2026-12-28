@@ -1194,7 +1194,8 @@ def _formulario_respuesta(p) -> None:
         return
     ss["ultimo_guardado_german"] = (huella, ahora)  # recién ahora: si falló, se puede reintentar enseguida
     ss["bandeja_abierto"] = False
-    ss["aviso_german"] = "✅ Guardado" + (" y respuesta enviada." if respuesta else ".")
+    ss["aviso_german"] = ("✅ Guardado" + (" y respuesta enviada." if respuesta else ".")
+                          + {registro.EN_PROCESO: " Pasó a 🔧 En proceso.", registro.FINALIZADO: " Pasó a ✅ Resueltos."}.get(estado, ""))
     animacion.listo(persona="Germán", texto="Guardado" + (" y respuesta enviada" if respuesta else ""))
     for i in range(len(RESPUESTAS_RAPIDAS)):
         ss.pop(f"rapida_{p.id}_{i}", None)
@@ -1430,15 +1431,14 @@ def _quien_corto(usuario: str) -> str:
     return f"{partes[0]} {partes[1][0]}." if len(partes) > 1 else (partes[0] if partes else "—")
 
 
-def _orden_de_la_lista(df, finalizados: bool):
-    """Orden fijo y claro: 🚨 urgentes, después los que esperan respuesta (nuevo o visto) y al final los que están en proceso.
-    Dentro de cada grupo, primero el que más hace que espera. Resueltos: el último primero."""
-    if finalizados or df.empty:
-        return df.iloc[::-1]
-    d = df.copy()
-    d["_g"] = [{"urgente": 0, "espera": 1, "proceso": 2}.get(_grupo_de_la_lista(p), 2) for p in d.itertuples()]
+def _orden_de_la_lista(df, nav: str):
+    """Como Gmail: por fecha de recepción, lo más nuevo arriba, en una sola lista (el estado va como etiqueta en cada tarjeta).
+    Atrasados es la excepción: el que más espera, primero (para eso está esa carpeta)."""
+    if df.empty:
+        return df
+    d = df.iloc[::-1].copy() if nav != "atrasados" else df.copy()  # a igual minuto, el último guardado va primero
     d["_horas"] = d["fecha"].map(lambda f: horas_esperando(f) or 0)
-    return d.sort_values(["_g", "_horas"], ascending=[True, False], kind="stable").drop(columns=["_g", "_horas"])
+    return d.sort_values("_horas", ascending=(nav != "atrasados"), kind="stable").drop(columns=["_horas"])
 
 
 def _grupo_de_la_lista(p) -> str:
@@ -1471,6 +1471,10 @@ def _fila_html(p, elegido: bool, marcada: bool, dibujos: dict | None = None) -> 
     etiquetas += f'<span class="pl" style="background:{color}">{PALABRAS_ESTADO[clave]}</span>'
     if not finalizado and horas is not None and horas >= 48 and clave != "sin_respuesta":
         etiquetas += '<span class="pl" style="background:#DC2626">⏰ Atrasado</span>'
+    if not finalizado and p.estado in (registro.EN_PROCESO, registro.PROCESADO) and getattr(p, "agregado_el", ""):
+        h_dato, h_cambio = horas_esperando(p.agregado_el), horas_esperando(getattr(p, "cambio_el", "") or "")
+        if h_dato is not None and (h_cambio is None or h_dato < h_cambio):  # escribió de nuevo después del último cambio
+            etiquetas += '<span class="pl" style="background:#2563EB">💬 Dato nuevo</span>'
     estrella = '<span class="fl-est">⭐</span>' if getattr(p, "estrella", "") == "si" else ""
     cls = ("fl-nuevo" if p.estado == registro.NUEVO else "fl-leido") + (" fl-sel" if elegido else "") + (" fl-marcada" if marcada else "")
     fondo = "#16A34A" if marcada else COLORES_AVATAR[sum(map(ord, p.usuario or "?")) % len(COLORES_AVATAR)]
@@ -1510,7 +1514,9 @@ def _dibujos_de(usuarios_reportes) -> dict:
 
 def _leidos_varios(ids: list[str]) -> None:
     """Marca como leídos (vistos) varios reportes juntos."""
-    n = registro.marcar_leidos_pedidos(list(ids))
+    df = registro.leer_pedidos()
+    nuevos = [i for i in ids if i in set(df[df["estado"] == registro.NUEVO]["id"])]
+    n = registro.cambiar_estado_pedidos(nuevos, registro.VISTO) if nuevos else 0
     for i in ids:
         st.session_state.pop(f"multi_{i}", None)
     st.session_state["bandeja_multi"] = False
@@ -1559,7 +1565,7 @@ def _carpetas(cuentas: dict, nav: str, prefijo: str) -> None:
 ESTILO_LISTA = """<style>
 /* Lista de la bandeja al estilo Gmail (Edu, 28/12/2026). Cada fila es una tarjeta (HTML) con un botón invisible encima. */
 [class*="st-key-ov_"] { position: relative; }
-[class*="st-key-ov_"] [class*="st-key-fila_"], [class*="st-key-ov_"] [class*="st-key-nav"] { position: absolute !important; inset: 0; z-index: 3; margin: 0 !important; }
+[class*="st-key-ov_"] [class*="st-key-fila_"], [class*="st-key-ov_"] [class*="st-key-nav"] { position: absolute !important; inset: 0; z-index: 3; margin: 0 !important; width: 100% !important; height: 100% !important; }
 [class*="st-key-ov_"] [class*="st-key-av_"] { position: absolute !important; left: 0; top: 0; width: 4.2rem; height: 100%; z-index: 4; margin: 0 !important; }
 [class*="st-key-ov_"] [data-testid="stButton"] { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
 [class*="st-key-ov_"] button { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; min-height: 0 !important;
@@ -1882,6 +1888,9 @@ def bandeja(clave: str) -> None:
     sin_finalizar = activos[activos["estado"] != registro.FINALIZADO]
     finalizados = activos[activos["estado"] == registro.FINALIZADO]
     en_proceso = activos[activos["estado"].isin([registro.EN_PROCESO, registro.PROCESADO])]
+    # Recibidos muestra solo lo que falta atender (Edu, 28/12/2026); para que también incluya lo «En proceso», poner True.
+    RECIBIDOS_INCLUYE_EN_PROCESO = False
+    recibidos = sin_finalizar if RECIBIDOS_INCLUYE_EN_PROCESO else sin_procesar
     atrasados = sin_finalizar[[(horas_esperando(f) or 0) >= 48 for f in sin_finalizar["fecha"]]]
     if activos.empty and registro.leer_mensajes().empty:
         st.info("No hay pedidos ni novedades en la bandeja. 🎉")
@@ -1894,7 +1903,7 @@ def bandeja(clave: str) -> None:
     if nav not in [k for k, _ in MENU_BANDEJA] + ["redactar"]:
         nav = st.session_state["bandeja_nav"] = "recibidos"
     con_estrella = sin_finalizar[sin_finalizar["estrella"] == "si"]
-    cuentas = {"recibidos": len(sin_finalizar), "atrasados": len(atrasados), "proceso": len(en_proceso), "estrella": len(con_estrella),
+    cuentas = {"recibidos": len(recibidos), "atrasados": len(atrasados), "proceso": len(en_proceso), "estrella": len(con_estrella),
                "enviados": int((activos["respuesta"] != "").sum()) + len(registro.leer_mensajes()), "finalizados": len(finalizados)}
     abierto_cel = bool(st.session_state.get("bandeja_abierto")) and nav in ("recibidos", "atrasados", "proceso", "finalizados")
     # Plegado (Edu, 27/12/2026): elegida la carpeta se pliega el menú; elegido un mensaje se pliega también la lista y el
@@ -1917,7 +1926,7 @@ def bandeja(clave: str) -> None:
         st.button(f"📂 Carpetas · {etiqueta_actual} {cuentas.get(nav, '')}", key="desplegar_carpetas", on_click=_desplegar_carpetas,
                   help="Muestra otra vez todas las carpetas.")
     st.markdown(ESTILO_LISTA, unsafe_allow_html=True)
-    st.markdown("### 📬 Bandeja de Germán", help="Recibidos: los reportes sin finalizar, lo urgente y lo que más espera primero. "
+    st.markdown("### 📬 Bandeja de Germán", help="Recibidos: lo que falta atender, lo más nuevo arriba, como Gmail. Lo que está en proceso, en su carpeta. "
                 "Tocá uno para verlo entero y contestarlo. Tocando el redondel de un reporte elegís varios. "
                 "✏️ Redactar es para escribirle a alguien sin que haya un reporte.")
     with st.container(key="cols_bandeja"):
@@ -1931,8 +1940,8 @@ def bandeja(clave: str) -> None:
             with st.expander(f"{icono_actual} {nombre_actual} · {cuentas.get(nav, '')}", key=f"exp_carpetas_{nav}"):
                 _carpetas(cuentas, nav, "m_")
             st.button("✏️ Redactar", key="nav_redactar_cel", type="primary", on_click=_ir_menu, args=("redactar",))
-        base_activa = {"recibidos": sin_finalizar, "atrasados": atrasados, "proceso": en_proceso, "estrella": con_estrella,
-                       "finalizados": finalizados}.get(nav, sin_finalizar)
+        base_activa = {"recibidos": recibidos, "atrasados": atrasados, "proceso": en_proceso, "estrella": con_estrella,
+                       "finalizados": finalizados}.get(nav, recibidos)
         vista = _menu_mas(activos, sin_procesar, sin_finalizar, base_activa)
     if nav in ("redactar", "enviados"):
         with c_lista:
@@ -1958,7 +1967,7 @@ def bandeja(clave: str) -> None:
                                        "Tafirol, Silvia")
         if vista.empty:
             return
-        lista = _orden_de_la_lista(vista, nav == "finalizados")
+        lista = _orden_de_la_lista(vista, nav)
         ids = list(lista["id"])
         if st.session_state.get("bandeja_sel") not in ids:
             st.session_state["bandeja_sel"] = ids[0]
@@ -1972,16 +1981,11 @@ def bandeja(clave: str) -> None:
                 st.button("Resolver", key="multi_resolver", type="primary", on_click=_resolver_varios, args=(marcadas,),
                           help="Pasa los elegidos a Resueltos.")
                 st.button("Leído", key="multi_leidos", on_click=_leidos_varios, args=(marcadas,),
-                          help="Los marca como leídos sin resolverlos.")
+                          help="Los marca como vistos sin resolverlos.")
                 st.button("✖", key="multi_cancelar", on_click=_cancelar_multi, help="Cancelar la elección")
         cuantos = st.session_state.get("bandeja_n", 30)
         dibujos = _dibujos_de(lista.head(cuantos)["usuario"])
-        grupo_anterior = None
         for p in lista.head(cuantos).itertuples():
-            g = _grupo_de_la_lista(p)
-            if g and g != grupo_anterior:
-                st.markdown(f'<div class="fl-sec">{ROTULOS_GRUPO[g]}</div>', unsafe_allow_html=True)
-            grupo_anterior = g
             with st.container(key=f"ov_fila_{p.id}"):
                 st.markdown(_fila_html(p, p.id == elegido, bool(st.session_state.get(f"multi_{p.id}")), dibujos), unsafe_allow_html=True)
                 st.button(_etiqueta_fila(p), key=f"fila_{'sel_' if p.id == elegido else ''}{p.id}",

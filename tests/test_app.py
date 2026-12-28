@@ -653,8 +653,8 @@ def test_pedidos_para_german_mandar_y_bandeja_con_clave():
     fila = registro.leer_pedidos().loc[0]
     assert not at.exception and (fila["area"], fila["procesa"]) == ("Compras Medicamentos", "María")
     assert fila["estado"] == registro.EN_PROCESO
-    # Pasó a 🔧 En proceso y el reporte elegido muestra a qué área y a quién se lo dio.
-    assert any("🏢 **Compras Medicamentos** · 👤 María" in m.value for m in at.markdown)
+    # Pasó a 🔧 En proceso: sale de Recibidos (queda en su carpeta) y el aviso dice dónde quedó.
+    assert any("Pasó a 🔧 En proceso" in m.value or "Pasó a 🔧 En proceso" in (getattr(m, "body", "") or "") for m in list(at.markdown) + list(at.success) + list(at.info))
     # Estilo correo (27/12/2026): menú Redactar / Recibidos / Atrasados / En proceso / Enviados / Finalizados y lo poco usado en 📊 Excel y más.
     assert {"nav_redactar", "nav_recibidos", "nav_atrasados", "nav_proceso", "nav_enviados", "nav_finalizados"} <= {b.key for b in at.button}
     # 📋 Vista general: todo en lista compacta, con quién, estado y el detalle (pedido de Edu, 7/12/2026).
@@ -725,8 +725,8 @@ def test_bandeja_lista_con_urgente_primero_y_tocar_uno_cambia_el_detalle(tmp_pat
     at.run()
     assert not at.exception
     filas = [x.key for x in at.button if (x.key or "").startswith("fila_")]
-    assert filas[0] == f"fila_sel_{b['id']}" and len(filas) == 3  # la urgente va primera y queda elegida
-    assert f"guardar_{b['id']}" in [x.key for x in at.button] and f"guardar_{a['id']}" not in [x.key for x in at.button]
+    assert filas[0] == f"fila_sel_{c['id']}" and len(filas) == 3  # como Gmail: la más nueva primera y queda elegida
+    assert f"guardar_{c['id']}" in [x.key for x in at.button] and f"guardar_{a['id']}" not in [x.key for x in at.button]
     at.button(key=f"fila_{a['id']}").click().run()  # tocar otro: el detalle cambia
     assert not at.exception and f"guardar_{a['id']}" in [x.key for x in at.button]
     assert any(code.value == "No hay Tafirol" for code in at.code)
