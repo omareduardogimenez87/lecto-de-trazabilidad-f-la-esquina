@@ -93,6 +93,17 @@ def _encabezado_igual(lugar, columnas: list[str]) -> bool:
         _encabezados_ok.add(clave)
         return True
     return False
+class _CacheLecturas(dict):
+    """Caché de lecturas de Google. Cada vez que se limpia (porque alguien grabó) sube la "generación": una lectura que
+    empezó antes y termina después NO puede volver a guardar su dato viejo (carrera hallada el 28/12/2026)."""
+
+    gen = 0
+
+    def clear(self):
+        self.gen += 1
+        super().clear()
+
+
 _notas_cache: dict[int, tuple[float, list]] = {}
 _pestanas_cache: dict[int, tuple[float, list]] = {}
 SEGUNDOS_PESTANAS = 120  # cada cuánto se le vuelve a preguntar a Google qué pestañas hay
@@ -160,6 +171,7 @@ def _destino(archivo):
 # ------------------------------------------------------------ Google Sheets
 
 _cache_pidiendo = False
+_gen_planilla = 0
 
 
 def _refrescar_planilla_aparte(hoja) -> None:
@@ -171,8 +183,9 @@ def _refrescar_planilla_aparte(hoja) -> None:
     def correr():
         global _cache_pidiendo, _cache
         try:
+            gen = _gen_planilla
             df = _bajar_planilla(hoja)
-            if hoja is _planilla and _cache is not None:  # si grabaron en el medio, el caché ya se olvidó: no se pisa
+            if hoja is _planilla and gen == _gen_planilla:  # si grabaron en el medio, este dato ya es viejo: no se guarda
                 _cache = (time.monotonic(), df)
         except Exception:
             pass
@@ -208,7 +221,8 @@ def _leer_planilla(hoja) -> pd.DataFrame:
 
 
 def _olvidar_cache() -> None:
-    global _cache
+    global _cache, _gen_planilla
+    _gen_planilla += 1
     _cache = None
 
 
@@ -795,7 +809,7 @@ def _lugar_vencidos(crear: bool = False):
     return _nueva_pestana(libro, title=PESTANA_VENCIDOS, rows=1000, cols=len(COLUMNAS_VENCIDOS)) if crear else None
 
 
-_vencidos_cache: dict[int, dict] = {}
+_vencidos_cache = _CacheLecturas()
 
 
 def _filas_vencidos(lugar) -> list[list[str]]:
@@ -887,7 +901,7 @@ def _lugar_borradores(crear: bool = False):
     return _nueva_pestana(libro, title=PESTANA_BORRADORES, rows=500, cols=len(COLUMNAS_BORRADORES)) if crear else None
 
 
-_borradores_cache: dict[int, dict] = {}
+_borradores_cache = _CacheLecturas()
 
 
 def _valores_sin_esperar(lugar, cache: dict) -> list:
@@ -908,9 +922,11 @@ def _valores_sin_esperar(lugar, cache: dict) -> list:
             def refrescar():
                 global LECTURAS_GOOGLE
                 try:
+                    gen = getattr(cache, "gen", 0)
                     LECTURAS_GOOGLE += 1
                     nuevos = lugar.get_all_values()
-                    cache[clave] = {"t": time.monotonic(), "valores": nuevos}
+                    if getattr(cache, "gen", 0) == gen:  # si grabaron mientras tanto, este dato ya es viejo
+                        cache[clave] = {"t": time.monotonic(), "valores": nuevos}
                 except Exception:
                     guardado["pidiendo"] = False
 
