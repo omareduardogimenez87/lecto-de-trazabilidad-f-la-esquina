@@ -711,12 +711,60 @@ def _elegir_destino_dictado(opcion: str) -> None:
         _aplicar_dictado(duda["texto"], opcion)
 
 
+# 🎤 de "Dictá todo junto" (Edu, 28/12/2026): mismo reconocimiento de voz del navegador que el mensaje y el chat. Al terminar de hablar
+# la app entiende sola (toca "Entender y completar"); sin micrófono en el navegador el botón no aparece y se puede escribir igual.
+SCRIPT_VOZ_DICTADO = """<script>
+const win = window.parent, doc = win.document;
+const Reconocer = win.SpeechRecognition || win.webkitSpeechRecognition;
+let rec = null, base = '';
+function escribir(caja, texto) {
+  Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value').set.call(caja, texto);
+  caja.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function poner() {
+  const caja = doc.querySelector('.st-key-dictado_form textarea');
+  if (!Reconocer || !caja || doc.querySelector('.boton-voz-dictado')) return;
+  const b = doc.createElement('button');
+  b.type = 'button'; b.className = 'boton-voz-dictado'; b.textContent = '🎤 Hablar'; b.title = 'Dictar todo de corrido';
+  b.style.cssText = 'width:100%;margin:.3rem 0;padding:.65rem;font-size:1.05rem;font-weight:700;border-radius:12px;border:2px solid #8B5A9E;background:#fff;color:#6b3f7d;cursor:pointer';
+  function terminar() {
+    b.textContent = '🎤 Hablar'; b.style.background = '#fff'; b.style.color = '#6b3f7d';
+    const c = doc.querySelector('.st-key-dictado_form textarea');
+    rec = null;
+    if (!c || !c.value.trim()) return;
+    c.focus(); setTimeout(() => c.blur(), 60);  // así la app toma el texto
+    setTimeout(() => { const e = doc.querySelector('.st-key-dictado_entender button'); if (e) e.click(); }, 900);  // y lo entiende sola
+  }
+  b.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    const c = doc.querySelector('.st-key-dictado_form textarea');
+    base = c.value ? c.value.trimEnd() + ' ' : '';
+    rec = new Reconocer(); rec.lang = 'es-AR'; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = (ev) => {
+      let t = '';
+      for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+      const c2 = doc.querySelector('.st-key-dictado_form textarea');
+      if (c2) escribir(c2, (base + t).replace(/\\s+/g, ' '));
+    };
+    rec.onend = terminar; rec.onerror = terminar;
+    try { rec.start(); } catch (err) { rec = null; return; }
+    b.textContent = '⏹️ Escuchando… tocá cuando termines'; b.style.background = '#c62828'; b.style.color = '#fff';
+  };
+  const lugar = caja.closest('[data-testid="stTextArea"]') || caja.parentElement;
+  lugar.after(b);
+}
+poner();
+new MutationObserver(poner).observe(doc.body, {childList: true, subtree: true});
+</script>"""
+
+
 def _dictado_natural() -> None:
     with st.expander("🎙️ Dictá o escribí todo junto (opcional)", expanded=bool(st.session_state.get("dictado_duda") or st.session_state.get("dictado_resumen"))):
         st.text_area("Contame todo de corrido", key="dictado_form", height=90,
                      placeholder="Ej.: me quedé sin Bayaspirina por 30, en Zafiro hay 7 y físico 3",
                      help="Sin elegir qué es antes: la app decide dónde cargarlo, completa el formulario y te lo muestra. "
-                          "Podés dictar con el micrófono del teclado. Si no está segura, te pregunta. Revisá todo antes de enviar.")
+                          "Tocá 🎤 Hablar (o usá el micrófono del teclado). Si no está segura, te pregunta. Revisá todo antes de enviar.")
+        components.html(SCRIPT_VOZ_DICTADO, height=0)
         st.button("✨ Entender y completar el formulario", key="dictado_entender", use_container_width=True, on_click=_entender_dictado)
         if duda := st.session_state.get("dictado_duda"):
             nombres = " o ".join(ROTULO_DESTINO[o].split(" ", 1)[1].lower() for o in duda["opciones"][:3])
