@@ -341,12 +341,12 @@ ESTILO = f"""<style>
 .st-key-chat_flotante button:hover {{ filter: brightness(1.06); transform: scale(1.04); }}
 /* El texto debajo: se entiende que es para REPORTAR (Edu, 27/12/2026) */
 .st-key-chat_flotante::after {{ content: "Reportar a Germán"; display: block; margin: 5px auto 0; width: max-content; background: #fff; color: #075E54;
-  font-size: .6rem; font-weight: 800; padding: .05rem .45rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  font-size:1rem; font-weight: 800; padding: .05rem .45rem; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.3);
   animation: chat-cartel 9s ease-in forwards; }}
 /* El cartelito se ve unos segundos al entrar y se va con un fundido; queda solo el ícono (Edu, 27/12/2026) */
 @keyframes chat-cartel {{ 0%, 70% {{ opacity: 1; }} 100% {{ opacity: 0; visibility: hidden; }} }}
 @media (min-width: 900px) {{ .st-key-chat_flotante {{ right: 20px; bottom: 56px; }} .st-key-chat_flotante button {{ width: 59px; height: 59px; border-radius: 17px !important; }}
-  .st-key-chat_flotante::after {{ font-size: .68rem; }} }}
+  .st-key-chat_flotante::after {{ font-size:1rem; }} }}
 
 .st-key-chat_g_pantalla {{ position: fixed !important; inset: 0; z-index: 1000003; width: 100vw !important; max-width: none !important; height: 100dvh;
   background-color: #F4EFE6; background-image: url("data:image/svg+xml;base64,{{FONDO}}"); background-size: 160px 160px;
@@ -359,7 +359,7 @@ ESTILO = f"""<style>
 .st-key-chat_g_cab [data-testid="stColumn"] {{ min-width: 0 !important; }}
 .st-key-chat_g_cab [data-testid="stColumn"]:has(.st-key-chat_g_fin) {{ flex: 0 0 auto !important; width: auto !important; }}
 .st-key-chat_g_fin button {{ min-height: 2.2rem; padding: .1rem .7rem; border-radius: 999px; border: 1px solid #d0d5d9; background: #fff; }}
-.st-key-chat_g_fin button p {{ font-size: .82rem !important; font-weight: 700; color: #b91c1c; white-space: nowrap; }}
+.st-key-chat_g_fin button p {{ font-size:1rem !important; font-weight: 700; color: #b91c1c; white-space: nowrap; }}
 .st-key-chat_g_volver button {{ border: 0 !important; background: #E7F8EE !important; box-shadow: none; padding: 0; min-height: 3.1rem; width: 3.1rem;
   border-radius: 50% !important; }}
 .st-key-chat_g_volver button:active, .st-key-chat_g_volver button:hover {{ background: #CDEFDB !important; }}
@@ -368,7 +368,7 @@ ESTILO = f"""<style>
 .wa-cab {{ display: flex; align-items: center; gap: 12px; color: #111; }}
 .wa-cab img {{ width: 44px; height: 44px; border-radius: 50%; background: #eee; object-fit: cover; flex: none; }}
 .wa-cab > div {{ min-width: 0; }}
-.wa-cab b {{ font-size: 1.1rem; font-weight: 600; }} .wa-cab small {{ display: block; color: #667781; font-size: .76rem; line-height: 1.25;
+.wa-cab b {{ font-size: 1.1rem; font-weight: 600; }} .wa-cab small {{ display: block; color: #667781; font-size:1rem; line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 
 .st-key-chat_g_pantalla > [data-testid="stLayoutWrapper"]:has(> .st-key-chat_g_msgs) {{ flex: 1 1 0 !important; min-height: 0; }}
@@ -380,20 +380,20 @@ ESTILO = f"""<style>
 .wa-hist {{ background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.15); padding: .2rem .6rem; margin-bottom: 1.1rem; }}
 .wa-hist > summary {{ font-weight: 700; padding: .5rem .1rem; cursor: pointer; color: #111; }}
 .wa-rep {{ border-left: 4px solid #ccc; background: #fff; border: 1px solid #e6e6e6; border-left-width: 4px; border-radius: 8px; margin: .35rem 0; padding: .1rem .6rem; }}
-.wa-rep > summary {{ cursor: pointer; padding: .4rem 0; font-size: .92rem; color: #111; }}
-.wa-rep > summary small {{ display: block; font-weight: 700; font-size: .8rem; }}
+.wa-rep > summary {{ cursor: pointer; padding: .4rem 0; font-size:1rem; color: #111; }}
+.wa-rep > summary small {{ display: block; font-weight: 700; font-size:1rem; }}
 .wa-rep .wa-in {{ padding: .3rem 0 .5rem; background: #F4EFE6; border-radius: 8px; padding: .5rem; }}
-.wa-nuevo {{ background: #DC2626; color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; padding: .05rem .45rem; margin-left: .3rem; }}
-.wa-dia {{ align-self: center; background: #fff; color: #54656f; font-size: .8rem; font-weight: 600; padding: 4px 12px; border-radius: 8px;
+.wa-nuevo {{ background: #DC2626; color: #fff; border-radius: 999px; font-size:1rem; font-weight: 800; padding: .05rem .45rem; margin-left: .3rem; }}
+.wa-dia {{ align-self: center; background: #fff; color: #54656f; font-size:1rem; font-weight: 600; padding: 4px 12px; border-radius: 8px;
   box-shadow: 0 1px 1px rgba(0,0,0,.1); margin: 2px 0 4px; }}
-.wa-b {{ max-width: 82%; padding: 6px 9px 2px 10px; border-radius: 9px; font-size: .96rem; line-height: 1.32;
+.wa-b {{ max-width: 82%; padding: 6px 9px 2px 10px; border-radius: 9px; font-size:1rem; line-height: 1.32;
   box-shadow: 0 1px 1px rgba(0,0,0,.13); white-space: pre-wrap; color: #111; }}
 .wa-bot {{ background: #fff; align-self: flex-start; border-top-left-radius: 2px; }}
 [class*="st-key-chat_g_eb_"]:not(.st-key-chat_g_eb_si):not(.st-key-chat_g_eb_no) {{ display: none !important; }}
 .wa-edit {{ cursor: pointer; }}
 .st-key-chat_g_h_meses {{ flex-wrap: nowrap !important; gap: .4rem !important; }}
 .st-key-chat_g_h_meses > * {{ flex: 1 1 0 !important; min-width: 0 !important; }}
-.st-key-chat_g_h_meses button p {{ font-size: .9rem !important; white-space: nowrap; }}
+.st-key-chat_g_h_meses button p {{ font-size:1rem !important; white-space: nowrap; }}
 .wa-yo {{ background: #D9FDD3; align-self: flex-end; border-top-right-radius: 2px; }}
 [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ content: ""; position: fixed; inset: 0; background: #EFEAE2; z-index: 1000002; }}
 @media (min-width: 900px) {{ [data-testid="stApp"]:has(.st-key-chat_g_pantalla)::after {{ display: none; }} }}
@@ -408,8 +408,8 @@ ESTILO = f"""<style>
 .st-key-chat_g_pantalla.chat-ocupado .st-key-chat_g_barra {{ pointer-events: none; opacity: .55; transition: opacity .15s; }}
 .st-key-chat_g_pantalla.chat-ocupado .st-key-chat_g_cab {{ pointer-events: auto; opacity: 1; }}
 .wa-foto {{ display: block; width: min(100%, 300px); height: auto; border-radius: 8px; object-fit: contain; }}
-.wa-h {{ float: right; margin: 4px 0 -2px 12px; font-size: .68rem; color: #667781; line-height: 1; white-space: nowrap; }}
-.wa-t {{ color: #8696a0; margin-left: 2px; font-size: .8rem; letter-spacing: -2px; }} .wa-t.visto {{ color: #53bdeb; }}
+.wa-h {{ float: right; margin: 4px 0 -2px 12px; font-size:1rem; color: #667781; line-height: 1; white-space: nowrap; }}
+.wa-t {{ color: #8696a0; margin-left: 2px; font-size:1rem; letter-spacing: -2px; }} .wa-t.visto {{ color: #53bdeb; }}
 /* Botones de respuesta, adentro de la conversación (como los de WhatsApp Business) */
 [class*="st-key-chat_g_t"] button, [class*="st-key-chat_g_s"] button, .st-key-chat_g_tal_cual button, .st-key-chat_g_saltar button,
 .st-key-chat_g_no button {{ background: #fff !important; color: #00A884 !important; border: 0 !important; border-radius: 999px !important;
@@ -1799,7 +1799,7 @@ def flotante(persona: dict | None, gente: list | None = None) -> bool:
         except Exception:
             n = 0
         st.markdown(_estilo() + (f'<style>.st-key-chat_flotante button::before {{ content: "🔔 {n}"; position: absolute; right: -8px; top: -9px; '
-                                 'background: #DC2626; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size: .75rem; font-weight: 800; '
+                                 'background: #DC2626; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size:1rem; font-weight: 800; '
                                  'padding: 0 .4rem; line-height: 1.3; z-index: 2; }</style>' if n else ""), unsafe_allow_html=True)
         import streamlit.components.v1 as components
         components.html(SCRIPT_ICONO_QUIETO, height=0)
