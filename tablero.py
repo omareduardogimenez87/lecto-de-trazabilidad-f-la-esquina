@@ -615,6 +615,8 @@ def mostrar(lista_ofertas, vademecums: dict, hoy: date, clave_padron: str = "", 
         else:
             _solapa_experiencia(True)
         return
+    import estado_drive
+    estado_drive.tarjeta()  # ☁️ estado de Drive (solo Omar), sin frenar la pantalla
     nombres = ["📈 Indicadores", "🔔 Alertas", "👥 Uso por persona", "⚡ Modo rápido", SOLAPA_EXPERIENCIA, SOLAPA_RESUMEN, "📥 Cargar informes"]
     sel = st.segmented_control("Tablero", nombres, default=nombres[0], key="tab_solapa", label_visibility="collapsed") or nombres[0]
     if sel == nombres[0]:

@@ -31,7 +31,7 @@ _SALUDOS = {"escucha", "escuchame", "hola", "buenas", "buen", "dia", "tardes", "
 _RELLENO = {"de", "del", "el", "la", "los", "las", "es", "son", "que", "y", "e", "en", "me", "mi", "le", "lo", "por", "con", "al", "se",
             "anos", "ano", "comprimidos", "comprimido", "comp", "capsulas", "capsula", "caps", "tabletas", "unidades", "unidad", "u",
             "tengo", "hay", "figuran", "figura", "dice", "marca", "tiene", "tenemos", "ya", "falta", "faltan", "faltante", "faltantes",
-            "sobra", "sobran", "sobrante", "sobrantes", "articulo", "producto", "es", "seria", "para", "reponer", "reposicion", "pedi", "pidan", "mas", "mandame", "pedime", "pedir", "pedido", "queda", "quedan", "poca", "pocas", "necesito", "necesitamos", "fijate", "aparece", "aparecen", "nos", "acaban", "acaba", "traeme", "trae", "traigan", "deposito", "sistema", "conte", "cuento", "nada", "nomas", "paquetes", "cambio", "che", "aca", "vino", "cliente", "clientes", "buscar", "busco", "quede", "quedamos", "sin", "anotalo", "anota", "anotame", "habia", "hoy", "cargame", "carga", "cargalo"}
+            "sobra", "sobran", "sobrante", "sobrantes", "articulo", "producto", "es", "seria", "para", "reponer", "reposicion", "pedi", "pidan", "mas", "mandame", "pedime", "pedir", "pedido", "queda", "quedan", "poca", "pocas", "necesito", "necesitamos", "fijate", "aparece", "aparecen", "nos", "acaban", "acaba", "traeme", "trae", "traigan", "deposito", "sistema", "conte", "cuento", "nada", "nomas", "paquetes", "cambio", "che", "aca", "vino", "cliente", "clientes", "buscar", "busco", "quede", "quedamos", "sin", "anotalo", "anota", "anotame", "habia", "hoy", "cargame", "carga", "cargalo", "tambien", "ademas"}
 
 
 def sin_acentos(t: str) -> str:
