@@ -54,7 +54,7 @@ def mostrar(secretos: dict, icono_html: str) -> None:
     st.markdown(
         f"""<div style="text-align:center; margin-top:.6rem;"><a href="{URL_CORREO}" style="display:inline-flex;
         align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
-        text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
+        text-decoration:none; color:#31333f; font-size:1rem; font-weight:500; background:#ffffff; white-space:nowrap;">
         <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">Sucursal Mitre</span></span></a></div>""",
         unsafe_allow_html=True,
     )
@@ -72,7 +72,7 @@ def mostrar(secretos: dict, icono_html: str) -> None:
     st.markdown(
         f"""<div style="text-align:center; margin-top:.6rem;"><a href="mailto:{CORREO_ONLINE}" style="display:inline-flex;
         align-items:center; gap:.5rem; padding:.35rem .95rem; border:1px solid #4285F4; border-radius:999px;
-        text-decoration:none; color:#31333f; font-size:.9rem; font-weight:500; background:#ffffff; white-space:nowrap;">
+        text-decoration:none; color:#31333f; font-size:1rem; font-weight:500; background:#ffffff; white-space:nowrap;">
         <span style="font-size:1.3rem;">✉️</span><span>Correo <span style="color:#1A73E8; font-weight:700;">Ventas Online</span></span></a></div>""",
         unsafe_allow_html=True,
     )
