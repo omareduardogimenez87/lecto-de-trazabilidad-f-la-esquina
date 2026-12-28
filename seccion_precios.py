@@ -3131,8 +3131,9 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 @container bloque (min-width: 480px) { .st-key-consultas { column-gap: 1.6rem; } }
 @container bloque (min-width: 880px) {
   /* Edu, 28/12/2026: reloj a la izquierda, Asistente con la búsqueda en el medio y QR a la derecha, con aire entre los tres. */
-  .st-key-consultas { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 2rem; align-items: center; }
+  .st-key-consultas { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 2rem; align-items: center; align-content: center; }
   .st-key-consultas > :has(> .st-key-reloj_visible) { grid-column: 1; grid-row: 1 / span 4; }
+  .st-key-consultas:not(:has(.st-key-ofertas_faltante_caja)):not(:has(.st-key-reloj_visible.grande)) .st-key-encabezado_asistente { margin-top: 2.6rem; }  /* el bloque del Asistente queda centrado frente al reloj, como en Mostrador */
   .st-key-consultas > :has(> .st-key-icono_qr) { grid-column: 3; grid-row: 1 / span 4; justify-self: end; }
   .st-key-consultas > :not(:has(> .st-key-reloj_visible)):not(:has(> .st-key-icono_qr)) { grid-column: 2; min-width: 0; }
   /* Reloj desplegado con la flecha ›: ocupa su renglón y el resto baja, sin montarse. */
@@ -4521,6 +4522,15 @@ ESTILO_CLIENTES_UNA_PANTALLA = """<style>
   .kiosco-nombre { font-size: clamp(.8rem, 2.1vh, 1.05rem) !important; }
   .kiosco-esc { font-size: clamp(1.35rem, 4.4vh, 2.4rem) !important; margin-top: .1rem !important; }
   .st-key-fila_flechas { max-width: 34rem !important; margin-bottom: .1rem !important; }
+  /* Edu, 28/12/2026: en PC, en la misma fila: reloj a la izquierda, escáner (la búsqueda) al medio y QR a la derecha, como en los demás links.
+     La fila del reloj y el QR no ocupa alto (height 0, desborda) y el escáner sube a su misma altura. */
+  @media (min-width: 1000px) {
+    .st-key-fila_flechas { max-width: min(60rem, 94vw) !important; margin-bottom: -13rem !important; position: relative; z-index: 2; }
+    .st-key-fila_flechas [data-testid='stHorizontalBlock'] { justify-content: space-between; }
+    .st-key-fila_flechas [data-testid='stColumn'] { flex: 0 0 12rem !important; width: 12rem !important; min-width: 0 !important; }
+    .st-key-fila_flechas [data-testid='stColumn']:last-child { justify-content: flex-end; }
+    .st-key-pistola_verificador { max-width: 34rem !important; margin-top: .4rem !important; }
+  }
   .st-key-fila_flechas [data-testid='stColumn'] { justify-content: center; }
   .st-key-fila_flechas .st-key-icono_qr { margin-top: 0 !important; }
   .st-key-fila_flechas .st-key-icono_qr button { font-size: clamp(1.2rem, 3.2vh, 1.9rem) !important; padding: .55rem 1.1rem !important; }

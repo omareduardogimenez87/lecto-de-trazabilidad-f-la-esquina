@@ -609,8 +609,8 @@ _FIESTA_FONDO = ("<style>[data-testid='stElementContainer']:has(.fiesta-fondo) {
                  " radial-gradient(circle at 92% 82%,#ff5252 0 24px,transparent 25px); }"
                  " .fiesta-fondo span { position: relative; font-size: 1.5rem; font-weight: 800; color: rgba(127,29,29,.55);"
                  " padding-bottom: .5rem; font-family: Georgia, serif; text-shadow: 0 0 6px rgba(255,255,255,.8); }"
-                 # PC / pantalla grande: va a un costado libre (arriba a la izquierda), sin quedar detrás de las caritas
-                 " @media (min-width: 900px) { .fiesta-fondo { right: auto; left: 2vw; top: 22vh; bottom: auto; width: 20vw; height: 22vh; overflow: visible;"
+                 # PC / pantalla grande: abajo, en el espacio libre debajo de las estrellas (Edu, 28/12/2026: el reloj a la izquierda lo tapaba)
+                 " @media (min-width: 900px) { .fiesta-fondo { right: 0; left: 0; top: auto; bottom: 1vh; width: auto; height: 12vh; overflow: visible;"
                  " align-items: center; text-align: center; } .fiesta-fondo span { font-size: 2rem; padding: 0; line-height: 1.3; } }</style>"
                  "<div class='fiesta-fondo' translate='no'><span>🎄 ¡Felices Fiestas! 🎁</span></div>")
 if seccion_precios.FESTIVO and links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro"):

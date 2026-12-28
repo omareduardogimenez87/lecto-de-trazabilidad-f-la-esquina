@@ -40,6 +40,11 @@ def quienes() -> list[str]:
 
 ESTILO = """<style>
 .block-container { max-width: 720px; padding-top: 1.2rem; padding-right: 1.6rem !important; }
+/* PC (Edu, 28/12/2026): arriba, la misma distribución que los demás links (reloj | Asistente con la búsqueda | QR) a lo ancho; la lista sigue angosta y centrada */
+@media (min-width: 1000px) {
+  .block-container { max-width: 1206px !important; }
+  .block-container > [data-testid="stVerticalBlock"] > :not(:has(.st-key-consultas)):not(.st-key-bienvenida_pl):not(:has(> .st-key-bienvenida_pl)):not(:has(.st-key-pl_barra)) { max-width: 720px; margin-left: auto !important; margin-right: auto !important; width: 100%; }
+}
 [class*="st-key-pl_"] [data-testid="stColumn"]:not(:first-child) { min-width: 0 !important; flex: 1 1 0 !important; width: auto !important; }
 [class*="st-key-pl_"] pre { padding: .3rem .35rem !important; margin: 0 !important; font-size:1rem; overflow-x: auto; }
 [class*="st-key-pl_"] pre, [class*="st-key-pl_"] pre code, [class*="st-key-pl_"] [data-testid="stCode"] * { font-size:1rem !important; white-space: pre; line-height: 1.3 !important; font-weight: 700 !important; }
