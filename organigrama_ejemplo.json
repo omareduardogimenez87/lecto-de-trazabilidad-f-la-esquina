@@ -1,0 +1,86 @@
+{
+ "_ayuda": "Organigrama de ejemplo. La estructura real va en la pestaña 'Organigrama' de la planilla (columnas: nombre, puesto, area, sucursal, responde_a). Si esa pestaña no existe, la app usa este archivo. 'responde_a' es el nombre EXACTO de la persona a la que responde; el dueño lo deja vacío. Solo nombre y puesto: sin otros datos personales.",
+ "personas": [
+  {
+   "nombre": "Ejemplo Dueño",
+   "puesto": "Dueño",
+   "area": "Dirección",
+   "sucursal": "",
+   "responde_a": "",
+   "ingreso": "2015-03-01",
+   "tambien_responde_a": ""
+  },
+  {
+   "nombre": "Ejemplo Gerente 1",
+   "puesto": "Gerente Comercial",
+   "area": "Comercial",
+   "sucursal": "",
+   "responde_a": "Ejemplo Dueño",
+   "ingreso": "2021-06-15",
+   "tambien_responde_a": ""
+  },
+  {
+   "nombre": "Ejemplo Gerente 2",
+   "puesto": "Gerente de Operaciones",
+   "area": "Operaciones",
+   "sucursal": "",
+   "responde_a": "Ejemplo Dueño",
+   "ingreso": "2025-09-01",
+   "tambien_responde_a": ""
+  },
+  {
+   "nombre": "Ejemplo Jefe A",
+   "puesto": "Jefe de Compras",
+   "area": "Compras",
+   "sucursal": "",
+   "responde_a": "Ejemplo Gerente 1",
+   "ingreso": "2021-06-15",
+   "tambien_responde_a": ""
+  },
+  {
+   "nombre": "Ejemplo Jefe B",
+   "puesto": "Jefe de Ventas",
+   "area": "Ventas",
+   "sucursal": "",
+   "responde_a": "Ejemplo Gerente 1",
+   "ingreso": "2025-09-01",
+   "tambien_responde_a": ""
+  },
+  {
+   "nombre": "Ejemplo Encargado",
+   "puesto": "Encargado de sucursal",
+   "area": "Sucursales",
+   "sucursal": "Ejemplo",
+   "responde_a": "Ejemplo Gerente 2",
+   "ingreso": "2021-06-15",
+   "tambien_responde_a": ""
+  },
+  {
+   "nombre": "Ejemplo Persona 1",
+   "puesto": "Mostrador",
+   "area": "Sucursales",
+   "sucursal": "Ejemplo",
+   "responde_a": "Ejemplo Encargado",
+   "ingreso": "2025-09-01",
+   "tambien_responde_a": ""
+  },
+  {
+   "nombre": "Ejemplo Persona 2",
+   "puesto": "Caja",
+   "area": "Sucursales",
+   "sucursal": "Ejemplo",
+   "responde_a": "Ejemplo Encargado",
+   "ingreso": "2021-06-15",
+   "tambien_responde_a": "Ejemplo Gerente 1"
+  },
+  {
+   "nombre": "Ejemplo Persona 3",
+   "puesto": "Comprador",
+   "area": "Compras",
+   "sucursal": "",
+   "responde_a": "Ejemplo Jefe A",
+   "ingreso": "2025-09-01",
+   "tambien_responde_a": ""
+  }
+ ]
+}
