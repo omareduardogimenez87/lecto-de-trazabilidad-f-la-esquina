@@ -3356,6 +3356,20 @@ def mostrar_cajones(encontrados) -> None:
     st.divider()
 
 
+@cache_objetos(ttl=1800)
+def _coberturas_por_codigo() -> dict:
+    salida: dict[str, list] = {}
+    for nombre, c in todos_los_vademecum():
+        if c.codigo:
+            salida.setdefault(c.codigo.lstrip("0"), []).append(f"{nombre} {c.porcentaje}")
+    return salida
+
+
+def _cobertura_del_codigo(codigo: str) -> str:
+    cob = _coberturas_por_codigo().get((codigo or "").lstrip("0"))
+    return "Cobertura: " + " · ".join(cob) if cob else ""
+
+
 def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
     precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
@@ -3370,6 +3384,9 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
         zafiro_linea = seccion_precios._linea_zafiro(o.laboratorio, o.producto)  # bono del laboratorio (Edu, 14/12)
         ficha = ofertas.ficha_destacada(o, hoy, mas_barata) + (f"  \n{zafiro_linea}" if zafiro_linea else "")
+        cobertura_o = _cobertura_del_codigo(o.codigo)  # Vale Salud / OSDOP como dato, el precio a pagar sigue siendo la oferta
+        if cobertura_o:
+            ficha += f"  \n🩺 {cobertura_o}"
         con_miniatura(foto, con_id_al_lado(ficha, oid),
                       {"🔢 Código de barras": o.codigo, **(extra_ficha or {}),
                        **en_la_ficha(referencia(nombre_o, o.codigo, oid)),
@@ -4228,14 +4245,18 @@ def afinar_resultados(pregunta: str, encontradas: list) -> list:
     codigos = {o.codigo.lstrip("0") for o in encontradas if o.codigo}
     st.session_state["afinar_codigos"] = codigos
     st.session_state["afinar_elegidas"] = {}
+    st.session_state["ofertas_mostradas"] = codigos
     todos = [afinar.Item(f"{o.producto} {o.presentacion}", o.laboratorio, True) for o in encontradas]
     todos += [afinar.Item(f"{z['producto']} {z['presentacion']}", z["laboratorio"], False)
               for z in zafiro.buscar(pregunta, 60) if z["ean"].lstrip("0") not in codigos]
+    todos += [afinar.Item(c.producto, c.laboratorio, False)  # dosis y laboratorio del vademécum
+              for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)][:300]
     ks = coincidencia.claves(pregunta)  # las opciones salen de lo que tiene la palabra ENTERA ("vital", no "vitalidad")
     enteros = [it for it in todos if coincidencia.coincide_palabras(coincidencia.normalizar(it.texto), ks)]
     todos = enteros or todos
     preguntas = afinar.preguntas(todos, pregunta)
     if not preguntas:
+        st.session_state["ofertas_mostradas"] = codigos
         return encontradas
     sufijo = re.sub(r"\W+", "_", consultas.normalizar(pregunta))[:40]
     elegidas = {}
@@ -4249,7 +4270,9 @@ def afinar_resultados(pregunta: str, encontradas: list) -> list:
         if any(elegidas.values()):
             st.caption("Tocá de nuevo una opción para sacarla.")
     st.session_state["afinar_elegidas"] = elegidas
-    return afinar.aplicar(encontradas, lambda o: afinar.Item(f"{o.producto} {o.presentacion}", o.laboratorio, True), elegidas)
+    filtradas = afinar.aplicar(encontradas, lambda o: afinar.Item(f"{o.producto} {o.presentacion}", o.laboratorio, True), elegidas)
+    st.session_state["ofertas_mostradas"] = {o.codigo.lstrip("0") for o in filtradas if o.codigo}
+    return filtradas
 
 
 def cartel_de_producto(pregunta: str, encontradas: list, en_cajon: list, del_catalogo: list) -> None:
@@ -4340,7 +4363,10 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
     No se muestra para qué sirve ni dosis: eso lo responde la farmacéutica (regla de la app).
     """
     pares = [(nombre, c) for nombre, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
-    pares = filtros_de_variantes(pares, f"ficha_{consultas.normalizar(pregunta)}")
+    # El filtro de variantes viejo se reemplazó por "contame un poco más" (Edu, 29/12/2026). Lo que ya salió como
+    # oferta no se repite acá: la cobertura va dentro de la tarjeta de la oferta.
+    ya_ofertas = st.session_state.get("ofertas_mostradas", set())
+    pares = [p for p in pares if not (p[1].codigo and p[1].codigo.lstrip("0") in ya_ofertas)]
     elegidas = st.session_state.get("afinar_elegidas") or {}
     if any(elegidas.values()):  # lo tocado en "contame un poco más"
         de_oferta = st.session_state.get("afinar_codigos", set())
