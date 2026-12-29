@@ -3368,9 +3368,39 @@ def _coberturas_por_codigo() -> dict:
     return salida
 
 
+@cache_objetos(ttl=1800)
+def _vademecum_por_clave() -> dict:
+    salida: dict[tuple, list] = {}
+    for nombre, c in todos_los_vademecum():
+        salida.setdefault(coincidencia.clave_producto(c.producto), []).append((nombre, c))
+    return salida
+
+
+def _del_vademecum(o) -> tuple[str, str]:
+    """(cobertura, droga) del producto de una oferta: por código de barras o, si el vademécum lo tiene con otro código,
+    por nombre y presentación IGUALES (presentaciones distintas no se unen)."""
+    cob = _coberturas_por_codigo().get((o.codigo or "").lstrip("0"))
+    filas = _vademecum_por_clave().get(coincidencia.clave_producto(f"{o.producto} {o.presentacion}"), [])
+    if not cob and filas:
+        cob = [f"{n} {c.porcentaje}" for n, c in filas]
+    droga = next((c.droga for _, c in filas if c.droga), "")
+    return ("Cobertura: " + " · ".join(dict.fromkeys(cob)) if cob else ""), droga
+
+
 def _cobertura_del_codigo(codigo: str) -> str:
     cob = _coberturas_por_codigo().get((codigo or "").lstrip("0"))
     return "Cobertura: " + " · ".join(cob) if cob else ""
+
+
+def _del_catalogo(sku: str) -> dict:
+    """Si el producto también está en el catálogo (mismo ID), sus datos van dentro de esta tarjeta y la del catálogo
+    no se repite."""
+    clave = (sku or "").lstrip("0")
+    p = st.session_state.get("catalogo_por_sku", {}).get(clave)
+    if not p:
+        return {}
+    st.session_state.setdefault("skus_mostrados", set()).add(clave)
+    return {"Marca": p.marca, "Categoría (catálogo)": p.categoria}
 
 
 def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
@@ -3387,11 +3417,14 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
         zafiro_linea = seccion_precios._linea_zafiro(o.laboratorio, o.producto)  # bono del laboratorio (Edu, 14/12)
         ficha = ofertas.ficha_destacada(o, hoy, mas_barata) + (f"  \n{zafiro_linea}" if zafiro_linea else "")
-        cobertura_o = _cobertura_del_codigo(o.codigo)  # Vale Salud / OSDOP como dato, el precio a pagar sigue siendo la oferta
+        cobertura_o, droga_o = _del_vademecum(o)  # Vale Salud / OSDOP como dato, el precio a pagar sigue siendo la oferta
         if cobertura_o:
             ficha += f"  \n🩺 {cobertura_o}"
+        cat = _del_catalogo(oid) or _del_catalogo(zafiro.id_interno(o.codigo) if o.codigo else "")
+        if droga_o:
+            cat = {**cat, "🧪 Droga": droga_o}
         con_miniatura(foto, con_id_al_lado(ficha, oid),
-                      {"🔢 Código de barras": o.codigo, **(extra_ficha or {}),
+                      {"🔢 Código de barras": o.codigo, **(extra_ficha or {}), **cat,
                        **en_la_ficha(referencia(nombre_o, o.codigo, oid)),
                        "Laboratorio": o.laboratorio, "Nota": nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
@@ -4249,6 +4282,7 @@ def afinar_resultados(pregunta: str, encontradas: list) -> list:
     st.session_state["afinar_codigos"] = codigos
     st.session_state["afinar_elegidas"] = {}
     st.session_state["ofertas_mostradas"] = codigos
+    st.session_state["ofertas_claves"] = set()
     todos = [afinar.Item(f"{o.producto} {o.presentacion}", o.laboratorio, True) for o in encontradas]
     todos += [afinar.Item(f"{z['producto']} {z['presentacion']}", z["laboratorio"], False)
               for z in zafiro.buscar(pregunta, 60) if z["ean"].lstrip("0") not in codigos]
@@ -4260,6 +4294,7 @@ def afinar_resultados(pregunta: str, encontradas: list) -> list:
     preguntas = afinar.preguntas(todos, pregunta)
     if not preguntas:
         st.session_state["ofertas_mostradas"] = codigos
+        st.session_state["ofertas_claves"] = {coincidencia.clave_producto(f"{o.producto} {o.presentacion}") for o in encontradas}
         return encontradas
     sufijo = re.sub(r"\W+", "_", consultas.normalizar(pregunta))[:40]
     elegidas = {}
@@ -4275,6 +4310,7 @@ def afinar_resultados(pregunta: str, encontradas: list) -> list:
     st.session_state["afinar_elegidas"] = elegidas
     filtradas = afinar.aplicar(encontradas, lambda o: afinar.Item(f"{o.producto} {o.presentacion}", o.laboratorio, True), elegidas)
     st.session_state["ofertas_mostradas"] = {o.codigo.lstrip("0") for o in filtradas if o.codigo}
+    st.session_state["ofertas_claves"] = {coincidencia.clave_producto(f"{o.producto} {o.presentacion}") for o in filtradas}
     return filtradas
 
 
@@ -4382,7 +4418,9 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
     # El filtro de variantes viejo se reemplazó por "contame un poco más" (Edu, 29/12/2026). Lo que ya salió como
     # oferta no se repite acá: la cobertura va dentro de la tarjeta de la oferta.
     ya_ofertas = st.session_state.get("ofertas_mostradas", set())
-    pares = [p for p in pares if not (p[1].codigo and p[1].codigo.lstrip("0") in ya_ofertas)]
+    claves_of = st.session_state.get("ofertas_claves", set())
+    pares = [p for p in pares if not (p[1].codigo and p[1].codigo.lstrip("0") in ya_ofertas)
+             and coincidencia.clave_producto(p[1].producto) not in claves_of]
     elegidas = st.session_state.get("afinar_elegidas") or {}
     if any(elegidas.values()):  # lo tocado en "contame un poco más"
         de_oferta = st.session_state.get("afinar_codigos", set())
@@ -4407,6 +4445,7 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
                     + f"  \n{linea_web(c.codigo, producto)}" + con_vale_salud(c.codigo, filas),
                     {"🔢 Código de barras": c.codigo, "🆔 ID (página web)": (web or {}).get("sku", ""),
+                     **(_del_catalogo(zafiro.id_interno(c.codigo)) if c.codigo else {}),
                      **en_la_ficha(linea_accion(c, web)), "Laboratorio": c.laboratorio,
                      **datos_web(c.codigo, producto, con_descripcion=False),
                      **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
@@ -4566,6 +4605,7 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
         foto = miniatura(z["ean"], "", nombre) if i < MINIATURAS_MAX else None
         con_miniatura(foto, texto,
                       {"🔢 Código de barras": z["ean"], "🆔 ID (Zafiro)": zafiro.id_interno(z["ean"]),
+                       **_del_catalogo(zafiro.id_interno(z["ean"])),
                        "Laboratorio": z["laboratorio"], "Actualizado en Zafiro": "/".join(reversed(str(z.get("fecha") or "").split("-"))),
                        **datos_web(z["ean"], nombre, con_descripcion=False),
                        **lo_que_hay_cargado(nombre, z["ean"], laboratorio=z["laboratorio"], con_oferta=False)})
@@ -5019,6 +5059,10 @@ if consultas.ARCHIVO.exists():
                                 encontradas.append(o)
                                 ids.add(o.codigo)
                 del_catalogo = catalogo.buscar(productos, pregunta)
+                # Cada producto sale UNA vez, venga de la lista que venga (Edu, 29/12/2026): los datos de la tarjeta de
+                # catálogo (marca, categoría) pasan a la tarjeta de la oferta o de Zafiro con el mismo ID.
+                st.session_state["catalogo_por_sku"] = {p.sku.lstrip("0"): p for p in del_catalogo if p.sku}
+                st.session_state["skus_mostrados"] = set()
                 st.session_state["afinar_elegidas"] = {}
                 if not cobertura and pregunta.strip() and not re.fullmatch(r"\s*\d{6,14}\s*", pregunta):
                     encontradas = afinar_resultados(pregunta, encontradas)  # códigos de barras: sin preguntas
@@ -5058,12 +5102,18 @@ if consultas.ARCHIVO.exists():
                 # (Edu, 12/12/2026: "ibuprofeno 600 gen" lo mostraba al final).
                 de_zafiro = mostrar_de_zafiro(pregunta, {o.codigo.lstrip("0") for o in encontradas if o.codigo}) \
                     if not cobertura else False
+                del_catalogo_todo = del_catalogo
+                vistos = st.session_state.get("skus_mostrados", set())
+                del_catalogo = [p for p in del_catalogo if p.sku.lstrip("0") not in vistos]
+                elegidas_cat = st.session_state.get("afinar_elegidas") or {}
+                if any(elegidas_cat.values()):  # también respeta lo tocado en "contame un poco más"
+                    del_catalogo = afinar.aplicar(del_catalogo, lambda p: afinar.Item(p.nombre, p.marca, False), elegidas_cat)
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
-                ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
+                ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo_todo[:10]] + [o.id for o in encontradas] if x}
                 de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
-                if not (de_zafiro or r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
+                if not (de_zafiro or r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo_todo or de_ayuda
                         or en_vademecum or de_la_web or de_instructivos or de_bonos
                         or (obra_nombrada and instructivo_obra.aplica(*obra_nombrada))):  # la obra social sola ya se contestó con su cartel
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo

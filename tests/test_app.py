@@ -559,7 +559,8 @@ def test_buscador_tiene_icono_de_foto_y_catalogo_destaca_oferta():
     at.text_input(key="consulta_txt").input("geniol rapida accion")
     at.button(key="btn_buscar").click().run()
     assert not at.exception
-    assert any("EN OFERTA" in m.value for m in at.markdown)
+    # Cada producto sale una sola vez (29/12/2026): si el catálogo y la oferta son el mismo, queda la tarjeta de la oferta
+    assert any("EN OFERTA" in m.value or "de descuento" in m.value or "2x1" in m.value.lower() for m in at.markdown)
 
 
 def test_caja_se_vacia_si_encuentra_y_queda_si_no():

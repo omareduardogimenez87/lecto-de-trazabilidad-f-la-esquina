@@ -75,3 +75,14 @@ def orden(texto_normalizado: str, ks: list[str]) -> tuple:
         pos = texto_normalizado.find(w)
         primero = min(primero, pos if pos >= 0 else 999)
     return (nivel, primero, len(texto_normalizado))
+
+
+_SINONIMOS = {"brick": "brik", "gr": "g", "grs": "g", "gramos": "g", "ml": "ml", "lt": "l", "lts": "l", "unid": "u", "unidades": "u"}
+
+
+def clave_producto(texto: str) -> tuple[str, ...]:
+    """Clave para saber si dos tarjetas son el MISMO producto aunque vengan de listas distintas (oferta, vademécum,
+    catálogo, Zafiro): mismas palabras y mismos números, sin importar el orden ni "x", "." o "brick/brik".
+    Presentaciones distintas dan claves distintas ("x 200 ml" no es "x 24 unid. x 200 ml")."""
+    palabras = re.findall(r"[a-z]+|\d+(?:[.,]\d+)?", normalizar(texto).replace(",", "."))
+    return tuple(sorted(_SINONIMOS.get(p, p) for p in palabras if p not in ("x", "de", "con", "c")))
