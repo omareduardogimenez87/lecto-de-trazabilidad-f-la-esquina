@@ -132,12 +132,39 @@ def precio(codigo: str) -> float | None:
     return precios(_mtime()).get(c) if c else None
 
 
+def _derivado_del_porcentaje(o) -> bool:
+    """El precio final del Excel sale de su regular por (1 - %): es una cuenta, no un precio fijo de comercial."""
+    return bool(o.descuento and o.precio and o.precio_oferta is not None
+                and abs(o.precio * (1 - o.descuento) - o.precio_oferta) <= 1)
+
+
+def regular_de_zafiro(o):
+    """Para una oferta con precio derivado del % (Edu, 11/12 y 29/12/2026: el regular real es el de Zafiro): devuelve
+    (precio de Zafiro, "ok") si se puede usar, (precio, "dudoso") si Zafiro da más barato con una fecha anterior a la
+    tanda (comercial pudo tener un dato más nuevo), o (None, "") si no aplica. Sin precios de relleno (menos de $3)."""
+    from datetime import date
+
+    if not o.codigo or not _derivado_del_porcentaje(o):
+        return None, ""
+    ficha_z = ficha(o.codigo)
+    p = ficha_z["precio"] if ficha_z else None
+    if not p or p < 3 or abs(p - o.precio) <= 0.5:
+        return None, ""
+    if p < o.precio and (not ficha_z["fecha"] or date.fromisoformat(ficha_z["fecha"]) < o.desde):
+        return p, "dudoso"
+    return p, "ok"
+
+
 def completar(lista):
-    """Las mismas ofertas, con el precio de Zafiro en las que no traen precio regular ni precio final."""
+    """Las mismas ofertas, con el precio de Zafiro en las que no traen precio regular ni precio final. Y en las que
+    traen un precio calculado desde el %, el regular de Zafiro y la oferta recalculada (Edu, 29/12/2026)."""
     salida = []
     for o in lista:
         if o.codigo and o.precio is None and o.precio_oferta is None and (p := precio(o.codigo)):
             o = replace(o, precio=p, nota=f"{o.nota} · {NOTA}".strip(" ·"))
+        elif (r := regular_de_zafiro(o)) and r[1] == "ok":
+            o = replace(o, precio=r[0], precio_oferta=round(r[0] * (1 - o.descuento), 2),
+                        nota=f"{o.nota} · regular de Zafiro".strip(" ·"))
         salida.append(o)
     return salida
 
