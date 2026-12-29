@@ -696,10 +696,18 @@ REGLAS_PRODUCTO = [
 ]
 
 
-def reglas_del_producto(pregunta: str, laboratorios: list[str] = ()) -> list[str]:
-    """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado."""
+def _es_de_descuento(texto: str) -> bool:
+    """Descuento del laboratorio (🏷️, 💳): va plegado abajo. Lo demás (no se trae de otra sucursal, no se pide por
+    droguería, pastilla del día después) siempre queda a la vista (Edu, 29/12/2026)."""
+    return texto.startswith(("🏷️", "💳"))
+
+
+def reglas_del_producto(pregunta: str, laboratorios: list[str] = (), descuentos: bool | None = None) -> list[str]:
+    """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado.
+    descuentos: None = todos, True = solo los de descuento, False = solo los que advierten algo."""
     p = consultas.normalizar(" ".join([pregunta, *laboratorios]))
-    return [regla[1] for regla in REGLAS_PRODUCTO if any(w in p for w in regla[0])]
+    textos = [regla[1] for regla in REGLAS_PRODUCTO if any(w in p for w in regla[0])]
+    return textos if descuentos is None else [t for t in textos if _es_de_descuento(t) == descuentos]
 
 
 @st.cache_data(show_spinner=False)
@@ -868,19 +876,19 @@ def machete_codigos_operacion() -> None:
 def mostrar_avisos_del_producto(pregunta: str, laboratorios: list[str] = ()) -> None:
     """Avisos del laboratorio y código de operación de Zafiro: debajo del producto y plegados en UN desplegable,
     así lo primero que se ve es el producto con su precio y su oferta (Edu, 29/12/2026)."""
-    avisos = reglas_del_producto(pregunta, laboratorios)
+    avisos = reglas_del_producto(pregunta, laboratorios, descuentos=True)
     filas = codigos_operacion.buscar(codigos_de_operacion(_mtime_codigos()), pregunta, list(laboratorios))
     if not (avisos or filas):
         return
-    with st.expander(f"📋 Avisos y códigos de este producto ({len(avisos) + len(filas)})", expanded=False):
-        mostrar_reglas(pregunta, laboratorios)
+    with st.expander(f"📋 Descuentos y códigos de este producto ({len(avisos) + len(filas)})", expanded=False):
+        mostrar_reglas(pregunta, laboratorios, descuentos=True)
         mostrar_codigos_operacion(pregunta, laboratorios)
 
 
-def mostrar_reglas(pregunta: str, laboratorios: list[str] = ()) -> bool:
+def mostrar_reglas(pregunta: str, laboratorios: list[str] = (), descuentos: bool | None = None) -> bool:
     """Muestra los avisos (en rojo las reglas de venta, en azul los datos informativos). True si mostró alguno."""
     tipos = {regla[1]: (regla[2] if len(regla) > 2 else "error") for regla in REGLAS_PRODUCTO}
-    avisos = reglas_del_producto(pregunta, laboratorios)
+    avisos = reglas_del_producto(pregunta, laboratorios, descuentos)
     for texto in avisos:
         (st.info if tipos[texto] == "info" else st.error)(texto)
     return bool(avisos)
@@ -4931,7 +4939,9 @@ if consultas.ARCHIVO.exists():
             labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
             labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
             avisos_labs = labs
-            hubo_regla = bool(reglas_del_producto(pregunta, labs))  # se muestran abajo, en un desplegable (Edu, 29/12/2026)
+            # Los avisos que advierten algo antes de vender siguen a la vista; el descuento del laboratorio y el código de
+            # Zafiro van plegados abajo (Edu, 29/12/2026).
+            hubo_regla = mostrar_reglas(pregunta, labs, descuentos=False) or bool(reglas_del_producto(pregunta, labs))
             r = consultas.buscar(base, pregunta, hoy)
             if r["salud"]:
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
