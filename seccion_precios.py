@@ -586,17 +586,18 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
     _n_imprimir[base] = _n_imprimir.get(base, 0) + 1
     k = base if _n_imprimir[base] == 1 else f"{base}_{_n_imprimir[base]}"
     if est == carteles.LISTO:
-        c1, c1b, c1c, c2 = sitio.columns(4)
-        c1.button("Imprimir con térmica", key=f"{k}_imp", type="primary", use_container_width=True,
-                  on_click=_imprimir_uno, args=("imprimir_suelto", o))
-        c1b.button("Imprimir en A4", key=f"{k}_a4", use_container_width=True,
-                   on_click=_imprimir_uno, args=("imprimir_suelto", o, 2))
-        c1c.button("Imprimir en A4 chico", key=f"{k}_a4c", use_container_width=True,
-                   on_click=_imprimir_uno, args=("imprimir_suelto", o, 3))
-        c2.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
-                           file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
-                           on_click=_anotar_impresos,
-                           args=([(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)],))
+        # Un solo botón "Imprimir" y adentro las cuatro formas (Edu, 29/12/2026): la lista de resultados queda más corta.
+        with sitio.popover("🖨 Imprimir", use_container_width=True, type="primary"):
+            st.button("Imprimir con térmica", key=f"{k}_imp", type="primary", use_container_width=True,
+                      on_click=_imprimir_uno, args=("imprimir_suelto", o))
+            st.button("Imprimir en A4", key=f"{k}_a4", use_container_width=True,
+                      on_click=_imprimir_uno, args=("imprimir_suelto", o, 2))
+            st.button("Imprimir en A4 chico", key=f"{k}_a4c", use_container_width=True,
+                      on_click=_imprimir_uno, args=("imprimir_suelto", o, 3))
+            st.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
+                               file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
+                               on_click=_anotar_impresos,
+                               args=([(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)],))
         st.markdown(_estilo_botones_sueltos(f"{k}_imp", f"{k}_pdf"), unsafe_allow_html=True)
         _lanzar_impresion("imprimir_suelto")
     elif est == carteles.VENCIDA:
@@ -1075,6 +1076,7 @@ def _caja(titulo: str):
 # Letras más grandes en todas las herramientas de Gestión de Precios (pedido de Edu, 4/12/2026): los
 # desplegables (Por rubro, Por marca…), los botones, las cajas para escribir y las aclaraciones.
 ESTILO_CAJA = """<style>
+[class*="st-key-caja_precios"] { background: rgba(255,255,255,.92); border-radius: .75rem; }  /* la animación de fondo no tapa la lectura (Edu, 29/12/2026) */
 [class*="st-key-caja_precios"] summary p { font-size: 1.2rem !important; font-weight: 700; }
 [class*="st-key-caja_precios"] summary { min-height: 3.2rem; }
 [class*="st-key-caja_precios"] [data-testid="stWidgetLabel"] p { font-size: 1.15rem !important; font-weight: 600; }
@@ -2910,11 +2912,16 @@ def _productos_sin_precio(del_word: list[Oferta], del_excel: list[Oferta]) -> No
                                 clave="sinprecio", marca=lista_confirmar.MARCA_SIN)
 
 
-def _cambios_zafiro() -> None:
-    """💲 Cambios de precio de Zafiro (Edu, 26/12/2026): cada carga con su fecha (cuándo entró a la app) y el período
-    en que cambiaron en Zafiro, y los artículos de la última carga, de los que más subieron a los que bajaron."""
-    import pandas as pd
+def _nombre_de_cambio(descripcion: str) -> str:
+    """"NOMBRE | shampoo x 350 ml |" -> "NOMBRE · shampoo x 350 ml" (nombre completo, sin barras)."""
+    return " · ".join(p.strip() for p in descripcion.split("|") if p.strip())
 
+
+def _cambios_zafiro() -> None:
+    """💲 Cambios de precio de Zafiro (Edu, 26/12/2026; 29/12 simplificado, se veía confuso en el celular): una línea con
+    la fecha del último listado y cuánto cambió, las cargas anteriores y la aclaración escondidas, y una lista de tarjetas
+    (nombre completo, precio, antes y cuánto subió o bajó) que entra en el celular sin correrla de costado."""
+    import textos_ayuda
     import vista_general
 
     with _caja("💲 Cambios de precio de Zafiro"):
@@ -2922,30 +2929,47 @@ def _cambios_zafiro() -> None:
         if not todas:
             st.info("Todavía no se cargó ningún reporte de cambios de precio.")
             return
-        for c in todas:
-            st.markdown(f"**{zafiro.rotulo_carga(c)}** · {c['cantidad']:,} precios".replace(",", "."))
-        st.caption("La fecha de carga es cuando entraron a la app; el período es cuando cambiaron en Zafiro.")
         ultima = todas[0]
         filas = zafiro.cambios(ultima["carga"])
-        st.markdown(f"#### Última carga: {zafiro.rotulo_carga(ultima)}")
+        st.markdown(f"**💲 {zafiro.cartel_actualizado()}**")
+        st.markdown(f"{ultima['cantidad']:,} productos cambiaron de precio ({zafiro.rotulo_carga(ultima).split(' · ', 1)[1]})"
+                    .replace(",", "."))
+        c1, c2 = st.columns([6, 1], vertical_alignment="center")
+        with c1.expander("Cargas anteriores"):
+            for c in todas[1:] or []:
+                st.markdown(f"{zafiro.rotulo_carga(c)} · {c['cantidad']:,} precios".replace(",", "."))
+            if len(todas) == 1:
+                st.caption("No hay cargas anteriores.")
+        textos_ayuda.ayuda_oculta("La fecha de carga es cuando entraron los precios a la app; el período es cuando "
+                                  "cambiaron en Zafiro. El precio de antes se muestra solo cuando está guardado.", c2)
         if not filas:
             st.info("No hay detalle de artículos para esta carga.")
             return
-        tabla = pd.DataFrame({
-            "Artículo": [f["descripcion"] for f in filas],
-            "Laboratorio": [f["laboratorio"] for f in filas],
-            "Antes $": [float(f["anterior"]) if f["anterior"] else None for f in filas],
-            "Ahora $": [float(f["nuevo"]) for f in filas],
-            "Cambió en Zafiro": [f["fecha_cambio"][8:10] + "/" + f["fecha_cambio"][5:7] for f in filas],
-        })
-        tabla["Cambio %"] = ((tabla["Ahora $"] / tabla["Antes $"] - 1) * 100).round(1)
-        tabla = tabla.sort_values("Cambio %", ascending=False, na_position="last").reset_index(drop=True)
-        tabla = tabla[["Artículo", "Cambio %", "Antes $", "Ahora $", "Cambió en Zafiro", "Laboratorio"]]
+        datos = []
+        for f in filas:
+            nuevo_p = float(f["nuevo"])
+            antes = float(f["anterior"]) if f["anterior"] else None
+            datos.append({"nombre": _nombre_de_cambio(f["descripcion"]), "lab": f["laboratorio"], "nuevo": nuevo_p,
+                          "antes": antes, "pct": (nuevo_p / antes - 1) * 100 if antes else None,
+                          "dia": f["fecha_cambio"][8:10] + "/" + f["fecha_cambio"][5:7]})
+        datos.sort(key=lambda d: (d["pct"] is None, -(d["pct"] or 0)))
+        import pandas as pd
+        tabla = pd.DataFrame({"Artículo": [d["nombre"] for d in datos], "Laboratorio": [d["lab"] for d in datos],
+                              "i": range(len(datos))})
         vista = vista_general.buscador(tabla, ["Artículo", "Laboratorio"], "cambiosz", "ibuprofeno")
-        st.dataframe(vista, hide_index=True, use_container_width=True,
-                     column_config={"Antes $": st.column_config.NumberColumn(format="%.2f"),
-                                    "Ahora $": st.column_config.NumberColumn(format="%.2f"),
-                                    "Cambio %": st.column_config.NumberColumn(format="%.1f %%")})
+        indices = list(vista["i"])
+        pagina = st.session_state.get("cambiosz_n", 30)
+        for i in indices[:pagina]:
+            d = datos[i]
+            if d["pct"] is None:
+                flecha = ""
+            else:
+                flecha = f" · {'🔺 subió' if d['pct'] > 0 else '🔻 bajó'} {abs(d['pct']):.1f}%".replace(".", ",")
+            antes = f" (antes {plata_md(d['antes'])})" if d["antes"] else ""
+            st.markdown(f"**{d['nombre']}**  \n**{plata_md(d['nuevo'])}**{antes}{flecha} · cambió {d['dia']}")
+        st.caption(f"Mostrando {min(pagina, len(indices))} de {len(indices)}.")
+        if len(indices) > pagina:
+            st.button("➕ Ver 30 más", key="cambiosz_mas", on_click=lambda: st.session_state.update({"cambiosz_n": pagina + 30}))
 
 
 def _faltan() -> None:

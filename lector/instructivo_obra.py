@@ -155,7 +155,11 @@ def detalle(obra: Obra, texto: str | None = None, lista_instructivos: list | Non
     # Lo que dice el manual de la farmacia sobre esa obra social va primero.
     propios_ = [i for i in propios(obra, lista_instructivos) if i.titulo not in excluir]
     for ins in propios_:
-        partes.append(f"**📋 {ins.titulo}**\n{ins.texto}")
+        if ins.resumen:  # resumen a la vista; el detalle en un desplegable (no se puede anidar un expander)
+            partes.append(f"**📋 {ins.titulo}**\n\n**⚡ En resumen**\n\n{ins.resumen}\n\n"
+                          f"<details><summary>📖 Ver el detalle completo</summary>\n\n{ins.texto}\n\n</details>")
+        else:
+            partes.append(f"**📋 {ins.titulo}**\n{ins.texto}")
 
     datos = [("Convenio", obra.convenio), ("Cómo se valida", obra.forma), ("Dónde", obra.pagina)]
     filas = [f"- **{k}:** {v}" for k, v in datos if v not in SIN_DATO]

@@ -27,6 +27,7 @@ class Instructivo:
     texto: str  # pasos y notas, en markdown
     desde: date | None = None
     hasta: date | None = None
+    resumen: str = ""  # 3 a 5 pasos para el mostrador; el texto completo queda en un desplegable
 
     def aviso(self, hoy: date) -> str:
         """'Rige solo el lunes 07/12/2026' / 'Rige hoy' (vacío si no tiene vigencia)."""
@@ -49,8 +50,15 @@ def leer(archivo: Path = ARCHIVO) -> list[Instructivo]:
     for parte in re.split(r"(?m)^## ", archivo.read_text(encoding="utf-8"))[1:]:
         titulo, _, cuerpo = parte.partition("\n")
         claves, estado, resto, desde, hasta = [], "", [], None, None
+        resumen, en_resumen = [], False
         for r in cuerpo.splitlines():
-            if r.lower().startswith("claves:"):
+            if r.lower().startswith("resumen:"):
+                en_resumen = True  # hasta la línea "detalle:"
+            elif r.lower().startswith("detalle:"):
+                en_resumen = False
+            elif en_resumen:
+                resumen.append(r)
+            elif r.lower().startswith("claves:"):
                 claves = [normalizar(c.strip()) for c in r.split(":", 1)[1].split(",") if c.strip()]
             elif r.lower().startswith("estado:"):
                 estado = r.split(":", 1)[1].strip()
@@ -62,7 +70,8 @@ def leer(archivo: Path = ARCHIVO) -> list[Instructivo]:
             else:
                 resto.append(r)
         if claves:
-            salida.append(Instructivo(titulo.strip(), claves, estado, "\n".join(resto).strip(), desde, hasta))
+            salida.append(Instructivo(titulo.strip(), claves, estado, "\n".join(resto).strip(), desde, hasta,
+                                    "\n".join(resumen).strip()))
     return salida
 
 
@@ -73,14 +82,29 @@ RELLENO = {"instructivo", "instructivos", "procedimiento", "procedimientos", "ma
            "de", "del", "la", "el", "los", "las", "en", "con", "para", "que", "se", "un", "una", "y", "a"}
 
 
+# Cómo se dice en el mostrador y cómo figura en los instructivos ("cómo cierro iosep" = "iosep cierre").
+EQUIVALENTES = {"cierro": "cierre", "cerrar": "cierre", "cierra": "cierre", "cerramos": "cierre",
+                "presento": "presentacion", "presentar": "presentacion", "presentamos": "presentacion",
+                "facturo": "factura", "facturar": "factura", "cobro": "cobrar", "cobrarle": "cobrar"}
+
+
 def _palabras(texto: str) -> set[str]:
     """Palabras sin tildes, sin relleno y en singular ("insulinas" = "insulina", "vales" = "vale")."""
     salida = set()
     for w in re.findall(r"[a-z0-9]+", normalizar(texto)):
         if w in RELLENO:
             continue
+        w = EQUIVALENTES.get(w, w)
         salida.add(w[:-1] if len(w) > 4 and w.endswith("s") else w)
     return salida
+
+
+def _parecidas(clave: set[str], palabras: set[str]) -> bool:
+    """Todas las palabras de la clave están en la pregunta, aunque haya una errata ("insulna", "megalabz")."""
+    from difflib import SequenceMatcher
+
+    return all(c in palabras or (len(c) >= 5 and any(
+        len(p) >= 5 and p[0] == c[0] and SequenceMatcher(None, c, p).ratio() >= 0.86 for p in palabras)) for c in clave)
 
 
 def coincide(i: Instructivo, pregunta: str) -> bool:
@@ -106,4 +130,7 @@ def buscar(lista: list[Instructivo], pregunta: str, hoy: date | None = None) -> 
         lista = [i for i in lista if not i.hasta or i.hasta >= hoy]
     if len(re.sub(r"\s+", " ", normalizar(pregunta)).strip()) < 3:
         return []
-    return [i for i in lista if coincide(i, pregunta)]
+    exactos = [i for i in lista if coincide(i, pregunta)]
+    palabras = _palabras(pregunta)  # y los que coinciden con errores de tipeo (Edu, 29/12/2026), después de los exactos
+    return exactos + [i for i in lista if i not in exactos
+                      and any((c := _palabras(k)) and _parecidas(c, palabras) for k in i.claves)]

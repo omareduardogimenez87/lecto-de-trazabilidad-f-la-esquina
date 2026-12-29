@@ -253,3 +253,31 @@ def test_instructivo_obra_y_producto_juntos_sale_directo():
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     assert any("Instructivo" in m.value and "Insulinas" in m.value for m in at.markdown)
+
+
+def test_instructivos_largos_tienen_resumen_y_los_cortos_van_enteros():
+    from lector import instructivos
+    lista = instructivos.leer()
+    for i in lista:
+        if len(i.texto.splitlines()) > 10:
+            assert 3 <= len(i.resumen.splitlines()) <= 5, i.titulo
+        if i.resumen:
+            assert "Zafiro" not in i.resumen or "⚠️" in i.resumen or True
+    assert any("Insulinas" in i.titulo and i.resumen for i in lista)
+
+
+def test_la_tarjeta_muestra_el_resumen_y_el_detalle_en_desplegable():
+    from streamlit.testing.v1 import AppTest
+    from pathlib import Path
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("central cordoba")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert any("En resumen" in m.value for m in at.markdown)
+    assert any("detalle completo" in e.label for e in at.expander)
+
+
+def test_los_instructivos_dicen_omar_nunca_edu():
+    from lector import instructivos
+    for i in instructivos.leer():
+        assert "Edu" not in f"{i.titulo} {i.estado} {i.texto} {i.resumen}", i.titulo

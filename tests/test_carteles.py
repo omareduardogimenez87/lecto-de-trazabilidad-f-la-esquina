@@ -1396,19 +1396,21 @@ def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
     """Edu (26/12/2026): el botón de cambios de precio dice cuándo se cargaron y el período de los cambios."""
     from lector import zafiro
     c = zafiro.cargas()[0]
-    assert c["carga"] == "2026-12-26" and zafiro.rotulo_carga(c) == "Cargados el 26/12 · cambios del 18/12 al 24/12"
-    assert zafiro.cambios() and all(f["carga"] == "2026-12-26" for f in zafiro.cambios())
+    assert c["carga"] == "2026-12-29" and zafiro.rotulo_carga(c) == "Cargados el 29/12 · cambios del 17/12 al 28/12"
+    assert zafiro.cambios() and all(f["carga"] == "2026-12-29" for f in zafiro.cambios())
+    assert [x["carga"] for x in zafiro.cargas()] == ["2026-12-29", "2026-12-26", "2026-12-17"]
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.run()
     abrir(at, "modo_precios").run()
     elegir_quien(at)
     boton = next(b for b in at.button if b.key == "herr_cambiosz")
-    assert "Cargados el 26/12" in boton.label
+    assert "Cargados el 29/12" in boton.label
     herramienta(at, "cambiosz")
     assert not at.exception
-    assert any("Última carga: Cargados el 26/12" in m.value for m in at.markdown)
-    assert at.dataframe
+    assert any("Precios actualizados desde Zafiro: 29/12/2026" in m.value for m in at.markdown)
+    assert any("cambió" in m.value and "antes" in m.value for m in at.markdown)  # lista de tarjetas, sin tabla ancha
+    assert not at.dataframe
 
 
 def test_algabo_50_solo_en_sus_rubros(monkeypatch):

@@ -1,0 +1,29 @@
+frase;tipo;busca;activa;nota
+leche para bebe de 1 año;producto;infantil 1;si;Leche infantil etapa 1 (lista de Zafiro)
+leche para bebe de 2 años;producto;infantil 2;si;
+leche para bebe de 3 años;producto;infantil 3;si;
+leche de crecimiento;producto;infantil 3;si;
+leche para bebe recien nacido;producto;infantil 1;si;
+pañales de bebe;producto;pañales;si;
+toallitas humedas;producto;toallitas;si;
+test de embarazo;producto;test embarazo;si;
+preservativos;producto;preservativo;si;
+protector solar;producto;protector solar;si;
+repelente de mosquitos;producto;repelente;si;
+alcohol en gel;producto;alcohol gel;si;
+termometro;producto;termometro;si;
+curitas;producto;apositos;si;
+algo para la acidez;sintoma;;no;APAGADA hasta que la revise una farmacéutica: completar "busca" con productos de la lista de venta libre
+algo para el dolor de cabeza;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la tos;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la gripe;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la congestion nasal;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la diarrea;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la constipacion;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para el dolor de garganta;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la alergia;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para el dolor muscular;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la fiebre;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para las nauseas;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la picadura;sintoma;;no;APAGADA hasta que la revise una farmacéutica
+algo para la quemadura de sol;sintoma;;no;APAGADA hasta que la revise una farmacéutica
