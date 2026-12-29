@@ -1580,3 +1580,10 @@ def test_no_queda_el_boton_a4_comun_en_ningun_lado(monkeypatch):
     fuente = (Path(APP).parent / "seccion_precios.py").read_text(encoding="utf-8")
     assert not re.search(r"html_a4\([a-z_]+\)", fuente)  # siempre con 3 por renglón
     assert "A4 chico" not in fuente and "html_a4(todos, 3)" in fuente
+
+
+def test_html_a4_estilo_comercial_es_opcional_y_el_actual_no_cambia():
+    """Vista previa (Edu, 29/12/2026): el estilo "comercial" solo se pide por parámetro; sin él, el A4 sale igual que siempre."""
+    c = carteles.cartel_de(carteles.Oferta("1", "NUTRILON 3", "", "7795323775409", "", "50%", 0.5, 76992.0, None, None, "", 38496.0))
+    assert "font-weight: 900" not in carteles.html_a4([c], 3)
+    assert "font-weight: 900" in carteles.html_a4([c], 3, estilo="comercial")

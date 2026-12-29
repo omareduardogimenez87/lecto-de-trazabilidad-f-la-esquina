@@ -556,18 +556,29 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 </style></head><body>{"".join(hojas)}{script}</body></html>"""
 
 
-def html_a4(carteles: list[Cartel], por_renglon: int = 2) -> str:
+def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "") -> str:
     """Los mismos carteles, pero en hojas A4 (pedido de Edu, 21/12/2026): todos los que entren, de a dos por renglón
     y pegados uno con otro (sin márgenes): el corte se hace por las líneas dobles y los costados de puntos. Mismo tamaño de cartel que en la térmica."""
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
+    # estilo "comercial" (vista previa, Edu 29/12/2026): como los carteles de Comercial La Esquina: todo en negrita, nombre más
+    # grande y el precio grueso y compacto, sin aire entre los números. No está conectado a ningún botón todavía.
+    extra = ""
+    if estilo == "comercial":
+        # Negrita gruesa sin depender de que la PC tenga "Arial Black": Arial negrita con un contorno del mismo negro.
+        extra = (".cartel p, .cartel p span { font-weight: 900 !important; color: #000 !important; }"
+                 ".cartel p span { -webkit-text-stroke: 0.25pt #000; }"
+                 ".cartel p:first-child { zoom: 1.1; white-space: nowrap; overflow: hidden; }"
+                 ".cartel p.grande { zoom: 1.12; }"
+                 ".cartel p.grande span { letter-spacing: 0 !important; font-family: Arial, sans-serif !important;"
+                 " font-stretch: normal !important; -webkit-text-stroke: 0.7pt #000; }")
     ancho = ANCHO_CARTEL * _MM_POR_DXA
     zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
     celdas = "".join(f'<div class="celda"><div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div></div>'
                      for c in carteles)
     script = """<script>
 function ajustar() {
-  document.querySelectorAll('.cartel p.grande').forEach(p => {
+  document.querySelectorAll('.cartel p.grande, .cartel p:first-child').forEach(p => {
     for (let i = 0; i < 40 && p.scrollWidth > p.clientWidth + 1; i++)
       p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
   });
@@ -585,6 +596,7 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
           border-left: 0.3mm dashed #000; border-right: 0.3mm dashed #000; padding: 0.7mm 1.4mm; text-align: center; }}
 .cartel p {{ margin: 0; line-height: 1.15; }}
 .cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
+{extra}
 @media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; }} }}
 </style></head><body><div class="hoja">{celdas}</div>{script}</body></html>"""
 
