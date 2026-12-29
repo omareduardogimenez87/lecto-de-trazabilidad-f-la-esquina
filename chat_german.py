@@ -332,10 +332,11 @@ def _avatar_uri() -> str:
 # arriba la cabecera con la flecha para volver, en el medio la conversación (se desplaza sola, con las opciones como
 # botones de respuesta) y abajo la barra para escribir con 📷, 🎤 y el botón redondo de enviar. Sin logo ni fondo de WhatsApp.
 ESTILO = f"""<style>
-.st-key-chat_flotante {{ position: fixed !important; right: 12px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 999990; width: auto !important;
+.st-key-chat_flotante {{ position: fixed !important; right: 6px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); z-index: 999990; width: auto !important; opacity: .78;
   transform: translate3d(0, 0, 0); will-change: transform, opacity; backface-visibility: hidden; transition: opacity .25s ease; }}
-.st-key-chat_flotante.chat-desliza {{ opacity: .3; }}
-.st-key-chat_flotante button {{ width: 53px; height: 53px; min-height: 0; padding: 0; border: 0 !important; border-radius: 16px !important;
+.st-key-chat_flotante.chat-desliza {{ opacity: .25; }}
+.st-key-chat_flotante:hover {{ opacity: 1; }}
+.st-key-chat_flotante button {{ width: 44px; height: 44px; min-height: 0; padding: 0; border: 0 !important; border-radius: 16px !important;
   background: url("{{ICONO}}") center/cover no-repeat !important; box-shadow: 0 4px 14px rgba(0,0,0,.35); position: relative; overflow: visible; }}
 .st-key-chat_flotante button p, .st-key-chat_flotante button [data-testid="stMarkdownContainer"] {{ display: none !important; }}
 .st-key-chat_flotante button:hover {{ filter: brightness(1.06); transform: scale(1.04); }}
@@ -345,7 +346,7 @@ ESTILO = f"""<style>
   animation: chat-cartel 9s ease-in forwards; }}
 /* El cartelito se ve unos segundos al entrar y se va con un fundido; queda solo el ícono (Edu, 27/12/2026) */
 @keyframes chat-cartel {{ 0%, 70% {{ opacity: 1; }} 100% {{ opacity: 0; visibility: hidden; }} }}
-@media (min-width: 900px) {{ .st-key-chat_flotante {{ right: 20px; bottom: 56px; }} .st-key-chat_flotante button {{ width: 59px; height: 59px; border-radius: 17px !important; }}
+@media (min-width: 900px) {{ .st-key-chat_flotante {{ right: 20px; bottom: 56px; }} .st-key-chat_flotante button {{ width: 50px; height: 50px; border-radius: 15px !important; }}
   .st-key-chat_flotante::after {{ font-size:1rem; }} }}
 
 .st-key-chat_g_pantalla {{ position: fixed !important; inset: 0; z-index: 1000003; width: 100vw !important; max-width: none !important; height: 100dvh;
