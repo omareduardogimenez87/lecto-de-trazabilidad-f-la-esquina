@@ -13,6 +13,13 @@
    "hasta": "2026-12-24",
    "cantidad": 6385,
    "nota": "Reporte de cambios de precios + lista completa del 26/12"
+  },
+  {
+   "carga": "2026-12-29",
+   "desde": "2026-12-18",
+   "hasta": "2026-12-28",
+   "cantidad": 30,
+   "nota": "Lista del 28/12 (Excel .xls cortado en 65.536 filas): precios nuevos, 7 art\u00edculos nuevos; 7 raros retenidos"
   }
  ]
 }
