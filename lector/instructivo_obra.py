@@ -115,13 +115,34 @@ def propios(obra: Obra, lista: list) -> list:
     return [i for i in lista if _hay(obra.alias, i.titulo) or any(_hay(obra.alias, c) for c in i.claves)]
 
 
+def especificos(obra: Obra, lista: list, pregunta: str, hoy=None) -> list:
+    """Instructivos de la obra social que la pregunta pide por algo más que el nombre ("instructivo iosep insulina"):
+    salen directo como tarjeta, no escondidos en el desplegable de la obra social."""
+    chicas = {w for a in obra.alias for w in _plano(a).split()}
+    salida = []
+    pidio = bool(re.search(r"\b(instructivos?|manual|paso a paso|procedimiento)\b", normalizar(pregunta)))
+    for i in propios(obra, lista):
+        if hoy and i.hasta and i.hasta < hoy:
+            continue
+        if pidio:  # "instructivo osdop": pide el instructivo, no el cartel: salen directo los de esa obra social
+            salida.append(i)
+            continue
+        if not instructivos.buscar([i], pregunta, hoy):
+            continue
+        q = instructivos._palabras(pregunta)
+        if any((resto := instructivos._palabras(c) - {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in chicas} - chicas)
+               and resto <= q for c in i.claves):
+            salida.append(i)
+    return salida
+
+
 def aplica(obra: Obra, resto: str) -> bool:
     """El desplegable va con la obra social sola ("osprera"), no cuando se pregunta por un producto."""
     from .respuesta import es_de_tramite
     return obra.estado != "no" and not (resto.strip() and not es_de_tramite(resto))
 
 
-def detalle(obra: Obra, texto: str | None = None, lista_instructivos: list | None = None) -> str:
+def detalle(obra: Obra, texto: str | None = None, lista_instructivos: list | None = None, excluir=()) -> str:
     """El instructivo completo, en markdown. Vacío si la obra social no se trabaja en la Mitre."""
     if obra.estado == "no":
         return ""
@@ -132,7 +153,7 @@ def detalle(obra: Obra, texto: str | None = None, lista_instructivos: list | Non
     partes = []
 
     # Lo que dice el manual de la farmacia sobre esa obra social va primero.
-    propios_ = propios(obra, lista_instructivos)
+    propios_ = [i for i in propios(obra, lista_instructivos) if i.titulo not in excluir]
     for ins in propios_:
         partes.append(f"**📋 {ins.titulo}**\n{ins.texto}")
 

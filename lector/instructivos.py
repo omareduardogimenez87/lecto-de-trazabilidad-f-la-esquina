@@ -66,14 +66,44 @@ def leer(archivo: Path = ARCHIVO) -> list[Instructivo]:
     return salida
 
 
+# Palabras que se escriben al buscar un instructivo y no son parte de lo que se busca ("instructivo iosep insulina",
+# "cómo cargo el bono megalabs"). Se ignoran tanto en la búsqueda como en las claves.
+RELLENO = {"instructivo", "instructivos", "procedimiento", "procedimientos", "manual", "pasos", "paso", "como", "hago",
+           "hacer", "cargo", "cargar", "carga", "explicame", "explicar", "necesito", "quiero", "info", "informacion",
+           "de", "del", "la", "el", "los", "las", "en", "con", "para", "que", "se", "un", "una", "y", "a"}
+
+
+def _palabras(texto: str) -> set[str]:
+    """Palabras sin tildes, sin relleno y en singular ("insulinas" = "insulina", "vales" = "vale")."""
+    salida = set()
+    for w in re.findall(r"[a-z0-9]+", normalizar(texto)):
+        if w in RELLENO:
+            continue
+        salida.add(w[:-1] if len(w) > 4 and w.endswith("s") else w)
+    return salida
+
+
+def coincide(i: Instructivo, pregunta: str) -> bool:
+    """¿Alguna clave aparece en la pregunta? Como frase entera, o con todas sus palabras en cualquier orden
+    y en singular o plural ("iosep insulina", "insulinas iosep", "instructivo iosep insulina")."""
+    q = " " + re.sub(r"\s+", " ", normalizar(pregunta)).strip() + " "
+    palabras = _palabras(pregunta)
+    for c in i.claves:
+        if re.search(r"(?<![a-z0-9])" + re.escape(c) + r"(?![a-z0-9])", q):
+            return True
+        clave = _palabras(c)
+        if clave and clave <= palabras:
+            return True
+    return False
+
+
 def buscar(lista: list[Instructivo], pregunta: str, hoy: date | None = None) -> list[Instructivo]:
-    """Los instructivos cuyas claves aparecen en la pregunta (como palabra o frase entera).
+    """Los instructivos cuyas claves aparecen en la pregunta (como frase entera o con todas sus palabras, en cualquier
+    orden, en singular o plural y sin contar "instructivo", "cómo", etc.).
 
     Con `hoy`, se dejan afuera los que ya vencieron (vigencia pasada)."""
     if hoy:
         lista = [i for i in lista if not i.hasta or i.hasta >= hoy]
-    q = " " + re.sub(r"\s+", " ", normalizar(pregunta)).strip() + " "
-    if len(q.strip()) < 3:
+    if len(re.sub(r"\s+", " ", normalizar(pregunta)).strip()) < 3:
         return []
-    return [i for i in lista
-            if any(re.search(r"(?<![a-z0-9])" + re.escape(c) + r"(?![a-z0-9])", q) for c in i.claves)]
+    return [i for i in lista if coincide(i, pregunta)]

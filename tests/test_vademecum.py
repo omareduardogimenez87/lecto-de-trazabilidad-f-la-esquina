@@ -78,3 +78,9 @@ def test_vitamina_d_encuentra_raquiferol_por_la_droga():
     assert not any(c.droga == "VIT.E" for c in hallados)
     # Por nombre o marca sigue saliendo primero que por droga
     assert vademecum.buscar(lista, "raquiferol")[0].producto.startswith("RAQUIFEROL")
+
+
+def test_vale_salud_va_primero_entre_las_fuentes():
+    from lector import vademecum
+    claves = list(vademecum.fuentes())
+    assert claves[0] == "vale"

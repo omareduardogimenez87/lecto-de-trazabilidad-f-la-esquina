@@ -4180,7 +4180,7 @@ def cartel_de_producto(pregunta: str, encontradas: list, en_cajon: list, del_cat
     st.markdown(respuesta.cartel("info", f"🟡 {p}: no está en las ofertas", detalle + aviso), unsafe_allow_html=True)
 
 
-def cartel_de_obra_social(obra, resto: str) -> str:
+def cartel_de_obra_social(obra, resto: str, excluir=()) -> str:
     """"galeno" -> ❌ La Mitre NO trabaja Galeno. "sertal osde" -> 🟡 sin vademécum cargado de OSDE.
 
     Devuelve qué seguir buscando: el producto (si preguntó por uno) o "" para buscar la pregunta entera.
@@ -4211,9 +4211,9 @@ def cartel_de_obra_social(obra, resto: str) -> str:
                     unsafe_allow_html=True)
     if instructivo_obra.aplica(obra, resto):
         # Desplegable con el instructivo detallado (pedido de Edu, 14/12/2026).
-        paso_a_paso = instructivo_obra.detalle(obra)
+        paso_a_paso = instructivo_obra.detalle(obra, excluir=excluir)
         if paso_a_paso:
-            with st.expander(f"📋 Instructivo detallado de {obra.nombre}"):
+            with st.expander(f"📋 Instructivo detallado de {obra.nombre}", expanded=True):
                 st.markdown(paso_a_paso)
     return producto
 
@@ -4293,7 +4293,7 @@ def resumen_del_producto(pregunta: str, encontradas: list, en_cajon: list) -> No
     texto = "📋 **Lo que hay cargado de este producto:** " + " · ".join(figura)
     if no_figura:
         texto += f"  \nNo figura en: {', '.join(no_figura)}."
-    texto += "  \nPAMI y OSDOP no tienen vademécum cargado: PAMI se consulta en Alfabeta."
+    texto += "  \nPAMI no tiene vademécum cargado: se consulta en Alfabeta."
     st.info(texto)
     marca = vademecum.marca_corta(next(iter(obras.values()), vademecum.Cobertura(pregunta, "", "", "")))
     s_m = "-".join(re.findall(r"[a-z0-9]+", consultas.normalizar(marca)))
@@ -4718,6 +4718,7 @@ if consultas.ARCHIVO.exists():
                             or (any(k in cargadas for k in posible[1]) and len(posible[0]) >= 3
                                 and not respuesta.es_de_tramite(posible[0]))):
                 cobertura = posible  # "montelukast pami" también (PAMI se consulta en AlfaBeta)
+        pregunta_completa = pregunta  # antes de que "cobertura" la reemplace por el medicamento
         obra_nombrada = None
         if not cobertura and pregunta.strip():
             # "bramed trabaja en sucursal bolivia": qué sucursales trabajan cada obra social (pedido de Edu, 2/12).
@@ -4801,8 +4802,11 @@ if consultas.ARCHIVO.exists():
             if "vale" in elegidas and "vale" not in cargadas:
                 st.link_button("Vale Salud (vademécum)", "https://valesalud.ar/vademecum.html", use_container_width=True)
             pregunta = medicamento  # además, lo que haya del producto (ofertas, cajón, catálogo)
+        de_la_obra = []  # instructivos que se pidieron por algo más que el nombre de la obra social ("iosep insulina")
         if obra_nombrada:
-            pregunta = cartel_de_obra_social(*obra_nombrada) or pregunta
+            de_la_obra = instructivo_obra.especificos(obra_nombrada[0], instructivos_cargados(
+                instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0), pregunta, hoy)
+            pregunta = cartel_de_obra_social(*obra_nombrada, excluir={i.titulo for i in de_la_obra}) or pregunta
         if pregunta.strip():
             borrar_caja = True  # se vuelve False más abajo si no encontró nada
             de_bonos = mostrar_bonos(pregunta, hoy)  # el código del bono va primero (pedido de Edu)
@@ -4815,13 +4819,17 @@ if consultas.ARCHIVO.exists():
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
             else:
                 # Instructivos paso a paso (consultas/Instructivos_Zafiro.md): "megalabs" -> cómo se carga el bono.
-                de_instructivos = instructivos.buscar(instructivos_cargados(
-                    instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0), pregunta, hoy)
+                _cargados = instructivos_cargados(
+                    instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0)
+                de_instructivos = instructivos.buscar(_cargados, pregunta, hoy)
+                if pregunta_completa != pregunta:  # "iosep insulinas" también busca con la frase entera
+                    _ya = {i.titulo for i in de_instructivos}
+                    de_instructivos += [i for i in instructivos.buscar(_cargados, pregunta_completa, hoy) if i.titulo not in _ya]
                 if obra_nombrada and instructivo_obra.aplica(*obra_nombrada):
                     # Ya están en el desplegable de la obra social: no se repiten como tarjeta.
                     en_desplegable = {i.titulo for i in instructivo_obra.propios(obra_nombrada[0], instructivos_cargados(
                         instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0))}
-                    de_instructivos = [i for i in de_instructivos if i.titulo not in en_desplegable]
+                    de_instructivos = [i for i in de_instructivos if i.titulo not in en_desplegable or i.titulo in {x.titulo for x in de_la_obra}]
                 for ins in de_instructivos:
                     with st.container(border=True):
                         st.markdown(f"**📋 Instructivo: {ins.titulo}**" + (f"  \n<small>{ins.estado}</small>" if ins.estado else ""),
@@ -4877,7 +4885,8 @@ if consultas.ARCHIVO.exists():
                 ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
                 de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
                 if not (de_zafiro or r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
-                        or en_vademecum or de_la_web or de_instructivos or de_bonos):
+                        or en_vademecum or de_la_web or de_instructivos or de_bonos
+                        or (obra_nombrada and instructivo_obra.aplica(*obra_nombrada))):  # la obra social sola ya se contestó con su cartel
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
                     if re.fullmatch(r"\s*\d{8,14}\s*", pregunta):
                         st.info(f"🔎 {ofertas.NO_CARGADO}")

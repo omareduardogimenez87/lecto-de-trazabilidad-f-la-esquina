@@ -46,3 +46,24 @@ def test_el_asistente_avisa_venta_libre_primero():
     primero = next(i for i, t in enumerate(textos) if "VENTA LIBRE" in t)
     assert "NO se vende con descuento de obra social" in textos[primero] and "ALERCAS" in textos[primero]
     assert "Resol. ANMAT 4714/2026" in textos[primero]
+
+
+def test_instructivo_de_iosep_insulina_sale_directo_y_sin_no_encontrado():
+    """Edu, 28/12/2026: "instructivo iosep insulina" tiene que mostrar la tarjeta del Plan Insulinas, no solo
+    el desplegable de IOSEP, y no decir "Artículo no encontrado"."""
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("instructivo iosep insulina")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    textos = " ".join(m.value for m in at.markdown)
+    assert "Instructivo: IOSEP: Plan Insulinas por FarmaObserver" in textos and "Coseguro Crédito Iosep" in textos
+    assert not any("Artículo no encontrado" in i.value for i in at.info)
+    # La obra social sola sigue con su desplegable (con el Plan Insulinas adentro).
+    at2 = AppTest.from_file(APP, default_timeout=60).run()
+    at2.text_input(key="consulta_txt").input("iosep")
+    at2.button(key="btn_buscar").click().run()
+    assert not at2.exception
+    assert any("Instructivo detallado de IOSEP" in e.label for e in at2.expander)
+    assert not any("Artículo no encontrado" in i.value for i in at2.info)
