@@ -399,3 +399,37 @@ def test_chat_pregunta_donde_cargar_con_botones_y_no_pierde_lo_dictado(tmp_path,
 def test_chat_ausencia_no_se_carga_como_faltante(tmp_path, monkeypatch):
     at, e = _dictar(tmp_path, monkeypatch, "faltó Silvia hoy")
     assert e["paso"] == "confirmar" and "Otro" in e["tipo"]
+
+
+def test_menu_de_mostrador_trae_gestion_de_precios_sin_lo_de_omar(tmp_path, monkeypatch):
+    """29/12/2026: Silvia ve Gestión de Precios con sus herramientas; confirmar/dudosos/archivo quedan solo para Omar."""
+    import datetime
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia").run()
+    html = " ".join(str(e.proto) for e in at.sidebar)
+    assert "Gestión de Precios" in html and "Escanear y armar carteles" in html
+    for solo_omar in ("Dudosos a confirmar", "Lista a confirmar", "Productos sin precio"):
+        assert solo_omar not in html
+    assert "Ofertas que subieron de precio · 29/12" in html  # con la fecha del cruce, primero (Edu, 29/12/2026)
+    assert html.index("Ofertas que subieron de precio") < html.index("Escanear y armar carteles")
+
+
+def test_flecha_de_otra_ventana_se_esconde_en_la_app_instalada():
+    """La ↗ (target=_blank) abría Chrome desde la app instalada de Windows: ahí no se muestra."""
+    fuente = (Path(APP)).read_text(encoding="utf-8")
+    assert "(display-mode: standalone)" in fuente and ".abrir-vent { display: none !important; }" in fuente
+
+
+def test_imprimir_los_44_anda_tambien_en_mostrador(tmp_path, monkeypatch):
+    import datetime
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia").run()
+    at.button(key="menu_herr_pl_reimprimir").click().run()
+    assert not at.exception
+    claves = {b.key for b in at.button}
+    assert {"reimprimir_imprimir_todos", "reimprimir_imprimir_todos_a4", "reimprimir_imprimir_todos_a4c"} <= claves
+    assert not any("Dudosos a confirmar" in str(e.proto) for e in at.sidebar)
