@@ -925,6 +925,19 @@ def _agregar_articulo() -> None:
         formulario_agregar("menu")
 
 
+# Edu, 29/12/2026: en ?mostrador (Silvia, Yessi y demás) Gestión de Precios trae escáner, ofertas, carteles, reimprimir,
+# carteles a retirar y cambios de precio. Lo que confirma o cambia precios para todos queda solo para Omar.
+HERRAMIENTAS_MOSTRADOR = {"escanear", "mes", "otc", "prov", "gondola", "dosx1", "rigen", "vencen", "retirar", "suben", "cambiosz",
+                          "reimprimir", "notas", "imprimir", "vistas"}
+
+
+def herramienta_permitida(clave: str, persona: str | None = None) -> bool:
+    """¿Esta herramienta de Gestión de Precios se ve en la sesión actual? Siempre, salvo en ?mostrador cuando no es Omar."""
+    if not st.session_state.get("precios_restringido") or persona == "Omar":
+        return True
+    return clave in HERRAMIENTAS_MOSTRADOR
+
+
 def _es_omar() -> bool:
     """El que está usando Gestión de Precios es Omar."""
     p = personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar())
@@ -951,6 +964,12 @@ def _quienes_del_perfil() -> tuple[list[str], int | None]:
     activa = st.session_state.get(quien_sos.ACTIVA) or perfiles.yo(perfil)
     p = personal.buscar(activa, gente) if activa else None
     return opciones, (opciones.index(rotulo(p)) if p and rotulo(p) in opciones else None)
+
+
+def _nombre_corto() -> str:
+    """Primer nombre de quien usa Gestión de Precios ("Omar"), o vacío."""
+    p = personal.buscar(st.session_state.get("quien_precios") or "", personal.cargar())
+    return p["nombre"].split()[0] if p else ""
 
 
 def _nombre_activo() -> str:
@@ -4945,7 +4964,7 @@ def _inicio(con_fotos: bool = False) -> None:
                   use_container_width=True, on_click=_ir_a, args=("escanear",))
     st.markdown("### ¿Qué querés hacer?")
     with st.container(key="herramientas_precios"):
-        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON
+        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON and herramienta_permitida(h[0], _nombre_corto())
                  and (h[0] not in ("confirmar", "sinprecio", "archivo") or _es_omar())]
         info_vencen = _vencen_info(*listas())
         info_rigen = _rigen_info(*listas())
@@ -5067,7 +5086,9 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
     }
-    if abierta in dibujar:
+    if abierta in dibujar and not herramienta_permitida(abierta, _nombre_corto()):
+        st.info("Esta herramienta es solo de Omar.")
+    elif abierta in dibujar:
         st.session_state["_panel_dibujado"] = False
         dibujar[abierta]()
         if not st.session_state.pop("_panel_dibujado", False):

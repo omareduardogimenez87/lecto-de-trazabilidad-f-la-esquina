@@ -757,10 +757,16 @@ def estilo_precios() -> str:
                "<rect x='1' y='9' width='5' height='7' rx='1.5' fill='%23ef4444'/>"
                "<path d='M0 12.5h-0' stroke='%23ef4444'/><path d='M0 4l6 4M0 21l6-4' stroke='%23ef4444' stroke-width='2' stroke-linecap='round'/>"
                "</svg>")
+    # Edu, 29/12/2026: "Precios actualizados desde Zafiro: dd/mm/aaaa" va DENTRO del botón, debajo del nombre (así la flecha ↗
+    # de "abrir en otra ventana" ya no cae encima del cartel, en ningún menú).
+    cartel = zafiro.cartel_actualizado().replace("\\", "").replace('"', "")
+    despues = f" 💲\\A{cartel}" if cartel else " 💲"
     return ("<style>[data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::before {"
             " content:''; display:inline-block; width:1.7em; height:1.4em; vertical-align:middle; margin-right:.4em;"
             " background:url(\"data:image/svg+xml;utf8," + pistola + "\") center/contain no-repeat; }"
-            " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::after { content:' 💲'; }</style>")
+            " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p { white-space: pre-line !important; }"
+            " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::after { content:\"" + despues
+            + "\"; display:inline; font-size:1rem; font-weight:700; color:#1B5E20; line-height:1.35; }</style>")
 
 
 ESTILO_FLECHAS_MENU = ("<style>[data-testid='stSidebar'] [class*='st-key-menu_fila_'] { position: relative; gap: 0 !important; }"
@@ -771,6 +777,11 @@ ESTILO_FLECHAS_MENU = ("<style>[data-testid='stSidebar'] [class*='st-key-menu_fi
                        " font-size: 1.35rem; font-weight: 800; color: #5d3a6b !important; text-decoration: none !important; z-index: 3;"
                        " background: #f3ecf6; }"
                        " [data-testid='stSidebar'] .abrir-vent.con-flecha { right: 2.7rem; top: 1.4rem; }"
+                       # App instalada (ventana propia, --app): la ↗ abriría Chrome, así que ahí no se muestra (Edu, 29/12/2026).
+                       " @media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: fullscreen), (display-mode: window-controls-overlay)"
+                       " { [data-testid='stSidebar'] .abrir-vent { display: none !important; }"
+                       " [data-testid='stSidebar'] [class*='st-key-menu_fila_'] button, [data-testid='stSidebar'] [class*='st-key-menu_fila_'] summary"
+                       " { padding-right: .8rem !important; } }"
                        " [data-testid='stSidebar'] [class*='st-key-menu_fila_'] button, [data-testid='stSidebar'] [class*='st-key-menu_fila_'] summary"
                        " { padding-right: 3.6rem !important; }"
                        " [data-testid='stSidebar'] .st-key-menu_fila_modo_precios summary { padding-right: 5.8rem !important; }"
@@ -1500,12 +1511,23 @@ def _ver_en_planilla(vista: str | None, tipo: str | None = None) -> None:
     "reporte". Siempre con la persona que ya entró (Edu, 27/12/2026): no se vuelve a pedir quién sos ni la contraseña."""
     st.session_state["pl_escaner"] = vista == "escaner"
     st.session_state["pl_reporte"] = vista == "reporte"
+    st.session_state["pl_precios"] = vista == "precios"
+    if vista == "precios":  # tipo = la herramienta elegida (None: el menú de herramientas)
+        if tipo:
+            seccion_precios._ir_a(tipo)
+        else:
+            st.session_state["herramienta_precios"] = None
     if vista == "reporte":
         st.session_state["pedido_tipo"] = tipo
         _q = planilla_simple.quien_actual()
         if _q:
             st.session_state["pedido_de_app"] = _q
     st.session_state["_cerrar_menu"] = True
+
+
+def _precios_adentro() -> bool:
+    """¿Está abierta Gestión de Precios adentro de ?mostrador? (Edu, 29/12/2026; no existe en ?planilla-trazabilidad)"""
+    return bool(links_propios.activo(links_propios.MOSTRADOR) and st.session_state.get("pl_precios"))
 
 
 def _ver_escaner(si: bool) -> None:
@@ -1581,8 +1603,18 @@ def _menu_de_planilla() -> None:
         _rep = _reporte_adentro()
         # Edu, 28/12/2026: la pantalla de estos links YA es la trazabilidad: la opción no figura en el menú. Si la persona está en otra
         # pantalla de adentro (Escáner de precios, Reportar), aparece 🏠 Inicio para volver a su planilla.
-        if _esc or _rep:
+        _pre = _precios_adentro()
+        if _esc or _rep or _pre:
             st.button(f"{IC['inicio']} Inicio", key="menu_inicio_planilla", on_click=_ver_escaner, args=(False,), width="stretch")
+        if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 29/12/2026: Gestión de Precios también en el menú del mostrador
+            st.markdown(estilo_precios(), unsafe_allow_html=True)
+            with st.expander(("● " if _pre else "") + "Gestión de Precios", icon=IC["precios"], key="menu_herramientas_precios_pl"):
+                for _h in seccion_precios.HERRAMIENTAS:
+                    if _h[0] in seccion_precios.SIN_BOTON or not seccion_precios.herramienta_permitida(_h[0], _quien_pl):
+                        continue
+                    st.button(f"{_h[1]} {_h[2].replace(chr(0x200b), '')}", key=f"menu_herr_pl_{_h[0]}",
+                              on_click=_ver_en_planilla, args=("precios", _h[0]), width="stretch")
+                st.button("Ver todas las herramientas", key="menu_precios_pl", on_click=_ver_en_planilla, args=("precios",), width="stretch")
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
             st.button(("● " if _esc else "") + "Escáner de precios", key="menu_escaner_precios", icon=IC["escaner"],
                       on_click=_ver_escaner, args=(True,), width="stretch")
@@ -1601,6 +1633,7 @@ def _menu_de_planilla() -> None:
                 " .st-key-salir_planilla button p { font-size: 1.2rem !important; font-weight: 800; }</style>", unsafe_allow_html=True)
 
 
+PRECIOS_EN_PLANILLA = False  # lo prende el bloque de ?mostrador cuando se abre Gestión de Precios adentro
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
 if links_propios.planilla_activa():
     import planilla_simple
@@ -1614,6 +1647,7 @@ if links_propios.planilla_activa():
     _oyente_cerrar_menu()
     # Edu, 27/12/2026: el ☰ de ?mostrador y ?planilla-trazabilidad se arma igual que el de la app principal: tarjeta
     # "Entraste como" con el dibujo, "☰ Menú", mismas opciones con sus íconos y colores, Otros links y 🚪 Salir.
+    st.session_state["precios_restringido"] = planilla_simple.quien_actual() != "Omar"  # Edu, 29/12/2026
     _menu_de_planilla()
     _bienvenida_planilla()
     _chat_flotante()  # Edu, 27/12/2026: botón redondo del chat con Germán, abajo a la derecha
@@ -1632,6 +1666,10 @@ if links_propios.planilla_activa():
         links_propios.aplicar("planilla")
         st.markdown("## 📢 Reportar a Germán")
         seccion_german.mandar()
+    elif _precios_adentro():  # Edu, 29/12/2026: Gestión de Precios adentro de Mostrador (se dibuja más abajo, en zona_precios)
+        links_propios.aplicar("planilla")
+        PRECIOS_EN_PLANILLA = True
+        st.session_state["precios_ok"] = True  # ?mostrador no pide clave: ya entraron con su nombre (Edu, 29/12/2026)
     elif _escaner_adentro():  # Edu, 27/12/2026: Escáner de precios adentro de Mostrador, con la persona que ya entró
         links_propios.aplicar("planilla")
         with st.container(key="escaner_equipo"):
@@ -2041,6 +2079,9 @@ with zona_precios:
     if ESCANER:
         seccion_precios.mostrar_escaner(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
                                         not in ("false", "0", "no"))
+    elif PRECIOS_EN_PLANILLA:  # Edu, 29/12/2026: ?mostrador > Gestión de Precios, con la persona que ya entró
+        with st.container(key="cuerpo_precios"):
+            mostrar_precios()
     elif ve("precios") and desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
                    al_abrir=seccion_precios.olvidar_persona):
         with st.container(key="cuerpo_precios"):
@@ -5324,8 +5365,6 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         st.button("Ver todos los reportes", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
                 elif _c == "modo_precios":
                     # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
-                    if cartel := zafiro.cartel_actualizado():
-                        st.caption(f"💲 {cartel}")
                     with st.expander(_nombre, icon=_icono, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
                         _del_dia = seccion_precios.botones_del_dia()  # con fecha, arriba de todo (Edu, 29/12/2026)
                         _herr = sorted((h for h in seccion_precios.HERRAMIENTAS if (h[0] not in ("reimprimir", "dudosos") or h[0] in _del_dia)

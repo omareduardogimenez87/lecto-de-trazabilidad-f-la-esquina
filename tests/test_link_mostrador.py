@@ -399,3 +399,19 @@ def test_chat_pregunta_donde_cargar_con_botones_y_no_pierde_lo_dictado(tmp_path,
 def test_chat_ausencia_no_se_carga_como_faltante(tmp_path, monkeypatch):
     at, e = _dictar(tmp_path, monkeypatch, "faltó Silvia hoy")
     assert e["paso"] == "confirmar" and "Otro" in e["tipo"]
+
+
+def test_menu_de_mostrador_trae_gestion_de_precios_sin_lo_de_omar(tmp_path, monkeypatch):
+    """29/12/2026: Silvia ve Gestión de Precios con sus herramientas; confirmar/dudosos/archivo quedan solo para Omar."""
+    at = _app(tmp_path, monkeypatch)
+    at.pills(key="pl_quien_0").set_value("Silvia").run()
+    html = " ".join(str(e.proto) for e in at.sidebar)
+    assert "Gestión de Precios" in html and "Escanear y armar carteles" in html
+    for solo_omar in ("Dudosos a confirmar", "Lista a confirmar", "Productos sin precio"):
+        assert solo_omar not in html
+
+
+def test_flecha_de_otra_ventana_se_esconde_en_la_app_instalada():
+    """La ↗ (target=_blank) abría Chrome desde la app instalada de Windows: ahí no se muestra."""
+    fuente = (Path(APP)).read_text(encoding="utf-8")
+    assert "(display-mode: standalone)" in fuente and ".abrir-vent { display: none !important; }" in fuente
