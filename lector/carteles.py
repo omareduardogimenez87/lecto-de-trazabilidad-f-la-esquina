@@ -358,7 +358,7 @@ def _parrafos(c: Cartel, estilo: str = "") -> list:
     gris = "2F2D2B"
     _grande_e = lambda *a: _grande(*a, estilo=estilo)
     ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
-    ps.append(_parrafo(_run(c.linea2, "Arial", 22, color=gris)))
+    ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
     narrow = "Arial Narrow"
     # Omar, 5/12/2026: el importe del precio regular sale TACHADO en todos los carteles (antes, subrayado).
     # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
@@ -604,7 +604,7 @@ def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "comerci
                      for c in carteles)
     script = """<script>
 function ajustar() {
-  document.querySelectorAll('.cartel p.grande, .cartel p:first-child').forEach(p => {
+  document.querySelectorAll('.cartel p.grande').forEach(p => {
     for (let i = 0; i < 40 && p.scrollWidth > p.clientWidth + 1; i++)
       p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
   });
