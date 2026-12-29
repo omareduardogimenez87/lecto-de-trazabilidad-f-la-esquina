@@ -69,3 +69,25 @@ def test_frases_de_mostrador_sintomas_apagadas():
     s = frases.interpretar("algo para la acidez")
     assert s and s.tipo == "sintoma" and not s.activa and not s.busca  # apagada hasta que la revise una farmacéutica
     assert frases.interpretar("ibuprofeno 600") is None
+
+
+def test_clave_de_producto_no_une_presentaciones_distintas():
+    k = coincidencia.clave_producto
+    assert k("VITAL 3 NF brik x 200 ml") == k("VITAL 3 NF brick x 200 ml")
+    assert k("VITAL 3 NF brik x 200 ml") != k("VITAL 3 NF brick x 24 unid.x200 ml")
+    assert k("VITAL 3 NF lata x 800 g") != k("VITAL 3 NF pouch x 1000 g")
+
+
+def test_vital_3_cada_producto_una_sola_vez():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(__import__("pathlib").Path(__file__).resolve().parent.parent / "app.py"), default_timeout=150)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("vital 3")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    textos = [m.value for m in at.markdown]
+    for presentacion in ("brik x 200 ml", "lata x 800 g", "pouch x 1000 g"):
+        assert sum(1 for t in textos if t.startswith("**VITAL 3 NF " + presentacion)) == 1
+    assert not any("Vital Fórmula Láctea" in t and t.startswith("**Vital") for t in textos)  # tarjeta del catálogo repetida
+    assert any("Cobertura:" in t for t in textos if t.startswith("**VITAL 3 NF brik"))  # el dato pasó a la tarjeta de la oferta
