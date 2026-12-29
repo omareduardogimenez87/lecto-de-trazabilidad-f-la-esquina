@@ -293,6 +293,11 @@ def _ancho_arial(texto: str) -> float:
 # Comercial La Esquina. Va incluida en la app (Anton, licencia libre OFL), así se ve igual en cualquier PC y en el PDF.
 FUENTE_COMERCIAL = "Impact Comercial"
 ARCHIVO_FUENTE = Path(__file__).resolve().parent.parent / "imagenes" / "fuentes" / "Anton-Regular.ttf"
+CARPETA_FUENTES = ARCHIVO_FUENTE.parent
+# Letras del Word de Comercial (Edu, 29/12/2026): nombre y código en Calibri, renglones en Arial Narrow, precio en Impact.
+# Si la PC no las tiene se usan estas parecidas y libres (Carlito = Calibri, Archivo Narrow = Arial Narrow), incluidas en la app.
+FUENTES_REEMPLAZO = {"Calibri": ("Carlito C", "Carlito-Bold.ttf", "CarlitoB"),
+                     "Arial Narrow": ("Archivo Narrow C", "ArchivoNarrow-Bold.ttf", "ArchivoNB")}
 PRECIO_PT_COMERCIAL, ARRIBA_PT_COMERCIAL, CHICO_PT_COMERCIAL = 44, 20, 13  # el precio manda; el % y "DTO" van chicos
 
 
@@ -322,9 +327,9 @@ def _grande(arriba: str, chico: str, precio: str, antes: str = "", estilo: str =
     if antes:  # "Ahora " (acciones de proveedores)
         runs.append(_run(antes, "Arial", t(14)))
     if arriba:
-        runs.append(_run(arriba, "Arial", t(arriba_pt), subrayado=True))
+        runs.append(_run(arriba, "Arial Narrow" if comercial else "Arial", t(arriba_pt), subrayado=True))
     if chico:
-        runs.append(_run(chico, "Arial", t(chico_pt), subrayado=True))
+        runs.append(_run(chico, "Arial Narrow" if comercial else "Arial", t(chico_pt), subrayado=True))
     if precio and comercial:
         runs.append(_run((" " if arriba or chico else "") + precio, FUENTE_COMERCIAL, t(PRECIO_PT_COMERCIAL), negrita=False))
     elif precio:
@@ -355,8 +360,9 @@ def _parrafos(c: Cartel, estilo: str = "") -> list:
     gris = "2F2D2B"
     _grande_e = lambda *a: _grande(*a, estilo=estilo)
     negro = estilo == "comercial"  # todo en negrita y negro, como Comercial
-    ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
-    ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=negro, color=gris)))
+    base = "Calibri" if negro else "Arial"
+    ps = [_parrafo(_run(c.nombre, base, int(tamano_nombre(c.nombre) * 2), color=gris))]
+    ps.append(_parrafo(_run(c.linea2, base, 22, negrita=negro, color=gris)))
     narrow = "Arial Narrow"
     # Omar, 5/12/2026: el importe del precio regular sale TACHADO en todos los carteles (antes, subrayado).
     # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
@@ -386,11 +392,11 @@ def _parrafos(c: Cartel, estilo: str = "") -> list:
     else:
         ps.append(_parrafo(*_grande_e(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "", ahora)))
     if c.leyenda:
-        ps.append(_parrafo(_run(c.leyenda.upper(), "Arial", 22, color=gris)))
+        ps.append(_parrafo(_run(c.leyenda.upper(), base, 22, color=gris)))
     if c.proveedor:
         ps.append(_parrafo(_run(LEYENDA_MI_ESQUINA, "Arial", 22)))
     if c.vigencia():
-        ps.append(_parrafo(_run(c.vigencia(), "Arial", 18, color=gris)))
+        ps.append(_parrafo(_run(c.vigencia(), base, 18, color=gris)))
     ps.append(_parrafo())
     return ps
 
@@ -594,7 +600,13 @@ def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "") -> s
     if estilo == "comercial":
         import base64
         fuente64 = base64.b64encode(ARCHIVO_FUENTE.read_bytes()).decode()
-        extra = (f"@font-face {{ font-family: '{FUENTE_COMERCIAL}'; src: url(data:font/ttf;base64,{fuente64}) format('truetype'); }}"
+        reemplazos = "".join(
+            f"@font-face {{ font-family: '{n}'; font-weight: 700; src: url(data:font/ttf;base64,"
+            f"{base64.b64encode((CARPETA_FUENTES / a).read_bytes()).decode()}) format('truetype'); }}"
+            f".cartel span[style*=\"{orig}\"] {{ font-family: {'Calibri' if orig == 'Calibri' else chr(39) + orig + chr(39)}, '{n}', sans-serif !important;"
+            " font-stretch: normal !important; }"
+            for orig, (n, a, _) in FUENTES_REEMPLAZO.items())
+        extra = (reemplazos + f"@font-face {{ font-family: '{FUENTE_COMERCIAL}'; src: url(data:font/ttf;base64,{fuente64}) format('truetype'); }}"
                  ".cartel p, .cartel p span { font-weight: 900; color: #000 !important; }"
                  f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}"
                  ".cartel p:first-child { zoom: 1.1; white-space: nowrap; overflow: hidden; }")
@@ -665,9 +677,20 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO, estilo: str = "") ->
     x0 = (ancho_hoja - ancho) / 2
     borde, aire = 4.5, 1.2 * mm
 
+    propias = {}  # estilo Comercial: letras parecidas a Calibri y Arial Narrow, incluidas en la app
+    if estilo == "comercial":
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+        for orig, (_, archivo, nombre) in FUENTES_REEMPLAZO.items():
+            if nombre not in pdfmetrics.getRegisteredFontNames():
+                pdfmetrics.registerFont(TTFont(nombre, str(CARPETA_FUENTES / archivo)))
+            propias[orig] = nombre
+
     def medir(run, pt):
         if run["fuente"] == FUENTE_COMERCIAL:
             return _ancho_comercial(run["texto"], pt)
+        if run["fuente"] in propias:
+            return stringWidth(run["texto"], propias[run["fuente"]], pt)
         letra = "Helvetica-Bold" if run["negrita"] else "Helvetica"
         aire = run.get("aire", 0) * pt / run["pt"] if run.get("pt") else 0
         return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100 + aire * len(run["texto"])
@@ -718,11 +741,11 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO, estilo: str = "") ->
                 for r in runs:
                     pt = r["pt"] * escala
                     comercial = r["fuente"] == FUENTE_COMERCIAL
-                    letra = "AntonC" if comercial else ("Helvetica-Bold" if r["negrita"] else "Helvetica")
+                    letra = "AntonC" if comercial else propias.get(r["fuente"]) or ("Helvetica-Bold" if r["negrita"] else "Helvetica")
                     w = medir(r, pt)
                     t = hoja.beginText(x, base)
                     t.setFont(letra, pt)
-                    t.setHorizScale(100 if comercial else _ANGOSTA.get(r["fuente"], 100))
+                    t.setHorizScale(100 if comercial or r["fuente"] in propias else _ANGOSTA.get(r["fuente"], 100))
                     t.setCharSpace(r.get("aire", 0) * escala)  # siempre: si no, el aire sigue en los otros renglones
                     t.textOut(r["texto"])
                     hoja.drawText(t)
