@@ -1953,6 +1953,9 @@ def desplegable(clave: str, titulo: str, ayuda: str = "", al_abrir=None) -> bool
     with st.container(key=f"desplegable_{clave}"):
         st.button(titulo, key=f"btn_{clave}", use_container_width=True, on_click=cambiar, help=ayuda or None,
                   type="primary" if abierto else "secondary")
+        if clave == "modo_precios" and (cartel := zafiro.cartel_actualizado()):  # Edu, 29/12/2026: se lee sin entrar
+            st.markdown(f"<div style='text-align:center;font-weight:700;font-size:1.05rem;color:#1B5E20'>💲 {cartel}</div>",
+                        unsafe_allow_html=True)
     # Perfil de Precios (Edu, 14/12/2026): el escáner va pegado arriba de todo, sin la barra del título.
     if clave == "modo_precios" and abierto and (perfiles.PERFILES.get(PERFIL or "") or {}).get("primero") == "precios":
         st.markdown("<style>.st-key-desplegable_modo_precios { display: none !important; }</style>",
@@ -5085,6 +5088,8 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         st.button("Ver todos los reportes", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
                 elif _c == "modo_precios":
                     # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
+                    if cartel := zafiro.cartel_actualizado():
+                        st.caption(f"💲 {cartel}")
                     with st.expander(_nombre, icon=_icono, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
                         for _h in seccion_precios.HERRAMIENTAS:
                             if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):

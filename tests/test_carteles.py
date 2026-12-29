@@ -1501,3 +1501,28 @@ def test_boton_carteles_para_reimprimir_con_la_fecha_del_cruce(monkeypatch):
     herramienta(at, "reimprimir")
     assert not at.exception
     assert any("para reimprimir" in m.value for m in at.markdown)
+
+
+def test_cartel_de_precios_actualizados_y_boton_de_dudosos(monkeypatch):
+    """Edu (29/12/2026): cartel con la fecha real de la última carga de Zafiro y botón de dudosos con fecha."""
+    import datetime
+    import seccion_precios
+    from lector import zafiro
+    assert zafiro.cartel_actualizado() == f"Precios actualizados desde Zafiro: {zafiro.fecha_de_carga():%d/%m/%Y}"
+    dia = datetime.date(2026, 12, 29)
+    todas = sum(seccion_precios.listas(), [])
+    dud = zafiro.dudosas_vigentes(todas, dia)
+    assert dud and all(o.desde <= dia <= o.hasta and p < o.precio for o, p, _ in dud)
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: dia)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    assert any(zafiro.cartel_actualizado() in m.value for m in at.markdown)  # debajo del botón
+    elegir_quien(at)
+    assert any(b.key == "herr_dudosos" and "29/12" in b.label for b in at.button)
+    herramienta(at, "dudosos")
+    assert not at.exception
+    assert any("Dudosos a confirmar" in m.value for m in at.markdown)
+    herramienta_r = [b for b in at.button if b.key and b.key.startswith("dudoso_z_")]
+    assert herramienta_r
