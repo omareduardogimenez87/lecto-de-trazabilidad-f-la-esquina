@@ -19,7 +19,8 @@
    "desde": "2026-12-18",
    "hasta": "2026-12-28",
    "cantidad": 30,
-   "nota": "Lista del 28/12 (Excel .xls cortado en 65.536 filas): precios nuevos, 7 art\u00edculos nuevos; 7 raros retenidos"
+   "nota": "Lista del 28/12 (Excel .xls cortado en 65.536 filas): precios nuevos, 7 art\u00edculos nuevos; 7 raros retenidos",
+   "parcial": true
   }
  ]
 }

@@ -220,7 +220,7 @@ def rotulo_carga(c: dict) -> str:
     f = lambda s: date.fromisoformat(s).strftime("%d/%m")
     desde, hasta = f(c["desde"]), f(c["hasta"])
     periodo = desde if desde == hasta else f"{desde} al {hasta}"
-    return f"Cargados el {f(c['carga'])} · cambios del {periodo}"
+    return f"Cargados el {f(c['carga'])} · cambios del {periodo}" + (" · carga parcial" if c.get("parcial") else "")
 
 
 # Cruces de la lista de Zafiro con las ofertas del mes (Edu, 29/12/2026): cada cruce tiene su botón con la fecha del
@@ -245,7 +245,7 @@ def fecha_de_carga():
     """El día en que entró a la app el último listado o reporte de Zafiro (None si no hay): sale del dato, no se escribe."""
     from datetime import date
 
-    c = cargas()
+    c = [x for x in cargas() if not x.get("parcial")]  # una carga parcial (archivo cortado) no cuenta como "actualizado"
     return date.fromisoformat(c[0]["carga"]) if c else None
 
 

@@ -2931,7 +2931,7 @@ def _cambios_zafiro() -> None:
         ultima = todas[0]
         filas = zafiro.cambios(ultima["carga"])
         st.markdown(f"**💲 {zafiro.cartel_actualizado()}**")
-        st.markdown(f"{ultima['cantidad']:,} productos cambiaron de precio ({zafiro.rotulo_carga(ultima).split(' · ')[1]} en Zafiro)"
+        st.markdown(f"{ultima['cantidad']:,} productos cambiaron de precio ({zafiro.rotulo_carga(ultima).split(' · ', 1)[1]})"
                     .replace(",", "."))
         c1, c2 = st.columns([6, 1], vertical_alignment="center")
         with c1.expander("Cargas anteriores"):
