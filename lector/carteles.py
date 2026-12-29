@@ -315,7 +315,8 @@ def _grande(arriba: str, chico: str, precio: str, antes: str = "", estilo: str =
     arriba_pt, chico_pt = (ARRIBA_PT_COMERCIAL, CHICO_PT_COMERCIAL) if comercial else (ARRIBA_PT, CHICO_PT)
     ancho = (_ancho_arial(arriba) * arriba_pt + _ancho_arial(chico) * chico_pt + _ancho_arial(antes) * 14
              + ancho_precio + (4 if precio and (arriba or chico) else 0))
-    k = min(1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
+    # Comercial: el precio crece hasta aprovechar el ancho del cartel (hasta 2,6 veces); el resto, solo se achica si no entra.
+    k = min(2.6 if comercial else 1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
     t = lambda pt: int(round(pt * 2 * k))  # tamaño en medios puntos
     runs = []
     if antes:  # "Ahora " (acciones de proveedores)
