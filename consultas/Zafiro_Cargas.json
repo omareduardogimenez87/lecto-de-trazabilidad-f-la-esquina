@@ -16,11 +16,10 @@
   },
   {
    "carga": "2026-12-29",
-   "desde": "2026-12-18",
+   "desde": "2026-12-17",
    "hasta": "2026-12-28",
-   "cantidad": 30,
-   "nota": "Lista del 28/12 (Excel .xls cortado en 65.536 filas): precios nuevos, 7 art\u00edculos nuevos; 7 raros retenidos",
-   "parcial": true
+   "cantidad": 912,
+   "nota": "Lista completa del 29/12 (xlsx, 132.507 filas) + lista parcial del 28/12; raros retenidos en dudosos"
   }
  ]
 }
