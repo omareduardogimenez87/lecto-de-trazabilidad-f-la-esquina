@@ -1242,7 +1242,7 @@ def _reimprimir(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     imprimió con el Excel de comercial. Primero los que dicen menos de lo que cobra la caja."""
     dia = hoy()
     lista = _a_reimprimir(del_word, del_excel, dia)
-    with _caja(f"🖨️ Carteles para reimprimir · {zafiro.cruce_vigente(dia) or dia:%d/%m}"):
+    with _caja(f"🔺 Ofertas que subieron de precio · {zafiro.cruce_vigente(dia) or dia:%d/%m}"):
         st.caption(f"💲 {zafiro.cartel_actualizado()}")
         if not lista:
             st.success("No hay carteles para reimprimir: los precios coinciden con Zafiro. 🎉")
@@ -1298,6 +1298,23 @@ def _dudosos(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                     st.rerun()
         if not nombre:
             st.caption("☝️ Tocá tu nombre arriba, en 👤 ¿Quién sos?, para poder guardar.")
+
+
+def botones_del_dia() -> dict[str, tuple[str, str]]:
+    """Los botones con la fecha del cruce con Zafiro que hoy tienen algo (Edu, 29/12/2026): {clave: (nombre, descripción)}.
+    Van arriba de todo en Gestión de Precios y en el ☰. Los que no tienen nada no aparecen."""
+    salida = {}
+    cruce = zafiro.cruce_vigente(hoy())
+    if cruce:
+        todas = listas()
+        n_reimp = len(_a_reimprimir(*todas, hoy()))
+        if n_reimp:
+            salida["reimprimir"] = (f"Ofertas que subieron de precio · {cruce:%d/%m}",
+                                    f"{n_reimp} con el cartel viejo: primero los que dicen menos de lo que cobra la caja")
+        n_dud = len(zafiro.dudosas_vigentes(sum(todas, []), hoy()))
+        if n_dud:
+            salida["dudosos"] = (f"Dudosos a confirmar · {cruce:%d/%m}", f"{n_dud} para elegir: Excel o Zafiro")
+    return salida
 
 
 def _vencen_info(del_word: list[Oferta], del_excel: list[Oferta]) -> date | None:
@@ -3022,7 +3039,7 @@ HERRAMIENTAS = [
     ("rigen", "🆕", "Ofertas que rigen desde mañana", "La tanda nueva, para preparar los carteles", "#00897B"),  # Edu, 14/12/2026
     ("vencen", "⏰", "Carteles que vencen", "Los de hoy, para retirar", "#5D4037"),  # Edu, 14/12/2026
     ("cambiosz", "💲", "Cambios de precio de Zafiro", "Los precios que cambiaron, con la fecha en que se cargaron", "#3949AB"),  # Edu, 26/12/2026
-    ("reimprimir", "🖨️", "Carteles para reimprimir", "El precio del cartel cambió", "#C62828"),  # Edu, 29/12/2026
+    ("reimprimir", "🔺", "Ofertas que subieron de precio", "El cartel viejo dice menos", "#C62828"),  # Edu, 29/12/2026
     ("dudosos", "❓", "Dudosos a confirmar", "El Excel y Zafiro no coinciden", "#EF6C00"),  # Edu, 29/12/2026
     ("suben", "📈", "Precios que suben", "Sacar el cartel viejo y poner el nuevo", "#B26A00"),  # Edu, 14/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
@@ -4911,19 +4928,9 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # primero y con la fecha: así se ve (Edu, 14/12/2026)
             etiqueta = _etiqueta_rigen(info_rigen, hoy())
             resto = [(c, i, etiqueta, a, col) if c == "rigen" else (c, i, n, a, col) for c, i, n, a, col in resto]
-        cruce = zafiro.cruce_vigente(hoy())  # cada cruce con Zafiro tiene su botón con fecha, una semana (Edu, 29/12/2026)
-        n_reimp = len(_a_reimprimir(*listas(), hoy())) if cruce else 0
-        if n_reimp:
-            resto = [(c, i, f"Reimprimir carteles · {cruce:%d/%m}", f"{n_reimp} con otro precio, primero los que dicen menos", col)
-                     if c == "reimprimir" else (c, i, n, a, col) for c, i, n, a, col in resto]
-        else:
-            resto = [h for h in resto if h[0] != "reimprimir"]
-        n_dud = len(zafiro.dudosas_vigentes(sum(listas(), []), hoy())) if cruce else 0
-        if n_dud:
-            resto = [(c, i, f"Dudosos a confirmar · {cruce:%d/%m}", f"{n_dud} para elegir: Excel o Zafiro", col)
-                     if c == "dudosos" else (c, i, n, a, col) for c, i, n, a, col in resto]
-        else:
-            resto = [h for h in resto if h[0] != "dudosos"]
+        del_dia = botones_del_dia()  # cada cruce con Zafiro tiene su botón con fecha, una semana (Edu, 29/12/2026)
+        resto = [(c, i, del_dia[c][0], del_dia[c][1], col) if c in del_dia else (c, i, n, a, col)
+                 for c, i, n, a, col in resto if c not in ("reimprimir", "dudosos") or c in del_dia]
         if zafiro.cargas():  # el botón dice cuándo se cargaron los últimos cambios (Edu, 26/12/2026)
             rotulo = zafiro.rotulo_carga(zafiro.cargas()[0])
             resto = [(c, i, n, rotulo, col) if c == "cambiosz" else (c, i, n, a, col) for c, i, n, a, col in resto]
@@ -4952,7 +4959,7 @@ def _inicio(con_fotos: bool = False) -> None:
         # Precios que suben solo y centrado; y después el resto de a dos (Rigen desde mañana va primero ahí).
         por_clave = {h[0]: h for h in resto}
         filas = [[c for c in fila if c in por_clave] for fila in (
-            ("otc", "mes"), ("prov", "dosx1"), ("vencen", "retirar"), ("suben",))]
+            ("reimprimir", "dudosos"), ("otc", "mes"), ("prov", "dosx1"), ("vencen", "retirar"), ("suben",))]
         usados = {c for fila in filas for c in fila}
         siguen = [h for h in resto if h[0] not in usados]
         siguen.sort(key=lambda h: h[0] != "rigen")  # la tanda nueva, primero entre el resto (Edu, 14/12)

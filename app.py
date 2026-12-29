@@ -5327,10 +5327,14 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                     if cartel := zafiro.cartel_actualizado():
                         st.caption(f"💲 {cartel}")
                     with st.expander(_nombre, icon=_icono, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
-                        for _h in seccion_precios.HERRAMIENTAS:
+                        _del_dia = seccion_precios.botones_del_dia()  # con fecha, arriba de todo (Edu, 29/12/2026)
+                        _herr = sorted((h for h in seccion_precios.HERRAMIENTAS if (h[0] not in ("reimprimir", "dudosos") or h[0] in _del_dia)
+                                        and (h[0] != "suben" or seccion_precios._suben_lista(seccion_precios.listas()[1]))),
+                                       key=lambda h: h[0] not in _del_dia)
+                        for _h in _herr:
                             if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
                                 continue
-                            st.button(f"{_h[1]} {_h[2].replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
+                            st.button(f"{_h[1]} {(_del_dia[_h[0]][0] if _h[0] in _del_dia else _h[2]).replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
                                       on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
                         st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
                 elif _c == "modo_trazabilidad":  # ícono tipo código DataMatrix de la caja (Edu, 19/12/2026)

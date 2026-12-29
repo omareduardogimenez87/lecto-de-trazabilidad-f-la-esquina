@@ -1502,7 +1502,7 @@ def test_boton_carteles_para_reimprimir_con_la_fecha_del_cruce(monkeypatch):
     assert any(b.key == "herr_reimprimir" and "29/12" in b.label for b in at.button)
     herramienta(at, "reimprimir")
     assert not at.exception
-    assert any("para reimprimir" in m.value for m in at.markdown)
+    assert any("Ofertas que subieron de precio" in m.value for m in at.markdown)
 
 
 def test_cartel_de_precios_actualizados_y_boton_de_dudosos(monkeypatch):
@@ -1528,3 +1528,21 @@ def test_cartel_de_precios_actualizados_y_boton_de_dudosos(monkeypatch):
     assert any("Dudosos a confirmar" in m.value for m in at.markdown)
     herramienta_r = [b for b in at.button if b.key and b.key.startswith("dudoso_z_")]
     assert herramienta_r
+
+
+def test_boton_ofertas_que_subieron_sale_en_el_menu_lateral_arriba_de_todo(monkeypatch):
+    """Edu (29/12/2026): los botones con fecha del cruce van también en el ☰ de Gestión de Precios, primero."""
+    import datetime
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
+    dia = seccion_precios.botones_del_dia()
+    assert dia["reimprimir"][0] == "Ofertas que subieron de precio · 29/12" and "dudosos" in dia
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["clave_app"] = "mitre123"; at.secrets["entran_todos_los_perfiles"] = True
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="clave_ingresada").input("omar").run()
+    claves = [b.key for b in at.button if (b.key or "").startswith("menu_herr_")]
+    if claves:
+        assert claves[:2] == ["menu_herr_reimprimir", "menu_herr_dudosos"]
+        assert "Ofertas que subieron de precio · 29/12" in next(b for b in at.button if b.key == "menu_herr_reimprimir").label
