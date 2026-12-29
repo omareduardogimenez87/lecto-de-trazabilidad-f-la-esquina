@@ -520,7 +520,7 @@ def _html_parrafo(p) -> str:
         fuente = rpr.find("w:rFonts", NS).get(_q("ascii")) if rpr is not None and rpr.find("w:rFonts", NS) is not None else "Arial"
         sz = rpr.find("w:sz", NS) if rpr is not None else None
         estilo = [f"font-family:'{fuente}',{'Impact,' if fuente == 'Impact' else ''}Arial,sans-serif"
-                  if fuente != FUENTE_COMERCIAL else f"font-family:'{FUENTE_COMERCIAL}',Impact,sans-serif;font-synthesis:none",
+                  if fuente != FUENTE_COMERCIAL else f"font-family:Impact,'{FUENTE_COMERCIAL}',sans-serif;font-synthesis:none",
                   f"font-size:{int(sz.get(_q('val'))) / 2 if sz is not None else 11}pt"]
         if fuente == "Arial Narrow":
             estilo.append("font-stretch:condensed")
