@@ -4342,8 +4342,21 @@ def cartel_de_obra_social(obra, resto: str, excluir=()) -> str:
         paso_a_paso = instructivo_obra.detalle(obra, excluir=excluir)
         if paso_a_paso:
             with st.expander(f"📋 Instructivo detallado de {obra.nombre}", expanded=True):
-                st.markdown(paso_a_paso)
+                st.markdown(paso_a_paso, unsafe_allow_html=True)
     return producto
+
+
+def mostrar_texto_instructivo(ins) -> None:
+    """Resumen de 3 a 5 pasos a la vista y el detalle completo en un desplegable (Edu, 29/12/2026).
+
+    Un instructivo corto, sin "resumen:", se muestra entero.
+    """
+    if ins.resumen:
+        st.markdown("**⚡ En resumen**  \n" + ins.resumen)
+        with st.expander("📖 Ver el detalle completo"):
+            st.markdown(ins.texto)
+    else:
+        st.markdown(ins.texto)
 
 
 def con_vale_salud(ean: str, filas: list) -> str:
@@ -4994,7 +5007,7 @@ if consultas.ARCHIVO.exists():
                                     unsafe_allow_html=True)
                         if ins.aviso(hoy):
                             st.markdown(ins.aviso(hoy))
-                        st.markdown(ins.texto)
+                        mostrar_texto_instructivo(ins)
                 encontradas = ofertas.buscar(lista_ofertas, pregunta)
                 en_cajon = cajones.buscar(items_cajones, pregunta)
                 if en_cajon:

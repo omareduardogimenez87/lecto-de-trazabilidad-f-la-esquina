@@ -27,6 +27,7 @@ class Instructivo:
     texto: str  # pasos y notas, en markdown
     desde: date | None = None
     hasta: date | None = None
+    resumen: str = ""  # 3 a 5 pasos para el mostrador; el texto completo queda en un desplegable
 
     def aviso(self, hoy: date) -> str:
         """'Rige solo el lunes 07/12/2026' / 'Rige hoy' (vacío si no tiene vigencia)."""
@@ -49,8 +50,15 @@ def leer(archivo: Path = ARCHIVO) -> list[Instructivo]:
     for parte in re.split(r"(?m)^## ", archivo.read_text(encoding="utf-8"))[1:]:
         titulo, _, cuerpo = parte.partition("\n")
         claves, estado, resto, desde, hasta = [], "", [], None, None
+        resumen, en_resumen = [], False
         for r in cuerpo.splitlines():
-            if r.lower().startswith("claves:"):
+            if r.lower().startswith("resumen:"):
+                en_resumen = True  # hasta la línea "detalle:"
+            elif r.lower().startswith("detalle:"):
+                en_resumen = False
+            elif en_resumen:
+                resumen.append(r)
+            elif r.lower().startswith("claves:"):
                 claves = [normalizar(c.strip()) for c in r.split(":", 1)[1].split(",") if c.strip()]
             elif r.lower().startswith("estado:"):
                 estado = r.split(":", 1)[1].strip()
@@ -62,7 +70,8 @@ def leer(archivo: Path = ARCHIVO) -> list[Instructivo]:
             else:
                 resto.append(r)
         if claves:
-            salida.append(Instructivo(titulo.strip(), claves, estado, "\n".join(resto).strip(), desde, hasta))
+            salida.append(Instructivo(titulo.strip(), claves, estado, "\n".join(resto).strip(), desde, hasta,
+                                    "\n".join(resumen).strip()))
     return salida
 
 
