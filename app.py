@@ -1609,10 +1609,14 @@ def _menu_de_planilla() -> None:
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 29/12/2026: Gestión de Precios también en el menú del mostrador
             st.markdown(estilo_precios(), unsafe_allow_html=True)
             with st.expander(("● " if _pre else "") + "Gestión de Precios", icon=IC["precios"], key="menu_herramientas_precios_pl"):
-                for _h in seccion_precios.HERRAMIENTAS:
+                _del_dia_pl = seccion_precios.botones_del_dia()  # con fecha y arriba de todo (Edu, 29/12/2026)
+                _herr_pl = sorted((h for h in seccion_precios.HERRAMIENTAS if (h[0] not in ("reimprimir", "dudosos") or h[0] in _del_dia_pl)
+                                   and (h[0] != "suben" or seccion_precios._suben_lista(seccion_precios.listas()[1]))),
+                                  key=lambda h: h[0] not in _del_dia_pl)
+                for _h in _herr_pl:
                     if _h[0] in seccion_precios.SIN_BOTON or not seccion_precios.herramienta_permitida(_h[0], _quien_pl):
                         continue
-                    st.button(f"{_h[1]} {_h[2].replace(chr(0x200b), '')}", key=f"menu_herr_pl_{_h[0]}",
+                    st.button(f"{_h[1]} {(_del_dia_pl[_h[0]][0] if _h[0] in _del_dia_pl else _h[2]).replace(chr(0x200b), '')}", key=f"menu_herr_pl_{_h[0]}",
                               on_click=_ver_en_planilla, args=("precios", _h[0]), width="stretch")
                 st.button("Ver todas las herramientas", key="menu_precios_pl", on_click=_ver_en_planilla, args=("precios",), width="stretch")
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
