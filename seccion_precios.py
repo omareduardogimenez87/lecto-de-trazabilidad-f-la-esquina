@@ -586,17 +586,18 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
     _n_imprimir[base] = _n_imprimir.get(base, 0) + 1
     k = base if _n_imprimir[base] == 1 else f"{base}_{_n_imprimir[base]}"
     if est == carteles.LISTO:
-        c1, c1b, c1c, c2 = sitio.columns(4)
-        c1.button("Imprimir con térmica", key=f"{k}_imp", type="primary", use_container_width=True,
-                  on_click=_imprimir_uno, args=("imprimir_suelto", o))
-        c1b.button("Imprimir en A4", key=f"{k}_a4", use_container_width=True,
-                   on_click=_imprimir_uno, args=("imprimir_suelto", o, 2))
-        c1c.button("Imprimir en A4 chico", key=f"{k}_a4c", use_container_width=True,
-                   on_click=_imprimir_uno, args=("imprimir_suelto", o, 3))
-        c2.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
-                           file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
-                           on_click=_anotar_impresos,
-                           args=([(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)],))
+        # Un solo botón "Imprimir" y adentro las cuatro formas (Edu, 29/12/2026): la lista de resultados queda más corta.
+        with sitio.popover("🖨 Imprimir", use_container_width=True, type="primary"):
+            st.button("Imprimir con térmica", key=f"{k}_imp", type="primary", use_container_width=True,
+                      on_click=_imprimir_uno, args=("imprimir_suelto", o))
+            st.button("Imprimir en A4", key=f"{k}_a4", use_container_width=True,
+                      on_click=_imprimir_uno, args=("imprimir_suelto", o, 2))
+            st.button("Imprimir en A4 chico", key=f"{k}_a4c", use_container_width=True,
+                      on_click=_imprimir_uno, args=("imprimir_suelto", o, 3))
+            st.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
+                               file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
+                               on_click=_anotar_impresos,
+                               args=([(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)],))
         st.markdown(_estilo_botones_sueltos(f"{k}_imp", f"{k}_pdf"), unsafe_allow_html=True)
         _lanzar_impresion("imprimir_suelto")
     elif est == carteles.VENCIDA:

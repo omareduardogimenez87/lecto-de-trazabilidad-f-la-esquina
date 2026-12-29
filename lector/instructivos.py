@@ -73,14 +73,29 @@ RELLENO = {"instructivo", "instructivos", "procedimiento", "procedimientos", "ma
            "de", "del", "la", "el", "los", "las", "en", "con", "para", "que", "se", "un", "una", "y", "a"}
 
 
+# Cómo se dice en el mostrador y cómo figura en los instructivos ("cómo cierro iosep" = "iosep cierre").
+EQUIVALENTES = {"cierro": "cierre", "cerrar": "cierre", "cierra": "cierre", "cerramos": "cierre",
+                "presento": "presentacion", "presentar": "presentacion", "presentamos": "presentacion",
+                "facturo": "factura", "facturar": "factura", "cobro": "cobrar", "cobrarle": "cobrar"}
+
+
 def _palabras(texto: str) -> set[str]:
     """Palabras sin tildes, sin relleno y en singular ("insulinas" = "insulina", "vales" = "vale")."""
     salida = set()
     for w in re.findall(r"[a-z0-9]+", normalizar(texto)):
         if w in RELLENO:
             continue
+        w = EQUIVALENTES.get(w, w)
         salida.add(w[:-1] if len(w) > 4 and w.endswith("s") else w)
     return salida
+
+
+def _parecidas(clave: set[str], palabras: set[str]) -> bool:
+    """Todas las palabras de la clave están en la pregunta, aunque haya una errata ("insulna", "megalabz")."""
+    from difflib import SequenceMatcher
+
+    return all(c in palabras or (len(c) >= 5 and any(
+        len(p) >= 5 and p[0] == c[0] and SequenceMatcher(None, c, p).ratio() >= 0.86 for p in palabras)) for c in clave)
 
 
 def coincide(i: Instructivo, pregunta: str) -> bool:
@@ -106,4 +121,7 @@ def buscar(lista: list[Instructivo], pregunta: str, hoy: date | None = None) -> 
         lista = [i for i in lista if not i.hasta or i.hasta >= hoy]
     if len(re.sub(r"\s+", " ", normalizar(pregunta)).strip()) < 3:
         return []
-    return [i for i in lista if coincide(i, pregunta)]
+    exactos = [i for i in lista if coincide(i, pregunta)]
+    palabras = _palabras(pregunta)  # y los que coinciden con errores de tipeo (Edu, 29/12/2026), después de los exactos
+    return exactos + [i for i in lista if i not in exactos
+                      and any((c := _palabras(k)) and _parecidas(c, palabras) for k in i.claves)]

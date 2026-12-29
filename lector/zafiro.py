@@ -13,6 +13,8 @@ from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
+from . import coincidencia
+
 ARCHIVO = Path(__file__).resolve().parent.parent / "consultas" / "Zafiro_Precios.csv"
 NOTA = "Precio regular de Zafiro (9/12/2026)"
 
@@ -82,6 +84,11 @@ def _indice(mtime: float = 0.0) -> list[tuple[dict, str]]:
     return [(r, _sin_tildes(r.get("descripcion") or "")) for r in _filas(mtime).values()]
 
 
+def _texto_busqueda(r: dict, nombre: str) -> str:
+    """Nombre + presentación sin tildes (la presentación trae el "x 200 ml" que distingue un Vital 3 de otro)."""
+    return f"{nombre} {_sin_tildes(r.get('presentacion') or '')}"
+
+
 def buscar(texto: str, maximo: int = 8) -> list[dict]:
     """Código exacto o todas las palabras en el nombre (sin tildes ni mayúsculas). Los que tienen precio, primero."""
     t = (texto or "").strip()
@@ -90,12 +97,17 @@ def buscar(texto: str, maximo: int = 8) -> list[dict]:
     if t.isdigit() and len(t) >= 6:
         f = ficha(t)
         return [f] if f else []
-    palabras = _sin_tildes(t).split()
-    if not palabras or sum(len(w) for w in palabras) < 3:
+    claves = coincidencia.claves(_sin_tildes(t), ignorar=())
+    if not claves or sum(len(w) for w in claves) < 3:
         return []
-    hallados = [r for r, nombre in _indice(_mtime()) if all(w in nombre for w in palabras)]
-    hallados.sort(key=lambda r: not r.get("precio"))
-    return [_armar(r) for r in hallados[:maximo]]
+    hallados = []
+    for r, nombre in _indice(_mtime()):
+        texto = _texto_busqueda(r, nombre)
+        if coincidencia.coincide(texto, claves):
+            en_nombre = all(coincidencia.coincide(nombre.split("|")[0], [w]) for w in claves if w.isdigit())
+            hallados.append((not r.get("precio"), not en_nombre, coincidencia.orden(nombre.split("|")[0], claves), r))
+    hallados.sort(key=lambda x: (x[1], x[0], x[2]))
+    return [_armar(x[3]) for x in hallados[:maximo]]
 
 
 ARCHIVO_EQUIV = Path(__file__).resolve().parent.parent / "consultas" / "Zafiro_Equivalentes.csv"
@@ -269,3 +281,36 @@ def dudosas_vigentes(lista, dia):
             f = ficha(o.codigo)
             salida.append((o, p, f["fecha"] if f else ""))
     return salida
+
+
+@lru_cache(maxsize=1)
+def _vocabulario(mtime: float = 0.0) -> tuple[str, ...]:
+    return tuple(sorted({w for _, n in _indice(mtime) for w in re.findall(r"[a-z]{4,}", n)}))
+
+
+def corregir(texto: str) -> str:
+    """"ibuprofreno 600" -> "ibuprofeno 600": corrige errores de tipeo con las palabras de la lista de Zafiro (Edu, 29/12/2026).
+    Devuelve "" si no hay nada que corregir o si la frase corregida tampoco encuentra nada."""
+    from bisect import bisect_left
+    from difflib import get_close_matches
+
+    vocab = _vocabulario(_mtime())
+    if not vocab:
+        return ""
+    salida, cambio = [], False
+    for w in _sin_tildes(texto or "").split():
+        if len(w) < 4 or not w.isalpha():
+            salida.append(w)
+            continue
+        i = bisect_left(vocab, w)
+        if i < len(vocab) and vocab[i].startswith(w):  # existe (o es el comienzo de una palabra que existe)
+            salida.append(w)
+            continue
+        cerca = get_close_matches(w, [v for v in vocab if v[0] == w[0] and abs(len(v) - len(w)) <= 2], n=1, cutoff=0.8)
+        if cerca:
+            salida.append(cerca[0])
+            cambio = True
+        else:
+            salida.append(w)
+    nuevo = " ".join(salida)
+    return nuevo if cambio and buscar(nuevo, 1) else ""

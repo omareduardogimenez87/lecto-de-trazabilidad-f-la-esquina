@@ -101,7 +101,7 @@ def _vitaminas(texto: str) -> str:
 
 @lru_cache(maxsize=4096)
 def _claves(medicamento: str) -> tuple[str, ...]:
-    return tuple(w for w in re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(medicamento))) if len(w) >= 2)
+    return tuple(w for w in re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(medicamento))) if len(w) >= 2 or w.isdigit())
 
 
 @lru_cache(maxsize=300_000)
@@ -114,7 +114,7 @@ def _coincide(producto: str, droga: str, claves: tuple[str, ...]) -> bool:
     """Si todas las palabras buscadas están en el producto o la droga. Se guarda lo ya calculado: la pantalla del
     Asistente pregunta esto por cada renglón del vademécum (22.000) varias veces por búsqueda (27/12/2026)."""
     palabras = _palabras_de(f"{producto} {droga}")
-    return all(any(p.startswith(x) or (len(x) >= 5 and not x.startswith("vitamina_") and _parecido(x, p) >= 0.9)
+    return all(any((p.startswith(x) and not p[len(x):len(x) + 1].isdigit()) if x.isdigit() else p.startswith(x) or (len(x) >= 5 and not x.startswith("vitamina_") and _parecido(x, p) >= 0.9)
                    for p in palabras for x in {w, SINONIMOS.get(w, w)}) for w in claves)
 
 
