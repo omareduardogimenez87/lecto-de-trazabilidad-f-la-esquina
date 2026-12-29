@@ -1241,6 +1241,7 @@ def _reimprimir(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     dia = hoy()
     lista = _a_reimprimir(del_word, del_excel, dia)
     with _caja(f"🖨️ Carteles para reimprimir · {zafiro.cruce_vigente(dia) or dia:%d/%m}"):
+        st.caption(f"💲 {zafiro.cartel_actualizado()}")
         if not lista:
             st.success("No hay carteles para reimprimir: los precios coinciden con Zafiro. 🎉")
             return
@@ -1257,6 +1258,44 @@ def _reimprimir(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                     _copiar_codigos(st, o, f"reimp_{i}")
         st.markdown("#### 🖨️ Imprimir")
         _elegir_uno_por_uno("rigen", lista, carteles.GRUPOS_MES, FILTROS_MES, {}, "", dia)
+
+
+def _dudosos(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """❓ Dudosos a confirmar (Edu, 29/12/2026): las ofertas vigentes donde el Excel de comercial y Zafiro dan otro regular
+    y Zafiro es más viejo que la tanda. Cada precio con su fecha; se elige cuál vale y queda como precio temporal."""
+    dia = hoy()
+    cargados = {c for c, _ in _precios_cargados()}
+    filas = [t for t in zafiro.dudosas_vigentes(del_word + del_excel, dia)
+             if ofertas.solo_digitos(t[0].codigo).lstrip("0") not in cargados]
+    with _caja(f"❓ Dudosos a confirmar · {zafiro.cruce_vigente(dia) or dia:%d/%m}"):
+        st.caption(f"💲 {zafiro.cartel_actualizado()} · el Excel de comercial viene con la fecha de su tanda.")
+        if not filas:
+            st.success("No hay dudosos para confirmar. 🎉")
+            return
+        nombre = _nombre_activo()
+        st.markdown(f"**{len(filas)} oferta(s)** donde el precio del Excel y el de Zafiro no coinciden. "
+                    "Tocá cuál vale: queda guardado y el cartel sale con ese precio.")
+        for i, (o, pz, fz) in enumerate(filas):
+            fecha_z = f"{fz[8:10]}/{fz[5:7]}/{fz[:4]}" if fz else "sin fecha"
+            with st.container(key=f"dudoso_fila_{i}"):
+                st.markdown(f"**{o.producto} {o.presentacion}**".strip().replace("$", "\\$")
+                            + f"  \n📄 Excel de comercial: {plata_md(o.precio)} · tanda desde {o.desde:%d/%m/%Y}"
+                            f"  \n🖥️ Zafiro: {plata_md(pz)} · actualizado {fecha_z}")
+                if o.codigo:
+                    _copiar_codigos(st, o, f"dudoso_{i}")
+                c1, c2 = st.columns(2)
+                if c1.button("✅ Vale Zafiro", key=f"dudoso_z_{i}", disabled=not nombre):
+                    _guardar_precio_temporal(o, pz, nombre)
+                    _archivos.clear()
+                    st.toast(f"💾 {o.producto}: {carteles.plata(pz)} (Zafiro)")
+                    st.rerun()
+                if c2.button("✅ Vale el Excel", key=f"dudoso_e_{i}", disabled=not nombre):
+                    _guardar_precio_temporal(o, o.precio, nombre)
+                    _archivos.clear()
+                    st.toast(f"💾 {o.producto}: {carteles.plata(o.precio)} (Excel)")
+                    st.rerun()
+        if not nombre:
+            st.caption("☝️ Tocá tu nombre arriba, en 👤 ¿Quién sos?, para poder guardar.")
 
 
 def _vencen_info(del_word: list[Oferta], del_excel: list[Oferta]) -> date | None:
@@ -2960,6 +2999,7 @@ HERRAMIENTAS = [
     ("vencen", "⏰", "Carteles que vencen", "Los de hoy, para retirar", "#5D4037"),  # Edu, 14/12/2026
     ("cambiosz", "💲", "Cambios de precio de Zafiro", "Los precios que cambiaron, con la fecha en que se cargaron", "#3949AB"),  # Edu, 26/12/2026
     ("reimprimir", "🖨️", "Carteles para reimprimir", "El precio del cartel cambió", "#C62828"),  # Edu, 29/12/2026
+    ("dudosos", "❓", "Dudosos a confirmar", "El Excel y Zafiro no coinciden", "#EF6C00"),  # Edu, 29/12/2026
     ("suben", "📈", "Precios que suben", "Sacar el cartel viejo y poner el nuevo", "#B26A00"),  # Edu, 14/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
@@ -4854,6 +4894,12 @@ def _inicio(con_fotos: bool = False) -> None:
                      if c == "reimprimir" else (c, i, n, a, col) for c, i, n, a, col in resto]
         else:
             resto = [h for h in resto if h[0] != "reimprimir"]
+        n_dud = len(zafiro.dudosas_vigentes(sum(listas(), []), hoy())) if cruce else 0
+        if n_dud:
+            resto = [(c, i, f"Dudosos a confirmar · {cruce:%d/%m}", f"{n_dud} para elegir: Excel o Zafiro", col)
+                     if c == "dudosos" else (c, i, n, a, col) for c, i, n, a, col in resto]
+        else:
+            resto = [h for h in resto if h[0] != "dudosos"]
         if zafiro.cargas():  # el botón dice cuándo se cargaron los últimos cambios (Edu, 26/12/2026)
             rotulo = zafiro.rotulo_carga(zafiro.cargas()[0])
             resto = [(c, i, n, rotulo, col) if c == "cambiosz" else (c, i, n, a, col) for c, i, n, a, col in resto]
@@ -4954,6 +5000,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "rigen": lambda: _rigen(del_word, del_excel),
         "cambiosz": _cambios_zafiro,
         "reimprimir": lambda: _reimprimir(del_word, del_excel),
+        "dudosos": lambda: _dudosos(del_word, del_excel),
         "confirmar": _lista_a_confirmar,
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "agregar": _agregar_articulo,

@@ -239,3 +239,33 @@ def cruce_vigente(hoy):
     fechas = [date.fromisoformat(f) for f in json.loads(ARCHIVO_CRUCES.read_text(encoding="utf-8")).get("cruces", [])]
     vigentes = [f for f in fechas if 0 <= (hoy - f).days <= DIAS_DEL_CRUCE]
     return max(vigentes, default=None)
+
+
+def fecha_de_carga():
+    """El día en que entró a la app el último listado o reporte de Zafiro (None si no hay): sale del dato, no se escribe."""
+    from datetime import date
+
+    c = cargas()
+    return date.fromisoformat(c[0]["carga"]) if c else None
+
+
+def cartel_actualizado() -> str:
+    """"Precios actualizados desde Zafiro: dd/mm/aaaa" (Edu, 29/12/2026); vacío si no hay ninguna carga."""
+    f = fecha_de_carga()
+    return f"Precios actualizados desde Zafiro: {f:%d/%m/%Y}" if f else ""
+
+
+def dudosas_vigentes(lista, dia):
+    """Ofertas vigentes hoy con precio de Excel y de Zafiro que no coinciden y Zafiro más barato con fecha anterior a la
+    tanda (comercial pudo tener un dato más nuevo): [(oferta, precio_zafiro, fecha_zafiro)], sin repetir códigos."""
+    vistos, salida = set(), []
+    for o in lista:
+        if not (o.desde and o.hasta and o.desde <= dia <= o.hasta) or not o.codigo:
+            continue
+        p, estado = regular_de_zafiro(o)
+        clave = o.codigo.strip().lstrip("0")
+        if estado == "dudoso" and clave not in vistos:
+            vistos.add(clave)
+            f = ficha(o.codigo)
+            salida.append((o, p, f["fecha"] if f else ""))
+    return salida
