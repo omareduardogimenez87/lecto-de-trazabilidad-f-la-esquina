@@ -87,6 +87,13 @@ estado: ✅ machete de las farmacéuticas, anotado por Edu (14/12/2026; la excep
 claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf, farmaobserver, iosep coseguro, coseguro credito iosep, complemento iosep, iosep producto no reconocido, cierre iosep insulinas, factura iosep insulinas
 estado: ✅ comunicado del Colegio Farmacéutico, versión actualizada del 19/12/2026 (reemplaza al del 16/12) · la Mitre está adherida (confirmado por Edu, 17/12/2026)
 vigencia: desde 17/12/2026
+resumen:
+- Validar en **FarmaObserver** (IOSEP Santiago del Estero – Plan Insulinas) con el **N° de afiliado**; elegir la receta de insulina.
+- **Obligatorio:** cargar el complemento **"Plan Insulinas Coseguro Crédito Iosep"** al validar. La validación **no se puede revertir**.
+- Las insulinas llegan por el Colegio: **llamar al paciente**; el **OPF se imprime solo al entregar** y se completa con sus datos.
+- **No cobrar nunca** el monto a cargo del afiliado en la farmacia. Si da "PRODUCTO NO RECONOCIDO": elegir uno con **tilde verde**.
+- Al cierre: **cierre de presentación** (plan y coseguro) con solo lo retirado, y **factura al Colegio $15.000 por receta**.
+detalle:
 **Validar la receta**
 1. El paciente se presenta con su **carnet**.
 2. En **FarmaObserver** elegir el convenio/plan **IOSEP Santiago del Estero – Plan Insulinas** e ingresar el **número de afiliado**.
@@ -275,6 +282,13 @@ Para que organicen bien los envíos, tené en cuenta este cronograma:
 ## Convenio con Central Córdoba (socios): descuentos
 claves: central cordoba, club central cordoba, socio central cordoba, convenio central cordoba, cacentralcordoba
 estado: ⚠️ hoja de la farmacia pasada por Edu (26/12/2026), sin fecha y gastada: a confirmar con Edu y Germán que siga vigente
+resumen:
+- **Perfumería 10 %** · **medicamentos sin obra social 15 %** · **con obra social 10 %** (**con PAMI no hay**).
+- En medicamentos el descuento va sobre el **neto que queda después de la obra social**.
+- **No aplica** en productos en oferta; **solo contado o débito**.
+- El socio **acredita con tarjeta o DNI** y hay que **verificar la cuota al día** en la web del club (por DNI).
+- ⚠️ A confirmar con Germán: cómo se carga en Zafiro y si el convenio sigue vigente.
+detalle:
 **Cuánto se descuenta**
 1. **Perfumería:** 10 % en todos los productos.
 2. **Medicamentos sin obra social:** 15 %.
@@ -293,6 +307,13 @@ estado: ⚠️ hoja de la farmacia pasada por Edu (26/12/2026), sin fecha y gast
 ## Cuentas corrientes de entidades agrupadoras: día de cierre y orden de compra
 claves: cuenta corriente, cuentas corrientes, entidades agrupadoras, orden de compra, cierre de cuenta corriente, edese, hamburgo, enrese, produnoa, utepse, utefarma, apops, clinica yunes, moemf, recursos hidricos, gremio jubilados, gremio municipal, sindicato ospes, dir asunt int, dimol, dimol srl
 estado: ⚠️ tabla impresa de la farmacia pasada por Edu (26/12/2026), sin fecha; la foto está cortada a los costados (ver las notas con ⚠️)
+resumen:
+- Cada entidad tiene su **día de cierre** y se trabaja **con o sin orden de compra** (mirar la tabla del detalle).
+- **DIMOL SRL:** día 25, solo con DNI, **límite $25.000**.
+- **UTEFARMA:** solo en Esquina I y Esquina II; el resto de las entidades, en todas las sucursales.
+- **APOPS:** copia de la receta + ticket facturado, se envía todos los días a Administración.
+- ⚠️ Hay notas a mano y papelitos cortados sin confirmar (ver el detalle).
+detalle:
 **Día de cierre de cada cuenta corriente y cómo se trabaja**
 - **Día 10:** Poder Judicial: **sin orden de compra**.
 - **Día 15:** SAT: **con orden de compra para medicamentos** · EDESE: sin orden de compra · Hamburgo: sin orden de compra · Sindicato OSPES: con orden de compra.
