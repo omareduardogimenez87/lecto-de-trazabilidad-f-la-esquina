@@ -164,6 +164,7 @@ def completar(lista):
             o = replace(o, precio=p, nota=f"{o.nota} · {NOTA}".strip(" ·"))
         elif (r := regular_de_zafiro(o)) and r[1] == "ok":
             o = replace(o, precio=r[0], precio_oferta=round(r[0] * (1 - o.descuento), 2),
+                        precio_excel=o.precio, oferta_excel=o.precio_oferta,
                         nota=f"{o.nota} · regular de Zafiro".strip(" ·"))
         salida.append(o)
     return salida
@@ -220,3 +221,21 @@ def rotulo_carga(c: dict) -> str:
     desde, hasta = f(c["desde"]), f(c["hasta"])
     periodo = desde if desde == hasta else f"{desde} al {hasta}"
     return f"Cargados el {f(c['carga'])} · cambios del {periodo}"
+
+
+# Cruces de la lista de Zafiro con las ofertas del mes (Edu, 29/12/2026): cada cruce tiene su botón con la fecha del
+# cruce y se borra solo a la semana, como Carteles a retirar. Para sumar uno: agregar su fecha a Cruces_Precios.json.
+ARCHIVO_CRUCES = ARCHIVO.parent / "Cruces_Precios.json"
+DIAS_DEL_CRUCE = 7
+
+
+def cruce_vigente(hoy):
+    """La fecha del cruce más nuevo que todavía está dentro de su semana (None si ya pasó o no hay)."""
+    import json
+    from datetime import date
+
+    if not ARCHIVO_CRUCES.exists():
+        return None
+    fechas = [date.fromisoformat(f) for f in json.loads(ARCHIVO_CRUCES.read_text(encoding="utf-8")).get("cruces", [])]
+    vigentes = [f for f in fechas if 0 <= (hoy - f).days <= DIAS_DEL_CRUCE]
+    return max(vigentes, default=None)

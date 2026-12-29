@@ -1476,3 +1476,28 @@ def test_oferta_por_porcentaje_usa_el_regular_de_zafiro():
     assert prime and all(o.precio == 8295.83 for o in prime)
     from lector import zafiro
     assert zafiro.regular_de_zafiro(prime[0])[1] == "dudoso"
+
+
+def test_boton_carteles_para_reimprimir_con_la_fecha_del_cruce(monkeypatch):
+    """Edu (29/12/2026): botón con la fecha del cruce con Zafiro; primero los carteles que dicen menos de lo que cobra."""
+    import datetime
+    import seccion_precios
+    from lector import ofertas as of, zafiro
+    assert zafiro.cruce_vigente(datetime.date(2026, 12, 29)) == datetime.date(2026, 12, 29)
+    assert zafiro.cruce_vigente(datetime.date(2027, 1, 6)) is None  # a la semana se borra solo
+    dia = datetime.date(2026, 12, 29)
+    lista = seccion_precios._a_reimprimir(of.leer_mes(of.ARCHIVO_MES), [], dia)
+    assert lista and all(o.desde <= dia <= o.hasta for o in lista)
+    dicen_menos = [o.precio_oferta > o.oferta_excel for o in lista]
+    assert dicen_menos == sorted(dicen_menos, reverse=True)  # primero los que dicen menos
+    assert "7795323776123" in {o.codigo for o in lista}  # Vital 4 NF
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: dia)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    assert any(b.key == "herr_reimprimir" and "29/12" in b.label for b in at.button)
+    herramienta(at, "reimprimir")
+    assert not at.exception
+    assert any("para reimprimir" in m.value for m in at.markdown)
