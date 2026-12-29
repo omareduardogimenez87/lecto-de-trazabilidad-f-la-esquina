@@ -3178,9 +3178,9 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
 /* PC (Edu, 27/12/2026): reloj y QR a la izquierda y el Asistente (encabezado, buscador y accesos rápidos) a su derecha, en vez de
    debajo: la tarjeta se achica a la mitad y el escáner entra sin deslizar. En el celular sigue como estaba (uno debajo del otro). */
-[data-testid="stMainBlockContainer"] { container-type: inline-size; container-name: bloque; }
-@container bloque (min-width: 480px) { .st-key-consultas { column-gap: 1.6rem; } }
-@container bloque (min-width: 880px) {
+@media (min-width: 1100px) { .st-key-consultas { column-gap: 1.6rem; } }
+/* Ojo: NO usar container-type en un ancestro: vuelve "relativo" todo lo que es position: fixed (ofertas del QR, calculadora, chat) */
+@media (min-width: 1100px) {
   /* Edu, 28/12/2026: reloj a la izquierda, Asistente con la búsqueda en el medio y QR a la derecha, con aire entre los tres. */
   .st-key-consultas { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 2rem; align-items: center; align-content: center; }
   .st-key-consultas > :has(> .st-key-reloj_visible) { grid-column: 1; grid-row: 1 / span 4; }
