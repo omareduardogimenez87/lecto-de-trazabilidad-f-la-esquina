@@ -331,3 +331,16 @@ claves: vale de entrega, ctrl+e, hacer pedido, encargo
 estado: ⚠️ de tus notas
 1. En Zafiro, **Ctrl+E** (Vale Ent.) para hacer el vale de entrega del pedido.
 2. Después se pide en la página de la droguería.
+
+## Ortega Camiones: cuenta corriente de empleados (desde el 1/1/2027)
+claves: ortega camiones, ortega, ortega camion, convenio ortega, cuenta corriente ortega, 460004525
+estado: ✅ circular de obras sociales (obrassociales@fesquina.com.ar, 29/12/2026 13:30) pasada por Omar · tope, descuento y documento de identidad: sin datos, consultar
+vigencia: desde 01/01/2027
+1. **Qué es:** a partir del **1 de enero de 2027** los empleados de Ortega Camiones pueden retirar **en cuenta corriente** **perfumería y medicamentos, con y sin obra social**.
+2. **Ya está cargada en el sistema** como **Ortega Camiones (460004525)**, con **todos los afiliados cargados**. Si consultan por un afiliado que no figura, se comunican al **385-5860901**.
+3. **Siempre validar la identidad** de la persona y **pedir la firma de las facturas** (así se evitan reclamos).
+4. **Cierre:** en **cada sucursal, el último día del mes**. Se envía **con los comprobantes firmados a Auditoría**, que hace un segundo control y lo manda a Ortega Camiones para el cobro.
+- ⚠️ A consultar (la circular no lo dice): si hay **tope de compra**, si hay **descuento** y **qué documento** se pide para validar la identidad. No se inventa.
+- ⚠️ Antes del 1/1/2027 todavía no rige: no cargar compras en esta cuenta.
+- Es información interna de la farmacia (no va en el link de Clientes).
+

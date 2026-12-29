@@ -281,3 +281,12 @@ def test_los_instructivos_dicen_omar_nunca_edu():
     from lector import instructivos
     for i in instructivos.leer():
         assert "Edu" not in f"{i.titulo} {i.estado} {i.texto} {i.resumen}", i.titulo
+
+
+def test_ortega_camiones_rige_desde_el_1_de_enero():
+    from datetime import date
+    from lector import instructivos
+    lista = instructivos.leer()
+    r = instructivos.buscar(lista, "ortega camiones", date(2026, 12, 30))
+    assert r and "Rige desde el 01/01/2027" in r[0].aviso(date(2026, 12, 30))
+    assert "tope" in r[0].texto.lower() and "⚠️" in r[0].texto
