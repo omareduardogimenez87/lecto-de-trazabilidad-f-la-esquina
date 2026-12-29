@@ -231,7 +231,7 @@ def test_seccion_precios_con_la_pistola():
     assert not any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="imprimir_carteles").click().run()  # la segunda vez también imprime (Omar, 4/12/2026)
     assert any("impresión 2" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
-    at.button(key="imprimir_carteles_a4c").click().run()  # 🖨️ Imprimir en A4 chico
+    at.button(key="imprimir_carteles_a4c").click().run()  # 🖨️ Imprimir en A4
     assert not at.exception and any("Carteles A4" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
     assert at.session_state["tanda"] == [] and not any("cartel(es) listo" in m.value for m in at.markdown)  # la lista del menú se va
@@ -1575,8 +1575,8 @@ def test_reimprimir_imprime_todos_con_el_precio_nuevo_y_nombres_sin_asteriscos(m
 
 
 def test_no_queda_el_boton_a4_comun_en_ningun_lado(monkeypatch):
-    """Edu (29/12/2026): se sacó el A4 común de toda la app; quedan térmica, A4 chico y PDF."""
+    """Edu (29/12/2026): se sacó el A4 común; el "A4 chico" pasó a llamarse "A4". Quedan térmica, A4 y PDF."""
     import re
     fuente = (Path(APP).parent / "seccion_precios.py").read_text(encoding="utf-8")
-    assert not re.search(r"Imprimir en A4 \(|f\"A4 \(|html_a4\([a-z_]+\)", fuente)
-    assert "Imprimir en A4 chico" in fuente and "html_a4(todos, 3)" in fuente
+    assert not re.search(r"html_a4\([a-z_]+\)", fuente)  # siempre con 3 por renglón
+    assert "A4 chico" not in fuente and "html_a4(todos, 3)" in fuente

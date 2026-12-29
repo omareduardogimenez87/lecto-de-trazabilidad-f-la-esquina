@@ -366,7 +366,7 @@ def oferta_del_codigo(codigo: str) -> Oferta | None:
 
 
 def _pagina(a4: int = 0):
-    """0 = térmica; 2 = A4 con 2 por renglón (14 por hoja); 3 = A4 chico con 3 por renglón (24 por hoja)."""
+    """0 = térmica; 3 = A4 con 3 por renglón (24 por hoja; el A4 común de 2 por renglón se sacó, Edu 29/12/2026)."""
     return functools.partial(carteles.html_a4, por_renglon=a4) if a4 else carteles.html
 
 
@@ -430,7 +430,7 @@ def lista_para_imprimir(lugar: str) -> None:
         c1, c1c, c2, c3 = st.columns(4)
         c1.button(f"Imprimir con térmica ({n})", key=f"lista_suelta_imp_{lugar}", type="primary", use_container_width=True,
                   disabled=not n, on_click=_imprimir_lista)
-        c1c.button(f"Imprimir en A4 chico ({n})", key=f"lista_suelta_a4c_{lugar}", use_container_width=True,
+        c1c.button(f"Imprimir en A4 ({n})", key=f"lista_suelta_a4c_{lugar}", use_container_width=True,
                    disabled=not n, on_click=_imprimir_lista, args=(3,))
         c2.download_button("PDF de la lista", _pdf_lista, mime="application/pdf", use_container_width=True,
                            disabled=not n, file_name=f"Carteles {datetime.now():%d-%m-%Y %H%M}.pdf",
@@ -594,7 +594,7 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
         with sitio.popover("🖨 Imprimir", use_container_width=True, type="primary"):
             st.button("Imprimir con térmica", key=f"{k}_imp", type="primary", use_container_width=True,
                       on_click=_imprimir_uno, args=("imprimir_suelto", o))
-            st.button("Imprimir en A4 chico", key=f"{k}_a4c", use_container_width=True,
+            st.button("Imprimir en A4", key=f"{k}_a4c", use_container_width=True,
                       on_click=_imprimir_uno, args=("imprimir_suelto", o, 3))
             st.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
                                file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
@@ -1281,7 +1281,7 @@ def _reimprimir(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             k = "reimprimir_imprimir_todos"
             c1.button(f"Térmica ({len(todos)})", key=k, type="primary", use_container_width=True,
                       on_click=_pedir_impresion, args=(k, carteles.html(todos), anotar))
-            c3.button(f"A4 chico ({len(todos)})", key=f"{k}_a4c", use_container_width=True,
+            c3.button(f"A4 ({len(todos)})", key=f"{k}_a4c", use_container_width=True,
                       on_click=_pedir_impresion, args=(k, carteles.html_a4(todos, 3), anotar))
             c4.download_button(f"PDF ({len(todos)})", carteles.pdf(todos), mime="application/pdf",
                                file_name=f"Carteles a reimprimir {dia:%d-%m}.pdf", use_container_width=True,
@@ -1690,7 +1690,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         k_imp = f"{fuente}_imprimir_elegidos"
         c1.button(f"Imprimir con térmica ({len(elegidos)})", key=k_imp, type="primary", use_container_width=True,
                   on_click=_pedir_impresion, args=(k_imp, carteles.html(elegidos), anotar))
-        c1c.button(f"Imprimir en A4 chico ({len(elegidos)})", key=f"{k_imp}_a4c", use_container_width=True,
+        c1c.button(f"Imprimir en A4 ({len(elegidos)})", key=f"{k_imp}_a4c", use_container_width=True,
                    on_click=_pedir_impresion, args=(k_imp, carteles.html_a4(elegidos, 3), anotar))
         c2.download_button(f"PDF elegidos ({len(elegidos)})", carteles.pdf(elegidos), mime="application/pdf",
                            file_name=f"Carteles elegidos {dia:%d-%m}.pdf", use_container_width=True,
@@ -2266,7 +2266,7 @@ def _descarga(simple: bool = False) -> None:
         # 🖨️ Imprimir directo, sin Word (pedido de Omar, 4/12/2026).
         c0.button(f"Imprimir con térmica ({total})", key="imprimir_carteles", type="primary", use_container_width=True,
                   on_click=_pedir_impresion, args=("imprimir_carteles", carteles.html(lista), anotar))
-        c0.button(f"Imprimir en A4 chico ({total})", key="imprimir_carteles_a4c", use_container_width=True,
+        c0.button(f"Imprimir en A4 ({total})", key="imprimir_carteles_a4c", use_container_width=True,
                   on_click=_pedir_impresion, args=("imprimir_carteles", carteles.html_a4(lista, 3), anotar))
         # 📄 PDF para el celular (Omar, 4/12/2026): se abre con el visor y se imprime o se comparte.
         if not simple:
@@ -2449,7 +2449,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                 c1.button(f"Imprimir con térmica ({len(elegidos)})", key="agrupadas_imprimir_elegidos", type="primary",
                           use_container_width=True, on_click=_pedir_impresion,
                           args=("agrupadas_imprimir_elegidos", carteles.html(elegidos), anotar))
-                c1c.button(f"Imprimir en A4 chico ({len(elegidos)})", key="agrupadas_imprimir_a4c", use_container_width=True,
+                c1c.button(f"Imprimir en A4 ({len(elegidos)})", key="agrupadas_imprimir_a4c", use_container_width=True,
                            on_click=_pedir_impresion,
                            args=("agrupadas_imprimir_elegidos", carteles.html_a4(elegidos, 3), anotar))
                 c2.download_button(f"PDF elegidos ({len(elegidos)})", carteles.pdf(elegidos), mime="application/pdf",
