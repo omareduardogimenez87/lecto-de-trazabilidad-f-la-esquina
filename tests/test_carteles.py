@@ -1582,22 +1582,17 @@ def test_no_queda_el_boton_a4_comun_en_ningun_lado(monkeypatch):
     assert "A4 chico" not in fuente and "html_a4(todos, 3)" in fuente
 
 
-def test_html_a4_estilo_comercial_es_opcional_y_el_actual_no_cambia():
-    """Vista previa (Edu, 29/12/2026): el estilo "comercial" solo se pide por parámetro; sin él, el A4 sale igual que siempre."""
-    c = carteles.cartel_de(carteles.Oferta("1", "NUTRILON 3", "", "7795323775409", "", "50%", 0.5, 76992.0, None, None, "", 38496.0))
-    assert "font-weight: 900" not in carteles.html_a4([c], 3)
-    assert "font-weight: 900" in carteles.html_a4([c], 3, estilo="comercial")
-
-
-def test_estilo_comercial_precio_con_letra_incluida_en_html_y_pdf():
-    """Edu (29/12/2026): el precio del A4 como el de Comercial: letra alta y gruesa incluida en la app (html y pdf), completa."""
+def test_a4_solo_el_precio_principal_toma_la_forma_de_comercial():
+    """Edu (29/12/2026): el A4 usa la forma y el tamaño del precio de Comercial (Impact 28, Anton de reemplazo); el resto igual que antes."""
     from lector.ofertas import Oferta
     from datetime import date
     o = Oferta("x", "PERFUME LARGO", "", "7790000000028", "X", "Descuento", 0.3, 1234567.89, date(2026, 12, 15),
                date(2027, 1, 3), "", 864197.52)
     c = carteles.cartel_de(o)
-    html = carteles.html_a4([c], 2, estilo="comercial")
+    html = carteles.html_a4([c], 2)
     assert "@font-face" in html and "Impact Comercial" in html and "$864.197,52" in html
+    assert "font-weight: 900" not in html and "Carlito" not in html and "Archivo" not in html
+    anterior = carteles.html_a4([c], 2, estilo="")
+    assert "Impact Comercial" not in anterior and "PRECIO REGULAR" in anterior
     assert carteles.pdf([c], estilo="comercial").startswith(b"%PDF")
-    assert carteles._ancho_comercial("$864.197,52", carteles.PRECIO_PT_COMERCIAL) > carteles.ANCHO_UTIL_PT * 0.6  # se achica solo si no entra
-    assert "Impact Comercial" not in carteles.html_a4([c], 2)  # el A4 de hoy no cambia
+    assert carteles.pdf([c]).startswith(b"%PDF")  # el PDF de hoy no cambia

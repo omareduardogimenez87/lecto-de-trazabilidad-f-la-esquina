@@ -293,12 +293,7 @@ def _ancho_arial(texto: str) -> float:
 # Comercial La Esquina. Va incluida en la app (Anton, licencia libre OFL), así se ve igual en cualquier PC y en el PDF.
 FUENTE_COMERCIAL = "Impact Comercial"
 ARCHIVO_FUENTE = Path(__file__).resolve().parent.parent / "imagenes" / "fuentes" / "Anton-Regular.ttf"
-CARPETA_FUENTES = ARCHIVO_FUENTE.parent
-# Letras del Word de Comercial (Edu, 29/12/2026): nombre y código en Calibri, renglones en Arial Narrow, precio en Impact.
-# Si la PC no las tiene se usan estas parecidas y libres (Carlito = Calibri, Archivo Narrow = Arial Narrow), incluidas en la app.
-FUENTES_REEMPLAZO = {"Calibri": ("Carlito C", "Carlito-Bold.ttf", "CarlitoB"),
-                     "Arial Narrow": ("Archivo Narrow C", "ArchivoNarrow-Bold.ttf", "ArchivoNB")}
-PRECIO_PT_COMERCIAL, ARRIBA_PT_COMERCIAL, CHICO_PT_COMERCIAL = 44, 20, 13  # el precio manda; el % y "DTO" van chicos
+PRECIO_PT_COMERCIAL = 28  # tamaño del precio en el Word de Comercial (Impact 28); lo demás queda como el A4 de hoy
 
 
 def _ancho_comercial(texto: str, pt: float) -> float:
@@ -317,21 +312,24 @@ def _grande(arriba: str, chico: str, precio: str, antes: str = "", estilo: str =
     comercial = estilo == "comercial"
     ancho_precio = (_ancho_comercial(precio, PRECIO_PT_COMERCIAL) if comercial
                     else _ancho_arial(precio) * PRECIO_PT + len(precio) * AIRE_PRECIO / 20)
-    arriba_pt, chico_pt = (ARRIBA_PT_COMERCIAL, CHICO_PT_COMERCIAL) if comercial else (ARRIBA_PT, CHICO_PT)
+    arriba_pt, chico_pt = ARRIBA_PT, CHICO_PT
     ancho = (_ancho_arial(arriba) * arriba_pt + _ancho_arial(chico) * chico_pt + _ancho_arial(antes) * 14
              + ancho_precio + (4 if precio and (arriba or chico) else 0))
-    # Comercial: el precio crece hasta aprovechar el ancho del cartel (hasta 2,6 veces); el resto, solo se achica si no entra.
-    k = min(2.6 if comercial else 1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
+    k = min(1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
+    kp = k  # factor del precio
+    if comercial and ancho and k < 1.0:  # Edu 29/12: si no entra, se achica solo el precio; el resto queda como hoy
+        fijo = ancho - ancho_precio
+        kp, k = min(1.0, max(ANCHO_UTIL_PT - fijo, 1) / ancho_precio), 1.0
     t = lambda pt: int(round(pt * 2 * k))  # tamaño en medios puntos
     runs = []
     if antes:  # "Ahora " (acciones de proveedores)
         runs.append(_run(antes, "Arial", t(14)))
     if arriba:
-        runs.append(_run(arriba, "Arial Narrow" if comercial else "Arial", t(arriba_pt), subrayado=True))
+        runs.append(_run(arriba, "Arial", t(arriba_pt), subrayado=True))
     if chico:
-        runs.append(_run(chico, "Arial Narrow" if comercial else "Arial", t(chico_pt), subrayado=True))
+        runs.append(_run(chico, "Arial", t(chico_pt), subrayado=True))
     if precio and comercial:
-        runs.append(_run((" " if arriba or chico else "") + precio, FUENTE_COMERCIAL, t(PRECIO_PT_COMERCIAL), negrita=False))
+        runs.append(_run((" " if arriba or chico else "") + precio, FUENTE_COMERCIAL, int(round(PRECIO_PT_COMERCIAL * 2 * kp)), negrita=False))
     elif precio:
         runs.append(_run((" " if arriba or chico else "") + precio, "Arial", t(PRECIO_PT),
                          espaciado=int(round(AIRE_PRECIO * k))))
@@ -359,10 +357,8 @@ def tamano_nombre(nombre: str) -> float:
 def _parrafos(c: Cartel, estilo: str = "") -> list:
     gris = "2F2D2B"
     _grande_e = lambda *a: _grande(*a, estilo=estilo)
-    negro = estilo == "comercial"  # todo en negrita y negro, como Comercial
-    base = "Calibri" if negro else "Arial"
-    ps = [_parrafo(_run(c.nombre, base, int(tamano_nombre(c.nombre) * 2), color=gris))]
-    ps.append(_parrafo(_run(c.linea2, base, 22, negrita=negro, color=gris)))
+    ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
+    ps.append(_parrafo(_run(c.linea2, "Arial", 22, color=gris)))
     narrow = "Arial Narrow"
     # Omar, 5/12/2026: el importe del precio regular sale TACHADO en todos los carteles (antes, subrayado).
     # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
@@ -392,11 +388,11 @@ def _parrafos(c: Cartel, estilo: str = "") -> list:
     else:
         ps.append(_parrafo(*_grande_e(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "", ahora)))
     if c.leyenda:
-        ps.append(_parrafo(_run(c.leyenda.upper(), base, 22, color=gris)))
+        ps.append(_parrafo(_run(c.leyenda.upper(), "Arial", 22, color=gris)))
     if c.proveedor:
         ps.append(_parrafo(_run(LEYENDA_MI_ESQUINA, "Arial", 22)))
     if c.vigencia():
-        ps.append(_parrafo(_run(c.vigencia(), base, 18, color=gris)))
+        ps.append(_parrafo(_run(c.vigencia(), "Arial", 18, color=gris)))
     ps.append(_parrafo())
     return ps
 
@@ -589,27 +585,19 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 </style></head><body>{"".join(hojas)}{script}</body></html>"""
 
 
-def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "") -> str:
+def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "comercial") -> str:
     """Los mismos carteles, pero en hojas A4 (pedido de Edu, 21/12/2026): todos los que entren, de a dos por renglón
     y pegados uno con otro (sin márgenes): el corte se hace por las líneas dobles y los costados de puntos. Mismo tamaño de cartel que en la térmica."""
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
-    # estilo "comercial" (vista previa, Edu 29/12/2026): como los carteles de Comercial La Esquina: todo en negrita, nombre más
-    # grande y el precio grueso y compacto, sin aire entre los números. No está conectado a ningún botón todavía.
+    # estilo "comercial" (Edu, 29/12/2026): solo el precio principal toma la forma y el tamaño del de Comercial La Esquina
+    # (Impact 28; Anton si la PC no lo tiene). El resto del cartel queda igual.
     extra = ""
     if estilo == "comercial":
         import base64
         fuente64 = base64.b64encode(ARCHIVO_FUENTE.read_bytes()).decode()
-        reemplazos = "".join(
-            f"@font-face {{ font-family: '{n}'; font-weight: 700; src: url(data:font/ttf;base64,"
-            f"{base64.b64encode((CARPETA_FUENTES / a).read_bytes()).decode()}) format('truetype'); }}"
-            f".cartel span[style*=\"{orig}\"] {{ font-family: {'Calibri' if orig == 'Calibri' else chr(39) + orig + chr(39)}, '{n}', sans-serif !important;"
-            " font-stretch: normal !important; }"
-            for orig, (n, a, _) in FUENTES_REEMPLAZO.items())
-        extra = (reemplazos + f"@font-face {{ font-family: '{FUENTE_COMERCIAL}'; src: url(data:font/ttf;base64,{fuente64}) format('truetype'); }}"
-                 ".cartel p, .cartel p span { font-weight: 900; color: #000 !important; }"
-                 f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}"
-                 ".cartel p:first-child { zoom: 1.1; white-space: nowrap; overflow: hidden; }")
+        extra = (f"@font-face {{ font-family: '{FUENTE_COMERCIAL}'; src: url(data:font/ttf;base64,{fuente64}) format('truetype'); }}"
+                 f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}")
     ancho = ANCHO_CARTEL * _MM_POR_DXA
     zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
     celdas = "".join(f'<div class="celda"><div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>'
@@ -677,20 +665,9 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO, estilo: str = "") ->
     x0 = (ancho_hoja - ancho) / 2
     borde, aire = 4.5, 1.2 * mm
 
-    propias = {}  # estilo Comercial: letras parecidas a Calibri y Arial Narrow, incluidas en la app
-    if estilo == "comercial":
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFont
-        for orig, (_, archivo, nombre) in FUENTES_REEMPLAZO.items():
-            if nombre not in pdfmetrics.getRegisteredFontNames():
-                pdfmetrics.registerFont(TTFont(nombre, str(CARPETA_FUENTES / archivo)))
-            propias[orig] = nombre
-
     def medir(run, pt):
         if run["fuente"] == FUENTE_COMERCIAL:
             return _ancho_comercial(run["texto"], pt)
-        if run["fuente"] in propias:
-            return stringWidth(run["texto"], propias[run["fuente"]], pt)
         letra = "Helvetica-Bold" if run["negrita"] else "Helvetica"
         aire = run.get("aire", 0) * pt / run["pt"] if run.get("pt") else 0
         return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100 + aire * len(run["texto"])
@@ -741,11 +718,11 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO, estilo: str = "") ->
                 for r in runs:
                     pt = r["pt"] * escala
                     comercial = r["fuente"] == FUENTE_COMERCIAL
-                    letra = "AntonC" if comercial else propias.get(r["fuente"]) or ("Helvetica-Bold" if r["negrita"] else "Helvetica")
+                    letra = "AntonC" if comercial else ("Helvetica-Bold" if r["negrita"] else "Helvetica")
                     w = medir(r, pt)
                     t = hoja.beginText(x, base)
                     t.setFont(letra, pt)
-                    t.setHorizScale(100 if comercial or r["fuente"] in propias else _ANGOSTA.get(r["fuente"], 100))
+                    t.setHorizScale(100 if comercial else _ANGOSTA.get(r["fuente"], 100))
                     t.setCharSpace(r.get("aire", 0) * escala)  # siempre: si no, el aire sigue en los otros renglones
                     t.textOut(r["texto"])
                     hoja.drawText(t)
