@@ -289,21 +289,44 @@ def _ancho_arial(texto: str) -> float:
     return sum(_ANCHO_ARIAL_NEGRITA.get(c, 0.556) for c in texto.upper())
 
 
-def _grande(arriba: str, chico: str, precio: str, antes: str = "") -> list:
+# Estilo Comercial (Edu, 29/12/2026): el precio en una letra alta, angosta y muy gruesa, parecida al Impact de los carteles de
+# Comercial La Esquina. Va incluida en la app (Anton, licencia libre OFL), así se ve igual en cualquier PC y en el PDF.
+FUENTE_COMERCIAL = "Impact Comercial"
+ARCHIVO_FUENTE = Path(__file__).resolve().parent.parent / "imagenes" / "fuentes" / "Anton-Regular.ttf"
+PRECIO_PT_COMERCIAL, ARRIBA_PT_COMERCIAL, CHICO_PT_COMERCIAL = 44, 20, 13  # el precio manda; el % y "DTO" van chicos
+
+
+def _ancho_comercial(texto: str, pt: float) -> float:
+    """Ancho en puntos de un texto con la letra del estilo Comercial."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    if "AntonC" not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont("AntonC", str(ARCHIVO_FUENTE)))
+    return pdfmetrics.stringWidth(texto, "AntonC", pt)
+
+
+def _grande(arriba: str, chico: str, precio: str, antes: str = "", estilo: str = "") -> list:
     """El renglón grande: "50%" + "DTO" subrayados y el precio en Arial negrita con aire entre números.
     Si no entra en 7,2 cm, se achica todo junto (precios largos)."""
-    ancho = (_ancho_arial(arriba) * ARRIBA_PT + _ancho_arial(chico) * CHICO_PT + _ancho_arial(antes) * 14
-             + _ancho_arial(precio) * PRECIO_PT + len(precio) * AIRE_PRECIO / 20 + (4 if precio and (arriba or chico) else 0))
+    comercial = estilo == "comercial"
+    ancho_precio = (_ancho_comercial(precio, PRECIO_PT_COMERCIAL) if comercial
+                    else _ancho_arial(precio) * PRECIO_PT + len(precio) * AIRE_PRECIO / 20)
+    arriba_pt, chico_pt = (ARRIBA_PT_COMERCIAL, CHICO_PT_COMERCIAL) if comercial else (ARRIBA_PT, CHICO_PT)
+    ancho = (_ancho_arial(arriba) * arriba_pt + _ancho_arial(chico) * chico_pt + _ancho_arial(antes) * 14
+             + ancho_precio + (4 if precio and (arriba or chico) else 0))
     k = min(1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
     t = lambda pt: int(round(pt * 2 * k))  # tamaño en medios puntos
     runs = []
     if antes:  # "Ahora " (acciones de proveedores)
         runs.append(_run(antes, "Arial", t(14)))
     if arriba:
-        runs.append(_run(arriba, "Arial", t(ARRIBA_PT), subrayado=True))
+        runs.append(_run(arriba, "Arial", t(arriba_pt), subrayado=True))
     if chico:
-        runs.append(_run(chico, "Arial", t(CHICO_PT), subrayado=True))
-    if precio:
+        runs.append(_run(chico, "Arial", t(chico_pt), subrayado=True))
+    if precio and comercial:
+        runs.append(_run((" " if arriba or chico else "") + precio, FUENTE_COMERCIAL, t(PRECIO_PT_COMERCIAL), negrita=False))
+    elif precio:
         runs.append(_run((" " if arriba or chico else "") + precio, "Arial", t(PRECIO_PT),
                          espaciado=int(round(AIRE_PRECIO * k))))
     return runs
@@ -327,10 +350,12 @@ def tamano_nombre(nombre: str) -> float:
     return max(NOMBRE_PT_MINIMO, pt)
 
 
-def _parrafos(c: Cartel) -> list:
+def _parrafos(c: Cartel, estilo: str = "") -> list:
     gris = "2F2D2B"
+    _grande_e = lambda *a: _grande(*a, estilo=estilo)
+    negro = estilo == "comercial"  # todo en negrita y negro, como Comercial
     ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
-    ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
+    ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=negro, color=gris)))
     narrow = "Arial Narrow"
     # Omar, 5/12/2026: el importe del precio regular sale TACHADO en todos los carteles (antes, subrayado).
     # Acciones de proveedores (Omar, 1/12/2026): "Antes PRECIO REGULAR $X" con el precio tachado,
@@ -339,7 +364,7 @@ def _parrafos(c: Cartel) -> list:
     if c.formato == "P":  # precio regular simple, sin oferta (Edu, 11/12/2026)
         if ESTILO_PRECIO == "B":
             ps.append(_parrafo(_run("PRECIO REGULAR", narrow, 28)))
-        ps.append(_parrafo(*_grande("" if ESTILO_PRECIO == "B" else "PRECIO", "", plata(c.regular), "")))
+        ps.append(_parrafo(*_grande_e("" if ESTILO_PRECIO == "B" else "PRECIO", "", plata(c.regular), "")))
         ps.append(_parrafo())
         return ps
     if c.formato == "A" and c.regular is not None:
@@ -351,14 +376,14 @@ def _parrafos(c: Cartel) -> list:
                  _run(plata(c.regular), narrow, 28, tachado=True)]
         ps.append(_parrafo(*runs))
     if c.formato == "A":  # 2x1 de verdad: pagás el regular y te llevás 2
-        ps.append(_parrafo(*_grande("2X1", "PAGÁS", plata(c.regular), ahora)))
+        ps.append(_parrafo(*_grande_e("2X1", "PAGÁS", plata(c.regular), ahora)))
     elif c.formato == "B":
         if c.descuento:
-            ps.append(_parrafo(*_grande(_pct(c.descuento), "DTO", plata(c.oferta), ahora)))
+            ps.append(_parrafo(*_grande_e(_pct(c.descuento), "DTO", plata(c.oferta), ahora)))
         else:
-            ps.append(_parrafo(*_grande("OFERTA", "", plata(c.oferta), ahora)))
+            ps.append(_parrafo(*_grande_e("OFERTA", "", plata(c.oferta), ahora)))
     else:
-        ps.append(_parrafo(*_grande(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "", ahora)))
+        ps.append(_parrafo(*_grande_e(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "", ahora)))
     if c.leyenda:
         ps.append(_parrafo(_run(c.leyenda.upper(), "Arial", 22, color=gris)))
     if c.proveedor:
@@ -493,7 +518,8 @@ def _html_parrafo(p) -> str:
         texto = "".join(t.text or "" for t in r.findall("w:t", NS))
         fuente = rpr.find("w:rFonts", NS).get(_q("ascii")) if rpr is not None and rpr.find("w:rFonts", NS) is not None else "Arial"
         sz = rpr.find("w:sz", NS) if rpr is not None else None
-        estilo = [f"font-family:'{fuente}',{'Impact,' if fuente == 'Impact' else ''}Arial,sans-serif",
+        estilo = [f"font-family:'{fuente}',{'Impact,' if fuente == 'Impact' else ''}Arial,sans-serif"
+                  if fuente != FUENTE_COMERCIAL else f"font-family:'{FUENTE_COMERCIAL}',Impact,sans-serif;font-synthesis:none",
                   f"font-size:{int(sz.get(_q('val'))) / 2 if sz is not None else 11}pt"]
         if fuente == "Arial Narrow":
             estilo.append("font-stretch:condensed")
@@ -565,16 +591,15 @@ def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "") -> s
     # grande y el precio grueso y compacto, sin aire entre los números. No está conectado a ningún botón todavía.
     extra = ""
     if estilo == "comercial":
-        # Negrita gruesa sin depender de que la PC tenga "Arial Black": Arial negrita con un contorno del mismo negro.
-        extra = (".cartel p, .cartel p span { font-weight: 900 !important; color: #000 !important; }"
-                 ".cartel p span { -webkit-text-stroke: 0.25pt #000; }"
-                 ".cartel p:first-child { zoom: 1.1; white-space: nowrap; overflow: hidden; }"
-                 ".cartel p.grande { zoom: 1.12; }"
-                 ".cartel p.grande span { letter-spacing: 0 !important; font-family: Arial, sans-serif !important;"
-                 " font-stretch: normal !important; -webkit-text-stroke: 0.7pt #000; }")
+        import base64
+        fuente64 = base64.b64encode(ARCHIVO_FUENTE.read_bytes()).decode()
+        extra = (f"@font-face {{ font-family: '{FUENTE_COMERCIAL}'; src: url(data:font/ttf;base64,{fuente64}) format('truetype'); }}"
+                 ".cartel p, .cartel p span { font-weight: 900; color: #000 !important; }"
+                 f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}"
+                 ".cartel p:first-child { zoom: 1.1; white-space: nowrap; overflow: hidden; }")
     ancho = ANCHO_CARTEL * _MM_POR_DXA
     zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
-    celdas = "".join(f'<div class="celda"><div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div></div>'
+    celdas = "".join(f'<div class="celda"><div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>'
                      for c in carteles)
     script = """<script>
 function ajustar() {
@@ -624,7 +649,7 @@ def _runs(p) -> list[dict]:
     return salida
 
 
-def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
+def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO, estilo: str = "") -> bytes:
     """Los mismos carteles en PDF (pedido de Omar, 4/12/2026), para el celular: hoja de 7,8 cm de ancho y
     una hoja cada 6 carteles, igual que el Word. Se abre en el celular y se imprime o se comparte."""
     from reportlab.lib.units import mm
@@ -640,6 +665,8 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
     borde, aire = 4.5, 1.2 * mm
 
     def medir(run, pt):
+        if run["fuente"] == FUENTE_COMERCIAL:
+            return _ancho_comercial(run["texto"], pt)
         letra = "Helvetica-Bold" if run["negrita"] else "Helvetica"
         aire = run.get("aire", 0) * pt / run["pt"] if run.get("pt") else 0
         return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100 + aire * len(run["texto"])
@@ -672,7 +699,7 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
     for grupo in grupos(carteles, por_grupo):
         armados = []
         for c in grupo:
-            lineas = [l for p in _parrafos(c)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
+            lineas = [l for p in _parrafos(c, estilo)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
             alto = sum(a * 1.18 for _, _, a in lineas) + 2 * aire + borde
             armados.append((lineas, alto))
         alto_hoja = max(sum(a for _, a in armados) + borde + 2 * mm, ancho_hoja + 2 * mm)  # nunca apaisada
@@ -689,11 +716,12 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
                 x = x0 + (ancho - largo) / 2
                 for r in runs:
                     pt = r["pt"] * escala
-                    letra = "Helvetica-Bold" if r["negrita"] else "Helvetica"
+                    comercial = r["fuente"] == FUENTE_COMERCIAL
+                    letra = "AntonC" if comercial else ("Helvetica-Bold" if r["negrita"] else "Helvetica")
                     w = medir(r, pt)
                     t = hoja.beginText(x, base)
                     t.setFont(letra, pt)
-                    t.setHorizScale(_ANGOSTA.get(r["fuente"], 100))
+                    t.setHorizScale(100 if comercial else _ANGOSTA.get(r["fuente"], 100))
                     t.setCharSpace(r.get("aire", 0) * escala)  # siempre: si no, el aire sigue en los otros renglones
                     t.textOut(r["texto"])
                     hoja.drawText(t)
