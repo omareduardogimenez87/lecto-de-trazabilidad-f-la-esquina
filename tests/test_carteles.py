@@ -1546,3 +1546,29 @@ def test_boton_ofertas_que_subieron_sale_en_el_menu_lateral_arriba_de_todo(monke
     if claves:
         assert claves[:2] == ["menu_herr_reimprimir", "menu_herr_dudosos"]
         assert "Ofertas que subieron de precio · 29/12" in next(b for b in at.button if b.key == "menu_herr_reimprimir").label
+
+
+def test_reimprimir_imprime_todos_con_el_precio_nuevo_y_nombres_sin_asteriscos(monkeypatch):
+    """Edu (29/12/2026): "Imprimir los N" arriba de todo; el cartel lleva el precio de Zafiro; sin ** a la vista."""
+    import datetime
+    import seccion_precios
+    from lector import carteles, ofertas as of
+    dia = datetime.date(2026, 12, 29)
+    assert seccion_precios._neg("DERMO EXPERT UV DEF FLU CL40G ") == "**DERMO EXPERT UV DEF FLU CL40G**"
+    lista = seccion_precios._a_reimprimir(*seccion_precios.listas(), dia)
+    con, sin = carteles.carteles_del_mes(lista, dia, buscar="", filtros={}, grupos_def=carteles.GRUPOS_MES)
+    assert len(con) + len(sin) == len(lista)
+    dermo = [c for c in con if "UV DEF FLU" in c.nombre.upper()]
+    html = carteles.html(dermo)
+    assert "27.618,50" in html and "42.490,00" in html and "22.743" not in html
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: dia)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    herramienta(at, "reimprimir")
+    assert not at.exception
+    claves = {b.key for b in at.button}
+    assert {"reimprimir_imprimir_todos", "reimprimir_imprimir_todos_a4", "reimprimir_imprimir_todos_a4c"} <= claves
+    assert not any("**" in m.value.replace("**", "", 2) and m.value.count("**") % 2 for m in at.markdown if "Tiene que decir" in m.value)

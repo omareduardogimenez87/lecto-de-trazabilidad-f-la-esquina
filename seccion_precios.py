@@ -273,6 +273,12 @@ def _olvidar_borradores() -> None:
         pass
 
 
+def _neg(texto: str) -> str:
+    """Negrita que no se rompe: un espacio antes del cierre ("**NOMBRE **") deja los asteriscos a la vista (Edu, 29/12/2026)."""
+    texto = " ".join(str(texto).split())
+    return f"**{texto}**" if texto else ""
+
+
 def plata_md(valor: float) -> str:
     """$6.850,00 escapado para Markdown (si no, Streamlit lo toma como fórmula)."""
     return carteles.plata(valor).replace("$", "\\$")
@@ -759,7 +765,7 @@ def _foto_que_llega(o: Oferta | None, codigo: str) -> None:
 
 
 def _descripcion(o: Oferta, precio: float | None) -> str:
-    lineas = [f"**{o.producto}** · {o.presentacion}".rstrip(" ·")]
+    lineas = [f"{_neg(o.producto)} · {o.presentacion.strip()}".rstrip(" ·")]
     lineas.append(" · ".join(x for x in (o.laboratorio, o.rubro, f"Código {o.codigo}" if o.codigo else "") if x))
     vence = f"del {carteles.dia_mes(o.desde)} al {carteles.dia_mes(o.hasta)}"
     lineas.append(f"🏷️ **{o.texto_oferta()}** · {vence}" + (" · se cartelea 2x1" if o.es_2x1() and o.tipo() != "2x1" else ""))
@@ -1175,7 +1181,7 @@ def _suben(del_excel: list[Oferta]) -> None:
             pn = f" ({round(ahora.descuento * 100)}%)" if ahora.descuento else ""
             sube = ahora.precio_oferta - antes.precio_oferta
             with st.container(key=f"suben_fila_{i}"):
-                st.markdown(f"**{ahora.producto} {ahora.presentacion}**".strip().replace("$", "\\$")
+                st.markdown(_neg(f"{ahora.producto} {ahora.presentacion}").replace("$", "\\$")
                             + f"  \n❌ Antes {plata_md(antes.precio_oferta)}{pa}  \n✅ Ahora {plata_md(ahora.precio_oferta)}{pn}"
                             f" · sube {plata_md(sube)}  \n🗓️ A partir del {ahora.desde:%d/%m}")
                 if ahora.codigo:
@@ -1250,15 +1256,35 @@ def _reimprimir(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         menos = [o for o in lista if o.precio_oferta > o.oferta_excel]
         st.markdown(f"**{len(lista)} cartel(es)** con otro precio que el impreso. "
                     f"**{len(menos)}** dicen **menos** de lo que cobra la caja: esos primero.")
+        # Imprimir TODOS arriba de la lista, a la vista (Edu, 29/12/2026); abajo, los rubros para tildar solo algunos.
+        con, sin = carteles.carteles_del_mes(lista, dia, buscar="", filtros={}, grupos_def=carteles.GRUPOS_MES)
+        todos = con + sin
+        if todos:
+            anotar = [(*carteles.clave_cartel(c), 1) for c in todos]
+            st.markdown(f"#### 🖨️ Imprimir los {len(todos)}")
+            c1, c2, c3, c4 = st.columns(4)
+            k = "reimprimir_imprimir_todos"
+            c1.button(f"Térmica ({len(todos)})", key=k, type="primary", use_container_width=True,
+                      on_click=_pedir_impresion, args=(k, carteles.html(todos), anotar))
+            c2.button(f"A4 ({len(todos)})", key=f"{k}_a4", use_container_width=True,
+                      on_click=_pedir_impresion, args=(k, carteles.html_a4(todos), anotar))
+            c3.button(f"A4 chico ({len(todos)})", key=f"{k}_a4c", use_container_width=True,
+                      on_click=_pedir_impresion, args=(k, carteles.html_a4(todos, 3), anotar))
+            c4.download_button(f"PDF ({len(todos)})", carteles.pdf(todos), mime="application/pdf",
+                               file_name=f"Carteles a reimprimir {dia:%d-%m}.pdf", use_container_width=True,
+                               key="reimprimir_pdf_todos", on_click=_anotar_impresos, args=(anotar,))
+            _lanzar_impresion(k)
+        st.markdown("#### 📋 Lo que cambió")
         for i, o in enumerate(lista):
             dice = "menos" if o.precio_oferta > o.oferta_excel else "más"
             with st.container(key=f"reimp_fila_{i}"):
-                st.markdown(f"**{o.producto} {o.presentacion}**".strip().replace("$", "\\$")
+                st.markdown(_neg(f"{o.producto} {o.presentacion}").replace("$", "\\$")
                             + f"  \n❌ Cartel dice {plata_md(o.oferta_excel)} (regular {plata_md(o.precio_excel)})"
                             f"  \n✅ Tiene que decir {plata_md(o.precio_oferta)} (regular {plata_md(o.precio)}) · dice {dice}")
                 if o.codigo:
                     _copiar_codigos(st, o, f"reimp_{i}")
-        st.markdown("#### 🖨️ Imprimir")
+        st.markdown("#### ☑️ O tildá solo algunos")
+        st.caption("Abrí un rubro, tildá los que quieras y aparecen arriba sus botones para imprimir solo esos.")
         _elegir_uno_por_uno("rigen", lista, carteles.GRUPOS_MES, FILTROS_MES, {}, "", dia)
 
 
@@ -1280,7 +1306,7 @@ def _dudosos(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         for i, (o, pz, fz) in enumerate(filas):
             fecha_z = f"{fz[8:10]}/{fz[5:7]}/{fz[:4]}" if fz else "sin fecha"
             with st.container(key=f"dudoso_fila_{i}"):
-                st.markdown(f"**{o.producto} {o.presentacion}**".strip().replace("$", "\\$")
+                st.markdown(_neg(f"{o.producto} {o.presentacion}").replace("$", "\\$")
                             + f"  \n📄 Excel de comercial: {plata_md(o.precio)} · tanda desde {o.desde:%d/%m/%Y}"
                             f"  \n🖥️ Zafiro: {plata_md(pz)} · actualizado {fecha_z}")
                 if o.codigo:
@@ -1611,7 +1637,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 # Edu, 14/12/2026: el código ya está abajo para copiar, así que no va en el renglón del nombre;
                 # en su lugar, la vigencia de la oferta debajo del precio.
                 abajo = "" if c.linea2.isdigit() else " · 📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
-                texto = f"**{c.nombre}**{abajo}  \n{precio}{pct}{oferta}{_vigencia_md(c)}".replace("$", "\\$")
+                texto = f"{_neg(c.nombre)}{abajo}  \n{precio}{pct}{oferta}{_vigencia_md(c)}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
                 zaf = _linea_zafiro(o.laboratorio if o else "", c.nombre)
                 if zaf:
@@ -2039,7 +2065,7 @@ def _abrir_lapiz(k: str, codigo: str | None) -> None:
 
 def _editar_precio_laboratorio(o: Oferta, k: str, k_abierto: str = "prov_lapiz_abierto") -> None:
     """Lo de adentro del ✏️ Cargar o editar precio (Elegir uno por uno, Ofertas agrupadas)."""
-    st.markdown(f"**{o.producto}**")
+    st.markdown(_neg(o.producto))
     _copiar_codigos(st, o, f"lapiz_{k}")
     manual = _manual_de(o)
     if manual:  # artículo agregado a mano (Edu, 11/12/2026): se puede corregir el nombre, la presentación y el ID
@@ -2397,7 +2423,7 @@ def _agrupadas(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                 for i, o in enumerate(sin_precio):
                     abierto = st.session_state.get(k_ab) == o.codigo
                     c1, c2 = st.columns([3, 2], vertical_alignment="center")
-                    c1.markdown(f"**{o.producto} {o.presentacion}**".rstrip() + f" · {o.codigo} · {o.texto_oferta()}")
+                    c1.markdown(_neg(f"{o.producto} {o.presentacion}") + f" · {o.codigo} · {o.texto_oferta()}")
                     c2.button("✖️ Cerrar" if abierto else "✏️ Cargar o editar precio", key=f"agrupadas_lapiz_{i}",
                               use_container_width=True, on_click=_abrir_lapiz, args=(k_ab, None if abierto else o.codigo))
                     if abierto:
@@ -2596,7 +2622,7 @@ def _validar(clave: str, del_word: list[Oferta], del_excel: list[Oferta]) -> Non
             temporal = b.get("estado") == registro.TEMPORAL
             actual = None if temporal else carteles.buscar_oferta(b["codigo"], del_word, del_excel, validados)
             with st.container(border=True, key=f"validar_{b['id']}"):
-                st.markdown(f"**{propuesta.producto} {propuesta.presentacion}**".rstrip() +
+                st.markdown(_neg(f"{propuesta.producto} {propuesta.presentacion}") +
                             f" · Código {b['codigo']}  \n_" + ("Cargó" if temporal else "Propuso") +
                             f" {b['propuso']} el {b['fecha']}_")
                 if temporal:
