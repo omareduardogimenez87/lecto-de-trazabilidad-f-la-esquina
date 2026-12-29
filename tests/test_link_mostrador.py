@@ -431,5 +431,5 @@ def test_imprimir_los_44_anda_tambien_en_mostrador(tmp_path, monkeypatch):
     at.button(key="menu_herr_pl_reimprimir").click().run()
     assert not at.exception
     claves = {b.key for b in at.button}
-    assert {"reimprimir_imprimir_todos", "reimprimir_imprimir_todos_a4", "reimprimir_imprimir_todos_a4c"} <= claves
+    assert {"reimprimir_imprimir_todos", "reimprimir_imprimir_todos_a4c"} <= claves
     assert not any("Dudosos a confirmar" in str(e.proto) for e in at.sidebar)

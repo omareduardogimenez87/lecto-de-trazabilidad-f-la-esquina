@@ -1630,7 +1630,7 @@ def test_imprimir_cartel_desde_el_asistente_de_a_uno_o_varios():
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     imp = [b for b in at.button if b.key and b.key.startswith("imp_")]
-    assert [b.label for b in imp] == ["Imprimir con térmica", "Imprimir en A4", "Imprimir en A4 chico"]
+    assert [b.label for b in imp] == ["Imprimir con térmica", "Imprimir en A4"]
     imp[0].click().run()
     assert any("print()" in str(h.proto) for h in at.get("iframe"))
     at.button(key="tanda_ofertas_7798140257998_0000044505").click().run()

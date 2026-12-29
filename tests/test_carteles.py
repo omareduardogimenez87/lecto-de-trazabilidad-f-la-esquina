@@ -231,7 +231,7 @@ def test_seccion_precios_con_la_pistola():
     assert not any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="imprimir_carteles").click().run()  # la segunda vez también imprime (Omar, 4/12/2026)
     assert any("impresión 2" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
-    at.button(key="imprimir_carteles_a4").click().run()  # 🖨️ Imprimir en A4 (Edu, 21/12/2026)
+    at.button(key="imprimir_carteles_a4c").click().run()  # 🖨️ Imprimir en A4
     assert not at.exception and any("Carteles A4" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
     assert at.session_state["tanda"] == [] and not any("cartel(es) listo" in m.value for m in at.markdown)  # la lista del menú se va
@@ -1570,5 +1570,13 @@ def test_reimprimir_imprime_todos_con_el_precio_nuevo_y_nombres_sin_asteriscos(m
     herramienta(at, "reimprimir")
     assert not at.exception
     claves = {b.key for b in at.button}
-    assert {"reimprimir_imprimir_todos", "reimprimir_imprimir_todos_a4", "reimprimir_imprimir_todos_a4c"} <= claves
+    assert {"reimprimir_imprimir_todos", "reimprimir_imprimir_todos_a4c"} <= claves
     assert not any("**" in m.value.replace("**", "", 2) and m.value.count("**") % 2 for m in at.markdown if "Tiene que decir" in m.value)
+
+
+def test_no_queda_el_boton_a4_comun_en_ningun_lado(monkeypatch):
+    """Edu (29/12/2026): se sacó el A4 común; el "A4 chico" pasó a llamarse "A4". Quedan térmica, A4 y PDF."""
+    import re
+    fuente = (Path(APP).parent / "seccion_precios.py").read_text(encoding="utf-8")
+    assert not re.search(r"html_a4\([a-z_]+\)", fuente)  # siempre con 3 por renglón
+    assert "A4 chico" not in fuente and "html_a4(todos, 3)" in fuente
