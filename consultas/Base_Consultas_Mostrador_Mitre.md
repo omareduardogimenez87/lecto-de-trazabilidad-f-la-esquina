@@ -15,7 +15,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 
 | Marca | Significa | Cómo responder |
 |---|---|---|
-| ✅ | Verificado (instructivo oficial, cartel/etiqueta de la sucursal, documento oficial, o confirmado por Edu o una farmacéutica) | Responder directo |
+| ✅ | Verificado (instructivo oficial, cartel/etiqueta de la sucursal, documento oficial, o confirmado por Omar o una farmacéutica) | Responder directo |
 | ⚠️ | A confirmar (deducción, cartel viejo, nota manuscrita, o contradicción entre fuentes) | Responder agregando "a confirmar con Germán o la farmacéutica" |
 | ❌ | No se trabaja / no corresponde en la Mitre | Responder que NO, con el motivo |
 
@@ -36,8 +36,8 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 | Nombre | Farmacia La Esquina · Sucursal Mitre | ✅ |
 | N° de sucursal | **2** | ✅ |
 | Dirección | Mitre 270, Barrio Centro, Santiago del Estero (CP 4200) | ✅ |
-| Horario de atención · lunes a viernes | **7:00 a 00:00** | ✅ (confirmado por Edu, 23/11/2026) |
-| Horario de atención · sábados, domingos y feriados | **7:30 a 23:30** | ✅ (confirmado por Edu, 23/11/2026) |
+| Horario de atención · lunes a viernes | **7:00 a 00:00** | ✅ (confirmado por Omar, 23/11/2026) |
+| Horario de atención · sábados, domingos y feriados | **7:30 a 23:30** | ✅ (confirmado por Omar, 23/11/2026) |
 | Edificio | Sede central: además de la sucursal están web/e-commerce, Comercial, Desarrollo Humano, T.I. y demás áreas | ✅ |
 | Pedidos online | **Todos se preparan en la Mitre** y salen a la sucursal de retiro o al domicilio (cadete propio) | ✅ |
 | Robot dispensador | Zafiro muestra "Bandeja Robot 2" y atajos de robot | ⚠️ falta confirmar si la Mitre tiene robot |
@@ -49,7 +49,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 |---|---|
 | ROC (encargado) | Germán Ibarra ✅ · arma los horarios |
 | Farmacéuticas | Claudia Spinatto · Fernanda Caro ✅ |
-| Mostrador | Silvia Beltrán · Yessi Guzmán · Edu ✅ |
+| Mostrador | Silvia Beltrán · Yessi Guzmán · Omar ✅ |
 | Caja | Sabrina Sayago · Majo (M. José Sardaña) · Blanca Rueda ✅ |
 | Perfumería | Flor Stancampiano · Daiana Garnica · Johana/Yohana Gallo · Solana Orellana ✅ |
 | Carga (ingreso de medicamentos) | Germán Francavilla ✅ (no confundir con Germán Ibarra) |
@@ -68,7 +68,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 
 ## 2. Horarios del personal · semana vigente
 
-> **Cómo se actualiza (todos los viernes):** Germán pasa el horario los **viernes al mediodía**. Cubre **sábado + domingo + la semana siguiente completa (lunes a viernes)**. Edu reemplaza **solo esta sección 2.1** con el horario nuevo y cambia las fechas del período.
+> **Cómo se actualiza (todos los viernes):** Germán pasa el horario los **viernes al mediodía**. Cubre **sábado + domingo + la semana siguiente completa (lunes a viernes)**. Omar reemplaza **solo esta sección 2.1** con el horario nuevo y cambia las fechas del período.
 > Formato de cada celda: `9–13 / 18–22` (turno cortado), `8–16` (corrido), `FRANCO` o `—` (sin dato).
 
 ### 2.1 Período vigente
@@ -87,7 +87,7 @@ fuentes: Contexto_Farmacia_La_Esquina.md (23/11/2026) · Instructivo de Obras So
 | Silvia Beltrán | Mostrador | 7:30–15:30 | 7:30–15:30 | 16–00 | 16–00 | 16–00 | 16–00 | — |
 | Yessi Guzmán | Mostrador | — | — | 9:30–13:30 / 18:30–22:30 | 9:30–13:30 / 18:30–22:30 | 9:30–13:30 / 18:30–22:30 | 9:30–13:30 / 18:30–22:30 | — |
 | Heber Bautista | Mostrador | 15:30–23:30 | 15:30–23:30 | 8–16:30 | 8–16:30 | 8–16:30 | 8–16:30 | — |
-| Edu (Omar Giménez) | Mostrador | 9–14 / 18–22 | — | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | — |
+| Omar (Omar Giménez) | Mostrador | 9–14 / 18–22 | — | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | 9–13 / 18–22 | — |
 | Sabrina Sayago | Caja | 7:30–15:30 | 7:30–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | 7–15:30 | — |
 | Majo (M. José Sardaña) | Caja | 15:30–23:30 | 15:30–23:30 | 15:30–00 | 15:30–00 | 15:30–00 | 15:30–00 | — |
 | Blanca Rueda | Caja | — | — | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | 10–14 / 18–22 | — |
@@ -181,7 +181,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | OSPE | ✅ Sí | Colegio | B | Zafiro · respaldo farmaciasnet.gmssa | Autorización paralela: modo local |
 | NOBIS | ✅ Sí | Compañía | D | Plataforma CSF | Membrete (se puede agregar) |
 | Boreal | ✅ Sí | Colegio | C | Zafiro · respaldo Mis Validaciones (n° 999) | Tope por renglón |
-| OSDOP | ✅ Sí | Otros convenios | B | Zafiro (n° receta = n° recetario oficial) | **El cliente firma la FACTURA** (confirmado por Edu 23/11). Se imprimen factura y preventa. No modificar este procedimiento |
+| OSDOP | ✅ Sí | Otros convenios | B | Zafiro (n° receta = n° recetario oficial) | **El cliente firma la FACTURA** (confirmado por Omar 23/11). Se imprimen factura y preventa. No modificar este procedimiento |
 | Sancor | ❌ No | Colegio | E | Farma Observer + token → Zafiro | La Mitre ya no la trabaja (lo informó Omar el 12/12/2026). Antes: pegar debajo del observer |
 | SAT (SATSAID) | ✅ Sí | — | — | — | Recetario oficial SATSAID (Serie B), cuenta corriente. ⚠️ Falta el convenio y cómo se valida. SAT puede avisar de un afiliado puntual que solo recibe lo del recetario: buscá "sat" |
 | Swiss Medical | ✅ Sí | Directo | B | Zafiro con token | Con autorización especial se fuerza. **Desde el 1/12/2026 solo receta electrónica** (manuscritas solo magistrales o fuera de Manual Farmacéutico, por DDM). Buscá "swiss" para el paso a paso |
@@ -212,22 +212,22 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Bancarios | ✅ Sí | Otros convenios ⚠️ | E | admifarmgroup → modo local | |
 | Osjera | ✅ Sí | Otros convenios ⚠️ | C | Zafiro / Mis Validaciones | Membrete obligatorio |
 | Bramed | ✅ Sí | Otros convenios ⚠️ | B | Zafiro · respaldo bramedvalidacion.com | Tope por medicamento |
-| Prevención Salud | ✅ Sí | Compañía | D | Plataforma CSF | Pide token. Token excepcional: **01373** (figura en el Instructivo oficial; Edu confirmó que se anota, 23/11) |
+| Prevención Salud | ✅ Sí | Compañía | D | Plataforma CSF | Pide token. Token excepcional: **01373** (figura en el Instructivo oficial; Omar confirmó que se anota, 23/11) |
 | Integral Salud | ✅ Sí | Compañía | D | Plataforma CSF | Con autorización: forzar |
 | Salud Segura Max | ✅ Sí | Compañía | D | Plataforma CSF | |
 | Avalian (ex ACA Salud) | ✅ Sí | Compañía | D | Plataforma CSF | Si dice "requiere autorización", no rechazar: seguir la validación |
 | Ospedyc | ✅ Sí | Compañía | D | Plataforma CSF | Membrete obligatorio |
 | UPCN | ✅ Sí | Coseguro/descuento | F8 | Zafiro (F8) | Es el coseguro UPCN, no la O.S. Unión Personal |
 | Vale Salud | ✅ Sí | — | ⚠️ | Zafiro con DNI como n° de afiliado | ⚠️ Contradicción: el Contexto la pone "sin imprimir", el Instructivo dice que **se imprime la validación** y la factura no se adjunta |
-| Servicio Penitenciario Federal | ✅ Sí | Compañía (manuscrito) | SIN VAL | Plataforma SINVAL (https://sinval.ddaval.com.ar/) | Confirmado por Edu 18/12/2026: primero se valida en la plataforma SINVAL |
+| Servicio Penitenciario Federal | ✅ Sí | Compañía (manuscrito) | SIN VAL | Plataforma SINVAL (https://sinval.ddaval.com.ar/) | Confirmado por Omar 18/12/2026: primero se valida en la plataforma SINVAL |
 | **Galeno** | ❌ No | — | — | — | Hasta nuevo aviso |
 | **Policía Federal** | ❌ No | — | — | — | Suspendida hasta nuevo aviso |
-| **OSPIF** | ❌ No | — | — | — | Por ahora no, **salvo alto costo y planes especiales** (Edu, 26/12/2026). Desde 01/09/2026 solo La Esquina SRL, Norte, Chasqui, Belgrano, Termas 1 y Fernández |
-| **VITTA** | ❌ No | — | — | — | Solo 25 de Mayo y Avellaneda. Se escribe VITTA (confirmado por Edu; el Instructivo pone "VITA") |
+| **OSPIF** | ❌ No | — | — | — | Por ahora no, **salvo alto costo y planes especiales** (Omar, 26/12/2026). Desde 01/09/2026 solo La Esquina SRL, Norte, Chasqui, Belgrano, Termas 1 y Fernández |
+| **VITTA** | ❌ No | — | — | — | Solo 25 de Mayo y Avellaneda. Se escribe VITTA (confirmado por Omar; el Instructivo pone "VITA") |
 | Unión Personal | ❌ No figura | — | — | — | No confundir con el coseguro UPCN, que sí va |
 | Osalara | ❌ No figura | — | — | — | Ver 4.4 |
 | ART (todas) | ⚠️ No figuran | — | — | — | Falta confirmar si la Mitre atiende alguna ART |
-| Iosfa | ❌ No figura | — | — | — | No se recibe (confirmado por Edu, 14/12/2026), **salvo alto costo y planes especiales** (Edu, 26/12/2026) |
+| Iosfa | ❌ No figura | — | — | — | No se recibe (confirmado por Omar, 14/12/2026), **salvo alto costo y planes especiales** (Omar, 26/12/2026) |
 
 > ⚠️ "Otros convenios" (Gerdanna a Bramed): en el cartel es un bloque sin título. Falta confirmar si es convenio directo.
 > ⚠️ PAMI y MPN por FACAF vs por Colegio/COFA: falta saber qué cambia en la práctica.
@@ -275,7 +275,7 @@ PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Swiss Medical · Se
 | Osalara | 25 de Mayo y Libertad (Avellaneda). Avellaneda solo planes ambulatorios; **autorizaciones y planes especiales solo en 25 de Mayo** |
 | Red de Seguros | Esquina I, Esquina II, Mitre, 25 de Mayo, Libertad (Avellaneda), 9 de Julio, Independencia y Belgrano |
 | NOBIS | Todas por Compañía, excepto **Termas, Norte e Inmigrantes**, que la tienen por Colegio |
-| VITTA (coseguro) | Solo 25 de Mayo y Avellaneda (confirmado por Edu) |
+| VITTA (coseguro) | Solo 25 de Mayo y Avellaneda (confirmado por Omar) |
 
 **Cartel viejo de obras sociales por sucursal** (fecha manuscrita "…/05/25") ⚠️ solo referencia, puede estar desactualizado. Columnas: La Esquina II · 9 de Julio · Independencia · Mitre · 25 de Mayo · Libertad · Chasqui · La Esquina SRL · Bolivia · Oeste. No incluye Norte, Belgrano, Termas 1, Fernández ni otras.
 
@@ -298,7 +298,7 @@ PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Swiss Medical · Se
 ### 4.5 Alertas rápidas por obra social ✅
 - **ISSPSE (convenio médicos, descuento extra)** — indicación de Germán (ROC), 25/11/2026 ✅: todo lo que se factura con ISSPSE se reimprime. **Mostrador:** imprimir la validación. **Caja (perfumería):** imprimir una copia de la factura. Adjuntarlo con las recetas diarias para el control de auditoría.
 - **IOSEP** (Res. 5644/26): el papel se dio de baja salvo excepciones (Sobretope, Malvinas, Madres de Plaza de Mayo, convenios colectivos, extraña jurisdicción). La receta electrónica vale 15 días. ⚠️ Las órdenes de papel de excepción valen 60 días (la Guía dice solo "otra provincia": vale lo del Instructivo).
-- **IOSEP plan materno** (nota de Edu, 23/12/2026) ✅: el afiliado tiene que mostrar sí o sí la autorización con la fecha de vigencia del plan. Buscá "iosep materno".
+- **IOSEP plan materno** (nota de Omar, 23/12/2026) ✅: el afiliado tiene que mostrar sí o sí la autorización con la fecha de vigencia del plan. Buscá "iosep materno".
 - **PAMI preimpreso:** no se venden insulinas ni tiras reactivas.
 - **Boreal:** tope de monto por renglón.
 - **Empleados de Farmacia:** SIN VAL, receta válida 7 días.
@@ -371,7 +371,7 @@ PAMI · IOSEP · OSDE · OSPE · NOBIS · Boreal · OSDOP · Swiss Medical · Se
 - ✅ **Pagos web:** tarjetas, cuotas, billeteras y MODO QR.
 - ⚠️ **Envío gratis web:** desde $60.000 en Santiago y desde $100.000 al resto del país (dato de la web al 23/11/2026; los montos cambian, verificar antes de informar).
 
-### 7.1 Códigos de escaneo por laboratorio (cartel oficial) ✅ · código para hacer el descuento del bono (confirmado por Edu 30/11/2026)
+### 7.1 Códigos de escaneo por laboratorio (cartel oficial) ✅ · código para hacer el descuento del bono (confirmado por Omar 30/11/2026)
 
 | Laboratorio (marcas) | Código |
 |---|---|
@@ -432,7 +432,7 @@ Del Sud · Monroe · Suizo. (Medidor de glucosa PAMI: Monroe Córdoba ⚠️ bor
 - **La dispensa la controla la farmacéutica.** El mostrador reconoce la receta y avisa.
 - Antibióticos: siempre con receta archivada.
 
-### 8.5 Cajones y exhibidor ✅ (Excel de Edu)
+### 8.5 Cajones y exhibidor ✅ (Excel de Omar)
 - Cajones: 1 genéricos A–K · 2 genéricos G–O y antigripales ⚠️ (se superponen) · 3 analgésicos y gastro · 4 descartables · 5 inyectables · 6 jeringas y equipos.
 - Mostrador 1: E1 colágeno y magnesio · E2 vitaminas · E3 gripe y tos · E4 sobres y garganta · E5 alergia, nariz, sueño y Buscapina · E6 laxantes, acidez e hígado.
 

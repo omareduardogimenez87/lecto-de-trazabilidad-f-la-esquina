@@ -275,3 +275,9 @@ def test_la_tarjeta_muestra_el_resumen_y_el_detalle_en_desplegable():
     assert not at.exception
     assert any("En resumen" in m.value for m in at.markdown)
     assert any("detalle completo" in e.label for e in at.expander)
+
+
+def test_los_instructivos_dicen_omar_nunca_edu():
+    from lector import instructivos
+    for i in instructivos.leer():
+        assert "Edu" not in f"{i.titulo} {i.estado} {i.texto} {i.resumen}", i.titulo

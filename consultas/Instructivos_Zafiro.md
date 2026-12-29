@@ -42,20 +42,20 @@ estado: ✅ verificado (manual de la farmacia, página 26)
 
 ## OSDE: pañales con autorización (tope de 180)
 claves: osde panales, osde pañales, panales osde, pañales osde, osde panal, osde autorizacion panales
-estado: ✅ nota de Edu (26/12/2026)
+estado: ✅ nota de Omar (26/12/2026)
 1. Los pañales de OSDE se dan **con autorización** (autorizado).
 2. El **máximo es de 180 pañales**: si la receta indica más, el tope igual es **180**.
 - ⚠️ A confirmar con Germán: si el tope de 180 es **por mes o por receta**, cómo se pide la autorización y cómo se carga en Zafiro. No se afirma.
 
 ## OSPE: tiras reactivas e insulina (planes especiales)
 claves: ospe tiras, ospe insulina, ospe insulinas, tiras ospe, insulina ospe, ospe planes especiales
-estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+estado: ✅ machete de las farmacéuticas (anotado por Omar, 14/12/2026)
 1. Las **tiras reactivas** y la **insulina** de OSPE son de **planes especiales**.
 2. Se cargan **directo en Zafiro**.
 
 ## Servicio Social Municipal: medicamentos con autorización firmada y sellada
 claves: serv social municipal, servicio social municipal, servicio municipal, municipal roacutan, roacutan, isotretinoina, oleofin, orlistat
-estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+estado: ✅ machete de las farmacéuticas (anotado por Omar, 14/12/2026)
 1. Para estos medicamentos hay que **pedir autorización con firma y sello**:
 - **Roacután** (marca de isotretinoína)
 - **Isotretinoína**
@@ -66,26 +66,26 @@ estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
 
 ## Jerárquicos Salud: recetario digital
 claves: jerarquicos, jerarquicos salud, mix rx
-estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+estado: ✅ machete de las farmacéuticas (anotado por Omar, 14/12/2026)
 1. El recetario digital es **solo Mix Rx** (formato tipo Recetario Solidario).
 2. Si es un recetario digital del **Colegio de Médicos**, tiene que traer **sí o sí el sello original del médico**.
 
 ## OSDOP: qué recetas se aceptan
 claves: osdop receta, osdop recetario, osdop recetario oficial, osdop recetario digital
-estado: ✅ machete de las farmacéuticas (anotado por Edu, 14/12/2026)
+estado: ✅ machete de las farmacéuticas (anotado por Omar, 14/12/2026)
 1. Solo se acepta **recetario oficial** o **recetario digital** (no escrito).
 - Lo demás de OSDOP sigue como está en la base (el cliente firma la factura).
 
 ## OSPIF e IOSFA: no se reciben, salvo alto costo y planes especiales
 claves: ospif, iosfa
-estado: ✅ machete de las farmacéuticas, anotado por Edu (14/12/2026; la excepción de alto costo y planes especiales, 26/12/2026)
+estado: ✅ machete de las farmacéuticas, anotado por Omar (14/12/2026; la excepción de alto costo y planes especiales, 26/12/2026)
 1. La Mitre **no recibe OSPIF ni IOSFA**.
 2. La única excepción son los medicamentos de **alto costo** y los **planes especiales**.
 - ⚠️ A confirmar con Germán: cómo se validan y se cargan esos casos de alto costo y planes especiales. No se inventa.
 
 ## IOSEP: Plan Insulinas por FarmaObserver (desde el 17/12/2026)
 claves: iosep insulinas, iosep insulina, insulinas iosep, insulina iosep, plan insulinas, plan iosep insulinas, santiagomed, santiago med, opf, farmaobserver, iosep coseguro, coseguro credito iosep, complemento iosep, iosep producto no reconocido, cierre iosep insulinas, factura iosep insulinas
-estado: ✅ comunicado del Colegio Farmacéutico, versión actualizada del 19/12/2026 (reemplaza al del 16/12) · la Mitre está adherida (confirmado por Edu, 17/12/2026)
+estado: ✅ comunicado del Colegio Farmacéutico, versión actualizada del 19/12/2026 (reemplaza al del 16/12) · la Mitre está adherida (confirmado por Omar, 17/12/2026)
 vigencia: desde 17/12/2026
 resumen:
 - Validar en **FarmaObserver** (IOSEP Santiago del Estero – Plan Insulinas) con el **N° de afiliado**; elegir la receta de insulina.
@@ -134,15 +134,15 @@ detalle:
 
 ## IOSEP: Plan Materno (mostrar la autorización con la fecha de vigencia)
 claves: iosep materno, iosep plan materno, plan materno, materno infantil, plan materno iosep
-estado: ✅ notas de Edu (23/12/2026) · falta qué cubre y qué se presenta
+estado: ✅ notas de Omar (23/12/2026) · falta qué cubre y qué se presenta
 1. El afiliado tiene que **mostrar sí o sí la autorización** del plan materno, **con la fecha de vigencia del plan**.
 2. Sin la autorización con la vigencia a la vista, no se avanza con la dispensa.
-3. La validación es **directa por Zafiro** (confirmado por Edu, 23/12/2026): en "Cliente/OS" la obra social, cargar los artículos y validar con **Ctrl+V**.
+3. La validación es **directa por Zafiro** (confirmado por Omar, 23/12/2026): en "Cliente/OS" la obra social, cargar los artículos y validar con **Ctrl+V**.
 - ⚠️ A confirmar con Germán: qué cubre el plan materno y qué más hay que presentar después. No está cargado y no se inventa.
 
 ## SAT (SATSAID): recetario oficial y avisos por afiliado
 claves: sat, satsaid, sat sgo, recetario sat, recetario oficial sat
-estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Edu confirmó que el aviso es solo para ese afiliado
+estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Omar confirmó que el aviso es solo para ese afiliado
 1. SAT puede **avisar de un afiliado puntual** que **solo puede recibir el recetario oficial de SAT**. Vale **solo para ese afiliado** (no para todos los de SAT).
 2. Con ese afiliado: se entrega **únicamente lo que está dentro del recetario**, y se saca **en cuenta corriente**. **Lo que no esté en el recetario no se le entrega**: ni perfumería ni medicamentos.
 3. Los afiliados con aviso los pasa **Germán por el grupo del equipo**: **no se cargan en la app** (ni nombre ni CUIL).
@@ -151,7 +151,7 @@ estado: ✅ aviso de SAT que pasó Germán (ROC) el 17/12/2026 · Edu confirmó 
 
 ## OSFATLYF (Luz y Fuerza): validar en Mis Validaciones y cargar local
 claves: osfatlyf, luz y fuerza, luz fuerza
-estado: ✅ indicación de Edu (18/12/2026)
+estado: ✅ indicación de Omar (18/12/2026)
 1. **Primero** se valida en **Mis Validaciones**, con el convenio **(33) OSFATLyF (Luz y Fuerza)**.
 2. **Después** se carga en **Zafiro, en modo local**.
 3. Vale para **todos los planes**.
@@ -237,11 +237,11 @@ vigencia: 07/12/2026
 
 ## Servicio Penitenciario Federal: validar en SINVAL
 claves: servicio penitenciario federal, penitenciario, spf, sinval, sin val
-estado: ✅ confirmado por Edu (18-19/12/2026)
+estado: ✅ confirmado por Omar (18-19/12/2026)
 1. Primero se valida en la plataforma **SINVAL**: https://sinval.ddaval.com.ar/
 2. Convenio **Compañía** (receta manuscrita).
 3. Número de afiliado: el del carnet tiene 7 dígitos y termina en "00". En SINVAL se escribe **00** adelante, los primeros dígitos, y los **2 últimos** después de una barra "/". Ejemplo inventado: carnet 1234500 → **0012345/00**.
-- Formato confirmado por Edu (19/12/2026). Nota: no se aclaró si los 2 últimos dígitos cambian en un familiar.
+- Formato confirmado por Omar (19/12/2026). Nota: no se aclaró si los 2 últimos dígitos cambian en un familiar.
 - ⚠️ A confirmar con Germán: el resto del paso a paso dentro de SINVAL y cómo se carga después en Zafiro.
 
 ## Promo MODO 50 % con Tarjeta Sol (solo perfumería y OTC)
@@ -270,7 +270,7 @@ estado: ✅ comunicado de Lafken (auditoría) a las farmacias, escaneado el 22/1
 
 ## Vales de entrega de las fiestas: cronograma de envíos (23 al 28/12/2026)
 claves: vales, cronograma de vales, operatoria de vales, envio de vales, vales fiestas, vale de entrega navidad
-estado: ✅ comunicado compartido por Edu (23/12/2026) · el aviso no dice de qué droguería es: ⚠️ a confirmar con Germán
+estado: ✅ comunicado compartido por Omar (23/12/2026) · el aviso no dice de qué droguería es: ⚠️ a confirmar con Germán
 vigencia: 23/12/2026 al 28/12/2026
 Para que organicen bien los envíos, tené en cuenta este cronograma:
 1. Vales generados **hasta el miércoles 23/12 a las 19:00 hs** → llegan el **jueves 24 por la mañana**.
@@ -281,7 +281,7 @@ Para que organicen bien los envíos, tené en cuenta este cronograma:
 
 ## Convenio con Central Córdoba (socios): descuentos
 claves: central cordoba, club central cordoba, socio central cordoba, convenio central cordoba, cacentralcordoba
-estado: ⚠️ hoja de la farmacia pasada por Edu (26/12/2026), sin fecha y gastada: a confirmar con Edu y Germán que siga vigente
+estado: ⚠️ hoja de la farmacia pasada por Omar (26/12/2026), sin fecha y gastada: a confirmar con Omar y Germán que siga vigente
 resumen:
 - **Perfumería 10 %** · **medicamentos sin obra social 15 %** · **con obra social 10 %** (**con PAMI no hay**).
 - En medicamentos el descuento va sobre el **neto que queda después de la obra social**.
@@ -306,7 +306,7 @@ detalle:
 
 ## Cuentas corrientes de entidades agrupadoras: día de cierre y orden de compra
 claves: cuenta corriente, cuentas corrientes, entidades agrupadoras, orden de compra, cierre de cuenta corriente, edese, hamburgo, enrese, produnoa, utepse, utefarma, apops, clinica yunes, moemf, recursos hidricos, gremio jubilados, gremio municipal, sindicato ospes, dir asunt int, dimol, dimol srl
-estado: ⚠️ tabla impresa de la farmacia pasada por Edu (26/12/2026), sin fecha; la foto está cortada a los costados (ver las notas con ⚠️)
+estado: ⚠️ tabla impresa de la farmacia pasada por Omar (26/12/2026), sin fecha; la foto está cortada a los costados (ver las notas con ⚠️)
 resumen:
 - Cada entidad tiene su **día de cierre** y se trabaja **con o sin orden de compra** (mirar la tabla del detalle).
 - **DIMOL SRL:** día 25, solo con DNI, **límite $25.000**.
@@ -318,13 +318,13 @@ detalle:
 - **Día 10:** Poder Judicial: **sin orden de compra**.
 - **Día 15:** SAT: **con orden de compra para medicamentos** · EDESE: sin orden de compra · Hamburgo: sin orden de compra · Sindicato OSPES: con orden de compra.
 - **Día 20:** Dir. Asunt. Int.: sin orden de compra · ENRESE: sin orden de compra · Col. Bioq.: sin orden de compra · MOEMF: con orden de compra (Fernández) · Recursos Hídricos: con orden de compra.
-- **Día 25:** **DIMOL SRL** (nota a mano de la farmacia, no figura en la tabla impresa): cuenta corriente para **afiliados cargados en el sistema**, **medicamentos y perfumería**, **sin orden ni autorización: solo con el DNI**. Tiene un **límite de compra de $25.000** (confirmado por Edu, 26/12/2026).
+- **Día 25:** **DIMOL SRL** (nota a mano de la farmacia, no figura en la tabla impresa): cuenta corriente para **afiliados cargados en el sistema**, **medicamentos y perfumería**, **sin orden ni autorización: solo con el DNI**. Tiene un **límite de compra de $25.000** (confirmado por Omar, 26/12/2026).
 - **Día 26:** Produnoa: con orden de compra.
 - **Último día del mes:** Gremio Municipal: con orden de compra · Gremio Jubilados: con orden de compra · UTEPSE: con orden de compra · **UTEFARMA: solo se acepta en Esquina I y Esquina II** · Clínica Yunes: sin orden de compra · **APOPS:** se hace **copia de la receta** y se **adjunta el ticket facturado**; se envía **todos los días a Administración**.
 - **Todas estas entidades se aceptan en todas las sucursales, excepto UTEFARMA** (solo Esquina I y Esquina II).
 - Con la **orden de compra**, el cliente la presenta antes de facturar. En los papelitos pegados al costado de la tabla (Produnoa, Gremio Municipal y Gremio Jubilados) dice que el cliente **se acerca a pedir presupuesto y luego presenta la orden de compra** para que se facture; para Produnoa aclara de qué entidad es la orden.
-- ⚠️ A confirmar con Edu: los papelitos están cortados en la foto; falta leer el final de cada uno (sobre todo de qué entidad tiene que ser la orden de Produnoa) y confirmar a cuáles de las tres aplica el texto del presupuesto.
-- ⚠️ A confirmar con Edu (notas a mano, no cargadas como seguras): UTEPSE trae a mano un "solo Esq 1 y Esq 2" que contradice el pie (todas menos Utefarma); una nota a mano debajo de Gremio Municipal (parece "SUDEM"); una nota a mano sobre Unión Personal y sucursales y otra sobre TARMET; y arriba, cortado, algo sobre "...PCN" con cualquier obra social.
+- ⚠️ A confirmar con Omar: los papelitos están cortados en la foto; falta leer el final de cada uno (sobre todo de qué entidad tiene que ser la orden de Produnoa) y confirmar a cuáles de las tres aplica el texto del presupuesto.
+- ⚠️ A confirmar con Omar (notas a mano, no cargadas como seguras): UTEPSE trae a mano un "solo Esq 1 y Esq 2" que contradice el pie (todas menos Utefarma); una nota a mano debajo de Gremio Municipal (parece "SUDEM"); una nota a mano sobre Unión Personal y sucursales y otra sobre TARMET; y arriba, cortado, algo sobre "...PCN" con cualquier obra social.
 
 ## Pedido con vale de entrega
 claves: vale de entrega, ctrl+e, hacer pedido, encargo
