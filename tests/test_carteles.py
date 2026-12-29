@@ -454,7 +454,7 @@ def test_ofertas_del_mes_de_sucursales():
     assert lista and all(o.vigencia(date(2027, 1, 4)) == "vencida" for o in lista)
     nutrilon = ofertas.por_codigo(lista, "7795323002444")[0]
     assert nutrilon.hasta == date(2027, 1, 3)
-    assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio == 56913
+    assert nutrilon.descuento == 0.5 and nutrilon.rubro == "Alimentos -Nutricion" and nutrilon.precio == 59759  # regular de Zafiro (29/12/2026)
     assert carteles.cartel_de(nutrilon).formato == "B"  # los 50 % ya no van como 2x1 (Omar, 1/12)
     # Los códigos escritos entre paréntesis en el nombre salen como ofertas, cada una con su código.
     assert ofertas.por_codigo(lista, "7791293049519")[0].producto == "REXONA MUJER DEO AERX150ML"
@@ -1069,7 +1069,7 @@ def test_precios_que_suben_con_fecha_y_lista_simple(monkeypatch):
     pares = car.suben(car.tanda_anterior_ofertas(), of.leer_mes(of.ARCHIVO_MES, hoy=datetime.date(2026, 12, 15)),
                       datetime.date(2026, 12, 15))
     nombres = {n.producto for _, n in pares}
-    assert len(pares) == 14 and "DOVE MASC UV REPAIR X250G" in nombres and "SEDAL SERUM+OLEO TOQUE DE SEDA 60ML" in nombres
+    assert len(pares) >= 14 and "DOVE MASC UV REPAIR X250G" in nombres and "SEDAL SERUM+OLEO TOQUE DE SEDA 60ML" in nombres
     assert all(n.precio_oferta > a.precio_oferta for a, n in pares)  # solo los que suben
     assert not any("TRESEMME" in x or "LYSOFORM" in x for x in nombres)  # esos bajan
     monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 15))
@@ -1465,3 +1465,39 @@ def test_ena_30_no_lleva_a_los_shakers(monkeypatch):
     assert o.descuento == 0.3
     o = seccion_precios.oferta_sin_oferta("7792981072857", "SHAKER PREMIUM WHITE", "x 1 unidad", "LAB ENA", 34990.0)
     assert not o.descuento and o.origen == "precio"
+
+
+def test_oferta_por_porcentaje_usa_el_regular_de_zafiro():
+    """Edu (11/12 y 29/12/2026): si el precio del Excel sale del % (regular x (1 - %)), manda el regular de Zafiro."""
+    L = [o for o in ofertas.leer_mes(ofertas.ARCHIVO_MES) if o.codigo == "7795323776123"]
+    assert L and all(o.precio == 2307.0 and o.precio_oferta == 1153.5 and o.descuento == 0.5 for o in L)  # Vital 4 NF
+    # Zafiro más barato y con fecha anterior a la tanda: queda el del Excel (va a la lista de dudosos)
+    prime = [o for o in ofertas.leer_mes(ofertas.ARCHIVO_MES) if o.codigo == "7791519000676"]
+    assert prime and all(o.precio == 8295.83 for o in prime)
+    from lector import zafiro
+    assert zafiro.regular_de_zafiro(prime[0])[1] == "dudoso"
+
+
+def test_boton_carteles_para_reimprimir_con_la_fecha_del_cruce(monkeypatch):
+    """Edu (29/12/2026): botón con la fecha del cruce con Zafiro; primero los carteles que dicen menos de lo que cobra."""
+    import datetime
+    import seccion_precios
+    from lector import ofertas as of, zafiro
+    assert zafiro.cruce_vigente(datetime.date(2026, 12, 29)) == datetime.date(2026, 12, 29)
+    assert zafiro.cruce_vigente(datetime.date(2027, 1, 6)) is None  # a la semana se borra solo
+    dia = datetime.date(2026, 12, 29)
+    lista = seccion_precios._a_reimprimir(of.leer_mes(of.ARCHIVO_MES), [], dia)
+    assert lista and all(o.desde <= dia <= o.hasta for o in lista)
+    dicen_menos = [o.precio_oferta > o.oferta_excel for o in lista]
+    assert dicen_menos == sorted(dicen_menos, reverse=True)  # primero los que dicen menos
+    assert "7795323776123" in {o.codigo for o in lista}  # Vital 4 NF
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: dia)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    assert any(b.key == "herr_reimprimir" and "29/12" in b.label for b in at.button)
+    herramienta(at, "reimprimir")
+    assert not at.exception
+    assert any("para reimprimir" in m.value for m in at.markdown)

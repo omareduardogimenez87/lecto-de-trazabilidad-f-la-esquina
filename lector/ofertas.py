@@ -44,6 +44,8 @@ class Oferta:
     rubro: str = ""  # título de la tabla del Word (Capilares, Pañales...)
     origen: str = ""  # "mes" (Descuentos comerciales OTC) o "proveedores" (acciones de proveedores)
     otc: bool = False  # viene del Excel de ofertas OTC de comercial: el cartel dice "(OTC)" en la vigencia
+    precio_excel: float | None = None  # el regular que traía el Excel antes de pasar al de Zafiro (Edu, 29/12/2026)
+    oferta_excel: float | None = None  # y el precio final que traía: lo que dice el cartel ya impreso
 
     def tipo(self) -> str:
         """La oferta normalizada. "2x1 / 50%" cuenta como "2x1" solo si MITAD_COMO_2X1."""

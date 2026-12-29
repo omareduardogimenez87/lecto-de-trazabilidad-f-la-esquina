@@ -9,7 +9,7 @@ def test_lee_la_lista_de_precios_de_la_quincena():
     lista = precios.leer(anio=2026)
     assert len(lista) > 200
     nutrilon = ofertas.buscar(lista, "7795323775348")[0]  # Nutrilon 3 Profutura brik x 200 ml
-    assert nutrilon.precio == 3116 and round(nutrilon.paga_el_cliente(), 2) == 1558
+    assert nutrilon.precio == 3272 and round(nutrilon.paga_el_cliente(), 2) == 1636  # regular de Zafiro (29/12/2026)
     assert nutrilon.desde == date(2026, 12, 15) and nutrilon.hasta == date(2027, 1, 3)
     assert nutrilon.vigencia(date(2026, 12, 16)) == "vigente" and nutrilon.vigencia(date(2027, 1, 4)) == "vencida"
 

@@ -1219,6 +1219,46 @@ def _rigen(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         _elegir_uno_por_uno("rigen", por_fecha[fecha], carteles.GRUPOS_MES, FILTROS_MES, {}, buscar.strip(), fecha)
 
 
+def _a_reimprimir(del_word: list[Oferta], del_excel: list[Oferta], dia: date) -> list[Oferta]:
+    """Ofertas vigentes hoy cuyo precio pasó al regular de Zafiro (Edu, 29/12/2026): el cartel impreso con el precio del
+    Excel quedó distinto. Primero las que dicen MENOS de lo que cobra la caja, de mayor a menor diferencia."""
+    vistos, lista = set(), []
+    for o in del_word + del_excel:
+        if o.oferta_excel is None or o.precio_oferta is None or abs(o.precio_oferta - o.oferta_excel) < 0.01:
+            continue
+        if not (o.desde and o.hasta and o.desde <= dia <= o.hasta):
+            continue
+        clave = ofertas.solo_digitos(o.codigo).lstrip("0") or f"{o.producto} {o.presentacion}"
+        if clave not in vistos:
+            vistos.add(clave)
+            lista.append(o)
+    return sorted(lista, key=lambda o: (o.precio_oferta <= o.oferta_excel, -(o.precio_oferta - o.oferta_excel)))
+
+
+def _reimprimir(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
+    """🖨️ Carteles para reimprimir (Edu, 29/12/2026): lo vigente hoy que tiene un precio distinto al del cartel que se
+    imprimió con el Excel de comercial. Primero los que dicen menos de lo que cobra la caja."""
+    dia = hoy()
+    lista = _a_reimprimir(del_word, del_excel, dia)
+    with _caja(f"🖨️ Carteles para reimprimir · {zafiro.cruce_vigente(dia) or dia:%d/%m}"):
+        if not lista:
+            st.success("No hay carteles para reimprimir: los precios coinciden con Zafiro. 🎉")
+            return
+        menos = [o for o in lista if o.precio_oferta > o.oferta_excel]
+        st.markdown(f"**{len(lista)} cartel(es)** con otro precio que el impreso. "
+                    f"**{len(menos)}** dicen **menos** de lo que cobra la caja: esos primero.")
+        for i, o in enumerate(lista):
+            dice = "menos" if o.precio_oferta > o.oferta_excel else "más"
+            with st.container(key=f"reimp_fila_{i}"):
+                st.markdown(f"**{o.producto} {o.presentacion}**".strip().replace("$", "\\$")
+                            + f"  \n❌ Cartel dice {plata_md(o.oferta_excel)} (regular {plata_md(o.precio_excel)})"
+                            f"  \n✅ Tiene que decir {plata_md(o.precio_oferta)} (regular {plata_md(o.precio)}) · dice {dice}")
+                if o.codigo:
+                    _copiar_codigos(st, o, f"reimp_{i}")
+        st.markdown("#### 🖨️ Imprimir")
+        _elegir_uno_por_uno("rigen", lista, carteles.GRUPOS_MES, FILTROS_MES, {}, "", dia)
+
+
 def _vencen_info(del_word: list[Oferta], del_excel: list[Oferta]) -> date | None:
     """La fecha de vencimiento más reciente de la semana (la del botón), o None si no hay."""
     return max(_vencen_por_fecha(del_word, del_excel, hoy()), default=None)
@@ -2919,6 +2959,7 @@ HERRAMIENTAS = [
     ("rigen", "🆕", "Ofertas que rigen desde mañana", "La tanda nueva, para preparar los carteles", "#00897B"),  # Edu, 14/12/2026
     ("vencen", "⏰", "Carteles que vencen", "Los de hoy, para retirar", "#5D4037"),  # Edu, 14/12/2026
     ("cambiosz", "💲", "Cambios de precio de Zafiro", "Los precios que cambiaron, con la fecha en que se cargaron", "#3949AB"),  # Edu, 26/12/2026
+    ("reimprimir", "🖨️", "Carteles para reimprimir", "El precio del cartel cambió", "#C62828"),  # Edu, 29/12/2026
     ("suben", "📈", "Precios que suben", "Sacar el cartel viejo y poner el nuevo", "#B26A00"),  # Edu, 14/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
@@ -3137,9 +3178,9 @@ ESTILO_RELOJ_Y_ASISTENTE = """<style>
 .st-key-consultas .st-key-encabezado_asistente [style*=".85rem"] { display: none !important; }
 /* PC (Edu, 27/12/2026): reloj y QR a la izquierda y el Asistente (encabezado, buscador y accesos rápidos) a su derecha, en vez de
    debajo: la tarjeta se achica a la mitad y el escáner entra sin deslizar. En el celular sigue como estaba (uno debajo del otro). */
-[data-testid="stMainBlockContainer"] { container-type: inline-size; container-name: bloque; }
-@container bloque (min-width: 480px) { .st-key-consultas { column-gap: 1.6rem; } }
-@container bloque (min-width: 880px) {
+@media (min-width: 1100px) { .st-key-consultas { column-gap: 1.6rem; } }
+/* Ojo: NO usar container-type en un ancestro: vuelve "relativo" todo lo que es position: fixed (ofertas del QR, calculadora, chat) */
+@media (min-width: 1100px) {
   /* Edu, 28/12/2026: reloj a la izquierda, Asistente con la búsqueda en el medio y QR a la derecha, con aire entre los tres. */
   .st-key-consultas { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 2rem; align-items: center; align-content: center; }
   .st-key-consultas > :has(> .st-key-reloj_visible) { grid-column: 1; grid-row: 1 / span 4; }
@@ -4806,6 +4847,13 @@ def _inicio(con_fotos: bool = False) -> None:
         else:  # primero y con la fecha: así se ve (Edu, 14/12/2026)
             etiqueta = _etiqueta_rigen(info_rigen, hoy())
             resto = [(c, i, etiqueta, a, col) if c == "rigen" else (c, i, n, a, col) for c, i, n, a, col in resto]
+        cruce = zafiro.cruce_vigente(hoy())  # cada cruce con Zafiro tiene su botón con fecha, una semana (Edu, 29/12/2026)
+        n_reimp = len(_a_reimprimir(*listas(), hoy())) if cruce else 0
+        if n_reimp:
+            resto = [(c, i, f"Reimprimir carteles · {cruce:%d/%m}", f"{n_reimp} con otro precio, primero los que dicen menos", col)
+                     if c == "reimprimir" else (c, i, n, a, col) for c, i, n, a, col in resto]
+        else:
+            resto = [h for h in resto if h[0] != "reimprimir"]
         if zafiro.cargas():  # el botón dice cuándo se cargaron los últimos cambios (Edu, 26/12/2026)
             rotulo = zafiro.rotulo_carga(zafiro.cargas()[0])
             resto = [(c, i, n, rotulo, col) if c == "cambiosz" else (c, i, n, a, col) for c, i, n, a, col in resto]
@@ -4905,6 +4953,7 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "vencen": lambda: _vencen(del_word, del_excel), "suben": lambda: _suben(del_excel),
         "rigen": lambda: _rigen(del_word, del_excel),
         "cambiosz": _cambios_zafiro,
+        "reimprimir": lambda: _reimprimir(del_word, del_excel),
         "confirmar": _lista_a_confirmar,
         "sinprecio": lambda: _productos_sin_precio(del_word, del_excel),
         "agregar": _agregar_articulo,

@@ -217,3 +217,39 @@ def test_osde_panales_tope_de_180():
         hallados = [i for i in instructivos.buscar(lista, q, date(2026, 12, 27)) if "pañales" in i.titulo]
         assert hallados and "180" in hallados[0].texto, q
     assert not any("pañales" in i.titulo for i in instructivos.buscar(lista, "pañales", date(2026, 12, 27)))  # solo con OSDE
+
+
+def test_iosep_insulinas_se_encuentra_por_coseguro_complemento_y_cierre():
+    from datetime import date
+
+    lista = instructivos.leer()
+    for q in ("iosep insulinas", "iosep coseguro", "complemento iosep", "cierre iosep insulinas", "opf"):
+        hallados = [i for i in instructivos.buscar(lista, q, date(2026, 12, 28)) if "Plan Insulinas" in i.titulo]
+        assert hallados and "$15.000" in hallados[0].texto and "Coseguro Crédito Iosep" in hallados[0].texto, q
+
+
+def test_instructivos_se_buscan_en_singular_plural_y_con_palabras_de_relleno():
+    from datetime import date
+
+    lista = instructivos.leer()
+    hoy = date(2026, 12, 28)
+
+    def hay(q, parte):
+        return any(parte in i.titulo for i in instructivos.buscar(lista, q, hoy))
+
+    assert hay("instructivo iosep insulina", "Plan Insulinas")  # con "instructivo" adelante
+    assert hay("insulinas iosep", "Plan Insulinas")  # otro orden, plural
+    assert hay("cómo cargo el bono megalabs", "Megalabs")
+    assert hay("vale de entrega", "Vales de entrega")  # "vales" = "vale"
+    assert hay("tiras ospe", "OSPE") and hay("ospe tiras", "OSPE")
+    assert not instructivos.buscar(lista, "tafirol", hoy) and not instructivos.buscar(lista, "instructivo", hoy)
+
+
+def test_instructivo_obra_y_producto_juntos_sale_directo():
+    """"iosep insulinas" (obra + producto) tiene que mostrar el instructivo, no solo la cobertura."""
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60).run()
+    at.text_input(key="consulta_txt").input("iosep insulinas")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert any("Instructivo" in m.value and "Insulinas" in m.value for m in at.markdown)
