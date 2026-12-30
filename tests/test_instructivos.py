@@ -290,3 +290,10 @@ def test_ortega_camiones_rige_desde_el_1_de_enero():
     r = instructivos.buscar(lista, "ortega camiones", date(2026, 12, 30))
     assert r and "Rige desde el 01/01/2027" in r[0].aviso(date(2026, 12, 30))
     assert "tope" in r[0].texto.lower() and "⚠️" in r[0].texto
+
+
+def test_omint_se_recibe_y_se_valida_por_zafiro():
+    from datetime import date
+    from lector import instructivos
+    r = instructivos.buscar(instructivos.leer(), "omint", date(2026, 12, 30))
+    assert r and "directo por Zafiro" in r[0].titulo and "Ctrl+V" in r[0].texto
