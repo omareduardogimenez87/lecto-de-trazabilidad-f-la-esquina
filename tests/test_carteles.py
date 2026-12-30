@@ -1609,3 +1609,16 @@ def test_carteles_se_imprimen_agrupados_por_rubro_y_nombre():
     assert orden == ["ALFA", "BETA", "ZETA", "SIN RUBRO"]
     html = carteles.html_a4([sin] + lista, 3)
     assert html.index("ALFA") < html.index("BETA") < html.index("ZETA") < html.index("SIN RUBRO")
+
+
+def test_a4_franja_con_el_rubro_antes_de_cada_rubro_y_sin_franja_con_un_solo_cartel():
+    """Edu (30/12/2026): en el A4, una franja angosta con el nombre del rubro antes de cada rubro; con un solo cartel, sin franja."""
+    from datetime import date
+    d, h = date(2026, 12, 15), date(2027, 1, 3)
+    mk = lambda n, c, r: carteles.cartel_de(carteles.Oferta("x", n, "", c, "X", "Descuento", 0.5, 1000.0, d, h, "", 500.0, rubro=r))
+    lista = [mk("ALFA", "7790000000011", "Capilares"), mk("BETA", "7790000000028", "Capilares"), mk("GAMMA", "7790000000035", "Leches")]
+    html = carteles.html_a4(lista, 3)
+    html = html[html.index("<body"):]  # sin el CSS (lleva la letra incluida)
+    assert html.count('<div class="franja">') == 2
+    assert html.index('<div class="franja">Capilares') < html.index("ALFA") < html.index("BETA") < html.index('<div class="franja">Otros')
+    assert '<div class="franja">' not in carteles.html_a4(lista[:1], 3)

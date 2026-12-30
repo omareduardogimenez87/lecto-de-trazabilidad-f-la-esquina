@@ -13,6 +13,7 @@ Los 3x2 y "2da unidad" todavía no tienen modelo: no se imprimen.
 
 from __future__ import annotations
 
+import html as html_lib
 import copy
 import io
 import zipfile
@@ -611,11 +612,30 @@ def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "comerci
                  f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}")
     ancho = ANCHO_CARTEL * _MM_POR_DXA
     zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
-    n = len(carteles)  # cada línea se dibuja una sola vez: arriba y a la izquierda de cada cartel; abajo y a la derecha solo en el borde
-    celdas = "".join(f'<div class="celda"><div class="cartel{" abajo" if i + por_renglon >= n else ""}'
-                     f'{" derecha" if (i + 1) % por_renglon == 0 or i == n - 1 else ""}">'
-                     f'{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>'
-                     for i, c in enumerate(carteles))
+    # Edu 30/12: antes de cada rubro, una franja angosta de lado a lado con su nombre (con un solo cartel, sin franja).
+    # Cada línea se dibuja una sola vez: arriba y a la izquierda de cada cartel; abajo y a la derecha solo en el borde.
+    con_franja = len(carteles) > 1
+    grupos_r = []
+    for c in carteles:
+        nombre = c.rubro if c.rubro else "Otros"
+        if grupos_r and grupos_r[-1][0] == nombre:
+            grupos_r[-1][1].append(c)
+        else:
+            grupos_r.append((nombre, [c]))
+    celdas = ""
+    for g, (nombre, lista) in enumerate(grupos_r):
+        if con_franja:
+            celdas += f'<div class="franja">{html_lib.escape(nombre)}</div>'
+        m = len(lista)
+        ultimo = g == len(grupos_r) - 1
+        for j, c in enumerate(lista):
+            en_ultima_fila = j >= ((m - 1) // por_renglon) * por_renglon
+            # abajo solo donde no hay otro cartel; si sigue otra franja, su línea de arriba es la de abajo
+            abajo = j + por_renglon >= m and (not en_ultima_fila or ultimo or not con_franja)
+            sin_arriba = con_franja and j < por_renglon  # la línea de arriba es la de abajo de la franja
+            derecha = (j + 1) % por_renglon == 0 or j == m - 1
+            celdas += (f'<div class="celda"><div class="cartel{" abajo" if abajo else ""}{" derecha" if derecha else ""}{" sintop" if sin_arriba else ""}">'
+                       f'{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>')
     script = """<script>
 function ajustar() {
   document.querySelectorAll('.cartel p.grande').forEach(p => {
@@ -639,6 +659,9 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 .hoja {{ display: grid; grid-template-columns: repeat({por_renglon}, {ancho * zoom:.2f}mm); justify-content: center; }}
 .celda {{ break-inside: avoid; page-break-inside: avoid; }}
 /* Edu 30/12: los 4 lados de todos los carteles con la misma línea de puntos para cortar; entre vecinos, una sola línea compartida */
+.franja {{ grid-column: 1 / -1; break-after: avoid; break-inside: avoid; text-align: center; font: bold 11pt Arial, sans-serif;
+          text-transform: uppercase; padding: 0.6mm 2mm; border: 0.3mm dashed #000; background: #fff; }}
+.cartel.sintop {{ border-top: 0; }}
 .cartel.abajo {{ border-bottom: 0.3mm dashed #000; }}
 .cartel.derecha {{ border-right: 0.3mm dashed #000; }}
 .cartel {{ zoom: {zoom:.3f}; }}
