@@ -46,6 +46,7 @@ from lector import afinar, coincidencia, frases, pedidos_asistente
 from lector import codigos_operacion
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, venta_libre, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
 import animaciones_carga
+import busqueda_animada
 import animacion
 import en_linea
 import instaladores_ui
@@ -4812,6 +4813,9 @@ if consultas.ARCHIVO.exists():
                     key=f"foto_consulta_{st.session_state['ronda_foto_consulta']}",
                 )
         lugar_buscado = st.empty()  # "Resultados de: …" debajo de la fila del buscador
+        lugar_nombre = st.empty()  # dato oculto con el nombre del producto para la animación de "buscando" (30/12/2026)
+        if pregunta.strip():
+            lugar_nombre.markdown(busqueda_animada.marca_nombre(pregunta), unsafe_allow_html=True)
         # 🧹 Limpiar búsqueda (escondido): lo toca la ✕ de la caja cuando hay algo a la vista.
         hay_algo = bool(pregunta.strip() or st.session_state.get("consulta_txt", "").strip()
                         or st.session_state.get("consulta_cat") or foto_consulta_archivo is not None
@@ -5265,6 +5269,8 @@ if consultas.ARCHIVO.exists():
                 col_btn.form_submit_button("🔎", key="btn_buscar", use_container_width=True, help="Buscar",
                                            on_click=nueva_busqueda)
         components.html(SCRIPT_PEGAR, height=0)
+        components.html(busqueda_animada.script_html(), height=0)  # borra lo anterior y anima mientras busca (30/12/2026)
+        lugar_nombre.empty()
         if desde_caja and borrar_caja:
             # Pedido de Edu (5/12): un ícono claro al lado de "Resultados de" que borra todo de una.
             with lugar_buscado.container(key="fila_resultados"):
