@@ -1676,3 +1676,14 @@ def test_campanita_de_cruce_y_escaneado_sin_precio(tmp_path, monkeypatch):
     registro._anotar_sin_precio("7790001", "PRODUCTO X", "Johana")
     df = registro.leer_sin_precio()
     assert list(df["codigo"]) == ["7790001"] and df["usuario"][0] == "Johana"
+
+
+def test_aviso_de_precios_para_quien_no_tiene_precios():
+    """Edu (30/12/2026): el equipo sin Gestión de Precios recibe el aviso como texto, una vez por carga."""
+    import datetime
+    import novedades
+    hoy = datetime.date(2026, 12, 29)
+    av = novedades.avisos(["modo_trazabilidad"], False, [], hoy)
+    assert av["aviso_precios"] == ("cruce:2026-12-29",)
+    assert "modo_precios" not in av
+    assert "aviso_precios" not in novedades.avisos(["modo_precios"], False, [], hoy)

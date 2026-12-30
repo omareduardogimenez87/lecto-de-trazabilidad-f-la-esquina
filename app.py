@@ -5343,6 +5343,10 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
     with st.sidebar:
         st.markdown("### ☰ Menú")
         _campanitas()
+        _aviso_p = novedades.texto_aviso_precios(consultas.hoy_argentina())
+        if _aviso_p:
+            st.info(_aviso_p)
+            st.button("✔ Visto", key="aviso_precios_visto", on_click=novedades.marcar_visto, args=("aviso_precios",))
         st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_precios() + estilo_menu_angosto(), unsafe_allow_html=True)
         if not LINK_MOSTRADOR and not WEB_LINK:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
             st.button(f"{IC['inicio']} Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")

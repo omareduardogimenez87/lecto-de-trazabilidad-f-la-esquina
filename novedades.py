@@ -107,6 +107,8 @@ def avisos(secciones: list[str], es_german: bool, ofertas, hoy) -> dict[str, tup
                 novedades["modo_marcaje"] = (f"salida:{ahora.strftime('%Y-%m-%d')}",)
         except Exception:
             pass
+    if "modo_precios" not in secciones:  # Edu, 30/12/2026: el equipo sin Precios igual se entera (solo texto, sin enlace)
+        novedades["aviso_precios"] = cruce_de_precios(hoy)
     if "modo_precios" in secciones:
         novedades["modo_precios"] = cruce_de_precios(hoy) + ofertas_del_dia(ofertas, hoy) + cambios_de_precio_hoy() + zafiro_cargado_hoy()
     return {clave: ids for clave, ids in novedades.items() if ids}
@@ -142,3 +144,18 @@ def con_campanita(nombre: str, clave: str, con_numero: bool = True) -> str:
     if not n:
         return nombre
     return f"{nombre} {CAMPANITA} {n}" if con_numero else f"{nombre} {CAMPANITA}"
+
+
+def texto_aviso_precios(hoy) -> str:
+    """"🔔 Cambiaron los precios · 29/12" para quien no tiene Gestión de Precios; vacío si no hay o ya lo vio."""
+    if not sin_ver("aviso_precios"):
+        return ""
+    ids = _actuales().get("aviso_precios", ())
+    fecha = ids[0].split(":", 1)[1] if ids else ""
+    try:
+        from datetime import date
+
+        d = date.fromisoformat(fecha)
+        return f"{CAMPANITA} Cambiaron precios de ofertas · {d:%d/%m}. Hay carteles nuevos para imprimir."
+    except ValueError:
+        return f"{CAMPANITA} Cambiaron precios de ofertas."
