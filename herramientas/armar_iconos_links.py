@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 RAIZ = Path(__file__).resolve().parent.parent
 # archivo: (color de fondo, rótulo)
 LINKS = {
-    "mostrador": ((123, 63, 160), "MOSTRADOR"),            # violeta
+    "mostrador": ((154, 205, 50), "MOSTRADOR"),            # verde lima (Edu, 30/12/2026: el violeta se confundía con el Turnero en la barra de Windows)
     "mostrador_web": ((30, 140, 80), "MOSTRADOR WEB"),      # verde
     "caja": ((240, 125, 30), "CAJA"),                        # naranja (Edu, 26/12/2026)
     "precios_equipo_mitre": ((233, 84, 140), "PRECIOS SALÓN\n/REPO"),    # rosa (Edu, 26/12/2026)

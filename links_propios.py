@@ -176,7 +176,7 @@ def datos_celular() -> dict:
 
 # Color de cada link (el mismo del ícono, herramientas/armar_iconos_links.py) y estilo de la bienvenida: letra de la web de
 # Farmacia La Esquina (parecida a Plus Jakarta Sans, a ojo; licencia libre OFL) en el color del link y con borde negro fino.
-COLORES = {"mostrador_web": "#1E8C50", "caja": "#F07D1E", "mostrador": "#7B3FA0", "planilla_trazabilidad": "#42A5F5",
+COLORES = {"mostrador_web": "#1E8C50", "caja": "#F07D1E", "mostrador": "#9ACD32", "planilla_trazabilidad": "#42A5F5",
            "consulta_clientes": "#F5BE14", "precios_equipo_mitre": "#E9548C"}
 
 
