@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import functools
 import base64
+import json
 import copy
 import dataclasses
 import html
@@ -927,8 +928,21 @@ HERRAMIENTAS_MOSTRADOR = {"escanear", "mes", "otc", "prov", "gondola", "dosx1", 
                           "reimprimir", "notas", "imprimir", "vistas"}
 
 
+# Edu, 30/12/2026: lo de control (dudosos, lista a confirmar, productos sin precio, archivo) es solo de la sesión de Omar con su
+# contraseña. El resto del equipo ve las promociones con precio, las listas para imprimir y el escáner.
+SOLO_OMAR = {"dudosos", "confirmar", "sinprecio", "archivo"}
+
+
+def _sesion_de_omar(persona: str | None = None) -> bool:
+    """La sesión es la de Omar: entró con su perfil y contraseña, o es él quien usa Gestión de Precios."""
+    return persona == "Omar" or st.session_state.get("perfil") == "Omar" or _es_omar()
+
+
 def herramienta_permitida(clave: str, persona: str | None = None) -> bool:
-    """¿Esta herramienta de Gestión de Precios se ve en la sesión actual? Siempre, salvo en ?mostrador cuando no es Omar."""
+    """¿Esta herramienta de Gestión de Precios se ve en la sesión actual? Lo de control, solo Omar (en todos los perfiles y
+    links, también entrando por la dirección directa); en ?mostrador, además, solo las de ese link."""
+    if clave in SOLO_OMAR and not _sesion_de_omar(persona):
+        return False
     if not st.session_state.get("precios_restringido") or persona == "Omar":
         return True
     return clave in HERRAMIENTAS_MOSTRADOR
@@ -1339,6 +1353,33 @@ def _dudosos(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             st.caption("☝️ Tocá tu nombre arriba, en 👤 ¿Quién sos?, para poder guardar.")
 
 
+ARCHIVO_CARGAS = Path(__file__).parent / "consultas" / "Cargas_Ofertas.json"
+BOTONES_PROMO = ("otc", "mes", "prov", "dosx1")
+
+
+def _fechas_de_carga() -> dict[str, date]:
+    """Cuándo se cargó el archivo de cada promoción ({"otc": "2026-12-10"}). Si no figura, no se muestra: no se inventa."""
+    try:
+        crudo = json.loads(ARCHIVO_CARGAS.read_text(encoding="utf-8"))
+        return {k: date.fromisoformat(v) for k, v in crudo.items()}
+    except (OSError, ValueError):
+        return {}
+
+
+def fechas_boton(clave: str) -> tuple[str, str]:
+    """(vigencia, carga) de un botón de promoción (Edu, 30/12/2026): "del 09/12 al 07/01" y "cargado el 10/12", salidas del
+    archivo cargado. Lo que el archivo no trae queda vacío."""
+    excel = listas()[1]
+    vigentes = [o for o in excel if o.vigencia(hoy()) == "vigente"]
+    por = {"otc": [o for o in vigentes if not o.origen], "mes": [o for o in vigentes if o.origen == "mes"],
+           "prov": [o for o in vigentes if o.origen == "proveedores"],
+           "dosx1": [o for o in vigentes if carteles.va_en_2x1(o)]}.get(clave, [])
+    per = carteles.periodo(por) if por else None
+    vigencia = f"del {per[0]:%d/%m} al {per[1]:%d/%m}" if per else ""
+    carga = _fechas_de_carga().get(clave)
+    return vigencia, (f"cargado el {carga:%d/%m}" if carga else "")
+
+
 def botones_del_dia() -> dict[str, tuple[str, str]]:
     """Los botones con la fecha del cruce con Zafiro que hoy tienen algo (Edu, 29/12/2026): {clave: (nombre, descripción)}.
     Van arriba de todo en Gestión de Precios y en el ☰. Los que no tienen nada no aparecen."""
@@ -1351,7 +1392,7 @@ def botones_del_dia() -> dict[str, tuple[str, str]]:
             salida["reimprimir"] = (f"Ofertas que subieron de precio · {cruce:%d/%m}",
                                     f"{n_reimp} con el cartel viejo: primero los que dicen menos de lo que cobra la caja")
         n_dud = len(zafiro.dudosas_vigentes(sum(todas, []), hoy()))
-        if n_dud:
+        if n_dud and _sesion_de_omar():  # los dudosos los confirma solo Omar (Edu, 30/12/2026)
             salida["dudosos"] = (f"Dudosos a confirmar · {cruce:%d/%m}", f"{n_dud} para elegir: Excel o Zafiro")
     return salida
 
@@ -5013,8 +5054,7 @@ def _inicio(con_fotos: bool = False) -> None:
                   use_container_width=True, on_click=_ir_a, args=("escanear",))
     st.markdown("### ¿Qué querés hacer?")
     with st.container(key="herramientas_precios"):
-        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON and herramienta_permitida(h[0], _nombre_corto())
-                 and (h[0] not in ("confirmar", "sinprecio", "archivo") or _es_omar())]
+        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON and herramienta_permitida(h[0], _nombre_corto())]
         info_vencen = _vencen_info(*listas())
         info_rigen = _rigen_info(*listas())
         if info_rigen is None:
@@ -5042,8 +5082,10 @@ def _inicio(con_fotos: bool = False) -> None:
                 "mes": [o for o in _excel if o.origen == "mes" and o.vigencia(hoy()) == "vigente"],
                 "prov": [o for o in _excel if o.origen == "proveedores" and o.vigencia(hoy()) == "vigente"]}
         _per = {c: carteles.periodo(l) for c, l in _vig.items() if l}
-        resto = [(c, i, n, f"{a} · del {carteles.dia_mes(_per[c][0])} al {carteles.dia_mes(_per[c][1])}", col)
-                 if c in _per and _per[c] else (c, i, n, a, col) for c, i, n, a, col in resto]
+        def _con_fechas(c, a):
+            vig, carga = fechas_boton(c)
+            return " · ".join(x for x in (a, vig, carga) if x)
+        resto = [(c, i, n, _con_fechas(c, a), col) if c in BOTONES_PROMO else (c, i, n, a, col) for c, i, n, a, col in resto]
         if info_vencen is None:
             resto = [h for h in resto if h[0] != "vencen"]
         else:  # el botón dice la fecha: "Vencen hoy 14/12" o "Vencieron el 14/12" (activo una semana)

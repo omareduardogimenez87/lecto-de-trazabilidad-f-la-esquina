@@ -1522,6 +1522,8 @@ def test_cartel_de_precios_actualizados_y_boton_de_dudosos(monkeypatch):
     abrir(at, "modo_precios").run()
     assert any(zafiro.cartel_actualizado() in m.value for m in at.markdown)  # debajo del botón
     elegir_quien(at)
+    assert not any(b.key == "herr_dudosos" for b in at.button)  # Edu, 30/12: los dudosos, solo la sesión de Omar
+    elegir_quien(at, "Omar")
     assert any(b.key == "herr_dudosos" and "29/12" in b.label for b in at.button)
     herramienta(at, "dudosos")
     assert not at.exception
@@ -1535,8 +1537,11 @@ def test_boton_ofertas_que_subieron_sale_en_el_menu_lateral_arriba_de_todo(monke
     import datetime
     import seccion_precios
     monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
+    monkeypatch.setattr(seccion_precios, "_sesion_de_omar", lambda persona=None: True)
     dia = seccion_precios.botones_del_dia()
     assert dia["reimprimir"][0] == "Ofertas que subieron de precio · 29/12" and "dudosos" in dia
+    monkeypatch.undo()
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["clave_app"] = "mitre123"; at.secrets["entran_todos_los_perfiles"] = True
     at.secrets["fotos_tienda"] = False
@@ -1645,3 +1650,15 @@ def test_otros_se_ubican_por_tipo_o_van_a_otras_marcas_solo_para_imprimir():
     assert rubros.rubro_para_imprimir(mk("COLGATE CEP TWIST MEDIO X3", "Colgate", "mes")) == "Higiene bucal"
     assert rubros.rubro_para_imprimir(mk("ZZZ QQQ", "Zeta")) == "Otras marcas"
     assert rubros.rubro(mk("ZZZ QQQ", "Zeta")) == "Otros"  # lo que ven los clientes no cambia
+
+
+def test_lo_de_control_es_solo_de_la_sesion_de_omar(monkeypatch):
+    """Edu (30/12/2026): Dudosos, Lista a confirmar, Productos sin precio y Archivo solo en la sesión de Omar con su contraseña;
+    el resto no los ve en ningún lado (menú, ☰, atajos ni entrando por la dirección directa)."""
+    import seccion_precios
+    for clave in seccion_precios.SOLO_OMAR:
+        assert not seccion_precios.herramienta_permitida(clave, "Johana")
+        assert seccion_precios.herramienta_permitida(clave, "Omar")
+    for clave in ("mes", "otc", "prov", "dosx1", "escanear", "reimprimir", "rigen"):
+        assert seccion_precios.herramienta_permitida(clave, "Johana")
+    assert "dudosos" not in seccion_precios.botones_del_dia()

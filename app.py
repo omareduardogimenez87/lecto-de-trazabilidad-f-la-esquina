@@ -1616,7 +1616,9 @@ def _menu_de_planilla() -> None:
                 for _h in _herr_pl:
                     if _h[0] in seccion_precios.SIN_BOTON or not seccion_precios.herramienta_permitida(_h[0], _quien_pl):
                         continue
-                    st.button(f"{_h[1]} {(_del_dia_pl[_h[0]][0] if _h[0] in _del_dia_pl else _h[2]).replace(chr(0x200b), '')}", key=f"menu_herr_pl_{_h[0]}",
+                    st.button(f"{_h[1]} {(_del_dia_pl[_h[0]][0] if _h[0] in _del_dia_pl else _h[2]).replace(chr(0x200b), '')}"
+                              + (f" · {seccion_precios.fechas_boton(_h[0])[0]}" if _h[0] in seccion_precios.BOTONES_PROMO and seccion_precios.fechas_boton(_h[0])[0] else ""),
+                              key=f"menu_herr_pl_{_h[0]}",
                               on_click=_ver_en_planilla, args=("precios", _h[0]), width="stretch")
                 st.button("Ver todas las herramientas", key="menu_precios_pl", on_click=_ver_en_planilla, args=("precios",), width="stretch")
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
@@ -5375,9 +5377,11 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                                         and (h[0] != "suben" or seccion_precios._suben_lista(seccion_precios.listas()[1]))),
                                        key=lambda h: h[0] not in _del_dia)
                         for _h in _herr:
-                            if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
+                            if _h[0] in seccion_precios.SIN_BOTON or not seccion_precios.herramienta_permitida(_h[0], "Omar" if PERFIL == "Omar" else None):
                                 continue
-                            st.button(f"{_h[1]} {(_del_dia[_h[0]][0] if _h[0] in _del_dia else _h[2]).replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
+                            st.button(f"{_h[1]} {(_del_dia[_h[0]][0] if _h[0] in _del_dia else _h[2]).replace(chr(0x200b), '')}"
+                                      + (f" · {seccion_precios.fechas_boton(_h[0])[0]}" if _h[0] in seccion_precios.BOTONES_PROMO and seccion_precios.fechas_boton(_h[0])[0] else ""),
+                                      key=f"menu_herr_{_h[0]}",
                                       on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
                         st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
                 elif _c == "modo_trazabilidad":  # ícono tipo código DataMatrix de la caja (Edu, 19/12/2026)
