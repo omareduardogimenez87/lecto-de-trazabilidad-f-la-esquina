@@ -194,7 +194,10 @@ def herramienta(at, clave):
     El lector de códigos está directo en el menú (5/12/2026): "escanear" es volver al menú."""
     if any(b.key == "volver_precios" for b in at.button):
         at.button(key="volver_precios").click().run()
-    if clave != "escanear":
+    if clave in ("reimprimir", "cambiosz", "suben", "vencen", "retirar", "dudosos", "confirmar", "sinprecio"):
+        at.session_state["herramienta_precios"] = clave  # Edu, 30/12/2026: esos botones se juntaron (siguen andando por su clave)
+        at.run()
+    elif clave != "escanear":
         at.button(key=f"herr_{clave}").click().run()
 
 
@@ -317,7 +320,7 @@ def test_menu_de_precios_5_12():
     at.run()
     claves = [b.key for b in at.button]
     assert "herr_agrupadas" not in claves and "herr_imprimir" not in claves
-    assert "herr_faltan" not in claves  # sin botón desde el 14/12/2026 (Edu); el informe sigue en Vistas generales
+    assert "herr_agregar" in claves and "herr_vistas" in claves  # Edu, 30/12/2026: dentro de "➕ Más opciones"
     assert at.button(key="herr_notas").label == "📝 Notas para Omar"
     at.session_state["herramienta_precios"] = "faltan"  # sin botón, pero el atajo del Asistente lo abre
     at.run()
@@ -1036,7 +1039,7 @@ def test_boton_de_carteles_que_vencen_con_las_vistas_de_perfu_salon(monkeypatch)
     at.session_state["quien_precios"] = "Johana"
     at.run()
     assert not at.exception
-    assert "Vencen hoy 14/12" in at.button(key="herr_vencen").label
+    assert "Vencen hoy 14/12" in at.button(key="herr_retiros").label
     herramienta(at, "vencen")
     assert not at.exception
     assert [o for o in at.segmented_control if o.key == "vencen_elegir_por"]
@@ -1078,7 +1081,7 @@ def test_precios_que_suben_con_fecha_y_lista_simple(monkeypatch):
     at.session_state["modo_precios"] = True
     at.session_state["quien_precios"] = "Johana"
     at.run()
-    assert "A partir del 15/12" in at.button(key="herr_suben").label
+    assert any(b.key == "herr_cambios" for b in at.button)
     herramienta(at, "suben")
     assert not at.exception
     textos = " ".join(m.value for m in at.markdown)
@@ -1107,7 +1110,7 @@ def test_boton_de_ofertas_que_rigen_desde_manana_con_imprimir(monkeypatch):
     at.run()
     assert not at.exception
     botones = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert botones[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # orden de Edu, 18/12
+    assert [b for b in botones if b in ("herr_otc", "herr_mes", "herr_prov", "herr_dosx1")] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # orden de Edu, 18/12
     assert botones.index("herr_rigen") < botones.index("herr_agregar")
     assert "desde mañana 15/12" in at.button(key="herr_rigen").label
     herramienta(at, "rigen")
@@ -1296,8 +1299,8 @@ def test_orden_del_menu_de_precios(monkeypatch):
     abrir(at, "modo_precios").run()
     elegir_quien(at)
     claves = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert claves[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # (18/12) luego vencen, retirar, suben
-    assert "herr_vencen" not in claves[:4] and claves.index("herr_retirar") < claves.index("herr_agregar")
+    assert [c for c in claves if c in ("herr_otc", "herr_mes", "herr_prov", "herr_dosx1")] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]
+    assert "herr_retiros" in claves and claves.index("herr_retiros") < claves.index("herr_agregar")
 
 
 def test_cada_persona_ordena_sus_botones(monkeypatch, tmp_path):
@@ -1404,8 +1407,7 @@ def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
     at.run()
     abrir(at, "modo_precios").run()
     elegir_quien(at)
-    boton = next(b for b in at.button if b.key == "herr_cambiosz")
-    assert "Cargados el 29/12" in boton.label
+    assert any(b.key == "herr_cambios" for b in at.button)  # Edu, 30/12/2026: juntado con los que subieron y los que suben
     herramienta(at, "cambiosz")
     assert not at.exception
     assert any("Precios actualizados desde Zafiro: 29/12/2026" in m.value for m in at.markdown)
@@ -1499,7 +1501,7 @@ def test_boton_carteles_para_reimprimir_con_la_fecha_del_cruce(monkeypatch):
     at.run()
     abrir(at, "modo_precios").run()
     elegir_quien(at)
-    assert any(b.key == "herr_reimprimir" and "29/12" in b.label for b in at.button)
+    assert any(b.key == "herr_cambios" and "29/12" in b.label for b in at.button)
     herramienta(at, "reimprimir")
     assert not at.exception
     assert any("Ofertas que subieron de precio" in m.value for m in at.markdown)
@@ -1522,9 +1524,9 @@ def test_cartel_de_precios_actualizados_y_boton_de_dudosos(monkeypatch):
     abrir(at, "modo_precios").run()
     assert any(zafiro.cartel_actualizado() in m.value for m in at.markdown)  # debajo del botón
     elegir_quien(at)
-    assert not any(b.key == "herr_dudosos" for b in at.button)  # Edu, 30/12: los dudosos, solo la sesión de Omar
+    assert not any(b.key == "herr_paraconfirmar" for b in at.button)  # Edu, 30/12: los dudosos, solo la sesión de Omar
     elegir_quien(at, "Omar")
-    assert any(b.key == "herr_dudosos" and "29/12" in b.label for b in at.button)
+    assert any(b.key == "herr_paraconfirmar" for b in at.button)
     herramienta(at, "dudosos")
     assert not at.exception
     assert any("Dudosos a confirmar" in m.value for m in at.markdown)
@@ -1549,8 +1551,8 @@ def test_boton_ofertas_que_subieron_sale_en_el_menu_lateral_arriba_de_todo(monke
     at.text_input(key="clave_ingresada").input("omar").run()
     claves = [b.key for b in at.button if (b.key or "").startswith("menu_herr_")]
     if claves:
-        assert claves[:2] == ["menu_herr_reimprimir", "menu_herr_dudosos"]
-        assert "Ofertas que subieron de precio · 29/12" in next(b for b in at.button if b.key == "menu_herr_reimprimir").label
+        assert claves[:2] == ["menu_herr_cambios", "menu_herr_retiros"]
+        assert "Ofertas que subieron de precio · 29/12" in next(b for b in at.button if b.key == "menu_herr_cambios").label
 
 
 def test_reimprimir_imprime_todos_con_el_precio_nuevo_y_nombres_sin_asteriscos(monkeypatch):

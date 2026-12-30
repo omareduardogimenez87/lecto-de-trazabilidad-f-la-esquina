@@ -932,12 +932,12 @@ def _agregar_articulo() -> None:
 # Edu, 29/12/2026: en ?mostrador (Silvia, Yessi y demás) Gestión de Precios trae escáner, ofertas, carteles, reimprimir,
 # carteles a retirar y cambios de precio. Lo que confirma o cambia precios para todos queda solo para Omar.
 HERRAMIENTAS_MOSTRADOR = {"escanear", "mes", "otc", "prov", "gondola", "dosx1", "rigen", "vencen", "retirar", "suben", "cambiosz",
-                          "reimprimir", "notas", "imprimir", "vistas"}
+                          "reimprimir", "notas", "imprimir", "vistas", "cambios", "retiros"}
 
 
 # Edu, 30/12/2026: lo de control (dudosos, lista a confirmar, productos sin precio, archivo) es solo de la sesión de Omar con su
 # contraseña. El resto del equipo ve las promociones con precio, las listas para imprimir y el escáner.
-SOLO_OMAR = {"dudosos", "confirmar", "sinprecio", "archivo"}
+SOLO_OMAR = {"dudosos", "confirmar", "sinprecio", "archivo", "paraconfirmar"}
 
 
 def _sesion_de_omar(persona: str | None = None) -> bool:
@@ -3194,12 +3194,87 @@ HERRAMIENTAS = [
     ("suben", "📈", "Precios que suben", "Sacar el cartel viejo y poner el nuevo", "#B26A00"),  # Edu, 14/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
+    # Edu, 30/12/2026: menú más corto. Los botones repetidos se juntan en uno con solapas (siguen andando por su clave).
+    ("cambios", "🔺", "Precios que cambiaron", "Subieron, cambios de Zafiro y los que suben", "#C62828"),
+    ("retiros", "⚠️", "Carteles a retirar", "Los que vencen y los que ya vencieron", "#D64545"),
+    ("paraconfirmar", "📝", "Para confirmar", "Dudosos, lista a confirmar y sin precio", "#EF6C00"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
 
 
 # Edu (14/12/2026): se sacó el botón "📋 Precios que faltan" (el informe sigue en 🗒️ Vistas generales y en el Asistente).
-SIN_BOTON = {"faltan"}
+# Edu, 30/12/2026: los juntados y los de "Más opciones" ya no llevan botón propio en el menú (siguen andando por su clave).
+AGRUPADAS = {"reimprimir": "cambios", "cambiosz": "cambios", "suben": "cambios", "vencen": "retiros", "retirar": "retiros",
+             "dudosos": "paraconfirmar", "confirmar": "paraconfirmar", "sinprecio": "paraconfirmar"}
+MAS_OPCIONES = ("vistas", "faltan", "agregar")
+SIN_BOTON = {"faltan"} | set(AGRUPADAS) | set(MAS_OPCIONES)
+SOLAPAS = {"cambios": (("reimprimir", "🔺 Subieron de precio"), ("cambiosz", "💲 Cambios de Zafiro"), ("suben", "📈 Los que suben")),
+           "retiros": (("vencen", "⏰ Vencen"), ("retirar", "⚠️ A retirar")),
+           "paraconfirmar": (("dudosos", "❓ Dudosos"), ("confirmar", "📝 Lista a confirmar"), ("sinprecio", "💲 Sin precio"))}
+
+
+def solapas_disponibles(clave: str) -> list[tuple[str, str]]:
+    """Las solapas de un botón juntado que hoy tienen algo para mostrar (y que esta persona puede ver)."""
+    dia = botones_del_dia()
+    hay = {"reimprimir": "reimprimir" in dia, "dudosos": "dudosos" in dia, "cambiosz": bool(zafiro.cargas()),
+           "suben": bool(_suben_lista(listas()[1])), "vencen": _vencen_info(*listas()) is not None}
+    return [(c, r) for c, r in SOLAPAS.get(clave, ()) if hay.get(c, True) and herramienta_permitida(c, _nombre_corto())]
+
+
+def rotulo_menu(clave: str) -> tuple[str, str] | None:
+    """(nombre, ayuda) de un botón juntado, con la fecha del cruce; None si hoy no tiene nada."""
+    sol = solapas_disponibles(clave)
+    if not sol:
+        return None
+    dia = botones_del_dia()
+    if clave == "cambios":
+        return dia["reimprimir"] if "reimprimir" in dia else ("Precios que cambiaron", "Cambios de Zafiro y los que suben")
+    if clave == "retiros":
+        v = _vencen_info(*listas())
+        return (f"Carteles a retirar · {_etiqueta_vencen(v, hoy())}" if v else "Carteles a retirar"), "Los que vencen y los que ya vencieron"
+    if clave == "paraconfirmar":
+        return "Para confirmar", (dia["dudosos"][1] if "dudosos" in dia else "Dudosos, lista a confirmar y sin precio")
+    return None
+
+
+def botones_menu(persona: str | None = None) -> list[tuple[str, str, str]]:
+    """Los botones del menú ☰ de Gestión de Precios, en orden: (clave, ícono, nombre con fechas). Los juntados, con
+    su fecha; los de "Más opciones" al final (Edu, 30/12/2026)."""
+    salida = []
+    claves = ["cambios", "retiros", "paraconfirmar"] + [h[0] for h in HERRAMIENTAS
+                                                         if h[0] not in SIN_BOTON and h[0] not in SOLAPAS] + list(MAS_OPCIONES)
+    hs = {h[0]: h for h in HERRAMIENTAS}
+    for c in claves:
+        if c == "faltan" or not herramienta_permitida(c, persona):
+            continue
+        h = hs[c]
+        nombre = h[2]
+        if c in SOLAPAS:
+            r = rotulo_menu(c)
+            if r is None:
+                continue
+            nombre = r[0]
+        elif c in BOTONES_PROMO:
+            vig = fechas_boton(c)[0]
+            nombre = f"{nombre} · {vig}" if vig else nombre
+        elif c == "rigen":
+            info = _rigen_info(*listas())
+            if info is None:
+                continue
+            nombre = _etiqueta_rigen(info, hoy())
+        salida.append((c, h[1], nombre.replace("\u200b", "")))
+    return salida
+
+
+def _con_solapas(clave: str, dibujar: dict) -> None:
+    sol = solapas_disponibles(clave)
+    if not sol:
+        st.info("Por ahora no hay nada para mostrar acá.")
+        return
+    nombres = dict(sol)
+    elegido = st.segmented_control("Qué querés ver", [c for c, _ in sol], default=sol[0][0], key=f"solapa_{clave}",
+                                   format_func=lambda c: nombres[c]) or sol[0][0]
+    dibujar[elegido]()
 
 # Frasco de perfume propio (Omar, 5/12/2026: labial, esmalte y un perfume para Ofertas Proveedores/Laboratorio).
 _SVG_PERFUME = Path(__file__).parent / "imagenes" / "iconos" / "perfume.svg"
@@ -5108,9 +5183,11 @@ def _inicio(con_fotos: bool = False) -> None:
                      for c, i, n, a, col in resto]
         # Orden de Edu (18/12/2026): OTC | Perfu/Salón; Proveedores/Laboratorio | 2x1; Vencieron | Carteles a retirar;
         # Precios que suben solo y centrado; y después el resto de a dos (Rigen desde mañana va primero ahí).
+        resto = [(c, i, *(rotulo_menu(c) or (None, None)), col) if c in SOLAPAS else (c, i, n, a, col) for c, i, n, a, col in resto]
+        resto = [h for h in resto if h[2] is not None]
         por_clave = {h[0]: h for h in resto}
         filas = [[c for c in fila if c in por_clave] for fila in (
-            ("reimprimir", "dudosos"), ("otc", "mes"), ("prov", "dosx1"), ("vencen", "retirar"), ("suben",))]
+            ("cambios", "retiros"), ("otc", "mes"), ("prov", "dosx1"), ("gondola", "paraconfirmar"), ("archivo",))]
         usados = {c for fila in filas for c in fila}
         siguen = [h for h in resto if h[0] not in usados]
         siguen.sort(key=lambda h: h[0] != "rigen")  # la tanda nueva, primero entre el resto (Edu, 14/12)
@@ -5137,6 +5214,10 @@ def _inicio(con_fotos: bool = False) -> None:
             for i in range(0, len(siguen), 2):
                 for col, h in zip(st.columns(2), siguen[i:i + 2]):
                     boton(col, h)
+    with st.expander("➕ Más opciones", key="mas_opciones_precios"):  # Edu, 30/12/2026
+        for _c in MAS_OPCIONES:
+            _h = next(h for h in HERRAMIENTAS if h[0] == _c)
+            st.button(f"{_h[1]} {_h[2]}  \n*{_h[3]}*", key=f"herr_{_c}", use_container_width=True, on_click=_ir_a, args=(_c,))
     # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
     _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
@@ -5192,6 +5273,8 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
     }
+    for _k in SOLAPAS:
+        dibujar[_k] = (lambda k=_k: _con_solapas(k, dibujar))
     if abierta in dibujar and not herramienta_permitida(abierta, _nombre_corto()):
         st.info("Esta herramienta es solo de Omar.")
     elif abierta in dibujar:
