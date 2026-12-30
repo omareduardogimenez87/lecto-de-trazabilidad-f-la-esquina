@@ -70,6 +70,7 @@ def disponible() -> bool:
     return any(CARPETA.glob("Instalar *.bat"))
 
 
+ICONO = "📱"  # al lado del título del desplegable, como los demás del ☰
 STATIC = Path(__file__).parent / "static"
 
 PASOS_CELULAR = (
@@ -111,6 +112,21 @@ def pasos_para(sis: str) -> str:
     return PASOS_CELULAR
 
 
+PASOS_AQUI_ANDROID = ("**Android (Chrome)**\n1. Tocá los 3 puntitos ⋮ de Chrome (arriba a la derecha).\n"
+                      "2. Tocá **Agregar a la pantalla principal** (o **Instalar app**).\n3. Tocá **Agregar**.")
+PASOS_AQUI_IPHONE = ("**iPhone (Safari)**\n1. Tené abierta esta página en **Safari** (no en Chrome).\n"
+                     "2. Tocá el botón Compartir ⬆ → **Agregar a inicio**.\n3. Tocá **Agregar**.")
+
+
+def pasos_aqui(sis: str) -> str:
+    """Pasos para guardar ESTE link (el que ya está abierto) en la pantalla de inicio: sin "Abrir", 3 pasos."""
+    if sis == "android":
+        return PASOS_AQUI_ANDROID
+    if sis == "iphone":
+        return PASOS_AQUI_IPHONE
+    return PASOS_AQUI_ANDROID + "\n\n" + PASOS_AQUI_IPHONE
+
+
 def links_celular() -> list[tuple[str, str, str]]:
     """(clave del ícono, nombre, dirección) de cada link, la app principal primero."""
     filas = []
@@ -132,7 +148,8 @@ def menu_celular(clave: str, solo: str | None = None) -> None:
     from textos_ayuda import ayuda_oculta
     st.markdown("<style>.letra-grande { font-size: 1.05rem; line-height: 1.45; color: #263238; margin: .5rem 0 .8rem; }</style>",
                 unsafe_allow_html=True)
-    ayuda_oculta(pasos_para(sistema()))
+    if not solo:
+        ayuda_oculta(pasos_para(sistema()))
     for _c, nombre, url in links_celular():
         if solo and _c != solo:
             continue
@@ -143,9 +160,13 @@ def menu_celular(clave: str, solo: str | None = None) -> None:
                         f'<span>{nombre}</span></div>', unsafe_allow_html=True)
         else:
             st.markdown(f"**{nombre}**")
-        if solo:  # ya está en ese link: no hace falta "Abrir", solo seguir los pasos del ❓
-            st.markdown('<div class="letra-grande">Ya estás en este link. Tocá el ❓ de arriba y seguí los pasos para dejarlo '
-                        'en la pantalla de inicio de este celular.</div>', unsafe_allow_html=True)
+        if solo == "consulta_clientes":  # el cliente no va a tocar un ❓: los 3 pasos a la vista (pedido de Edu, 30/12/2026)
+            st.markdown('<div class="letra-grande"><b>Guardalo en tu celular en 3 pasos:</b></div>', unsafe_allow_html=True)
+            st.markdown(pasos_aqui(sistema()))
+        elif solo:  # equipo: ya está en ese link, sin "Abrir"; los pasos detrás del ❓
+            ayuda_oculta(pasos_aqui(sistema()))
+            st.markdown('<div class="letra-grande">Ya estás en este link. Tocá el ❓ y seguí los pasos para dejarlo '
+                        'en la pantalla de inicio.</div>', unsafe_allow_html=True)
         else:
             st.link_button("Abrir", url, width="stretch", key=f"{clave}_abrir_{_c}")
 
@@ -195,7 +216,7 @@ def menu_instaladores(clave: str = "menu_instaladores", solo: str | None = None)
         return
     _esconder_si_ya_es_app(clave)
     solo_celular = solo == "consulta_clientes"
-    with st.expander("Instalar" if solo else "Instaladores", icon="💾", key=clave):
+    with st.expander("Instalar" if solo else "Instaladores", icon=ICONO, key=clave):
         if f"{clave}_donde" not in st.session_state:  # arranca marcado según desde dónde se entra; se cambia a mano (Edu, 27/12/2026)
             st.session_state[f"{clave}_donde"] = "Celular" if sistema() in ("android", "iphone") else "PC (Windows)"
         donde = "Celular" if solo_celular else st.session_state[f"{clave}_donde"]
