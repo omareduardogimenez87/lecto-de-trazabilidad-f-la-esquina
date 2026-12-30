@@ -13,6 +13,7 @@ Los 3x2 y "2da unidad" todavía no tienen modelo: no se imprimen.
 
 from __future__ import annotations
 
+import html as html_lib
 import copy
 import io
 import zipfile
@@ -126,6 +127,7 @@ class Cartel:
     proveedor: bool = False  # acciones de proveedores: "Antes" tachado, "Ahora" y la leyenda de MI ESQUINA
     otc: bool = False  # oferta OTC de comercial: la vigencia lleva "(OTC)" (Edu, 17/12/2026)
     rubro: str = ""  # para imprimir agrupado por rubro (Edu, 30/12/2026)
+    marca: str = ""  # laboratorio o marca: ordena dentro de "Otras marcas"
 
     def vigencia(self) -> str:
         """"Oferta válida hasta el 07/01/2027" al pie (Omar, 11/12/2026): solo en los carteles de salón (no en los
@@ -212,7 +214,7 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
                 descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
                 proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores", otc=o.otc,
-                rubro=_rubros.rubro(o))
+                rubro=_rubros.rubro_para_imprimir(o), marca=o.laboratorio or "")
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:
@@ -479,7 +481,8 @@ def grupos(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> list[list[Cart
 def por_rubro(carteles: list[Cartel]) -> list[Cartel]:
     """Edu, 30/12/2026: al imprimir, siempre agrupado por rubro y, dentro del rubro, por nombre. Sin rubro ("Otros") al
     final. Es un orden estable: las copias de un mismo cartel quedan juntas."""
-    return sorted(carteles, key=lambda c: (c.rubro in ("", "Otros"), c.rubro.lower(), c.nombre.lower()))
+    return sorted(carteles, key=lambda c: (c.rubro in ("", "Otros", "Otras marcas"), c.rubro.lower(),
+                                           c.marca.lower() if c.rubro == "Otras marcas" else "", c.nombre.lower()))
 
 
 def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_GRUPO) -> bytes:
@@ -611,11 +614,30 @@ def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "comerci
                  f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}")
     ancho = ANCHO_CARTEL * _MM_POR_DXA
     zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
-    n = len(carteles)  # cada línea se dibuja una sola vez: arriba y a la izquierda de cada cartel; abajo y a la derecha solo en el borde
-    celdas = "".join(f'<div class="celda"><div class="cartel{" abajo" if i + por_renglon >= n else ""}'
-                     f'{" derecha" if (i + 1) % por_renglon == 0 or i == n - 1 else ""}">'
-                     f'{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>'
-                     for i, c in enumerate(carteles))
+    # Edu 30/12: antes de cada rubro, una franja angosta de lado a lado con su nombre (con un solo cartel, sin franja).
+    # Cada línea se dibuja una sola vez: arriba y a la izquierda de cada cartel; abajo y a la derecha solo en el borde.
+    con_franja = len(carteles) > 1
+    grupos_r = []
+    for c in carteles:
+        nombre = c.rubro if c.rubro else "Otros"
+        if grupos_r and grupos_r[-1][0] == nombre:
+            grupos_r[-1][1].append(c)
+        else:
+            grupos_r.append((nombre, [c]))
+    celdas = ""
+    for g, (nombre, lista) in enumerate(grupos_r):
+        if con_franja:
+            celdas += f'<div class="franja">{html_lib.escape(nombre)}</div>'
+        m = len(lista)
+        ultimo = g == len(grupos_r) - 1
+        for j, c in enumerate(lista):
+            en_ultima_fila = j >= ((m - 1) // por_renglon) * por_renglon
+            # abajo solo donde no hay otro cartel; si sigue otra franja, su línea de arriba es la de abajo
+            abajo = j + por_renglon >= m and (not en_ultima_fila or ultimo or not con_franja)
+            sin_arriba = con_franja and j < por_renglon  # la línea de arriba es la de abajo de la franja
+            derecha = (j + 1) % por_renglon == 0 or j == m - 1
+            celdas += (f'<div class="celda"><div class="cartel{" abajo" if abajo else ""}{" derecha" if derecha else ""}{" sintop" if sin_arriba else ""}">'
+                       f'{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>')
     script = """<script>
 function ajustar() {
   document.querySelectorAll('.cartel p.grande').forEach(p => {
@@ -629,8 +651,53 @@ function igualar() {  // Edu 30/12: todos los carteles del mismo alto (el del m�
   const alto = Math.max(0, ...cs.map(c => c.offsetHeight));
   cs.forEach(c => c.style.height = alto + 'px');
 }
-document.addEventListener('DOMContentLoaded', () => { ajustar(); igualar(); });
-window.addEventListener('beforeprint', () => { ajustar(); igualar(); });
+function paginar() {  // Edu 30/12: ningún cartel partido entre hojas; la franja del rubro se repite arriba si el rubro sigue
+  const hoja = document.querySelector('.hoja');
+  hoja.querySelectorAll('.franja.cont').forEach(f => f.remove());
+  hoja.querySelectorAll('[data-corte]').forEach(e => { e.style.breakBefore = ''; e.removeAttribute('data-corte'); });
+  hoja.querySelectorAll('.cartel').forEach(c => c.classList.remove('abajo-corte', 'sintop-corte'));
+  const POR = __POR__, PAGINA = 277 / 25.4 * 96;  // A4 con márgenes de 10 mm
+  const hijos = [...hoja.children];
+  let y = 0, franja = null, i = 0;
+  const alto = e => e.getBoundingClientRect().height;
+  while (i < hijos.length) {
+    const e = hijos[i];
+    if (e.classList.contains('franja')) {
+      franja = e;
+      const fila = [];
+      for (let k = i + 1; k < hijos.length && fila.length < POR && hijos[k].classList.contains('celda'); k++) fila.push(hijos[k]);
+      const necesita = alto(e) + (fila.length ? alto(fila[0]) : 0);
+      if (y > 0 && y + necesita > PAGINA) {
+        e.style.breakBefore = 'page'; e.setAttribute('data-corte', 1); y = 0;
+        // la última fila de la hoja de antes necesita su línea de abajo (la de arriba de la franja queda en la otra hoja)
+        const cs = hijos.slice(0, i).filter(x => x.classList.contains('celda'));
+        const tope = cs.length ? cs[cs.length - 1].getBoundingClientRect().top : 0;
+        cs.filter(x => Math.abs(x.getBoundingClientRect().top - tope) < 2).forEach(x => x.firstElementChild.classList.add('abajo-corte'));
+      }
+      y += alto(e); i++; continue;
+    }
+    const fila = [];  // una fila: hasta POR carteles seguidos, sin pasar por la franja del rubro que sigue
+    for (let k = i; k < hijos.length && fila.length < POR && hijos[k].classList.contains('celda'); k++) fila.push(hijos[k]);
+    const h = fila.length ? alto(fila[0]) : 0;
+    if (y + h > PAGINA && y > 0) {
+      const previa = hijos.slice(Math.max(0, i - POR), i).filter(x => x.classList.contains('celda'));
+      previa.forEach(c => c.firstElementChild.classList.add('abajo-corte'));
+      let copia = null;
+      if (franja) {
+        copia = franja.cloneNode(true);
+        copia.classList.add('cont'); copia.removeAttribute('data-corte'); copia.style.breakBefore = 'page';
+        copia.setAttribute('data-corte', 1);
+        hoja.insertBefore(copia, fila[0]);
+        fila.forEach(c => c.firstElementChild.classList.add('sintop-corte'));
+      } else { fila[0].style.breakBefore = 'page'; fila[0].setAttribute('data-corte', 1); }
+      y = copia ? alto(copia) : 0;
+    }
+    y += h; i += Math.max(fila.length, 1);
+  }
+}
+function todo() { ajustar(); igualar(); paginar(); }
+document.addEventListener('DOMContentLoaded', todo);
+window.addEventListener('beforeprint', todo);
 </script>"""
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles A4</title><style>
 @page {{ size: A4 portrait; margin: 10mm; }}
@@ -639,6 +706,12 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 .hoja {{ display: grid; grid-template-columns: repeat({por_renglon}, {ancho * zoom:.2f}mm); justify-content: center; }}
 .celda {{ break-inside: avoid; page-break-inside: avoid; }}
 /* Edu 30/12: los 4 lados de todos los carteles con la misma línea de puntos para cortar; entre vecinos, una sola línea compartida */
+.franja {{ grid-column: 1 / -1; break-after: avoid; break-inside: avoid; text-align: center; font: bold 11pt Arial, sans-serif;
+          text-transform: uppercase; padding: 0.6mm 2mm; border: 0.3mm dashed #000; background: #fff; }}
+.cartel.sintop {{ border-top: 0; }}
+.cartel.sintop-corte {{ border-top: 0; }}
+.cartel.abajo-corte {{ border-bottom: 0.3mm dashed #000; }}
+@media print {{ .franja {{ break-after: avoid; }} }}
 .cartel.abajo {{ border-bottom: 0.3mm dashed #000; }}
 .cartel.derecha {{ border-right: 0.3mm dashed #000; }}
 .cartel {{ zoom: {zoom:.3f}; }}
@@ -647,7 +720,7 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 .cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
 {extra}
 @media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; }} }}
-</style></head><body><div class="hoja">{celdas}</div>{script}</body></html>"""
+</style></head><body><div class="hoja">{celdas}</div>{script.replace("__POR__", str(por_renglon))}</body></html>"""
 
 
 # ------------------------------------------------------------ PDF (para el celular)
@@ -1223,7 +1296,7 @@ def _como_se_aplica(o: Oferta) -> str:
 
 # Acciones de proveedores (Omar, 1/12/2026): misma idea, con sus propios grupos.
 GRUPOS_PROVEEDORES = {
-    "Rubro": lambda o: _rubros.rubro(o),  # deducido del nombre (Omar, 5/12/2026)
+    "Rubro": lambda o: _rubros.rubro_para_imprimir(o),  # deducido del nombre (Omar, 5/12/2026)
     "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
     "Marca o línea": lambda o: o.rubro or "—",
     "% de descuento": pct_del_mes,
@@ -1233,7 +1306,7 @@ GRUPOS_PROVEEDORES = {
 
 # 💊 Ofertas OTC (Edu, 17/12/2026): el Excel de comercial de ofertas OTC, aparte de los demás botones.
 GRUPOS_OTC = {
-    "Rubro": lambda o: _rubros.rubro(o),
+    "Rubro": lambda o: _rubros.rubro_para_imprimir(o),
     "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
     "% de descuento": pct_del_mes,
 }

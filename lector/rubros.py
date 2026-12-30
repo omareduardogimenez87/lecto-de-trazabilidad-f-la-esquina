@@ -65,3 +65,75 @@ def rubro(o: Oferta) -> str:
         if any(w.startswith(c) for w in palabras for c in claves):
             return nombre
     return OTROS
+
+
+# Edu, 30/12/2026: los productos de venta libre (Ofertas OTC) que quedaban en "Otros" se ubican por la tabla de referencia
+# (consultas/Referencia_Productos.csv, por palabras del nombre). Es una deducción, solo para agrupar e imprimir los carteles:
+# no cambia lo que ven los clientes ni las indicaciones del Asistente.
+ARCHIVO_REFERENCIA = Path(__file__).resolve().parent.parent / "consultas" / "Referencia_Productos.csv"
+
+
+@lru_cache(maxsize=2)
+def _referencias(mtime: float) -> list[tuple[list[str], str]]:
+    try:
+        with ARCHIVO_REFERENCIA.open(encoding="utf-8-sig", newline="") as f:
+            filas = list(csv.DictReader(f, delimiter=";"))
+    except OSError:
+        return []
+    return [([p for p in normalizar((r.get("palabras") or "").replace(",", " ")).split() if p], r.get("referencia") or "")
+            for r in filas]
+
+
+def referencia_por_nombre(o: Oferta) -> str:
+    """El texto de referencia del producto según su nombre ("" si no hay)."""
+    try:
+        refs = _referencias(ARCHIVO_REFERENCIA.stat().st_mtime)
+    except OSError:
+        return ""
+    nombre = [w for w in re.split(r"[^a-z0-9+]+", normalizar(f"{o.producto} {o.presentacion}")) if w]
+    for palabras, texto in refs:
+        if any(w.startswith(p) for p in palabras for w in nombre):  # palabra que empieza igual, no un pedazo cualquiera
+            return texto
+    return ""
+
+
+# Tipo de producto por palabras del nombre, para lo que aún quedaba en "Otros" (Edu, 30/12/2026). Usa los rubros que ya
+# existen y suma unos pocos de venta libre. Solo para agrupar carteles.
+TIPOS_POR_NOMBRE = [
+    ("Higiene bucal", "cepillo colgate elmex periogard close dent tp enbu enjuague kit plax"),
+    ("Higiene femenina", "always calipso doncella toa liners protectores nocturna"),
+    ("Tests y salud femenina", "test evatest mater evagina"),
+    ("Digestivos e hidratación", "mylanta uvasal pantop bagohepat agarol"),
+    ("Piel, hongos y antisépticos", "merthiolate hipoglos prurisedan"),
+    ("Gripe y tos", "bisolvon nafazolex"),
+    ("Analgésicos y antiinflamatorios", "dipifebral"),
+    ("Leches y nutrición", "nutrilon vital nido lechera apollo nutricion"),
+    ("Cuidado facial", "dermo dermablend tolerian toleriane normaderm redermic neuros pure tol"),
+    ("Higiene y bebé", "deos gillette"),
+]
+OTRAS_MARCAS = "Otras marcas"
+
+
+def rubro_e_origen(o: Oferta) -> tuple[str, str]:
+    """(rubro, cómo se asignó) para agrupar e imprimir: "rubro" (el de siempre), "referencia" (tabla de referencia por nombre),
+    "nombre" (palabras del nombre) u "otras marcas" (lo que no se reconoce va a un grupo aparte, ordenado por marca)."""
+    r = rubro(o)
+    if r != OTROS:
+        return r, "rubro"
+    if o.origen not in ("mes", "proveedores"):
+        from . import carteles  # import tardío: carteles usa este módulo
+
+        texto = referencia_por_nombre(o)
+        tipo = carteles.tipo_de_producto(o, texto) if texto else ""
+        if tipo and tipo != carteles.OTROS_OTC:
+            return tipo, "referencia"
+    palabras = [w for w in re.split(r"[^a-z0-9+]+", normalizar(f"{o.producto} {o.presentacion}")) if w]
+    for nombre, claves in TIPOS_POR_NOMBRE:
+        if any(w.startswith(c) for w in palabras for c in claves.split()):
+            return nombre, "nombre"
+    return OTRAS_MARCAS, "otras marcas"
+
+
+def rubro_para_imprimir(o: Oferta) -> str:
+    """El rubro con que se agrupan e imprimen los carteles (no cambia lo que ven los clientes ni el Asistente)."""
+    return rubro_e_origen(o)[0]
