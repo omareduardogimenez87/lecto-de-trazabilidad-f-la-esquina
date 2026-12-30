@@ -644,6 +644,13 @@ def _sumar_codigo(codigo: str) -> None:
     """Busca el código (oferta, Vale Salud, precio regular de Zafiro) y lo suma a la lista."""
     o = _oferta_de_codigo(codigo)
     n = agregar(o, codigo)
+    if (o is None or o.precio is None) and not st.session_state.get("_modo_verificador"):
+        # Edu, 30/12/2026: lo escaneado sin precio avisa y queda solo en la lista de Omar (una vez por código y sesión)
+        st.toast(f"💲 {codigo} no tiene precio: queda anotado para Omar.")
+        vistos = st.session_state.setdefault("_sin_precio_anotados", set())
+        if codigo not in vistos:
+            vistos.add(codigo)
+            registro.anotar_sin_precio(codigo, o.producto if o else "", _nombre_activo() or "")
     import time
     st.session_state["_verif_hasta"] = time.time() + 3  # el verificador muestra el último 3 segundos
     _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
@@ -3054,6 +3061,14 @@ def _productos_sin_precio(del_word: list[Oferta], del_excel: list[Oferta]) -> No
         if not _es_omar():
             st.info("Esta lista la confirma Omar.")
             return
+        try:
+            esc = registro.leer_sin_precio()
+        except Exception:
+            esc = None
+        if esc is not None and len(esc):
+            with st.expander(f"📟 Escaneados sin precio · {esc['codigo'].nunique()} códigos"):
+                st.caption("Los que se escanearon y no tenían precio. Cuando cargues el precio, dejan de ser un problema.")
+                st.dataframe(esc.iloc[::-1], hide_index=True, width="stretch")
         filas = lista_confirmar.filas_sin_precio(del_word + del_excel, hoy(), dict(_precios_cargados()))
         if not filas:
             st.success("No falta ningún precio. 🎉")

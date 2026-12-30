@@ -1662,3 +1662,17 @@ def test_lo_de_control_es_solo_de_la_sesion_de_omar(monkeypatch):
     for clave in ("mes", "otc", "prov", "dosx1", "escanear", "reimprimir", "rigen"):
         assert seccion_precios.herramienta_permitida(clave, "Johana")
     assert "dudosos" not in seccion_precios.botones_del_dia()
+
+
+def test_campanita_de_cruce_y_escaneado_sin_precio(tmp_path, monkeypatch):
+    """Edu (30/12/2026): un aviso por carga de precios; lo escaneado sin precio se anota solo para Omar."""
+    import datetime
+    import novedades
+    from lector import registro
+    assert novedades.cruce_de_precios(datetime.date(2026, 12, 29)) == ("cruce:2026-12-29",)
+    assert novedades.cruce_de_precios(datetime.date(2027, 3, 1)) == ()
+    monkeypatch.setattr(registro, "ARCHIVO_SIN_PRECIO", tmp_path / "s.csv")
+    monkeypatch.setattr(registro, "_planilla", None)
+    registro._anotar_sin_precio("7790001", "PRODUCTO X", "Johana")
+    df = registro.leer_sin_precio()
+    assert list(df["codigo"]) == ["7790001"] and df["usuario"][0] == "Johana"

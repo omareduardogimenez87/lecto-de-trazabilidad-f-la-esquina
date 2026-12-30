@@ -61,6 +61,17 @@ def zafiro_cargado_hoy() -> tuple[str, ...]:
         return ()
 
 
+def cruce_de_precios(hoy) -> tuple[str, ...]:
+    """Un solo aviso por carga de precios de Zafiro cruzada con las ofertas (Edu, 30/12/2026): dura la semana del cruce."""
+    try:
+        from lector import zafiro
+
+        f = zafiro.cruce_vigente(hoy)
+        return (f"cruce:{f.isoformat()}",) if f else ()
+    except Exception:
+        return ()
+
+
 def ofertas_del_dia(ofertas, hoy) -> tuple[str, ...]:
     """Ofertas que empiezan hoy o terminan hoy (sin llamadas a Google: salen de los Excel ya cargados)."""
     ids = []
@@ -97,7 +108,7 @@ def avisos(secciones: list[str], es_german: bool, ofertas, hoy) -> dict[str, tup
         except Exception:
             pass
     if "modo_precios" in secciones:
-        novedades["modo_precios"] = ofertas_del_dia(ofertas, hoy) + cambios_de_precio_hoy() + zafiro_cargado_hoy()
+        novedades["modo_precios"] = cruce_de_precios(hoy) + ofertas_del_dia(ofertas, hoy) + cambios_de_precio_hoy() + zafiro_cargado_hoy()
     return {clave: ids for clave, ids in novedades.items() if ids}
 
 

@@ -5379,7 +5379,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         for _h in _herr:
                             if _h[0] in seccion_precios.SIN_BOTON or not seccion_precios.herramienta_permitida(_h[0], "Omar" if PERFIL == "Omar" else None):
                                 continue
-                            st.button(f"{_h[1]} {(_del_dia[_h[0]][0] if _h[0] in _del_dia else _h[2]).replace(chr(0x200b), '')}"
+                            st.button(f"{_h[1]} {'🆕 ' if _h[0] == 'reimprimir' and novedades.sin_ver('modo_precios') else ''}{(_del_dia[_h[0]][0] if _h[0] in _del_dia else _h[2]).replace(chr(0x200b), '')}"
                                       + (f" · {seccion_precios.fechas_boton(_h[0])[0]}" if _h[0] in seccion_precios.BOTONES_PROMO and seccion_precios.fechas_boton(_h[0])[0] else ""),
                                       key=f"menu_herr_{_h[0]}",
                                       on_click=ir_a_herramienta, args=(_h[0],), width="stretch")

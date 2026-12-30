@@ -789,6 +789,59 @@ def leer_impresos() -> pd.DataFrame:
     return df.reindex(columns=COLUMNAS_IMPRESOS, fill_value="")
 
 
+# ------------------------------------------------------------ escaneados sin precio (Edu, 30/12/2026)
+# Lo que se escanea y no tiene precio queda anotado, solo para la lista "Productos sin precio" de Omar.
+COLUMNAS_SIN_PRECIO = ["fecha", "codigo", "nombre", "usuario"]
+PESTANA_SIN_PRECIO = "Escaneados sin precio"
+ARCHIVO_SIN_PRECIO = CARPETA / "escaneados_sin_precio.csv"
+
+
+def _lugar_sin_precio(crear: bool = False):
+    if _planilla is None:
+        return ARCHIVO_SIN_PRECIO
+    libro = _planilla.spreadsheet
+    hoja = _hoja_por_titulo(libro, PESTANA_SIN_PRECIO)
+    if hoja is not None:
+        return hoja
+    return _nueva_pestana(libro, title=PESTANA_SIN_PRECIO, rows=1000, cols=len(COLUMNAS_SIN_PRECIO)) if crear else None
+
+
+def anotar_sin_precio(codigo: str, nombre: str = "", usuario: str = "") -> None:
+    _en_segundo_plano(_anotar_sin_precio, codigo, nombre, usuario)
+
+
+def _anotar_sin_precio(codigo: str, nombre: str = "", usuario: str = "") -> None:
+    fila = [ahora().strftime(FORMATO_FECHA), codigo, nombre, usuario]
+    lugar = _lugar_sin_precio(crear=True)
+    if isinstance(lugar, Path):
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = not lugar.exists()
+        with open(lugar, "a", newline="", encoding="utf-8-sig" if nuevo else "utf-8") as f:
+            w = csv.writer(f, delimiter=";")
+            if nuevo:
+                w.writerow(COLUMNAS_SIN_PRECIO)
+            w.writerow(fila)
+    else:
+        if not lugar.row_values(1):
+            lugar.update([COLUMNAS_SIN_PRECIO], "A1", value_input_option="RAW")
+        lugar.append_rows([fila], value_input_option="RAW")
+
+
+def leer_sin_precio() -> pd.DataFrame:
+    lugar = _lugar_sin_precio()
+    if lugar is None or (isinstance(lugar, Path) and not lugar.exists()):
+        return pd.DataFrame(columns=COLUMNAS_SIN_PRECIO)
+    if isinstance(lugar, Path):
+        df = pd.read_csv(lugar, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    else:
+        valores = lugar.get_all_values()
+        if not valores:
+            return pd.DataFrame(columns=COLUMNAS_SIN_PRECIO)
+        ancho = len(valores[0])
+        df = pd.DataFrame([(f + [""] * ancho)[:ancho] for f in valores[1:]], columns=valores[0], dtype=str)
+    return df.reindex(columns=COLUMNAS_SIN_PRECIO, fill_value="")
+
+
 # ------------------------------------------------------------ carteles vencidos (referencia de "Carteles a retirar")
 # Edu (10/12/2026): las ofertas vencidas se guardan, aunque se reemplace el Excel, para ver
 # "Vencieron el 07/12" como referencia. Una fila por oferta; las de más de 7 días se borran al anotar.
