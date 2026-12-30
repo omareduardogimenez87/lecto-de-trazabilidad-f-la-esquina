@@ -1,0 +1,31 @@
+"""Animación de "buscando" que borra el resultado anterior (Edu, 30/12/2026)."""
+import busqueda_animada
+from streamlit.testing.v1 import AppTest
+
+APP = str(__import__("pathlib").Path(__file__).resolve().parent.parent / "app.py")
+
+
+def test_nombre_del_producto_para_codigos_y_vacio_para_texto():
+    assert 'data-nombre="TAFIROL' in busqueda_animada.marca_nombre("7798140257998")
+    assert 'data-nombre=""' in busqueda_animada.marca_nombre("tafirol")
+    assert 'data-nombre=""' in busqueda_animada.marca_nombre("1234567890123")  # código que no está: sin nombre, sin error
+
+
+def test_css_y_script_listos_y_faciles_de_sacar(monkeypatch):
+    assert "Buscando" in busqueda_animada._css() and "attr(data-nombre)" in busqueda_animada._css()
+    monkeypatch.setattr(busqueda_animada, "MOSTRAR_LO_BUSCADO", False)
+    assert "attr(data-nombre)" not in busqueda_animada._css()
+    js = busqueda_animada.script_html()
+    assert "__busqueda_animada" in js
+    for lugar in ("st-key-pistola", "st-key-foto_consulta", "st-key-escanear", "st-key-sugerencia_", "st-key-corregida_", "st-key-sug_"):
+        assert lugar in js  # pistola, foto, cámara de código y botones de sugerencia
+
+
+def test_el_asistente_instala_la_animacion_y_no_deja_datos_ocultos():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="consulta_txt").input("7798140257998")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert not any("busq-nombre" in m.value for m in at.markdown)  # el dato oculto se saca al terminar

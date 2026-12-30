@@ -32,6 +32,7 @@ import animacion
 import links_propios
 from cache_seguro import cache_objetos
 
+import busqueda_animada
 from lector import bonos, carteles, linea_por_rubro, miniaturas, ofertas, personal, precios, proveedores, referencias, registro, turnos, zafiro
 from lector.ofertas import Oferta
 
@@ -674,6 +675,7 @@ def _textos_de_la_pistola() -> list[str]:
         if texto:
             hechas.add(k)
             textos.append(zafiro.id_escrito(texto))  # "id 46942" -> ID interno de Zafiro (Edu, 23/12/2026)
+            st.session_state["_ultimo_escaneado"] = textos[-1]  # para mostrar el nombre en la animación de "buscando" (30/12/2026)
     st.session_state["pistola_n"] = max([st.session_state.get("pistola_n", 0)] + [k + 1 for k in claves])
     return textos
 
@@ -2956,18 +2958,23 @@ ESTILO_PISTOLA = """<style>
 </style>"""
 
 
+def _nombre_buscado() -> str:
+    """Dato oculto para la animación "Buscando…": el nombre del producto que se acaba de escanear (30/12/2026)."""
+    return busqueda_animada.marca_nombre(st.session_state.get("_ultimo_escaneado", ""))
+
+
 def _caja_pistola(placeholder: str = "▮▮▮ esperando código", al_cambiar=None, barras: bool = False) -> None:
     st.markdown(ESTILO_PISTOLA, unsafe_allow_html=True)
     with st.container(key="pistola"):
         if barras:  # consultas: el dibujo de un código de barras, grande, arriba de la caja (Edu, 18/12/2026)
-            st.markdown(f'<div class="dibujo-barras">{ICONO_BARRAS}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="dibujo-barras">{ICONO_BARRAS}</div>' + _nombre_buscado(), unsafe_allow_html=True)
         else:
             st.markdown(f'<div class="cabeza-pistola">{ICONO_PISTOLA}<div><b>Escaneá el código</b>'
-                        '<span>Con la pistola o escribilo: se carga solo</span></div></div>', unsafe_allow_html=True)
+                        '<span>Con la pistola o escribilo: se carga solo</span></div></div>' + _nombre_buscado(), unsafe_allow_html=True)
         st.text_input("Escaneá el código con la pistola (o escribilo: se carga solo)",
                       key=f"pistola_{st.session_state.get('pistola_n', 0)}", on_change=al_cambiar or al_escanear,
                       placeholder=placeholder, label_visibility="collapsed")
-    components.html(SCRIPT_FOCO.replace("__RONDA__", str(st.session_state.get("pistola_n", 0))), height=0)
+    components.html(SCRIPT_FOCO.replace("__RONDA__", str(st.session_state.get("pistola_n", 0))) + busqueda_animada.script_html(), height=0)
     if not barras and al_cambiar is None:  # Gestión de Precios: 📷 para sacar foto o cargar de la galería (Edu, 19/12/2026)
         _escanear_con_foto(_sumar_codigo)
 
