@@ -1,4 +1,4 @@
-import base64,io,os
+import base64,hashlib,io,os
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
 F=R+'_fuente/'
 b64=lambda b:base64.b64encode(b).decode()
@@ -70,9 +70,14 @@ def inst(keys):
     ps+='Write-Host "Paso 2 de 2: copiando los archivos y creando los accesos..."\nW "pantalla-inicio.html" "%s"\n$w=New-Object -ComObject WScript.Shell\n'%html
     for k in keys:
         n=items[k][0]; L='abrir-%s.bat'%k
-        ps+='W "%s" "%s"\nW "iconos\\%s.ico" "%s"\n'%(L,b64(abrir(k)),k,b64(rd(F+'iconos/%s.ico'%k)))
-        ps+='foreach($c in @([Environment]::GetFolderPath("Desktop"),[Environment]::GetFolderPath("Startup"))){$s=$w.CreateShortcut("$c\\%s.lnk");$s.TargetPath="$d\\%s";$s.WorkingDirectory=$d;$s.IconLocation="$d\\iconos\\%s.ico";$s.WindowStyle=7;$s.Save()}\n'%(n,L,k)
+        # Edu, 30/12/2026: el .ico lleva en el nombre una marca de su contenido: si el dibujo cambia, Windows ve un archivo NUEVO y no
+        # se queda con el ícono viejo guardado en su caché. Se borran los .ico viejos de ese link.
+        _ico=rd(F+'iconos/%s.ico'%k); _ni='%s-%s.ico'%(k,hashlib.md5(_ico).hexdigest()[:6])
+        ps+='Get-ChildItem "$d\\iconos" -Filter "*.ico" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match \'^%s(-[0-9a-f]{6})?\\.ico$\' } | Remove-Item -ErrorAction SilentlyContinue\n'%k
+        ps+='W "%s" "%s"\nW "iconos\\%s" "%s"\n'%(L,b64(abrir(k)),_ni,b64(_ico))
+        ps+='foreach($c in @([Environment]::GetFolderPath("Desktop"),[Environment]::GetFolderPath("Startup"))){$s=$w.CreateShortcut("$c\\%s.lnk");$s.TargetPath="$d\\%s";$s.WorkingDirectory=$d;$s.IconLocation="$d\\iconos\\%s";$s.WindowStyle=7;$s.Save()}\n'%(n,L,_ni)
         ps+='Write-Host "Instalado: %s (icono en el Escritorio y se abre solo al prender la PC)"\n'%n
+    ps+='try { & "$env:SystemRoot\\System32\\ie4uinit.exe" -show } catch {}\n'  # que el Escritorio refresque los iconos
     ps+='Write-Host ""\nWrite-Host "LISTO. Ya esta instalado." -ForegroundColor Green\n'
     return HEAD+ps+POST+'#PS#\n'
 def desinst(keys):
