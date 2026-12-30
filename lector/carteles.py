@@ -662,12 +662,20 @@ function paginar() {  // Edu 30/12: ningún cartel partido entre hojas; la franj
     const e = hijos[i];
     if (e.classList.contains('franja')) {
       franja = e;
-      const fila = hijos.slice(i + 1, i + 1 + POR).filter(x => x.classList.contains('celda'));
+      const fila = [];
+      for (let k = i + 1; k < hijos.length && fila.length < POR && hijos[k].classList.contains('celda'); k++) fila.push(hijos[k]);
       const necesita = alto(e) + (fila.length ? alto(fila[0]) : 0);
-      if (y > 0 && y + necesita > PAGINA) { e.style.breakBefore = 'page'; e.setAttribute('data-corte', 1); y = 0; }
+      if (y > 0 && y + necesita > PAGINA) {
+        e.style.breakBefore = 'page'; e.setAttribute('data-corte', 1); y = 0;
+        // la última fila de la hoja de antes necesita su línea de abajo (la de arriba de la franja queda en la otra hoja)
+        const cs = hijos.slice(0, i).filter(x => x.classList.contains('celda'));
+        const tope = cs.length ? cs[cs.length - 1].getBoundingClientRect().top : 0;
+        cs.filter(x => Math.abs(x.getBoundingClientRect().top - tope) < 2).forEach(x => x.firstElementChild.classList.add('abajo-corte'));
+      }
       y += alto(e); i++; continue;
     }
-    const fila = hijos.slice(i, i + POR).filter(x => x.classList.contains('celda'));
+    const fila = [];  // una fila: hasta POR carteles seguidos, sin pasar por la franja del rubro que sigue
+    for (let k = i; k < hijos.length && fila.length < POR && hijos[k].classList.contains('celda'); k++) fila.push(hijos[k]);
     const h = fila.length ? alto(fila[0]) : 0;
     if (y + h > PAGINA && y > 0) {
       const previa = hijos.slice(Math.max(0, i - POR), i).filter(x => x.classList.contains('celda'));

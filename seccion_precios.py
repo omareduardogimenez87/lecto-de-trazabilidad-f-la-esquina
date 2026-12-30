@@ -1298,7 +1298,7 @@ def _reimprimir(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
                     _copiar_codigos(st, o, f"reimp_{i}")
         st.markdown("#### ☑️ O tildá solo algunos")
         st.caption("Abrí un rubro, tildá los que quieras y aparecen arriba sus botones para imprimir solo esos.")
-        _elegir_uno_por_uno("rigen", lista, carteles.GRUPOS_MES, FILTROS_MES, {}, "", dia)
+        _elegir_uno_por_uno("rigen", lista, carteles.GRUPOS_MES, FILTROS_MES, {}, "", dia, con_todos=False)  # "Imprimir los N" ya está arriba
 
 
 def _dudosos(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
@@ -1538,15 +1538,32 @@ def _de_proveedores_seccion(del_excel: list[Oferta]) -> None:
                         extra=lambda: _cargar_precio_laboratorio(lista))
 
 
-def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date) -> None:
+ESTILO_BOTONES_GRUPO = """<style>
+/* Edu, 30/12/2026: los botones de imprimir de cada rubro van en el mismo renglón que el desplegable, a la derecha, en color suave. */
+[class*="_g_"][class*="_imprimir_fila"] { height: 0 !important; overflow: visible !important; position: relative; z-index: 5;
+  justify-content: flex-end !important; padding-right: 3.2rem; margin: -.7rem 0 -1rem 0 !important; pointer-events: none; }
+[class*="_g_"][class*="_imprimir_fila"] > * { pointer-events: auto; transform: translateY(2.4rem); }
+[class*="_g_"][class*="_imprimir_fila"] button { background: #EDE7F6 !important; color: #4C2F96 !important;
+  border: 1px solid #C9B8EE !important; min-height: 2.3rem; padding: .1rem .7rem; font-size: 1rem; font-weight: 700; }
+@media (max-width: 640px) {  /* en el celular pasan abajo del renglón, chicos y legibles */
+  [class*="_g_"][class*="_imprimir_fila"] { height: auto !important; padding-right: 0; justify-content: flex-start !important;
+    order: 0; margin-bottom: -.6rem !important; }
+  [class*="_g_"][class*="_imprimir_fila"] > * { transform: none; }
+}
+</style>"""
+
+
+def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date, todos: bool = False) -> None:
     """🖨️ Imprimir de un grupo, o de todos (Edu, 30/12/2026): Térmica, A4 y PDF siempre a la vista, sin abrir ni tildar nada.
-    Los archivos se arman recién al tocar el botón (no al abrir la pantalla)."""
+    Los archivos se arman recién al tocar el botón (no al abrir la pantalla). "Todos" va en rojo y arriba; el de cada grupo
+    va a la derecha de su desplegable, en color suave."""
     if not lista:
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in lista]
     n = len(lista)
     with st.container(horizontal=True, key=f"{clave}_imprimir_fila"):
-        st.button(f"🖨️ {titulo} ({n}): Térmica", key=f"{clave}_termica", type="primary",
+        st.button(f"🖨️ {titulo} ({n}): Térmica" if todos else "🖨️ Térmica", key=f"{clave}_termica",
+                  type="primary" if todos else "secondary",
                   on_click=_pedir_impresion, args=(clave, lambda: carteles.html(lista), anotar))
         st.button("A4", key=f"{clave}_a4", on_click=_pedir_impresion,
                   args=(clave, lambda: carteles.html_a4(lista, 3), anotar))
@@ -1557,7 +1574,7 @@ def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date) -> None:
 
 
 def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filtros_def: list[tuple[str, str]],
-                        filtros: dict, buscar: str, dia: date) -> None:
+                        filtros: dict, buscar: str, dia: date, con_todos: bool = True) -> None:
     """☑️ Cada grupo (rubro o proveedor) se despliega con sus artículos y se tildan los que se quieren
     imprimir o pasar a PDF (pedido de Omar, 5/12/2026). Respeta lo elegido arriba y lo buscado."""
     # ✏️ solo en los que no traen precio en el Excel (Omar, 5/12/2026); sigue si ya tienen uno temporal, para corregirlo.
@@ -1565,8 +1582,11 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     # Omar, 11/12/2026: los que ya tienen precio (del Excel o cargado) llevan ✏️ escondido en un desplegable.
     con_precio_propio = {ofertas.solo_digitos(o.codigo).lstrip("0") for o in lista
                          if o.codigo and (o.precio is not None or o.precio_oferta is not None)}
+    sin_precio = 0
     if fuente not in ("dosx1", "vencen"):  # los sin precio están en 💲 Productos sin precio (Omar, 11/12/2026)
+        antes = len(lista)
         lista = [o for o in lista if not (o.codigo and o.precio is None and o.precio_oferta is None)]
+        sin_precio = antes - len(lista)
     etiquetas = dict(filtros_def)
     # "🔑 Sistema o Valida" lo ve solo Omar (pedido de Omar, 5/12/2026).
     if not _es_omar():
@@ -1631,6 +1651,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     zona_todos = st.container(key=f"{fuente}_zona_todos")  # "Imprimir todos", al principio (Edu, 30/12/2026)
     todos_los_carteles: list = []
     con_botones = fuente != "vencen"  # los que vencen son para retirar, no para imprimir
+    if con_botones:
+        st.markdown(ESTILO_BOTONES_GRUPO, unsafe_allow_html=True)
     ronda = f"{st.session_state.setdefault(f'{fuente}_ronda_elegir', 0)}_{criterio[:6]}"
     # Lo tildado se guarda aparte: así no se pierde al cerrar un grupo (sus casillas dejan de dibujarse).
     tildados = st.session_state.setdefault(f"{fuente}_tildados_{ronda}", set())
@@ -1648,7 +1670,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         listos = list(todos)
         todos_los_carteles += listos
         if con_botones:
-            _botones_imprimir(f"{fuente}_g_{ronda}_{g}", listos, f"Imprimir {g}", dia)
+            _botones_imprimir(f"{fuente}_g_{ronda}_{g}", listos, g, dia)
         icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
         # El título del desplegable no cambia al tildar: si cambiara, Streamlit lo arma de nuevo y en el
         # celular se cerraba y dejaba de responder (Omar, 5/12/2026). Se dibuja por dentro solo si está abierto.
@@ -1709,7 +1731,16 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                         _editar_precio_laboratorio(o, f"{g}_{i}", k_ab)
     if con_botones and todos_los_carteles:
         with zona_todos:
-            _botones_imprimir(f"{fuente}_todos_{ronda}", todos_los_carteles, "Imprimir todos", dia)
+            if con_todos:
+                _botones_imprimir(f"{fuente}_todos_{ronda}", todos_los_carteles, "Imprimir todos", dia, todos=True)
+            notas = []
+            if sin_precio:
+                notas.append(f"{sin_precio} sin precio regular (no se imprimen: están en 💲 Productos sin precio)")
+            juntos = len({id(o) for o in lista}) - len(todos_los_carteles)
+            if juntos > 0 and not buscar and not any(filtros.values()):
+                notas.append(f"{juntos} repetidos (mismo producto y precio) que salen en un solo cartel")
+            if notas:
+                st.caption("ℹ️ " + " · ".join(notas) + ".")
     if not elegidos:
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in elegidos]
