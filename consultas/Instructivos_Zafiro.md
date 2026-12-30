@@ -344,3 +344,10 @@ vigencia: desde 01/01/2027
 - ⚠️ Antes del 1/1/2027 todavía no rige: no cargar compras en esta cuenta.
 - Es información interna de la farmacia (no va en el link de Clientes).
 
+## Omint: se recibe, validación directa por Zafiro
+claves: omint
+estado: ✅ confirmado por Omar (30/12/2026): se recibe y se valida directo por Zafiro · el resto son los pasos generales de la forma B, sin confirmar para Omint
+1. **Omint se recibe** en la Mitre y se **valida directo por Zafiro** (confirmado por Omar, 30/12/2026).
+2. ⚠️ A confirmar con Germán: si valen para Omint los pasos generales de la forma B de la base (en "Cliente/OS" elegir la obra social, cargar los artículos, validar con **Ctrl+V**, elegir pago con **F9**, guardar con **F12** y abrochar la factura al frente). No hay un instructivo propio de Omint que los respalde.
+- Si la validación falla, la base indica como respaldo **IMED** (y luego modo local): ⚠️ sin confirmar para Omint.
+- ⚠️ A confirmar con Germán: porcentaje de descuento, tipo de receta que acepta (papel, digital, manuscrita) y documentación que hay que pedir. No se inventa.

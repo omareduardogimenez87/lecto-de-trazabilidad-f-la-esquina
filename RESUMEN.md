@@ -445,3 +445,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 30/12/2026: Consulta Clientes en celular: menú ☰ por encima (no aplasta la pantalla), 3 pasos a la vista para guardarlo, sin Abrir, ícono 📱 en Instalar (rama claude/clientes-instalar-visible, sin PR).
 - 30/12/2026: en Clientes (celular) "Felices Fiestas" ya no flota sobre las estrellas de la encuesta: va al final de la página.
 - 30/12/2026: ícono del link Mostrador pasa a verde lima (#9ACD32): el violeta se confundía con el Turnero en la barra de Windows. Rama claude/icono-mostrador (sin PR). Se regeneró solo mostrador (png, ico, cel_*, Instalar Mostrador.bat); armar_iconos_links.py ya tiene el color nuevo (necesita cairosvg para regenerar todos).
+- 30/12: Omint se recibe y se valida directo por Zafiro (instructivo nuevo; ya figuraba como sí/forma B); descuentos, tipo de receta y documentación: a confirmar.
