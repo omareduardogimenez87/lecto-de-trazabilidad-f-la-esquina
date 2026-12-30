@@ -355,7 +355,7 @@ def saludo_simple(nombre: str, genero_: str | None, clase: str = "saludo_simple"
     fuente = Path(__file__).parent / "imagenes" / "fuentes" / archivo
     face = (f"@font-face {{ font-family: 'Bienvenida'; src: url(data:font/woff2;base64,{base64.b64encode(fuente.read_bytes()).decode()})"
             " format('woff2'); font-display: swap; }") if fuente.exists() else ""
-    st.markdown(f"<style>{face}:has(> .st-key-{clase}) {{ order: -50; }} .st-key-{clase} {{ margin: .9rem 0 .25rem; }}"
+    st.markdown(f"<style>{face}:has(> .st-key-{clase}) {{ order: -50; }} .st-key-{clase} {{ margin: .9rem 0 .25rem; padding-bottom: .9rem; }}"
                 f" .st-key-{clase} p {{ font-family: 'Bienvenida', {familia}, Georgia, serif; font-size: clamp(1.3rem, 5vw, 1.8rem);"
                 f" color: {letra}; line-height: 1.25; margin: 0; white-space: nowrap; }}</style>", unsafe_allow_html=True)
     with st.container(key=clase):
