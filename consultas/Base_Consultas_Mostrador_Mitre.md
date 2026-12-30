@@ -207,7 +207,7 @@ Esquina 1 · Esquina 2 · Independencia · Mitre · Avellaneda · 25 de Mayo · 
 | Ospim | ✅ Sí | Directo | C | Zafiro / Mis Validaciones | |
 | MPN | ✅ Sí | FACAF | E | Mis Validaciones | Plan A = AUH · Plan J = jubilados +65 |
 | Gerdanna Salud | ✅ Sí | Otros convenios ⚠️ | C | Zafiro / Mis Validaciones | |
-| Omint | ✅ Sí | Otros convenios ⚠️ | B | Zafiro · respaldo IMED | |
+| Omint | ✅ Sí | Otros convenios ⚠️ | B | Zafiro · respaldo IMED | Se valida directo por Zafiro (confirmado por Omar, 30/12/2026) |
 | Osperyhra | ✅ Sí | Otros convenios ⚠️ | B | Zafiro | Con autorización: forzar |
 | Bancarios | ✅ Sí | Otros convenios ⚠️ | E | admifarmgroup → modo local | |
 | Osjera | ✅ Sí | Otros convenios ⚠️ | C | Zafiro / Mis Validaciones | Membrete obligatorio |
