@@ -446,3 +446,4 @@ Cada PR que se fusione suma **una línea** abajo (número, fecha, qué cambió y
 - 30/12/2026: en Clientes (celular) "Felices Fiestas" ya no flota sobre las estrellas de la encuesta: va al final de la página.
 - 30/12/2026: ícono del link Mostrador pasa a verde lima (#9ACD32): el violeta se confundía con el Turnero en la barra de Windows. Rama claude/icono-mostrador (sin PR). Se regeneró solo mostrador (png, ico, cel_*, Instalar Mostrador.bat); armar_iconos_links.py ya tiene el color nuevo (necesita cairosvg para regenerar todos).
 - 30/12: Omint se recibe y se valida directo por Zafiro (instructivo nuevo; ya figuraba como sí/forma B); descuentos, tipo de receta y documentación: a confirmar.
+- 30/12/2026: instaladores: el .ico de cada link lleva una marca de su contenido en el nombre (mostrador-103e1e.ico), se borran los viejos y se refresca el Escritorio (ie4uinit -show), para que Windows no muestre un ícono viejo de su caché. Rama claude/icono-escritorio (sin PR).
