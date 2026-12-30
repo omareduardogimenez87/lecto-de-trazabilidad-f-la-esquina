@@ -1423,6 +1423,9 @@ ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nu
                 # Rubros de Ofertas Proveedores/Laboratorio (5/12/2026)
                 ("labio", "💄"), ("uñas", "💅"), ("ojos", "👁️"), ("rostro", "🎨"), ("limpieza", "💧"),
                 ("facial", "🧴"), ("corporal", "🧴"), ("fragan", "💐"), ("accesorio", "🪞"), ("repelen", "🦟"),
+                # Rubros de venta libre deducidos por nombre (Edu, 30/12/2026)
+                ("analges", "💊"), ("vitamin", "🍊"), ("gripe", "🤧"), ("piel", "🩹"), ("digestiv", "🥛"), ("antialerg", "🌼"),
+                ("bucal", "🦷"), ("femenin", "🌷"), ("test", "🧪"), ("leches", "🍼"), ("marcas", "🏷️"),
                 ("otros", "📦")]
 # Omar, 5/12/2026: en Ofertas Perfu/Salón se sacó "Por proveedor o laboratorio" (queda en Acciones de proveedores).
 DOS_X_UNO = "2x1"

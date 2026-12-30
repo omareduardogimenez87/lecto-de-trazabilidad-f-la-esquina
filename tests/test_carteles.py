@@ -1616,11 +1616,11 @@ def test_a4_franja_con_el_rubro_antes_de_cada_rubro_y_sin_franja_con_un_solo_car
     from datetime import date
     d, h = date(2026, 12, 15), date(2027, 1, 3)
     mk = lambda n, c, r: carteles.cartel_de(carteles.Oferta("x", n, "", c, "X", "Descuento", 0.5, 1000.0, d, h, "", 500.0, rubro=r))
-    lista = [mk("ALFA", "7790000000011", "Capilares"), mk("BETA", "7790000000028", "Capilares"), mk("GAMMA", "7790000000035", "Leches")]
+    lista = [mk("ALFA", "7790000000011", "Capilares"), mk("BETA", "7790000000028", "Capilares"), mk("GAMMA", "7790000000035", "Labios")]
     html = carteles.html_a4(lista, 3)
     html = html[html.index("<body"):]  # sin el CSS (lleva la letra incluida)
     assert html.count('<div class="franja">') == 2
-    assert html.index('<div class="franja">Capilares') < html.index("ALFA") < html.index("BETA") < html.index('<div class="franja">Otros')
+    assert html.index('<div class="franja">Capilares') < html.index("ALFA") < html.index("BETA") < html.index('<div class="franja">Labios')
     assert '<div class="franja">' not in carteles.html_a4(lista[:1], 3)
 
 
@@ -1632,3 +1632,16 @@ def test_a4_pagina_sin_partir_carteles_y_repite_la_franja():
                                                 rubro="Capilares")) for i in range(40)]
     html = carteles.html_a4(lista, 3)
     assert "function paginar" in html and "const POR = 3," in html and "franja.cont" in html
+
+
+def test_otros_se_ubican_por_tipo_o_van_a_otras_marcas_solo_para_imprimir():
+    """Edu (30/12/2026): lo que quedaba en "Otros" se ubica por tipo de producto; lo que no se reconoce va a "Otras marcas"."""
+    from lector import rubros
+    from lector.ofertas import Oferta
+    mk = lambda n, lab="", origen="": Oferta("x", n, "", "7790000000011", lab, "Descuento", 0.3, 1000.0, None, None, "", 700.0, origen=origen)
+    assert rubros.rubro_e_origen(mk("MYLANTA TABLETAS", "Elea")) == ("Digestivos e hidratación", "referencia") or \
+        rubros.rubro_e_origen(mk("MYLANTA TABLETAS", "Elea"))[0] == "Digestivos e hidratación"
+    assert rubros.rubro_para_imprimir(mk("EVATEST DIGITAL", "Elea")) == "Tests y salud femenina"
+    assert rubros.rubro_para_imprimir(mk("COLGATE CEP TWIST MEDIO X3", "Colgate", "mes")) == "Higiene bucal"
+    assert rubros.rubro_para_imprimir(mk("ZZZ QQQ", "Zeta")) == "Otras marcas"
+    assert rubros.rubro(mk("ZZZ QQQ", "Zeta")) == "Otros"  # lo que ven los clientes no cambia

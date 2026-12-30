@@ -127,6 +127,7 @@ class Cartel:
     proveedor: bool = False  # acciones de proveedores: "Antes" tachado, "Ahora" y la leyenda de MI ESQUINA
     otc: bool = False  # oferta OTC de comercial: la vigencia lleva "(OTC)" (Edu, 17/12/2026)
     rubro: str = ""  # para imprimir agrupado por rubro (Edu, 30/12/2026)
+    marca: str = ""  # laboratorio o marca: ordena dentro de "Otras marcas"
 
     def vigencia(self) -> str:
         """"Oferta válida hasta el 07/01/2027" al pie (Omar, 11/12/2026): solo en los carteles de salón (no en los
@@ -213,7 +214,7 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
                 descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
                 proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores", otc=o.otc,
-                rubro=_rubros.rubro(o))
+                rubro=_rubros.rubro_para_imprimir(o), marca=o.laboratorio or "")
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:
@@ -480,7 +481,8 @@ def grupos(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> list[list[Cart
 def por_rubro(carteles: list[Cartel]) -> list[Cartel]:
     """Edu, 30/12/2026: al imprimir, siempre agrupado por rubro y, dentro del rubro, por nombre. Sin rubro ("Otros") al
     final. Es un orden estable: las copias de un mismo cartel quedan juntas."""
-    return sorted(carteles, key=lambda c: (c.rubro in ("", "Otros"), c.rubro.lower(), c.nombre.lower()))
+    return sorted(carteles, key=lambda c: (c.rubro in ("", "Otros", "Otras marcas"), c.rubro.lower(),
+                                           c.marca.lower() if c.rubro == "Otras marcas" else "", c.nombre.lower()))
 
 
 def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_GRUPO) -> bytes:
@@ -1294,7 +1296,7 @@ def _como_se_aplica(o: Oferta) -> str:
 
 # Acciones de proveedores (Omar, 1/12/2026): misma idea, con sus propios grupos.
 GRUPOS_PROVEEDORES = {
-    "Rubro": lambda o: _rubros.rubro(o),  # deducido del nombre (Omar, 5/12/2026)
+    "Rubro": lambda o: _rubros.rubro_para_imprimir(o),  # deducido del nombre (Omar, 5/12/2026)
     "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
     "Marca o línea": lambda o: o.rubro or "—",
     "% de descuento": pct_del_mes,
@@ -1304,7 +1306,7 @@ GRUPOS_PROVEEDORES = {
 
 # 💊 Ofertas OTC (Edu, 17/12/2026): el Excel de comercial de ofertas OTC, aparte de los demás botones.
 GRUPOS_OTC = {
-    "Rubro": lambda o: _rubros.rubro(o),
+    "Rubro": lambda o: _rubros.rubro_para_imprimir(o),
     "Proveedor o laboratorio": lambda o: o.laboratorio or "—",
     "% de descuento": pct_del_mes,
 }
