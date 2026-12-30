@@ -46,6 +46,20 @@ def zip_de_principal() -> bytes:
     return _zip([(f"La Esquina - App Principal/{p.name}", p) for p in archivos if p.exists()])
 
 
+# Nombre de los .bat de cada link (windows-instaladores/Instalar <nombre>.bat) según la clave de links_propios.CELULAR.
+NOMBRE_BAT = {"principal": "App Principal", "mostrador": "Mostrador", "mostrador_web": "Mostrador Web", "caja": "Caja",
+              "planilla_trazabilidad": "Trazabilidad", "precios_equipo_mitre": "Precios Salon-Repo", "consulta_clientes": "Clientes"}
+
+
+@st.cache_data(show_spinner=False)
+def zip_de_link(clave: str) -> bytes:
+    """Solo el instalador (y el de quitar) de UN link, para el ☰ de ese link (Edu, 29/12/2026)."""
+    nombre = NOMBRE_BAT[clave]
+    archivos = [CARPETA / f"Instalar {nombre}.bat", CARPETA / f"Quitar {nombre}.bat"]
+    archivos += [CARPETA / x for x in ("LEEME.md", "VERSION.txt") if (CARPETA / x).exists()]
+    return _zip([(f"La Esquina - {nombre}/{p.name}", p) for p in archivos if p.exists()])
+
+
 def version() -> str:
     """Fecha y novedad de los instaladores (windows-instaladores/VERSION.txt), para que se vea que se baja el último."""
     ruta = CARPETA / "VERSION.txt"
@@ -112,13 +126,15 @@ def _icono_url(clave: str) -> str | None:
     return "data:image/png;base64," + base64.b64encode(ruta.read_bytes()).decode()
 
 
-def menu_celular(clave: str, solo_principal: bool = False) -> None:
+def menu_celular(clave: str, solo: str | None = None) -> None:
     """Un renglón por link: ícono, nombre y Abrir. Los pasos para agregarlo a la pantalla de inicio van detrás del ❓.
     Sin códigos QR (Edu, 27/12/2026): el celular se usa abriendo el link."""
     from textos_ayuda import ayuda_oculta
+    st.markdown("<style>.letra-grande { font-size: 1.05rem; line-height: 1.45; color: #263238; margin: .5rem 0 .8rem; }</style>",
+                unsafe_allow_html=True)
     ayuda_oculta(pasos_para(sistema()))
     for _c, nombre, url in links_celular():
-        if solo_principal and _c != "principal":
+        if solo and _c != solo:
             continue
         icono = _icono_url(_c)
         if icono:
@@ -127,7 +143,11 @@ def menu_celular(clave: str, solo_principal: bool = False) -> None:
                         f'<span>{nombre}</span></div>', unsafe_allow_html=True)
         else:
             st.markdown(f"**{nombre}**")
-        st.link_button("Abrir", url, width="stretch", key=f"{clave}_abrir_{_c}")
+        if solo:  # ya está en ese link: no hace falta "Abrir", solo seguir los pasos del ❓
+            st.markdown('<div class="letra-grande">Ya estás en este link. Tocá el ❓ de arriba y seguí los pasos para dejarlo '
+                        'en la pantalla de inicio de este celular.</div>', unsafe_allow_html=True)
+        else:
+            st.link_button("Abrir", url, width="stretch", key=f"{clave}_abrir_{_c}")
 
 
 # Dibujos de los dos botones de arriba (Edu, 27/12/2026): computadora con el logo de Windows y celular con los logos de Android y
@@ -151,18 +171,34 @@ _SVG_CEL = (
     '<rect x="54" y="68" width="12" height="2.4" rx="1.2" fill="#b0bec5"/></svg>')
 
 
+def _esconder_si_ya_es_app(clave: str) -> None:
+    """Si el link ya está abierto como app instalada (display-mode standalone/fullscreen/minimal-ui, o iPhone "agregado a inicio"),
+    esconde el desplegable: no tiene sentido instalar lo ya instalado. Lo hace el navegador, desde afuera del iframe."""
+    import streamlit.components.v1 as components
+    components.html(
+        "<script>(function(){const w=window.parent;const d=w.document;"
+        "const app=['standalone','fullscreen','minimal-ui'].some(m=>w.matchMedia('(display-mode: '+m+')').matches)||w.navigator.standalone===true;"
+        f"const id='ocultar-{clave}';let st=d.getElementById(id);"
+        "if(app){if(!st){st=d.createElement('style');st.id=id;"
+        f"st.textContent='.st-key-{clave}{{display:none !important}}';d.head.appendChild(st);}}}})();</script>", height=0)
+
+
 def _elegir(clave: str, donde: str) -> None:
     st.session_state[f"{clave}_donde"] = donde
 
 
-def menu_instaladores(clave: str = "menu_instaladores", solo_principal: bool = False) -> None:
-    """Desplegable del ☰ Menú (solo perfil Omar): PC (un solo zip con todos) o Celular. Dos botones con dibujo, lado a lado."""
-    if not disponible():
+def menu_instaladores(clave: str = "menu_instaladores", solo: str | None = None) -> None:
+    """Desplegable del ☰ Menú: PC (un zip) o Celular, dos botones con dibujo, lado a lado. Sin solo: todos los links (perfil Omar).
+    Con solo="<clave del link>": únicamente el de ese link (Edu, 29/12/2026). Consulta Clientes (pública) lleva solo el celular:
+    el de PC, de pantalla completa, se baja desde la sesión de Omar. Se esconde si ya se abrió como app instalada."""
+    if not disponible() or (solo and solo not in NOMBRE_BAT):
         return
-    with st.expander("Instaladores", icon="💾", key=clave):
+    _esconder_si_ya_es_app(clave)
+    solo_celular = solo == "consulta_clientes"
+    with st.expander("Instalar" if solo else "Instaladores", icon="💾", key=clave):
         if f"{clave}_donde" not in st.session_state:  # arranca marcado según desde dónde se entra; se cambia a mano (Edu, 27/12/2026)
             st.session_state[f"{clave}_donde"] = "Celular" if sistema() in ("android", "iphone") else "PC (Windows)"
-        donde = st.session_state[f"{clave}_donde"]
+        donde = "Celular" if solo_celular else st.session_state[f"{clave}_donde"]
         # El dibujo es parte del botón (fondo del botón), así tocar el dibujo elige igual que tocar el texto.
         css = ".st-key-" + clave + "_pick [data-testid='stHorizontalBlock'] { flex-wrap: nowrap !important; gap: .5rem; }"
         css += ".st-key-" + clave + "_pick [data-testid='stColumn'] { min-width: 0 !important; }"
@@ -176,18 +212,20 @@ def menu_instaladores(clave: str = "menu_instaladores", solo_principal: bool = F
                     f" .st-key-{clave}_btn_{etiqueta} button p {{ font-size: 1.2rem !important; font-weight: 700; }}")
         css += ".st-key-" + clave + " .letra-grande { font-size: 1.05rem; line-height: 1.45; color: #263238; margin: .5rem 0 .8rem; }"
         st.markdown("<style>" + css + "</style>", unsafe_allow_html=True)
-        with st.container(key=f"{clave}_pick"):
-            c1, c2 = st.columns(2)
-            for col, nombre, etiqueta in ((c1, "PC (Windows)", "PC"), (c2, "Celular", "Celular")):
-                with col:
-                    st.button(etiqueta, key=f"{clave}_btn_{etiqueta}", on_click=_elegir, args=(clave, nombre), width="stretch",
-                              type="primary" if donde == nombre else "secondary")
+        if not solo_celular:
+            with st.container(key=f"{clave}_pick"):
+                c1, c2 = st.columns(2)
+                for col, nombre, etiqueta in ((c1, "PC (Windows)", "PC"), (c2, "Celular", "Celular")):
+                    with col:
+                        st.button(etiqueta, key=f"{clave}_btn_{etiqueta}", on_click=_elegir, args=(clave, nombre), width="stretch",
+                                  type="primary" if donde == nombre else "secondary")
         if donde == "Celular":
-            menu_celular(clave, solo_principal)
+            menu_celular(clave, solo)
             return
-        if solo_principal:  # Germán ROC: solo la app principal
-            st.download_button("Bajar el instalador de la app", zip_de_principal(), file_name="La Esquina - App Principal.zip",
-                               mime="application/zip", key=f"{clave}_principal", icon="📦", width="stretch")
+        if solo:  # un solo link: su instalador
+            nom = NOMBRE_BAT[solo]
+            st.download_button(f"Bajar el instalador: {nom}", zip_de_link(solo), file_name=f"La Esquina - {nom}.zip",
+                               mime="application/zip", key=f"{clave}_uno", icon="📦", width="stretch")
         else:
             st.download_button("Bajar todos los instaladores", zip_de_todos(), file_name=f"{NOMBRE_ZIP}.zip", mime="application/zip",
                                key=f"{clave}_todos", icon="📦", width="stretch")

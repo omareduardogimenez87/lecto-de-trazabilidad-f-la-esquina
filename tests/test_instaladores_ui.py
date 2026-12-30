@@ -138,3 +138,24 @@ def test_los_bat_muestran_texto_apenas_abren_y_no_se_frenan_con_un_clic():
         assert "SetConsoleMode" in t and "catch {" in t and "ERROR:" in t and "-ForegroundColor Red" in t, f.name
         assert "if errorlevel 1 echo" in t and "pause" in t, f.name
     assert "Paso 1 de 2" in (iu.CARPETA / "Instalar Caja.bat").read_text() and "LISTO. Ya esta instalado" in (iu.CARPETA / "Instalar Caja.bat").read_text()
+
+
+def test_cada_link_baja_solo_su_instalador():
+    """Edu, 29/12/2026: el ☰ de cada link trae solo el instalador de ese link (Instalar + Quitar), para PC."""
+    assert set(iu.NOMBRE_BAT) == set(iu.links_propios.CELULAR)
+    for clave, nombre in iu.NOMBRE_BAT.items():
+        z = zipfile.ZipFile(io.BytesIO(iu.zip_de_link(clave)))
+        bats = sorted(n.split("/")[-1] for n in z.namelist() if n.endswith(".bat"))
+        assert bats == [f"Instalar {nombre}.bat", f"Quitar {nombre}.bat"], clave
+
+
+def test_en_celular_cada_link_muestra_solo_el_suyo(monkeypatch):
+    llamados = []
+    monkeypatch.setattr(iu.st, "link_button", lambda *a, **k: llamados.append(a))
+    monkeypatch.setattr(iu.st, "markdown", lambda *a, **k: None)
+    import textos_ayuda
+    monkeypatch.setattr(textos_ayuda, "ayuda_oculta", lambda *a, **k: None)
+    iu.menu_celular("x", solo="caja")
+    assert llamados == []  # ya está en ese link: sin "Abrir"
+    iu.menu_celular("x")
+    assert len(llamados) == len(iu.links_propios.CELULAR)
