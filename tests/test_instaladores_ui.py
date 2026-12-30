@@ -56,7 +56,7 @@ def test_lanzadores_maximizados_con_chrome_primero_y_clientes_en_pantalla_comple
 def test_clientes_con_icono_propio_y_pantalla_que_entra_igual():
     t = _lanzador(iu.CARPETA / "Instalar Clientes.bat", "pantalla-inicio.html")
     assert 'rel="icon"' in t and "gstatic" in t  # ícono amarillo en la barra de tareas; entra aunque falle la comprobación
-    assert iu.version() and "v4" in iu.version()
+    assert iu.version() and "v5" in iu.version()
 
 
 def test_celular_un_icono_y_un_link_por_cada_uno():
@@ -126,3 +126,15 @@ def test_german_solo_el_instalador_de_la_app_principal():
     nombres = [n.split("/")[-1] for n in z.namelist()]
     assert "Instalar App Principal.bat" in nombres and "Quitar App Principal.bat" in nombres
     assert not [n for n in nombres if n.endswith(".bat") and "App Principal" not in n]
+
+
+def test_los_bat_muestran_texto_apenas_abren_y_no_se_frenan_con_un_clic():
+    """Edu, 28/12/2026: en una PC real la ventana quedó negra y vacía ("Seleccionar ...cmd.exe"). Cada .bat avisa apenas abre, apaga el
+    modo de selección de la ventana, y muestra los errores claros."""
+    for f in sorted(iu.CARPETA.glob("Instalar *.bat")) + sorted(iu.CARPETA.glob("Quitar *.bat")):
+        t = f.read_bytes().decode()
+        assert t.index("echo  NO hagas clic") < t.index("powershell"), f.name  # texto antes de arrancar PowerShell
+        assert 'set "LE_BAT=%~f0"' in t and "$env:LE_BAT" in t and "'%~f0'" not in t, f.name  # ruta con comillas o $ no rompe
+        assert "SetConsoleMode" in t and "catch {" in t and "ERROR:" in t and "-ForegroundColor Red" in t, f.name
+        assert "if errorlevel 1 echo" in t and "pause" in t, f.name
+    assert "Paso 1 de 2" in (iu.CARPETA / "Instalar Caja.bat").read_text() and "LISTO. Ya esta instalado" in (iu.CARPETA / "Instalar Caja.bat").read_text()
