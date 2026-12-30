@@ -296,4 +296,4 @@ def test_omint_se_recibe_y_se_valida_por_zafiro():
     from datetime import date
     from lector import instructivos
     r = instructivos.buscar(instructivos.leer(), "omint", date(2026, 12, 30))
-    assert r and "directa por Zafiro" in r[0].titulo and "Ctrl+V" in r[0].texto
+    assert r and "directa por Zafiro" in r[0].titulo and "A confirmar" in r[0].texto
