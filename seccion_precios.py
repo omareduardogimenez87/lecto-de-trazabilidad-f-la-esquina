@@ -1100,7 +1100,7 @@ def _periodo(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
     hay = sum(1 for a in avisos if a[0] != "ok")
     # En un desplegable cerrado de entrada (Omar, 5/12/2026); el título dice si hay algo urgente.
     titulo = f"⚠️ Para revisar ({hay})" if hay else "🗓️ Vigencia de las listas"
-    with st.container(key="avisos_precios"), st.expander(titulo, key="desplegable_avisos"):
+    with st.container(key="avisos_precios"), st.expander(titulo, key="vigencia_avisos"):
         st.markdown("".join(f'<div class="aviso {c}"><span class="chip">{chip}</span><span>{t}</span></div>'
                             for c, chip, t in sorted(avisos, key=lambda a: ["urgente", "pronto", "ok"].index(a[0]))),
                     unsafe_allow_html=True)
@@ -3334,6 +3334,8 @@ def _lista_del_escaner(con_fotos: bool = False) -> None:
             else:
                 titulo = (f"{icono} {o.producto} {o.presentacion}".rstrip() + f" · {o.texto_oferta()}"
                           + (f" · ×{copias(it)}" if copias(it) > 1 else ""))
+            if (flecha := _flecha_html(it["codigo"] or (o.codigo if o else ""), o, False)):
+                st.markdown(flecha, unsafe_allow_html=True)  # 🔺/🔻 a la vista apenas se escanea (Edu, 30/12/2026)
             with st.expander(titulo, key=f"detalle_{it['id']}"):
                 _tarjeta(it, con_fotos)
 
