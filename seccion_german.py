@@ -2168,7 +2168,8 @@ def mostrar(usuarios: dict, clave: str, abrir_bandeja: bool = False, con_bandeja
         st.markdown("<style>.st-key-hola_german { margin-top: -1.4rem; }</style>", unsafe_allow_html=True)
         with st.container(key="hola_german"):
             c1, c2 = st.columns([3, 2], vertical_alignment="center")
-        c1.markdown("### 👋 Hola, Germán")
+        if not st.session_state.get("perfil"):  # con perfil, el saludo ya va arriba de todo (app.py, 30/12/2026)
+            c1.markdown("### 👋 Hola, Germán")
         if not st.session_state.get("perfil"):  # con perfil, el Salir es el de arriba de todo
             c2.button("🚪 Salir", key="salir_bandeja", use_container_width=True, on_click=_salir_de_la_bandeja,
                       help="Vuelve a pedir la clave y muestra otra vez Hacer un reporte")

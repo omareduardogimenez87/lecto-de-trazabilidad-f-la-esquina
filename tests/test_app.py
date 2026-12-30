@@ -1329,7 +1329,7 @@ def test_perfil_farmaceuticas_abre_trazabilidad_sin_otra_clave():
 
 def test_perfil_german_abre_su_bandeja():
     at = _entrar(_con_perfiles(), "roc")
-    assert any("Hola, Germán" in m.value for m in at.markdown)
+    assert any(", Germán!" in m.value for m in at.markdown)  # 30/12: el saludo de la hora arriba de todo (antes "Hola, Germán" en la bandeja)
 
 
 def test_perfil_omar_ve_validar_sin_otra_clave():
