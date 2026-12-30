@@ -125,6 +125,7 @@ class Cartel:
     descuento: float | None = None  # 0.5 = "50%DTO" en el cartel
     proveedor: bool = False  # acciones de proveedores: "Antes" tachado, "Ahora" y la leyenda de MI ESQUINA
     otc: bool = False  # oferta OTC de comercial: la vigencia lleva "(OTC)" (Edu, 17/12/2026)
+    rubro: str = ""  # para imprimir agrupado por rubro (Edu, 30/12/2026)
 
     def vigencia(self) -> str:
         """"Oferta válida hasta el 07/01/2027" al pie (Omar, 11/12/2026): solo en los carteles de salón (no en los
@@ -210,7 +211,8 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     regular = precio if precio is not None else o.precio
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
                 descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
-                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores", otc=o.otc)
+                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores", otc=o.otc,
+                rubro=_rubros.rubro(o))
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:
@@ -474,9 +476,16 @@ def grupos(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> list[list[Cart
     return [carteles[i:i + por_grupo] for i in range(0, len(carteles), por_grupo)]
 
 
+def por_rubro(carteles: list[Cartel]) -> list[Cartel]:
+    """Edu, 30/12/2026: al imprimir, siempre agrupado por rubro y, dentro del rubro, por nombre. Sin rubro ("Otros") al
+    final. Es un orden estable: las copias de un mismo cartel quedan juntas."""
+    return sorted(carteles, key=lambda c: (c.rubro in ("", "Otros"), c.rubro.lower(), c.nombre.lower()))
+
+
 def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_GRUPO) -> bytes:
     """El .docx listo para imprimir: los carteles apilados en una columna, de a 6 por hoja
     (cada hoja sale de la 3nStar como una tira con un solo corte)."""
+    carteles = por_rubro(carteles)
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
     with zipfile.ZipFile(modelo) as z:
@@ -547,6 +556,7 @@ def _html_parrafo(p) -> str:
 def html(carteles: list[Cartel], por_grupo: int = POR_GRUPO, imprimir_al_abrir: bool = False) -> str:
     """Los mismos carteles del Word, en una página lista para imprimir desde el navegador en la 3nStar
     (pedido de Omar, 4/12/2026): hoja de 7,8 cm de ancho y, cada 6, una hoja nueva (un corte)."""
+    carteles = por_rubro(carteles)
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
     margen = MARGEN_LATERAL * _MM_POR_DXA
@@ -588,6 +598,7 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "comercial") -> str:
     """Los mismos carteles, pero en hojas A4 (pedido de Edu, 21/12/2026): todos los que entren, de a dos por renglón
     y pegados uno con otro (sin márgenes): el corte se hace por las líneas dobles y los costados de puntos. Mismo tamaño de cartel que en la térmica."""
+    carteles = por_rubro(carteles)
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
     # estilo "comercial" (Edu, 29/12/2026): solo el precio principal toma la forma y el tamaño del de Comercial La Esquina
@@ -600,8 +611,11 @@ def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "comerci
                  f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}")
     ancho = ANCHO_CARTEL * _MM_POR_DXA
     zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
-    celdas = "".join(f'<div class="celda"><div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>'
-                     for c in carteles)
+    n = len(carteles)  # cada línea se dibuja una sola vez: arriba y a la izquierda de cada cartel; abajo y a la derecha solo en el borde
+    celdas = "".join(f'<div class="celda"><div class="cartel{" abajo" if i + por_renglon >= n else ""}'
+                     f'{" derecha" if (i + 1) % por_renglon == 0 or i == n - 1 else ""}">'
+                     f'{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>'
+                     for i, c in enumerate(carteles))
     script = """<script>
 function ajustar() {
   document.querySelectorAll('.cartel p.grande').forEach(p => {
@@ -609,17 +623,26 @@ function ajustar() {
       p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
   });
 }
-document.addEventListener('DOMContentLoaded', ajustar);
+function igualar() {  // Edu 30/12: todos los carteles del mismo alto (el del más alto)
+  const cs = [...document.querySelectorAll('.cartel')];
+  cs.forEach(c => c.style.height = '');
+  const alto = Math.max(0, ...cs.map(c => c.offsetHeight));
+  cs.forEach(c => c.style.height = alto + 'px');
+}
+document.addEventListener('DOMContentLoaded', () => { ajustar(); igualar(); });
+window.addEventListener('beforeprint', () => { ajustar(); igualar(); });
 </script>"""
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles A4</title><style>
 @page {{ size: A4 portrait; margin: 10mm; }}
 * {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
 html, body {{ margin: 0; padding: 0; background: #fff; }}
 .hoja {{ display: grid; grid-template-columns: repeat({por_renglon}, {ancho * zoom:.2f}mm); justify-content: center; }}
-.celda {{ break-inside: avoid; }}
+.celda {{ break-inside: avoid; page-break-inside: avoid; }}
+/* Edu 30/12: los 4 lados de todos los carteles con la misma línea de puntos para cortar; entre vecinos, una sola línea compartida */
+.cartel.abajo {{ border-bottom: 0.3mm dashed #000; }}
+.cartel.derecha {{ border-right: 0.3mm dashed #000; }}
 .cartel {{ zoom: {zoom:.3f}; }}
-.cartel {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; border-top: 4.5pt double #000; border-bottom: 4.5pt double #000;
-          border-left: 0.3mm dashed #000; border-right: 0.3mm dashed #000; padding: 0.7mm 1.4mm; text-align: center; }}
+.cartel {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; border-top: 0.3mm dashed #000; border-left: 0.3mm dashed #000; padding: 0.7mm 1.4mm; text-align: center; }}
 .cartel p {{ margin: 0; line-height: 1.15; }}
 .cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
 {extra}
@@ -653,6 +676,7 @@ def _runs(p) -> list[dict]:
 def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO, estilo: str = "") -> bytes:
     """Los mismos carteles en PDF (pedido de Omar, 4/12/2026), para el celular: hoja de 7,8 cm de ancho y
     una hoja cada 6 carteles, igual que el Word. Se abre en el celular y se imprime o se comparte."""
+    carteles = por_rubro(carteles)
     from reportlab.lib.units import mm
     from reportlab.pdfbase.pdfmetrics import stringWidth
     from reportlab.pdfgen import canvas
