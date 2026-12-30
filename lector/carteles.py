@@ -649,8 +649,45 @@ function igualar() {  // Edu 30/12: todos los carteles del mismo alto (el del m�
   const alto = Math.max(0, ...cs.map(c => c.offsetHeight));
   cs.forEach(c => c.style.height = alto + 'px');
 }
-document.addEventListener('DOMContentLoaded', () => { ajustar(); igualar(); });
-window.addEventListener('beforeprint', () => { ajustar(); igualar(); });
+function paginar() {  // Edu 30/12: ningún cartel partido entre hojas; la franja del rubro se repite arriba si el rubro sigue
+  const hoja = document.querySelector('.hoja');
+  hoja.querySelectorAll('.franja.cont').forEach(f => f.remove());
+  hoja.querySelectorAll('[data-corte]').forEach(e => { e.style.breakBefore = ''; e.removeAttribute('data-corte'); });
+  hoja.querySelectorAll('.cartel').forEach(c => c.classList.remove('abajo-corte', 'sintop-corte'));
+  const POR = __POR__, PAGINA = 277 / 25.4 * 96;  // A4 con márgenes de 10 mm
+  const hijos = [...hoja.children];
+  let y = 0, franja = null, i = 0;
+  const alto = e => e.getBoundingClientRect().height;
+  while (i < hijos.length) {
+    const e = hijos[i];
+    if (e.classList.contains('franja')) {
+      franja = e;
+      const fila = hijos.slice(i + 1, i + 1 + POR).filter(x => x.classList.contains('celda'));
+      const necesita = alto(e) + (fila.length ? alto(fila[0]) : 0);
+      if (y > 0 && y + necesita > PAGINA) { e.style.breakBefore = 'page'; e.setAttribute('data-corte', 1); y = 0; }
+      y += alto(e); i++; continue;
+    }
+    const fila = hijos.slice(i, i + POR).filter(x => x.classList.contains('celda'));
+    const h = fila.length ? alto(fila[0]) : 0;
+    if (y + h > PAGINA && y > 0) {
+      const previa = hijos.slice(Math.max(0, i - POR), i).filter(x => x.classList.contains('celda'));
+      previa.forEach(c => c.firstElementChild.classList.add('abajo-corte'));
+      let copia = null;
+      if (franja) {
+        copia = franja.cloneNode(true);
+        copia.classList.add('cont'); copia.removeAttribute('data-corte'); copia.style.breakBefore = 'page';
+        copia.setAttribute('data-corte', 1);
+        hoja.insertBefore(copia, fila[0]);
+        fila.forEach(c => c.firstElementChild.classList.add('sintop-corte'));
+      } else { fila[0].style.breakBefore = 'page'; fila[0].setAttribute('data-corte', 1); }
+      y = copia ? alto(copia) : 0;
+    }
+    y += h; i += Math.max(fila.length, 1);
+  }
+}
+function todo() { ajustar(); igualar(); paginar(); }
+document.addEventListener('DOMContentLoaded', todo);
+window.addEventListener('beforeprint', todo);
 </script>"""
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles A4</title><style>
 @page {{ size: A4 portrait; margin: 10mm; }}
@@ -662,6 +699,9 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 .franja {{ grid-column: 1 / -1; break-after: avoid; break-inside: avoid; text-align: center; font: bold 11pt Arial, sans-serif;
           text-transform: uppercase; padding: 0.6mm 2mm; border: 0.3mm dashed #000; background: #fff; }}
 .cartel.sintop {{ border-top: 0; }}
+.cartel.sintop-corte {{ border-top: 0; }}
+.cartel.abajo-corte {{ border-bottom: 0.3mm dashed #000; }}
+@media print {{ .franja {{ break-after: avoid; }} }}
 .cartel.abajo {{ border-bottom: 0.3mm dashed #000; }}
 .cartel.derecha {{ border-right: 0.3mm dashed #000; }}
 .cartel {{ zoom: {zoom:.3f}; }}
@@ -670,7 +710,7 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 .cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
 {extra}
 @media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; }} }}
-</style></head><body><div class="hoja">{celdas}</div>{script}</body></html>"""
+</style></head><body><div class="hoja">{celdas}</div>{script.replace("__POR__", str(por_renglon))}</body></html>"""
 
 
 # ------------------------------------------------------------ PDF (para el celular)

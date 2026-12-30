@@ -1421,7 +1421,7 @@ ICONOS_RUBRO = [("pañal", "👶"), ("leche", "🍼"), ("aliment", "🥣"), ("nu
                 ("dermo", "🧴"), ("desodor", "🌬️"), ("filo", "🪒"), ("depil", "🪒"), ("jabon", "🧼"),
                 ("auxilio", "🩹"), ("primeros", "🩹"), ("femenin", "🌷"), ("solar", "☀️"), ("perfum", "💐"),
                 # Rubros de Ofertas Proveedores/Laboratorio (5/12/2026)
-                ("labio", "💄"), ("uñas", "💅"), ("ojos", "👁️"), ("rostro", "🎨"), ("limpieza", "🫧"),
+                ("labio", "💄"), ("uñas", "💅"), ("ojos", "👁️"), ("rostro", "🎨"), ("limpieza", "💧"),
                 ("facial", "🧴"), ("corporal", "🧴"), ("fragan", "💐"), ("accesorio", "🪞"), ("repelen", "🦟"),
                 ("otros", "📦")]
 # Omar, 5/12/2026: en Ofertas Perfu/Salón se sacó "Por proveedor o laboratorio" (queda en Acciones de proveedores).
@@ -1538,6 +1538,24 @@ def _de_proveedores_seccion(del_excel: list[Oferta]) -> None:
                         extra=lambda: _cargar_precio_laboratorio(lista))
 
 
+def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date) -> None:
+    """🖨️ Imprimir de un grupo, o de todos (Edu, 30/12/2026): Térmica, A4 y PDF siempre a la vista, sin abrir ni tildar nada.
+    Los archivos se arman recién al tocar el botón (no al abrir la pantalla)."""
+    if not lista:
+        return
+    anotar = [(*carteles.clave_cartel(c), 1) for c in lista]
+    n = len(lista)
+    with st.container(horizontal=True, key=f"{clave}_imprimir_fila"):
+        st.button(f"🖨️ {titulo} ({n}): Térmica", key=f"{clave}_termica", type="primary",
+                  on_click=_pedir_impresion, args=(clave, lambda: carteles.html(lista), anotar))
+        st.button("A4", key=f"{clave}_a4", on_click=_pedir_impresion,
+                  args=(clave, lambda: carteles.html_a4(lista, 3), anotar))
+        st.download_button("PDF", lambda: carteles.pdf(lista), mime="application/pdf",
+                           file_name=f"Carteles {dia:%d-%m} {n}.pdf", key=f"{clave}_pdf",
+                           on_click=_anotar_impresos, args=(anotar,))
+    _lanzar_impresion(clave)
+
+
 def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filtros_def: list[tuple[str, str]],
                         filtros: dict, buscar: str, dia: date) -> None:
     """☑️ Cada grupo (rubro o proveedor) se despliega con sus artículos y se tildan los que se quieren
@@ -1610,6 +1628,9 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
     # Imprimir / PDF / Destildar van ARRIBA, debajo de "Ver por" (Edu, 15/12/2026); se llenan al final, cuando ya
     # se sabe cuáles están tildados.
     zona_imprimir = st.container(key=f"{fuente}_zona_imprimir")
+    zona_todos = st.container(key=f"{fuente}_zona_todos")  # "Imprimir todos", al principio (Edu, 30/12/2026)
+    todos_los_carteles: list = []
+    con_botones = fuente != "vencen"  # los que vencen son para retirar, no para imprimir
     ronda = f"{st.session_state.setdefault(f'{fuente}_ronda_elegir', 0)}_{criterio[:6]}"
     # Lo tildado se guarda aparte: así no se pierde al cerrar un grupo (sus casillas dejan de dibujarse).
     tildados = st.session_state.setdefault(f"{fuente}_tildados_{ronda}", set())
@@ -1624,6 +1645,10 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
             continue
         ids = [_id_cartel(c) for c in todos]
         elegidos += [c for c, cid in zip(todos, ids) if cid in tildados]
+        listos = list(todos)
+        todos_los_carteles += listos
+        if con_botones:
+            _botones_imprimir(f"{fuente}_g_{ronda}_{g}", listos, f"Imprimir {g}", dia)
         icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
         # El título del desplegable no cambia al tildar: si cambiara, Streamlit lo arma de nuevo y en el
         # celular se cerraba y dejaba de responder (Omar, 5/12/2026). Se dibuja por dentro solo si está abierto.
@@ -1682,6 +1707,9 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 if abierto:  # solo el que se tocó dibuja el precio (si no, la lista se pone lenta)
                     with st.container(border=True):
                         _editar_precio_laboratorio(o, f"{g}_{i}", k_ab)
+    if con_botones and todos_los_carteles:
+        with zona_todos:
+            _botones_imprimir(f"{fuente}_todos_{ronda}", todos_los_carteles, "Imprimir todos", dia)
     if not elegidos:
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in elegidos]

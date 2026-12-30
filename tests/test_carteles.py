@@ -1622,3 +1622,13 @@ def test_a4_franja_con_el_rubro_antes_de_cada_rubro_y_sin_franja_con_un_solo_car
     assert html.count('<div class="franja">') == 2
     assert html.index('<div class="franja">Capilares') < html.index("ALFA") < html.index("BETA") < html.index('<div class="franja">Otros')
     assert '<div class="franja">' not in carteles.html_a4(lista[:1], 3)
+
+
+def test_a4_pagina_sin_partir_carteles_y_repite_la_franja():
+    """Edu (30/12/2026): el A4 arma las hojas solo: ningún cartel partido y la franja del rubro se repite arriba si sigue."""
+    from datetime import date
+    d, h = date(2026, 12, 15), date(2027, 1, 3)
+    lista = [carteles.cartel_de(carteles.Oferta("x", f"PROD {i}", "", f"77900{i:08d}", "X", "Descuento", 0.5, 1000.0, d, h, "", 500.0,
+                                                rubro="Capilares")) for i in range(40)]
+    html = carteles.html_a4(lista, 3)
+    assert "function paginar" in html and "const POR = 3," in html and "franja.cont" in html
