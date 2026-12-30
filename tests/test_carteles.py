@@ -610,7 +610,7 @@ def test_elegir_uno_por_uno_por_rubro_marca_y_descuento(monkeypatch):
     tildes[0].check().run()
     tildes = [c for c in at.checkbox if c.key.startswith("mes_el_") and not c.key.endswith("_todos")]
     tildes[1].check().run()
-    assert at.button(key="mes_imprimir_elegidos").label == "Imprimir con térmica (2)"
+    assert at.button(key="mes_imprimir_elegidos").label == "Imprimir tildados (2): Térmica"
     at.button(key="mes_imprimir_elegidos").click().run()
     assert not at.exception
     at.button(key="mes_destildar").click().run()
@@ -1716,3 +1716,30 @@ def test_flecha_de_cambio_de_precio_ultimos_7_dias(monkeypatch):
     cambio.update(anterior=100.0)
     monkeypatch.setattr(seccion_precios, "_codigos_dudosos", lambda d: ("1",))
     assert seccion_precios.aviso_de_cambio("1", None) == ""  # dudoso sin confirmar
+
+
+def test_tilde_en_el_renglon_de_cada_rubro_e_imprimir_tildados(monkeypatch):
+    """Edu (30/12/2026): un tilde en el renglón de cada rubro que tilda todo el rubro sin abrirlo; arriba, Imprimir tildados."""
+    from datetime import date as _date
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: _date(2026, 12, 16))
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=120)
+    at.secrets["fotos_tienda"] = False
+    at.session_state["modo_precios"] = True
+    at.session_state["quien_precios"] = "Johana"
+    at.run()
+    at.button(key="herr_mes").click().run()
+    assert not at.exception
+    rubros = [c for c in at.checkbox if c.key.startswith("mes_el_") and c.key.endswith("_todos")]
+    assert rubros and not any(c.value for c in rubros)
+    assert not any(b.key == "mes_imprimir_elegidos" for b in at.button)
+    rubros[0].check().run()
+    assert not at.exception
+    b = at.button(key="mes_imprimir_elegidos")
+    assert b.label.startswith("Imprimir tildados (") and "Térmica" in b.label
+    at.button(key="mes_destildar").click().run()
+    assert not any(c.value for c in at.checkbox if c.key.startswith("mes_el_") and c.key.endswith("_todos"))

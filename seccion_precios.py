@@ -1592,6 +1592,9 @@ def _de_proveedores_seccion(del_excel: list[Oferta]) -> None:
 
 
 ESTILO_BOTONES_GRUPO = """<style>
+[class*="_g_"][class*="_imprimir_fila"] [data-testid="stCheckbox"] { background: #fff; border: 1px solid #C9B8EE; border-radius: .5rem;
+  padding: .1rem .6rem; min-height: 2.3rem; align-items: center; }
+[class*="_g_"][class*="_imprimir_fila"] [data-testid="stCheckbox"] p { font-size: 1rem; font-weight: 700; color: #4C2F96; }
 /* Edu, 30/12/2026: los botones de imprimir de cada rubro van en el mismo renglón que el desplegable, a la derecha, en color suave. */
 [class*="_g_"][class*="_imprimir_fila"] { height: 0 !important; overflow: visible !important; position: relative; z-index: 5;
   justify-content: flex-end !important; padding-right: 3.2rem; margin: -.7rem 0 -1rem 0 !important; pointer-events: none; }
@@ -1606,7 +1609,7 @@ ESTILO_BOTONES_GRUPO = """<style>
 </style>"""
 
 
-def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date, todos: bool = False) -> None:
+def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date, todos: bool = False, tilde: tuple | None = None) -> None:
     """🖨️ Imprimir de un grupo, o de todos (Edu, 30/12/2026): Térmica, A4 y PDF siempre a la vista, sin abrir ni tildar nada.
     Los archivos se arman recién al tocar el botón (no al abrir la pantalla). "Todos" va en rojo y arriba; el de cada grupo
     va a la derecha de su desplegable, en color suave."""
@@ -1615,6 +1618,10 @@ def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date, todos: bo
     anotar = [(*carteles.clave_cartel(c), 1) for c in lista]
     n = len(lista)
     with st.container(horizontal=True, key=f"{clave}_imprimir_fila"):
+        if tilde:  # Edu, 30/12/2026: un tilde en el renglón del rubro que tilda todo el rubro, sin abrirlo
+            k_t, k_set, ids, marcado = tilde
+            st.session_state[k_t] = marcado
+            st.checkbox("Tildar", key=k_t, on_change=_tildar_todos, args=(k_t, k_set, ids))
         st.button(f"🖨️ {titulo} ({n}): Térmica" if todos else "🖨️ Térmica", key=f"{clave}_termica",
                   type="primary" if todos else "secondary",
                   on_click=_pedir_impresion, args=(clave, lambda: carteles.html(lista), anotar))
@@ -1722,8 +1729,11 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         elegidos += [c for c, cid in zip(todos, ids) if cid in tildados]
         listos = list(todos)
         todos_los_carteles += listos
+        k_todos = f"{fuente}_el_{ronda}_{g}_todos"
+        n_tild = sum(cid in tildados for cid in ids)
         if con_botones:
-            _botones_imprimir(f"{fuente}_g_{ronda}_{g}", listos, g, dia)
+            _botones_imprimir(f"{fuente}_g_{ronda}_{g}", listos, g, dia,
+                              tilde=(k_todos, f"{fuente}_tildados_{ronda}", ids, n_tild == len(ids)))
         icono = _icono_rubro(g) + " " if criterio.startswith("Rubro") else ""
         # El título del desplegable no cambia al tildar: si cambiara, Streamlit lo arma de nuevo y en el
         # celular se cerraba y dejaba de responder (Omar, 5/12/2026). Se dibuja por dentro solo si está abierto.
@@ -1740,9 +1750,9 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
             n = sum(cid in tildados for cid in ids)
             if n:
                 st.caption(f"☑️ {n} tildado(s) en este grupo")
-            k_todos = f"{fuente}_el_{ronda}_{g}_todos"
-            st.checkbox("Tildar todos", value=n == len(ids), key=k_todos, on_change=_tildar_todos,
-                        args=(k_todos, f"{fuente}_tildados_{ronda}", ids))
+            if not con_botones:  # con botones, el tilde del rubro está en su renglón
+                st.checkbox("Tildar todos", value=n == len(ids), key=k_todos, on_change=_tildar_todos,
+                            args=(k_todos, f"{fuente}_tildados_{ronda}", ids))
             for i, (c, cid) in enumerate(zip(todos, ids)):
                 precio = (f"PRECIO REGULAR {carteles.plata(c.regular)} · " if c.regular is not None else "")
                 oferta = (f"{carteles.plata(c.oferta)}" if c.oferta is not None else "solo %")
@@ -1795,16 +1805,19 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
             if notas:
                 st.caption("ℹ️ " + " · ".join(notas) + ".")
     if not elegidos:
+        if con_botones and todos_los_carteles:
+            with zona_imprimir:
+                st.caption("☑️ Tildá rubros o productos y acá arriba aparece **Imprimir tildados**.")
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in elegidos]
     with zona_imprimir:
         c1, c1c, c2, c3 = st.columns([2, 2, 2, 1])
         k_imp = f"{fuente}_imprimir_elegidos"
-        c1.button(f"Imprimir con térmica ({len(elegidos)})", key=k_imp, type="primary", use_container_width=True,
+        c1.button(f"Imprimir tildados ({len(elegidos)}): Térmica", key=k_imp, type="primary", use_container_width=True,
                   on_click=_pedir_impresion, args=(k_imp, carteles.html(elegidos), anotar))
-        c1c.button(f"Imprimir en A4 ({len(elegidos)})", key=f"{k_imp}_a4c", use_container_width=True,
+        c1c.button(f"A4 tildados ({len(elegidos)})", key=f"{k_imp}_a4c", use_container_width=True,
                    on_click=_pedir_impresion, args=(k_imp, carteles.html_a4(elegidos, 3), anotar))
-        c2.download_button(f"PDF elegidos ({len(elegidos)})", carteles.pdf(elegidos), mime="application/pdf",
+        c2.download_button(f"PDF tildados ({len(elegidos)})", carteles.pdf(elegidos), mime="application/pdf",
                            file_name=f"Carteles elegidos {dia:%d-%m}.pdf", use_container_width=True,
                            key=f"{fuente}_pdf_elegidos", on_click=_anotar_impresos, args=(anotar,))
         c3.button("🧹 Destildar", key=f"{fuente}_destildar", use_container_width=True,
