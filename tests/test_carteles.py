@@ -194,7 +194,10 @@ def herramienta(at, clave):
     El lector de códigos está directo en el menú (5/12/2026): "escanear" es volver al menú."""
     if any(b.key == "volver_precios" for b in at.button):
         at.button(key="volver_precios").click().run()
-    if clave != "escanear":
+    if clave in ("reimprimir", "cambiosz", "suben", "vencen", "retirar", "dudosos", "confirmar", "sinprecio"):
+        at.session_state["herramienta_precios"] = clave  # Edu, 30/12/2026: esos botones se juntaron (siguen andando por su clave)
+        at.run()
+    elif clave != "escanear":
         at.button(key=f"herr_{clave}").click().run()
 
 
@@ -317,7 +320,7 @@ def test_menu_de_precios_5_12():
     at.run()
     claves = [b.key for b in at.button]
     assert "herr_agrupadas" not in claves and "herr_imprimir" not in claves
-    assert "herr_faltan" not in claves  # sin botón desde el 14/12/2026 (Edu); el informe sigue en Vistas generales
+    assert "herr_agregar" in claves and "herr_vistas" in claves  # Edu, 30/12/2026: dentro de "➕ Más opciones"
     assert at.button(key="herr_notas").label == "📝 Notas para Omar"
     at.session_state["herramienta_precios"] = "faltan"  # sin botón, pero el atajo del Asistente lo abre
     at.run()
@@ -1036,7 +1039,7 @@ def test_boton_de_carteles_que_vencen_con_las_vistas_de_perfu_salon(monkeypatch)
     at.session_state["quien_precios"] = "Johana"
     at.run()
     assert not at.exception
-    assert "Vencen hoy 14/12" in at.button(key="herr_vencen").label
+    assert "Vencen hoy 14/12" in at.button(key="herr_retiros").label
     herramienta(at, "vencen")
     assert not at.exception
     assert [o for o in at.segmented_control if o.key == "vencen_elegir_por"]
@@ -1078,7 +1081,7 @@ def test_precios_que_suben_con_fecha_y_lista_simple(monkeypatch):
     at.session_state["modo_precios"] = True
     at.session_state["quien_precios"] = "Johana"
     at.run()
-    assert "A partir del 15/12" in at.button(key="herr_suben").label
+    assert any(b.key == "herr_cambios" for b in at.button)
     herramienta(at, "suben")
     assert not at.exception
     textos = " ".join(m.value for m in at.markdown)
@@ -1107,7 +1110,7 @@ def test_boton_de_ofertas_que_rigen_desde_manana_con_imprimir(monkeypatch):
     at.run()
     assert not at.exception
     botones = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert botones[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # orden de Edu, 18/12
+    assert [b for b in botones if b in ("herr_otc", "herr_mes", "herr_prov", "herr_dosx1")] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # orden de Edu, 18/12
     assert botones.index("herr_rigen") < botones.index("herr_agregar")
     assert "desde mañana 15/12" in at.button(key="herr_rigen").label
     herramienta(at, "rigen")
@@ -1296,8 +1299,8 @@ def test_orden_del_menu_de_precios(monkeypatch):
     abrir(at, "modo_precios").run()
     elegir_quien(at)
     claves = [b.key for b in at.button if (b.key or "").startswith("herr_")]
-    assert claves[:4] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]  # (18/12) luego vencen, retirar, suben
-    assert "herr_vencen" not in claves[:4] and claves.index("herr_retirar") < claves.index("herr_agregar")
+    assert [c for c in claves if c in ("herr_otc", "herr_mes", "herr_prov", "herr_dosx1")] == ["herr_otc", "herr_mes", "herr_prov", "herr_dosx1"]
+    assert "herr_retiros" in claves and claves.index("herr_retiros") < claves.index("herr_agregar")
 
 
 def test_cada_persona_ordena_sus_botones(monkeypatch, tmp_path):
@@ -1404,8 +1407,7 @@ def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
     at.run()
     abrir(at, "modo_precios").run()
     elegir_quien(at)
-    boton = next(b for b in at.button if b.key == "herr_cambiosz")
-    assert "Cargados el 29/12" in boton.label
+    assert any(b.key == "herr_cambios" for b in at.button)  # Edu, 30/12/2026: juntado con los que subieron y los que suben
     herramienta(at, "cambiosz")
     assert not at.exception
     assert any("Precios actualizados desde Zafiro: 29/12/2026" in m.value for m in at.markdown)
@@ -1499,7 +1501,7 @@ def test_boton_carteles_para_reimprimir_con_la_fecha_del_cruce(monkeypatch):
     at.run()
     abrir(at, "modo_precios").run()
     elegir_quien(at)
-    assert any(b.key == "herr_reimprimir" and "29/12" in b.label for b in at.button)
+    assert any(b.key == "herr_cambios" and "29/12" in b.label for b in at.button)
     herramienta(at, "reimprimir")
     assert not at.exception
     assert any("Ofertas que subieron de precio" in m.value for m in at.markdown)
@@ -1522,7 +1524,9 @@ def test_cartel_de_precios_actualizados_y_boton_de_dudosos(monkeypatch):
     abrir(at, "modo_precios").run()
     assert any(zafiro.cartel_actualizado() in m.value for m in at.markdown)  # debajo del botón
     elegir_quien(at)
-    assert any(b.key == "herr_dudosos" and "29/12" in b.label for b in at.button)
+    assert not any(b.key == "herr_paraconfirmar" for b in at.button)  # Edu, 30/12: los dudosos, solo la sesión de Omar
+    elegir_quien(at, "Omar")
+    assert any(b.key == "herr_paraconfirmar" for b in at.button)
     herramienta(at, "dudosos")
     assert not at.exception
     assert any("Dudosos a confirmar" in m.value for m in at.markdown)
@@ -1535,8 +1539,11 @@ def test_boton_ofertas_que_subieron_sale_en_el_menu_lateral_arriba_de_todo(monke
     import datetime
     import seccion_precios
     monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
+    monkeypatch.setattr(seccion_precios, "_sesion_de_omar", lambda persona=None: True)
     dia = seccion_precios.botones_del_dia()
     assert dia["reimprimir"][0] == "Ofertas que subieron de precio · 29/12" and "dudosos" in dia
+    monkeypatch.undo()
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["clave_app"] = "mitre123"; at.secrets["entran_todos_los_perfiles"] = True
     at.secrets["fotos_tienda"] = False
@@ -1544,8 +1551,8 @@ def test_boton_ofertas_que_subieron_sale_en_el_menu_lateral_arriba_de_todo(monke
     at.text_input(key="clave_ingresada").input("omar").run()
     claves = [b.key for b in at.button if (b.key or "").startswith("menu_herr_")]
     if claves:
-        assert claves[:2] == ["menu_herr_reimprimir", "menu_herr_dudosos"]
-        assert "Ofertas que subieron de precio · 29/12" in next(b for b in at.button if b.key == "menu_herr_reimprimir").label
+        assert claves[:2] == ["menu_herr_cambios", "menu_herr_retiros"]
+        assert "Ofertas que subieron de precio · 29/12" in next(b for b in at.button if b.key == "menu_herr_cambios").label
 
 
 def test_reimprimir_imprime_todos_con_el_precio_nuevo_y_nombres_sin_asteriscos(monkeypatch):
@@ -1645,3 +1652,67 @@ def test_otros_se_ubican_por_tipo_o_van_a_otras_marcas_solo_para_imprimir():
     assert rubros.rubro_para_imprimir(mk("COLGATE CEP TWIST MEDIO X3", "Colgate", "mes")) == "Higiene bucal"
     assert rubros.rubro_para_imprimir(mk("ZZZ QQQ", "Zeta")) == "Otras marcas"
     assert rubros.rubro(mk("ZZZ QQQ", "Zeta")) == "Otros"  # lo que ven los clientes no cambia
+
+
+def test_lo_de_control_es_solo_de_la_sesion_de_omar(monkeypatch):
+    """Edu (30/12/2026): Dudosos, Lista a confirmar, Productos sin precio y Archivo solo en la sesión de Omar con su contraseña;
+    el resto no los ve en ningún lado (menú, ☰, atajos ni entrando por la dirección directa)."""
+    import seccion_precios
+    for clave in seccion_precios.SOLO_OMAR:
+        assert not seccion_precios.herramienta_permitida(clave, "Johana")
+        assert seccion_precios.herramienta_permitida(clave, "Omar")
+    for clave in ("mes", "otc", "prov", "dosx1", "escanear", "reimprimir", "rigen"):
+        assert seccion_precios.herramienta_permitida(clave, "Johana")
+    assert "dudosos" not in seccion_precios.botones_del_dia()
+
+
+def test_campanita_de_cruce_y_escaneado_sin_precio(tmp_path, monkeypatch):
+    """Edu (30/12/2026): un aviso por carga de precios; lo escaneado sin precio se anota solo para Omar."""
+    import datetime
+    import novedades
+    from lector import registro
+    assert novedades.cruce_de_precios(datetime.date(2026, 12, 29)) == ("cruce:2026-12-29",)
+    assert novedades.cruce_de_precios(datetime.date(2027, 3, 1)) == ()
+    monkeypatch.setattr(registro, "ARCHIVO_SIN_PRECIO", tmp_path / "s.csv")
+    monkeypatch.setattr(registro, "_planilla", None)
+    registro._anotar_sin_precio("7790001", "PRODUCTO X", "Johana")
+    df = registro.leer_sin_precio()
+    assert list(df["codigo"]) == ["7790001"] and df["usuario"][0] == "Johana"
+
+
+def test_aviso_de_precios_para_quien_no_tiene_precios():
+    """Edu (30/12/2026): el equipo sin Gestión de Precios recibe el aviso como texto, una vez por carga."""
+    import datetime
+    import novedades
+    hoy = datetime.date(2026, 12, 29)
+    av = novedades.avisos(["modo_trazabilidad"], False, [], hoy)
+    assert av["aviso_precios"] == ("cruce:2026-12-29",)
+    assert "modo_precios" not in av
+    assert "aviso_precios" not in novedades.avisos(["modo_precios"], False, [], hoy)
+
+
+def test_flecha_de_cambio_de_precio_ultimos_7_dias(monkeypatch):
+    """Edu (30/12/2026): flecha + palabra si el regular cambió en 7 días; clientes solo bajas; sin dato confiable, nada."""
+    import datetime
+    import seccion_precios
+    from lector import zafiro
+    zafiro._cambios_por_codigo.cache_clear()
+    dia = datetime.date(2026, 12, 29)
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: dia)
+    monkeypatch.setattr(seccion_precios, "_codigos_dudosos", lambda d: ())
+    cambio = {"fecha": datetime.date(2026, 12, 28), "anterior": 100.0, "nuevo": 105.0}
+    monkeypatch.setattr(zafiro, "ficha", lambda c: {"ean": "1", "precio": 105.0, "fecha": "2026-12-28"})
+    monkeypatch.setattr(zafiro, "_cambios_por_codigo", lambda m=0.0: {"1": cambio})
+    sube = seccion_precios.aviso_de_cambio("1", None)
+    assert "Subió 5%" in sube and "28/12" in sube and "Revisá el cartel" in sube
+    assert seccion_precios.aviso_de_cambio("1", None, publico=True) == ""  # clientes: nunca "subió"
+    cambio.update(anterior=110.0)
+    baja = seccion_precios.aviso_de_cambio("1", None, publico=True)
+    assert "Bajó 5%" in baja and "Revisá" not in baja
+    cambio.update(fecha=datetime.date(2026, 12, 10))
+    assert seccion_precios.aviso_de_cambio("1", None) == ""  # más de 7 días
+    cambio.update(fecha=datetime.date(2026, 12, 28), anterior=1.82)
+    assert seccion_precios.aviso_de_cambio("1", None) == ""  # precio de relleno
+    cambio.update(anterior=100.0)
+    monkeypatch.setattr(seccion_precios, "_codigos_dudosos", lambda d: ("1",))
+    assert seccion_precios.aviso_de_cambio("1", None) == ""  # dudoso sin confirmar

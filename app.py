@@ -1609,14 +1609,8 @@ def _menu_de_planilla() -> None:
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 29/12/2026: Gestión de Precios también en el menú del mostrador
             st.markdown(estilo_precios(), unsafe_allow_html=True)
             with st.expander(("● " if _pre else "") + "Gestión de Precios", icon=IC["precios"], key="menu_herramientas_precios_pl"):
-                _del_dia_pl = seccion_precios.botones_del_dia()  # con fecha y arriba de todo (Edu, 29/12/2026)
-                _herr_pl = sorted((h for h in seccion_precios.HERRAMIENTAS if (h[0] not in ("reimprimir", "dudosos") or h[0] in _del_dia_pl)
-                                   and (h[0] != "suben" or seccion_precios._suben_lista(seccion_precios.listas()[1]))),
-                                  key=lambda h: h[0] not in _del_dia_pl)
-                for _h in _herr_pl:
-                    if _h[0] in seccion_precios.SIN_BOTON or not seccion_precios.herramienta_permitida(_h[0], _quien_pl):
-                        continue
-                    st.button(f"{_h[1]} {(_del_dia_pl[_h[0]][0] if _h[0] in _del_dia_pl else _h[2]).replace(chr(0x200b), '')}", key=f"menu_herr_pl_{_h[0]}",
+                for _h in seccion_precios.botones_menu(_quien_pl):
+                    st.button(f"{_h[1]} {_h[2]}", key=f"menu_herr_pl_{_h[0]}",
                               on_click=_ver_en_planilla, args=("precios", _h[0]), width="stretch")
                 st.button("Ver todas las herramientas", key="menu_precios_pl", on_click=_ver_en_planilla, args=("precios",), width="stretch")
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
@@ -3215,6 +3209,9 @@ def linea_web(ean: str, nombre: str, marca: str = "") -> str:
     # Precio regular de Zafiro (11/12/2026), código de barras exacto: el descuento se aplica aparte.
     zaf = zafiro.precio(ean) if ean else None
     zaf_txt = f"💲 **Precio Zafiro: {pesos(zaf)}** (regular) · " if zaf else ""
+    _fl = seccion_precios.aviso_de_cambio(ean, None) if zaf else ""  # flecha de los últimos 7 días (Edu, 30/12/2026)
+    if _fl:
+        zaf_txt += re.sub(r"<[^>]+>", "", _fl).replace(" · Revisá el cartel", "") + " · "
     if web:
         precio = ""
         if web.get("precio"):
@@ -5343,6 +5340,10 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
     with st.sidebar:
         st.markdown("### ☰ Menú")
         _campanitas()
+        _aviso_p = novedades.texto_aviso_precios(consultas.hoy_argentina())
+        if _aviso_p:
+            st.info(_aviso_p)
+            st.button("✔ Visto", key="aviso_precios_visto", on_click=novedades.marcar_visto, args=("aviso_precios",))
         st.markdown(estilo_reporte_german() + estilo_equipo_ti() + estilo_trazabilidad() + estilo_precios() + estilo_menu_angosto(), unsafe_allow_html=True)
         if not LINK_MOSTRADOR and not WEB_LINK:  # en el link Mostrador/Ventas la pantalla principal es Trazabilidad
             st.button(f"{IC['inicio']} Inicio", key="menu_inicio", on_click=ir_a_pagina, args=(None,), width="stretch")
@@ -5372,15 +5373,9 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                 elif _c == "modo_precios":
                     # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
                     with st.expander(_nombre, icon=_icono, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
-                        _del_dia = seccion_precios.botones_del_dia()  # con fecha, arriba de todo (Edu, 29/12/2026)
-                        _herr = sorted((h for h in seccion_precios.HERRAMIENTAS if (h[0] not in ("reimprimir", "dudosos") or h[0] in _del_dia)
-                                        and (h[0] != "suben" or seccion_precios._suben_lista(seccion_precios.listas()[1]))),
-                                       key=lambda h: h[0] not in _del_dia)
-                        for _h in _herr:
-                            if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
-                                continue
-                            st.button(f"{_h[1]} {(_del_dia[_h[0]][0] if _h[0] in _del_dia else _h[2]).replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
-                                      on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
+                        for _h in seccion_precios.botones_menu("Omar" if PERFIL == "Omar" else None):
+                            st.button(f"{_h[1]} {'🆕 ' if _h[0] == 'cambios' and novedades.sin_ver('modo_precios') else ''}{_h[2]}",
+                                      key=f"menu_herr_{_h[0]}", on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
                         st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
                 elif _c == "modo_trazabilidad":  # ícono tipo código DataMatrix de la caja (Edu, 19/12/2026)
                     st.button(_nombre, key=f"menu_{_c}", icon=_icono, on_click=ir_a_pagina,

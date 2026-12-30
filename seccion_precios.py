@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import functools
 import base64
+import json
 import copy
 import dataclasses
 import html
@@ -22,7 +23,7 @@ import re
 import hmac
 import uuid
 from pathlib import Path
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -643,6 +644,13 @@ def _sumar_codigo(codigo: str) -> None:
     """Busca el código (oferta, Vale Salud, precio regular de Zafiro) y lo suma a la lista."""
     o = _oferta_de_codigo(codigo)
     n = agregar(o, codigo)
+    if (o is None or o.precio is None) and not st.session_state.get("_modo_verificador"):
+        # Edu, 30/12/2026: lo escaneado sin precio avisa y queda solo en la lista de Omar (una vez por código y sesión)
+        st.toast(f"💲 {codigo} no tiene precio: queda anotado para Omar.")
+        vistos = st.session_state.setdefault("_sin_precio_anotados", set())
+        if codigo not in vistos:
+            vistos.add(codigo)
+            registro.anotar_sin_precio(codigo, o.producto if o else "", _nombre_activo() or "")
     import time
     st.session_state["_verif_hasta"] = time.time() + 3  # el verificador muestra el último 3 segundos
     _uso(registro.ESCANEO, f"{codigo} {o.producto if o else '(sin oferta)'}")
@@ -924,11 +932,24 @@ def _agregar_articulo() -> None:
 # Edu, 29/12/2026: en ?mostrador (Silvia, Yessi y demás) Gestión de Precios trae escáner, ofertas, carteles, reimprimir,
 # carteles a retirar y cambios de precio. Lo que confirma o cambia precios para todos queda solo para Omar.
 HERRAMIENTAS_MOSTRADOR = {"escanear", "mes", "otc", "prov", "gondola", "dosx1", "rigen", "vencen", "retirar", "suben", "cambiosz",
-                          "reimprimir", "notas", "imprimir", "vistas"}
+                          "reimprimir", "notas", "imprimir", "vistas", "cambios", "retiros"}
+
+
+# Edu, 30/12/2026: lo de control (dudosos, lista a confirmar, productos sin precio, archivo) es solo de la sesión de Omar con su
+# contraseña. El resto del equipo ve las promociones con precio, las listas para imprimir y el escáner.
+SOLO_OMAR = {"dudosos", "confirmar", "sinprecio", "archivo", "paraconfirmar"}
+
+
+def _sesion_de_omar(persona: str | None = None) -> bool:
+    """La sesión es la de Omar: entró con su perfil y contraseña, o es él quien usa Gestión de Precios."""
+    return persona == "Omar" or st.session_state.get("perfil") == "Omar" or _es_omar()
 
 
 def herramienta_permitida(clave: str, persona: str | None = None) -> bool:
-    """¿Esta herramienta de Gestión de Precios se ve en la sesión actual? Siempre, salvo en ?mostrador cuando no es Omar."""
+    """¿Esta herramienta de Gestión de Precios se ve en la sesión actual? Lo de control, solo Omar (en todos los perfiles y
+    links, también entrando por la dirección directa); en ?mostrador, además, solo las de ese link."""
+    if clave in SOLO_OMAR and not _sesion_de_omar(persona):
+        return False
     if not st.session_state.get("precios_restringido") or persona == "Omar":
         return True
     return clave in HERRAMIENTAS_MOSTRADOR
@@ -1339,6 +1360,33 @@ def _dudosos(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
             st.caption("☝️ Tocá tu nombre arriba, en 👤 ¿Quién sos?, para poder guardar.")
 
 
+ARCHIVO_CARGAS = Path(__file__).parent / "consultas" / "Cargas_Ofertas.json"
+BOTONES_PROMO = ("otc", "mes", "prov", "dosx1")
+
+
+def _fechas_de_carga() -> dict[str, date]:
+    """Cuándo se cargó el archivo de cada promoción ({"otc": "2026-12-10"}). Si no figura, no se muestra: no se inventa."""
+    try:
+        crudo = json.loads(ARCHIVO_CARGAS.read_text(encoding="utf-8"))
+        return {k: date.fromisoformat(v) for k, v in crudo.items()}
+    except (OSError, ValueError):
+        return {}
+
+
+def fechas_boton(clave: str) -> tuple[str, str]:
+    """(vigencia, carga) de un botón de promoción (Edu, 30/12/2026): "del 09/12 al 07/01" y "cargado el 10/12", salidas del
+    archivo cargado. Lo que el archivo no trae queda vacío."""
+    excel = listas()[1]
+    vigentes = [o for o in excel if o.vigencia(hoy()) == "vigente"]
+    por = {"otc": [o for o in vigentes if not o.origen], "mes": [o for o in vigentes if o.origen == "mes"],
+           "prov": [o for o in vigentes if o.origen == "proveedores"],
+           "dosx1": [o for o in vigentes if carteles.va_en_2x1(o)]}.get(clave, [])
+    per = carteles.periodo(por) if por else None
+    vigencia = f"del {per[0]:%d/%m} al {per[1]:%d/%m}" if per else ""
+    carga = _fechas_de_carga().get(clave)
+    return vigencia, (f"cargado el {carga:%d/%m}" if carga else "")
+
+
 def botones_del_dia() -> dict[str, tuple[str, str]]:
     """Los botones con la fecha del cruce con Zafiro que hoy tienen algo (Edu, 29/12/2026): {clave: (nombre, descripción)}.
     Van arriba de todo en Gestión de Precios y en el ☰. Los que no tienen nada no aparecen."""
@@ -1351,7 +1399,7 @@ def botones_del_dia() -> dict[str, tuple[str, str]]:
             salida["reimprimir"] = (f"Ofertas que subieron de precio · {cruce:%d/%m}",
                                     f"{n_reimp} con el cartel viejo: primero los que dicen menos de lo que cobra la caja")
         n_dud = len(zafiro.dudosas_vigentes(sum(todas, []), hoy()))
-        if n_dud:
+        if n_dud and _sesion_de_omar():  # los dudosos los confirma solo Omar (Edu, 30/12/2026)
             salida["dudosos"] = (f"Dudosos a confirmar · {cruce:%d/%m}", f"{n_dud} para elegir: Excel o Zafiro")
     return salida
 
@@ -3013,6 +3061,14 @@ def _productos_sin_precio(del_word: list[Oferta], del_excel: list[Oferta]) -> No
         if not _es_omar():
             st.info("Esta lista la confirma Omar.")
             return
+        try:
+            esc = registro.leer_sin_precio()
+        except Exception:
+            esc = None
+        if esc is not None and len(esc):
+            with st.expander(f"📟 Escaneados sin precio · {esc['codigo'].nunique()} códigos"):
+                st.caption("Los que se escanearon y no tenían precio. Cuando cargues el precio, dejan de ser un problema.")
+                st.dataframe(esc.iloc[::-1], hide_index=True, width="stretch")
         filas = lista_confirmar.filas_sin_precio(del_word + del_excel, hoy(), dict(_precios_cargados()))
         if not filas:
             st.success("No falta ningún precio. 🎉")
@@ -3062,8 +3118,16 @@ def _cambios_zafiro() -> None:
             antes = float(f["anterior"]) if f["anterior"] else None
             datos.append({"nombre": _nombre_de_cambio(f["descripcion"]), "lab": f["laboratorio"], "nuevo": nuevo_p,
                           "antes": antes, "pct": (nuevo_p / antes - 1) * 100 if antes else None,
-                          "dia": f["fecha_cambio"][8:10] + "/" + f["fecha_cambio"][5:7]})
+                          "dia": f["fecha_cambio"][8:10] + "/" + f["fecha_cambio"][5:7], "fecha": date.fromisoformat(f["fecha_cambio"])})
         datos.sort(key=lambda d: (d["pct"] is None, -(d["pct"] or 0)))
+        semana = st.segmented_control("Qué cambios ver", ["Cambiaron esta semana", "Todos"], default="Cambiaron esta semana",
+                                      key="cambiosz_filtro") or "Todos"
+        if semana != "Todos":  # Edu, 30/12/2026: los últimos 7 días, igual que la flecha al escanear
+            corte = hoy() - timedelta(days=zafiro.DIAS_DE_FLECHA)
+            datos = [d for d in datos if d["fecha"] >= corte]
+            if not datos:
+                st.info("En los últimos 7 días no cambió ningún precio. Elegí \"Todos\" para ver los anteriores.")
+                return
         import pandas as pd
         tabla = pd.DataFrame({"Artículo": [d["nombre"] for d in datos], "Laboratorio": [d["lab"] for d in datos],
                               "i": range(len(datos))})
@@ -3138,12 +3202,87 @@ HERRAMIENTAS = [
     ("suben", "📈", "Precios que suben", "Sacar el cartel viejo y poner el nuevo", "#B26A00"),  # Edu, 14/12/2026
     ("retirar", "⚠️", "Carteles a retirar", "Los que vencen o ya vencieron", "#D64545"),
     ("vistas", "🗒️", "Vistas generales", "Todo de un vistazo, con buscador", "#7A5AC8"),  # Omar, 7/12/2026
+    # Edu, 30/12/2026: menú más corto. Los botones repetidos se juntan en uno con solapas (siguen andando por su clave).
+    ("cambios", "🔺", "Precios que cambiaron", "Subieron, cambios de Zafiro y los que suben", "#C62828"),
+    ("retiros", "⚠️", "Carteles a retirar", "Los que vencen y los que ya vencieron", "#D64545"),
+    ("paraconfirmar", "📝", "Para confirmar", "Dudosos, lista a confirmar y sin precio", "#EF6C00"),
     # "✅ Validar borradores y ver notas" pasó a Trazabilidad, en la pestaña de Omar (pedido de Edu, 2/12/2026).
 ]
 
 
 # Edu (14/12/2026): se sacó el botón "📋 Precios que faltan" (el informe sigue en 🗒️ Vistas generales y en el Asistente).
-SIN_BOTON = {"faltan"}
+# Edu, 30/12/2026: los juntados y los de "Más opciones" ya no llevan botón propio en el menú (siguen andando por su clave).
+AGRUPADAS = {"reimprimir": "cambios", "cambiosz": "cambios", "suben": "cambios", "vencen": "retiros", "retirar": "retiros",
+             "dudosos": "paraconfirmar", "confirmar": "paraconfirmar", "sinprecio": "paraconfirmar"}
+MAS_OPCIONES = ("vistas", "faltan", "agregar")
+SIN_BOTON = {"faltan"} | set(AGRUPADAS) | set(MAS_OPCIONES)
+SOLAPAS = {"cambios": (("reimprimir", "🔺 Subieron de precio"), ("cambiosz", "💲 Cambios de Zafiro"), ("suben", "📈 Los que suben")),
+           "retiros": (("vencen", "⏰ Vencen"), ("retirar", "⚠️ A retirar")),
+           "paraconfirmar": (("dudosos", "❓ Dudosos"), ("confirmar", "📝 Lista a confirmar"), ("sinprecio", "💲 Sin precio"))}
+
+
+def solapas_disponibles(clave: str) -> list[tuple[str, str]]:
+    """Las solapas de un botón juntado que hoy tienen algo para mostrar (y que esta persona puede ver)."""
+    dia = botones_del_dia()
+    hay = {"reimprimir": "reimprimir" in dia, "dudosos": "dudosos" in dia, "cambiosz": bool(zafiro.cargas()),
+           "suben": bool(_suben_lista(listas()[1])), "vencen": _vencen_info(*listas()) is not None}
+    return [(c, r) for c, r in SOLAPAS.get(clave, ()) if hay.get(c, True) and herramienta_permitida(c, _nombre_corto())]
+
+
+def rotulo_menu(clave: str) -> tuple[str, str] | None:
+    """(nombre, ayuda) de un botón juntado, con la fecha del cruce; None si hoy no tiene nada."""
+    sol = solapas_disponibles(clave)
+    if not sol:
+        return None
+    dia = botones_del_dia()
+    if clave == "cambios":
+        return dia["reimprimir"] if "reimprimir" in dia else ("Precios que cambiaron", "Cambios de Zafiro y los que suben")
+    if clave == "retiros":
+        v = _vencen_info(*listas())
+        return (f"Carteles a retirar · {_etiqueta_vencen(v, hoy())}" if v else "Carteles a retirar"), "Los que vencen y los que ya vencieron"
+    if clave == "paraconfirmar":
+        return "Para confirmar", (dia["dudosos"][1] if "dudosos" in dia else "Dudosos, lista a confirmar y sin precio")
+    return None
+
+
+def botones_menu(persona: str | None = None) -> list[tuple[str, str, str]]:
+    """Los botones del menú ☰ de Gestión de Precios, en orden: (clave, ícono, nombre con fechas). Los juntados, con
+    su fecha; los de "Más opciones" al final (Edu, 30/12/2026)."""
+    salida = []
+    claves = ["cambios", "retiros", "paraconfirmar"] + [h[0] for h in HERRAMIENTAS
+                                                         if h[0] not in SIN_BOTON and h[0] not in SOLAPAS] + list(MAS_OPCIONES)
+    hs = {h[0]: h for h in HERRAMIENTAS}
+    for c in claves:
+        if c == "faltan" or not herramienta_permitida(c, persona):
+            continue
+        h = hs[c]
+        nombre = h[2]
+        if c in SOLAPAS:
+            r = rotulo_menu(c)
+            if r is None:
+                continue
+            nombre = r[0]
+        elif c in BOTONES_PROMO:
+            vig = fechas_boton(c)[0]
+            nombre = f"{nombre} · {vig}" if vig else nombre
+        elif c == "rigen":
+            info = _rigen_info(*listas())
+            if info is None:
+                continue
+            nombre = _etiqueta_rigen(info, hoy())
+        salida.append((c, h[1], nombre.replace("\u200b", "")))
+    return salida
+
+
+def _con_solapas(clave: str, dibujar: dict) -> None:
+    sol = solapas_disponibles(clave)
+    if not sol:
+        st.info("Por ahora no hay nada para mostrar acá.")
+        return
+    nombres = dict(sol)
+    elegido = st.segmented_control("Qué querés ver", [c for c, _ in sol], default=sol[0][0], key=f"solapa_{clave}",
+                                   format_func=lambda c: nombres[c]) or sol[0][0]
+    dibujar[elegido]()
 
 # Frasco de perfume propio (Omar, 5/12/2026: labial, esmalte y un perfume para Ofertas Proveedores/Laboratorio).
 _SVG_PERFUME = Path(__file__).parent / "imagenes" / "iconos" / "perfume.svg"
@@ -4433,6 +4572,52 @@ def _avisar_faltante_de(it: dict) -> None:
     chat_german.boton_avisar_faltante(f"{o.producto} {o.presentacion}".strip() if o else "", it["codigo"], (o.id if o else "") or "", "esc")
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _codigos_dudosos(dia: date) -> tuple[str, ...]:
+    """Códigos con oferta dudosa (Excel y Zafiro no coinciden) sin confirmar: no llevan flecha hasta que se confirmen."""
+    try:
+        return tuple(o.codigo for o, _, _ in zafiro.dudosas_vigentes(sum(listas(), []), dia))
+    except Exception:
+        return ()
+
+
+def _flecha_html(codigo: str, o, publico: bool) -> str:
+    a = aviso_de_cambio(codigo, o, publico)
+    return ESTILO_FLECHA + a if a else ""
+
+
+def aviso_de_cambio(codigo: str, o: Oferta | None, publico: bool = False) -> str:
+    """La flechita de precio de los últimos 7 días (Edu, 30/12/2026). Siempre flecha + palabra, no solo color.
+    Equipo: sube (rojo) y baja (verde), con "Revisá el cartel". Clientes: solo las bajas, sin nada interno.
+    Si solo empezó o terminó una oferta, lo dice y no habla de aumento. Sin dato confiable, vacío."""
+    dia = hoy()
+    c = zafiro.cambio_reciente(codigo, dia)
+    if c is None or codigo in _codigos_dudosos(dia) or (o is not None and o.codigo in _codigos_dudosos(dia)):
+        return ""
+    fecha = f"{c['fecha']:%d/%m}"
+    if o is not None and o.precio_oferta is not None:
+        if o.desde and 0 <= (dia - o.desde).days <= zafiro.DIAS_DE_FLECHA and abs(c["nuevo"] - o.precio_oferta) <= 1:
+            return "" if publico else f'<div class="flecha-precio oferta">🏷️ Empezó una oferta · {fecha} (no es un aumento)</div>'
+        if c["sentido"] == "sube" and o.hasta and 0 <= (dia - o.hasta).days <= zafiro.DIAS_DE_FLECHA \
+                and abs(c["anterior"] - o.precio_oferta) <= 1:
+            return "" if publico else f'<div class="flecha-precio oferta">🏷️ Terminó una oferta · {fecha} (volvió al regular)</div>'
+    if c["sentido"] == "baja":
+        texto = f"🔻 Bajó {c['pct']}% · {fecha} · antes {carteles.plata(c['anterior'])}"
+        return f'<div class="flecha-precio baja">{texto}</div>'
+    if publico:
+        return ""
+    texto = f"🔺 Subió {c['pct']}% · {fecha} · antes {carteles.plata(c['anterior'])}"
+    return f'<div class="flecha-precio sube">{texto} · Revisá el cartel</div>'
+
+
+ESTILO_FLECHA = """<style>
+.flecha-precio { margin: .5rem .8rem 0; padding: .45rem .7rem; border-radius: .7rem; font-weight: 800; font-size: 1.15rem; text-align: center; }
+.flecha-precio.sube { background: #fdecec; color: #b71c1c; border: 2px solid #b71c1c; }
+.flecha-precio.baja { background: #e6f6e9; color: #1b6e2d; border: 2px solid #1b6e2d; }
+.flecha-precio.oferta { background: #fff5dc; color: #7a5200; border: 2px solid #b27b00; }
+</style>"""
+
+
 def _datos_verificador(it: dict, publico: bool = False) -> str:
     """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
     o, dia = it["oferta"], hoy()
@@ -4457,7 +4642,7 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
     c = carteles.cartel_de(o, it["precio"], it["leyenda"])
     # El mismo formato del cartel impreso, con la foto si está, en TODAS las pantallas donde se ve un precio escaneado
     # (clientes, Precios Equipo Mitre y Escáner de Precios): Edu, 19/12/2026.
-    return _cartel_pantalla(c, _foto_html(o, it["codigo"]))
+    return _cartel_pantalla(c, _foto_html(o, it["codigo"])) + _flecha_html(it["codigo"] or o.codigo, o, publico)
     pie = f'<div class="verif-codigo">Código: {html.escape(it["codigo"] or o.codigo or "")}</div>'
     if c.formato == "P":
         etiqueta, importe, tachado = '<div class="etiqueta regular">PRECIO REGULAR</div>', carteles.plata(c.regular), ""
@@ -5013,8 +5198,7 @@ def _inicio(con_fotos: bool = False) -> None:
                   use_container_width=True, on_click=_ir_a, args=("escanear",))
     st.markdown("### ¿Qué querés hacer?")
     with st.container(key="herramientas_precios"):
-        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON and herramienta_permitida(h[0], _nombre_corto())
-                 and (h[0] not in ("confirmar", "sinprecio", "archivo") or _es_omar())]
+        resto = [h for h in HERRAMIENTAS[1:] if h[0] not in SIN_BOTON and herramienta_permitida(h[0], _nombre_corto())]
         info_vencen = _vencen_info(*listas())
         info_rigen = _rigen_info(*listas())
         if info_rigen is None:
@@ -5042,8 +5226,10 @@ def _inicio(con_fotos: bool = False) -> None:
                 "mes": [o for o in _excel if o.origen == "mes" and o.vigencia(hoy()) == "vigente"],
                 "prov": [o for o in _excel if o.origen == "proveedores" and o.vigencia(hoy()) == "vigente"]}
         _per = {c: carteles.periodo(l) for c, l in _vig.items() if l}
-        resto = [(c, i, n, f"{a} · del {carteles.dia_mes(_per[c][0])} al {carteles.dia_mes(_per[c][1])}", col)
-                 if c in _per and _per[c] else (c, i, n, a, col) for c, i, n, a, col in resto]
+        def _con_fechas(c, a):
+            vig, carga = fechas_boton(c)
+            return " · ".join(x for x in (a, vig, carga) if x)
+        resto = [(c, i, n, _con_fechas(c, a), col) if c in BOTONES_PROMO else (c, i, n, a, col) for c, i, n, a, col in resto]
         if info_vencen is None:
             resto = [h for h in resto if h[0] != "vencen"]
         else:  # el botón dice la fecha: "Vencen hoy 14/12" o "Vencieron el 14/12" (activo una semana)
@@ -5051,9 +5237,11 @@ def _inicio(con_fotos: bool = False) -> None:
                      for c, i, n, a, col in resto]
         # Orden de Edu (18/12/2026): OTC | Perfu/Salón; Proveedores/Laboratorio | 2x1; Vencieron | Carteles a retirar;
         # Precios que suben solo y centrado; y después el resto de a dos (Rigen desde mañana va primero ahí).
+        resto = [(c, i, *(rotulo_menu(c) or (None, None)), col) if c in SOLAPAS else (c, i, n, a, col) for c, i, n, a, col in resto]
+        resto = [h for h in resto if h[2] is not None]
         por_clave = {h[0]: h for h in resto}
         filas = [[c for c in fila if c in por_clave] for fila in (
-            ("reimprimir", "dudosos"), ("otc", "mes"), ("prov", "dosx1"), ("vencen", "retirar"), ("suben",))]
+            ("cambios", "retiros"), ("otc", "mes"), ("prov", "dosx1"), ("gondola", "paraconfirmar"), ("archivo",))]
         usados = {c for fila in filas for c in fila}
         siguen = [h for h in resto if h[0] not in usados]
         siguen.sort(key=lambda h: h[0] != "rigen")  # la tanda nueva, primero entre el resto (Edu, 14/12)
@@ -5080,6 +5268,10 @@ def _inicio(con_fotos: bool = False) -> None:
             for i in range(0, len(siguen), 2):
                 for col, h in zip(st.columns(2), siguen[i:i + 2]):
                     boton(col, h)
+    with st.expander("➕ Más opciones", key="mas_opciones_precios"):  # Edu, 30/12/2026
+        for _c in MAS_OPCIONES:
+            _h = next(h for h in HERRAMIENTAS if h[0] == _c)
+            st.button(f"{_h[1]} {_h[2]}  \n*{_h[3]}*", key=f"herr_{_c}", use_container_width=True, on_click=_ir_a, args=(_c,))
     # 📊 Trabajar con Excel (pedido de Edu, 7/12/2026): carteles que faltan imprimir (y los borradores, solo Omar).
     _trabajar_con_excel()
     # ❓ Cómo imprimir, chiquito, y 📝 Notas en un botoncito discreto (Omar, 5/12/2026).
@@ -5135,6 +5327,8 @@ def _herramientas(clave_validar: str, del_word: list[Oferta], del_excel: list[Of
         "vistas": lambda: _vistas(del_word, del_excel),
         "imprimir": _como_imprimir,
     }
+    for _k in SOLAPAS:
+        dibujar[_k] = (lambda k=_k: _con_solapas(k, dibujar))
     if abierta in dibujar and not herramienta_permitida(abierta, _nombre_corto()):
         st.info("Esta herramienta es solo de Omar.")
     elif abierta in dibujar:
