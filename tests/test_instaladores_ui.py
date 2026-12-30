@@ -159,3 +159,10 @@ def test_en_celular_cada_link_muestra_solo_el_suyo(monkeypatch):
     assert llamados == []  # ya está en ese link: sin "Abrir"
     iu.menu_celular("x")
     assert len(llamados) == len(iu.links_propios.CELULAR)
+
+
+def test_pasos_para_guardar_este_link_sin_abrir():
+    for sis in ("android", "iphone", "pc"):
+        t = iu.pasos_aqui(sis)
+        assert "Abrir" not in t and "Agregar" in t
+    assert "iPhone" not in iu.pasos_aqui("android") and "Android" not in iu.pasos_aqui("iphone")

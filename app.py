@@ -1706,6 +1706,8 @@ def _ingresar_a_la_app() -> None:
 if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
     # Consulta clientes va SIN menú escondido: es para clientes (Edu, 18/12/2026)
     # Edu, 29/12/2026: menú escondido con UNA sola opción, la del celular (el de PC se baja desde la sesión de Omar).
+    links_propios.rotulo_menu()  # "☰ Menú" arriba a la izquierda y cerrado al abrir
+    _oyente_cerrar_menu()  # y en el celu el menú pasa por encima, sin aplastar la pantalla
     with st.sidebar:
         instaladores_ui.menu_instaladores("menu_instalar_link", solo="consulta_clientes")
     seccion_precios.mostrar_verificador_publico(titulo="Auto Consultas Clientes Mi Esquina", segundos=seccion_precios.SEGUNDOS_CONSULTA,
