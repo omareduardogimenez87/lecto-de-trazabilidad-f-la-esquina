@@ -15,7 +15,10 @@ def test_css_y_script_listos_y_faciles_de_sacar(monkeypatch):
     assert "Buscando" in busqueda_animada._css() and "attr(data-nombre)" in busqueda_animada._css()
     monkeypatch.setattr(busqueda_animada, "MOSTRAR_LO_BUSCADO", False)
     assert "attr(data-nombre)" not in busqueda_animada._css()
-    assert "__busqueda_animada" in busqueda_animada.script_html()
+    js = busqueda_animada.script_html()
+    assert "__busqueda_animada" in js
+    for lugar in ("st-key-pistola", "st-key-foto_consulta", "st-key-escanear", "st-key-sugerencia_", "st-key-corregida_", "st-key-sug_"):
+        assert lugar in js  # pistola, foto, cámara de código y botones de sugerencia
 
 
 def test_el_asistente_instala_la_animacion_y_no_deja_datos_ocultos():

@@ -22,10 +22,16 @@ CSS = """
   animation: busca-brillo 1.4s linear infinite, busca-pulso 1.6s ease-in-out infinite; content: __CONTENIDO__; }
 @keyframes busca-brillo { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @keyframes busca-pulso { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .st-key-consultas[data-busca-activa]::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st-key-consultas[data-busca-activa]::after, .busca-cartel { animation: none; } }
+/* Escáner (pistola, Precios y consultas): un cartel dentro de la caja y se esconde el precio anterior */
+.busca-cartel { margin: .4rem 0 .2rem; padding: 1rem 1rem; border-radius: 14px; min-height: 4.5rem; white-space: pre-wrap; text-align: center;
+  font-size: 1.1rem; font-weight: 700; color: #4a2a57; line-height: 1.5; position: relative; z-index: 3;
+  background: linear-gradient(100deg, rgba(139,90,158,.08) 20%, rgba(139,90,158,.26) 50%, rgba(139,90,158,.08) 80%) 0 0 / 220% 100%;
+  animation: busca-brillo 1.4s linear infinite, busca-pulso 1.6s ease-in-out infinite; }
+body:has(.busca-cartel) .st-key-verificador { display: none !important; }
 """
 
-JS = """
+JS = r"""
 (function () {
   var w = window.parent, d = w.document;
   if (w.__busqueda_animada) return;
@@ -35,11 +41,11 @@ JS = """
   var activo = false, vio = false, quieto = 0, desde = 0, tope = null, reloj = null;
   var estado = function () { var a = d.querySelector('[data-testid="stApp"]'); return a ? a.getAttribute('data-test-script-state') : null; };
   var caja = function () { return d.querySelector('.st-key-consultas'); };
-  function terminar() {
+  var terminar = function () {
     activo = false; clearInterval(reloj); clearTimeout(tope);
     var c = caja(); if (c) { c.removeAttribute('data-busca-activa'); c.removeAttribute('data-busca'); c.removeAttribute('data-nombre'); }
     oculta.textContent = '';
-  }
+  };
   function empezar(texto) {
     var c = caja(), b = d.querySelector('.st-key-buscador');
     if (!c || !b || !texto || texto.trim().length < 2) return;
@@ -61,14 +67,52 @@ JS = """
       if (++quieto >= 2) terminar();  // 2 vueltas seguidas sin correr (~0,15 s): terminó de verdad
     }, 70);
   }
+  // Escáner (pistola): el cartel va adentro de la caja de escanear; el precio anterior se esconde por CSS.
+  var cartel = null, escaner = null;
+  function poner_cartel(texto) {
+    var h = d.querySelector('.st-key-pistola'); if (!h) return;
+    if (!cartel) { cartel = d.createElement('div'); cartel.className = 'busca-cartel'; }
+    var n = d.querySelector('.busq-nombre[data-nombre]'), nom = n ? n.getAttribute('data-nombre') : '';
+    cartel.textContent = '🔎 Buscando ' + texto + (%(mostrar)s && nom ? '\n' + nom : '');
+    if (!cartel.isConnected || cartel.parentNode !== h) h.appendChild(cartel);
+  }
+  function empezar_escaner(texto) {
+    if (!texto || texto.trim().length < 2) return;
+    terminar(); limpiar_nombres();
+    activo = true; vio = false; quieto = 0; desde = Date.now(); escaner = texto.trim().slice(0, 60);
+    poner_cartel(escaner);
+    tope = setTimeout(terminar, 60000);
+    reloj = setInterval(function () {
+      poner_cartel(escaner);
+      var s = estado();
+      if (s === 'running') { vio = true; quieto = 0; return; }
+      if (!vio) { if (Date.now() - desde > 2500) terminar(); return; }
+      if (++quieto >= 2) terminar();
+    }, 70);
+  }
+  function limpiar_nombres() { d.querySelectorAll('.busq-nombre').forEach(function (x) { x.setAttribute('data-nombre', ''); }); }
+  var terminar_asistente = terminar;
+  terminar = function () { terminar_asistente(); if (cartel && cartel.parentNode) cartel.parentNode.removeChild(cartel); escaner = null; };
+  var de = function (e, sel) { return e.target && e.target.closest ? e.target.closest(sel) : null; };
   d.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter' || !e.target || !e.target.closest || !e.target.closest('.st-key-buscador')) return;
-    empezar(e.target.value || '');
+    if (e.key !== 'Enter' || !e.target) return;
+    if (de(e, '.st-key-buscador')) return empezar(e.target.value || '');
+    if (de(e, '.st-key-pistola')) empezar_escaner(e.target.value || '');
   }, true);
   d.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('.st-key-buscador button') : null;
-    if (!b) return;
-    var i = d.querySelector('.st-key-buscador input'); empezar(i ? i.value : '');
+    var b = de(e, '.st-key-buscador button');
+    if (b) { var i = d.querySelector('.st-key-buscador input'); return empezar(i ? i.value : ''); }
+    // botones de sugerencia: "¿Quisiste decir…?" y productos sugeridos (no los filtros ni los accesos: esos no cargan)
+    var g = de(e, '[class*="st-key-sugerencia_"] button, [class*="st-key-corregida_"] button');
+    if (g) return empezar((g.textContent || '').trim());
+    var q = de(e, '[class*="st-key-sug_"] button, [class*="st-key-corr_"] button');
+    if (q) empezar_escaner((q.textContent || '').trim());
+  }, true);
+  // Foto o código de barras sacado con la cámara (Asistente): arranca al elegir la foto.
+  d.addEventListener('change', function (e) {
+    if (!e.target || e.target.type !== 'file') return;
+    if (de(e, '.st-key-foto_consulta')) empezar('tu foto');
+    else if (de(e, '.st-key-escanear')) empezar('el código de barras');
   }, true);
 })();
 """
