@@ -147,6 +147,7 @@ def mismo_codigo(a: str, b: str) -> bool:
     a, b = solo_digitos(a).lstrip("0"), solo_digitos(b).lstrip("0")
     return bool(a) and a == b
 
+from . import coincidencia  # noqa: E402
 from .zafiro import con_zafiro  # noqa: E402
 
 
@@ -219,13 +220,29 @@ def buscar(ofertas: list[Oferta], pregunta: str, limite: int = 10) -> list[Ofert
     numeros = [n for n in re.findall(r"\d{8,14}", pregunta)]
     if numeros:
         return [o for n in numeros for o in por_codigo(ofertas, n)][:limite]
-    claves = [w for w in palabras(pregunta) if w not in ("oferta", "ofertas", "promo", "promos", "precio", "otc")]
+    claves = coincidencia.claves(pregunta)
     if not claves:
         return []
-    return [
-        o for o in ofertas
-        if all(w in normalizar(f"{o.producto} {o.presentacion} {o.laboratorio} {o.id} {o.nota}") for w in claves)
-    ][:limite]
+    hallados = [(coincidencia.orden(t, claves), o) for o in ofertas
+                if coincidencia.coincide(t := _texto_de(o), claves)]
+    hallados.sort(key=lambda x: x[0])
+    return [o for _, o in hallados][:limite]
+
+
+def _texto_de(o: Oferta) -> str:
+    return normalizar(f"{o.producto} {o.presentacion} {o.laboratorio} {o.id} {o.nota}")
+
+
+def parecidas(ofertas: list[Oferta], pregunta: str, limite: int = 10) -> list[Oferta]:
+    """Mismo nombre pero OTRO número ("vital 3" -> "vital 4"): van aparte, abajo (Edu, 29/12/2026)."""
+    claves = coincidencia.claves(pregunta)
+    if not any(w.isdigit() for w in claves) or re.search(r"\d{8,14}", pregunta):
+        return []
+    ya = {id(o) for o in buscar(ofertas, pregunta, limite=10**6)}
+    hallados = [(coincidencia.orden(t, claves), o) for o in ofertas
+                if id(o) not in ya and coincidencia.coincide_palabras(t := _texto_de(o), claves)]
+    hallados.sort(key=lambda x: x[0])
+    return [o for _, o in hallados][:limite]
 
 
 def ficha(o: Oferta, hoy: date, con_laboratorio: bool = True) -> str:

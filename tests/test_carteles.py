@@ -231,7 +231,7 @@ def test_seccion_precios_con_la_pistola():
     assert not any("contentWindow.print()" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="imprimir_carteles").click().run()  # la segunda vez también imprime (Omar, 4/12/2026)
     assert any("impresión 2" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
-    at.button(key="imprimir_carteles_a4").click().run()  # 🖨️ Imprimir en A4 (Edu, 21/12/2026)
+    at.button(key="imprimir_carteles_a4c").click().run()  # 🖨️ Imprimir en A4
     assert not at.exception and any("Carteles A4" in str(getattr(e.proto, "srcdoc", "")) for e in at.get("iframe"))
     at.button(key="vaciar_tanda").click().run()  # 🧹 Limpiar lista
     assert at.session_state["tanda"] == [] and not any("cartel(es) listo" in m.value for m in at.markdown)  # la lista del menú se va
@@ -1396,19 +1396,21 @@ def test_cambios_de_precio_de_zafiro_con_fecha_de_carga():
     """Edu (26/12/2026): el botón de cambios de precio dice cuándo se cargaron y el período de los cambios."""
     from lector import zafiro
     c = zafiro.cargas()[0]
-    assert c["carga"] == "2026-12-26" and zafiro.rotulo_carga(c) == "Cargados el 26/12 · cambios del 18/12 al 24/12"
-    assert zafiro.cambios() and all(f["carga"] == "2026-12-26" for f in zafiro.cambios())
+    assert c["carga"] == "2026-12-29" and zafiro.rotulo_carga(c) == "Cargados el 29/12 · cambios del 17/12 al 28/12"
+    assert zafiro.cambios() and all(f["carga"] == "2026-12-29" for f in zafiro.cambios())
+    assert [x["carga"] for x in zafiro.cargas()] == ["2026-12-29", "2026-12-26", "2026-12-17"]
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
     at.run()
     abrir(at, "modo_precios").run()
     elegir_quien(at)
     boton = next(b for b in at.button if b.key == "herr_cambiosz")
-    assert "Cargados el 26/12" in boton.label
+    assert "Cargados el 29/12" in boton.label
     herramienta(at, "cambiosz")
     assert not at.exception
-    assert any("Última carga: Cargados el 26/12" in m.value for m in at.markdown)
-    assert at.dataframe
+    assert any("Precios actualizados desde Zafiro: 29/12/2026" in m.value for m in at.markdown)
+    assert any("cambió" in m.value and "antes" in m.value for m in at.markdown)  # lista de tarjetas, sin tabla ancha
+    assert not at.dataframe
 
 
 def test_algabo_50_solo_en_sus_rubros(monkeypatch):
@@ -1500,7 +1502,7 @@ def test_boton_carteles_para_reimprimir_con_la_fecha_del_cruce(monkeypatch):
     assert any(b.key == "herr_reimprimir" and "29/12" in b.label for b in at.button)
     herramienta(at, "reimprimir")
     assert not at.exception
-    assert any("para reimprimir" in m.value for m in at.markdown)
+    assert any("Ofertas que subieron de precio" in m.value for m in at.markdown)
 
 
 def test_cartel_de_precios_actualizados_y_boton_de_dudosos(monkeypatch):
@@ -1526,3 +1528,55 @@ def test_cartel_de_precios_actualizados_y_boton_de_dudosos(monkeypatch):
     assert any("Dudosos a confirmar" in m.value for m in at.markdown)
     herramienta_r = [b for b in at.button if b.key and b.key.startswith("dudoso_z_")]
     assert herramienta_r
+
+
+def test_boton_ofertas_que_subieron_sale_en_el_menu_lateral_arriba_de_todo(monkeypatch):
+    """Edu (29/12/2026): los botones con fecha del cruce van también en el ☰ de Gestión de Precios, primero."""
+    import datetime
+    import seccion_precios
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
+    dia = seccion_precios.botones_del_dia()
+    assert dia["reimprimir"][0] == "Ofertas que subieron de precio · 29/12" and "dudosos" in dia
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["clave_app"] = "mitre123"; at.secrets["entran_todos_los_perfiles"] = True
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    at.text_input(key="clave_ingresada").input("omar").run()
+    claves = [b.key for b in at.button if (b.key or "").startswith("menu_herr_")]
+    if claves:
+        assert claves[:2] == ["menu_herr_reimprimir", "menu_herr_dudosos"]
+        assert "Ofertas que subieron de precio · 29/12" in next(b for b in at.button if b.key == "menu_herr_reimprimir").label
+
+
+def test_reimprimir_imprime_todos_con_el_precio_nuevo_y_nombres_sin_asteriscos(monkeypatch):
+    """Edu (29/12/2026): "Imprimir los N" arriba de todo; el cartel lleva el precio de Zafiro; sin ** a la vista."""
+    import datetime
+    import seccion_precios
+    from lector import carteles, ofertas as of
+    dia = datetime.date(2026, 12, 29)
+    assert seccion_precios._neg("DERMO EXPERT UV DEF FLU CL40G ") == "**DERMO EXPERT UV DEF FLU CL40G**"
+    lista = seccion_precios._a_reimprimir(*seccion_precios.listas(), dia)
+    con, sin = carteles.carteles_del_mes(lista, dia, buscar="", filtros={}, grupos_def=carteles.GRUPOS_MES)
+    assert len(con) + len(sin) == len(lista)
+    dermo = [c for c in con if "UV DEF FLU" in c.nombre.upper()]
+    html = carteles.html(dermo)
+    assert "27.618,50" in html and "42.490,00" in html and "22.743" not in html
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: dia)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["fotos_tienda"] = False
+    at.run()
+    abrir(at, "modo_precios").run()
+    elegir_quien(at)
+    herramienta(at, "reimprimir")
+    assert not at.exception
+    claves = {b.key for b in at.button}
+    assert {"reimprimir_imprimir_todos", "reimprimir_imprimir_todos_a4c"} <= claves
+    assert not any("**" in m.value.replace("**", "", 2) and m.value.count("**") % 2 for m in at.markdown if "Tiene que decir" in m.value)
+
+
+def test_no_queda_el_boton_a4_comun_en_ningun_lado(monkeypatch):
+    """Edu (29/12/2026): se sacó el A4 común; el "A4 chico" pasó a llamarse "A4". Quedan térmica, A4 y PDF."""
+    import re
+    fuente = (Path(APP).parent / "seccion_precios.py").read_text(encoding="utf-8")
+    assert not re.search(r"html_a4\([a-z_]+\)", fuente)  # siempre con 3 por renglón
+    assert "A4 chico" not in fuente and "html_a4(todos, 3)" in fuente

@@ -12,6 +12,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import coincidencia
 from .cajones import _parecido as _parecido_cajones
 
 
@@ -74,9 +75,13 @@ def buscar(productos: list[Producto], pregunta: str) -> list[Producto]:
     if numeros:  # código interno (SKU), con o sin ceros adelante
         return [p for p in productos for n in numeros if p.sku.lstrip("0") == n.lstrip("0")]
     claves = [w for w in palabras(pregunta) if w not in IGNORAR and len(w) >= 3]
+    numeros = [w for w in coincidencia.claves(pregunta) if w.isdigit()]
     if not claves:
         return []
-    exactos = [p for p in productos if all(any(w in b for b in p.buscable()) for w in claves)]
+    exactos = [p for p in productos if all(any(w in b for b in p.buscable()) for w in claves)
+               and (not numeros or coincidencia.coincide(coincidencia.normalizar(" ".join(p.buscable())), numeros))]
+    if numeros:  # con número ("vital 3") solo lo que lo trae; sin parecidos que lo ignoren
+        return exactos
     if exactos:
         return exactos
     # Sin coincidencia exacta: probar con errores de tipeo ("garnir", "shampo").

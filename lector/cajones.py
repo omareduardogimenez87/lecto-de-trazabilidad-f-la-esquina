@@ -15,6 +15,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from . import coincidencia
 from .consultas import normalizar
 
 ARCHIVO = Path(__file__).resolve().parent.parent / "consultas" / "CAJONES_corregido.xlsx"
@@ -107,11 +108,14 @@ def ofertas_del_item(item: Item, lista_ofertas: list, hoy: date, pregunta: str =
         buscadas = [w for w in re.findall(r"[a-z0-9]+", normalizar(pregunta)) if len(w) >= 4]
         palabras = [p for p in palabras if any(_parecido(b, p) >= 0.85 for b in buscadas)]
     encontradas = []
+    numeros = [w for w in coincidencia.claves(pregunta) if w.isdigit()] if pregunta else []
     for o in lista_ofertas:
         if o.vigencia(hoy) != "vigente":
             continue
         primera = (re.findall(r"[a-z0-9]+", normalizar(o.producto)) or [""])[0]
         if any(p == primera or (len(primera) >= 5 and _parecido(p, primera) >= 0.9) for p in palabras):
+            if numeros and not coincidencia.coincide(normalizar(f"{o.producto} {o.presentacion}"), numeros):
+                continue  # "vital 3" no trae las ofertas de Vital 4 ni de Vital 1 (Edu, 29/12/2026)
             encontradas.append(o)
     return encontradas
 

@@ -42,7 +42,7 @@ from urllib.parse import quote
 import streamlit as st
 import streamlit.components.v1 as components
 
-from lector import pedidos_asistente
+from lector import afinar, coincidencia, frases, pedidos_asistente
 from lector import codigos_operacion
 from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, venta_libre, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
 import animaciones_carga
@@ -696,10 +696,18 @@ REGLAS_PRODUCTO = [
 ]
 
 
-def reglas_del_producto(pregunta: str, laboratorios: list[str] = ()) -> list[str]:
-    """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado."""
+def _es_de_descuento(texto: str) -> bool:
+    """Descuento del laboratorio (🏷️, 💳): va plegado abajo. Lo demás (no se trae de otra sucursal, no se pide por
+    droguería, pastilla del día después) siempre queda a la vista (Edu, 29/12/2026)."""
+    return texto.startswith(("🏷️", "💳"))
+
+
+def reglas_del_producto(pregunta: str, laboratorios: list[str] = (), descuentos: bool | None = None) -> list[str]:
+    """Los avisos de REGLAS_PRODUCTO que corresponden a lo buscado o al laboratorio de lo encontrado.
+    descuentos: None = todos, True = solo los de descuento, False = solo los que advierten algo."""
     p = consultas.normalizar(" ".join([pregunta, *laboratorios]))
-    return [regla[1] for regla in REGLAS_PRODUCTO if any(w in p for w in regla[0])]
+    textos = [regla[1] for regla in REGLAS_PRODUCTO if any(w in p for w in regla[0])]
+    return textos if descuentos is None else [t for t in textos if _es_de_descuento(t) == descuentos]
 
 
 @st.cache_data(show_spinner=False)
@@ -749,10 +757,16 @@ def estilo_precios() -> str:
                "<rect x='1' y='9' width='5' height='7' rx='1.5' fill='%23ef4444'/>"
                "<path d='M0 12.5h-0' stroke='%23ef4444'/><path d='M0 4l6 4M0 21l6-4' stroke='%23ef4444' stroke-width='2' stroke-linecap='round'/>"
                "</svg>")
+    # Edu, 29/12/2026: "Precios actualizados desde Zafiro: dd/mm/aaaa" va DENTRO del botón, debajo del nombre (así la flecha ↗
+    # de "abrir en otra ventana" ya no cae encima del cartel, en ningún menú).
+    cartel = zafiro.cartel_actualizado().replace("\\", "").replace('"', "")
+    despues = f" 💲\\A{cartel}" if cartel else " 💲"
     return ("<style>[data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::before {"
             " content:''; display:inline-block; width:1.7em; height:1.4em; vertical-align:middle; margin-right:.4em;"
             " background:url(\"data:image/svg+xml;utf8," + pistola + "\") center/contain no-repeat; }"
-            " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::after { content:' 💲'; }</style>")
+            " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p { white-space: pre-line !important; }"
+            " [data-testid='stSidebar'] [class*='st-key-menu_herramientas_precios'] summary p::after { content:\"" + despues
+            + "\"; display:inline; font-size:1rem; font-weight:700; color:#1B5E20; line-height:1.35; }</style>")
 
 
 ESTILO_FLECHAS_MENU = ("<style>[data-testid='stSidebar'] [class*='st-key-menu_fila_'] { position: relative; gap: 0 !important; }"
@@ -763,6 +777,11 @@ ESTILO_FLECHAS_MENU = ("<style>[data-testid='stSidebar'] [class*='st-key-menu_fi
                        " font-size: 1.35rem; font-weight: 800; color: #5d3a6b !important; text-decoration: none !important; z-index: 3;"
                        " background: #f3ecf6; }"
                        " [data-testid='stSidebar'] .abrir-vent.con-flecha { right: 2.7rem; top: 1.4rem; }"
+                       # App instalada (ventana propia, --app): la ↗ abriría Chrome, así que ahí no se muestra (Edu, 29/12/2026).
+                       " @media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: fullscreen), (display-mode: window-controls-overlay)"
+                       " { [data-testid='stSidebar'] .abrir-vent { display: none !important; }"
+                       " [data-testid='stSidebar'] [class*='st-key-menu_fila_'] button, [data-testid='stSidebar'] [class*='st-key-menu_fila_'] summary"
+                       " { padding-right: .8rem !important; } }"
                        " [data-testid='stSidebar'] [class*='st-key-menu_fila_'] button, [data-testid='stSidebar'] [class*='st-key-menu_fila_'] summary"
                        " { padding-right: 3.6rem !important; }"
                        " [data-testid='stSidebar'] .st-key-menu_fila_modo_precios summary { padding-right: 5.8rem !important; }"
@@ -865,10 +884,22 @@ def machete_codigos_operacion() -> None:
             st.code(f.codigo, language=None)
 
 
-def mostrar_reglas(pregunta: str, laboratorios: list[str] = ()) -> bool:
+def mostrar_avisos_del_producto(pregunta: str, laboratorios: list[str] = ()) -> None:
+    """Avisos del laboratorio y código de operación de Zafiro: debajo del producto y plegados en UN desplegable,
+    así lo primero que se ve es el producto con su precio y su oferta (Edu, 29/12/2026)."""
+    avisos = reglas_del_producto(pregunta, laboratorios, descuentos=True)
+    filas = codigos_operacion.buscar(codigos_de_operacion(_mtime_codigos()), pregunta, list(laboratorios))
+    if not (avisos or filas):
+        return
+    with st.expander(f"📋 Descuentos y códigos de este producto ({len(avisos) + len(filas)})", expanded=False):
+        mostrar_reglas(pregunta, laboratorios, descuentos=True)
+        mostrar_codigos_operacion(pregunta, laboratorios)
+
+
+def mostrar_reglas(pregunta: str, laboratorios: list[str] = (), descuentos: bool | None = None) -> bool:
     """Muestra los avisos (en rojo las reglas de venta, en azul los datos informativos). True si mostró alguno."""
     tipos = {regla[1]: (regla[2] if len(regla) > 2 else "error") for regla in REGLAS_PRODUCTO}
-    avisos = reglas_del_producto(pregunta, laboratorios)
+    avisos = reglas_del_producto(pregunta, laboratorios, descuentos)
     for texto in avisos:
         (st.info if tipos[texto] == "info" else st.error)(texto)
     return bool(avisos)
@@ -1480,12 +1511,23 @@ def _ver_en_planilla(vista: str | None, tipo: str | None = None) -> None:
     "reporte". Siempre con la persona que ya entró (Edu, 27/12/2026): no se vuelve a pedir quién sos ni la contraseña."""
     st.session_state["pl_escaner"] = vista == "escaner"
     st.session_state["pl_reporte"] = vista == "reporte"
+    st.session_state["pl_precios"] = vista == "precios"
+    if vista == "precios":  # tipo = la herramienta elegida (None: el menú de herramientas)
+        if tipo:
+            seccion_precios._ir_a(tipo)
+        else:
+            st.session_state["herramienta_precios"] = None
     if vista == "reporte":
         st.session_state["pedido_tipo"] = tipo
         _q = planilla_simple.quien_actual()
         if _q:
             st.session_state["pedido_de_app"] = _q
     st.session_state["_cerrar_menu"] = True
+
+
+def _precios_adentro() -> bool:
+    """¿Está abierta Gestión de Precios adentro de ?mostrador? (Edu, 29/12/2026; no existe en ?planilla-trazabilidad)"""
+    return bool(links_propios.activo(links_propios.MOSTRADOR) and st.session_state.get("pl_precios"))
 
 
 def _ver_escaner(si: bool) -> None:
@@ -1561,8 +1603,22 @@ def _menu_de_planilla() -> None:
         _rep = _reporte_adentro()
         # Edu, 28/12/2026: la pantalla de estos links YA es la trazabilidad: la opción no figura en el menú. Si la persona está en otra
         # pantalla de adentro (Escáner de precios, Reportar), aparece 🏠 Inicio para volver a su planilla.
-        if _esc or _rep:
+        _pre = _precios_adentro()
+        if _esc or _rep or _pre:
             st.button(f"{IC['inicio']} Inicio", key="menu_inicio_planilla", on_click=_ver_escaner, args=(False,), width="stretch")
+        if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 29/12/2026: Gestión de Precios también en el menú del mostrador
+            st.markdown(estilo_precios(), unsafe_allow_html=True)
+            with st.expander(("● " if _pre else "") + "Gestión de Precios", icon=IC["precios"], key="menu_herramientas_precios_pl"):
+                _del_dia_pl = seccion_precios.botones_del_dia()  # con fecha y arriba de todo (Edu, 29/12/2026)
+                _herr_pl = sorted((h for h in seccion_precios.HERRAMIENTAS if (h[0] not in ("reimprimir", "dudosos") or h[0] in _del_dia_pl)
+                                   and (h[0] != "suben" or seccion_precios._suben_lista(seccion_precios.listas()[1]))),
+                                  key=lambda h: h[0] not in _del_dia_pl)
+                for _h in _herr_pl:
+                    if _h[0] in seccion_precios.SIN_BOTON or not seccion_precios.herramienta_permitida(_h[0], _quien_pl):
+                        continue
+                    st.button(f"{_h[1]} {(_del_dia_pl[_h[0]][0] if _h[0] in _del_dia_pl else _h[2]).replace(chr(0x200b), '')}", key=f"menu_herr_pl_{_h[0]}",
+                              on_click=_ver_en_planilla, args=("precios", _h[0]), width="stretch")
+                st.button("Ver todas las herramientas", key="menu_precios_pl", on_click=_ver_en_planilla, args=("precios",), width="stretch")
         if links_propios.activo(links_propios.MOSTRADOR):  # Edu, 27/12/2026: el escáner se abre adentro de Mostrador, sin volver a pedir el avatar
             st.button(("● " if _esc else "") + "Escáner de precios", key="menu_escaner_precios", icon=IC["escaner"],
                       on_click=_ver_escaner, args=(True,), width="stretch")
@@ -1581,6 +1637,7 @@ def _menu_de_planilla() -> None:
                 " .st-key-salir_planilla button p { font-size: 1.2rem !important; font-weight: 800; }</style>", unsafe_allow_html=True)
 
 
+PRECIOS_EN_PLANILLA = False  # lo prende el bloque de ?mostrador cuando se abre Gestión de Precios adentro
 # 18/12/2026 (Edu): link propio para las farmacéuticas (?planilla): lista de A Registrar muy simple, sin clave (va antes de clave_acceso).
 if links_propios.planilla_activa():
     import planilla_simple
@@ -1594,6 +1651,7 @@ if links_propios.planilla_activa():
     _oyente_cerrar_menu()
     # Edu, 27/12/2026: el ☰ de ?mostrador y ?planilla-trazabilidad se arma igual que el de la app principal: tarjeta
     # "Entraste como" con el dibujo, "☰ Menú", mismas opciones con sus íconos y colores, Otros links y 🚪 Salir.
+    st.session_state["precios_restringido"] = planilla_simple.quien_actual() != "Omar"  # Edu, 29/12/2026
     _menu_de_planilla()
     _bienvenida_planilla()
     _chat_flotante()  # Edu, 27/12/2026: botón redondo del chat con Germán, abajo a la derecha
@@ -1612,6 +1670,10 @@ if links_propios.planilla_activa():
         links_propios.aplicar("planilla")
         st.markdown("## 📢 Reportar a Germán")
         seccion_german.mandar()
+    elif _precios_adentro():  # Edu, 29/12/2026: Gestión de Precios adentro de Mostrador (se dibuja más abajo, en zona_precios)
+        links_propios.aplicar("planilla")
+        PRECIOS_EN_PLANILLA = True
+        st.session_state["precios_ok"] = True  # ?mostrador no pide clave: ya entraron con su nombre (Edu, 29/12/2026)
     elif _escaner_adentro():  # Edu, 27/12/2026: Escáner de precios adentro de Mostrador, con la persona que ya entró
         links_propios.aplicar("planilla")
         with st.container(key="escaner_equipo"):
@@ -2021,6 +2083,9 @@ with zona_precios:
     if ESCANER:
         seccion_precios.mostrar_escaner(con_fotos=str(SECRETOS.get("fotos_tienda", True)).strip().lower()
                                         not in ("false", "0", "no"))
+    elif PRECIOS_EN_PLANILLA:  # Edu, 29/12/2026: ?mostrador > Gestión de Precios, con la persona que ya entró
+        with st.container(key="cuerpo_precios"):
+            mostrar_precios()
     elif ve("precios") and desplegable("modo_precios", "🏷️ Gestión de Precios", "Carteles, ofertas y listas de precios",
                    al_abrir=seccion_precios.olvidar_persona):
         with st.container(key="cuerpo_precios"):
@@ -3339,6 +3404,50 @@ def mostrar_cajones(encontrados) -> None:
     st.divider()
 
 
+@cache_objetos(ttl=1800)
+def _coberturas_por_codigo() -> dict:
+    salida: dict[str, list] = {}
+    for nombre, c in todos_los_vademecum():
+        if c.codigo:
+            salida.setdefault(c.codigo.lstrip("0"), []).append(f"{nombre} {c.porcentaje}")
+    return salida
+
+
+@cache_objetos(ttl=1800)
+def _vademecum_por_clave() -> dict:
+    salida: dict[tuple, list] = {}
+    for nombre, c in todos_los_vademecum():
+        salida.setdefault(coincidencia.clave_producto(c.producto), []).append((nombre, c))
+    return salida
+
+
+def _del_vademecum(o) -> tuple[str, str]:
+    """(cobertura, droga) del producto de una oferta: por código de barras o, si el vademécum lo tiene con otro código,
+    por nombre y presentación IGUALES (presentaciones distintas no se unen)."""
+    cob = _coberturas_por_codigo().get((o.codigo or "").lstrip("0"))
+    filas = _vademecum_por_clave().get(coincidencia.clave_producto(f"{o.producto} {o.presentacion}"), [])
+    if not cob and filas:
+        cob = [f"{n} {c.porcentaje}" for n, c in filas]
+    droga = next((c.droga for _, c in filas if c.droga), "")
+    return ("Cobertura: " + " · ".join(dict.fromkeys(cob)) if cob else ""), droga
+
+
+def _cobertura_del_codigo(codigo: str) -> str:
+    cob = _coberturas_por_codigo().get((codigo or "").lstrip("0"))
+    return "Cobertura: " + " · ".join(cob) if cob else ""
+
+
+def _del_catalogo(sku: str) -> dict:
+    """Si el producto también está en el catálogo (mismo ID), sus datos van dentro de esta tarjeta y la del catálogo
+    no se repite."""
+    clave = (sku or "").lstrip("0")
+    p = st.session_state.get("catalogo_por_sku", {}).get(clave)
+    if not p:
+        return {}
+    st.session_state.setdefault("skus_mostrados", set()).add(clave)
+    return {"Marca": p.marca, "Categoría (catálogo)": p.categoria}
+
+
 def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
     precargar_fotos([(o.codigo, f"{o.producto} {o.presentacion}".strip()) for o in lista[:MINIATURAS_MAX]])
     for i, o in enumerate(lista):
@@ -3353,8 +3462,14 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
         zafiro_linea = seccion_precios._linea_zafiro(o.laboratorio, o.producto)  # bono del laboratorio (Edu, 14/12)
         ficha = ofertas.ficha_destacada(o, hoy, mas_barata) + (f"  \n{zafiro_linea}" if zafiro_linea else "")
+        cobertura_o, droga_o = _del_vademecum(o)  # Vale Salud / OSDOP como dato, el precio a pagar sigue siendo la oferta
+        if cobertura_o:
+            ficha += f"  \n🩺 {cobertura_o}"
+        cat = _del_catalogo(oid) or _del_catalogo(zafiro.id_interno(o.codigo) if o.codigo else "")
+        if droga_o:
+            cat = {**cat, "🧪 Droga": droga_o}
         con_miniatura(foto, con_id_al_lado(ficha, oid),
-                      {"🔢 Código de barras": o.codigo, **(extra_ficha or {}),
+                      {"🔢 Código de barras": o.codigo, **(extra_ficha or {}), **cat,
                        **en_la_ficha(referencia(nombre_o, o.codigo, oid)),
                        "Laboratorio": o.laboratorio, "Nota": nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
@@ -3508,6 +3623,18 @@ def mostrar_beneficios(producto: str, laboratorio: str) -> None:
         lineas.append(f"🏷️ **Acción de {laboratorio.title()} este mes:** {rango} según el artículo.")
     if lineas:
         st.success("  \n".join(lineas))
+
+
+def mostrar_sintoma(f) -> None:
+    """Frase de síntoma revisada por una farmacéutica: SOLO venta libre ya confirmada en la app, sin dosis ni elegir
+    por la persona (Edu, 29/12/2026)."""
+    hallados = []
+    for termino in f.busca.split("|"):
+        hallados += [h for h in venta_libre.agrupar(venta_libre.buscar(termino.strip())) if h not in hallados]
+    nombres = sorted({h.producto for h in hallados})
+    cuerpo = (", ".join(respuesta.esc(n) for n in nombres) + ". " if nombres else "") + frases.AVISO_SINTOMA
+    st.markdown(respuesta.cartel("info", f"🟡 {respuesta.esc(f.frase.capitalize())}: venta libre confirmada en la app", cuerpo),
+                unsafe_allow_html=True)
 
 
 def mostrar_venta_libre(pregunta: str) -> list:
@@ -4153,6 +4280,85 @@ def cartel_de_sucursal(suc: dict) -> None:
     st.markdown(respuesta.cartel(tipo, titulo, detalle.strip()), unsafe_allow_html=True)
 
 
+ESTILO_AFINAR = """<style>
+[class*="st-key-afinar"] { background:#ffffff; border-radius:16px; }
+[class*="st-key-afinar"] [data-testid="stButtonGroup"] { display:flex !important; flex-direction:row !important; flex-wrap:wrap !important; gap:.5rem; }
+[class*="st-key-afinar"] [data-testid="stButtonGroup"] button { width:auto !important; flex:0 0 auto !important; max-width:100%;
+  border-radius:999px !important; min-height:48px; padding:.4rem 1.1rem; font-size:1.05rem; background:#ffffff !important;
+  border:1.5px solid #c9b6d6 !important; color:#3b2a47 !important; }
+[class*="st-key-afinar"] [data-testid="stButtonGroup"] button[data-selected="true"],
+[class*="st-key-afinar"] [data-testid="stButtonGroup"] button[aria-pressed="true"],
+[class*="st-key-afinar"] [data-testid="stButtonGroup"] button[data-testid="stBaseButton-pillsActive"],
+[class*="st-key-afinar"] [data-testid="stButtonGroup"] button[kind="pillsActive"] { background:#8B5A9E !important; border-color:#8B5A9E !important; color:#ffffff !important; font-weight:700; }
+[class*="st-key-afinar"] p { font-size:1.05rem; }
+</style>"""
+
+
+def afinar_instructivos(pregunta: str, lista: list) -> list:
+    """Varios instructivos para lo buscado: botones "¿De qué obra social?" y "¿Qué necesitás hacer?" (Edu, 29/12/2026).
+    Sin tocar nada se ven todos abiertos, como siempre; las opciones salen de los títulos cargados."""
+    preguntas = afinar.preguntas_instructivos([i.titulo for i in lista])
+    if not preguntas:
+        return lista
+    sufijo = re.sub(r"\W+", "_", consultas.normalizar(pregunta))[:40]
+    elegidas = {}
+    with st.container(border=True, key="afinar_instructivos"):
+        st.markdown(ESTILO_AFINAR, unsafe_allow_html=True)
+        st.markdown("**📋 Hay varios instructivos. Contame qué necesitás:**")
+        for q in preguntas:
+            st.markdown(q.titulo)
+            elegidas[q.clave] = st.pills(q.titulo, q.opciones, selection_mode="multi", key=f"afinar_i_{q.clave}_{sufijo}",
+                                         label_visibility="collapsed") or []
+    return [i for i in lista if afinar.instructivo_coincide(i.titulo, elegidas)]
+
+
+def afinar_resultados(pregunta: str, encontradas: list) -> list:
+    """Recuadro "contame un poco más" con botones redondeados (Edu, 29/12/2026). Las opciones salen de los resultados
+    de esta búsqueda (ofertas + lista de Zafiro). Devuelve las ofertas que cumplen lo tocado y deja lo tocado en
+    st.session_state["afinar_elegidas"] para la lista de Zafiro."""
+    vistas, unicas = set(), []
+    for o in encontradas:  # la misma oferta cargada en dos listas se cuenta y se muestra una sola vez
+        clave = (o.codigo.lstrip("0"), o.texto_oferta(), o.hasta, o.precio, o.precio_oferta)
+        if clave not in vistas or not o.codigo:
+            vistas.add(clave)
+            unicas.append(o)
+    encontradas = unicas
+    codigos = {o.codigo.lstrip("0") for o in encontradas if o.codigo}
+    st.session_state["afinar_codigos"] = codigos
+    st.session_state["afinar_elegidas"] = {}
+    st.session_state["ofertas_mostradas"] = codigos
+    st.session_state["ofertas_claves"] = set()
+    todos = [afinar.Item(f"{o.producto} {o.presentacion}", o.laboratorio, True) for o in encontradas]
+    todos += [afinar.Item(f"{z['producto']} {z['presentacion']}", z["laboratorio"], False)
+              for z in zafiro.buscar(pregunta, 60) if z["ean"].lstrip("0") not in codigos]
+    todos += [afinar.Item(c.producto, c.laboratorio, False)  # dosis y laboratorio del vademécum
+              for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)][:300]
+    ks = coincidencia.claves(pregunta)  # las opciones salen de lo que tiene la palabra ENTERA ("vital", no "vitalidad")
+    enteros = [it for it in todos if coincidencia.coincide_palabras(coincidencia.normalizar(it.texto), ks)]
+    todos = enteros or todos
+    preguntas = afinar.preguntas(todos, pregunta)
+    if not preguntas:
+        st.session_state["ofertas_mostradas"] = codigos
+        st.session_state["ofertas_claves"] = {coincidencia.clave_producto(f"{o.producto} {o.presentacion}") for o in encontradas}
+        return encontradas
+    sufijo = re.sub(r"\W+", "_", consultas.normalizar(pregunta))[:40]
+    elegidas = {}
+    with st.container(border=True, key="afinar"):
+        st.markdown(ESTILO_AFINAR, unsafe_allow_html=True)
+        st.markdown("**🔎 Contame un poco más, así afino la búsqueda:**")
+        for q in preguntas:
+            st.markdown(q.titulo)
+            elegidas[q.clave] = st.pills(q.titulo, q.opciones, selection_mode="multi", key=f"afinar_{q.clave}_{sufijo}",
+                                         label_visibility="collapsed") or []
+        if any(elegidas.values()):
+            st.caption("Tocá de nuevo una opción para sacarla.")
+    st.session_state["afinar_elegidas"] = elegidas
+    filtradas = afinar.aplicar(encontradas, lambda o: afinar.Item(f"{o.producto} {o.presentacion}", o.laboratorio, True), elegidas)
+    st.session_state["ofertas_mostradas"] = {o.codigo.lstrip("0") for o in filtradas if o.codigo}
+    st.session_state["ofertas_claves"] = {coincidencia.clave_producto(f"{o.producto} {o.presentacion}") for o in filtradas}
+    return filtradas
+
+
 def cartel_de_producto(pregunta: str, encontradas: list, en_cajon: list, del_catalogo: list) -> None:
     """¿Lo tenemos? Sin stock en la app: se contesta con las ofertas y, si no, con la página web (Edu, 2/12)."""
     p = respuesta.esc(pregunta.strip().upper())
@@ -4254,7 +4460,17 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
     No se muestra para qué sirve ni dosis: eso lo responde la farmacéutica (regla de la app).
     """
     pares = [(nombre, c) for nombre, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
-    pares = filtros_de_variantes(pares, f"ficha_{consultas.normalizar(pregunta)}")
+    # El filtro de variantes viejo se reemplazó por "contame un poco más" (Edu, 29/12/2026). Lo que ya salió como
+    # oferta no se repite acá: la cobertura va dentro de la tarjeta de la oferta.
+    ya_ofertas = st.session_state.get("ofertas_mostradas", set())
+    claves_of = st.session_state.get("ofertas_claves", set())
+    pares = [p for p in pares if not (p[1].codigo and p[1].codigo.lstrip("0") in ya_ofertas)
+             and coincidencia.clave_producto(p[1].producto) not in claves_of]
+    elegidas = st.session_state.get("afinar_elegidas") or {}
+    if any(elegidas.values()):  # lo tocado en "contame un poco más"
+        de_oferta = st.session_state.get("afinar_codigos", set())
+        pares = afinar.aplicar(pares, lambda p: afinar.Item(p[1].producto, p[1].laboratorio,
+                                                            p[1].codigo.lstrip("0") in de_oferta), elegidas)
     por_producto: dict[str, list] = {}
     for nombre, c in pares:
         # Mismo código de barras en dos vademécums (Vale Salud y OSDOP) = una sola tarjeta con las dos coberturas.
@@ -4274,6 +4490,7 @@ def fichas_de_vademecum(pregunta: str, maximo: int = 5) -> bool:
                     + f" · [📷 Ver foto](https://www.google.com/search?tbm=isch&q={quote(producto + ' ' + c.laboratorio)})"
                     + f"  \n{linea_web(c.codigo, producto)}" + con_vale_salud(c.codigo, filas),
                     {"🔢 Código de barras": c.codigo, "🆔 ID (página web)": (web or {}).get("sku", ""),
+                     **(_del_catalogo(zafiro.id_interno(c.codigo)) if c.codigo else {}),
                      **en_la_ficha(linea_accion(c, web)), "Laboratorio": c.laboratorio,
                      **datos_web(c.codigo, producto, con_descripcion=False),
                      **lo_que_hay_cargado(producto, c.codigo, laboratorio=c.laboratorio, con_vademecum=False)})
@@ -4376,7 +4593,16 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
         fz = zafiro.ficha(u.group(1)) if u else None
         if fz:
             unidos.add(fz["ean"])
-    lista = [z for z in zafiro.buscar(pregunta, 8) if z["ean"] not in ya_codigos and z["ean"] not in unidos]
+    elegidas = st.session_state.get("afinar_elegidas") or {}
+    de_oferta = st.session_state.get("afinar_codigos", set())
+    lista = [z for z in zafiro.buscar(pregunta, 60 if any(elegidas.values()) else 8)
+             if z["ean"] not in ya_codigos and z["ean"] not in unidos]
+    if any(elegidas.values()):  # lo tocado en "contame un poco más"
+        lista = afinar.aplicar(lista, lambda z: afinar.Item(f"{z['producto']} {z['presentacion']}", z["laboratorio"],
+                                                            z["ean"].lstrip("0") in de_oferta), elegidas)[:8]
+        if not lista:
+            st.info("🔎 Con esas opciones no hay más productos. Sacá alguna para ver otros.")
+            return True
     con_oferta = [b for b in manuales if b.get("descuento")]
     for b in manuales:  # artículos agregados a mano (código nuevo): mismo formato
         if b in con_oferta:
@@ -4424,6 +4650,7 @@ def mostrar_de_zafiro(pregunta: str, ya_codigos: set) -> bool:
         foto = miniatura(z["ean"], "", nombre) if i < MINIATURAS_MAX else None
         con_miniatura(foto, texto,
                       {"🔢 Código de barras": z["ean"], "🆔 ID (Zafiro)": zafiro.id_interno(z["ean"]),
+                       **_del_catalogo(zafiro.id_interno(z["ean"])),
                        "Laboratorio": z["laboratorio"], "Actualizado en Zafiro": "/".join(reversed(str(z.get("fecha") or "").split("-"))),
                        **datos_web(z["ean"], nombre, con_descripcion=False),
                        **lo_que_hay_cargado(nombre, z["ean"], laboratorio=z["laboratorio"], con_oferta=False)})
@@ -4734,7 +4961,17 @@ if consultas.ARCHIVO.exists():
                             or (any(k in cargadas for k in posible[1]) and len(posible[0]) >= 3
                                 and not respuesta.es_de_tramite(posible[0]))):
                 cobertura = posible  # "montelukast pami" también (PAMI se consulta en AlfaBeta)
+        # Cómo pide la gente: "leche para bebé de 1 año" (Edu, 29/12/2026). Lista fija revisada, sin IA.
+        frase_pedida = frases.interpretar(pregunta) if pregunta.strip() else None
+        if frase_pedida and frase_pedida.activa and frase_pedida.busca:
+            if frase_pedida.tipo == "sintoma":
+                mostrar_sintoma(frase_pedida)
+                pregunta, borrar_caja = "", True
+            else:
+                st.caption(f"🔎 Busqué «{frase_pedida.busca}» para «{pregunta.strip()}».")
+                pregunta = frase_pedida.busca
         pregunta_completa = pregunta  # antes de que "cobertura" la reemplace por el medicamento
+        avisos_labs: list = []  # laboratorios de lo hallado, para los avisos de abajo
         obra_nombrada = None
         if not cobertura and pregunta.strip():
             # "bramed trabaja en sucursal bolivia": qué sucursales trabajan cada obra social (pedido de Edu, 2/12).
@@ -4828,8 +5065,10 @@ if consultas.ARCHIVO.exists():
             de_bonos = mostrar_bonos(pregunta, hoy)  # el código del bono va primero (pedido de Edu)
             labs = [o.laboratorio for o in ofertas.buscar(lista_ofertas, pregunta)]
             labs += [c.laboratorio for _, c in todos_los_vademecum() if vademecum.buscar([c], pregunta)]
-            hubo_regla = mostrar_reglas(pregunta, labs)
-            mostrar_codigos_operacion(pregunta, labs)
+            avisos_labs = labs
+            # Los avisos que advierten algo antes de vender siguen a la vista; el descuento del laboratorio y el código de
+            # Zafiro van plegados abajo (Edu, 29/12/2026).
+            hubo_regla = mostrar_reglas(pregunta, labs, descuentos=False) or bool(reglas_del_producto(pregunta, labs))
             r = consultas.buscar(base, pregunta, hoy)
             if r["salud"]:
                 st.warning(f"👩‍⚕️ {consultas.SALUD}")
@@ -4846,6 +5085,7 @@ if consultas.ARCHIVO.exists():
                     en_desplegable = {i.titulo for i in instructivo_obra.propios(obra_nombrada[0], instructivos_cargados(
                         instructivos.ARCHIVO.stat().st_mtime if instructivos.ARCHIVO.exists() else 0))}
                     de_instructivos = [i for i in de_instructivos if i.titulo not in en_desplegable or i.titulo in {x.titulo for x in de_la_obra}]
+                de_instructivos = afinar_instructivos(pregunta, de_instructivos)
                 for ins in de_instructivos:
                     with st.container(border=True):
                         st.markdown(f"**📋 Instructivo: {ins.titulo}**" + (f"  \n<small>{ins.estado}</small>" if ins.estado else ""),
@@ -4864,6 +5104,13 @@ if consultas.ARCHIVO.exists():
                                 encontradas.append(o)
                                 ids.add(o.codigo)
                 del_catalogo = catalogo.buscar(productos, pregunta)
+                # Cada producto sale UNA vez, venga de la lista que venga (Edu, 29/12/2026): los datos de la tarjeta de
+                # catálogo (marca, categoría) pasan a la tarjeta de la oferta o de Zafiro con el mismo ID.
+                st.session_state["catalogo_por_sku"] = {p.sku.lstrip("0"): p for p in del_catalogo if p.sku}
+                st.session_state["skus_mostrados"] = set()
+                st.session_state["afinar_elegidas"] = {}
+                if not cobertura and pregunta.strip() and not re.fullmatch(r"\s*\d{6,14}\s*", pregunta):
+                    encontradas = afinar_resultados(pregunta, encontradas)  # códigos de barras: sin preguntas
                 if not cobertura:
                     # Respuesta principal del producto: ofertas o, si no, la página web (pedido de Edu, 2/12/2026).
                     cartel_de_producto(pregunta, encontradas, en_cajon, del_catalogo)
@@ -4881,6 +5128,11 @@ if consultas.ARCHIVO.exists():
                     if en_cajon:
                         st.caption(f"🏷️ Hay ofertas de este producto: {cajones.VERIFICAR}.")
                     mostrar_ofertas(encontradas, hoy)
+                parecidas = ofertas.parecidas(lista_ofertas, pregunta) if not cobertura else []
+                if parecidas:  # mismo nombre y otro número ("vital 3" -> "vital 4"): aparte, plegado (Edu, 29/12/2026)
+                    if st.toggle(f"👀 También puede interesarte ({len(parecidas)} parecidas)",
+                                 key="parecidas_" + re.sub(r"\W+", "_", consultas.normalizar(pregunta))[:40]):
+                        mostrar_ofertas(parecidas, hoy)
                 for titulo, texto in r["datos"]:
                     st.markdown(f"<small>{titulo}</small>", unsafe_allow_html=True)
                     st.markdown(texto)
@@ -4895,12 +5147,18 @@ if consultas.ARCHIVO.exists():
                 # (Edu, 12/12/2026: "ibuprofeno 600 gen" lo mostraba al final).
                 de_zafiro = mostrar_de_zafiro(pregunta, {o.codigo.lstrip("0") for o in encontradas if o.codigo}) \
                     if not cobertura else False
+                del_catalogo_todo = del_catalogo
+                vistos = st.session_state.get("skus_mostrados", set())
+                del_catalogo = [p for p in del_catalogo if p.sku.lstrip("0") not in vistos]
+                elegidas_cat = st.session_state.get("afinar_elegidas") or {}
+                if any(elegidas_cat.values()):  # también respeta lo tocado en "contame un poco más"
+                    del_catalogo = afinar.aplicar(del_catalogo, lambda p: afinar.Item(p.nombre, p.marca, False), elegidas_cat)
                 if del_catalogo:
                     mostrar_catalogo(del_catalogo, lista_ofertas)
                 # Lo que tiene la página web y no salió arriba (pedido de Edu, 29/11: "Bengue" daba 1 de 4).
-                ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo[:10]] + [o.id for o in encontradas] if x}
+                ya = {x.lstrip("0") for x in [p.sku for p in del_catalogo_todo[:10]] + [o.id for o in encontradas] if x}
                 de_la_web = mostrar_de_la_web(pregunta, ya) if not cobertura else False
-                if not (de_zafiro or r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo or de_ayuda
+                if not (de_zafiro or r["datos"] or r["hoy"] or r["sin_horario"] or encontradas or en_cajon or del_catalogo_todo or de_ayuda
                         or en_vademecum or de_la_web or de_instructivos or de_bonos
                         or (obra_nombrada and instructivo_obra.aplica(*obra_nombrada))):  # la obra social sola ya se contestó con su cartel
                     borrar_caja = False  # no encontró: el texto queda en la caja para corregirlo
@@ -4911,6 +5169,13 @@ if consultas.ARCHIVO.exists():
                     elif len(pregunta.strip()) >= 2 and not hubo_regla:
                         # Leyenda corta "Artículo no encontrado" (pedido de Edu, 26/11), sugerencias y la página web.
                         st.info(f"🔍 **Artículo no encontrado:** «{pregunta.strip()}». Probá con otra palabra o revisá cómo está escrito.")
+                        corregida = zafiro.corregir(pregunta)  # errores de tipeo (Edu, 29/12/2026)
+                        if corregida:
+                            st.caption("¿Quisiste decir…?")
+                            if st.button(corregida, key=f"corregida_{corregida}", type="primary"):
+                                st.session_state["consulta_sugerida"] = corregida
+                                st.session_state["anotar_busqueda"] = True
+                                st.rerun()
                         if not cobertura:  # en cobertura ya se sugirió arriba
                             sugerir(pregunta)
                         st.markdown(f"🌐 [Buscarlo en la página web de La Esquina]({miniaturas.link_de_busqueda(pregunta)})")
@@ -4974,6 +5239,9 @@ if consultas.ARCHIVO.exists():
                 # Fuera del período cargado solo se muestran las reglas fijas (2.2).
                 contenido = contenido[contenido.find("### 2.2"):] if "### 2.2" in contenido else ""
             st.markdown(contenido)
+
+        if pregunta.strip():
+            mostrar_avisos_del_producto(pregunta, avisos_labs)
 
         if st.session_state.pop("anotar_busqueda", False) and desde_caja:
             anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
@@ -5101,13 +5369,15 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
                         st.button("Ver todos los reportes", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
                 elif _c == "modo_precios":
                     # Desplegable con las herramientas de Precios: al elegir una, abre directo esa (Edu, 19/12/2026).
-                    if cartel := zafiro.cartel_actualizado():
-                        st.caption(f"💲 {cartel}")
                     with st.expander(_nombre, icon=_icono, key=f"menu_herramientas_precios_{st.session_state.get('menu_vez', 0)}"):
-                        for _h in seccion_precios.HERRAMIENTAS:
+                        _del_dia = seccion_precios.botones_del_dia()  # con fecha, arriba de todo (Edu, 29/12/2026)
+                        _herr = sorted((h for h in seccion_precios.HERRAMIENTAS if (h[0] not in ("reimprimir", "dudosos") or h[0] in _del_dia)
+                                        and (h[0] != "suben" or seccion_precios._suben_lista(seccion_precios.listas()[1]))),
+                                       key=lambda h: h[0] not in _del_dia)
+                        for _h in _herr:
                             if _h[0] in seccion_precios.SIN_BOTON or (_h[0] in ("confirmar", "sinprecio") and PERFIL != "Omar"):
                                 continue
-                            st.button(f"{_h[1]} {_h[2].replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
+                            st.button(f"{_h[1]} {(_del_dia[_h[0]][0] if _h[0] in _del_dia else _h[2]).replace(chr(0x200b), '')}", key=f"menu_herr_{_h[0]}",
                                       on_click=ir_a_herramienta, args=(_h[0],), width="stretch")
                         st.button("Ver todas las herramientas", key=f"menu_{_c}", on_click=ir_a_pagina, args=(_c,), width="stretch")
                 elif _c == "modo_trazabilidad":  # ícono tipo código DataMatrix de la caja (Edu, 19/12/2026)
