@@ -611,7 +611,10 @@ _FIESTA_FONDO = ("<style>[data-testid='stElementContainer']:has(.fiesta-fondo) {
                  " padding-bottom: .5rem; font-family: Georgia, serif; text-shadow: 0 0 6px rgba(255,255,255,.8); }"
                  # PC / pantalla grande: abajo, en el espacio libre debajo de las estrellas (Edu, 28/12/2026: el reloj a la izquierda lo tapaba)
                  " @media (min-width: 900px) { .fiesta-fondo { right: 0; left: 0; top: auto; bottom: 1vh; width: auto; height: 12vh; overflow: visible;"
-                 " align-items: center; text-align: center; } .fiesta-fondo span { font-size: 2rem; padding: 0; line-height: 1.3; } }</style>"
+                 " align-items: center; text-align: center; } .fiesta-fondo span { font-size: 2rem; padding: 0; line-height: 1.3; } }"
+                 # Celular: no flota arriba de las estrellas de la encuesta; queda al final de la página, abajo de todo (Edu, 30/12/2026)
+                 " @media (max-width: 899px) { [data-testid='stElementContainer']:has(.fiesta-fondo) { position: static; width: auto; height: auto; order: 9998; }"
+                 " .fiesta-fondo { position: relative; height: auto; min-height: 3.5rem; overflow: visible; } }</style>"
                  "<div class='fiesta-fondo' translate='no'><span>🎄 ¡Felices Fiestas! 🎁</span></div>")
 if seccion_precios.FESTIVO and links_propios.activo(links_propios.CLIENTES) and not st.session_state.get("entro"):
     # Edu, 24/12/2026: en Auto Consultas Clientes "Felices Fiestas" pasa a fondo difuso, sin ocupar lugar
