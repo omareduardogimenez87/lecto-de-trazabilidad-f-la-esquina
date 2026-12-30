@@ -428,7 +428,7 @@ def test_imprimir_los_44_anda_tambien_en_mostrador(tmp_path, monkeypatch):
     monkeypatch.setattr(seccion_precios, "hoy", lambda: datetime.date(2026, 12, 29))
     at = _app(tmp_path, monkeypatch)
     at.pills(key="pl_quien_0").set_value("Silvia").run()
-    at.button(key="menu_herr_pl_reimprimir").click().run()
+    at.button(key="menu_herr_pl_cambios").click().run()
     assert not at.exception
     claves = {b.key for b in at.button}
     assert {"reimprimir_imprimir_todos", "reimprimir_imprimir_todos_a4c"} <= claves
