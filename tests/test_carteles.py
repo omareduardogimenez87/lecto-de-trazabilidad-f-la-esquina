@@ -1689,3 +1689,30 @@ def test_aviso_de_precios_para_quien_no_tiene_precios():
     assert av["aviso_precios"] == ("cruce:2026-12-29",)
     assert "modo_precios" not in av
     assert "aviso_precios" not in novedades.avisos(["modo_precios"], False, [], hoy)
+
+
+def test_flecha_de_cambio_de_precio_ultimos_7_dias(monkeypatch):
+    """Edu (30/12/2026): flecha + palabra si el regular cambió en 7 días; clientes solo bajas; sin dato confiable, nada."""
+    import datetime
+    import seccion_precios
+    from lector import zafiro
+    zafiro._cambios_por_codigo.cache_clear()
+    dia = datetime.date(2026, 12, 29)
+    monkeypatch.setattr(seccion_precios, "hoy", lambda: dia)
+    monkeypatch.setattr(seccion_precios, "_codigos_dudosos", lambda d: ())
+    cambio = {"fecha": datetime.date(2026, 12, 28), "anterior": 100.0, "nuevo": 105.0}
+    monkeypatch.setattr(zafiro, "ficha", lambda c: {"ean": "1", "precio": 105.0, "fecha": "2026-12-28"})
+    monkeypatch.setattr(zafiro, "_cambios_por_codigo", lambda m=0.0: {"1": cambio})
+    sube = seccion_precios.aviso_de_cambio("1", None)
+    assert "Subió 5%" in sube and "28/12" in sube and "Revisá el cartel" in sube
+    assert seccion_precios.aviso_de_cambio("1", None, publico=True) == ""  # clientes: nunca "subió"
+    cambio.update(anterior=110.0)
+    baja = seccion_precios.aviso_de_cambio("1", None, publico=True)
+    assert "Bajó 5%" in baja and "Revisá" not in baja
+    cambio.update(fecha=datetime.date(2026, 12, 10))
+    assert seccion_precios.aviso_de_cambio("1", None) == ""  # más de 7 días
+    cambio.update(fecha=datetime.date(2026, 12, 28), anterior=1.82)
+    assert seccion_precios.aviso_de_cambio("1", None) == ""  # precio de relleno
+    cambio.update(anterior=100.0)
+    monkeypatch.setattr(seccion_precios, "_codigos_dudosos", lambda d: ("1",))
+    assert seccion_precios.aviso_de_cambio("1", None) == ""  # dudoso sin confirmar

@@ -314,3 +314,47 @@ def corregir(texto: str) -> str:
             salida.append(w)
     nuevo = " ".join(salida)
     return nuevo if cambio and buscar(nuevo, 1) else ""
+
+
+# Flecha de cambio de precio (Edu, 30/12/2026): si el precio regular de un código cambió en los últimos 7 días, al escanear
+# y en el Asistente se ve "Subió 5% · 28/12 · antes $X" o "Bajó ...". Sale del reporte de cambios de Zafiro; si no hay un
+# precio anterior confiable, no se muestra nada.
+DIAS_DE_FLECHA = 7
+
+
+@lru_cache(maxsize=2)
+def _cambios_por_codigo(mtime: float = 0.0) -> dict:
+    """{ean: último cambio} del reporte de cambios (el de fecha_cambio más nueva)."""
+    from datetime import date
+
+    if not ARCHIVO_CAMBIOS.exists():
+        return {}
+    ultimo: dict = {}
+    with open(ARCHIVO_CAMBIOS, encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            try:
+                fecha = date.fromisoformat(r["fecha_cambio"])
+                ant, nue = float(r["anterior"]), float(r["nuevo"])
+            except (ValueError, KeyError):
+                continue
+            if r["ean"] not in ultimo or fecha > ultimo[r["ean"]]["fecha"]:
+                ultimo[r["ean"]] = {"fecha": fecha, "anterior": ant, "nuevo": nue}
+    return ultimo
+
+
+def cambio_reciente(codigo: str, hoy):
+    """{"sentido": "sube"|"baja", "pct", "fecha", "anterior", "nuevo"} si el regular cambió en los últimos 7 días, o None.
+    Sin precios de relleno (menos de $3), sin cambios disparatados (más de 3 veces) y solo si el precio nuevo es el
+    que Zafiro tiene hoy (si no, el reporte quedó viejo)."""
+    f = ficha(codigo) if codigo else None
+    if not f or not f["precio"]:
+        return None
+    mt = ARCHIVO_CAMBIOS.stat().st_mtime if ARCHIVO_CAMBIOS.exists() else 0.0
+    c = _cambios_por_codigo(mt).get(f["ean"])
+    if not c or not (0 <= (hoy - c["fecha"]).days <= DIAS_DE_FLECHA):
+        return None
+    ant, nue = c["anterior"], c["nuevo"]
+    if ant < 3 or nue < 3 or ant == nue or max(ant, nue) / min(ant, nue) > 3 or abs(nue - f["precio"]) > 1:
+        return None
+    return {"sentido": "sube" if nue > ant else "baja", "pct": round(abs(nue - ant) / ant * 100),
+            "fecha": c["fecha"], "anterior": ant, "nuevo": nue}

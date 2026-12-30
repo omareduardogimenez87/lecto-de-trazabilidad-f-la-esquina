@@ -3207,6 +3207,9 @@ def linea_web(ean: str, nombre: str, marca: str = "") -> str:
     # Precio regular de Zafiro (11/12/2026), código de barras exacto: el descuento se aplica aparte.
     zaf = zafiro.precio(ean) if ean else None
     zaf_txt = f"💲 **Precio Zafiro: {pesos(zaf)}** (regular) · " if zaf else ""
+    _fl = seccion_precios.aviso_de_cambio(ean, None) if zaf else ""  # flecha de los últimos 7 días (Edu, 30/12/2026)
+    if _fl:
+        zaf_txt += re.sub(r"<[^>]+>", "", _fl).replace(" · Revisá el cartel", "") + " · "
     if web:
         precio = ""
         if web.get("precio"):

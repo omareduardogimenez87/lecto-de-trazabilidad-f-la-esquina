@@ -23,7 +23,7 @@ import re
 import hmac
 import uuid
 from pathlib import Path
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -3118,8 +3118,16 @@ def _cambios_zafiro() -> None:
             antes = float(f["anterior"]) if f["anterior"] else None
             datos.append({"nombre": _nombre_de_cambio(f["descripcion"]), "lab": f["laboratorio"], "nuevo": nuevo_p,
                           "antes": antes, "pct": (nuevo_p / antes - 1) * 100 if antes else None,
-                          "dia": f["fecha_cambio"][8:10] + "/" + f["fecha_cambio"][5:7]})
+                          "dia": f["fecha_cambio"][8:10] + "/" + f["fecha_cambio"][5:7], "fecha": date.fromisoformat(f["fecha_cambio"])})
         datos.sort(key=lambda d: (d["pct"] is None, -(d["pct"] or 0)))
+        semana = st.segmented_control("Qué cambios ver", ["Cambiaron esta semana", "Todos"], default="Cambiaron esta semana",
+                                      key="cambiosz_filtro") or "Todos"
+        if semana != "Todos":  # Edu, 30/12/2026: los últimos 7 días, igual que la flecha al escanear
+            corte = hoy() - timedelta(days=zafiro.DIAS_DE_FLECHA)
+            datos = [d for d in datos if d["fecha"] >= corte]
+            if not datos:
+                st.info("En los últimos 7 días no cambió ningún precio. Elegí \"Todos\" para ver los anteriores.")
+                return
         import pandas as pd
         tabla = pd.DataFrame({"Artículo": [d["nombre"] for d in datos], "Laboratorio": [d["lab"] for d in datos],
                               "i": range(len(datos))})
@@ -4564,6 +4572,52 @@ def _avisar_faltante_de(it: dict) -> None:
     chat_german.boton_avisar_faltante(f"{o.producto} {o.presentacion}".strip() if o else "", it["codigo"], (o.id if o else "") or "", "esc")
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _codigos_dudosos(dia: date) -> tuple[str, ...]:
+    """Códigos con oferta dudosa (Excel y Zafiro no coinciden) sin confirmar: no llevan flecha hasta que se confirmen."""
+    try:
+        return tuple(o.codigo for o, _, _ in zafiro.dudosas_vigentes(sum(listas(), []), dia))
+    except Exception:
+        return ()
+
+
+def _flecha_html(codigo: str, o, publico: bool) -> str:
+    a = aviso_de_cambio(codigo, o, publico)
+    return ESTILO_FLECHA + a if a else ""
+
+
+def aviso_de_cambio(codigo: str, o: Oferta | None, publico: bool = False) -> str:
+    """La flechita de precio de los últimos 7 días (Edu, 30/12/2026). Siempre flecha + palabra, no solo color.
+    Equipo: sube (rojo) y baja (verde), con "Revisá el cartel". Clientes: solo las bajas, sin nada interno.
+    Si solo empezó o terminó una oferta, lo dice y no habla de aumento. Sin dato confiable, vacío."""
+    dia = hoy()
+    c = zafiro.cambio_reciente(codigo, dia)
+    if c is None or codigo in _codigos_dudosos(dia) or (o is not None and o.codigo in _codigos_dudosos(dia)):
+        return ""
+    fecha = f"{c['fecha']:%d/%m}"
+    if o is not None and o.precio_oferta is not None:
+        if o.desde and 0 <= (dia - o.desde).days <= zafiro.DIAS_DE_FLECHA and abs(c["nuevo"] - o.precio_oferta) <= 1:
+            return "" if publico else f'<div class="flecha-precio oferta">🏷️ Empezó una oferta · {fecha} (no es un aumento)</div>'
+        if c["sentido"] == "sube" and o.hasta and 0 <= (dia - o.hasta).days <= zafiro.DIAS_DE_FLECHA \
+                and abs(c["anterior"] - o.precio_oferta) <= 1:
+            return "" if publico else f'<div class="flecha-precio oferta">🏷️ Terminó una oferta · {fecha} (volvió al regular)</div>'
+    if c["sentido"] == "baja":
+        texto = f"🔻 Bajó {c['pct']}% · {fecha} · antes {carteles.plata(c['anterior'])}"
+        return f'<div class="flecha-precio baja">{texto}</div>'
+    if publico:
+        return ""
+    texto = f"🔺 Subió {c['pct']}% · {fecha} · antes {carteles.plata(c['anterior'])}"
+    return f'<div class="flecha-precio sube">{texto} · Revisá el cartel</div>'
+
+
+ESTILO_FLECHA = """<style>
+.flecha-precio { margin: .5rem .8rem 0; padding: .45rem .7rem; border-radius: .7rem; font-weight: 800; font-size: 1.15rem; text-align: center; }
+.flecha-precio.sube { background: #fdecec; color: #b71c1c; border: 2px solid #b71c1c; }
+.flecha-precio.baja { background: #e6f6e9; color: #1b6e2d; border: 2px solid #1b6e2d; }
+.flecha-precio.oferta { background: #fff5dc; color: #7a5200; border: 2px solid #b27b00; }
+</style>"""
+
+
 def _datos_verificador(it: dict, publico: bool = False) -> str:
     """El cuadro del verificador (nombre grande, precio enorme y código) de un artículo escaneado."""
     o, dia = it["oferta"], hoy()
@@ -4588,7 +4642,7 @@ def _datos_verificador(it: dict, publico: bool = False) -> str:
     c = carteles.cartel_de(o, it["precio"], it["leyenda"])
     # El mismo formato del cartel impreso, con la foto si está, en TODAS las pantallas donde se ve un precio escaneado
     # (clientes, Precios Equipo Mitre y Escáner de Precios): Edu, 19/12/2026.
-    return _cartel_pantalla(c, _foto_html(o, it["codigo"]))
+    return _cartel_pantalla(c, _foto_html(o, it["codigo"])) + _flecha_html(it["codigo"] or o.codigo, o, publico)
     pie = f'<div class="verif-codigo">Código: {html.escape(it["codigo"] or o.codigo or "")}</div>'
     if c.formato == "P":
         etiqueta, importe, tachado = '<div class="etiqueta regular">PRECIO REGULAR</div>', carteles.plata(c.regular), ""
