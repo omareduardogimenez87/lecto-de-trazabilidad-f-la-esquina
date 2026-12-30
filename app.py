@@ -1623,6 +1623,8 @@ def _menu_de_planilla() -> None:
         if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
             st.link_button("Iniciar sesión en la app principal", links_propios.LINK_APP, icon=IC["sesion"], width="stretch")
         menu_otros_links(links_propios.clave_del_link(), con_planilla=(_quien_pl == "Omar"))
+        if _quien_pl:  # Edu, 29/12/2026: el instalador de este link, para PC y celular
+            instaladores_ui.menu_instaladores("menu_instalar_link", solo=links_propios.clave_del_link())
         if _quien_pl:
             if st.button(f"{IC['salir']} Salir", key="salir_planilla", width="stretch"):
                 _seguro_de_salir_planilla()
@@ -1703,6 +1705,9 @@ def _ingresar_a_la_app() -> None:
 
 if CONSULTA_PUBLICA:  # Edu (18/12/2026): "Consulta de precios", solo escanear o buscar y ver el precio
     # Consulta clientes va SIN menú escondido: es para clientes (Edu, 18/12/2026)
+    # Edu, 29/12/2026: menú escondido con UNA sola opción, la del celular (el de PC se baja desde la sesión de Omar).
+    with st.sidebar:
+        instaladores_ui.menu_instaladores("menu_instalar_link", solo="consulta_clientes")
     seccion_precios.mostrar_verificador_publico(titulo="Auto Consultas Clientes Mi Esquina", segundos=seccion_precios.SEGUNDOS_CONSULTA,
                                                   resultado_arriba=True)
     st.stop()
@@ -5400,9 +5405,10 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
             if PERFIL == "Omar":  # instaladores de Windows para las PC (Edu, 26/12/2026)
                 instaladores_ui.menu_instaladores()
             elif PERFIL == "Germán":  # Germán ROC: solo el de la app principal, para PC y celular (Edu, 27/12/2026)
-                instaladores_ui.menu_instaladores(solo_principal=True)
+                instaladores_ui.menu_instaladores(solo="principal")
         elif _PRECIOS_CON_SESION:  # Precios Salón/Repo, Mostrador Web y Caja (Edu, 26/12/2026)
             menu_otros_links(links_propios.clave_del_link())
+            instaladores_ui.menu_instaladores("menu_instalar_link", solo=links_propios.clave_del_link())
     _oyente_cerrar_menu()
     _chat_flotante()  # Edu, 27/12/2026: botón redondo del chat con Germán, abajo a la derecha
     if not PAGINA and SOLO_ASISTENTE and _PRECIOS_CON_SESION and not WEB_LINK:  # Mostrador Web: solo el Asistente (Edu, 26/12/2026)

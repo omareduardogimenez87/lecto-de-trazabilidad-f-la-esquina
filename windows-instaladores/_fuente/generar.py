@@ -30,29 +30,58 @@ def abrir(k):
         t+='start "" /max "%NAV%" --app="'+url+'" %COMUN%\n'
     return t.replace('\n','\r\n').encode()
 HEAD='''@echo off
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText('%~f0'); iex (($t -split ('#'+'PS'+'#'))[1])"
+title La Esquina - %~n0
+echo ============================================
+echo   La Esquina - %~n0
+echo ============================================
 echo.
+echo  NO hagas clic dentro de esta ventana (si se frena, apreta Enter o Esc).
+echo  Puede tardar hasta 1 minuto: a veces el antivirus revisa el archivo. Espera...
+echo.
+echo %~dp0 | findstr /i /c:"\\Temp\\" >nul && echo  Aviso: parece abierto desde adentro del .zip. Funciona igual, pero conviene descomprimir primero.
+set "LE_BAT=%~f0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:LE_BAT); iex (($t -split ('#'+'PS'+'#'))[1])"
+if errorlevel 1 echo  ERROR: Windows no pudo ejecutar el instalador. Saca una foto de esta ventana y mandasela a Omar.
+echo.
+echo  Podes cerrar esta ventana.
 pause
 exit /b
 '''
+# Arranque de PowerShell: apaga el "modo seleccion" de la ventana (un clic ya no la frena) y todo va dentro de un try
+# con el error en rojo y claro. QuickEdit se apaga solo en esta ventana (no cambia ninguna configuracion de Windows).
+PRE = r'''$ErrorActionPreference = 'Stop'
+try { Add-Type -Namespace LE -Name C -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int h); [DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m); [DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);'
+  $h = [LE.C]::GetStdHandle(-10); $m = [uint32]0
+  if ([LE.C]::GetConsoleMode($h, [ref]$m)) { [void][LE.C]::SetConsoleMode($h, [uint32](([int64]$m -bor 0x80) -band -65)) } } catch { }
+try {
+'''
+POST = r'''
+} catch {
+  Write-Host ""
+  Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
+  Write-Host "No se pudo terminar. Saca una foto de esta ventana y mandasela a Omar." -ForegroundColor Red
+}
+'''
 NOMBRES={'App-Principal':'App Principal','Mostrador':'Mostrador','Mostrador-Web':'Mostrador Web','Caja':'Caja','Trazabilidad':'Trazabilidad','Precios-Salon-Repo':'Precios Salon-Repo','Clientes':'Clientes','Precios-Salon-Repo-y-Clientes':'Precios Salon-Repo y Clientes'}
 def inst(keys):
-    ps='#PS#\n$d=Join-Path $env:LOCALAPPDATA "LaEsquina"\nNew-Item -ItemType Directory -Force "$d\\iconos" | Out-Null\n'
+    ps='#PS#\n'+PRE+'Write-Host "Paso 1 de 2: preparando la carpeta..."\n$d=Join-Path $env:LOCALAPPDATA "LaEsquina"\nNew-Item -ItemType Directory -Force "$d\\iconos" | Out-Null\n'
     ps+='function W($n,$b){[IO.File]::WriteAllBytes("$d\\$n",[Convert]::FromBase64String($b))}\n'
     ps+='Remove-Item "$d\\abrir-Chrome-*.bat","$d\\abrir-Edge-*.bat" -ErrorAction SilentlyContinue\n'  # versiones anteriores (una por navegador)
-    ps+='W "pantalla-inicio.html" "%s"\n$w=New-Object -ComObject WScript.Shell\n'%html
+    ps+='Write-Host "Paso 2 de 2: copiando los archivos y creando los accesos..."\nW "pantalla-inicio.html" "%s"\n$w=New-Object -ComObject WScript.Shell\n'%html
     for k in keys:
         n=items[k][0]; L='abrir-%s.bat'%k
         ps+='W "%s" "%s"\nW "iconos\\%s.ico" "%s"\n'%(L,b64(abrir(k)),k,b64(rd(F+'iconos/%s.ico'%k)))
         ps+='foreach($c in @([Environment]::GetFolderPath("Desktop"),[Environment]::GetFolderPath("Startup"))){$s=$w.CreateShortcut("$c\\%s.lnk");$s.TargetPath="$d\\%s";$s.WorkingDirectory=$d;$s.IconLocation="$d\\iconos\\%s.ico";$s.WindowStyle=7;$s.Save()}\n'%(n,L,k)
         ps+='Write-Host "Instalado: %s (icono en el Escritorio y se abre solo al prender la PC)"\n'%n
-    return HEAD+ps+'#PS#\n'
+    ps+='Write-Host ""\nWrite-Host "LISTO. Ya esta instalado." -ForegroundColor Green\n'
+    return HEAD+ps+POST+'#PS#\n'
 def desinst(keys):
-    ps='#PS#\n'
+    ps='#PS#\n'+PRE+'Write-Host "Quitando..."\n'
     for k in keys:
         n=items[k][0]
         ps+='Remove-Item ([Environment]::GetFolderPath("Desktop")+"\\%s.lnk"),([Environment]::GetFolderPath("Startup")+"\\%s.lnk") -ErrorAction SilentlyContinue\nWrite-Host "Sacado: %s"\n'%(n,n,n)
-    return HEAD+ps+'#PS#\n'
+    ps+='Write-Host ""\nWrite-Host "LISTO." -ForegroundColor Green\n'
+    return HEAD+ps+POST+'#PS#\n'
 import glob
 for f in glob.glob(R+'*.bat')+glob.glob(R+'Chrome/*')+glob.glob(R+'Edge/*'): os.remove(f)
 for d in ('Chrome','Edge'):
@@ -61,8 +90,8 @@ for n,k in sets.items():
     open(R+'Instalar %s.bat'%NOMBRES[n],'w',newline='').write(inst(k).replace('\n','\r\n'))
     open(R+'Quitar %s.bat'%NOMBRES[n],'w',newline='').write(desinst(k).replace('\n','\r\n'))
 
-QUITAR_TODO = r"""#PS#
-$loc = $env:LOCALAPPDATA
+QUITAR_TODO = """#PS#
+"""+PRE+r"""$loc = $env:LOCALAPPDATA
 $escritorio = [Environment]::GetFolderPath("Desktop")
 $inicio = [Environment]::GetFolderPath("Startup")
 if ([string]::IsNullOrWhiteSpace($loc) -or [string]::IsNullOrWhiteSpace($escritorio) -or [string]::IsNullOrWhiteSpace($inicio)) {
@@ -105,6 +134,7 @@ Write-Host ""
 Write-Host "No se toca el Chrome ni el Edge normales, ni tus favoritos ni tus claves."
 $ok = Read-Host "Escribi S y Enter para sacarlo (cualquier otra cosa cancela)"
 if ($null -eq $ok -or $ok.Trim().ToUpper() -ne 'S') { Write-Host "Cancelado. No saque nada."; return }
+Write-Host "Sacando..."
 $sacado = @(); $fallo = @()
 foreach ($a in $accesos) { try { Remove-Item -LiteralPath $a -Force -ErrorAction Stop; $sacado += $a } catch { $fallo += ($a + '  (' + $_.Exception.Message + ')') } }
 foreach ($d in $carpetas) {
@@ -118,6 +148,5 @@ if ($fallo.Count -gt 0) { Write-Host ""; Write-Host "NO PUDE SACAR ($($fallo.Cou
 Write-Host ""
 Write-Host "No estaban (ya limpio): $($faltan.Count) carpetas de versiones anteriores o de links que no se instalaron."
 foreach ($a in $ajenos) { Write-Host "Se dejo sin tocar (no es de La Esquina): $a" }
-#PS#
-"""
+"""+POST+"#PS#\n"
 open(R+'Quitar TODO.bat','w',newline='').write((HEAD+QUITAR_TODO).replace('\n','\r\n'))
