@@ -125,6 +125,7 @@ class Cartel:
     descuento: float | None = None  # 0.5 = "50%DTO" en el cartel
     proveedor: bool = False  # acciones de proveedores: "Antes" tachado, "Ahora" y la leyenda de MI ESQUINA
     otc: bool = False  # oferta OTC de comercial: la vigencia lleva "(OTC)" (Edu, 17/12/2026)
+    rubro: str = ""  # para imprimir agrupado por rubro (Edu, 30/12/2026)
 
     def vigencia(self) -> str:
         """"Oferta válida hasta el 07/01/2027" al pie (Omar, 11/12/2026): solo en los carteles de salón (no en los
@@ -210,7 +211,8 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
     regular = precio if precio is not None else o.precio
     base = dict(nombre=nombre, linea2=linea2, desde=o.desde, hasta=o.hasta, leyenda=leyenda.strip(),
                 descuento=o.descuento if o.tipo() not in ("2x1", "3x2", "2da unidad") else None,
-                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores", otc=o.otc)
+                proveedor=CARTEL_MI_ESQUINA and o.origen == "proveedores", otc=o.otc,
+                rubro=_rubros.rubro(o))
     if regular is None and o.precio_oferta is None:
         return Cartel(formato="linea", texto_oferta=f"-{_pct(o.descuento)} OFF", **base)
     if o.es_2x1() and regular is not None:
@@ -289,21 +291,48 @@ def _ancho_arial(texto: str) -> float:
     return sum(_ANCHO_ARIAL_NEGRITA.get(c, 0.556) for c in texto.upper())
 
 
-def _grande(arriba: str, chico: str, precio: str, antes: str = "") -> list:
+# Estilo Comercial (Edu, 29/12/2026): el precio en una letra alta, angosta y muy gruesa, parecida al Impact de los carteles de
+# Comercial La Esquina. Va incluida en la app (Anton, licencia libre OFL), así se ve igual en cualquier PC y en el PDF.
+FUENTE_COMERCIAL = "Impact Comercial"
+ARCHIVO_FUENTE = Path(__file__).resolve().parent.parent / "imagenes" / "fuentes" / "Anton-Regular.ttf"
+PRECIO_PT_COMERCIAL = 28  # tamaño del precio en el Word de Comercial (Impact 28); lo demás queda como el A4 de hoy
+
+
+def _ancho_comercial(texto: str, pt: float) -> float:
+    """Ancho en puntos de un texto con la letra del estilo Comercial."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    if "AntonC" not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont("AntonC", str(ARCHIVO_FUENTE)))
+    return pdfmetrics.stringWidth(texto, "AntonC", pt)
+
+
+def _grande(arriba: str, chico: str, precio: str, antes: str = "", estilo: str = "") -> list:
     """El renglón grande: "50%" + "DTO" subrayados y el precio en Arial negrita con aire entre números.
     Si no entra en 7,2 cm, se achica todo junto (precios largos)."""
-    ancho = (_ancho_arial(arriba) * ARRIBA_PT + _ancho_arial(chico) * CHICO_PT + _ancho_arial(antes) * 14
-             + _ancho_arial(precio) * PRECIO_PT + len(precio) * AIRE_PRECIO / 20 + (4 if precio and (arriba or chico) else 0))
+    comercial = estilo == "comercial"
+    ancho_precio = (_ancho_comercial(precio, PRECIO_PT_COMERCIAL) if comercial
+                    else _ancho_arial(precio) * PRECIO_PT + len(precio) * AIRE_PRECIO / 20)
+    arriba_pt, chico_pt = ARRIBA_PT, CHICO_PT
+    ancho = (_ancho_arial(arriba) * arriba_pt + _ancho_arial(chico) * chico_pt + _ancho_arial(antes) * 14
+             + ancho_precio + (4 if precio and (arriba or chico) else 0))
     k = min(1.0, ANCHO_UTIL_PT / ancho) if ancho else 1.0
+    kp = k  # factor del precio
+    if comercial and ancho and k < 1.0:  # Edu 29/12: si no entra, se achica solo el precio; el resto queda como hoy
+        fijo = ancho - ancho_precio
+        kp, k = min(1.0, max(ANCHO_UTIL_PT - fijo, 1) / ancho_precio), 1.0
     t = lambda pt: int(round(pt * 2 * k))  # tamaño en medios puntos
     runs = []
     if antes:  # "Ahora " (acciones de proveedores)
         runs.append(_run(antes, "Arial", t(14)))
     if arriba:
-        runs.append(_run(arriba, "Arial", t(ARRIBA_PT), subrayado=True))
+        runs.append(_run(arriba, "Arial", t(arriba_pt), subrayado=True))
     if chico:
-        runs.append(_run(chico, "Arial", t(CHICO_PT), subrayado=True))
-    if precio:
+        runs.append(_run(chico, "Arial", t(chico_pt), subrayado=True))
+    if precio and comercial:
+        runs.append(_run((" " if arriba or chico else "") + precio, FUENTE_COMERCIAL, int(round(PRECIO_PT_COMERCIAL * 2 * kp)), negrita=False))
+    elif precio:
         runs.append(_run((" " if arriba or chico else "") + precio, "Arial", t(PRECIO_PT),
                          espaciado=int(round(AIRE_PRECIO * k))))
     return runs
@@ -327,8 +356,9 @@ def tamano_nombre(nombre: str) -> float:
     return max(NOMBRE_PT_MINIMO, pt)
 
 
-def _parrafos(c: Cartel) -> list:
+def _parrafos(c: Cartel, estilo: str = "") -> list:
     gris = "2F2D2B"
+    _grande_e = lambda *a: _grande(*a, estilo=estilo)
     ps = [_parrafo(_run(c.nombre, "Arial", int(tamano_nombre(c.nombre) * 2), color=gris))]
     ps.append(_parrafo(_run(c.linea2, "Arial", 22, negrita=False, color=gris)))
     narrow = "Arial Narrow"
@@ -339,7 +369,7 @@ def _parrafos(c: Cartel) -> list:
     if c.formato == "P":  # precio regular simple, sin oferta (Edu, 11/12/2026)
         if ESTILO_PRECIO == "B":
             ps.append(_parrafo(_run("PRECIO REGULAR", narrow, 28)))
-        ps.append(_parrafo(*_grande("" if ESTILO_PRECIO == "B" else "PRECIO", "", plata(c.regular), "")))
+        ps.append(_parrafo(*_grande_e("" if ESTILO_PRECIO == "B" else "PRECIO", "", plata(c.regular), "")))
         ps.append(_parrafo())
         return ps
     if c.formato == "A" and c.regular is not None:
@@ -351,14 +381,14 @@ def _parrafos(c: Cartel) -> list:
                  _run(plata(c.regular), narrow, 28, tachado=True)]
         ps.append(_parrafo(*runs))
     if c.formato == "A":  # 2x1 de verdad: pagás el regular y te llevás 2
-        ps.append(_parrafo(*_grande("2X1", "PAGÁS", plata(c.regular), ahora)))
+        ps.append(_parrafo(*_grande_e("2X1", "PAGÁS", plata(c.regular), ahora)))
     elif c.formato == "B":
         if c.descuento:
-            ps.append(_parrafo(*_grande(_pct(c.descuento), "DTO", plata(c.oferta), ahora)))
+            ps.append(_parrafo(*_grande_e(_pct(c.descuento), "DTO", plata(c.oferta), ahora)))
         else:
-            ps.append(_parrafo(*_grande("OFERTA", "", plata(c.oferta), ahora)))
+            ps.append(_parrafo(*_grande_e("OFERTA", "", plata(c.oferta), ahora)))
     else:
-        ps.append(_parrafo(*_grande(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "", ahora)))
+        ps.append(_parrafo(*_grande_e(_pct(c.descuento) if c.descuento else c.texto_oferta, "DTO", "", ahora)))
     if c.leyenda:
         ps.append(_parrafo(_run(c.leyenda.upper(), "Arial", 22, color=gris)))
     if c.proveedor:
@@ -446,9 +476,16 @@ def grupos(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> list[list[Cart
     return [carteles[i:i + por_grupo] for i in range(0, len(carteles), por_grupo)]
 
 
+def por_rubro(carteles: list[Cartel]) -> list[Cartel]:
+    """Edu, 30/12/2026: al imprimir, siempre agrupado por rubro y, dentro del rubro, por nombre. Sin rubro ("Otros") al
+    final. Es un orden estable: las copias de un mismo cartel quedan juntas."""
+    return sorted(carteles, key=lambda c: (c.rubro in ("", "Otros"), c.rubro.lower(), c.nombre.lower()))
+
+
 def generar(carteles: list[Cartel], modelo: Path = MODELO, por_grupo: int = POR_GRUPO) -> bytes:
     """El .docx listo para imprimir: los carteles apilados en una columna, de a 6 por hoja
     (cada hoja sale de la 3nStar como una tira con un solo corte)."""
+    carteles = por_rubro(carteles)
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
     with zipfile.ZipFile(modelo) as z:
@@ -493,7 +530,8 @@ def _html_parrafo(p) -> str:
         texto = "".join(t.text or "" for t in r.findall("w:t", NS))
         fuente = rpr.find("w:rFonts", NS).get(_q("ascii")) if rpr is not None and rpr.find("w:rFonts", NS) is not None else "Arial"
         sz = rpr.find("w:sz", NS) if rpr is not None else None
-        estilo = [f"font-family:'{fuente}',{'Impact,' if fuente == 'Impact' else ''}Arial,sans-serif",
+        estilo = [f"font-family:'{fuente}',{'Impact,' if fuente == 'Impact' else ''}Arial,sans-serif"
+                  if fuente != FUENTE_COMERCIAL else f"font-family:Impact,'{FUENTE_COMERCIAL}',sans-serif;font-synthesis:none",
                   f"font-size:{int(sz.get(_q('val'))) / 2 if sz is not None else 11}pt"]
         if fuente == "Arial Narrow":
             estilo.append("font-stretch:condensed")
@@ -518,6 +556,7 @@ def _html_parrafo(p) -> str:
 def html(carteles: list[Cartel], por_grupo: int = POR_GRUPO, imprimir_al_abrir: bool = False) -> str:
     """Los mismos carteles del Word, en una página lista para imprimir desde el navegador en la 3nStar
     (pedido de Omar, 4/12/2026): hoja de 7,8 cm de ancho y, cada 6, una hoja nueva (un corte)."""
+    carteles = por_rubro(carteles)
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
     margen = MARGEN_LATERAL * _MM_POR_DXA
@@ -556,15 +595,27 @@ html, body {{ margin: 0; padding: 0; background: #fff; }}
 </style></head><body>{"".join(hojas)}{script}</body></html>"""
 
 
-def html_a4(carteles: list[Cartel], por_renglon: int = 2) -> str:
+def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "comercial") -> str:
     """Los mismos carteles, pero en hojas A4 (pedido de Edu, 21/12/2026): todos los que entren, de a dos por renglón
     y pegados uno con otro (sin márgenes): el corte se hace por las líneas dobles y los costados de puntos. Mismo tamaño de cartel que en la térmica."""
+    carteles = por_rubro(carteles)
     if not carteles:
         raise ValueError("No hay carteles para imprimir.")
+    # estilo "comercial" (Edu, 29/12/2026): solo el precio principal toma la forma y el tamaño del de Comercial La Esquina
+    # (Impact 28; Anton si la PC no lo tiene). El resto del cartel queda igual.
+    extra = ""
+    if estilo == "comercial":
+        import base64
+        fuente64 = base64.b64encode(ARCHIVO_FUENTE.read_bytes()).decode()
+        extra = (f"@font-face {{ font-family: '{FUENTE_COMERCIAL}'; src: url(data:font/ttf;base64,{fuente64}) format('truetype'); }}"
+                 f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}")
     ancho = ANCHO_CARTEL * _MM_POR_DXA
     zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
-    celdas = "".join(f'<div class="celda"><div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div></div>'
-                     for c in carteles)
+    n = len(carteles)  # cada línea se dibuja una sola vez: arriba y a la izquierda de cada cartel; abajo y a la derecha solo en el borde
+    celdas = "".join(f'<div class="celda"><div class="cartel{" abajo" if i + por_renglon >= n else ""}'
+                     f'{" derecha" if (i + 1) % por_renglon == 0 or i == n - 1 else ""}">'
+                     f'{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>'
+                     for i, c in enumerate(carteles))
     script = """<script>
 function ajustar() {
   document.querySelectorAll('.cartel p.grande').forEach(p => {
@@ -572,19 +623,29 @@ function ajustar() {
       p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
   });
 }
-document.addEventListener('DOMContentLoaded', ajustar);
+function igualar() {  // Edu 30/12: todos los carteles del mismo alto (el del más alto)
+  const cs = [...document.querySelectorAll('.cartel')];
+  cs.forEach(c => c.style.height = '');
+  const alto = Math.max(0, ...cs.map(c => c.offsetHeight));
+  cs.forEach(c => c.style.height = alto + 'px');
+}
+document.addEventListener('DOMContentLoaded', () => { ajustar(); igualar(); });
+window.addEventListener('beforeprint', () => { ajustar(); igualar(); });
 </script>"""
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles A4</title><style>
 @page {{ size: A4 portrait; margin: 10mm; }}
 * {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
 html, body {{ margin: 0; padding: 0; background: #fff; }}
 .hoja {{ display: grid; grid-template-columns: repeat({por_renglon}, {ancho * zoom:.2f}mm); justify-content: center; }}
-.celda {{ break-inside: avoid; }}
+.celda {{ break-inside: avoid; page-break-inside: avoid; }}
+/* Edu 30/12: los 4 lados de todos los carteles con la misma línea de puntos para cortar; entre vecinos, una sola línea compartida */
+.cartel.abajo {{ border-bottom: 0.3mm dashed #000; }}
+.cartel.derecha {{ border-right: 0.3mm dashed #000; }}
 .cartel {{ zoom: {zoom:.3f}; }}
-.cartel {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; border-top: 4.5pt double #000; border-bottom: 4.5pt double #000;
-          border-left: 0.3mm dashed #000; border-right: 0.3mm dashed #000; padding: 0.7mm 1.4mm; text-align: center; }}
+.cartel {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; border-top: 0.3mm dashed #000; border-left: 0.3mm dashed #000; padding: 0.7mm 1.4mm; text-align: center; }}
 .cartel p {{ margin: 0; line-height: 1.15; }}
 .cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
+{extra}
 @media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; }} }}
 </style></head><body><div class="hoja">{celdas}</div>{script}</body></html>"""
 
@@ -612,9 +673,10 @@ def _runs(p) -> list[dict]:
     return salida
 
 
-def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
+def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO, estilo: str = "") -> bytes:
     """Los mismos carteles en PDF (pedido de Omar, 4/12/2026), para el celular: hoja de 7,8 cm de ancho y
     una hoja cada 6 carteles, igual que el Word. Se abre en el celular y se imprime o se comparte."""
+    carteles = por_rubro(carteles)
     from reportlab.lib.units import mm
     from reportlab.pdfbase.pdfmetrics import stringWidth
     from reportlab.pdfgen import canvas
@@ -628,6 +690,8 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
     borde, aire = 4.5, 1.2 * mm
 
     def medir(run, pt):
+        if run["fuente"] == FUENTE_COMERCIAL:
+            return _ancho_comercial(run["texto"], pt)
         letra = "Helvetica-Bold" if run["negrita"] else "Helvetica"
         aire = run.get("aire", 0) * pt / run["pt"] if run.get("pt") else 0
         return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100 + aire * len(run["texto"])
@@ -660,7 +724,7 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
     for grupo in grupos(carteles, por_grupo):
         armados = []
         for c in grupo:
-            lineas = [l for p in _parrafos(c)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
+            lineas = [l for p in _parrafos(c, estilo)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
             alto = sum(a * 1.18 for _, _, a in lineas) + 2 * aire + borde
             armados.append((lineas, alto))
         alto_hoja = max(sum(a for _, a in armados) + borde + 2 * mm, ancho_hoja + 2 * mm)  # nunca apaisada
@@ -677,11 +741,12 @@ def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO) -> bytes:
                 x = x0 + (ancho - largo) / 2
                 for r in runs:
                     pt = r["pt"] * escala
-                    letra = "Helvetica-Bold" if r["negrita"] else "Helvetica"
+                    comercial = r["fuente"] == FUENTE_COMERCIAL
+                    letra = "AntonC" if comercial else ("Helvetica-Bold" if r["negrita"] else "Helvetica")
                     w = medir(r, pt)
                     t = hoja.beginText(x, base)
                     t.setFont(letra, pt)
-                    t.setHorizScale(_ANGOSTA.get(r["fuente"], 100))
+                    t.setHorizScale(100 if comercial else _ANGOSTA.get(r["fuente"], 100))
                     t.setCharSpace(r.get("aire", 0) * escala)  # siempre: si no, el aire sigue en los otros renglones
                     t.textOut(r["texto"])
                     hoja.drawText(t)

@@ -1580,3 +1580,32 @@ def test_no_queda_el_boton_a4_comun_en_ningun_lado(monkeypatch):
     fuente = (Path(APP).parent / "seccion_precios.py").read_text(encoding="utf-8")
     assert not re.search(r"html_a4\([a-z_]+\)", fuente)  # siempre con 3 por renglón
     assert "A4 chico" not in fuente and "html_a4(todos, 3)" in fuente
+
+
+def test_a4_solo_el_precio_principal_toma_la_forma_de_comercial():
+    """Edu (29/12/2026): el A4 usa la forma y el tamaño del precio de Comercial (Impact 28, Anton de reemplazo); el resto igual que antes."""
+    from lector.ofertas import Oferta
+    from datetime import date
+    o = Oferta("x", "PERFUME LARGO", "", "7790000000028", "X", "Descuento", 0.3, 1234567.89, date(2026, 12, 15),
+               date(2027, 1, 3), "", 864197.52)
+    c = carteles.cartel_de(o)
+    html = carteles.html_a4([c], 2)
+    assert "@font-face" in html and "Impact Comercial" in html and "$864.197,52" in html
+    assert "font-weight: 900" not in html and "Carlito" not in html and "Archivo" not in html
+    anterior = carteles.html_a4([c], 2, estilo="")
+    assert "Impact Comercial" not in anterior and "PRECIO REGULAR" in anterior
+    assert carteles.pdf([c], estilo="comercial").startswith(b"%PDF")
+    assert carteles.pdf([c]).startswith(b"%PDF")  # el PDF de hoy no cambia
+
+
+def test_carteles_se_imprimen_agrupados_por_rubro_y_nombre():
+    """Edu (30/12/2026): al imprimir varios carteles salen siempre por rubro y, dentro del rubro, por nombre; sin rubro al final."""
+    from datetime import date
+    d, h = date(2026, 12, 15), date(2027, 1, 3)
+    mk = lambda n, c, r: carteles.cartel_de(carteles.Oferta("x", n, "", c, "X", "Descuento", 0.5, 1000.0, d, h, "", 500.0, rubro=r))
+    lista = [mk("ZETA", "7790000000011", "Pañales"), mk("ALFA", "7790000000028", "Capilares"), mk("BETA", "7790000000035", "Pañales")]
+    sin = carteles.cartel_de_precio("SIN RUBRO", "7790000000042", 100.0)
+    orden = [c.nombre for c in carteles.por_rubro([sin] + lista)]
+    assert orden == ["ALFA", "BETA", "ZETA", "SIN RUBRO"]
+    html = carteles.html_a4([sin] + lista, 3)
+    assert html.index("ALFA") < html.index("BETA") < html.index("ZETA") < html.index("SIN RUBRO")
