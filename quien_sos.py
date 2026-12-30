@@ -341,6 +341,37 @@ if (!w.__saludoHora) { w.__saludoHora = true; setInterval(poner, 30000); }
 </script>""".replace("CLASE", clase), height=0)
 
 
+def saludo_simple(nombre: str, genero_: str | None, clase: str = "saludo_simple") -> None:
+    """Un solo renglón, suave, sin tocar nada: "¡Buenas noches, Omar!" con la letra y el color de la bienvenida (Edu, 30/12/2026:
+    Omar y Germán ROC no tenían saludo). Se actualiza solo al cambiar la hora; no suma espera ni lugar."""
+    import base64
+    from pathlib import Path
+
+    import streamlit.components.v1 as components
+    from lector import registro
+
+    familia, archivo, _tam = FUENTES_BIENVENIDA[FUENTE_BIENVENIDA]
+    letra, _fondo, _borde = COLORES_BIENVENIDA[genero_ if genero_ in ("f", "m") else None]
+    fuente = Path(__file__).parent / "imagenes" / "fuentes" / archivo
+    face = (f"@font-face {{ font-family: 'Bienvenida'; src: url(data:font/woff2;base64,{base64.b64encode(fuente.read_bytes()).decode()})"
+            " format('woff2'); font-display: swap; }") if fuente.exists() else ""
+    st.markdown(f"<style>{face}:has(> .st-key-{clase}) {{ order: -50; }} .st-key-{clase} {{ margin: .9rem 0 .25rem; }}"
+                f" .st-key-{clase} p {{ font-family: 'Bienvenida', {familia}, Georgia, serif; font-size: clamp(1.3rem, 5vw, 1.8rem);"
+                f" color: {letra}; line-height: 1.25; margin: 0; white-space: nowrap; }}</style>", unsafe_allow_html=True)
+    with st.container(key=clase):
+        st.markdown(f"{saludo_hora(registro.ahora().hour)}, {nombre}!")
+    components.html("""<script>
+const doc = window.parent.document;
+function hora() { return +new Date().toLocaleString('en-US', {timeZone: 'America/Argentina/Buenos_Aires', hour: 'numeric', hour12: false}) % 24; }
+function poner() {
+  const h = hora(), s = h < 12 ? '¡Buenos días' : h < 20 ? '¡Buenas tardes' : '¡Buenas noches';
+  doc.querySelectorAll(".st-key-CLASE p").forEach(p => { p.textContent = p.textContent.replace(/^¡Buen(os días|as tardes|as noches)/, s); });
+}
+const w = window.parent;
+if (!w.__saludoSimpleHora) { w.__saludoSimpleHora = true; setInterval(poner, 30000); }
+</script>""".replace("CLASE", clase), height=0)
+
+
 def lapiz(nombre: str, usuarios: dict[str, dict], donde: str = "", etiqueta: str = "✏️") -> None:
     """✏️ Mi dibujo y apodo, para quien ya se eligió."""
     import avatar_propio

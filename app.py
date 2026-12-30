@@ -1951,6 +1951,8 @@ LINK_MOSTRADOR = links_propios.activo(links_propios.MOSTRADOR) and bool(PERFIL) 
 if LINK_MOSTRADOR and not any(st.session_state.get(k) for k in DESPLEGABLES):
     st.session_state["modo_trazabilidad"] = True
 PAGINA = next((k for k in DESPLEGABLES if st.session_state.get(k) and k in secciones_del_perfil()), None)
+if PERFIL in ("Omar", "Germán") and (PAGINA is None or PERFIL == "Germán") and not EQUIPO_PUBLICO:  # Edu, 30/12/2026: saludo en el inicio de Omar y de Germán ROC
+    quien_sos.saludo_simple("Omar" if PERFIL == "Omar" else "Germán", "m")  # al nivel de la página (no dentro de zona_volver) para ir primero
 # Edu, 27/12/2026: en el inicio limpio los botones grandes (Precios, Reportes, Trazabilidad) NO se dibujan (desplegable()
 # sale antes) y el estilo que los esconde va acá, al principio: antes llegaba al final de la pasada y mientras tanto
 # se veían unos segundos y después desaparecían.
