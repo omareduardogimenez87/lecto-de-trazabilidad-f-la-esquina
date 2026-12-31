@@ -351,3 +351,52 @@ estado: ✅ confirmado por Omar (30/12/2026): se recibe y se valida directo por 
 2. ⚠️ A confirmar con Germán: si valen para Omint los pasos generales de la forma B de la base (en "Cliente/OS" elegir la obra social, cargar los artículos, validar con **Ctrl+V**, elegir pago con **F9**, guardar con **F12** y abrochar la factura al frente). No hay un instructivo propio de Omint que los respalde.
 - Si la validación falla, la base indica como respaldo **IMED** (y luego modo local): ⚠️ sin confirmar para Omint.
 - ⚠️ A confirmar con Germán: porcentaje de descuento, tipo de receta que acepta (papel, digital, manuscrita) y documentación que hay que pedir. No se inventa.
+
+## Carteles de precio: qué cartel va en cada lugar (manual de Comercial)
+claves: carteles de precio, cartel de precio, manual de carteles, carteles de oferta, formato 8, formato 11, puntera, punteras, isla, islas, bochas, saliente, salientes, flecha verde, camino de caja, portaprecio, sin mi esquina, control de carteles
+estado: ✅ manual de Comercial enviado a todas las sucursales (mail de obras sociales compartido por Germán ROC, 31/12/2026), para unificar cómo se señalan las ofertas y cómo se coloca el precio regular · el mail no dice desde qué día rige: ⚠️ a confirmar con Germán
+resumen:
+- **Un solo cartel por precio, igual en toda la cadena.** Comercial arma los precios y manda el PDF; la sucursal **imprime al 100 % y coloca sin modificar**; el ROC controla.
+- **Precio regular:** góndola y punteras = **formato 8 recortado** (4,6 x 3 cm); ganchos = **formato 11** (7 x 3,4 cm). Ningún otro.
+- **Toda oferta es con "mi esquina"** y muestra los dos precios: el de oferta grande y el regular como **"SIN MI ESQUINA: $..."**, con centavos, igual al de la caja y con fechas **"(DESDE EL ... AL ...)"**.
+- **Papel blanco y letra negra.** Lo único amarillo es el cartel de 2x1. Nada escrito a mano, tachado ni armado por la sucursal.
+- Si el precio del cartel no coincide con la caja o falta uno: **avisar a Comercial**, no armarlo. Al vencer la oferta: sacar cartel, salientes y marco y poner el regular.
+detalle:
+**Quién hace qué**
+- **Comercial** arma los precios y los manda en PDF · **Sucursal** imprime las ofertas del PDF y los precios regulares del sistema, al 100 %, y los coloca sin modificarlos · **ROC (gerente de sucursal)** controla los precios y carteles de su sucursal · **Control de gestión y Comercial** controlan con auditorías.
+
+**Qué cartel va en cada lugar**
+- **Góndola y ganchos:** regular = formato 8 (góndola) o formato 11 (ganchos). Oferta con %: marco mi esquina + saliente rojo + cartel. Oferta de precio fijo: marco mi esquina + cartel. 2x1: marco mi esquina + saliente 2x1 + cartel.
+- **Camino de caja:** igual que en góndola (cajones como los estantes, ganchos como los ganchos). Los cajones de arriba necesitan portaprecio: si no tienen, se pide uno adhesivo a Comercial. No se pegan papeles sobre el acrílico ni sobre el frente del cajón. El saliente con el % nunca va sobre la etiqueta regular: siempre con el cartel de oferta.
+- **Saliente vertical:** regular no lleva. Con %: saliente **rojo con el %** (el mismo % que el del cartel; si cambia el descuento se cambian los dos). Precio fijo y 2x1: **flecha verde** ("Aquí oferta" en góndola, "Oferta exclusiva mi esquina" en puntera). Uno por oferta y por estante, al lado de su cartel; no reemplaza al cartel, no tapa el de otro producto y no va en productos regulares. Al vencer la oferta se saca junto con el cartel; si está roto o despintado se pide el cambio a Comercial.
+- **Puntera, arriba:** regular = cartel "siempre de tu lado" (sin flechas de oferta); oferta con % = cartel rojo con el %; precio fijo = hoja **A4 blanca** con el precio, horizontal, recortada a **28,5 x 17,5 cm**; 2x1 = cartel amarillo de 2x1. Con productos de distintos precios: arriba el cartel de oferta sin precio y cada precio en su estante. **Todos los estantes llevan cartel**, también el de abajo, con los mismos carteles que en góndola.
+- **Islas (bochas):** hoja blanca de **17,5 x 10 cm** con el precio (lleva toda la información porque no hay estante); con % y 2x1 se suma el cartel rojo con el % o el amarillo de 2x1. En % y 2x1 lo más grande es el descuento; en precio fijo y regular, el precio. Una isla lleva un solo producto o una línea con el mismo precio. Con precio regular no se usa "Aquí oferta".
+
+**Cómo es cada cartel de oferta (estante, cajón y gancho)**
+- Cartel de 6 x 3,2 cm dentro del **marco verde**, apoyado a la izquierda para que el pin no tape los centavos.
+- **Con %:** el % va solo en el saliente rojo; el cartel lleva "SIN MI ESQUINA" y el precio de oferta. **Precio fijo:** va sin saliente rojo. **2x1:** el precio grande es el de cada unidad llevando dos, siempre con **"c/u"** ("LLEVA 2 X $... c/u"); "SIN MI ESQUINA" es el regular de una unidad.
+
+**Lo que no se cambia**
+- El % se escribe **"-40%"**, nunca "40%OFF" ni "40%DTO". El precio va completo, con centavos, igual al de la caja. Un producto regular no lleva marco verde, saliente ni flecha de oferta. Ningún producto queda sin precio y el nombre del cartel es el del producto que tiene al lado. El formato 5 y cualquier otro no se usan más.
+
+**Si algo está mal**
+- El precio del cartel no coincide con la caja: avisar a Comercial en el momento y esperar el PDF corregido. Falta un cartel o un precio: pedirlo a Comercial, no armarlo. Se venció la oferta: sacar cartel, salientes y marco y poner el regular (formato 8 u 11).
+
+**Control de carteles (lista del manual)**
+- Todos los productos tienen precio; regulares en formato 8 recortado y 11; el precio es igual al de la caja (probar 10 productos); sin papeles de color, tachados ni escritos a mano.
+- Ofertas: marco mi esquina, "SIN MI ESQUINA" y precio de oferta, fechas vigentes, el % del saliente coincide con la cuenta, el pin no tapa los centavos, los 2x1 dicen "LLEVA 2 X $... c/u".
+- Punteras, islas y camino de caja: el cartel de arriba coincide con los estantes, todos los estantes con cartel, cada isla con su hoja de 17,5 x 10 cm, cajones de arriba con portaprecio, regulares sin carteles ni flechas de oferta.
+- ⚠️ A confirmar con Germán: desde qué fecha rige el manual y si la Mitre ya tiene el formato 8 y el 11 disponibles en el sistema.
+
+## Cómo recortar el formato 8 (precio regular de góndola)
+claves: formato 8, recortar formato 8, cortar formato 8, corte formato 8, instructivo de corte, recorte formato 8
+estado: ✅ instructivo de corte enviado por Comercial junto con el manual de carteles (mail compartido por Germán ROC, 31/12/2026)
+El formato 8 es el **precio regular oficial de góndola**. Sale del sistema con un recuadro de **4,9 x 3,4 cm** y hay que recortarlo para que entre en el estante: queda de **4,6 x 3 cm**.
+1. **Arriba:** apenas por debajo de la línea del recuadro.
+2. **Abajo:** justo debajo del número del código de barras. Se corta todo el renglón **"Precio sin impuestos nacionales"**, con su importe.
+3. **Izquierda:** por dentro de la línea del recuadro.
+4. **Derecha:** por dentro de la línea del recuadro.
+- **Tiene que quedar:** precio de venta, descripción del producto, barras y número del código de barras.
+- **Se corta:** el renglón "Precio sin impuestos nacionales" con su importe y las líneas del recuadro.
+- **No recortar** las fechas ni el número interno del costado: salen pegados a las barras y se cortaría el código.
+
