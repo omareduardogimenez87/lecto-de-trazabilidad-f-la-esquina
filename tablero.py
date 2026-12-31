@@ -441,9 +441,13 @@ def _solapa_cargar(clave: str = "") -> None:
 
 def _osdop(av, a) -> None:
     clave = _CLAVE_PADRON[0]
-    arch = st.file_uploader("Los 3 Excel", type=list(a.tipos), accept_multiple_files=True, key="av_osdop", label_visibility="collapsed")
+    arch = st.file_uploader("Los 3 archivos (.dbf o Excel)", type=list(a.tipos), accept_multiple_files=True, key="av_osdop", label_visibility="collapsed")
     if arch:
-        mes = st.text_input("Mes", value=date.today().strftime("%Y-%m"), key="av_osdop_mes")
+        from lector import padron
+        hoy = date.today()
+        sig = date(hoy.year + (hoy.month == 12), hoy.month % 12 + 1, 1)  # desde el día 20 se carga el del mes que viene
+        mes = st.text_input("Mes del padrón", value=padron.normalizar_mes((sig if hoy.day >= 20 else hoy).strftime("%Y-%m")),
+                            key="av_osdop_mes")
         rev = av.revisar_osdop([(f.name, f.getvalue()) for f in arch], clave, mes.strip(), av.actual("osdop"))
         for e in rev.errores:
             st.error(e)
