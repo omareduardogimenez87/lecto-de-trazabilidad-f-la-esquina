@@ -56,6 +56,7 @@ LINK_ESCANER_PRECIOS = BASE + "?consulta-precios"
 # Atajos a la app principal (Edu, 18/12/2026). Si ya se inició sesión en ese navegador, la app recuerda el perfil
 # (ficha de 12 horas) y entra sin volver a pedir la contraseña.
 LINK_APP = BASE
+LINK_FARMACOMPARADOR = "https://farmacomparador.vercel.app"  # otra app de Edu (31/12/2026): botón en el ☰, no va en Clientes
 LINK_TI = "https://area-t-i-tickets.vercel.app/"  # Equipo TI: reportar una incidencia
 LINK_GESTION_PRECIOS = BASE + "?seccion=precios"
 LINK_REPORTES_GERMAN = BASE + "?seccion=reportes"
