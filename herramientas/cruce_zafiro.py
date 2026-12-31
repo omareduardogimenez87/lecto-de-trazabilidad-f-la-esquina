@@ -85,9 +85,22 @@ def main(dia: date, salida: str) -> None:
     ex = {o.codigo.lstrip("0"): o for o in mes if o.codigo}
     wd = {o.codigo.lstrip("0"): o for o in word if o.codigo}
     dif = []
+    # El Word trae algunas ofertas de línea completa sin código ("TODAS LAS REFERENCIAS"): el Excel las abre por código.
+    # Se comparan por nombre y precio de oferta: si coinciden, no es una diferencia.
+    por_nombre = {" ".join(o.producto.lower().split()): o for o in word if not o.codigo}
+
+    def _igual_que_la_linea(e):
+        w = por_nombre.get(" ".join(e.producto.lower().split()))
+        if not w:
+            return False
+        oe, ow = e.oferta_excel or e.precio_oferta, w.oferta_excel or w.precio_oferta
+        return round((e.descuento or 0) * 100) == round((w.descuento or 0) * 100) and (not oe or not ow or abs(oe - ow) < 0.02)
+
     for c in sorted(set(ex) | set(wd)):
         e, w = ex.get(c), wd.get(c)
         if e and not w:
+            if _igual_que_la_linea(e):
+                continue
             dif.append((e.producto, c, "Solo en el Excel", f"{round((e.descuento or 0) * 100)}%", e.precio_oferta, "", "", ""))
         elif w and not e:
             dif.append((w.producto, c, "Solo en el Word", "", "", f"{round((w.descuento or 0) * 100)}%", w.precio_oferta, w.precio))
