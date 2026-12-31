@@ -209,10 +209,10 @@ def listas(solo_leer: bool = False) -> tuple[list[Oferta], list[Oferta]]:
     solo_leer=True: las listas guardadas tal cual, sin copiar (más rápido; no se pueden cambiar)."""
     dia = hoy()
     if solo_leer:
-        return (_del_word.sin_copia(_mtime(precios.ARCHIVO)),
+        return (_del_word.sin_copia(precios.mtime()),
                 _del_excel.sin_copia(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), dia)
                 + _de_proveedores.sin_copia(_mtime(proveedores.ARCHIVO), dia))
-    return (_del_word(_mtime(precios.ARCHIVO)),
+    return (_del_word(precios.mtime()),
             _del_excel(_mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), dia)
             + _de_proveedores(_mtime(proveedores.ARCHIVO), dia))
 
@@ -1366,11 +1366,13 @@ ARCHIVO_CARGAS = Path(__file__).parent / "consultas" / "Cargas_Ofertas.json"
 BOTONES_PROMO = ("otc", "mes", "prov", "dosx1")
 
 
-def _fechas_de_carga() -> dict[str, date]:
-    """Cuándo se cargó el archivo de cada promoción ({"otc": "2026-12-10"}). Si no figura, no se muestra: no se inventa."""
+def _fechas_de_carga() -> dict:
+    """Cuándo se cargó el archivo de cada promoción. Una fecha ({"otc": "2026-12-10"}) o, si hay tandas, {"mes": {"inicio de la
+    tanda": "fecha de carga"}}. Si no figura, no se muestra: no se inventa."""
     try:
         crudo = json.loads(ARCHIVO_CARGAS.read_text(encoding="utf-8"))
-        return {k: date.fromisoformat(v) for k, v in crudo.items()}
+        return {k: ({d: date.fromisoformat(f) for d, f in v.items()} if isinstance(v, dict) else date.fromisoformat(v))
+                for k, v in crudo.items()}
     except (OSError, ValueError):
         return {}
 
@@ -1386,6 +1388,10 @@ def fechas_boton(clave: str) -> tuple[str, str]:
     per = carteles.periodo(por) if por else None
     vigencia = f"del {per[0]:%d/%m} al {per[1]:%d/%m}" if per else ""
     carga = _fechas_de_carga().get(clave)
+    if isinstance(carga, dict):  # la carga de la tanda que empezó más cerca (sin pasarse) del inicio de la vigencia mostrada
+        inicio = date.fromisoformat(f"{per[0]:%Y-%m-%d}") if per else None
+        validas = [d for d in carga if inicio and date.fromisoformat(d) <= inicio]
+        carga = carga[max(validas)] if validas else None
     return vigencia, (f"cargado el {carga:%d/%m}" if carga else "")
 
 
@@ -4481,7 +4487,7 @@ def _panel_ofertas(modo: str, imprime: bool = True) -> None:
     import informe_precios
     try:
         del_word, del_excel = listas(solo_leer=True)
-        firma = (_mtime(precios.ARCHIVO), _mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), _mtime(proveedores.ARCHIVO),
+        firma = (precios.mtime(), _mtime(ofertas.ARCHIVO), _mtime(ofertas.ARCHIVO_MES), _mtime(proveedores.ARCHIVO),
                  _mtime(ofertas_clientes.oc.APROBADOS))
         ofertas_clientes.panel([del_word, del_excel, aprobados()], hoy(), firma, modo,
                                informe_precios._impresos() if (modo == "equipo" and imprime) else None, imprime)

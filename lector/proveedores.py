@@ -28,7 +28,7 @@ from .ofertas import Oferta
 ARCHIVO = Path(__file__).resolve().parent.parent / "consultas" / "Acciones_Proveedores_Mes.xlsx"
 NOMBRE = "Ofertas Proveedores/Laboratorio"  # Omar, 5/12/2026 (antes "Acciones de proveedores")
 
-_PERIODO = re.compile(r"(\d{1,2})(?:\s*/\s*(\d{1,2}))?\s*al\s*(\d{1,2})(?:\s*/\s*(\d{1,2}))?", re.I)
+_PERIODO = re.compile(r"(\d{1,2})(?:\s*[/\-]\s*(\d{1,2}))?\s*al\s*(\d{1,2})(?:\s*[/\-]\s*(\d{1,2}))?", re.I)  # "01/12 al 27/12" o "04-01 al 31-01"
 _CODIGO = re.compile(r"^\d{8,14}$")
 _NO_ES_TITULO_DE_MARCA = ("dinamica", "campana", "diciembre", "punto de venta", "ecommerce", "cremas caviahue", "donde lo mejor")
 CON_MARCA_EN_EL_NOMBRE = {"Caviahue", "Accurato"}  # sus solapas no repiten la marca en cada producto
@@ -66,6 +66,8 @@ def _descuento(c) -> tuple[float | None, str]:
     t = _texto(c).lower().replace(" ", "")
     if t in ("2x1", "3x2"):
         return None, t
+    if t.startswith(("2x1", "3x2")) and len(t) < 20:  # "2X1 combinable" (Accurato, enero 2027)
+        return None, t[:3]
     m = re.fullmatch(r"(\d{1,2})%", t)
     if m:
         return int(m.group(1)) / 100, ""
@@ -87,6 +89,18 @@ def _periodo(texto: str, anio: int, mes: int) -> tuple[date, date] | None:
         return None
 
 
+
+
+def _mes_del_archivo(archivo: Path) -> date | None:
+    """El .json al lado del Excel ({"mes": "2027-01"}) dice a qué mes corresponde."""
+    import json
+    try:
+        a, m = json.loads(archivo.with_suffix(".json").read_text(encoding="utf-8"))["mes"].split("-")
+        return date(int(a), int(m), 1)
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def _como_se_aplica(solapa: str) -> str:
     s = normalizar(solapa)
     if "valida" in s:
@@ -97,17 +111,19 @@ def _como_se_aplica(solapa: str) -> str:
 
 
 def _proveedor(solapa: str) -> str:
-    return re.sub(r"\s*\((?:sistema|valida)\)\s*", "", solapa, flags=re.I).strip()
+    return re.sub(r"\s*\(\s*(?:sistema|valida)\s*\)\s*", "", solapa, flags=re.I).strip()
 
 from .zafiro import con_zafiro  # noqa: E402
 
 
 @con_zafiro
-def leer(archivo: Path = ARCHIVO, hoy: date | None = None) -> Lectura:
+def leer(archivo: Path | None = None, hoy: date | None = None) -> Lectura:
     from openpyxl import load_workbook
 
+    archivo = archivo or ARCHIVO
     hoy = hoy or date.today()
-    anio, mes = hoy.year, hoy.month
+    base = _mes_del_archivo(archivo) or hoy  # las fechas sin mes ("2 al 17") son del mes del archivo, no del día en que se mira
+    anio, mes = base.year, base.month
     todo_el_mes = (date(anio, mes, 1), date(anio, mes, calendar.monthrange(anio, mes)[1]))
     wb = load_workbook(archivo, read_only=True, data_only=True)
     lectura = Lectura()
@@ -122,6 +138,9 @@ def leer(archivo: Path = ARCHIVO, hoy: date | None = None) -> Lectura:
         marca_col: int | None = None
         marca_bloque = ""
         n_antes = len(lectura.ofertas)
+        # "desde el 04-01 al 31-01" en cualquier lugar de la solapa (arriba, al pie o en una columna sin %): vale para toda la solapa
+        de_la_solapa = next((p for f in filas for c in f if isinstance(c, str) and "desde el" in normalizar(c)
+                             and (p := _periodo(c, anio, mes))), None)
         for fila in filas:
             celdas = [(j, c) for j, c in enumerate(fila) if c is not None and _texto(c)]
             if not celdas:
@@ -185,7 +204,7 @@ def leer(archivo: Path = ARCHIVO, hoy: date | None = None) -> Lectura:
             for j, pct, tipo in descuentos:
                 if j in por_columna and por_columna[j] is None:
                     continue  # solo ecommerce
-                desde, hasta = por_columna.get(j) or del_bloque or del_titulo or todo_el_mes
+                desde, hasta = por_columna.get(j) or del_bloque or del_titulo or de_la_solapa or todo_el_mes
                 lectura.ofertas.append(Oferta(
                     id="", producto=producto, presentacion="", codigo=codigo, laboratorio=proveedor,
                     oferta=tipo or "Descuento", descuento=pct, precio=None, desde=desde, hasta=hasta,

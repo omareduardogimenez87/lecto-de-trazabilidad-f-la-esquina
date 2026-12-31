@@ -303,13 +303,19 @@ _VIGENCIA = re.compile(r"vigencia\D*(\d{1,2})[-/](\d{1,2})\D+(\d{1,2})[-/](\d{1,
 _CODIGOS_EN_NOMBRE = re.compile(r"\(([\d\s\-–/]{8,})\)")
 
 
+def anio_cercano(dia: int, mes: int, hoy: date) -> int:
+    """El año que deja la fecha dd-mm más cerca de hoy: un Excel de enero visto el 31/12 es de enero del año que viene."""
+    return min((hoy.year - 1, hoy.year, hoy.year + 1), key=lambda a: abs((date(a, mes, min(dia, 28 if mes == 2 else dia)) - hoy).days))
+
+
 def _vigencia_del_titulo(filas, hoy: date | None = None) -> tuple[date | None, date | None]:
-    anio = (hoy or date.today()).year
+    hoy = hoy or date.today()
     for fila in filas[:5]:
         for celda in fila:
             m = _VIGENCIA.search(str(celda or ""))
             if m:
                 d1, m1, d2, m2 = (int(x) for x in m.groups())
+                anio = anio_cercano(d1, m1, hoy)
                 desde, hasta = date(anio, m1, d1), date(anio, m2, d2)
                 if hasta < desde:  # cruza el año (ej. 20-12 al 05-01)
                     hasta = date(anio + 1, m2, d2)
@@ -318,9 +324,10 @@ def _vigencia_del_titulo(filas, hoy: date | None = None) -> tuple[date | None, d
 
 
 @con_zafiro
-def leer_mes(archivo: Path = ARCHIVO_MES, hoy: date | None = None) -> list[Oferta]:
+def leer_mes(archivo: Path | None = None, hoy: date | None = None) -> list[Oferta]:
     from openpyxl import load_workbook
 
+    archivo = archivo or ARCHIVO_MES
     hoja = load_workbook(archivo, read_only=True, data_only=True).worksheets[0]
     filas = [tuple(f) for f in hoja.iter_rows(values_only=True)]
     desde, hasta = _vigencia_del_titulo(filas, hoy)

@@ -3,7 +3,9 @@ from datetime import date
 
 from lector import carteles, proveedores
 
-LECTURA = proveedores.leer.__wrapped__(hoy=date(2026, 12, 1))  # el lector tal cual, sin el precio de Zafiro
+from pathlib import Path
+
+LECTURA = proveedores.leer.__wrapped__(Path(__file__).parent / "datos_diciembre" / "Acciones_Proveedores_Mes.xlsx", hoy=date(2026, 12, 1))  # el lector tal cual, sin el precio de Zafiro
 
 
 def test_lee_todas_las_solapas():
