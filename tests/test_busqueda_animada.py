@@ -40,3 +40,13 @@ def test_codigo_para_validar_en_zafiro_tiene_boton_de_copiar():
     assert not at.exception
     assert "5050100100420246" in [c.value for c in at.code]
     assert any("Código para validar en Zafiro (Andrómaco)" in m.value for m in at.markdown)
+
+
+def test_codigo_de_barras_de_la_ficha_se_copia():
+    """Edu, 31/12/2026: el código de barras de la Ficha del producto va en un recuadro de código (copiar)."""
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.run()
+    at.text_input(key="consulta_txt").input("tafirol duo")
+    at.button(key="btn_buscar").click().run()
+    assert not at.exception
+    assert "7798140257998" in [c.value for c in at.code]

@@ -3245,7 +3245,15 @@ def detalles_tecnicos(datos: dict) -> None:
     if not filas:
         return
     with st.expander("📋 Ficha del producto"):
-        st.markdown("  \n".join(f"**{k}:** {v if chr(92) + '$' in v else v.replace('$', chr(92) + '$')}" for k, v in filas))
+        # Edu, 31/12/2026: el código de barras y los ID van en un recuadro que se copia con un toque (como el N° de serie).
+        con_copiar = [(k, v) for k, v in filas if re.match(r"^(🔢 |🆔 )?(Código de barras|ID)\b", k) and re.fullmatch(r"[0-9A-Za-z-]{3,20}", v)]
+        resto = [f for f in filas if f not in con_copiar]
+        if resto:
+            st.markdown("  \n".join(f"**{k}:** {v if chr(92) + '$' in v else v.replace('$', chr(92) + '$')}" for k, v in resto))
+        for k, v in con_copiar:
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.markdown(f"**{k}:**")
+                st.code(v, language=None, width="content")
 
 
 def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: str = "",
