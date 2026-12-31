@@ -1601,15 +1601,23 @@ ESTILO_BOTONES_GRUPO = """<style>
 [class*="_g_"][class*="_imprimir_fila"] > * { pointer-events: auto; transform: translateY(2.4rem); }
 [class*="_g_"][class*="_imprimir_fila"] button { background: #EDE7F6 !important; color: #4C2F96 !important;
   border: 1px solid #C9B8EE !important; min-height: 2.3rem; padding: .1rem .7rem; font-size: 1rem; font-weight: 700; }
-@media (max-width: 640px) {  /* en el celular pasan abajo del renglón, chicos y legibles */
-  [class*="_g_"][class*="_imprimir_fila"] { height: auto !important; padding-right: 0; justify-content: flex-start !important;
-    order: 0; margin-bottom: -.6rem !important; }
-  [class*="_g_"][class*="_imprimir_fila"] > * { transform: none; }
+/* Celular (Edu, 30/12/2026): el nombre del rubro primero y sus botones justo debajo, pegados; en PC van sobre el renglón. */
+[data-testid="stLayoutWrapper"]:has(> [class*="_g_"][class*="_imprimir_movil"]) { display: none !important; }
+@media (max-width: 640px) {
+  [data-testid="stLayoutWrapper"]:has(> [class*="_g_"][class*="_imprimir_fila"]) { display: none !important; }
+  [data-testid="stLayoutWrapper"]:has(> [class*="_g_"][class*="_imprimir_movil"]) { display: block !important; }
+  [class*="_g_"][class*="_imprimir_movil"] { display: flex !important; flex-wrap: wrap; gap: .4rem; margin: -.5rem 0 .9rem 0 !important; }
+  [class*="_g_"][class*="_imprimir_movil"] button { background: #EDE7F6 !important; color: #4C2F96 !important;
+    border: 1px solid #C9B8EE !important; min-height: 2.5rem; padding: .1rem .7rem; font-size: 1rem; font-weight: 700; }
+  [class*="_g_"][class*="_imprimir_movil"] [data-testid="stCheckbox"] { background: #fff; border: 1px solid #C9B8EE;
+    border-radius: .5rem; padding: .1rem .6rem; min-height: 2.5rem; align-items: center; }
+  [class*="_g_"][class*="_imprimir_movil"] [data-testid="stCheckbox"] p { font-size: 1rem; font-weight: 700; color: #4C2F96; }
 }
 </style>"""
 
 
-def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date, todos: bool = False, tilde: tuple | None = None) -> None:
+def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date, todos: bool = False, tilde: tuple | None = None,
+                      movil: bool = False) -> None:
     """🖨️ Imprimir de un grupo, o de todos (Edu, 30/12/2026): Térmica, A4 y PDF siempre a la vista, sin abrir ni tildar nada.
     Los archivos se arman recién al tocar el botón (no al abrir la pantalla). "Todos" va en rojo y arriba; el de cada grupo
     va a la derecha de su desplegable, en color suave."""
@@ -1617,20 +1625,23 @@ def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date, todos: bo
         return
     anotar = [(*carteles.clave_cartel(c), 1) for c in lista]
     n = len(lista)
-    with st.container(horizontal=True, key=f"{clave}_imprimir_fila"):
+    sufijo = "m" if movil else ""  # la fila del celular repite los botones con otras claves
+    with st.container(horizontal=True, key=f"{clave}_imprimir_{'movil' if movil else 'fila'}"):
         if tilde:  # Edu, 30/12/2026: un tilde en el renglón del rubro que tilda todo el rubro, sin abrirlo
             k_t, k_set, ids, marcado = tilde
-            st.session_state[k_t] = marcado
-            st.checkbox("Tildar", key=k_t, on_change=_tildar_todos, args=(k_t, k_set, ids))
-        st.button(f"🖨️ {titulo} ({n}): Térmica" if todos else "🖨️ Térmica", key=f"{clave}_termica",
+            k_w = k_t.removesuffix("_todos") + "_m_todos" if movil else k_t
+            st.session_state[k_w] = marcado
+            st.checkbox("Tildar", key=k_w, on_change=_tildar_todos, args=(k_w, k_set, ids, k_t.removesuffix("_todos")))
+        st.button(f"🖨️ {titulo} ({n}): Térmica" if todos else "🖨️ Térmica", key=f"{clave}_termica{sufijo}",
                   type="primary" if todos else "secondary",
                   on_click=_pedir_impresion, args=(clave, lambda: carteles.html(lista), anotar))
-        st.button("A4", key=f"{clave}_a4", on_click=_pedir_impresion,
+        st.button("A4", key=f"{clave}_a4{sufijo}", on_click=_pedir_impresion,
                   args=(clave, lambda: carteles.html_a4(lista, 3), anotar))
         st.download_button("PDF", lambda: carteles.pdf(lista), mime="application/pdf",
-                           file_name=f"Carteles {dia:%d-%m} {n}.pdf", key=f"{clave}_pdf",
+                           file_name=f"Carteles {dia:%d-%m} {n}.pdf", key=f"{clave}_pdf{sufijo}",
                            on_click=_anotar_impresos, args=(anotar,))
-    _lanzar_impresion(clave)
+    if not movil:  # el lanzador va fuera de la fila (que en el celular está oculta) y una sola vez
+        _lanzar_impresion(clave)
 
 
 def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filtros_def: list[tuple[str, str]],
@@ -1741,9 +1752,14 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         k_g = f"{fuente}_grupo_{ronda}_{g}"
         caja = st.expander(f"{icono}{g} ({len(todos)})", key=k_g, on_change=_uno_por_vez,
                            args=(k_g, f"{fuente}_grupo_{ronda}_"))
+        tilde_g = (k_todos, f"{fuente}_tildados_{ronda}", ids, n_tild == len(ids))
         if not caja.open:
+            if con_botones:  # celular: el nombre primero y los botones justo debajo (en PC van sobre el renglón)
+                _botones_imprimir(f"{fuente}_g_{ronda}_{g}", listos, g, dia, tilde=tilde_g, movil=True)
             continue
         with caja:
+            if con_botones:
+                _botones_imprimir(f"{fuente}_g_{ronda}_{g}", listos, g, dia, tilde=tilde_g, movil=True)
             # Las fotos del grupo se piden juntas y se esperan un poco, así se ven la primera vez (Omar, 5/12/2026).
             if st.session_state.get("_precios_con_fotos", True):
                 miniaturas.esperar_fotos([c.linea2 for c in todos if c.linea2.isdigit()])
@@ -2118,12 +2134,13 @@ def _tildar(k: str, k_set: str, cid: str) -> None:
     (conjunto.add if st.session_state.get(k) else conjunto.discard)(cid)
 
 
-def _tildar_todos(k_todos: str, k_set: str, ids: list[str]) -> None:
+def _tildar_todos(k_todos: str, k_set: str, ids: list[str], base: str | None = None) -> None:
     conjunto = st.session_state.setdefault(k_set, set())
     for cid in ids:
         (conjunto.add if st.session_state.get(k_todos) else conjunto.discard)(cid)
     # Las casillas de cada artículo toman el valor nuevo
-    for k in [k for k in st.session_state if str(k).startswith(k_todos.removesuffix("_todos") + "_")]:
+    base = base or k_todos.removesuffix("_todos")
+    for k in [k for k in st.session_state if str(k).startswith(base + "_")]:
         if k != k_todos and not str(k).endswith("_todos"):
             del st.session_state[k]
 
