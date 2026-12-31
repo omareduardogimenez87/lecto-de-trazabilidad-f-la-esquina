@@ -14,6 +14,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import marcaje
+import marcaje_cronograma as cron
 import resumen_dia
 
 ESTILO_CAJA = ("<style>.st-key-marcaje_envio { position: absolute !important; width: 1px; height: 1px; overflow: hidden; "
@@ -91,13 +92,19 @@ def _recibir(usuario: str) -> None:
         _guardar_y_decir(marcaje.nueva_marca(usuario, orden.get("lat"), orden.get("lng"), orden.get("acc"), registros, ahora))
 
 
-def _excel(filas: list[dict], rech: list[dict]) -> bytes:
+def _excel(filas: list[dict], rech: list[dict], comp: list[dict] | None = None) -> bytes:
     import pandas as pd
 
     sal = io.BytesIO()
     with pd.ExcelWriter(sal, engine="openpyxl") as w:
         pd.DataFrame([{"Día": f["dia"], "Entradas": f["entradas"], "Salidas": f["salidas"], "Horas": f["horas"],
                        "Aviso": f["aviso"], "GPS": f["gps"]} for f in filas]).to_excel(w, sheet_name="Horas", index=False)
+        if comp:
+            pd.DataFrame([{"Día": f["dia"], "Entrada vs turno": "; ".join(cron.texto_entrada(m) for m in x["entrada_min"]) or "—",
+                           "Salida vs turno": "; ".join(cron.texto_salida(m) for m in x["salida_min"]) or "—",
+                           "Horas de más (min)": x["de_mas_min"] if x["de_mas_min"] is not None else "",
+                           "Horas de menos (min)": x["de_menos_min"] if x["de_menos_min"] is not None else ""}
+                          for f, x in zip(filas, comp)]).to_excel(w, sheet_name="Contra cronograma", index=False)
         pd.DataFrame(rech or [{"fecha": "", "hora": "", "motivo": "Sin intentos rechazados"}]).to_excel(w, sheet_name="Rechazados", index=False)
     return sal.getvalue()
 
@@ -125,6 +132,16 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
         if ok:
             st.success(f"✅ {'Entrada' if f['tipo'] == 'entrada' else 'Salida'} marcada {f['hora'][:5]} hs · dentro del área "
                        f"(GPS ±{f['precision_m']} m, a {f['distancia_m']} m del punto)")
+            _c = cron.comparar_dia(registros, usuario, dt.date.fromisoformat(f["fecha"]), horario, ahora)
+            _l = cron.linea_de_marca(_c, f["tipo"])
+            if _l:
+                st.info(f"⏰ {'Entraste' if f['tipo'] == 'entrada' else 'Saliste'}: {_l}")
+            if f["tipo"] == "salida" and _c["de_mas_min"]:
+                st.info(f"➕ Horas de más hoy: {cron.texto_min(_c['de_mas_min'])}")
+            elif f["tipo"] == "salida" and _c["de_menos_min"]:
+                st.info(f"➖ Horas de menos hoy: {cron.texto_min(_c['de_menos_min'])}")
+            for _n in _c["notas"]:
+                st.caption(_n)
         else:
             st.error(f"❌ No se marcó: {f['motivo']}")
     if cierre_arriba:
@@ -162,13 +179,21 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
     st.dataframe([{"Día": f["dia"], "Entrada": f["entradas"], "Salida": f["salidas"],
                    "Horas": f["horas"] if f["horas"] != "—" or not f["aviso"] else f["aviso"]} for f in filas],
                  hide_index=True, width="stretch")
+    comp = [cron.comparar_dia(registros, usuario, lunes + dt.timedelta(days=i), horario, ahora) for i in range(7)]
+    lineas = [(marcaje.DIAS[i] + " " + str((lunes + dt.timedelta(days=i)).day), cron.texto_resumen(c)) for i, c in enumerate(comp)]
+    if any(t for _, t in lineas):
+        with st.expander("⏱️ Fuera de hora y horas de más (contra tu cronograma)"):
+            for dia_txt, t in lineas:
+                if t:
+                    st.markdown(f"**{dia_txt}:** {t}")
+            st.caption("Tiempo exacto, sin tolerancia. Se compara con el horario cargado en la app.")
     st.markdown(f"**Total de la semana:** {marcaje.texto_horas(sum((f['total'] for f in filas), dt.timedelta()))}")
     if rech:
         with st.expander(f"❌ Intentos rechazados ({len(rech)})"):
             for r in rech:
                 det = f" · GPS ±{r['precision_m']} m" if r["precision_m"] else ""
                 st.write(f"{r['fecha'][8:]}/{r['fecha'][5:7]} {r['hora'][:5]} · {r['motivo']}{det}")
-    st.download_button("📊 Bajar Excel", _excel(filas, rech), file_name=f"horas_{lunes.isoformat()}.xlsx", key="marcaje_excel")
+    st.download_button("📊 Bajar Excel", _excel(filas, rech, comp), file_name=f"horas_{lunes.isoformat()}.xlsx", key="marcaje_excel")
 
     # ---- corrección de una marca olvidada
     with st.expander("✏️ Corregir una marca olvidada"):
