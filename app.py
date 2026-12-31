@@ -34,6 +34,7 @@ import time
 _INICIO_PASADA = time.perf_counter()  # para el cronómetro de Omar (19/12/2026)
 import planilla_simple
 import links_propios
+import nuevo_anio
 import uuid
 from pathlib import Path
 
@@ -141,6 +142,7 @@ mantenimiento.mostrar_si_corresponde()  # cartel "Aplicación en mantenimiento" 
 
 # QR del salón (Edu, 24/12/2026): ?opinion[&punto=...] abre SOLO las estrellas en el celular del cliente, sin ingreso ni menú.
 import links_propios
+import nuevo_anio
 if links_propios.activo(links_propios.OPINION) and not st.session_state.get("entro"):
     import experiencia
 
@@ -623,6 +625,8 @@ if seccion_precios.FESTIVO and links_propios.activo(links_propios.CLIENTES) and 
 elif seccion_precios.FESTIVO:  # Edu, 20/12/2026: "Felices Fiestas" abajo de todo (antes del número de versión), en todos los links y perfiles
     st.markdown(seccion_precios._CINTA_FESTIVA + "<style>[data-testid='stElementContainer']:has(.cinta-fiestas) { order: 9998; }"
                 " .cinta-fiestas { margin: 1.5rem 0 .5rem !important; }</style>", unsafe_allow_html=True)
+if seccion_precios.FESTIVO and nuevo_anio.NUEVO_ANIO:  # Edu, 31/12/2026: cuenta regresiva al 2027 dentro del cartel, y "¡Feliz 2027!" a las 00:00
+    components.html(nuevo_anio.SCRIPT, height=0)
 if _PUBLICO_SIMPLE:  # Consulta de precios / Verificador (Edu, 18/12/2026): encabezado chico, que no maree
     links_propios.aplicar("clientes" if links_propios.activo(links_propios.CLIENTES) else "precios")
     seccion_precios.LOGO_PUBLICO = (
