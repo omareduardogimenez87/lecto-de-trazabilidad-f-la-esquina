@@ -501,7 +501,7 @@ def revisar_osdop(archivos: list[tuple[str, bytes]], clave: str, mes: str, actua
         rev.errores.append(f"El padrón de afiliados trae solo {len(listas['OSDOP'])} DNI: parece incompleto. No lo guardo.")
         return rev
     mes = padron.normalizar_mes(mes)
-    nuevo = {"mes": mes, "control": padron.control(clave), "listas": listas}
+    nuevo = {"mes": mes, "control": padron.control(clave), "cargado": padron.hoy_argentina(), "listas": listas}
     ant, vigente = {}, ""
     if actual:
         try:
