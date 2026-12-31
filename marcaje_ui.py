@@ -14,6 +14,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import marcaje
+import marcaje_cronograma as cron
 import resumen_dia
 
 ESTILO_CAJA = ("<style>.st-key-marcaje_envio { position: absolute !important; width: 1px; height: 1px; overflow: hidden; "
@@ -54,7 +55,28 @@ def _pagina(color: str, texto: str, op: str) -> str:
     return PAGINA_BOTON.replace("@COLOR@", color).replace("@TEXTO@", texto).replace("@OP@", op)
 
 
-def _guardar_y_decir(fila: dict) -> None:
+def _horario_omar() -> list:
+    try:
+        from lector import turnos
+
+        return turnos.turnos("Omar")
+    except Exception:
+        return []
+
+
+def _con_dif(fila: dict, registros: list[dict]) -> dict:
+    """Guarda en la fila cuántos minutos se marcó fuera del turno (contra el cronograma cargado en ese momento)."""
+    if fila.get("resultado") == "ok" and fila.get("tipo") in ("entrada", "salida"):
+        try:
+            fila["dif_min"] = cron.dif_de_la_marca(fila, registros, _horario_omar(), marcaje.ahora_ar())
+        except Exception:
+            fila["dif_min"] = ""
+    return fila
+
+
+def _guardar_y_decir(fila: dict, registros: list[dict] | None = None) -> None:
+    if registros is not None:
+        _con_dif(fila, registros)
     marcaje.guardar_marca(fila)
     st.session_state["_marcaje_msg"] = (fila["resultado"] == "ok", fila)
     if fila["resultado"] == "ok" and fila["tipo"] == "salida":
@@ -85,19 +107,28 @@ def _recibir(usuario: str) -> None:
     if orden.get("op") == "error":
         fila = {"fecha": ahora.strftime("%Y-%m-%d"), "hora": ahora.strftime("%H:%M:%S"), "usuario": usuario,
                 "tipo": marcaje.proximo_tipo(registros, usuario, ahora), "resultado": "rechazado",
-                "motivo": str(orden.get("motivo", "Error de ubicación"))[:120], "precision_m": "", "distancia_m": "", "manual": ""}
+                "motivo": str(orden.get("motivo", "Error de ubicación"))[:120], "precision_m": "", "distancia_m": "", "manual": "", "dif_min": ""}
         _guardar_y_decir(fila)
     elif orden.get("op") == "marcar":
-        _guardar_y_decir(marcaje.nueva_marca(usuario, orden.get("lat"), orden.get("lng"), orden.get("acc"), registros, ahora))
+        _guardar_y_decir(marcaje.nueva_marca(usuario, orden.get("lat"), orden.get("lng"), orden.get("acc"), registros, ahora), registros)
 
 
-def _excel(filas: list[dict], rech: list[dict]) -> bytes:
+def _excel(filas: list[dict], rech: list[dict], comp: list[dict] | None = None, banco: dict | None = None) -> bytes:
     import pandas as pd
 
     sal = io.BytesIO()
     with pd.ExcelWriter(sal, engine="openpyxl") as w:
         pd.DataFrame([{"Día": f["dia"], "Entradas": f["entradas"], "Salidas": f["salidas"], "Horas": f["horas"],
                        "Aviso": f["aviso"], "GPS": f["gps"]} for f in filas]).to_excel(w, sheet_name="Horas", index=False)
+        if comp:
+            pd.DataFrame([{"Día": f["dia"], "Entrada vs turno": "; ".join(cron.texto_entrada(m) for m in x["entrada_min"]) or "—",
+                           "Salida vs turno": "; ".join(cron.texto_salida(m) for m in x["salida_min"]) or "—",
+                           "Horas de más (min)": x["de_mas_min"] if x["de_mas_min"] is not None else "",
+                           "Horas de menos (min)": x["de_menos_min"] if x["de_menos_min"] is not None else ""}
+                          for f, x in zip(filas, comp)]).to_excel(w, sheet_name="Contra cronograma", index=False)
+        if banco:
+            pd.DataFrame([{"Minutos de más": banco["extra_min"], "Tardanzas (min)": banco["tardanza_min"],
+                           "Saldo (min)": banco["saldo_min"]}]).to_excel(w, sheet_name="Banco del mes", index=False)
         pd.DataFrame(rech or [{"fecha": "", "hora": "", "motivo": "Sin intentos rechazados"}]).to_excel(w, sheet_name="Rechazados", index=False)
     return sal.getvalue()
 
@@ -125,6 +156,17 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
         if ok:
             st.success(f"✅ {'Entrada' if f['tipo'] == 'entrada' else 'Salida'} marcada {f['hora'][:5]} hs · dentro del área "
                        f"(GPS ±{f['precision_m']} m, a {f['distancia_m']} m del punto)")
+            _c = cron.comparar_dia(registros, usuario, dt.date.fromisoformat(f["fecha"]), horario, ahora)
+            _l = cron.linea_de_marca(_c, f["tipo"])
+            if _l:
+                st.info(f"⏰ {'Entraste' if f['tipo'] == 'entrada' else 'Saliste'}: {_l}")
+            if f["tipo"] == "entrada" and _c["tardanza_min"]:
+                st.warning(f"Tardanza que cuenta para el mes: {cron.texto_min(_c['tardanza_min'])} (pasó los {cron.TOLERANCIA_MIN} min)")
+            if f["tipo"] == "salida" and _c["pares"]:
+                st.info(f"➕ De más hoy: {cron.texto_min(_c['extra_min'])} · ➖ Tardanza: {cron.texto_min(_c['tardanza_min'])} · "
+                        f"Saldo del día: {'-' if _c['saldo_min'] < 0 else ''}{cron.texto_min(_c['saldo_min'])}")
+            for _n in _c["notas"]:
+                st.caption(_n)
         else:
             st.error(f"❌ No se marcó: {f['motivo']}")
     if cierre_arriba:
@@ -162,13 +204,22 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
     st.dataframe([{"Día": f["dia"], "Entrada": f["entradas"], "Salida": f["salidas"],
                    "Horas": f["horas"] if f["horas"] != "—" or not f["aviso"] else f["aviso"]} for f in filas],
                  hide_index=True, width="stretch")
+    comp = [cron.comparar_dia(registros, usuario, lunes + dt.timedelta(days=i), horario, ahora) for i in range(7)]
+    lineas = [(marcaje.DIAS[i] + " " + str((lunes + dt.timedelta(days=i)).day), cron.texto_resumen(c)) for i, c in enumerate(comp)]
+    if any(t for _, t in lineas):
+        with st.expander("⏱️ Fuera de hora y horas de más (contra tu cronograma)"):
+            for dia_txt, t in lineas:
+                if t:
+                    st.markdown(f"**{dia_txt}:** {t}")
+            st.caption("Tiempo exacto, sin tolerancia. Se compara con el horario cargado en la app.")
+    _banco_mes(registros, usuario, ahora)
     st.markdown(f"**Total de la semana:** {marcaje.texto_horas(sum((f['total'] for f in filas), dt.timedelta()))}")
     if rech:
         with st.expander(f"❌ Intentos rechazados ({len(rech)})"):
             for r in rech:
                 det = f" · GPS ±{r['precision_m']} m" if r["precision_m"] else ""
                 st.write(f"{r['fecha'][8:]}/{r['fecha'][5:7]} {r['hora'][:5]} · {r['motivo']}{det}")
-    st.download_button("📊 Bajar Excel", _excel(filas, rech), file_name=f"horas_{lunes.isoformat()}.xlsx", key="marcaje_excel")
+    st.download_button("📊 Bajar Excel", _excel(filas, rech, comp, cron.banco_mes(registros, usuario, ahora.year, ahora.month)), file_name=f"horas_{lunes.isoformat()}.xlsx", key="marcaje_excel")
 
     # ---- corrección de una marca olvidada
     with st.expander("✏️ Corregir una marca olvidada"):
@@ -184,7 +235,7 @@ def mostrar(usuario: str, horario: list | None = None) -> None:
                 if fila is None:
                     st.error("Falta el motivo, o la hora todavía no pasó.")
                 else:
-                    marcaje.guardar_marca(fila)
+                    marcaje.guardar_marca(_con_dif(fila, registros))
                     st.success("Corrección guardada.")
                     st.rerun()
 
@@ -256,3 +307,17 @@ def _cierre_del_dia(usuario: str, ahora: dt.datetime, registros: list[dict]) -> 
             pd.DataFrame([{"Horas": marcaje.texto_horas(r["horas"]), "Días trabajados": r["dias_trabajados"],
                            "Pasos anotados": r["pasos"]}]).to_excel(w, sheet_name="Totales", index=False)
         st.download_button("📊 Bajar el mes en Excel", sal.getvalue(), file_name=f"resumen_{anio}-{nmes:02d}.xlsx", key="cd_excel")
+
+
+def _banco_mes(registros: list[dict], usuario: str, ahora: dt.datetime) -> None:
+    with st.expander("🏦 Banco de horas del mes"):
+        b = cron.banco_mes(registros, usuario, ahora.year, ahora.month)
+        sg = "-" if b["saldo_min"] < 0 else ""
+        st.markdown(f"**➕ Minutos de más:** {cron.texto_min(b['extra_min'])}  \n"
+                    f"**➖ Tardanzas** (pasados los {cron.TOLERANCIA_MIN} min): {cron.texto_min(b['tardanza_min'])}  \n"
+                    f"**⚖️ Saldo del mes:** {sg}{cron.texto_min(b['saldo_min'])}")
+        for fecha, m, contado in b["tardanzas"]:
+            st.caption(f"Tardanza {fecha[8:]}/{fecha[5:7]}: llegó {cron.texto_min(m)} tarde")
+        st.caption("De más = tiempo marcado antes de entrar o después de salir. La tardanza va aparte: no se cuenta dos veces. "
+                   "Solo horas y minutos; la app no calcula plata ni manda nada a Haberes. Cuentan las marcas hechas con el "
+                   "cronograma cargado. El descuento y el pago los define Recursos Humanos con el recibo de sueldo.")

@@ -18,7 +18,7 @@ from pathlib import Path
 RADIO_M = 20          # pedido de Edu (27/12/2026); ajustable acá
 PRECISION_MAX_M = 30   # si el GPS dice "±50 m" no alcanza para decidir con un radio de 20 m
 ARCHIVO_PUNTO = Path(__file__).parent / "consultas" / "Sucursal_Ubicacion.json"
-COLUMNAS = ["fecha", "hora", "usuario", "tipo", "resultado", "motivo", "precision_m", "distancia_m", "manual"]
+COLUMNAS = ["fecha", "hora", "usuario", "tipo", "resultado", "motivo", "precision_m", "distancia_m", "manual", "dif_min"]
 DIRECCION = "Mitre 270"  # solo referencia: el punto exacto se fija parado en la puerta
 USUARIOS_PRUEBA = ("Omar",)
 PESTANA = "Marcajes"
@@ -102,7 +102,7 @@ def proximo_tipo(registros: list[dict], usuario: str, ahora: dt.datetime) -> str
 def nueva_marca(usuario: str, lat, lng, precision, registros: list[dict], ahora: dt.datetime, punto=None) -> dict:
     """Arma la fila a guardar. `ahora` es la hora del servidor, nunca la del celular."""
     fila = {"fecha": ahora.strftime("%Y-%m-%d"), "hora": ahora.strftime("%H:%M:%S"), "usuario": usuario, "tipo": "",
-            "resultado": "rechazado", "motivo": "", "precision_m": "", "distancia_m": "", "manual": ""}
+            "resultado": "rechazado", "motivo": "", "precision_m": "", "distancia_m": "", "manual": "", "dif_min": ""}
     if usuario not in USUARIOS_PRUEBA:
         fila["motivo"] = "El marcaje está en prueba solo para Omar"
         return fila
@@ -123,7 +123,7 @@ def marca_manual(usuario: str, momento: dt.datetime, tipo: str, motivo: str, aho
         return None
     return {"fecha": momento.strftime("%Y-%m-%d"), "hora": momento.strftime("%H:%M:%S"), "usuario": usuario, "tipo": tipo,
             "resultado": "ok", "motivo": f"A mano ({ahora.strftime('%d/%m %H:%M')}): {motivo[:150]}", "precision_m": "",
-            "distancia_m": "", "manual": "1"}
+            "distancia_m": "", "manual": "1", "dif_min": ""}
 
 
 def turnos(registros: list[dict], usuario: str) -> list[tuple[dt.datetime, dt.datetime | None]]:
