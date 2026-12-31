@@ -3470,8 +3470,7 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
         mas_barata = (f"🌐 **Más barato en la web: {pesos(web['precio'])}** · [Ver en la página web]({web['link']})"
                       if web.get("precio") and paga and web["precio"] < paga else "")
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
-        zafiro_linea = seccion_precios._linea_zafiro(o.laboratorio, o.producto)  # bono del laboratorio (Edu, 14/12)
-        ficha = ofertas.ficha_destacada(o, hoy, mas_barata) + (f"  \n{zafiro_linea}" if zafiro_linea else "")
+        ficha = ofertas.ficha_destacada(o, hoy, mas_barata)  # el código del bono va abajo, con botón de copiar (Edu, 31/12)
         cobertura_o, droga_o = _del_vademecum(o)  # Vale Salud / OSDOP como dato, el precio a pagar sigue siendo la oferta
         if cobertura_o:
             ficha += f"  \n🩺 {cobertura_o}"
@@ -3484,6 +3483,7 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
                        "Laboratorio": o.laboratorio, "Nota": nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
+        seccion_precios.mostrar_codigo_zafiro(o.laboratorio, o.producto, f"asist_{i}_{o.codigo}")
         seccion_precios.boton_agregar(o, "ofertas")
         # 🖨️ Imprimir el cartel de precio ahí mismo (pedido de Omar, 7/12/2026).
         seccion_precios.boton_imprimir(o.codigo, "ofertas", oferta=o)

@@ -1778,9 +1778,6 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 abajo = "" if c.linea2.isdigit() else " · 📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
                 texto = f"{_neg(c.nombre)}{abajo}  \n{precio}{pct}{oferta}{_vigencia_md(c)}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
-                zaf = _linea_zafiro(o.laboratorio if o else "", c.nombre)
-                if zaf:
-                    texto += "  \n" + zaf.replace("$", "\\$")
                 k_c = f"{fuente}_el_{ronda}_{g}_{i}"
                 # Foto en miniatura al lado (Omar, 5/12/2026), solo por el código exacto. Fila que no se parte en el celular.
                 with st.container(key=f"fila_precios_{fuente}_{re.sub(r'[^a-zA-Z0-9]+', '_', g)}_{i}"):
@@ -1792,6 +1789,7 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                     if o is None:
                         continue
                     _copiar_codigos(c_tilde, o, f"{fuente}_{g}_{i}")
+                    mostrar_codigo_zafiro(o.laboratorio, c.nombre, f"{fuente}_{g}_{i}", c_tilde)
                     if fuente == "vencen":
                         continue  # para retirar no se edita el precio
                     abierto = st.session_state.get(k_ab) == o.codigo
@@ -2109,11 +2107,29 @@ def _ayuda(texto: str) -> None:
 _BONOS: list = []
 
 
-def _linea_zafiro(laboratorio: str, nombre: str) -> str:
-    """"🎟️ Código para validar en Zafiro" si la oferta es de un laboratorio con bono (Edu, 14/12/2026)."""
+def _bono_zafiro(laboratorio: str, nombre: str):
+    """El bono del laboratorio (con su código para validar en Zafiro) o None."""
     if not _BONOS:
         _BONOS.extend(bonos.leer() or [None])
-    return bonos.linea_zafiro(bonos.de_oferta([b for b in _BONOS if b], laboratorio, nombre)).replace("`", "")
+    return bonos.de_oferta([b for b in _BONOS if b], laboratorio, nombre)
+
+
+def _linea_zafiro(laboratorio: str, nombre: str) -> str:
+    """"🎟️ Código para validar en Zafiro" si la oferta es de un laboratorio con bono (Edu, 14/12/2026).
+    Edu, 31/12/2026: el número va aparte (mostrar_codigo_zafiro) en un recuadro que se copia con un toque."""
+    return bonos.linea_zafiro(_bono_zafiro(laboratorio, nombre)).replace("`", "")
+
+
+def mostrar_codigo_zafiro(laboratorio: str, nombre: str, k: str, contenedor=None) -> None:
+    """🎟️ Código para validar en Zafiro con el botón de copiar (solo el número), igual que el N° de serie."""
+    b = _bono_zafiro(laboratorio, nombre)
+    if not b:
+        return
+    st.markdown(ESTILO_COPIAR, unsafe_allow_html=True)
+    destino = contenedor if contenedor is not None else st
+    with destino.container(horizontal=True, key=f"zafiro_cod_{re.sub(r'[^a-zA-Z0-9]+', '_', k)}", vertical_alignment="center"):
+        st.markdown(f"🎟️ Código para validar en Zafiro ({b.laboratorio})")
+        st.code(str(b.codigo), language=None, width="content")
 
 
 def _vigencia_md(c) -> str:
