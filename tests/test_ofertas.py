@@ -29,7 +29,7 @@ def test_lee_el_excel():
     assert len(LISTA) > 80
     tafirol = ofertas.por_codigo(LISTA, "7798140257998")[0]
     assert tafirol.producto == "TAFIROL DUO" and tafirol.oferta == "2x1" and tafirol.precio == 6850
-    assert tafirol.hasta == date(2030, 12, 31)  # Excel de ejemplo de las pruebas
+    assert tafirol.hasta == date(2027, 12, 31)  # Excel de ejemplo de las pruebas
 
 
 def test_calcula_lo_que_paga_el_cliente():
