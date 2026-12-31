@@ -46,6 +46,12 @@ def _isspse_guardado() -> dict | None:
     return datos
 
 
+def hoy_argentina_fecha():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date()
+
+
 def hoy_argentina() -> str:
     """"31/12/2026": el día de hoy en Argentina (para anotar cuándo se cargó cada padrón)."""
     from datetime import datetime

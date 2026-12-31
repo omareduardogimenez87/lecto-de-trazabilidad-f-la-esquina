@@ -1182,6 +1182,18 @@ def test_dni_muestra_mes_y_fecha_de_carga_tambien_si_no_figura(monkeypatch):
         assert "Padrón ISSPSE</b> enero 2027 · fecha de carga no anotada" in t
 
 
+def test_isspse_viejo_avisa_suave_hasta_el_dia_10_y_con_alerta_despues(monkeypatch):
+    from datetime import date
+    from lector import padron
+    _padron_de_prueba(monkeypatch, mes="diciembre 2026", cargas={})
+    monkeypatch.setattr(padron, "mes_en_curso", lambda hoy=None: "enero 2027")
+    monkeypatch.setattr(padron, "hoy_argentina_fecha", lambda: date(2027, 1, 5))
+    t = _buscar_dni("dni 12345678")
+    assert "llega en estos días" in t and "⚠️ <b>Padrón ISSPSE" not in t
+    monkeypatch.setattr(padron, "hoy_argentina_fecha", lambda: date(2027, 1, 11))
+    assert "⚠️ <b>Padrón ISSPSE" in _buscar_dni("dni 12345678")
+
+
 def _avisos_dni(texto):
     at = AppTest.from_file(APP, default_timeout=60)
     at.secrets["padron_clave"] = "prueba"

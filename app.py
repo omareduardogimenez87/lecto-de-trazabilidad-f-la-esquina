@@ -4240,6 +4240,9 @@ def cartel_de_dni(dni: str, listas: list, datos_padron: dict) -> None:
     fechas_de_padrones(datos_padron)
 
 
+DIAS_DE_GRACIA_PADRON = 10  # los padrones llegan en los primeros días del mes: hasta este día el aviso es suave
+
+
 def fechas_de_padrones(datos_padron: dict) -> None:
     """Debajo de la respuesta de un DNI: de qué mes es cada padrón y qué día se cargó (pedido de Edu, 31/12/2026),
     también cuando dice "no figura". Si no quedó anotada la fecha de carga, se dice y no se inventa."""
@@ -4251,9 +4254,13 @@ def fechas_de_padrones(datos_padron: dict) -> None:
             continue
         cargado = cargas.get(nombre) or ""
         # OSDOP ya tiene su aviso rojo de arriba cuando está vencido; acá solo se marca ISSPSE.
-        alerta = "⚠️ " if nombre == "ISSPSE" and not padron.esta_al_dia(mes) else ""
+        vencido = nombre == "ISSPSE" and not padron.esta_al_dia(mes)
+        en_gracia = vencido and padron.hoy_argentina_fecha().day <= DIAS_DE_GRACIA_PADRON
+        alerta = "⚠️ " if vencido and not en_gracia else ""
+        aviso = (f" · todavía es el de {respuesta.esc(padron.normalizar_mes(mes))}: el de {padron.mes_en_curso()} "
+                 "llega en estos días") if en_gracia else ""
         lineas.append(f"{alerta}<b>Padrón {titulo}</b> {respuesta.esc(padron.normalizar_mes(mes))} · "
-                      + (f"cargado el {respuesta.esc(cargado)}" if cargado else "fecha de carga no anotada"))
+                      + (f"cargado el {respuesta.esc(cargado)}" if cargado else "fecha de carga no anotada") + aviso)
     if lineas:
         st.markdown("<div style='font-size:1.05rem;line-height:1.5;margin:.3rem 0'>🗓️ " + "<br>🗓️ ".join(lineas) + "</div>",
                     unsafe_allow_html=True)
