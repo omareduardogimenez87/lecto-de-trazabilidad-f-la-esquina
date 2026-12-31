@@ -928,7 +928,7 @@ def test_producto_solo_de_zafiro_sale_con_ficha_codigo_e_id_adentro():
     assert not at.exception
     textos = " ".join(m.value for m in at.markdown)
     assert "💊 **QUIDEX gts.oft.x 5 ml**" in textos and "Precio Zafiro" in textos
-    assert "ID (Zafiro):** 0000018553" in textos and "30/11/2026" in textos
+    assert "0000018553" in [c.value for c in at.code] and "ID (Zafiro):" in textos and "30/11/2026" in textos  # el ID va en un recuadro para copiar (31/12)
 
 
 def test_editar_nombre_presentacion_e_id_de_un_articulo_a_mano(monkeypatch):

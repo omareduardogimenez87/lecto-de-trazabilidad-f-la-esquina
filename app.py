@@ -3245,7 +3245,15 @@ def detalles_tecnicos(datos: dict) -> None:
     if not filas:
         return
     with st.expander("📋 Ficha del producto"):
-        st.markdown("  \n".join(f"**{k}:** {v if chr(92) + '$' in v else v.replace('$', chr(92) + '$')}" for k, v in filas))
+        # Edu, 31/12/2026: el código de barras y los ID van en un recuadro que se copia con un toque (como el N° de serie).
+        con_copiar = [(k, v) for k, v in filas if re.match(r"^(🔢 |🆔 )?(Código de barras|ID)\b", k) and re.fullmatch(r"[0-9A-Za-z-]{3,20}", v)]
+        resto = [f for f in filas if f not in con_copiar]
+        if resto:
+            st.markdown("  \n".join(f"**{k}:** {v if chr(92) + '$' in v else v.replace('$', chr(92) + '$')}" for k, v in resto))
+        for k, v in con_copiar:
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.markdown(f"**{k}:**")
+                st.code(v, language=None, width="content")
 
 
 def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: str = "",
@@ -3470,8 +3478,7 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
         mas_barata = (f"🌐 **Más barato en la web: {pesos(web['precio'])}** · [Ver en la página web]({web['link']})"
                       if web.get("precio") and paga and web["precio"] < paga else "")
         nota = o.nota.replace(f" · {zafiro.NOTA}", "").replace(zafiro.NOTA, "").strip(" ·")
-        zafiro_linea = seccion_precios._linea_zafiro(o.laboratorio, o.producto)  # bono del laboratorio (Edu, 14/12)
-        ficha = ofertas.ficha_destacada(o, hoy, mas_barata) + (f"  \n{zafiro_linea}" if zafiro_linea else "")
+        ficha = ofertas.ficha_destacada(o, hoy, mas_barata)  # el código del bono va abajo, con botón de copiar (Edu, 31/12)
         cobertura_o, droga_o = _del_vademecum(o)  # Vale Salud / OSDOP como dato, el precio a pagar sigue siendo la oferta
         if cobertura_o:
             ficha += f"  \n🩺 {cobertura_o}"
@@ -3484,6 +3491,7 @@ def mostrar_ofertas(lista, hoy, extra_ficha: dict | None = None) -> None:
                        "Laboratorio": o.laboratorio, "Nota": nota,
                        **datos_web(o.codigo, nombre_o), **lo_que_hay_cargado(nombre_o, o.codigo, laboratorio=o.laboratorio,
                                                                               con_oferta=False)})
+        seccion_precios.mostrar_codigo_zafiro(o.laboratorio, o.producto, f"asist_{i}_{o.codigo}")
         seccion_precios.boton_agregar(o, "ofertas")
         # 🖨️ Imprimir el cartel de precio ahí mismo (pedido de Omar, 7/12/2026).
         seccion_precios.boton_imprimir(o.codigo, "ofertas", oferta=o)
@@ -4084,6 +4092,27 @@ def limpiar_busqueda() -> None:
 def olvidar_busqueda() -> None:
     """Al tocar una categoría (Ofertas, Cajones...): se deja de mostrar la búsqueda anterior."""
     st.session_state["consulta_activa"] = ""
+
+
+AVISO_POR_DROGA = ("No hay producto con ese nombre: estos son por droga. Para buscar directo por droga, poné * adelante "
+                   "(ej.: *ibuprofeno).")  # Edu, 31/12/2026 (como en Zafiro). Para sacarlo: decidir_busqueda_por_droga devuelve False
+
+
+def decidir_busqueda_por_droga(pregunta: str, lista_ofertas, productos) -> bool:
+    """Sin asterisco se busca por NOMBRE (ofertas, vademécum, catálogo, Zafiro). Si ningún producto tiene ese nombre, se
+    muestran los de esa droga y se avisa. Con "*" delante se busca por droga y no hace falta nada de esto."""
+    vademecum.RESPALDO_POR_DROGA.clear()
+    q = (pregunta or "").strip()
+    if not q or vademecum.pide_droga(q) or re.search(r"\d{6,}", q) or len(re.findall(r"[a-záéíóúñ]", q.lower())) < 3:
+        return False
+    claves = vademecum._claves(q)
+    if not claves:
+        return False
+    if (vademecum.hay_por_nombre([c for _, c in todos_los_vademecum()], q) or zafiro.buscar(q, 1)
+            or ofertas.buscar(lista_ofertas, q, 1) or catalogo.buscar(productos, q)):
+        return False
+    vademecum.RESPALDO_POR_DROGA.add(claves)
+    return any(vademecum.buscar([c], q) for _, c in todos_los_vademecum())
 
 
 def sugerir(texto: str, sufijo: str = "", lugar: str = "general") -> None:
@@ -4782,6 +4811,7 @@ if consultas.ARCHIVO.exists():
                 st.caption("Escribí una palabra o el número del código y tocá 🔎 o Enter (ej.: OSDE, Galeno, Tafirol, ibuprofeno, Ctrl+V, "
                            "quién trabaja hoy). Con 🎤 lo dictás. Con 📷 sacás una foto del producto o de su código de barras y lo busca solo. "
                            "Para los cajones sirve aunque esté mal escrito.")
+                st.caption("Se busca por nombre del producto. Para buscar por droga poné * adelante (ej.: *ibuprofeno), como en Zafiro.")
         # Buscador: se escribe y se busca con Enter o con el botón 🔎. El 🎤 (si el navegador lo permite)
         # dicta la búsqueda por voz. Va en un formulario para que busque solo al confirmar.
         st.markdown(ESTILO_BUSCADOR, unsafe_allow_html=True)
@@ -4905,6 +4935,9 @@ if consultas.ARCHIVO.exists():
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
         categoria = st.session_state.get("consulta_cat")
         aviso_de_atajo()
+        por_droga_de_respaldo = decidir_busqueda_por_droga(pregunta, lista_ofertas, productos)
+        if por_droga_de_respaldo:
+            st.caption("💡 " + AVISO_POR_DROGA)
         if pregunta.strip() and responder_pedido(pregunta):
             pregunta, borrar_caja = "", True  # era un pedido de informe: no se busca como producto
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():
