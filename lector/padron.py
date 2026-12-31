@@ -74,7 +74,7 @@ def leer(archivo: Path = ARCHIVO) -> dict:
     rutas = sorted(archivo.parent.glob("padron_*.json")) if archivo == ARCHIVO else [archivo]
     junto: dict = {"listas": {}, "meses": {}}
     for ruta in rutas:
-        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        datos = aplicar_proximo(json.loads(ruta.read_text(encoding="utf-8")))
         for nombre, codigos in datos.get("listas", {}).items():
             junto["listas"][nombre] = codigos
             junto["meses"][nombre] = datos.get("mes", "")
@@ -86,6 +86,18 @@ def leer(archivo: Path = ARCHIVO) -> dict:
         junto["meses"]["ISSPSE"] = subido["mes"]
         junto.setdefault("controles", {})["ISSPSE"] = subido["control"]
     return junto if junto["listas"] else {}
+
+
+def aplicar_proximo(datos: dict, hoy=None) -> dict:
+    """Si el archivo trae un "proximo" (padrón de un mes que todavía no empezó), lo usa recién cuando llega ese mes.
+
+    Así se puede cargar el padrón de enero el 31/12: diciembre sigue valiendo hasta el 31 y enero desde el 1."""
+    prox = datos.get("proximo")
+    if not prox:
+        return datos
+    if _año_mes(prox.get("mes")) is not None and _año_mes(prox["mes"]) <= _año_mes(mes_en_curso(hoy)):
+        return {"mes": prox["mes"], "control": prox.get("control", datos.get("control")), "listas": prox["listas"]}
+    return {k: v for k, v in datos.items() if k != "proximo"}
 
 
 def dni_de_la_pregunta(pregunta: str) -> str | None:
@@ -152,6 +164,24 @@ def mes_en_curso(hoy=None) -> str:
     return f"{MESES[hoy.month - 1]} {hoy.year}"
 
 
+def _año_mes(mes) -> tuple[int, int] | None:
+    """"enero 2027" o "2027-01" -> (2027, 1). None si no se entiende."""
+    texto = " ".join(str(mes or "").lower().split())
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})", texto)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return int(m.group(1)), int(m.group(2))
+    m = re.fullmatch(r"([a-záéíóú]+) (\d{4})", texto)
+    if m and m.group(1) in MESES:
+        return int(m.group(2)), MESES.index(m.group(1)) + 1
+    return None
+
+
+def normalizar_mes(mes: str) -> str:
+    """"2027-01" -> "enero 2027" (así se guarda y se compara)."""
+    am = _año_mes(mes)
+    return f"{MESES[am[1] - 1]} {am[0]}" if am else " ".join(str(mes or "").lower().split())
+
+
 def esta_al_dia(mes: str, hoy=None) -> bool:
-    """True si el padrón es del mes en curso ("diciembre 2026", sin importar mayúsculas)."""
-    return " ".join(str(mes or "").lower().split()) == mes_en_curso(hoy)
+    """True si el padrón es del mes en curso ("diciembre 2026" o "2026-12", sin importar mayúsculas)."""
+    return normalizar_mes(mes) == mes_en_curso(hoy)

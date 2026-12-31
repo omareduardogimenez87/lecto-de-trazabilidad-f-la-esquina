@@ -414,7 +414,30 @@ def revisar_proveedores(datos: bytes, nombre: str, actual: bytes | None) -> Revi
 
 
 # ------------------------------------------------------------ Padrón OSDOP (3 Excel, solo códigos cifrados)
+def _filas_dbf(datos: bytes) -> list[dict]:
+    """Lee un .dbf (dBase) y devuelve SOLO las columnas NROSDOP y DOC: nombres, domicilios y demás no se leen."""
+    import struct
+    n, largo_enc, largo_reg = struct.unpack("<xxxxIHH", datos[:12])
+    campos, p, desde = [], 32, 1
+    while datos[p] != 0x0D:
+        nombre = datos[p:p + 11].split(b"\0")[0].decode("ascii", "replace").strip().upper()
+        campos.append((nombre, desde, datos[p + 16]))
+        desde += datos[p + 16]
+        p += 32
+    todos = {nombre: (d, l) for nombre, d, l in campos}
+    pedidos = [c for c in ("NROSDOP", "DOC") if c in todos]
+    filas = []
+    for i in range(n):
+        reg = datos[largo_enc + i * largo_reg: largo_enc + (i + 1) * largo_reg]
+        if not reg or reg[0:1] == b"*":  # marcado como borrado
+            continue
+        filas.append({c: reg[todos[c][0]:todos[c][0] + todos[c][1]].decode("ascii", "ignore").strip() for c in pedidos})
+    return filas
+
+
 def _filas_osdop(datos: bytes) -> list[dict]:
+    if datos[:2] != b"PK":  # Excel (.xlsx) empieza con "PK"; lo demás se lee como .dbf
+        return _filas_dbf(datos)
     from openpyxl import load_workbook
     todas = list(load_workbook(io.BytesIO(datos), read_only=True, data_only=True).worksheets[0].iter_rows(values_only=True))
     if not todas:
@@ -477,19 +500,32 @@ def revisar_osdop(archivos: list[tuple[str, bytes]], clave: str, mes: str, actua
     if len(listas["OSDOP"]) < 1000:
         rev.errores.append(f"El padrón de afiliados trae solo {len(listas['OSDOP'])} DNI: parece incompleto. No lo guardo.")
         return rev
-    rev.datos = json.dumps({"mes": mes, "control": padron.control(clave), "listas": listas}, ensure_ascii=False).encode("utf-8")
-    ant = {}
+    mes = padron.normalizar_mes(mes)
+    nuevo = {"mes": mes, "control": padron.control(clave), "listas": listas}
+    ant, vigente = {}, ""
     if actual:
         try:
-            ant = json.loads(actual).get("listas", {})
+            previo = json.loads(actual)
+            ant = (previo.get("proximo") or previo).get("listas", {})
+            vigente = previo.get("mes", "")
         except Exception:
-            ant = {}
+            previo, ant = {}, {}
+    futuro = padron._año_mes(mes) and padron._año_mes(mes) > padron._año_mes(padron.mes_en_curso())
+    if futuro and ant:
+        # Todavía no empezó ese mes: queda guardado y se activa solo cuando llegue; hoy sigue valiendo el actual.
+        base = {k: v for k, v in previo.items() if k != "proximo"}
+        rev.datos = json.dumps({**base, "proximo": nuevo}, ensure_ascii=False).encode("utf-8")
+    else:
+        rev.datos = json.dumps(nuevo, ensure_ascii=False).encode("utf-8")
     for nombre_lista, cods in listas.items():
         linea = f"**{nombre_lista}:** {len(cods)} DNI"
         if nombre_lista in ant:
             viejo = set(ant[nombre_lista])
             linea += f" · altas {len(set(cods) - viejo)} · bajas {len(viejo - set(cods))}"
         rev.resumen.append(linea)
+    if futuro and ant:
+        rev.resumen.append(f"Es el padrón de **{mes}**: la app lo usa recién desde que empiece ese mes; hasta entonces "
+                           f"sigue valiendo el de {vigente}.")
     rev.resumen.append(f"Mes: {mes}. Se guardan solo códigos cifrados: no queda ningún DNI ni nombre.")
     return rev
 
@@ -615,8 +651,8 @@ ARCHIVOS: dict[str, Archivo] = {a.clave: a for a in (
     Archivo("proveedores", "Acciones de proveedores", "🧴", "Acciones_Proveedores_Mes.xlsx", "cada mes", 30,
             "El Excel con una solapa por proveedor (Loreal, Isdin, Cetaphil...).", ("xlsx",), revisar_proveedores),
     Archivo("osdop", "Padrón de OSDOP", "🪪", "padron_osdop.json", "cada mes", 30,
-            "Los 3 Excel del mes juntos: afiliados, monotributistas (con \"mono\" en el nombre) y cobertura especial.",
-            ("xlsx",), None),
+            "Los 3 archivos del mes juntos (.dbf o Excel): afiliados, monotributistas (con \"mono\" en el nombre) y cobertura especial.",
+            ("dbf", "xlsx"), None),
     Archivo("horarios", "Horarios del personal", "🗓️", "Base_Consultas_Mostrador_Mitre.md", "cada semana", 7,
             "La imagen que manda Germán con el horario (una o varias). La app la lee y vos revisás la tabla antes de guardar.",
             ("png", "jpg", "jpeg", "webp"), None),

@@ -229,3 +229,49 @@ def test_etiqueta_muestra_la_fecha_con_el_boton_cerrado(aislado):
     av._guardar_indice({"zafiro": {"clave": "zafiro", "fecha": "2026-12-20 10:00", "quien": "Omar", "nombre": "", "huella": "x", "resumen": ""}})
     av.limpiar()
     assert "Actualizado el 20/12/2026" in av.etiqueta("zafiro", date(2026, 12, 23)) and av.etiqueta("zafiro", date(2026, 12, 23)).startswith("🟢")
+
+
+def _dbf(columnas, filas):
+    """.dbf mínimo con datos inventados: columnas = [(nombre, tipo, largo)]."""
+    import struct
+    reg = 1 + sum(l for _, _, l in columnas)
+    enc = struct.pack("<BBBBIHH20x", 3, 26, 12, 31, len(filas), 33 + 32 * len(columnas), reg)
+    for n, t_, l in columnas:
+        enc += n.encode().ljust(11, b"\0") + t_.encode() + b"\0" * 4 + bytes([l, 0]) + b"\0" * 14
+    cuerpo = b"".join(b" " + b"".join(str(v).rjust(l).encode() if t_ == "N" else str(v).ljust(l).encode()
+                                      for v, (_, t_, l) in zip(f, columnas)) for f in filas)
+    return enc + b"\r" + cuerpo + b"\x1a"
+
+
+def _tres_dbf(n=1200):
+    cols = [("NROSDOP", "N", 10), ("NOM", "C", 20), ("DOC", "N", 8)]
+    return [("osdop.dbf", _dbf(cols, [(i, "Fulano Inventado", 20000000 + i) for i in range(n)])),
+            ("monotrib.dbf", _dbf(cols, [(5000 + i, "Mengano", 30000000 + i) for i in range(50)])),
+            ("cobespec.dbf", _dbf([("NROSDOP", "N", 10), ("DETALLE", "C", 25)], [(i, "enfermedad inventada") for i in range(10)]))]
+
+
+def test_osdop_lee_dbf_y_no_guarda_datos_personales(aislado):
+    import json
+    rev = av.revisar_osdop(_tres_dbf(), "clave-secreta", "2026-12", None)
+    assert rev.ok, rev.errores
+    texto = rev.datos.decode()
+    assert "20000005" not in texto and "Fulano" not in texto and "enfermedad" not in texto
+    listas = json.loads(texto)["listas"]
+    assert len(listas["OSDOP"]) == 1200 and len(listas["OSDOP Monotributo"]) == 50 and len(listas["Cobertura especial"]) == 10
+
+
+def test_osdop_de_enero_cargado_en_diciembre_vale_desde_enero(aislado, monkeypatch):
+    import json
+    from datetime import datetime
+    from lector import padron
+    actual = av.revisar_osdop(_tres_dbf(1200), "c", "diciembre 2026", None).datos
+    monkeypatch.setattr(padron, "mes_en_curso", lambda hoy=None: "diciembre 2026")
+    rev = av.revisar_osdop(_tres_dbf(1300), "c", "2027-01", actual)
+    assert rev.ok and "altas 100" in " ".join(rev.resumen) and "recién desde" in " ".join(rev.resumen)
+    datos = json.loads(rev.datos)
+    assert datos["mes"] == "diciembre 2026" and datos["proximo"]["mes"] == "enero 2027"
+    assert len(padron.aplicar_proximo(datos)["listas"]["OSDOP"]) == 1200            # 31/12: sigue diciembre
+    monkeypatch.setattr(padron, "mes_en_curso", lambda hoy=None: "enero 2027")
+    assert padron.aplicar_proximo(datos)["mes"] == "enero 2027"                      # 1/1: enero
+    assert len(padron.aplicar_proximo(datos)["listas"]["OSDOP"]) == 1300
+    assert padron.esta_al_dia("2027-01") and padron.esta_al_dia("Enero 2027")
