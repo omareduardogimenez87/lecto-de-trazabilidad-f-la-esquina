@@ -90,7 +90,7 @@ def revisar(pagina, opciones):
                 caja = marco.locator(".nodo").first.bounding_box()
                 if not caja or caja["width"] < 150 or caja["x"] < -5:
                     fallas.append(f"organigrama: la primera tarjeta no se ve bien ({caja})")
-                ancho = pagina.evaluate("() => { const f=[...document.querySelectorAll('iframe')].find(f=>(f.srcdoc||'').includes('lienzo')); return f.getBoundingClientRect().width }")
+                ancho = pagina.evaluate("() => { const f=[...document.querySelectorAll('iframe')].find(f=>(f.srcdoc||'').includes('.lienzo{')); return f.getBoundingClientRect().width }")
                 if ancho < 280:
                     fallas.append(f"organigrama: el cuadro mide {ancho:.0f} px de ancho")
     return fallas
