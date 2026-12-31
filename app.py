@@ -4086,6 +4086,27 @@ def olvidar_busqueda() -> None:
     st.session_state["consulta_activa"] = ""
 
 
+AVISO_POR_DROGA = ("No hay producto con ese nombre: estos son por droga. Para buscar directo por droga, poné * adelante "
+                   "(ej.: *ibuprofeno).")  # Edu, 31/12/2026 (como en Zafiro). Para sacarlo: decidir_busqueda_por_droga devuelve False
+
+
+def decidir_busqueda_por_droga(pregunta: str, lista_ofertas, productos) -> bool:
+    """Sin asterisco se busca por NOMBRE (ofertas, vademécum, catálogo, Zafiro). Si ningún producto tiene ese nombre, se
+    muestran los de esa droga y se avisa. Con "*" delante se busca por droga y no hace falta nada de esto."""
+    vademecum.RESPALDO_POR_DROGA.clear()
+    q = (pregunta or "").strip()
+    if not q or vademecum.pide_droga(q) or re.search(r"\d{6,}", q) or len(re.findall(r"[a-záéíóúñ]", q.lower())) < 3:
+        return False
+    claves = vademecum._claves(q)
+    if not claves:
+        return False
+    if (vademecum.hay_por_nombre([c for _, c in todos_los_vademecum()], q) or zafiro.buscar(q, 1)
+            or ofertas.buscar(lista_ofertas, q, 1) or catalogo.buscar(productos, q)):
+        return False
+    vademecum.RESPALDO_POR_DROGA.add(claves)
+    return any(vademecum.buscar([c], q) for _, c in todos_los_vademecum())
+
+
 def sugerir(texto: str, sufijo: str = "", lugar: str = "general") -> None:
     """"¿Quisiste decir…?" con nombres comerciales y drogas de los vademécums y marcas del catálogo."""
     vocab = vademecum.vocabulario([c for _, c in todos_los_vademecum()])
@@ -4782,6 +4803,7 @@ if consultas.ARCHIVO.exists():
                 st.caption("Escribí una palabra o el número del código y tocá 🔎 o Enter (ej.: OSDE, Galeno, Tafirol, ibuprofeno, Ctrl+V, "
                            "quién trabaja hoy). Con 🎤 lo dictás. Con 📷 sacás una foto del producto o de su código de barras y lo busca solo. "
                            "Para los cajones sirve aunque esté mal escrito.")
+                st.caption("Se busca por nombre del producto. Para buscar por droga poné * adelante (ej.: *ibuprofeno), como en Zafiro.")
         # Buscador: se escribe y se busca con Enter o con el botón 🔎. El 🎤 (si el navegador lo permite)
         # dicta la búsqueda por voz. Va en un formulario para que busque solo al confirmar.
         st.markdown(ESTILO_BUSCADOR, unsafe_allow_html=True)
@@ -4905,6 +4927,9 @@ if consultas.ARCHIVO.exists():
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
         categoria = st.session_state.get("consulta_cat")
         aviso_de_atajo()
+        por_droga_de_respaldo = decidir_busqueda_por_droga(pregunta, lista_ofertas, productos)
+        if por_droga_de_respaldo:
+            st.caption("💡 " + AVISO_POR_DROGA)
         if pregunta.strip() and responder_pedido(pregunta):
             pregunta, borrar_caja = "", True  # era un pedido de informe: no se busca como producto
         if pregunta.strip() and matriculas.es_consulta(pregunta) and matriculas.ARCHIVO.exists():

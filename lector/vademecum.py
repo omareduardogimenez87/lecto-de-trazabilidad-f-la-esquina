@@ -109,13 +109,34 @@ def _palabras_de(texto: str) -> tuple[str, ...]:
     return tuple(re.findall(r"[a-z0-9_]+", _vitaminas(normalizar(texto))))
 
 
+def pide_droga(medicamento: str) -> bool:
+    """"*ibuprofeno" (o "* ibuprofeno"): con asterisco adelante se busca por DROGA, como en Zafiro (Edu, 31/12/2026)."""
+    return (medicamento or "").lstrip().startswith("*")
+
+
+# Búsquedas sin producto con ese nombre: se muestran por droga (la app lo avisa). Se llena en app.py, una vez por búsqueda.
+RESPALDO_POR_DROGA: set[tuple[str, ...]] = set()
+
+
+def _typo(x: str, p: str) -> bool:
+    """Error de tipeo: casi la misma palabra (largo parecido). Una abreviatura NO cuenta: "magn" (de MAGN.HIDR.) no es "magnus"."""
+    return len(x) >= 5 and abs(len(x) - len(p)) <= 1 and _parecido(x, p) >= 0.9
+
+
 @lru_cache(maxsize=400_000)
 def _coincide(producto: str, droga: str, claves: tuple[str, ...]) -> bool:
     """Si todas las palabras buscadas están en el producto o la droga. Se guarda lo ya calculado: la pantalla del
-    Asistente pregunta esto por cada renglón del vademécum (22.000) varias veces por búsqueda (27/12/2026)."""
+    Asistente pregunta esto por cada renglón del vademécum (22.000) varias veces por búsqueda (27/12/2026).
+    Con droga = "" se mira solo el nombre del producto."""
     palabras = _palabras_de(f"{producto} {droga}")
-    return all(any((p.startswith(x) and not p[len(x):len(x) + 1].isdigit()) if x.isdigit() else p.startswith(x) or (len(x) >= 5 and not x.startswith("vitamina_") and _parecido(x, p) >= 0.9)
+    return all(any((p.startswith(x) and not p[len(x):len(x) + 1].isdigit()) if x.isdigit() else p.startswith(x) or (not x.startswith("vitamina_") and _typo(x, p))
                    for p in palabras for x in {w, SINONIMOS.get(w, w)}) for w in claves)
+
+
+def hay_por_nombre(lista: list[Cobertura], medicamento: str) -> bool:
+    """¿Algún producto del vademécum tiene ese nombre (sin mirar la droga)?"""
+    claves = _claves(medicamento)
+    return bool(claves) and any(_coincide(c.producto, "", claves) for c in lista)
 
 
 def buscar(lista: list[Cobertura], medicamento: str, limite: int = 15) -> list[Cobertura]:
@@ -125,7 +146,9 @@ def buscar(lista: list[Cobertura], medicamento: str, limite: int = 15) -> list[C
     claves = _claves(medicamento)
     if not claves:
         return []
-    hallados = [c for c in lista if _coincide(c.producto, c.droga, claves)]
+    # Sin asterisco se busca por NOMBRE; la droga solo con "*" o si no hay ningún producto con ese nombre (Edu, 31/12/2026).
+    por_droga = pide_droga(medicamento) or claves in RESPALDO_POR_DROGA
+    hallados = [c for c in lista if _coincide(c.producto, c.droga if por_droga else "", claves)]
     # Primero los que coinciden por nombre o marca; después los que coinciden solo por la droga.
     claves_nombre = set(claves)
     por_nombre = [c for c in hallados if all(any(p.startswith(w) for p in _palabras_de(c.producto)) for w in claves_nombre)]

@@ -91,3 +91,34 @@ def test_vital_3_cada_producto_una_sola_vez():
         assert sum(1 for t in textos if t.startswith("**VITAL 3 NF " + presentacion)) == 1
     assert not any("Vital Fórmula Láctea" in t and t.startswith("**Vital") for t in textos)  # tarjeta del catálogo repetida
     assert any("Cobertura:" in t for t in textos if t.startswith("**VITAL 3 NF brik"))  # el dato pasó a la tarjeta de la oferta
+
+
+def test_busqueda_por_nombre_primero_y_droga_con_asterisco():
+    """Edu, 31/12/2026: "Magnus" no trae ACI-TIP (la droga lleva MAGN.); la droga se busca con * (como en Zafiro)."""
+    from lector import vademecum
+
+
+    aci = _cob("ACI-TIP comp. x 10", "ALUMINIO,HIDR.+MAGN.HIDR.+SIMET.")
+    mag = _cob("MAGNUS 50 mg comp.x 1", "MAGNESIO")
+    ibu = _cob("IBUPIRAC 600 MG comp.x 20", "IBUPROFENO")
+    lista = [aci, mag, ibu]
+    assert vademecum.buscar(lista, "magnus") == [mag]
+    assert vademecum.buscar(lista, "ibuprofeno") == []                      # por nombre no hay: la app avisa y usa el respaldo
+    assert vademecum.buscar(lista, "*ibuprofeno") == [ibu]
+    assert vademecum.buscar(lista, "* ibuprofeno") == [ibu]                  # tolera el espacio
+    assert vademecum.buscar(lista, "ibuprofen") == []
+    assert vademecum.buscar(lista, "*ibuprofen") == [ibu]                    # error de tipeo, por droga
+    assert vademecum.buscar(lista, "magnuss") == [mag]                       # error de tipeo en el nombre
+    vademecum.RESPALDO_POR_DROGA.add(vademecum._claves("ibuprofeno"))
+    try:
+        assert vademecum.buscar(lista, "ibuprofeno") == [ibu]
+    finally:
+        vademecum.RESPALDO_POR_DROGA.clear()
+
+
+def _cob(producto, droga):
+    import dataclasses
+    from lector import vademecum
+    campos = {f.name: "" for f in dataclasses.fields(vademecum.Cobertura)}
+    campos.update(producto=producto, droga=droga, marca=producto.split()[0])
+    return vademecum.Cobertura(**campos)
