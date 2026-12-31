@@ -3277,7 +3277,7 @@ def lo_que_hay_cargado(nombre: str, ean: str = "", sku: str = "", laboratorio: s
     if con_oferta and (sku or ean):
         hoy = consultas.hoy_argentina()
         lista = [o for o in ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
-                                        precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
+                                        precios.mtime(),
                                         ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
                                         proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
                                         consultas.hoy_argentina())
@@ -4841,7 +4841,7 @@ if consultas.ARCHIVO.exists():
         base = base_de_consultas(consultas.ARCHIVO.stat().st_mtime)
         hoy = consultas.hoy_argentina()
         todas_las_ofertas = ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
-                                        precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
+                                        precios.mtime(),
                                         ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
                                         proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
                                         consultas.hoy_argentina())
@@ -5443,7 +5443,7 @@ def _campanitas() -> None:
     _ofs: list = []
     if "modo_precios" in _secs:
         _ofs = [o for o in ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
-                                       precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
+                                       precios.mtime(),
                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
                                        proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
                                        _hoy) if o.vigencia(_hoy) == "vigente"]
@@ -5624,7 +5624,7 @@ def seccion_tablero() -> None:
     with st.container(key="cuerpo_tablero"):
         _hoy = consultas.hoy_argentina()
         _ofs = [o for o in ofertas_otc(ofertas.ARCHIVO.stat().st_mtime if ofertas.ARCHIVO.exists() else 0,
-                                       precios.ARCHIVO.stat().st_mtime if precios.ARCHIVO.exists() else 0,
+                                       precios.mtime(),
                                        ofertas.ARCHIVO_MES.stat().st_mtime if ofertas.ARCHIVO_MES.exists() else 0,
                                        proveedores.ARCHIVO.stat().st_mtime if proveedores.ARCHIVO.exists() else 0,
                                        _hoy) if o.vigencia(_hoy) != "vencida"]

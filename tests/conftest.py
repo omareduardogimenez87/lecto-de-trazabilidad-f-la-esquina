@@ -34,3 +34,23 @@ def estado_drive_sincrono(monkeypatch):
     import estado_drive
 
     monkeypatch.setattr(estado_drive, "SINCRONO", True)
+
+
+@pytest.fixture(autouse=True)
+def ofertas_de_diciembre(monkeypatch):
+    """Las pruebas de ofertas usan una copia de lo cargado en diciembre (tests/datos_diciembre), así no se rompen cada vez que
+    comercial manda el mes nuevo. Lo de enero se prueba en test_ofertas_enero con los archivos reales."""
+    if os.environ.get("OFERTAS_REALES"):
+        return
+    import seccion_precios
+    from lector import carteles, ofertas, precios, proveedores
+
+    # app.py recarga estos módulos la primera vez que corre en el proceso: eso borraría lo que se cambia acá. Se marcan como ya cargados.
+    for m in (proveedores, ofertas, precios, carteles, seccion_precios):
+        m._version_cargada = Path(m.__file__).stat().st_mtime
+    d = Path(__file__).parent / "datos_diciembre"
+    monkeypatch.setattr(proveedores, "ARCHIVO", d / "Acciones_Proveedores_Mes.xlsx")
+    monkeypatch.setattr(ofertas, "ARCHIVO_MES", d / "Ofertas_Mes_Sucursales.xlsx")
+    monkeypatch.setattr(precios, "ARCHIVO", d / "Precios_Quincena.docx")
+    monkeypatch.setattr(carteles, "ARCHIVO_TANDA_ANTERIOR", d / "Carteles_Tanda_Anterior.csv")
+    monkeypatch.setattr(seccion_precios, "ARCHIVO_CARGAS", d / "Cargas_Ofertas.json")

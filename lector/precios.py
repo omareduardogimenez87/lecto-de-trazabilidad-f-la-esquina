@@ -20,6 +20,16 @@ ARCHIVO = Path(__file__).resolve().parent.parent / "consultas" / "Precios_Quince
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
+def archivos() -> list[Path]:
+    """Los Word de comercial cargados: Precios_Quincena.docx y los que suman (Precios_Quincena_2027-01.docx...).
+    Cada uno muestra sus ofertas solo dentro de sus fechas, así el de enero espera su día sin pisar al de diciembre."""
+    return sorted(ARCHIVO.parent.glob("Precios_Quincena*.docx"))
+
+
+def mtime() -> float:
+    return max((a.stat().st_mtime for a in archivos()), default=0.0)
+
+
 def _tablas(archivo: Path) -> list[list[list[list[str]]]]:
     """Tablas -> filas -> celdas -> líneas de texto (un párrafo por línea)."""
     with zipfile.ZipFile(archivo) as z:
@@ -37,11 +47,14 @@ def _tablas(archivo: Path) -> list[list[list[list[str]]]]:
     return tablas
 
 
-def _fechas(texto: str, anio: int) -> tuple[date | None, date | None]:
+def _fechas(texto: str, anio: int | None) -> tuple[date | None, date | None]:
     m = re.search(r"(\d{1,2})-(\d{1,2})\s*AL\s*(\d{1,2})-(\d{1,2})", texto, re.I)
     if not m:
         return None, None
     d1, m1, d2, m2 = map(int, m.groups())
+    if anio is None:  # sin año: el que deja el inicio más cerca de hoy (un Word de enero visto el 31/12 es del año que viene)
+        from .ofertas import anio_cercano
+        anio = anio_cercano(d1, m1, date.today())
     return date(anio, m1, d1), date(anio if m2 >= m1 else anio + 1, m2, d2)
 
 
@@ -82,8 +95,13 @@ from .zafiro import con_zafiro  # noqa: E402
 
 
 @con_zafiro
-def leer(archivo: Path = ARCHIVO, anio: int | None = None) -> list[Oferta]:
-    anio = anio or date.today().year
+def leer(archivo: Path | None = None, anio: int | None = None) -> list[Oferta]:
+    """Lee el Word indicado o, sin indicar, todos los Precios_Quincena*.docx (el de la quincena vigente y el que viene)."""
+    if archivo is None:
+        salida = []
+        for a in archivos():
+            salida += leer(a, anio)
+        return salida
     salida = []
     for filas in _tablas(archivo):
         if not filas or not filas[0]:
