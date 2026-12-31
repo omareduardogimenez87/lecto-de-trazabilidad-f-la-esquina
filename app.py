@@ -1626,6 +1626,7 @@ def _menu_de_planilla() -> None:
                       on_click=_ver_escaner, args=(True,), width="stretch")
         machete_codigos_operacion()
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], width="stretch")  # debajo de los códigos (Edu, 27/12/2026)
+        st.link_button("Farmacomparador", links_propios.LINK_FARMACOMPARADOR, icon="💊", width="stretch")  # Edu, 31/12/2026
         machete_wifi()
         # Solo cuando entró Omar: iniciar sesión en la app principal (sigue pidiendo la contraseña ahí).
         if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
@@ -1748,6 +1749,7 @@ if VERIFICADOR_PUBLICO:
         st.markdown(estilo_equipo_ti(), unsafe_allow_html=True)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], use_container_width=True)  # debajo de los códigos (Edu, 27/12/2026)
+        st.link_button("Farmacomparador", links_propios.LINK_FARMACOMPARADOR, icon="💊", use_container_width=True)  # Edu, 31/12/2026
         if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
             machete_wifi()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
@@ -5479,6 +5481,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")  # debajo de los códigos (Edu, 27/12/2026)
+        st.link_button("Farmacomparador", links_propios.LINK_FARMACOMPARADOR, icon="💊", width="stretch")  # Edu, 31/12/2026
         machete_wifi()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026; con íconos de colores el 26/12/2026)
             menu_otros_links(None, con_planilla=True, clave="menu_otros_accesos")
