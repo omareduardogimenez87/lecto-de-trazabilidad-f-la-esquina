@@ -136,6 +136,7 @@ def leer(archivo: Path | None = None, hoy: date | None = None) -> Lectura:
         del_bloque = None  # "2 SEMANAS (1 al 13)"
         nombre_col: list[int] = []
         marca_col: int | None = None
+        ean_col: int | None = None  # columna "EAN" del encabezado (ISDIN trae antes una "Ref Globalfarm" que no es el código de barras)
         marca_bloque = ""
         n_antes = len(lectura.ofertas)
         # "desde el 04-01 al 31-01" en cualquier lugar de la solapa (arriba, al pie o en una columna sin %): vale para toda la solapa
@@ -169,6 +170,7 @@ def leer(archivo: Path | None = None, hoy: date | None = None) -> Lectura:
                           and not any(w in n for w in _NO_ES_TITULO_DE_MARCA)):
                         marca_bloque = t.strip().title()  # LRP, VICHY, AVENO, "LÍNEA TERMAL"
                 if es_encabezado:
+                    ean_col = next((j for j, t in textos if normalizar(t) == "ean"), ean_col)
                     nombre_col = [j for j, t in textos if any(k in normalizar(t) for k in
                                                                ("descrip", "producto", "sku", "presentacion"))]
                     marca_col = next((j for j, t in textos if normalizar(t) in ("firma", "linea", "familia")), None)
@@ -179,7 +181,7 @@ def leer(archivo: Path | None = None, hoy: date | None = None) -> Lectura:
                 continue
             if not descuentos:
                 continue
-            codigo = codigos[0][1]
+            codigo = next((c for j, c in codigos if j == ean_col), codigos[0][1])
             cols_nombre = [j for j in nombre_col if j < len(fila) and isinstance(fila[j], str) and not _codigo(fila[j])]
             if cols_nombre:
                 producto = " ".join(_texto(fila[j]) for j in cols_nombre)
