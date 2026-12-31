@@ -3447,7 +3447,9 @@ ESTILO_VERIFICADOR = """<style>
 
 SEGUNDOS_VERIFICADOR = 3
 # Decoración navideña (Edu, 18/12/2026): para sacarla después de las fiestas, FESTIVO = False.
-FESTIVO = True
+# Se apaga solo después del 6/1/2027 (Edu, 31/12/2026); para apagarla antes, poné False.
+import datetime as _dt
+FESTIVO = (_dt.datetime.now(_dt.timezone(_dt.timedelta(hours=-3))).date() <= _dt.date(2027, 1, 6))
 LOGO_PUBLICO = ""  # lo arma app.py: "Farmacia La Esquina · Sucursal MITRE" (va debajo del reloj en las consultas de precios)
 _CINTA_FESTIVA = (
     '<style>.cinta-fiestas{position:relative;overflow:hidden;isolation:isolate;border-radius:14px;margin-bottom:.5rem;text-align:center;'
