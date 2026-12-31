@@ -45,7 +45,7 @@ import streamlit.components.v1 as components
 
 from lector import afinar, coincidencia, frases, pedidos_asistente
 from lector import codigos_operacion
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, venta_libre, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
+from lector import necesidades, buscar_google, accion, alfabeta, barra, ayuda, bonos, instructivo_obra, venta_libre, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
 import animaciones_carga
 import busqueda_animada
 import animacion
@@ -1626,6 +1626,7 @@ def _menu_de_planilla() -> None:
                       on_click=_ver_escaner, args=(True,), width="stretch")
         machete_codigos_operacion()
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], width="stretch")  # debajo de los códigos (Edu, 27/12/2026)
+        st.link_button("Farmacomparador", links_propios.LINK_FARMACOMPARADOR, icon="💊", width="stretch")  # Edu, 31/12/2026
         machete_wifi()
         # Solo cuando entró Omar: iniciar sesión en la app principal (sigue pidiendo la contraseña ahí).
         if links_propios.activo(links_propios.MOSTRADOR) and _quien_pl == "Omar":
@@ -1748,6 +1749,7 @@ if VERIFICADOR_PUBLICO:
         st.markdown(estilo_equipo_ti(), unsafe_allow_html=True)
         machete_codigos_operacion()  # Codigos Dto.% Laboratorio/Proveed. (Edu, 19/12/2026)
         st.link_button("Equipo TI (reportar incidencia)", links_propios.LINK_TI, icon=IC["ti"], use_container_width=True)  # debajo de los códigos (Edu, 27/12/2026)
+        st.link_button("Farmacomparador", links_propios.LINK_FARMACOMPARADOR, icon="💊", use_container_width=True)  # Edu, 31/12/2026
         if st.session_state.get("entro"):  # el WiFi solo con la sesión iniciada: trae la contraseña (Edu, 21/12/2026)
             machete_wifi()
     zona_plegar = st.container()  # lo que pliega el escáner cuando se usa el Asistente de abajo
@@ -4119,6 +4121,30 @@ def decidir_busqueda_por_droga(pregunta: str, lista_ofertas, productos) -> bool:
     return any(vademecum.buscar([c], q) for _, c in todos_los_vademecum())
 
 
+@st.cache_data(show_spinner=False)
+def _sugeridos_por_necesidad(necesidad: str, clave: str):
+    return necesidades.sugerencias(necesidad)
+
+
+def mostrar_por_necesidad(necesidad: str) -> None:
+    """Buscar por necesidad ("protector hepático"): marcas de la lista OTC con la acción cargada, tal cual (Edu, 31/12/2026).
+    Para sacarlo: no llamar a esta función (ver lector/necesidades.py)."""
+    clave = "|".join(str(p.stat().st_mtime) if p.exists() else "0" for p in
+                     (ofertas.ARCHIVO, accion.ARCHIVO, referencias.ARCHIVO, catalogo.ARCHIVO, necesidades.CONFIRMADAS))
+    lista, total, retenidos = _sugeridos_por_necesidad(necesidad, clave)
+    with st.container(key="por_necesidad", border=True):
+        if not lista:
+            st.markdown(f"💡 **{necesidad.capitalize()}**: no tengo nada cargado para eso en la lista OTC de la farmacia.")
+            return
+        st.markdown(f"💡 **{necesidad.capitalize()}**: productos de la lista OTC de la farmacia (no confirma venta libre)")
+        for s in lista:
+            marca = f" · ✅ venta libre ({s.origen})" if s.confirmado else (" · ⚠ puede necesitar receta" if s.dudoso else "")
+            st.markdown(f"**{s.producto}**{marca}  \n{s.accion.replace('$', chr(92) + '$')}")
+        if total > len(lista):
+            st.caption(f"Son {total} en total: escribí el nombre del producto para ver el resto.")
+        st.caption("Acción copiada del archivo cargado, sin cambios. Confirmalo con la farmacéutica antes de recomendar.")
+
+
 def sugerir(texto: str, sufijo: str = "", lugar: str = "general") -> None:
     """"¿Quisiste decir…?" con nombres comerciales y drogas de los vademécums y marcas del catálogo."""
     vocab = vademecum.vocabulario([c for _, c in todos_los_vademecum()])
@@ -4966,7 +4992,10 @@ if consultas.ARCHIVO.exists():
                              pedidos_asistente.texto_de_ayuda(ve), "pedidos")
         categoria = st.session_state.get("consulta_cat")
         aviso_de_atajo()
-        por_droga_de_respaldo = decidir_busqueda_por_droga(pregunta, lista_ofertas, productos)
+        necesidad_pedida = necesidades.detectar(pregunta) if pregunta.strip() else None
+        por_droga_de_respaldo = False if necesidad_pedida else decidir_busqueda_por_droga(pregunta, lista_ofertas, productos)
+        if necesidad_pedida:
+            mostrar_por_necesidad(necesidad_pedida)
         if por_droga_de_respaldo:
             st.caption("💡 " + AVISO_POR_DROGA)
         if pregunta.strip() and responder_pedido(pregunta):
@@ -5190,7 +5219,8 @@ if consultas.ARCHIVO.exists():
                     encontradas = afinar_resultados(pregunta, encontradas)  # códigos de barras: sin preguntas
                 if not cobertura:
                     # Respuesta principal del producto: ofertas o, si no, la página web (pedido de Edu, 2/12/2026).
-                    cartel_de_producto(pregunta, encontradas, en_cajon, del_catalogo)
+                    if not necesidad_pedida:  # buscar por necesidad: ya salió el recuadro de sugerencias, sin el cartel de "no está en las ofertas"
+                        cartel_de_producto(pregunta, encontradas, en_cajon, del_catalogo)
                     # Medicamento: todo lo cargado en una sola respuesta, con un resumen arriba (pedido de Edu, 27/11/2026).
                     if encontradas or en_cajon:
                         resumen_del_producto(pregunta, encontradas, en_cajon)
@@ -5214,7 +5244,7 @@ if consultas.ARCHIVO.exists():
                     st.markdown(f"<small>{titulo}</small>", unsafe_allow_html=True)
                     st.markdown(texto)
                     st.divider()
-                de_ayuda = ayuda.buscar(pregunta)
+                de_ayuda = [] if necesidad_pedida else ayuda.buscar(pregunta)
                 for q, resp in de_ayuda:
                     st.markdown(f"<small>Ayuda de la app</small>", unsafe_allow_html=True)
                     st.markdown(f"**{q}**  \n{resp}")
@@ -5243,7 +5273,7 @@ if consultas.ARCHIVO.exists():
                         st.info(f"🔎 {ofertas.NO_CARGADO}")
                         with st.expander("➕ Agregar este artículo a mano"):
                             seccion_precios.formulario_agregar("asistente", pregunta.strip())
-                    elif len(pregunta.strip()) >= 2 and not hubo_regla:
+                    elif len(pregunta.strip()) >= 2 and not hubo_regla and not necesidad_pedida:
                         # Leyenda corta "Artículo no encontrado" (pedido de Edu, 26/11), sugerencias y la página web.
                         st.info(f"🔍 **Artículo no encontrado:** «{pregunta.strip()}». Probá con otra palabra o revisá cómo está escrito.")
                         corregida = zafiro.corregir(pregunta)  # errores de tipeo (Edu, 29/12/2026)
@@ -5319,6 +5349,10 @@ if consultas.ARCHIVO.exists():
 
         if pregunta.strip():
             mostrar_avisos_del_producto(pregunta, avisos_labs)
+
+        if pregunta.strip() and (_url_google := buscar_google.url(pregunta)):
+            # Edu, 31/12/2026: abre la búsqueda de Google en otra ventana; nunca con DNI, afiliados ni números sueltos.
+            st.link_button("🔍 Buscar en Google (se abre en otra ventana)", _url_google, key="buscar_en_google")
 
         if st.session_state.pop("anotar_busqueda", False) and desde_caja:
             anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
@@ -5474,6 +5508,7 @@ if EN_MENU and not ESCANER:  # cada perfil con sus propias opciones (perfiles.py
         if not ESCANER and not LINK_MOSTRADOR:
             machete_codigos_operacion()
         st.link_button("Equipo TI (reportar incidencia)", URL_TICKETS, icon=IC["ti"], width="stretch")  # debajo de los códigos (Edu, 27/12/2026)
+        st.link_button("Farmacomparador", links_propios.LINK_FARMACOMPARADOR, icon="💊", width="stretch")  # Edu, 31/12/2026
         machete_wifi()
         if PERFIL in ("Omar", "Germán"):  # accesos a los links propios (Edu, 19/12/2026; con íconos de colores el 26/12/2026)
             menu_otros_links(None, con_planilla=True, clave="menu_otros_accesos")
