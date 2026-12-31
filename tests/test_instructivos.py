@@ -297,3 +297,14 @@ def test_omint_se_recibe_y_se_valida_por_zafiro():
     from lector import instructivos
     r = instructivos.buscar(instructivos.leer(), "omint", date(2026, 12, 30))
     assert r and "directa por Zafiro" in r[0].titulo and "A confirmar" in r[0].texto
+
+
+def test_manual_de_carteles_y_corte_del_formato_8():
+    from datetime import date
+    from lector import instructivos
+    lista = instructivos.leer()
+    r = instructivos.buscar(lista, "formato 8", date(2026, 12, 31))
+    titulos = " ".join(i.titulo for i in r)
+    assert "Carteles de precio" in titulos and "recortar el formato 8" in titulos
+    manual = [i for i in r if "Carteles de precio" in i.titulo][0]
+    assert manual.resumen and "SIN MI ESQUINA" in manual.resumen
