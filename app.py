@@ -45,7 +45,7 @@ import streamlit.components.v1 as components
 
 from lector import afinar, coincidencia, frases, pedidos_asistente
 from lector import codigos_operacion
-from lector import accion, alfabeta, barra, ayuda, bonos, instructivo_obra, venta_libre, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
+from lector import buscar_google, accion, alfabeta, barra, ayuda, bonos, instructivo_obra, venta_libre, instructivos, referencias, cajones, carteles, catalogo, consultas, personal, foto_consulta, matriculas, miniaturas, ofertas, padron, precios, proveedores, registro, respuesta, vademecum, zafiro
 import animaciones_carga
 import busqueda_animada
 import animacion
@@ -5292,6 +5292,10 @@ if consultas.ARCHIVO.exists():
 
         if pregunta.strip():
             mostrar_avisos_del_producto(pregunta, avisos_labs)
+
+        if pregunta.strip() and (_url_google := buscar_google.url(pregunta)):
+            # Edu, 31/12/2026: abre la búsqueda de Google en otra ventana; nunca con DNI, afiliados ni números sueltos.
+            st.link_button("🔍 Buscar en Google (se abre en otra ventana)", _url_google, key="buscar_en_google")
 
         if st.session_state.pop("anotar_busqueda", False) and desde_caja:
             anotar_busqueda(pregunta, usuario["nombre"] if usuario else "", borrar_caja)
