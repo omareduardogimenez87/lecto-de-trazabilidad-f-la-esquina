@@ -683,7 +683,7 @@ def test_precio_regular_sin_tachar_y_como_sin_mi_esquina():
     c = Cartel("AXE DEO", "7791293000000", "B", date(2026, 12, 15), date(2027, 1, 3), regular=6850, oferta=5480, descuento=0.2)
     h = html([c])
     assert "SIN MI ESQUINA: $6.850,00" in h and "line-through" not in h and "strike" not in h
-    assert "(DESDE EL 15-12 AL 03-01)" in h and ">-20%<" in h and "DTO" not in h and "PRECIO REGULAR" not in h
+    assert "(DESDE EL 15-12 AL 03-01)" in h and "-20%" not in h and "DTO" not in h and c.saliente() == "-20%"  # el saliente ya está preimpreso and "PRECIO REGULAR" not in h
     assert pdf([c])[:4] == b"%PDF"
 
 
@@ -755,7 +755,7 @@ def test_2x1_lleva_2_x_precio_c_u_segun_el_manual():
     c = Cartel("GENIOL PLUS", "7796285289362", "A", date(2026, 12, 15), date(2027, 1, 3), regular=7320.10)
     h = html([c])
     assert "LLEVA 2 X " in h and ">3.660<" in h and ">05<" in h and " c/u" in h
-    assert "SIN MI ESQUINA: $7.320,10" in h and "PAGÁS" not in h and "2X1 PAGÁS" not in h and ">2x1<" in h
+    assert "SIN MI ESQUINA: $7.320,10" in h and "PAGÁS" not in h and ">2x1<" not in h and c.saliente() == "2x1"
 
 
 def test_grupos_uno_abierto_por_vez(monkeypatch):
@@ -1348,7 +1348,7 @@ def test_html_a4_varios_carteles_con_borde_de_recorte():
     c = carteles.Cartel("IBUPROFENO 400", "7798140257998", "B", date(2026, 12, 15), date(2027, 1, 3), regular=2000.0, oferta=1200.0,
                         descuento=0.4)
     pagina = carteles.html_a4([c, c, c, c])
-    assert "size: 210mm 297mm" in pagina and pagina.count("SIN MI ESQUINA: $2.000,00") == 4 and pagina.count(">-40%<") == 4
+    assert "size: 210mm 297mm" in pagina and pagina.count("SIN MI ESQUINA: $2.000,00") == 4 and pagina.count(">-40%<") == 0 and c.saliente() == "-40%"
     regular = carteles.cartel_de_precio("Ibuprofeno 400 mg x 10", "7798140257998", 1234.5)
     assert "Zafiro" in carteles.html_a4([regular]) and "1.234" not in carteles.html_a4([regular])
 
@@ -1606,7 +1606,7 @@ def test_a4_precio_en_la_letra_de_comercial_con_centavos_chicos():
     c = carteles.cartel_de(o)
     html = carteles.html_a4([c], 2)
     assert "@font-face" in html and "AntonM" in html and ">864.197<" in html and ">52<" in html
-    assert "SIN MI ESQUINA: $1.234.567,89" in html and ">-30%<" in html
+    assert "SIN MI ESQUINA: $1.234.567,89" in html and ">-30%<" not in html and c.saliente() == "-30%"
     assert carteles.pdf([c]).startswith(b"%PDF") and carteles.pdf_a4([c]).startswith(b"%PDF")
 
 

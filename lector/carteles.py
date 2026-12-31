@@ -143,6 +143,14 @@ class Cartel:
             return "2x1"
         return "pct" if self.descuento and not self.calculado else "fijo"
 
+    def saliente(self) -> str:
+        """Qué saliente preimpreso hay que poner junto al cartel: "-40%" (rojo), "2x1" (amarillo) o "" (precio fijo, regular).
+        Edu (31/12/2026): los salientes ya están preimpresos a color; la app imprime solo el cartel blanco."""
+        tipo = self.tipo_manual()
+        if tipo == "pct":
+            return f"-{round(self.descuento * 100):g}%"
+        return "2x1" if tipo == "2x1" else ""
+
     def pendientes(self, para: str = "estante") -> list[str]:
         """Por qué este cartel NO se imprime según el manual ([] si se puede). No se inventa nada: sin fecha de inicio
         o sin precio regular, queda en la lista de pendientes."""

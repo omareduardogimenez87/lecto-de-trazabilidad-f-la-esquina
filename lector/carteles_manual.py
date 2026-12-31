@@ -187,15 +187,9 @@ def pieza_cabecera(c, color: bool = True) -> Pieza | None:
 
 
 def pieza_estante(c, color: bool = True) -> Pieza:
-    """El cartel con su saliente (% o 2x1) pegado arriba, como en el manual."""
-    cab = pieza_cabecera(c, color)
-    cartel = pieza_cartel(c, color)
-    if cab is None:
-        return cartel
-    p = Pieza(CARTEL[0], cab.h + CARTEL[1])
-    p.pegar(cab, 0, 0)
-    p.pegar(cartel, 0, cab.h)
-    return p
+    """Solo el cartel blanco de 6 x 3,2 cm. Los salientes rojo (%) y amarillo (2x1) ya los tiene la farmacia preimpresos a
+    color (Edu, 31/12/2026): la app no los imprime (pieza_cabecera queda por si se vuelven a necesitar) y dice cuál poner."""
+    return pieza_cartel(c, color)
 
 
 # ------------------------------------------------------------------ hojas grandes: isla y puntera

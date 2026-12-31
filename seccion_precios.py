@@ -611,6 +611,8 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
         isla = not c_manual.pendientes("isla")
         puntera = not c_manual.pendientes("puntera")
         anotar_uno = [(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)]
+        if c_manual.saliente():
+            sitio.caption(f"📌 Poné el saliente preimpreso: **{c_manual.saliente()}**")
         if not (estante or isla):
             sitio.caption("⚠️ No se imprime: " + " ".join(c_manual.pendientes("estante")))
         else:
@@ -810,6 +812,12 @@ def _descripcion(o: Oferta, precio: float | None) -> str:
         lineas.append(f"💲 Precio regular {plata_md(regular)}" + (" _(cargado a mano)_" if precio is not None else ""))
     elif o.precio_oferta is not None:
         lineas.append(f"💲 Precio de oferta {plata_md(o.precio_oferta)}")
+    try:
+        sal = carteles.cartel_de(o, precio).saliente()
+    except ValueError:
+        sal = ""
+    if sal:
+        lineas.append(f"📌 **Saliente: {sal}** (el preimpreso)")
     if o.id.startswith("borrador-"):
         lineas.append("⏳ _Precio temporal, falta que Omar lo confirme_" if o.nota.startswith("Precio temporal")
                       else "✅ _Precio validado por Omar_")
@@ -1831,7 +1839,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 # Edu, 14/12/2026: el código ya está abajo para copiar, así que no va en el renglón del nombre;
                 # en su lugar, la vigencia de la oferta debajo del precio.
                 abajo = "" if c.linea2.isdigit() else " · 📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
-                texto = f"{_neg(c.nombre)}{abajo}  \n{precio}{pct}{oferta}{_vigencia_md(c)}".replace("$", "\\$")
+                sal = f" · 📌 Saliente {c.saliente()}" if c.saliente() else ""
+                texto = f"{_neg(c.nombre)}{abajo}  \n{precio}{pct}{oferta}{sal}{_vigencia_md(c)}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
                 k_c = f"{fuente}_el_{ronda}_{g}_{i}"
                 # Foto en miniatura al lado (Omar, 5/12/2026), solo por el código exacto. Fila que no se parte en el celular.
