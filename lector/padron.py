@@ -9,6 +9,7 @@ Se arma con herramientas/armar_padron.py a partir de los Excel del mes.
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime
 import hmac
 import json
 import re
@@ -37,11 +38,19 @@ def _isspse_guardado() -> dict | None:
         from lector import registro
         df = registro.leer_informe(INFORME)
         if not df.empty and {"codigo", "mes", "control"} <= set(df.columns):
-            datos = {"codigos": sorted(set(df["codigo"]) - {""}), "mes": df["mes"].iloc[0], "control": df["control"].iloc[0]}
+            datos = {"codigos": sorted(set(df["codigo"]) - {""}), "mes": df["mes"].iloc[0], "control": df["control"].iloc[0],
+                     "cargado": df["cargado"].iloc[0] if "cargado" in df.columns else ""}
     except Exception:
         datos = None
     _guardado.update(hasta=time.time() + 300, datos=datos)
     return datos
+
+
+def hoy_argentina() -> str:
+    """"31/12/2026": el día de hoy en Argentina (para anotar cuándo se cargó cada padrón)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).strftime("%d/%m/%Y")
 
 
 def olvidar_guardado() -> None:
@@ -64,7 +73,8 @@ def guardar_isspse(dnis: list[str], clave: str, mes: str) -> int:
     import pandas as pd
     from lector import registro
     codigos = sorted({codigo(d, clave) for d in dnis})
-    registro.guardar_informe(INFORME, pd.DataFrame({"codigo": codigos, "mes": mes, "control": control(clave)}))
+    registro.guardar_informe(INFORME, pd.DataFrame({"codigo": codigos, "mes": mes, "control": control(clave),
+                                                    "cargado": hoy_argentina()}))
     olvidar_guardado()
     return len(codigos)
 
@@ -72,20 +82,39 @@ def guardar_isspse(dnis: list[str], clave: str, mes: str) -> int:
 def leer(archivo: Path = ARCHIVO) -> dict:
     """Junta todos los consultas/padron_*.json (OSDOP, ISSPSE...). Con archivo distinto, solo ese."""
     rutas = sorted(archivo.parent.glob("padron_*.json")) if archivo == ARCHIVO else [archivo]
-    junto: dict = {"listas": {}, "meses": {}}
+    junto: dict = {"listas": {}, "meses": {}, "cargas": {}}
     for ruta in rutas:
         datos = aplicar_proximo(json.loads(ruta.read_text(encoding="utf-8")))
         for nombre, codigos in datos.get("listas", {}).items():
             junto["listas"][nombre] = codigos
             junto["meses"][nombre] = datos.get("mes", "")
+            junto["cargas"][nombre] = datos.get("cargado", "")
             if datos.get("control"):
                 junto.setdefault("controles", {})[nombre] = datos["control"]
         junto.setdefault("mes", datos.get("mes", ""))
     if archivo == ARCHIVO and (subido := _isspse_guardado()):  # el subido desde la app reemplaza al .json
         junto["listas"]["ISSPSE"] = subido["codigos"]
         junto["meses"]["ISSPSE"] = subido["mes"]
+        junto["cargas"]["ISSPSE"] = subido.get("cargado", "")
         junto.setdefault("controles", {})["ISSPSE"] = subido["control"]
+    if archivo == ARCHIVO:
+        _completar_fechas_viejas(junto)
     return junto if junto["listas"] else {}
+
+
+def _completar_fechas_viejas(junto: dict) -> None:
+    """Padrones cargados antes de anotar la fecha: si el índice de archivos subidos la sabe, se usa (solo OSDOP)."""
+    if all(junto["cargas"].get(n) for n in junto["cargas"]):
+        return
+    try:
+        import archivos_subidos
+        fecha = archivos_subidos._indice().get("osdop", {}).get("fecha", "")  # "2026-12-22 10:30"
+        d = datetime.strptime(fecha[:10], "%Y-%m-%d").strftime("%d/%m/%Y") if fecha else ""
+    except Exception:
+        d = ""
+    for n in ("OSDOP", "OSDOP Monotributo", "Cobertura especial"):
+        if n in junto["cargas"] and not junto["cargas"][n]:
+            junto["cargas"][n] = d
 
 
 def aplicar_proximo(datos: dict, hoy=None) -> dict:
@@ -96,7 +125,8 @@ def aplicar_proximo(datos: dict, hoy=None) -> dict:
     if not prox:
         return datos
     if _año_mes(prox.get("mes")) is not None and _año_mes(prox["mes"]) <= _año_mes(mes_en_curso(hoy)):
-        return {"mes": prox["mes"], "control": prox.get("control", datos.get("control")), "listas": prox["listas"]}
+        return {"mes": prox["mes"], "control": prox.get("control", datos.get("control")), "listas": prox["listas"],
+                "cargado": prox.get("cargado", "")}
     return {k: v for k, v in datos.items() if k != "proximo"}
 
 

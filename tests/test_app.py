@@ -1093,7 +1093,7 @@ def test_contrasena_entra_sola_sin_apretar_entrar():
     assert not at.exception and _personas(at, "activa_entrada")  # entró: ¿Quién sos? (Edu, 7/12/2026)
 
 
-def _padron_de_prueba(monkeypatch, clave="prueba", mes=None):
+def _padron_de_prueba(monkeypatch, clave="prueba", mes=None, cargas=None):
     from lector import padron
 
     mes = mes or padron.mes_en_curso()
@@ -1102,6 +1102,8 @@ def _padron_de_prueba(monkeypatch, clave="prueba", mes=None):
               "Cobertura especial": [padron.codigo("20111222", clave)], "ISSPSE": [padron.codigo("27111222", clave)]}
     datos = {"listas": listas, "meses": {n: mes for n in listas}, "mes": mes,
              "controles": {n: padron.control(clave) for n in listas}}
+    if cargas is not None:
+        datos["cargas"] = cargas
     monkeypatch.setattr(padron, "leer", lambda *a, **k: datos)
     # La app recarga los módulos la primera vez que corre en el proceso (app.py, "recargar módulos") y eso borraría el
     # reemplazo de padron.leer; marcándolos como ya cargados, la prueba anda aunque sea la primera en abrir la app.
@@ -1170,6 +1172,14 @@ def test_dni_no_figura_dice_el_mes_del_padron(monkeypatch):
     _padron_de_prueba(monkeypatch)
     texto = _buscar_dni("dni 12345678")
     assert f"no figura en el padrón de {padron.mes_en_curso()}" in texto
+
+
+def test_dni_muestra_mes_y_fecha_de_carga_tambien_si_no_figura(monkeypatch):
+    _padron_de_prueba(monkeypatch, mes="enero 2027", cargas={"OSDOP": "31/12/2026", "ISSPSE": ""})
+    for texto in ("dni 12345678", "dni 20111222"):
+        t = _buscar_dni(texto)
+        assert "Padrón OSDOP</b> enero 2027 · cargado el 31/12/2026" in t
+        assert "Padrón ISSPSE</b> enero 2027 · fecha de carga no anotada" in t
 
 
 def _avisos_dni(texto):
