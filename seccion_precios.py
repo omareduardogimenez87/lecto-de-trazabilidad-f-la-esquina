@@ -367,12 +367,17 @@ def oferta_del_codigo(codigo: str) -> Oferta | None:
         return None
 
 
-def _pagina(a4: int = 0):
-    """0 = térmica; 3 = A4 con 3 por renglón (24 por hoja; el A4 común de 2 por renglón se sacó, Edu 29/12/2026)."""
+def _pagina(a4: int | str = 0):
+    """0 = térmica; 3 = A4 con 3 por renglón; "isla" = hoja de isla 17,5 x 10 cm; "puntera" = A4 horizontal de puntera
+    (manual de Comercial, 31/12/2026)."""
+    if a4 == "isla":
+        return carteles.html_isla
+    if a4 == "puntera":
+        return carteles.html_puntera
     return functools.partial(carteles.html_a4, por_renglon=a4) if a4 else carteles.html
 
 
-def _imprimir_uno(clave: str, o: Oferta, a4: int = 0) -> None:
+def _imprimir_uno(clave: str, o: Oferta, a4: int | str = 0) -> None:
     """Al tocar 🖨️: arma el cartel recién ahí (no en cada recarga) y lo deja listo para la impresora."""
     try:
         c = carteles.cartel_de(o)
@@ -382,9 +387,10 @@ def _imprimir_uno(clave: str, o: Oferta, a4: int = 0) -> None:
     _pedir_impresion(clave, _pagina(a4)([c]), [(o.codigo, nombre, 1)])
 
 
-def _pdf_uno(o: Oferta):
+def _pdf_uno(o: Oferta, hoja: str = ""):
     def armar() -> bytes:
-        return carteles.pdf([carteles.cartel_de(o)])
+        c = [carteles.cartel_de(o)]
+        return {"isla": carteles.pdf_isla, "puntera": carteles.pdf_puntera}.get(hoja, carteles.pdf)(c)
     return armar
 
 
@@ -402,6 +408,9 @@ def _listos_de_la_tanda() -> tuple[list, list[tuple[str, str, int]], int]:
     """(carteles, para anotar, cuántos) de lo que está listo en la lista de carteles."""
     dia = hoy()
     listos = [it for it in _tanda() if carteles.estado(it["oferta"], dia, it["precio"]) == carteles.LISTO]
+    # Manual de Comercial: el precio regular suelto no se imprime (sale de Zafiro) y sin fecha de inicio o sin
+    # precio regular tampoco: no se inventa.
+    listos = [it for it in listos if not carteles.cartel_de(it["oferta"], it["precio"], "").pendientes()]
     lista = [carteles.cartel_de(it["oferta"], it["precio"], st.session_state.get(f"ley_{it['id']}", it["leyenda"]))
              for it in listos for _ in range(copias(it))]
     anotar = [(it["codigo"], carteles.nombre_del_cartel(it["oferta"].producto, it["oferta"].presentacion), copias(it))
@@ -592,16 +601,39 @@ def boton_imprimir(codigo: str = "", lugar: str = "", oferta: Oferta | None = No
     _n_imprimir[base] = _n_imprimir.get(base, 0) + 1
     k = base if _n_imprimir[base] == 1 else f"{base}_{_n_imprimir[base]}"
     if est == carteles.LISTO:
-        # Un solo botón "Imprimir" y adentro las formas (Edu, 29/12/2026): la lista de resultados queda más corta.
-        with sitio.popover("🖨 Imprimir", use_container_width=True, type="primary"):
-            st.button("Imprimir con térmica", key=f"{k}_imp", type="primary", use_container_width=True,
-                      on_click=_imprimir_uno, args=("imprimir_suelto", o))
-            st.button("Imprimir en A4", key=f"{k}_a4c", use_container_width=True,
-                      on_click=_imprimir_uno, args=("imprimir_suelto", o, 3))
-            st.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
-                               file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
-                               on_click=_anotar_impresos,
-                               args=([(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)],))
+        try:
+            c_manual = carteles.cartel_de(o)
+        except ValueError:
+            return
+        # Manual de Comercial (31/12/2026): el precio regular sale de Zafiro (formato 8 o 11); la app no lo imprime.
+        # Solo se puede la hoja de isla (17,5 x 10 cm). Sin fecha de inicio o sin precio regular, tampoco se inventa.
+        estante = not c_manual.pendientes("estante")
+        isla = not c_manual.pendientes("isla")
+        puntera = not c_manual.pendientes("puntera")
+        anotar_uno = [(o.codigo, carteles.nombre_del_cartel(o.producto, o.presentacion), 1)]
+        if c_manual.saliente():
+            sitio.caption(f"📌 Poné el saliente preimpreso: **{c_manual.saliente()}**")
+        if not (estante or isla):
+            sitio.caption("⚠️ No se imprime: " + " ".join(c_manual.pendientes("estante")))
+        else:
+            # Un solo botón "Imprimir" y adentro las formas (Edu, 29/12/2026): la lista de resultados queda más corta.
+            with sitio.popover("🖨 Imprimir", use_container_width=True, type="primary"):
+                if estante:
+                    st.button("Imprimir con térmica", key=f"{k}_imp", type="primary", use_container_width=True,
+                              on_click=_imprimir_uno, args=("imprimir_suelto", o))
+                    st.button("Imprimir en A4", key=f"{k}_a4c", use_container_width=True,
+                              on_click=_imprimir_uno, args=("imprimir_suelto", o, 3))
+                    st.download_button("PDF (celular)", _pdf_uno(o), mime="application/pdf", use_container_width=True,
+                                       file_name=f"Cartel {ofertas.solo_digitos(o.codigo) or o.producto[:20]}.pdf", key=f"{k}_pdf",
+                                       on_click=_anotar_impresos, args=(anotar_uno,))
+                else:
+                    st.caption("🏷️ El precio regular se saca de Zafiro (formato 8 en góndola, formato 11 en ganchos).")
+                if isla:
+                    st.button("Hoja de isla (17,5 x 10 cm, A4)", key=f"{k}_isla", use_container_width=True,
+                              on_click=_imprimir_uno, args=("imprimir_suelto", o, "isla"))
+                if puntera:
+                    st.button("Puntera (A4 horizontal)", key=f"{k}_pun", use_container_width=True,
+                              on_click=_imprimir_uno, args=("imprimir_suelto", o, "puntera"))
         st.markdown(_estilo_botones_sueltos(f"{k}_imp", f"{k}_pdf"), unsafe_allow_html=True)
         _lanzar_impresion("imprimir_suelto")
     elif est == carteles.VENCIDA:
@@ -780,6 +812,12 @@ def _descripcion(o: Oferta, precio: float | None) -> str:
         lineas.append(f"💲 Precio regular {plata_md(regular)}" + (" _(cargado a mano)_" if precio is not None else ""))
     elif o.precio_oferta is not None:
         lineas.append(f"💲 Precio de oferta {plata_md(o.precio_oferta)}")
+    try:
+        sal = carteles.cartel_de(o, precio).saliente()
+    except ValueError:
+        sal = ""
+    if sal:
+        lineas.append(f"📌 **Saliente: {sal}** (el preimpreso)")
     if o.id.startswith("borrador-"):
         lineas.append("⏳ _Precio temporal, falta que Omar lo confirme_" if o.nota.startswith("Precio temporal")
                       else "✅ _Precio validado por Omar_")
@@ -1295,8 +1333,12 @@ def _reimprimir(del_word: list[Oferta], del_excel: list[Oferta]) -> None:
         st.markdown(f"**{len(lista)} cartel(es)** con otro precio que el impreso. "
                     f"**{len(menos)}** dicen **menos** de lo que cobra la caja: esos primero.")
         # Imprimir TODOS arriba de la lista, a la vista (Edu, 29/12/2026); abajo, los rubros para tildar solo algunos.
-        con, sin = carteles.carteles_del_mes(lista, dia, buscar="", filtros={}, grupos_def=carteles.GRUPOS_MES)
+        pend: list = []
+        con, sin = carteles.carteles_del_mes(lista, dia, buscar="", filtros={}, grupos_def=carteles.GRUPOS_MES, pendientes=pend)
         todos = con + sin
+        if pend:
+            st.warning(f"⚠️ {len(pend)} no se imprimen (faltan datos que pide el manual de Comercial): "
+                       + "; ".join(carteles.motivos_pendientes(pend)[:5]))
         if todos:
             anotar = [(*carteles.clave_cartel(c), 1) for c in todos]
             st.markdown(f"#### 🖨️ Imprimir los {len(todos)}")
@@ -1650,6 +1692,19 @@ def _botones_imprimir(clave: str, lista: list, titulo: str, dia: date, todos: bo
         _lanzar_impresion(clave)
 
 
+def _aviso_pendientes_manual(lista: list[Oferta], dia: date, definicion: dict) -> None:
+    """Manual de Comercial (31/12/2026): las ofertas sin fecha de inicio o sin precio regular NO se imprimen y no se
+    inventan: se avisa cuáles son para pedirlas a Comercial."""
+    pend: list = []
+    carteles.carteles_del_mes(lista, dia, buscar="", filtros={}, grupos_def=definicion, pendientes=pend)
+    if not pend:
+        return
+    with st.expander(f"⚠️ {len(pend)} cartel(es) no se imprimen: faltan datos que pide el manual de Comercial"):
+        st.caption("No se arman con datos inventados. Pedile a Comercial la fecha o el precio que falta.")
+        for linea in carteles.motivos_pendientes(pend)[:40]:
+            st.markdown(f"- {linea}")
+
+
 def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filtros_def: list[tuple[str, str]],
                         filtros: dict, buscar: str, dia: date, con_todos: bool = True) -> None:
     """☑️ Cada grupo (rubro o proveedor) se despliega con sus artículos y se tildan los que se quieren
@@ -1718,6 +1773,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
         st.info("Los 2x1 de esta sección todavía no tienen precio regular: cargalo en ✏️ Cargar o editar precio, "
                 "más abajo, y aparecen acá.")
     clave = definicion[criterio]
+    if fuente != "vencen":
+        _aviso_pendientes_manual(lista, dia, definicion)
     grupos = _ordenar_grupos(criterio, {clave(o) for o in lista if o.vigencia(dia) == "vigente"})
     if filtros.get(criterio):
         grupos = [g for g in grupos if g in filtros[criterio]]
@@ -1782,7 +1839,8 @@ def _elegir_uno_por_uno(fuente: str, lista: list[Oferta], definicion: dict, filt
                 # Edu, 14/12/2026: el código ya está abajo para copiar, así que no va en el renglón del nombre;
                 # en su lugar, la vigencia de la oferta debajo del precio.
                 abajo = "" if c.linea2.isdigit() else " · 📦 " + (c.linea2 or c.leyenda or "TODA LA LÍNEA")
-                texto = f"{_neg(c.nombre)}{abajo}  \n{precio}{pct}{oferta}{_vigencia_md(c)}".replace("$", "\\$")
+                sal = f" · 📌 Saliente {c.saliente()}" if c.saliente() else ""
+                texto = f"{_neg(c.nombre)}{abajo}  \n{precio}{pct}{oferta}{sal}{_vigencia_md(c)}".replace("$", "\\$")
                 o = por_codigo.get(c.linea2.lstrip("0")) if c.linea2.isdigit() else None
                 k_c = f"{fuente}_el_{ronda}_{g}_{i}"
                 # Foto en miniatura al lado (Omar, 5/12/2026), solo por el código exacto. Fila que no se parte en el celular.

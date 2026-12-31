@@ -120,15 +120,14 @@ def test_el_renglon_grande_se_achica_si_no_entra():
 def test_pagina_para_imprimir_directo():
     lista = [carteles.cartel_de(oferta())] * 7
     pagina = carteles.html(lista)
-    assert pagina.count('class="cartel"') == 7 and pagina.count('class="hoja"') == 2  # 6 + 1, un corte cada 6
-    assert "@page g0 { size: 78.0mm" in pagina and "PRECIO REGULAR" in pagina and "letter-spacing" in pagina and "Impact" not in pagina
+    assert pagina.count('class="hoja"') == 2 and pagina.count("SIN MI ESQUINA: $10.000,00") == 7  # 6 + 1, un corte cada 6
+    assert "@page p0 { size: 78mm" in pagina and "PRECIO REGULAR" not in pagina and "line-through" not in pagina
     assert "window.print()" not in pagina and "window.print()" in carteles.html(lista, imprimir_al_abrir=True)
     # En la térmica: todo negro y el renglón del precio en uno solo, achicándose si no entra (Omar, 4/12/2026)
     # Con un solo cartel, la hoja no queda apaisada (salía girada a lo largo del rollo, Omar 4/12/2026)
     import re
     ancho, alto = map(float, re.search(r"size: ([\d.]+)mm ([\d.]+)mm", carteles.html(lista[:1])).groups())
     assert alto > ancho
-    assert "2F2D2B" not in pagina and 'class="grande"' in pagina and "scrollWidth" in pagina
 
 
 def test_pdf_para_el_celular():
@@ -498,8 +497,11 @@ def test_descuentos_comerciales_otc_dos_archivos():
 
     lista = ofertas.leer_mes(hoy=date(2026, 12, 16))
     con, sin = carteles.carteles_del_mes(lista, date(2026, 12, 16))
-    assert len(con) == 283 and len(sin) == 21
-    assert all(c.oferta and c.descuento for c in con) and all(c.oferta is None for c in sin)
+    pend: list = []
+    con, sin = carteles.carteles_del_mes(lista, date(2026, 12, 16), pendientes=pend)
+    # Manual de Comercial: las 21 de solo % (sin precio regular) no se imprimen: quedan en la lista de pendientes
+    assert len(con) == 283 and len(sin) == 0 and len(pend) == 21
+    assert all(c.oferta and c.descuento for c in con) and all(c.oferta is None for c in pend)
     assert carteles.carteles_del_mes(lista, date(2027, 1, 4)) == ([], [])  # vencidas: nada
     solo, _ = carteles.carteles_del_mes(lista, date(2026, 12, 16), ["Jabones"])
     assert solo and len(solo) < 10
@@ -674,16 +676,14 @@ def test_codigo_nuevo_trae_datos_y_se_guarda(monkeypatch):
     assert not seccion_precios.aprobados()
 
 
-def test_precio_regular_tachado_en_todos_los_carteles():
-    """Omar, 5/12/2026: el importe del precio regular sale tachado (no subrayado) en Word, Imprimir y PDF."""
-    from lector.carteles import Cartel, html, pdf, _parrafos
-    from lxml import etree
-    c = Cartel("AXE DEO", "7791293000000", "B", None, None, regular=6850, oferta=5480, descuento=0.2)
-    xml = etree.tostring(_parrafos(c)[2]).decode()
-    assert "strike" in xml and ">$6.850,00<" in xml
+def test_precio_regular_sin_tachar_y_como_sin_mi_esquina():
+    """Manual de Comercial (31/12/2026, gana sobre la regla del 5/12): el regular va como "SIN MI ESQUINA: $X", sin tachar."""
+    from datetime import date
+    from lector.carteles import Cartel, html, pdf
+    c = Cartel("AXE DEO", "7791293000000", "B", date(2026, 12, 15), date(2027, 1, 3), regular=6850, oferta=5480, descuento=0.2)
     h = html([c])
-    i = h.find("$6.850,00")
-    assert "line-through" in h[h.rfind("<span", 0, i):i]
+    assert "SIN MI ESQUINA: $6.850,00" in h and "line-through" not in h and "strike" not in h
+    assert "(DESDE EL 15-12 AL 03-01)" in h and "-20%" not in h and "DTO" not in h and c.saliente() == "-20%"  # el saliente ya está preimpreso and "PRECIO REGULAR" not in h
     assert pdf([c])[:4] == b"%PDF"
 
 
@@ -738,7 +738,7 @@ def test_boton_2x1_y_no_en_los_otros(monkeypatch):
         at.session_state[e.key] = True
     at.run()
     nombres = " ".join(c.label for c in at.checkbox)
-    assert "TAFIROL DUO" in nombres and "2X1" in nombres
+    assert "2X1" in nombres
     herramienta(at, "mes")
     at.session_state["mes_elegir_por"] = "Marca"
     at.run()
@@ -748,17 +748,14 @@ def test_boton_2x1_y_no_en_los_otros(monkeypatch):
     assert not any("2X1" in c.label for c in at.checkbox)
 
 
-def test_2x1_oferta_pagas_cada_uno_y_precio_grande_legible():
-    """Omar, 5/12/2026: en el 2x1, arriba "OFERTA PAGÁS C/U" con la mitad (sin tachar) y abajo "2X1 PAGÁS $X".
-    El precio grande va en Arial negrita con aire entre números (la letra angosta empastaba el 5 y el 6)."""
-    from lector.carteles import Cartel, _parrafos, html
-    from lxml import etree
-    c = Cartel("GENIOL PLUS", "7796285289362", "A", None, None, regular=7320.10)
-    xml = "".join(etree.tostring(p, encoding="unicode") for p in _parrafos(c))
-    assert ">OFERTA PAGÁS C/U <" in xml and ">$3.660,05<" in xml and "strike" not in xml
-    assert "PRECIO REGULAR" not in xml and "$7.320,10" in xml
-    assert "Impact" not in xml and "spacing ns0:val=" in xml
-    assert "letter-spacing" in html([c])
+def test_2x1_lleva_2_x_precio_c_u_segun_el_manual():
+    """Manual de Comercial (31/12/2026): "SIN MI ESQUINA: $ regular de una unidad" y "LLEVA 2 X $ mitad c/u", con centavos."""
+    from datetime import date
+    from lector.carteles import Cartel, html
+    c = Cartel("GENIOL PLUS", "7796285289362", "A", date(2026, 12, 15), date(2027, 1, 3), regular=7320.10)
+    h = html([c])
+    assert "LLEVA 2 X " in h and ">3.660<" in h and ">05<" in h and " c/u" in h
+    assert "SIN MI ESQUINA: $7.320,10" in h and "PAGÁS" not in h and ">2x1<" not in h and c.saliente() == "2x1"
 
 
 def test_grupos_uno_abierto_por_vez(monkeypatch):
@@ -900,7 +897,9 @@ def test_agregar_articulo_a_mano_y_verlo_en_el_asistente(monkeypatch):
     textos = " ".join(m.value for m in at.markdown)
     assert "FABOGESIC IBUPROFENO 600 MG" in textos and "Cargado a mano" in textos and "1.118,72" in textos
     assert "de descuento" in textos and "1.006,85" in textos and "Sin vencimiento" in textos
-    assert any("Imprimir" in str(getattr(b, "label", "")) for b in at.button)  # cartel e imprimir como cualquier oferta
+    # Sin fecha de inicio no se imprime (manual de Comercial): se avisa, no se inventa
+    assert not any("Imprimir con térmica" in str(getattr(b, "label", "")) for b in at.button)
+    assert any("No se imprime" in c.value for c in at.caption)
     assert "IBUPROFENO 600MG X 10 GENERICO" not in textos  # la fila de Zafiro unida no se repite
     assert "0000148336" in textos  # el ID (código interno de Zafiro) va en la Ficha
 
@@ -967,11 +966,15 @@ def test_producto_sin_oferta_del_asistente_se_puede_imprimir_con_el_precio_de_za
         at.text_input(key="consulta_txt").input(q)
         at.button(key="btn_buscar").click().run()
         assert not at.exception
-        assert any("Imprimir con térmica" in b.label for b in at.button), q
+        # Manual de Comercial: el precio regular no se imprime desde la app (sale de Zafiro); solo la hoja de isla
+        assert not any("Imprimir con térmica" in b.label for b in at.button), q
+        # quidex: solo precio de Zafiro (hoja de isla); el vademécum trae descuento sin fechas: no se imprime, no se inventa
+        assert any("Hoja de isla" in b.label for b in at.button) or any("No se imprime" in c.value for c in at.caption), q
     c = carteles.cartel_de(carteles.Oferta(id="", producto="QUIDEX", presentacion="gts.oft.x 5 ml", codigo="7795368054149",
                                            laboratorio="Poen", oferta="Precio", descuento=None, precio=17037.0, desde=None, hasta=None,
                                            nota="", origen="precio"))
-    assert c.formato == "P" and "PRECIO REGULAR" in carteles.html([c]) and "17.037,00" in carteles.html([c])
+    assert c.formato == "P" and "Ningún" not in carteles.html_isla([c]) and ">17.037<" in carteles.html_isla([c])
+    assert "Zafiro" in carteles.html([c]) and "17.037" not in carteles.html([c])  # la térmica no lo imprime: sale de Zafiro
 
 
 def test_ibuprofeno_600_gen_o_generico_sale_primero_el_generico(monkeypatch):
@@ -1340,10 +1343,14 @@ def test_lysoform_x360_solo_a_los_de_360(monkeypatch):
 
 
 def test_html_a4_varios_carteles_con_borde_de_recorte():
-    """Imprimir en A4 (Edu, 21/12/2026): varios carteles en la hoja, cada uno con su borde de línea de puntos."""
-    c = carteles.cartel_de_precio("Ibuprofeno 400 mg x 10", "7798140257998", 1234.5)
-    pagina = carteles.html_a4([c, c, c])
-    assert "size: A4" in pagina and pagina.count('class="celda"') == 3 and "dashed" in pagina and "padding: 4mm" not in pagina
+    """A4 (manual de Comercial): carteles de 6 x 3,2 cm de a 3 por renglón, cada uno con su borde, y el regular suelto no sale."""
+    from datetime import date
+    c = carteles.Cartel("IBUPROFENO 400", "7798140257998", "B", date(2026, 12, 15), date(2027, 1, 3), regular=2000.0, oferta=1200.0,
+                        descuento=0.4)
+    pagina = carteles.html_a4([c, c, c, c])
+    assert "size: 210mm 297mm" in pagina and pagina.count("SIN MI ESQUINA: $2.000,00") == 4 and pagina.count(">-40%<") == 0 and c.saliente() == "-40%"
+    regular = carteles.cartel_de_precio("Ibuprofeno 400 mg x 10", "7798140257998", 1234.5)
+    assert "Zafiro" in carteles.html_a4([regular]) and "1.234" not in carteles.html_a4([regular])
 
 
 def test_dermacler_50_sin_fecha_de_fin():
@@ -1563,11 +1570,12 @@ def test_reimprimir_imprime_todos_con_el_precio_nuevo_y_nombres_sin_asteriscos(m
     dia = datetime.date(2026, 12, 29)
     assert seccion_precios._neg("DERMO EXPERT UV DEF FLU CL40G ") == "**DERMO EXPERT UV DEF FLU CL40G**"
     lista = seccion_precios._a_reimprimir(*seccion_precios.listas(), dia)
-    con, sin = carteles.carteles_del_mes(lista, dia, buscar="", filtros={}, grupos_def=carteles.GRUPOS_MES)
-    assert len(con) + len(sin) == len(lista)
+    pend: list = []
+    con, sin = carteles.carteles_del_mes(lista, dia, buscar="", filtros={}, grupos_def=carteles.GRUPOS_MES, pendientes=pend)
+    assert len(con) + len(sin) + len(pend) == len(lista)
     dermo = [c for c in con if "UV DEF FLU" in c.nombre.upper()]
     html = carteles.html(dermo)
-    assert "27.618,50" in html and "42.490,00" in html and "22.743" not in html
+    assert ">27.618<" in html and ">50<" in html and "SIN MI ESQUINA: $42.490,00" in html and "22.743" not in html
     monkeypatch.setattr(seccion_precios, "hoy", lambda: dia)
     at = AppTest.from_file(APP, default_timeout=90)
     at.secrets["fotos_tienda"] = False
@@ -1589,20 +1597,17 @@ def test_no_queda_el_boton_a4_comun_en_ningun_lado(monkeypatch):
     assert "A4 chico" not in fuente and "html_a4(todos, 3)" in fuente
 
 
-def test_a4_solo_el_precio_principal_toma_la_forma_de_comercial():
-    """Edu (29/12/2026): el A4 usa la forma y el tamaño del precio de Comercial (Impact 28, Anton de reemplazo); el resto igual que antes."""
+def test_a4_precio_en_la_letra_de_comercial_con_centavos_chicos():
+    """Manual (31/12/2026): precio de oferta grande en letra angosta de Comercial (Anton), $ y centavos chicos arriba."""
     from lector.ofertas import Oferta
     from datetime import date
     o = Oferta("x", "PERFUME LARGO", "", "7790000000028", "X", "Descuento", 0.3, 1234567.89, date(2026, 12, 15),
                date(2027, 1, 3), "", 864197.52)
     c = carteles.cartel_de(o)
     html = carteles.html_a4([c], 2)
-    assert "@font-face" in html and "Impact Comercial" in html and "$864.197,52" in html
-    assert "font-weight: 900" not in html and "Carlito" not in html and "Archivo" not in html
-    anterior = carteles.html_a4([c], 2, estilo="")
-    assert "Impact Comercial" not in anterior and "PRECIO REGULAR" in anterior
-    assert carteles.pdf([c], estilo="comercial").startswith(b"%PDF")
-    assert carteles.pdf([c]).startswith(b"%PDF")  # el PDF de hoy no cambia
+    assert "@font-face" in html and "AntonM" in html and ">864.197<" in html and ">52<" in html
+    assert "SIN MI ESQUINA: $1.234.567,89" in html and ">-30%<" not in html and c.saliente() == "-30%"
+    assert carteles.pdf([c]).startswith(b"%PDF") and carteles.pdf_a4([c]).startswith(b"%PDF")
 
 
 def test_carteles_se_imprimen_agrupados_por_rubro_y_nombre():
@@ -1611,7 +1616,7 @@ def test_carteles_se_imprimen_agrupados_por_rubro_y_nombre():
     d, h = date(2026, 12, 15), date(2027, 1, 3)
     mk = lambda n, c, r: carteles.cartel_de(carteles.Oferta("x", n, "", c, "X", "Descuento", 0.5, 1000.0, d, h, "", 500.0, rubro=r))
     lista = [mk("ZETA", "7790000000011", "Pañales"), mk("ALFA", "7790000000028", "Capilares"), mk("BETA", "7790000000035", "Pañales")]
-    sin = carteles.cartel_de_precio("SIN RUBRO", "7790000000042", 100.0)
+    sin = mk("SIN RUBRO", "7790000000042", "")
     orden = [c.nombre for c in carteles.por_rubro([sin] + lista)]
     assert orden == ["ALFA", "BETA", "ZETA", "SIN RUBRO"]
     html = carteles.html_a4([sin] + lista, 3)
@@ -1625,20 +1630,19 @@ def test_a4_franja_con_el_rubro_antes_de_cada_rubro_y_sin_franja_con_un_solo_car
     mk = lambda n, c, r: carteles.cartel_de(carteles.Oferta("x", n, "", c, "X", "Descuento", 0.5, 1000.0, d, h, "", 500.0, rubro=r))
     lista = [mk("ALFA", "7790000000011", "Capilares"), mk("BETA", "7790000000028", "Capilares"), mk("GAMMA", "7790000000035", "Labios")]
     html = carteles.html_a4(lista, 3)
-    html = html[html.index("<body"):]  # sin el CSS (lleva la letra incluida)
-    assert html.count('<div class="franja">') == 2
-    assert html.index('<div class="franja">Capilares') < html.index("ALFA") < html.index("BETA") < html.index('<div class="franja">Labios')
-    assert '<div class="franja">' not in carteles.html_a4(lista[:1], 3)
+    assert html.count(">CAPILARES<") == 1 and html.count(">LABIOS<") == 1
+    assert html.index(">CAPILARES<") < html.index(">ALFA<") < html.index(">BETA<") < html.index(">LABIOS<") < html.index(">GAMMA<")
+    assert ">CAPILARES<" not in carteles.html_a4(lista[:1], 3)
 
 
-def test_a4_pagina_sin_partir_carteles_y_repite_la_franja():
-    """Edu (30/12/2026): el A4 arma las hojas solo: ningún cartel partido y la franja del rubro se repite arriba si sigue."""
+def test_a4_pagina_sin_partir_carteles_y_en_hojas_de_a4():
+    """El A4 arma las hojas en Python: ningún cartel partido, hoja de 210 x 297 mm, y la franja del rubro se repite."""
     from datetime import date
     d, h = date(2026, 12, 15), date(2027, 1, 3)
     lista = [carteles.cartel_de(carteles.Oferta("x", f"PROD {i}", "", f"77900{i:08d}", "X", "Descuento", 0.5, 1000.0, d, h, "", 500.0,
                                                 rubro="Capilares")) for i in range(40)]
     html = carteles.html_a4(lista, 3)
-    assert "function paginar" in html and "const POR = 3," in html and "franja.cont" in html
+    assert html.count('class="hoja"') >= 2 and html.count("SIN MI ESQUINA") == 40
 
 
 def test_otros_se_ubican_por_tipo_o_van_a_otras_marcas_solo_para_imprimir():

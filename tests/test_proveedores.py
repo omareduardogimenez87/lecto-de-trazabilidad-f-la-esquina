@@ -35,9 +35,11 @@ def test_vigentes_y_carteles_solo_porcentaje():
     hoy = proveedores.vigentes(LECTURA.ofertas, date(2026, 12, 15))
     effaclar = [o for o in hoy if o.codigo == "3337872411083"]
     assert len(effaclar) == 1 and (effaclar[0].desde.day, effaclar[0].hasta.day) == (14, 20)
+    pend: list = []
     con, sin = carteles.carteles_del_mes(hoy, date(2026, 12, 15), grupos_def=carteles.GRUPOS_PROVEEDORES,
-                                         criterio="Proveedor o laboratorio", grupos=["Caviahue"])
-    assert not con and sin and all(c.nombre.startswith("CAVIAHUE") and c.descuento for c in sin)
+                                         criterio="Proveedor o laboratorio", grupos=["Caviahue"], pendientes=pend)
+    # Manual de Comercial: solo % (sin precio regular) no se imprime; queda en pendientes
+    assert not con and not sin and pend and all(c.nombre.startswith("CAVIAHUE") and c.descuento for c in pend)
     assert proveedores.vigentes(LECTURA.ofertas, date(2027, 1, 2)) == []
 
 

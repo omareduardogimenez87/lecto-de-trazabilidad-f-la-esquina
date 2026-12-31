@@ -1,5 +1,9 @@
 """Carteles de ofertas para la impresora térmica 3nStar (rollo de 80 mm).
 
+DESDE EL 31/12/2026 lo que se imprime (html, html_a4, html_isla, html_puntera, pdf…) sigue el "Manual de carteles de
+precio" de Comercial y se arma en lector/carteles_manual.py. Lo que sigue describe el formato anterior, que solo queda
+en el .docx (generar), ya sin uso en la app.
+
 Arma un .docx a partir del modelo consultas/ofertas.docx (el marco doble grueso de 7,2 cm).
 Los carteles van apilados en una columna, de a 6 por hoja (pedido de Edu, 30/11/2026). Cada hoja
 mide 7,8 cm de ancho y tan alto como sus carteles, así la impresora corta cada 6. Se imprime desde Word.
@@ -23,6 +27,7 @@ from pathlib import Path
 
 from lxml import etree
 
+from . import carteles_manual as manual
 from .ofertas import Oferta
 
 MODELO = Path(__file__).resolve().parent.parent / "consultas" / "ofertas.docx"
@@ -128,6 +133,44 @@ class Cartel:
     otc: bool = False  # oferta OTC de comercial: la vigencia lleva "(OTC)" (Edu, 17/12/2026)
     rubro: str = ""  # para imprimir agrupado por rubro (Edu, 30/12/2026)
     marca: str = ""  # laboratorio o marca: ordena dentro de "Otras marcas"
+    calculado: bool = False  # precio fijo: el % se sacó de comparar precios (el manual no lleva % en el precio fijo)
+
+    def tipo_manual(self) -> str:
+        """"pct", "fijo", "2x1" o "regular": el tipo de cartel del manual de Comercial."""
+        if self.formato == "P":
+            return "regular"
+        if self.formato == "A":
+            return "2x1"
+        return "pct" if self.descuento and not self.calculado else "fijo"
+
+    def saliente(self) -> str:
+        """Qué saliente preimpreso hay que poner junto al cartel: "-40%" (rojo), "2x1" (amarillo) o "" (precio fijo, regular).
+        Edu (31/12/2026): los salientes ya están preimpresos a color; la app imprime solo el cartel blanco."""
+        tipo = self.tipo_manual()
+        if tipo == "pct":
+            return f"-{round(self.descuento * 100):g}%"
+        return "2x1" if tipo == "2x1" else ""
+
+    def pendientes(self, para: str = "estante") -> list[str]:
+        """Por qué este cartel NO se imprime según el manual ([] si se puede). No se inventa nada: sin fecha de inicio
+        o sin precio regular, queda en la lista de pendientes."""
+        motivos = []
+        if self.formato == "P":  # precio regular suelto, sin oferta
+            if para == "isla":
+                return [] if self.regular else ["Falta el precio regular."]
+            return ["El precio regular se imprime desde Zafiro (formato 8 en góndola, formato 11 en ganchos), no desde la app."]
+        if self.regular is None:
+            motivos.append("Falta el precio regular (el manual pide mostrar \"SIN MI ESQUINA\" y el precio de oferta).")
+        if self.formato == "linea" or (self.oferta is None and self.formato == "B"):
+            if self.regular is not None:
+                motivos.append("Falta el precio de oferta.")
+        if not self.desde:
+            motivos.append("Falta la fecha de inicio (el manual pide \"DESDE EL … AL …\").")
+        if not self.hasta or self.hasta.year >= 2030:
+            motivos.append("Falta la fecha de fin.")
+        if para == "puntera" and self.tipo_manual() != "fijo":
+            motivos.append("La hoja A4 de puntera es solo para precio fijo (con % o 2x1 arriba va el cartel rojo o amarillo).")
+        return motivos
 
     def vigencia(self) -> str:
         """"Oferta válida hasta el 07/01/2027" al pie (Omar, 11/12/2026): solo en los carteles de salón (no en los
@@ -229,6 +272,7 @@ def cartel_de(o: Oferta, precio: float | None = None, leyenda: str = "") -> Cart
         # Precio fijo: el % sale de comparar el regular con el de oferta (Omar, 1/12: "a todos
         # los carteles poneles el % de descuento que corresponda"). Redondeado al entero.
         base["descuento"] = round((1 - final / regular) * 100) / 100
+        base["calculado"] = True
     return Cartel(formato="B", regular=regular, oferta=final, **base)
 
 
@@ -556,285 +600,103 @@ def _html_parrafo(p) -> str:
     return f"<p{' class=\"grande\"' if grande else ''}>{''.join(partes) or '&nbsp;'}</p>"
 
 
+# ------------------------------------------------------------ salidas según el manual de Comercial (31/12/2026)
+# Todo lo que se imprime sale de lector/carteles_manual.py (medidas reales en mm). Los carteles que el manual no permite
+# (sin fecha de inicio, sin precio regular, precio regular propio) no se imprimen: ver Cartel.pendientes().
+def imprimibles(carteles: list[Cartel], para: str = "estante") -> tuple[list[Cartel], list[Cartel]]:
+    """(los que se pueden imprimir, los que no) para ese tipo de hoja: "estante", "isla" o "puntera"."""
+    ok = [c for c in carteles if not c.pendientes(para)]
+    return ok, [c for c in carteles if c.pendientes(para)]
+
+
+def motivos_pendientes(carteles: list[Cartel], para: str = "estante") -> list[str]:
+    """Una línea por cartel que no sale: "NOMBRE: motivo"."""
+    return [f"{c.nombre}: {' · '.join(c.pendientes(para))}" for c in carteles if c.pendientes(para)]
+
+
+def _a_imprimir(carteles: list[Cartel], para: str) -> list[Cartel] | list[str]:
+    if not carteles:
+        raise ValueError("No hay carteles para imprimir.")
+    ok, mal = imprimibles(carteles, para)
+    return por_rubro(ok) if ok else motivos_pendientes(carteles, para)
+
+
+def _pdf_aviso(motivos: list[str]) -> bytes:
+    from reportlab.lib.pagesizes import A4 as HOJA
+    from reportlab.pdfgen import canvas
+
+    salida = io.BytesIO()
+    hoja = canvas.Canvas(salida, pagesize=HOJA)
+    y = HOJA[1] - 50
+    hoja.setFont("Helvetica-Bold", 12)
+    hoja.drawString(40, y, "Ningún cartel se puede imprimir con el manual de Comercial:")
+    hoja.setFont("Helvetica", 9)
+    for m in motivos[:60]:
+        y -= 14
+        hoja.drawString(40, y, m[:120])
+    hoja.save()
+    return salida.getvalue()
+
+
 def html(carteles: list[Cartel], por_grupo: int = POR_GRUPO, imprimir_al_abrir: bool = False) -> str:
-    """Los mismos carteles del Word, en una página lista para imprimir desde el navegador en la 3nStar
-    (pedido de Omar, 4/12/2026): hoja de 7,8 cm de ancho y, cada 6, una hoja nueva (un corte)."""
-    carteles = por_rubro(carteles)
-    if not carteles:
-        raise ValueError("No hay carteles para imprimir.")
-    margen = MARGEN_LATERAL * _MM_POR_DXA
-    paginas, hojas = [], []
-    for i, grupo in enumerate(grupos(carteles, por_grupo)):
-        # La hoja nunca más baja que ancha: si no, el navegador la toma como apaisada y el cartel sale girado
-        # a lo largo del rollo (le pasó a Omar con 1 cartel, 4/12/2026).
-        alto = max(sum(c.alto() for c in grupo) + HOLGURA_GRUPO, ANCHO_HOJA + 10) * _MM_POR_DXA
-        paginas.append(f"@page g{i} {{ size: {ANCHO_HOJA * _MM_POR_DXA:.1f}mm {alto:.1f}mm; margin: 0 {margen:.1f}mm; }}")
-        cuerpo = "".join(f'<div class="cartel">{"".join(_html_parrafo(p) for p in _parrafos(c))}</div>' for c in grupo)
-        hojas.append(f'<section class="hoja" style="page: g{i}">{cuerpo}</section>')
-    # Si el renglón del precio no entra en el ancho (letras distintas en cada PC), se achica hasta que entre
-    # (el "50%DTO" quedaba encimado con el precio, Omar 4/12/2026).
-    script = """<script>
-function ajustar() {
-  document.querySelectorAll('.cartel p.grande').forEach(p => {
-    for (let i = 0; i < 40 && p.scrollWidth > p.clientWidth + 1; i++)
-      p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
-  });
-}
-document.addEventListener('DOMContentLoaded', ajustar);
-</script>""" + ("<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>"
-               if imprimir_al_abrir else "")
-    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles</title><style>
-{chr(10).join(paginas)}
-* {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
-html, body {{ margin: 0; padding: 0; background: #fff; }}
-.hoja {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; margin: 0 auto; break-after: page; }}
-.hoja:last-child {{ break-after: auto; }}
-.cartel {{ border-top: 4.5pt double #000; border-bottom: 4.5pt double #000; padding: 0.7mm 1.4mm; text-align: center;
-          break-inside: avoid; }}
-.cartel + .cartel {{ border-top: none; }}
-.cartel p {{ margin: 0; line-height: 1.15; }}
-.cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
-@media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; margin-bottom: 8px; }} }}
-</style></head><body>{"".join(hojas)}{script}</body></html>"""
+    """Térmica 3nStar (hoja de 7,8 cm, un corte cada 6): carteles de 6 x 3,2 cm del manual, en blanco y negro."""
+    lista = _a_imprimir(carteles, "estante")
+    if lista and isinstance(lista[0], str):
+        return manual.aviso_html("Carteles", lista)
+    return manual.html(manual.paginas_termica(lista, por_grupo), imprimir_al_abrir=imprimir_al_abrir)
 
 
-def html_a4(carteles: list[Cartel], por_renglon: int = 2, estilo: str = "comercial") -> str:
-    """Los mismos carteles, pero en hojas A4 (pedido de Edu, 21/12/2026): todos los que entren, de a dos por renglón
-    y pegados uno con otro (sin márgenes): el corte se hace por las líneas dobles y los costados de puntos. Mismo tamaño de cartel que en la térmica."""
-    carteles = por_rubro(carteles)
-    if not carteles:
-        raise ValueError("No hay carteles para imprimir.")
-    # estilo "comercial" (Edu, 29/12/2026): solo el precio principal toma la forma y el tamaño del de Comercial La Esquina
-    # (Impact 28; Anton si la PC no lo tiene). El resto del cartel queda igual.
-    extra = ""
-    if estilo == "comercial":
-        import base64
-        fuente64 = base64.b64encode(ARCHIVO_FUENTE.read_bytes()).decode()
-        extra = (f"@font-face {{ font-family: '{FUENTE_COMERCIAL}'; src: url(data:font/ttf;base64,{fuente64}) format('truetype'); }}"
-                 f".cartel p span[style*='{FUENTE_COMERCIAL}'] {{ font-weight: 400 !important; font-synthesis: none; }}")
-    ancho = ANCHO_CARTEL * _MM_POR_DXA
-    zoom = min(1.0, 190 / (por_renglon * ancho))  # con 3 por renglón el cartel se achica para entrar en los 19 cm útiles
-    # Edu 30/12: antes de cada rubro, una franja angosta de lado a lado con su nombre (con un solo cartel, sin franja).
-    # Cada línea se dibuja una sola vez: arriba y a la izquierda de cada cartel; abajo y a la derecha solo en el borde.
-    con_franja = len(carteles) > 1
-    grupos_r = []
-    for c in carteles:
-        nombre = c.rubro if c.rubro else "Otros"
-        if grupos_r and grupos_r[-1][0] == nombre:
-            grupos_r[-1][1].append(c)
-        else:
-            grupos_r.append((nombre, [c]))
-    celdas = ""
-    for g, (nombre, lista) in enumerate(grupos_r):
-        if con_franja:
-            celdas += f'<div class="franja">{html_lib.escape(nombre)}</div>'
-        m = len(lista)
-        ultimo = g == len(grupos_r) - 1
-        for j, c in enumerate(lista):
-            en_ultima_fila = j >= ((m - 1) // por_renglon) * por_renglon
-            # abajo solo donde no hay otro cartel; si sigue otra franja, su línea de arriba es la de abajo
-            abajo = j + por_renglon >= m and (not en_ultima_fila or ultimo or not con_franja)
-            sin_arriba = con_franja and j < por_renglon  # la línea de arriba es la de abajo de la franja
-            derecha = (j + 1) % por_renglon == 0 or j == m - 1
-            celdas += (f'<div class="celda"><div class="cartel{" abajo" if abajo else ""}{" derecha" if derecha else ""}{" sintop" if sin_arriba else ""}">'
-                       f'{"".join(_html_parrafo(p) for p in _parrafos(c, estilo))}</div></div>')
-    script = """<script>
-function ajustar() {
-  document.querySelectorAll('.cartel p.grande').forEach(p => {
-    for (let i = 0; i < 40 && p.scrollWidth > p.clientWidth + 1; i++)
-      p.querySelectorAll('span').forEach(s => s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * 0.96) + 'px');
-  });
-}
-function igualar() {  // Edu 30/12: todos los carteles del mismo alto (el del más alto)
-  const cs = [...document.querySelectorAll('.cartel')];
-  cs.forEach(c => c.style.height = '');
-  const alto = Math.max(0, ...cs.map(c => c.offsetHeight));
-  cs.forEach(c => c.style.height = alto + 'px');
-}
-function paginar() {  // Edu 30/12: ningún cartel partido entre hojas; la franja del rubro se repite arriba si el rubro sigue
-  const hoja = document.querySelector('.hoja');
-  hoja.querySelectorAll('.franja.cont').forEach(f => f.remove());
-  hoja.querySelectorAll('[data-corte]').forEach(e => { e.style.breakBefore = ''; e.removeAttribute('data-corte'); });
-  hoja.querySelectorAll('.cartel').forEach(c => c.classList.remove('abajo-corte', 'sintop-corte'));
-  const POR = __POR__, PAGINA = 277 / 25.4 * 96;  // A4 con márgenes de 10 mm
-  const hijos = [...hoja.children];
-  let y = 0, franja = null, i = 0;
-  const alto = e => e.getBoundingClientRect().height;
-  while (i < hijos.length) {
-    const e = hijos[i];
-    if (e.classList.contains('franja')) {
-      franja = e;
-      const fila = [];
-      for (let k = i + 1; k < hijos.length && fila.length < POR && hijos[k].classList.contains('celda'); k++) fila.push(hijos[k]);
-      const necesita = alto(e) + (fila.length ? alto(fila[0]) : 0);
-      if (y > 0 && y + necesita > PAGINA) {
-        e.style.breakBefore = 'page'; e.setAttribute('data-corte', 1); y = 0;
-        // la última fila de la hoja de antes necesita su línea de abajo (la de arriba de la franja queda en la otra hoja)
-        const cs = hijos.slice(0, i).filter(x => x.classList.contains('celda'));
-        const tope = cs.length ? cs[cs.length - 1].getBoundingClientRect().top : 0;
-        cs.filter(x => Math.abs(x.getBoundingClientRect().top - tope) < 2).forEach(x => x.firstElementChild.classList.add('abajo-corte'));
-      }
-      y += alto(e); i++; continue;
-    }
-    const fila = [];  // una fila: hasta POR carteles seguidos, sin pasar por la franja del rubro que sigue
-    for (let k = i; k < hijos.length && fila.length < POR && hijos[k].classList.contains('celda'); k++) fila.push(hijos[k]);
-    const h = fila.length ? alto(fila[0]) : 0;
-    if (y + h > PAGINA && y > 0) {
-      const previa = hijos.slice(Math.max(0, i - POR), i).filter(x => x.classList.contains('celda'));
-      previa.forEach(c => c.firstElementChild.classList.add('abajo-corte'));
-      let copia = null;
-      if (franja) {
-        copia = franja.cloneNode(true);
-        copia.classList.add('cont'); copia.removeAttribute('data-corte'); copia.style.breakBefore = 'page';
-        copia.setAttribute('data-corte', 1);
-        hoja.insertBefore(copia, fila[0]);
-        fila.forEach(c => c.firstElementChild.classList.add('sintop-corte'));
-      } else { fila[0].style.breakBefore = 'page'; fila[0].setAttribute('data-corte', 1); }
-      y = copia ? alto(copia) : 0;
-    }
-    y += h; i += Math.max(fila.length, 1);
-  }
-}
-function todo() { ajustar(); igualar(); paginar(); }
-document.addEventListener('DOMContentLoaded', todo);
-window.addEventListener('beforeprint', todo);
-</script>"""
-    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles A4</title><style>
-@page {{ size: A4 portrait; margin: 10mm; }}
-* {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
-html, body {{ margin: 0; padding: 0; background: #fff; }}
-.hoja {{ display: grid; grid-template-columns: repeat({por_renglon}, {ancho * zoom:.2f}mm); justify-content: center; }}
-.celda {{ break-inside: avoid; page-break-inside: avoid; }}
-/* Edu 30/12: los 4 lados de todos los carteles con la misma línea de puntos para cortar; entre vecinos, una sola línea compartida */
-.franja {{ grid-column: 1 / -1; break-after: avoid; break-inside: avoid; text-align: center; font: bold 11pt Arial, sans-serif;
-          text-transform: uppercase; padding: 0.6mm 2mm; border: 0.3mm dashed #000; background: #fff; }}
-.cartel.sintop {{ border-top: 0; }}
-.cartel.sintop-corte {{ border-top: 0; }}
-.cartel.abajo-corte {{ border-bottom: 0.3mm dashed #000; }}
-@media print {{ .franja {{ break-after: avoid; }} }}
-.cartel.abajo {{ border-bottom: 0.3mm dashed #000; }}
-.cartel.derecha {{ border-right: 0.3mm dashed #000; }}
-.cartel {{ zoom: {zoom:.3f}; }}
-.cartel {{ width: {ANCHO_CARTEL * _MM_POR_DXA:.1f}mm; border-top: 0.3mm dashed #000; border-left: 0.3mm dashed #000; padding: 0.7mm 1.4mm; text-align: center; }}
-.cartel p {{ margin: 0; line-height: 1.15; }}
-.cartel p.grande {{ white-space: nowrap; overflow: hidden; line-height: 1.25; }}
-{extra}
-@media screen {{ body {{ background: #eee; padding: 8px 0; }} .hoja {{ background: #fff; }} }}
-</style></head><body><div class="hoja">{celdas}</div>{script.replace("__POR__", str(por_renglon))}</body></html>"""
+def html_a4(carteles: list[Cartel], por_renglon: int = 3, estilo: str = "") -> str:
+    """A4: los mismos carteles de 6 x 3,2 cm de a 3 por renglón, con color (saliente rojo, 2x1 amarillo) y línea para cortar."""
+    lista = _a_imprimir(carteles, "estante")
+    if lista and isinstance(lista[0], str):
+        return manual.aviso_html("Carteles A4", lista)
+    return manual.html(manual.paginas_a4(lista, por_renglon), "Carteles A4")
 
 
-# ------------------------------------------------------------ PDF (para el celular)
-# Letras que trae el PDF sin instalar nada: Helvetica negrita (igual a Arial) y, para Arial Narrow e Impact,
-# la misma más angosta (en el PDF no hay Impact ni Arial Narrow).
-_ANGOSTA = {"Arial Narrow": 82, "Impact": 74}
+def html_isla(carteles: list[Cartel]) -> str:
+    """Hojas de isla (bochas) de 17,5 x 10 cm, 2 por A4 (% / 2x1 / precio fijo / precio regular)."""
+    lista = _a_imprimir(carteles, "isla")
+    if lista and isinstance(lista[0], str):
+        return manual.aviso_html("Hojas de isla", lista)
+    return manual.html(manual.paginas_isla(lista), "Hojas de isla")
 
 
-def _runs(p) -> list[dict]:
-    salida = []
-    for r in p.findall("w:r", NS):
-        rpr = r.find("w:rPr", NS)
-        f = rpr.find("w:rFonts", NS) if rpr is not None else None
-        sz = rpr.find("w:sz", NS) if rpr is not None else None
-        salida.append({"texto": "".join(t.text or "" for t in r.findall("w:t", NS)),
-                       "fuente": f.get(_q("ascii")) if f is not None else "Arial",
-                       "pt": int(sz.get(_q("val"))) / 2 if sz is not None else 11,
-                       "negrita": rpr is not None and rpr.find("w:b", NS) is not None,
-                       "sub": rpr is not None and rpr.find("w:u", NS) is not None,
-                       "tachado": rpr is not None and rpr.find("w:strike", NS) is not None,
-                       "aire": (int(rpr.find("w:spacing", NS).get(_q("val"))) / 20
-                                if rpr is not None and rpr.find("w:spacing", NS) is not None else 0)})
-    return salida
+def html_puntera(carteles: list[Cartel]) -> str:
+    """Puntera con precio fijo: una hoja A4 horizontal por oferta, recortada a 28,5 x 17,5 cm."""
+    lista = _a_imprimir(carteles, "puntera")
+    if lista and isinstance(lista[0], str):
+        return manual.aviso_html("Puntera", lista)
+    return manual.html(manual.paginas_puntera(lista), "Puntera")
 
 
 def pdf(carteles: list[Cartel], por_grupo: int = POR_GRUPO, estilo: str = "") -> bytes:
-    """Los mismos carteles en PDF (pedido de Omar, 4/12/2026), para el celular: hoja de 7,8 cm de ancho y
-    una hoja cada 6 carteles, igual que el Word. Se abre en el celular y se imprime o se comparte."""
-    carteles = por_rubro(carteles)
-    from reportlab.lib.units import mm
-    from reportlab.pdfbase.pdfmetrics import stringWidth
-    from reportlab.pdfgen import canvas
+    """PDF para el celular: la misma tira de la térmica (hoja de 7,8 cm, un corte cada 6)."""
+    lista = _a_imprimir(carteles, "estante")
+    if lista and isinstance(lista[0], str):
+        return _pdf_aviso(lista)
+    return manual.pdf(manual.paginas_termica(lista, por_grupo))
 
-    if not carteles:
-        raise ValueError("No hay carteles para imprimir.")
-    ancho_hoja = ANCHO_HOJA / 1440 * 72
-    ancho = ANCHO_CARTEL / 1440 * 72
-    util = ancho - 2 * 1.4 * mm
-    x0 = (ancho_hoja - ancho) / 2
-    borde, aire = 4.5, 1.2 * mm
 
-    def medir(run, pt):
-        if run["fuente"] == FUENTE_COMERCIAL:
-            return _ancho_comercial(run["texto"], pt)
-        letra = "Helvetica-Bold" if run["negrita"] else "Helvetica"
-        aire = run.get("aire", 0) * pt / run["pt"] if run.get("pt") else 0
-        return stringWidth(run["texto"], letra, pt) * _ANGOSTA.get(run["fuente"], 100) / 100 + aire * len(run["texto"])
+def pdf_a4(carteles: list[Cartel], por_renglon: int = 3) -> bytes:
+    lista = _a_imprimir(carteles, "estante")
+    if lista and isinstance(lista[0], str):
+        return _pdf_aviso(lista)
+    return manual.pdf(manual.paginas_a4(lista, por_renglon), "Carteles A4")
 
-    def renglones(p):
-        """Cada párrafo en renglones [(runs, escala)]: los chicos se cortan por palabras; los grandes se achican."""
-        runs = [r for r in _runs(p) if r["texto"]]
-        if not runs:
-            return [([], 1.0, 11)]
-        total = sum(medir(r, r["pt"]) for r in runs)
-        alto_pt = max(r["pt"] for r in runs)
-        if total <= util:
-            return [(runs, 1.0, alto_pt)]
-        if len(runs) == 1 and alto_pt <= 12:
-            r, salida, actual = runs[0], [], ""
-            for w in r["texto"].split():
-                prueba = f"{actual} {w}".strip()
-                if actual and medir({**r, "texto": prueba}, r["pt"]) > util:
-                    salida.append(([{**r, "texto": actual}], 1.0, alto_pt))
-                    actual = w
-                else:
-                    actual = prueba
-            salida.append(([{**r, "texto": actual}], 1.0, alto_pt))
-            return salida
-        return [(runs, util / total, alto_pt * util / total)]
 
-    salida = io.BytesIO()
-    hoja = canvas.Canvas(salida)
-    hoja.setTitle("Carteles")
-    for grupo in grupos(carteles, por_grupo):
-        armados = []
-        for c in grupo:
-            lineas = [l for p in _parrafos(c, estilo)[:-1] for l in renglones(p)]  # sin el renglón vacío del final
-            alto = sum(a * 1.18 for _, _, a in lineas) + 2 * aire + borde
-            armados.append((lineas, alto))
-        alto_hoja = max(sum(a for _, a in armados) + borde + 2 * mm, ancho_hoja + 2 * mm)  # nunca apaisada
-        hoja.setPageSize((ancho_hoja, alto_hoja))
-        y = alto_hoja - 1 * mm
-        for lineas, alto in armados:
-            hoja.setLineWidth(borde)
-            hoja.line(x0, y - borde / 2, x0 + ancho, y - borde / 2)
-            y -= borde + aire
-            for runs, escala, a in lineas:
-                y -= a * 1.18
-                base = y + a * 0.25
-                largo = sum(medir(r, r["pt"] * escala) for r in runs)
-                x = x0 + (ancho - largo) / 2
-                for r in runs:
-                    pt = r["pt"] * escala
-                    comercial = r["fuente"] == FUENTE_COMERCIAL
-                    letra = "AntonC" if comercial else ("Helvetica-Bold" if r["negrita"] else "Helvetica")
-                    w = medir(r, pt)
-                    t = hoja.beginText(x, base)
-                    t.setFont(letra, pt)
-                    t.setHorizScale(100 if comercial else _ANGOSTA.get(r["fuente"], 100))
-                    t.setCharSpace(r.get("aire", 0) * escala)  # siempre: si no, el aire sigue en los otros renglones
-                    t.textOut(r["texto"])
-                    hoja.drawText(t)
-                    hoja.setLineWidth(max(0.6, pt / 18))
-                    if r["sub"]:
-                        hoja.line(x, base - pt * 0.12, x + w, base - pt * 0.12)
-                    if r["tachado"]:
-                        hoja.line(x, base + pt * 0.3, x + w, base + pt * 0.3)
-                    x += w
-            y -= aire
-        hoja.setLineWidth(borde)
-        hoja.line(x0, y - borde / 2, x0 + ancho, y - borde / 2)
-        hoja.showPage()
-    hoja.save()
-    return salida.getvalue()
+def pdf_isla(carteles: list[Cartel]) -> bytes:
+    lista = _a_imprimir(carteles, "isla")
+    if lista and isinstance(lista[0], str):
+        return _pdf_aviso(lista)
+    return manual.pdf(manual.paginas_isla(lista), "Hojas de isla")
+
+
+def pdf_puntera(carteles: list[Cartel]) -> bytes:
+    lista = _a_imprimir(carteles, "puntera")
+    if lista and isinstance(lista[0], str):
+        return _pdf_aviso(lista)
+    return manual.pdf(manual.paginas_puntera(lista), "Puntera")
 
 
 # ------------------------------------------------------------ la tanda (lo que se escanea)
@@ -1315,7 +1177,8 @@ GRUPOS_OTC = {
 def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = None,
                      criterio: str = "", grupos: list[str] | None = None,
                      buscar: str = "", filtros: dict[str, list[str]] | None = None,
-                     grupos_def: dict | None = None) -> tuple[list[Cartel], list[Cartel]]:
+                     grupos_def: dict | None = None,
+                     pendientes: list[Cartel] | None = None) -> tuple[list[Cartel], list[Cartel]]:
     """Los carteles de los Descuentos comerciales OTC vigentes, por rubro y nombre.
     Devuelve (con importe en $, solo %), como los pidió Omar (1/12): dos archivos aparte.
     Si una fila del Excel trae varios códigos, sale un solo cartel ("TODAS LAS VARIEDADES")."""
@@ -1350,6 +1213,10 @@ def carteles_del_mes(lista: list[Oferta], hoy: date, rubros: list[str] | None = 
             primera = o.nota.split(" · ")[0] if o.nota and o.origen == "mes" else ""
             leyenda = (primera if primera and "⚠️" not in primera else "Todas las variedades").upper()
         c = cartel_de(o, leyenda=leyenda)
+        if c.pendientes():  # manual de Comercial: sin fecha de inicio o sin precio regular no se imprime (no se inventa)
+            if pendientes is not None:
+                pendientes.append(c)
+            continue
         (sin if c.formato == "linea" or c.oferta is None else con).append(c)
     return con, sin
 

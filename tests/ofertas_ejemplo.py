@@ -2,7 +2,7 @@
 
 Se arma el Excel en una carpeta temporal al correr las pruebas: no se sube ningún Excel de ejemplo
 al repositorio (Edu, 10/12/2026). Columnas: id, producto, presentación, código, laboratorio, oferta,
-% desc., precio regular, nota. Vigencia: 10-11-2026 al 31-12-2030.
+% desc., precio regular, nota. Vigencia: 10-11-2026 al 31-12-2027.
 """
 
 from datetime import datetime
@@ -697,5 +697,5 @@ def armar(destino):
                "Unidades", "Paga el cliente", "Precio por unidad", "Desde", "Hasta", "Nota"])
     for f in FILAS:
         ws.append([f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], None, None, None,
-                   datetime(2026, 11, 10), datetime(2030, 12, 31), f[8]])
+                   datetime(2026, 11, 10), datetime(2027, 12, 31), f[8]])
     wb.save(destino)
