@@ -6,7 +6,8 @@ Reglas (notas datos-sensibles y miniaturas-fotos):
 - "Venta libre" solo si está confirmado: categoría "Medicamentos Venta Libre" de la web de La Esquina, la lista ANMAT 4714/2026 o
   una farmacéutica (consultas/Necesidades_Confirmadas.csv: producto;venta_libre = si/no). El resto se rotula "lista OTC de la
   farmacia (no confirma venta libre)".
-- Los que dan duda de ser con receta (bomba de protones, corticoides, AINE fuertes...) no se sugieren hasta que estén confirmados.
+- Los que dan duda de ser con receta (bomba de protones, corticoides, AINE fuertes...) se muestran con "⚠ puede necesitar receta"
+  (Edu, 31/12/2026: "ponelos a todos, yo te voy marcando"). Para sacar un producto: "no" en consultas/Necesidades_Confirmadas.csv.
 - Si no hay nada cargado para esa necesidad, se dice.
 """
 from __future__ import annotations
@@ -58,8 +59,9 @@ class Sugerido:
     accion: str
     fuente: str
     confirmado: bool  # venta libre confirmado en los datos
-    dudoso: bool      # duda de receta: no se sugiere
+    dudoso: bool      # duda de receta: se muestra con el aviso
     origen: str = ""
+    excluido: bool = False  # una farmacéutica dijo que NO es de venta libre: no se sugiere
 
 
 def _limpia(texto: str) -> str:
@@ -144,17 +146,18 @@ def productos_con_accion() -> tuple[Sugerido, ...]:
         clave = normalizar(nombre).strip()
         if clave in conf:
             confirmado = conf[clave]
-        dudoso = (not confirmado) and any(d in normalizar(texto) for d in DUDOSAS) or conf.get(clave) is False
-        vistos[nombre] = Sugerido(nombre, texto, fuente if texto else "", confirmado, bool(dudoso),
-                                  "web de La Esquina" if sku in vl_web else ("lista ANMAT" if confirmado else ""))
+        dudoso = (not confirmado) and any(d in normalizar(texto) for d in DUDOSAS)
+        vistos[nombre] = Sugerido(nombre, texto, fuente if texto else "", confirmado, dudoso,
+                                  "web de La Esquina" if sku in vl_web else ("lista ANMAT" if confirmado else ""),
+                                  excluido=conf.get(clave) is False)
     return tuple(vistos.values())
 
 
 def sugerencias(necesidad: str, lista: tuple[Sugerido, ...] | None = None, maximo: int = MAXIMO) -> tuple[list[Sugerido], int, int]:
-    """(los que se muestran, cuántos hay en total, cuántos se dejan afuera por duda de receta). Primero venta libre confirmada."""
+    """(los que se muestran, cuántos hay en total, cuántos se sacaron porque una farmacéutica dijo que NO son de venta libre). Primero venta libre confirmada."""
     lista = productos_con_accion() if lista is None else lista
     palabras = NECESIDADES[necesidad][1]
     coinciden = [s for s in lista if s.accion and any(w in normalizar(s.accion) + " " for w in palabras)]
-    hallados = [s for s in coinciden if not s.dudoso]
-    hallados.sort(key=lambda s: (not s.confirmado, s.producto))
+    hallados = [s for s in coinciden if not s.excluido]
+    hallados.sort(key=lambda s: (not s.confirmado, s.dudoso, s.producto))
     return hallados[:maximo], len(hallados), len(coinciden) - len(hallados)

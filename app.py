@@ -4133,12 +4133,10 @@ def mostrar_por_necesidad(necesidad: str) -> None:
     with st.container(key="por_necesidad", border=True):
         if not lista:
             st.markdown(f"💡 **{necesidad.capitalize()}**: no tengo nada cargado para eso en la lista OTC de la farmacia.")
-            if retenidos:
-                st.caption(f"Hay {retenidos} producto(s) cargados que dan duda de ser de venta libre: una farmacéutica tiene que confirmarlos antes.")
             return
         st.markdown(f"💡 **{necesidad.capitalize()}**: productos de la lista OTC de la farmacia (no confirma venta libre)")
         for s in lista:
-            marca = f" · ✅ venta libre ({s.origen})" if s.confirmado else ""
+            marca = f" · ✅ venta libre ({s.origen})" if s.confirmado else (" · ⚠ puede necesitar receta" if s.dudoso else "")
             st.markdown(f"**{s.producto}**{marca}  \n{s.accion.replace('$', chr(92) + '$')}")
         if total > len(lista):
             st.caption(f"Son {total} en total: escribí el nombre del producto para ver el resto.")
@@ -5192,7 +5190,8 @@ if consultas.ARCHIVO.exists():
                     encontradas = afinar_resultados(pregunta, encontradas)  # códigos de barras: sin preguntas
                 if not cobertura:
                     # Respuesta principal del producto: ofertas o, si no, la página web (pedido de Edu, 2/12/2026).
-                    cartel_de_producto(pregunta, encontradas, en_cajon, del_catalogo)
+                    if not necesidad_pedida:  # buscar por necesidad: ya salió el recuadro de sugerencias, sin el cartel de "no está en las ofertas"
+                        cartel_de_producto(pregunta, encontradas, en_cajon, del_catalogo)
                     # Medicamento: todo lo cargado en una sola respuesta, con un resumen arriba (pedido de Edu, 27/11/2026).
                     if encontradas or en_cajon:
                         resumen_del_producto(pregunta, encontradas, en_cajon)
@@ -5216,7 +5215,7 @@ if consultas.ARCHIVO.exists():
                     st.markdown(f"<small>{titulo}</small>", unsafe_allow_html=True)
                     st.markdown(texto)
                     st.divider()
-                de_ayuda = ayuda.buscar(pregunta)
+                de_ayuda = [] if necesidad_pedida else ayuda.buscar(pregunta)
                 for q, resp in de_ayuda:
                     st.markdown(f"<small>Ayuda de la app</small>", unsafe_allow_html=True)
                     st.markdown(f"**{q}**  \n{resp}")

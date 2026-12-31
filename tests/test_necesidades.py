@@ -29,11 +29,13 @@ def test_un_nombre_de_producto_no_es_una_necesidad():
         assert n.detectar(q) is None, q
 
 
-def test_sugerencias_primero_confirmados_y_sin_los_dudosos():
+def test_sugerencias_primero_confirmados_y_los_dudosos_con_aviso():
     mostrar, total, retenidos = n.sugerencias("tos", LISTA)
     assert [s.producto for s in mostrar] == ["TOSTOP", "TUKOL"] and total == 2 and retenidos == 0
     mostrar, total, retenidos = n.sugerencias("acidez o protector gástrico", LISTA)
-    assert mostrar == [] and total == 0 and retenidos == 1  # PANTUS 40 no se sugiere hasta que lo confirmen
+    assert [s.producto for s in mostrar] == ["PANTUS 40"] and mostrar[0].dudoso and retenidos == 0  # se muestra con el aviso de receta
+    sacado = (S("PANTUS 40", "Inhibidor de la bomba de protones (antiácido, protector gástrico)", "x", False, True, "", True),)
+    assert n.sugerencias("acidez o protector gástrico", sacado)[0] == []  # una farmacéutica dijo que no: se saca
     assert n.sugerencias("diarrea", LISTA)[0] == []
 
 
