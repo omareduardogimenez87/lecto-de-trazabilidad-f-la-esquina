@@ -34,7 +34,7 @@ PERSONAS = {
     "yessi": ("Ventas", "clara", "negro", "largo", True, False, None, None),
     # Silvia y Omar tenían emoji; ahora dibujo como el resto (rasgos tomados de su emoji, a confirmar con Edu).
     "silvia": ("Ventas", "media_clara", "castano_claro", "largo", False, False, None, None),
-    # Heber (21/12/2026): pelo negro, tez blanca (Edu). Está solo un par de semanas.
+    # Heber (21/12/2026): pelo negro, tez blanca (Edu). Desde el 31/12/2026 queda fijo en la sucursal (Ventas, Mostrador).
     "heber": ("Ventas", "clara", "negro", "varon", False, False, None, None),
     # Mostrador Web (Edu, 26/12/2026): Anita pelo castaño claro; Cecilia tez blanca, pelo negro y anteojos;
     # Agustín (más flaco, un poco más morocho) y Nicolás (bien blanco): pelo negro corto, peinados distintos.
