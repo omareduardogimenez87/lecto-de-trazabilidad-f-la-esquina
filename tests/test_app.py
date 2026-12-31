@@ -799,7 +799,7 @@ def test_quien_sos_de_gestion_de_precios_con_todo_el_personal():
     at.run()
     grupos = [p for p in at.pills if p.key and p.key.startswith("quien_precios_")]
     # Pedido de Edu (2/12): perfumería, caja, mostrador y al final Germán ROC con las farmacéuticas.
-    assert [len(p.options) for p in grupos] == [4, 3, 3, 3]
+    assert [len(p.options) for p in grupos] == [4, 3, 4, 3]
     assert "Johana G." in grupos[0].options and "Blanca R." in grupos[1].options
     assert grupos[3].options == ["Germán ROC", "Claudia S.", "Fernanda C."]
     assert not [t for t in at.text_input if (t.key or "").startswith("pistola")]  # sin nombre, sin opciones
