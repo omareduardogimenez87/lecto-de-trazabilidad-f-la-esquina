@@ -92,10 +92,14 @@ def main(dia: date, salida: str) -> None:
         elif w and not e:
             dif.append((w.producto, c, "Solo en el Word", "", "", f"{round((w.descuento or 0) * 100)}%", w.precio_oferta, w.precio))
         else:
+            # Lo que importa es lo que paga el cliente: el % y el precio de oferta. El regular solo se compara si los dos lo traen
+            # (en las ofertas de precio fijo el Word no trae regular y el Excel sí: eso no es una diferencia).
             pe, pw = round((e.descuento or 0) * 100), round((w.descuento or 0) * 100)
-            if pe != pw or (e.precio_excel or e.precio) != (w.precio_excel or w.precio):
-                dif.append((e.producto, c, "Distinto", f"{pe}%", e.oferta_excel or e.precio_oferta, f"{pw}%", w.oferta_excel or w.precio_oferta,
-                            w.precio_excel or w.precio))
+            oe = round(e.oferta_excel or e.precio_oferta or 0, 2)
+            ow = round(w.oferta_excel or w.precio_oferta or 0, 2)
+            re_, rw = e.precio_excel or e.precio, w.precio_excel or w.precio
+            if pe != pw or (oe and ow and abs(oe - ow) > 0.01) or (re_ and rw and abs(re_ - rw) > 0.01):
+                dif.append((e.producto, c, "Distinto", f"{pe}%", oe or "", f"{pw}%", ow or "", rw or ""))
     sin_codigo_w = [o for o in word if not o.codigo]
     hoja(wb, "Word vs Excel", ["Producto", "Código", "Diferencia", "% Excel", "Oferta Excel $", "% Word", "Oferta Word $", "Regular Word $"],
          dif, {"Producto": 44})
