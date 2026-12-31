@@ -147,7 +147,8 @@ def buscar(lista: list[Cobertura], medicamento: str, limite: int = 15) -> list[C
     if not claves:
         return []
     # Sin asterisco se busca por NOMBRE; la droga solo con "*" o si no hay ningún producto con ese nombre (Edu, 31/12/2026).
-    por_droga = pide_droga(medicamento) or claves in RESPALDO_POR_DROGA
+    # "t4", "levo", "amoxi" son apodos de una droga: esos también buscan por droga.
+    por_droga = pide_droga(medicamento) or claves in RESPALDO_POR_DROGA or any(w in SINONIMOS for w in claves)
     hallados = [c for c in lista if _coincide(c.producto, c.droga if por_droga else "", claves)]
     # Primero los que coinciden por nombre o marca; después los que coinciden solo por la droga.
     claves_nombre = set(claves)

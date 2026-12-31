@@ -71,7 +71,7 @@ def test_dni_con_medicamento():
 def test_vitamina_d_encuentra_raquiferol_por_la_droga():
     """Edu, 26/12/2026: "vitamina d" encuentra los productos cuya droga es VIT.D, sin traer las otras vitaminas."""
     lista = [c for _, (_n, ruta) in vademecum.fuentes().items() for c in vademecum.leer(ruta)]
-    hallados = vademecum.buscar(lista, "vitamina d", 300)
+    hallados = vademecum.buscar(lista, "*vitamina d", 300)  # por droga: con * (Edu, 31/12/2026)
     assert any(c.producto.startswith("RAQUIFEROL D3") for c in hallados)
     assert any(c.producto.startswith("RAQUIFEROL gts") for c in hallados)
     assert all("VIT.D" in c.droga or "D" in c.producto for c in hallados)  # no mezcla vitamina C, E, B12
