@@ -27,3 +27,14 @@ Sin PR, merge ni publicación sin OK de Edu. Se frena al llegar al 90 % del uso 
 
 ## Para probar en Vercel (lo hace Edu)
 Importar el repo en Vercel con *Root Directory* = `web`, cargar las variables de `web/.env.example`.
+
+## Actualización 31/12/2026 (Edu retomó, con tope de hora)
+`main` de Streamlit creció mucho desde el 17/12 (base de esta rama: PR 172): **634 commits, 157 archivos, ~28.000 líneas nuevas**. Lo que se pasó a `web/` quedó chico frente a eso.
+
+**Lo nuevo en main que habría que sumar al plan** (archivos más grandes): `chat_german.py` (1.990 líneas, chat con Germán), `seccion_precios.py` (+2.900), `app.py` (+2.300), `seccion_german.py` (+1.400), `lector/registro.py` (+970), `archivos_subidos.py`, `tablero.py`, `experiencia.py`, `dictado.py` (voz), `organigrama.py`, `ofertas_clientes.py` y `lector/ofertas_clientes.py` (ofertas para clientes), `gondola.py`, `planilla_simple.py`, `lector/horarios_imagen.py`, `marcaje.py`/`marcaje_ui.py`, `fotos_reportes.py`, `resumen_semanal.py`, `instaladores_ui.py`, `links_propios.py`, `perfil_personal.py`, `estado_drive.py`, `lector/fotos_drive.py`, `novedades.py`, y cambios en `lector/zafiro.py` y `lector/carteles.py`. Hay que re-copiar `web/data/` desde `consultas/` (Zafiro, padrón OSDOP .dbf, horarios cambiaron).
+
+**Orden sugerido de lo que falta pasar:** 1) re-sincronizar datos y reglas de Zafiro/carteles con main; 2) Precios: ofertas (Excel), carteles B/A/línea, PDF; 3) Asistente: padrones DNI, ofertas, cajones, voz, fotos; 4) Trazabilidad: OCR, A Registrar/Archivados; 5) Reportes: fotos, chat con Germán, Excel; 6) tablero, marcaje, gondola, horarios, organigrama y lo demás; 7) pruebas de los perfiles y corte (solo con OK de Edu).
+Con este ritmo, lo que falta es varias veces lo que se hizo.
+
+## Plan de Vercel
+La página oficial del plan Hobby (docs, actualizada 12/11/2026) lista límites: función hasta 300 s, 1.000.000 de invocaciones, 4 h de CPU activa, 100 deployments por día. **No dice nada sobre uso comercial.** La restricción a uso personal y no comercial está en los términos de uso justo de Vercel (no pude confirmarla en esta sesión): como la app es de una farmacia, se mantiene la decisión de Papá Noel (23/12) de que Hobby no sirve y haría falta Pro (US$ 20 por usuario por mes). Edu debería confirmarlo en vercel.com/legal/fair-use-guidelines antes de decidir.
