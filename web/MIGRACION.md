@@ -38,3 +38,6 @@ Con este ritmo, lo que falta es varias veces lo que se hizo.
 
 ## Plan de Vercel
 La página oficial del plan Hobby (docs, actualizada 12/11/2026) lista límites: función hasta 300 s, 1.000.000 de invocaciones, 4 h de CPU activa, 100 deployments por día. **No dice nada sobre uso comercial.** La restricción a uso personal y no comercial está en los términos de uso justo de Vercel (no pude confirmarla en esta sesión): como la app es de una farmacia, se mantiene la decisión de Papá Noel (23/12) de que Hobby no sirve y haría falta Pro (US$ 20 por usuario por mes). Edu debería confirmarlo en vercel.com/legal/fair-use-guidelines antes de decidir.
+
+## 31/12/2026, 18:00: corte
+Edu pidió seguir con Precios y ofertas pero con tope 18:00; al recibir el pedido quedaban unos 2 minutos, así que no se empezó código. Lo próximo, en este orden y en pedazos chicos: (1) leer `Ofertas_Mes_Sucursales.xlsx` (vigencia en fila 1, vencidas ocultas) con exceljs; (2) cartel de precio fijo "OFERTA $Y" con PRECIO REGULAR tachado; (3) 2x1 y descuento %; (4) "carteles a retirar". Reglas: se muestra un solo descuento, el de mayor beneficio al cliente; 50 % no va como 2x1; producto sin oferta va con precio regular de Zafiro.
