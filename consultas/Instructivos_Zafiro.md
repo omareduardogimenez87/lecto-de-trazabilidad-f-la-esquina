@@ -400,3 +400,32 @@ El formato 8 es el **precio regular oficial de góndola**. Sale del sistema con 
 - **Se corta:** el renglón "Precio sin impuestos nacionales" con su importe y las líneas del recuadro.
 - **No recortar** las fechas ni el número interno del costado: salen pegados a las barras y se cortaría el código.
 
+## PAMI: pedir y registrar el DNI de quien retira (Resolución 638/2026, desde el 1/1/2027)
+claves: pami dni, dni pami, pami tercero, pami retira, pami autorizacion, pami delegacion, pami token, mi pami, token mi pami, registro de autorizados, resolucion 638, quien retira
+estado: ✅ circular interna pasada por Omar (2/1/2027) sobre la Resolución 638/2026 de PAMI, vigente desde el 1/1/2027 · el validador de PAMI se actualiza de forma escalonada, con período de transición hasta el 30/6/2027
+vigencia: desde 01/01/2027
+resumen:
+- **Primer paso obligatorio en mostrador y por WhatsApp:** pedir y registrar el **DNI de la persona que retira**, sea el titular o un tercero.
+- **Retira el titular:** su **DNI** y su **credencial PAMI vigente** (física o digital de Mi PAMI). Si no usa celular, valida igual con su DNI.
+- **Retira un familiar o tercero:** **su propio DNI** (no el del titular) más la **autorización o delegación**: token digital de Mi PAMI o Registro de Autorizados de PAMI si el titular no tiene teléfono. **No hace falta pedir ni archivar fotocopia** de la autorización.
+- **Si el validador de PAMI todavía no muestra el campo** para los datos del tercero, **igual hay que cargar TODOS los datos en Mi Esquina** (clientes fidelizados): salen impresos en el **OPF** que se presenta a PAMI.
+- Una carga incompleta o errónea puede **invalidar la dispensa** y traer problemas en auditoría. Dudas: **Sistemas** o **Auditoría de Obras Sociales**, antes de cerrar la operación.
+detalle:
+**Qué cambió**
+- Desde el **1 de enero de 2027** rige la nueva normativa de PAMI (**Resolución 638/2026**). Como primer paso obligatorio hay que **exigir y registrar el DNI de quien retira físicamente los medicamentos**, sea el afiliado titular o un tercero. Vale **tanto en mostrador como para quien escribe por WhatsApp**.
+
+**Cómo operar en cada caso**
+1. **Retira el titular:** pedir **su DNI** y su **credencial PAMI vigente** (física o digital de Mi PAMI). Si no usa celular, valida igual con su DNI.
+2. **Retira un familiar o tercero interviniente:** pedir **SU PROPIO DNI** (no el del titular) **más la autorización o delegación** correspondiente: **token digital de Mi PAMI**, o el **Registro de Autorizados de PAMI** si el titular no tiene teléfono. **No es necesario pedir ni archivar fotocopia de la autorización.**
+
+**Validador de PAMI y carga en Mi Esquina**
+- La actualización del validador de PAMI para informar en línea los datos de quien retira se habilita de forma **escalonada**: hay un **período de transición hasta el 30/6/2027**.
+- Si desde el 1/1 la página o el validador de PAMI **todavía no muestra el campo** para cargar los datos del tercero, **es igualmente obligatorio hacer la carga completa en nuestro sistema**, como clientes fidelizados de **Mi Esquina**.
+- Esos datos **salen impresos directamente en el OPF** que después se presenta a PAMI: hay que **completar todos los campos solicitados**, sin omitir información. Hacerlo deja respaldada la dispensa ante una auditoría, incluso mientras se termina de actualizar el validador.
+- Para dudas con la validación o la carga en Mi Esquina: **Sistemas** o **Auditoría de Obras Sociales**, **antes de cerrar la operación**.
+
+**Cómo se lleva con lo ya cargado**
+- No contradice nada anterior de PAMI: la base ya decía que PAMI se valida por Zafiro (Ctrl+V, lista de recetas electrónicas) y que con PAMI preimpreso no se venden insulinas ni tiras. Esto **se suma** como paso previo.
+- ⚠️ A confirmar con Germán: en qué campo exacto de Mi Esquina se cargan los datos del tercero (la circular no lo indica) y si el DNI se pide también cuando el titular retira por delivery.
+- Los datos de las personas los guarda el sistema de la farmacia (Mi Esquina), no esta app.
+

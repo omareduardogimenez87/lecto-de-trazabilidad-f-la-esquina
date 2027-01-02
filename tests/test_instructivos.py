@@ -308,3 +308,13 @@ def test_manual_de_carteles_y_corte_del_formato_8():
     assert "Carteles de precio" in titulos and "recortar el formato 8" in titulos
     manual = [i for i in r if "Carteles de precio" in i.titulo][0]
     assert manual.resumen and "SIN MI ESQUINA" in manual.resumen
+
+
+def test_pami_dni_de_quien_retira_desde_el_1_de_enero():
+    from datetime import date
+    from lector import instructivos
+    lista = instructivos.leer()
+    r = instructivos.buscar(lista, "pami dni", date(2027, 1, 2))
+    assert r and "638/2026" in r[0].titulo and r[0].resumen
+    antes = instructivos.buscar(lista, "pami dni", date(2026, 12, 30))
+    assert "Rige desde el 01/01/2027" in antes[0].aviso(date(2026, 12, 30))
