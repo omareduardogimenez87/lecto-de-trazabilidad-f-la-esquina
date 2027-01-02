@@ -35,7 +35,9 @@ def test_codigo_para_validar_en_zafiro_tiene_boton_de_copiar():
     """Edu, 31/12/2026: el código del bono va en un recuadro de código (se copia con un toque), solo el número."""
     at = AppTest.from_file(APP, default_timeout=90)
     at.run()
-    at.text_input(key="consulta_txt").input("aveno jabon")
+    # DERMAGLOS (Andrómaco) está en el Excel de ejemplo de las pruebas, con vigencia larga. Antes se usaba "aveno jabon", una oferta
+    # real de diciembre que venció el 31/12/2026 (la app ya no la muestra, y el bono de Andrómaco sigue vigente).
+    at.text_input(key="consulta_txt").input("dermaglos cr 200")
     at.button(key="btn_buscar").click().run()
     assert not at.exception
     assert "5050100100420246" in [c.value for c in at.code]

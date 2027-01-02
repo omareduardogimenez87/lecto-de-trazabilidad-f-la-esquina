@@ -1,5 +1,7 @@
 """Dictado de corrido (Edu, 27/12/2026): frases reales de mostrador -> campos del reporte, por reglas. IDs y códigos de consultas/Zafiro_Precios.csv."""
 
+import datetime
+
 import dictado
 
 
@@ -32,7 +34,10 @@ def test_correccion_hablada_cambia_solo_ese_dato():
     assert it["fisico"] == "5" and it["faltan"] == 2 and it["zafiro"] == "7" and it["id"] == "0000041495"
 
 
-def test_frase_larga_de_edu_con_dondeo_y_fecha():
+def test_frase_larga_de_edu_con_dondeo_y_fecha(monkeypatch):
+    # "de este año" es el año de hoy: se fija el día para que la prueba no dependa del calendario (pasó de 2026 a 2027)
+    from lector import registro
+    monkeypatch.setattr(registro, "ahora", lambda: datetime.datetime(2026, 12, 27, 12, 0))
     r, it, p = _una("Escucha, Germán, tenemos un faltante. En Zafiro me figuran 3. En físico tengo 1. El ID es 3325. Ya lo he buscado "
                     "en todos los sectores, en la parte del salón, del depósito, el mostrador. Y la última fecha de ingreso ha sido el 3 de noviembre de este año.")
     assert r["tipo"] == "faltante" and it["nombre"].startswith("DOMINIUM 100") and it["faltan"] == 2
